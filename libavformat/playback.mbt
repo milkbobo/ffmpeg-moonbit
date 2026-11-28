@@ -137,6 +137,7 @@ pub(all) enum Source {
   RawMpegAudio(RawAudioTrack, Bytes, Int32, Int32)
   NativeFlac(FlacDemux, Bytes)
   LoasAac(@libavcodec.LatmStream, Int32, Int32)
+  RawTak(TakTrack, Bytes)
   RawTta(TtaTrack, Bytes)
   RawGsm(RawAudioTrack, Bytes)
   RawTelephony(RawAudioTrack, Bytes, Int32)
@@ -659,6 +660,29 @@ pub fn MediaFile::open(
           },
         ],
         source: RawAdx(track, data),
+        cursor: [0],
+      }
+    }
+    Tak => {
+      let track = match av_tak_open(data) {
+        Ok(v) => v
+        Err(e) => raise DemuxError(e)
+      }
+      {
+        format_name: format.name(),
+        streams: [
+          {
+            index: 0,
+            media_type: Audio,
+            codec_id: "tak",
+            sample_rate: track.info.sample_rate,
+            channels: track.info.channels,
+            width: 0,
+            height: 0,
+            extradata: Some(track.extradata),
+          },
+        ],
+        source: RawTak(track, data),
         cursor: [0],
       }
     }
@@ -1222,6 +1246,7 @@ pub fn MediaFile::next_packet(
       })
     }
     RawDts({ frames, .. }, data)
+    | RawTak({ frames, .. }, data)
     | RawTta({ frames, .. }, data)
     | RawAdx({ frames, .. }, data)
     | RetroAudio({ frames, .. }, data)
@@ -1391,6 +1416,7 @@ pub(all) enum AudioDec {
   Mace(@libavcodec.MaceDecoder)
   Dsd(@libavcodec.DsdDecoder)
   Dst(@libavcodec.DstDecoder)
+  NativeTak(@libavcodec.TakDecoder)
   NativeTta(@libavcodec.TtaHeader)
   /// Raw signed PCM: (little_endian, bytes_per_sample).
   Pcm(Bool, Int32)
@@ -1976,6 +2002,17 @@ pub fn MediaFile::audio_decoder(
       let decoder = AudioDecoder::open(info)
       guard decoder.dec is Opus(dec) else { return decoder }
       { ..decoder, dec: TsOpus(dec), }
+    }
+    RawTak(track, _) => {
+      let decoder = match @libavcodec.TakDecoder::new(track.info) {
+        Ok(value) => value
+        Err(e) => raise DecodeError(e)
+      }
+      {
+        dec: NativeTak(decoder),
+        channels: track.info.channels,
+        sample_rate: track.info.sample_rate,
+      }
     }
     RawTta(track, _) =>
       {
@@ -2759,6 +2796,21 @@ pub fn AudioDecoder::decode(
         ),
       )
     }
+    NativeTak(decoder) => {
+      let pcm = match decoder.decode_frame(pkt.data) {
+        Ok(value) => value
+        Err(e) => raise DecodeError(e)
+      }
+      Some(
+        playback_integer_audio_frame(
+          pcm.samples,
+          pcm.channels,
+          pcm.sample_rate,
+          32768.0,
+          pkt.pts,
+        ),
+      )
+    }
     NativeTta(header) => {
       let pcm = match header.decode_frame(pkt.data, pkt.pts) {
         Ok(v) => v
@@ -3336,6 +3388,8 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
       Some(
         demux.sample_count.to_double() / demux.format.sample_rate.to_double(),
       )
+    RawTak(track, _) =>
+      Some(track.total_samples.to_double() / track.info.sample_rate.to_double())
     RawTta(track, _) =>
       Some(
         track.header.total_samples.to_double() /
@@ -3605,6 +3659,11 @@ pub fn decode_audio_file(
   }
   if mf.source is DsdAudio(track, _) && sample_budget is Some(limit) {
     guard track.total_samples * track.channels.to_int64() <= limit else {
+      raise DecodeError("decoded audio sample budget exceeded")
+    }
+  }
+  if mf.source is RawTak(track, _) && sample_budget is Some(limit) {
+    guard track.total_samples * track.info.channels.to_int64() <= limit else {
       raise DecodeError("decoded audio sample budget exceeded")
     }
   }

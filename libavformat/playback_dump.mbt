@@ -60,6 +60,7 @@ fn MediaFile::stream_timebase(
     | AuAudio({ format: { sample_rate, .. }, .. }, _)
     | CafAudio({ format: { sample_rate, .. }, .. }, _) =>
       Some((sample_rate.to_double(), 0.0))
+    RawTak(track, _) => Some((track.info.sample_rate.to_double(), 0.0))
     RawTta(track, _) => Some((track.header.sample_rate.to_double(), 0.0))
     ApeAudio(demux) => Some((demux.sample_rate.to_double(), 0.0))
     MusepackAudio(demux) => Some((demux.sample_rate.to_double() / 1152.0, 0.0))

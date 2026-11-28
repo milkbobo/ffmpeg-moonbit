@@ -32,6 +32,7 @@
 | Opus | 支持 Ogg 和 MPEG-TS 中的单声道、立体声及标准多声道映射，保留 5.1、7.1 的 WAV 声道布局。支持 WebM 和 Matroska 回读 | 支持单声道和立体声编码，导出 Ogg、CAF、WebM、Matroska 或 MPEG-TS |
 | APE（Monkey's Audio） | 支持读取 v3.80–3.99 文件及解码 | 未实现 |
 | TTA（True Audio） | 支持未加密的原生 `.tta`，8/16/24 位无损解码，可校验文件头、寻址表和压缩帧的 CRC | 支持写入 8/16/24 位原生 `.tta` |
+| TAK（Tom's lossless Audio Kompressor） | 支持原生 `.tak` 的 16 位单声道和立体声无损解码，可校验元数据、帧头与帧负载 CRC；FATE `luckynight-partial.tak` 与 FFmpeg PCM 逐字节一致 | 未实现 |
 | WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，输出 WMA 压缩包 |
 | WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB。XMA 与 WMA Lossless 未实现 | 未实现 |
 | DTS | 支持裸 `.dts`、`.spdif`、Matroska、MPEG-TS/M2TS、WAV 和 Wave64 中的 DTS 核心解码，含 DTS-CD 和 IEC 61937。类型 IV 可播放 DTS-HD 的内嵌核心，WAV 导出可保留环绕声布局 | 支持将 DTS 核心帧重封装为 `.spdif`，也可将带核心的 DTS-HD 裸流封装为 IEC 61937 类型 IV |
@@ -149,6 +150,14 @@ moon run --target wasm cmd/decode-audio -- audio.tta --tta-crc --output audio.wa
 ```
 
 TTA 导出使用输入采样率，也可通过 `--rate` 重采样。位深默认 24 位，可用 `--tta-bits 8|16|24` 指定。读取时加 `--tta-crc` 可在导出前校验全部压缩帧及文件索引。
+
+### TAK 无损音频解码
+
+```sh
+moon run --target wasm cmd/decode-audio -- audio.tak --output audio.wav
+```
+
+首轮支持 16 位单声道和立体声，覆盖残差熵编码、LPC 积分预测、子帧热启动和全部立体声去相关模式。`av_tak_open(verify_crc=true)` 校验元数据与帧头 CRC，`TakDecoder::decode_frame(verify_crc=true)` 继续校验帧负载 CRC。无 `tBaK` 头的裸 TAK 帧可从首帧 STREAMINFO 恢复参数；采样率、声道和位深需跨帧保持稳定。FATE 的 `luckynight-partial.tak`（44.1 kHz、双声道、38 帧）解码后 S16LE MD5 为 `97223f65c91213694a660d52f87f35aa`，FATE CRC 为 `0x4ec0971f`。8/24 位、多声道和 TAK 编码暂未实现。
 
 ### ALP IMA ADPCM 音频
 

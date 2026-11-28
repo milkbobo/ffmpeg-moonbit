@@ -109,6 +109,7 @@ pub(all) enum FormatId {
   Maud
   Nsp
   Avr
+  Tak
   Tta
   Voc
   W64
@@ -190,6 +191,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Maud => "iff"
     Nsp => "nsp"
     Avr => "avr"
+    Tak => "tak"
     Tta => "tta"
     Voc => "voc"
     W64 => "w64"
@@ -261,6 +263,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Maud => "maud"
     Nsp => "nsp"
     Avr => "avr"
+    Tak => "tak"
     Tta => "tta"
     Voc => "voc"
     W64 => "w64"
@@ -324,6 +327,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Maud => ""
     Nsp => ""
     Avr => ""
+    Tak => ""
     Tta => ""
     Voc => "audio/x-voc"
     W64 => "audio/x-w64"
@@ -618,6 +622,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Maud, probe: probe_maud, },
     { id: Nsp, probe: probe_nsp, },
     { id: Avr, probe: probe_avr, },
+    { id: Tak, probe: probe_tak, },
     { id: Tta, probe: probe_tta, },
     { id: Voc, probe: probe_voc, },
     { id: Alp, probe: probe_alp, },

@@ -19173,3 +19173,11 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 
 - 独立审查指出两个边界：首包之后按标称包长累加会跳过 Ogg 页 granule 重同步；`SpeexBits` 以 Int32 保存位长，超大包可能溢出。现在每页末包用当前 granule 更新下一包 PTS，EOS 末包时长按上一页 granule 与同页包数计算；解码前显式拒绝超过 `INT_MAX / 8` 字节的包。
 - `q8_n8_sine`、`abr_n8` 的首包 PTS `-120` / 末包时长 `40`，以及 `q8_n32_fpp2` 的首包 PTS `-1080` / 末包时长 `200` 均与 ffprobe 一致。wasm、wasm-gc 专项和 libavformat 1065 项回归通过，全目标检查 0 错误。
+
+## §640 TAK 16 位单声道/立体声解码（2026-11-29）
+
+- 移植 FFmpeg `tak.c`、`takdec.c`、`takdsp.c`、`tak_parser.c` 与原生 `takdec.c` demuxer：`tBaK` 元数据、STREAMINFO/LAST_FRAME、CRC-24/IEEE、帧同步与索引、LSB-first 位读取、50 组残差熵参数、分段残差、LPC 积分模式、子帧热启动、4–256 阶预测器和全部 0–7 立体声去相关模式。首轮范围为 16 位单声道/立体声；8/24 位、多声道和编码不在本片范围。
+- 新增 `libavcodec/tak*.mbt` 与 `libavformat/tak_demux.mbt`，接入 `FormatId::Tak`、`MediaFile`、`AudioDecoder`、`decode-audio`、JSON probe 和样本预算。`av_tak_open(verify_crc=true)` 校验元数据及帧头 CRC，`TakDecoder::decode_frame(verify_crc=true)` 校验帧负载 CRC。位读取器持有 `BytesView`，帧扫描不再复制剩余文件；无 `tBaK` 时从首帧 STREAMINFO 恢复裸帧流，跨帧采样率/声道/位深变化显式拒绝。
+- FATE `luckynight-partial.tak` 为 44.1 kHz、双声道、16 位、38 帧、418,950 样本/声道。MoonBit 完整 S16LE 输出 837,900 个交错样本，MD5 `97223f65c91213694a660d52f87f35aa`，与 FFmpeg 9.0.2 及 FATE 参考一致；初值 1 的 Adler-32 为 `0x4ec0971f`。CLI 导出 WAV 后重新解出的 PCM MD5 相同。
+- 三个关键整数语义：①`av_clip_intp2(v,13)` 的区间是 `[-8192,8191]`，不是 `[-4096,4095]`；②`decode_lpc` 模式 1 的 C 指针先自增，首系数不参与第一次累加；③预测器宽度每组从 `tmp - get_bits(2)` 重新计算，不跨组累减。残差环搬移在有效数据之后覆写前，C 的越界尾部不会参与卷积，MoonBit 对不可达尾部按零处理并在 FATE 全量样本上验证一致。
+- `libavformat/tak_wbtest.mbt` 内嵌完整 FATE 夹具，覆盖头/负载 CRC、38 帧 PTS、统一播放、样本预算、元数据损坏、帧头损坏、截断和无 `tBaK` 裸帧回退。`scripts/gen_tak_tables.mbtx` 从上游 `takdec.c` 生成 50 项 `xcodes` 表。wasm 与 wasm-gc 专项各 3 项通过，libavformat 整包 1069 项通过，全目标检查 0 错误；CLI WAV 的 PCM MD5 与参考一致。
