@@ -160,6 +160,7 @@ pub fn av_flv_audio_open(data : Bytes) -> Result[FlvAudioDemux, String] {
       }
       1 => ("adpcm_swf", 1, body + 1)
       2 => ("mp3", 1, body + 1)
+      4 | 5 | 6 => ("nellymoser", 1, body + 1)
       7 => ("pcm_alaw", 1, body + 1)
       8 => ("pcm_mulaw", 1, body + 1)
       0 | 3 =>
@@ -245,6 +246,19 @@ pub fn av_flv_audio_open(data : Bytes) -> Result[FlvAudioDemux, String] {
           return Err("flv: invalid Dolby audio frame")
         }
         (header.sample_rate, header.channels, 256 * header.num_blocks)
+      }
+      "nellymoser" => {
+        // Sound formats 4 and 5 fix the rate; format 6 uses the rate bits.
+        let blocks = payload / 64
+        if blocks == 0 {
+          return Err("flv: incomplete Nellymoser block")
+        }
+        let rate = match format {
+          4 => 16000
+          5 => 8000
+          _ => 44100 << ((flags >> 2) & 3) >> 3
+        }
+        (rate, 1, blocks * 256)
       }
       "adpcm_swf" => {
         let rate = 44100 << ((flags >> 2) & 3) >> 3

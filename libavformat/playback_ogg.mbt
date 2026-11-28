@@ -2,6 +2,7 @@
 priv enum PlaybackOggCodec {
   Vorbis
   Flac
+  Speex
 }
 
 ///|
@@ -15,6 +16,9 @@ fn playback_ogg_codec(data : Bytes) -> PlaybackOggCodec? {
   } else if first_segment >= 5 &&
     data[start:start + 5].to_owned() == b"\x7fFLAC" {
     Some(Flac)
+  } else if first_segment >= 8 &&
+    data[start:start + 8].to_owned() == b"Speex   " {
+    Some(Speex)
   } else {
     None
   }
@@ -51,6 +55,13 @@ fn playback_ogg_open(
         Err(e) => raise DemuxError(e)
       }
       (OggFlac(d), "flac", d.sample_rate, d.channels, d.streaminfo)
+    }
+    Speex => {
+      let d = match av_ogg_speex_open(data) {
+        Ok(value) => value
+        Err(e) => raise DemuxError(e)
+      }
+      (OggSpeex(d), "speex", d.rate, d.channels, d.extradata)
     }
   }
   {

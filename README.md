@@ -16,7 +16,7 @@
 
 ## 编解码支持范围
 
-截至 2026-11-27，主要格式的实现情况如下。
+截至 2026-11-29，主要格式的实现情况如下。
 
 | 格式 | 解码 | 编码 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
 | MOV 音轨 | 支持 G.711 A-law/μ-law 及 `fl32`/`fl64` 大端和小端浮点 PCM | 见各编码器的封装支持 |
-| FLV 音轨 | 支持传统 FLV 的 AAC-LC、MP3、8/16 位 PCM、G.711 和 Flash ADPCM，以及单音轨 Enhanced FLV 的 AAC-LC、MP3、Opus、FLAC、AC-3 和 E-AC-3 | 支持纯音频 Flash ADPCM、AAC-LC 和 Enhanced FLV FLAC |
+| FLV 音轨 | 支持传统 FLV 的 AAC-LC、MP3、Nellymoser、8/16 位 PCM、G.711 和 Flash ADPCM，以及单音轨 Enhanced FLV 的 AAC-LC、MP3、Opus、FLAC、AC-3 和 E-AC-3 | 支持纯音频 Flash ADPCM、AAC-LC、Nellymoser 和 Enhanced FLV FLAC |
 | Flash ADPCM | 支持 FLV 和 WAV（标签 `0x5346`）中的 2/3/4/5 位单声道及立体声音轨 | 支持写入单声道和立体声 4 位 Flash ADPCM FLV |
 | WAV ADPCM | 支持 IMA WAV、Microsoft、Yamaha、Dialogic OKI 及单声道和立体声 Creative ADPCM（标签 `0x0200`） | 支持单声道和立体声 IMA WAV、Microsoft 和 Yamaha ADPCM |
 | Duck IMA ADPCM | 支持 WAV 中的立体声 DK3（`0x0062`）及单声道和立体声 DK4（`0x0061`） | 未实现 |
@@ -83,7 +83,9 @@
 | SMPTE 302M | 支持 MPEG-TS 的 `BSSD` PCM 音轨，48 kHz、16/20/24 位、2/4/6/8 声道 | 支持写入同规格的纯音频 MPEG-TS |
 | GSM 06.10 | 支持裸 `.gsm`、MOV、AIFF-C 和 CAF 的单声道音轨，以及 WAV、Wave64 和 CAF 中的 WAV49（65 字节块） | 支持写入裸 `.gsm`、MOV、AIFF-C 和 CAF 的原生 GSM，以及 WAV、Wave64 和 CAF 中的 WAV49 |
 | MACE 3:1 / 6:1 | 支持 MOV、AIFF-C 和 CAF 中的单声道及立体声 `MAC3`、`MAC6` 音轨 | 未实现 |
-| SBC / mSBC | 支持裸 `.sbc`、`.msbc`，含 4/8 子带、单声道、双声道和联合立体声 | 未实现 |
+| SBC / mSBC | 支持裸 `.sbc`、`.msbc`，含 4/8 子带、单声道、双声道和联合立体声 | 支持导出裸 `.sbc`（16/32/44.1/48 kHz 单声道或立体声）和 16 kHz 单声道 `.msbc`，码流与 FFmpeg 逐字节一致 |
+| Nellymoser | 支持 FLV 中的 8/11.025/16/22.05/44.1 kHz 单声道音轨 | 支持导出纯音频 FLV（8/11.025/16/22.05/44.1 kHz 单声道），码流和时间戳与 FFmpeg 一致 |
+| Speex | 支持 Ogg Speex 8/16/32 kHz NB/WB/UWB、单声道和立体声，覆盖 CBR/VBR/ABR、多帧包和 Vorbis 评论 | 未实现 |
 | DSD | 支持 `.dsf` 与未压缩 `.dff`（DSDIFF），输出采样率为 DSD 位率的 1/8 | 未实现 |
 | DST | 支持 `.dff` 中采用共享分段的算术编码 DST，复用 DSD 滤波器输出 PCM | 未实现 |
 | MLP、TrueHD | 支持裸码流和 Matroska。蓝光 M2TS 中的 TrueHD 与 AC-3 兼容子流可分别解码。读取裸 `.spdif`、WAV、Wave64 和 RIFX 中的 Dolby MAT TrueHD | 可将从主同步单元开始的 TrueHD 裸流封装为 Dolby MAT `.spdif` |
@@ -619,6 +621,31 @@ moon run --target wasm cmd/decode-audio -- mono.wav --format w64_gsm_ms --output
 ```
 
 单声道输入自动重采样到 8 kHz。原生 GSM 每包 160 个样本，WAV49 每包 320 个样本。MOV 编辑列表、CAF 包表及 WAV／Wave64 的 `fact` 块记录有效样本数，回读时据此裁剪末包。裸 GSM 和 AIFF-C 解码输出整包样本。已有裸 GSM 可用 `av_mov_mux_gsm` 重封装。
+
+### SBC 和 mSBC 音频
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --format sbc --output track.sbc
+moon run --target wasm cmd/decode-audio -- voice.wav --format msbc --output voice.msbc
+```
+
+`--format sbc` 沿用输入采样率（16、32、44.1 或 48 kHz），支持单声道和立体声。`--format msbc` 把单声道输入重采样到 16 kHz。帧布局和 bitpool 按 FFmpeg 的默认音频码率 128 kb/s 推导，编码结果与 FFmpeg 9.0.2 逐字节一致。只写入完整帧，末尾不足一帧的样本被丢弃，与 FFmpeg 相同。
+
+### Nellymoser 音频
+
+```sh
+moon run --target wasm cmd/decode-audio -- voice.wav --format flv_nellymoser --output voice.flv
+```
+
+FLV 音轨中的 Nellymoser（SoundFormat 4、5、6）可直接解码播放。`--format flv_nellymoser` 要求单声道输入，采样率为 8、11.025、16、22.05 或 44.1 kHz。编码结果与 FFmpeg 9.0.2 逐字节一致。码流与采样率无关。末尾不足一块的样本补零成块；最后一块的有效样本少于 128 个时（输入恰好是整块时也算），再补一块静音收尾，与 FFmpeg 相同。标签时间戳沿用 FFmpeg 的算法：每块从「起点减 128 样本」处计时，整体平移使首块为 0。
+
+### Ogg Speex 解码
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.spx --output decoded.wav
+```
+
+支持 8 kHz 窄带、16 kHz 宽带和 32 kHz 超宽带，单声道或强度立体声。读取 Speex 头、Vorbis 评论和多帧音频包，按页 granule 计算时间戳。20 组 Speex 1.2.1 参考样本（CBR、VBR、ABR、不同质量、多帧包、立体声和标签）解码后的完整 f32 输出与 FFmpeg 9.0.2 逐位一致。当前不提供 Speex 编码。
 
 ### 图像编码
 

@@ -40,6 +40,9 @@ fn main raise {
     println("  --format roq exports mono or stereo RoQ at 22.05 kHz")
     println("  --format kvag or apm writes mono/stereo game audio")
     println("  --format argo_asf writes mono/stereo Argonaut ASF")
+    println("  --format sbc writes mono or stereo SBC at 16/32/44.1/48 kHz")
+    println("  --format msbc writes mono 16 kHz mSBC")
+    println("  --format flv_nellymoser writes mono Nellymoser in FLV")
     println("  --format wsaud writes mono/stereo Westwood AUD")
     println("  --format aifc_ima4 writes mono/stereo Apple IMA4 in AIFF-C")
     println("  --format aifc_gsm writes mono GSM in AIFF-C")
@@ -359,7 +362,9 @@ fn main raise {
     | "flv_aac"
     | "flv_flac"
     | "apm"
-    | "argo_asf" => {
+    | "argo_asf"
+    | "sbc"
+    | "flv_nellymoser" => {
       guard output != "" else {
         fail("decode-audio: \{format} requires --output")
       }
@@ -372,6 +377,7 @@ fn main raise {
     "roq" => 22050
     "daud" => 96000
     "wve" => 8000
+    "msbc" => 16000
     "ts_s302m" => 48000
     "alp" => {
       guard output != "" else { fail("decode-audio: alp requires --output") }
@@ -433,6 +439,9 @@ fn main raise {
         "alp" => audio.to_alp(pcm=alp_pcm)
         "kvag" | "apm" => audio.to_ima_game(apm=format == "apm")
         "argo_asf" => audio.to_argo_asf()
+        "sbc" => audio.to_sbc()
+        "msbc" => audio.to_sbc(msbc=true)
+        "flv_nellymoser" => audio.to_flv_nellymoser()
         "wsaud" => audio.to_wsaud()
         "aifc_ima4" => audio.to_aifc_ima4()
         "aifc_gsm" => audio.to_aifc_gsm()

@@ -36,6 +36,7 @@ fn MediaFile::stream_timebase(
     OggOpus(_) => Some((48000.0, 0.0))
     OggVorbis(demux) => Some((demux.sample_rate.to_double(), 0.0))
     OggFlac(demux) => Some((demux.sample_rate.to_double(), 0.0))
+    OggSpeex(demux) => Some((demux.rate.to_double(), 0.0))
     AsfAudio(_) | FlvAudio(_, _) | SmjpegAudio(_, _, _) => Some((1000.0, 0.0))
     RealMediaAudio(_) => Some((1000.0, 0.0))
     RawAdts(_, _, _) => Some((self.streams[index].sample_rate.to_double(), 0.0))

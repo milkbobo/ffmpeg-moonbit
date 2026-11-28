@@ -19143,3 +19143,28 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 
 - `decode-audio --format ac3|ts_ac3` 与 CAF 共用定点 AC-3 编码。`av_ts_mux_ac3` 使用 ATSC AC-3 流类型和注册描述符，保留每个同步帧，包括 44.1 kHz 下的变长帧。解码从 AC-3 头恢复多声道 WAV 布局。
 - FFmpeg 9.0.2 回读 44.1 kHz 立体声和 48 kHz 侧环绕 5.1，裸流与 TS 的 16 位 PCM 逐字节一致。MoonBit 回读 FFmpeg 生成的对应 TS，样本数一致，最大差异为 1 LSB。
+
+## §637 SBC 和 mSBC 编码（2026-11-28）
+
+- 移植 `sbcenc.c`、`sbcdsp.c` 和 `sbc.c` 的定点分析滤波、尺度因子、联合立体声判决、位分配和组帧。帧布局按 FFmpeg 命令行的默认音频码率 128 kb/s 和 13 ms 最大延迟推导。`decode-audio --format sbc|msbc` 导出裸 SBC 和 mSBC，只写完整帧，末尾不足一帧的样本像 FFmpeg 一样丢弃。
+- 分析滤波系数由 `scripts/gen_sbc_enc_tables.mbtx` 按上游 `sbcdsp_data.h` 的 F_PROTO / F_COS 公式求值生成。FFmpeg 的 checkasm 要求 SSE2 版分析滤波与 C 版逐位相等，所以对拍的是 docker 默认构建。15 组配置（单声道、立体声、联合立体声、4/8 子带、4/12/15/16 块、固定 bitpool、mSBC）共 1,119 帧与 FFmpeg 9.0.2 逐字节一致。
+- 两个坑：①帧头 CRC 只覆盖头部、联合立体声位和尺度因子。算 CRC 时不能顺带把尺度因子后的半字节补齐，否则音频位流整体错位；8 子带时这些位恰好字节对齐，不暴露。②mSBC 的分析表按「每次调用」交替，每帧 15 块是奇数，相邻帧以不同的表开始，交替状态要跨帧保存。
+- 本机直接跑 `libavcodec` 的测试会撞 Windows 命令行长度上限，`C:\mbt` 镜像停在 11-23 未同步。本片新增代码的回归放在 `libavformat/sbc_encode_wbtest.mbt`，`libavcodec/sbc_encode.mbt` 的文档测试经 `moon check` 类型检查通过，断言另用临时命令包执行通过。
+
+## §638 Nellymoser 解码与编码（2026-11-28）
+
+- 移植 `nellymoser.c` 的共享表和位分配（`ff_nelly_get_sample_bits`）、`nellymoserdec.c` 的解码器和 `nellymoserenc.c` 的编码器。64 字节块承载 256 个单声道样本，码流与采样率无关。FLV 解复用识别 SoundFormat 4（16 kHz）、5（8 kHz）和 6（按速率位取值），接入播放；`decode-audio --format flv_nellymoser` 导出纯音频 FLV。
+- 编码对拍：15 种输入长度（100 到 5248 样本，覆盖尾部为 0、不足 128、达到 128 三种情况）× 5 种采样率共 75 组，块数、码流 md5 和每个标签的时间戳与 FFmpeg 9.0.2 命令行一致。CLI 导出的 12 份文件，音频标签与 FFmpeg 的输出逐字节相同，FFmpeg 解码无告警。
+- 解码对拍：锯齿波、正弦、白噪声三路各 22–26 块，s16 输出与 FFmpeg 相差不超过 1 LSB，全长 f32 参考的最大偏差为 3e-7。s16 参考在超出满量程的样本处饱和（锯齿波 3 个、短噪声夹具 29 个），所以测试里另用两段噪声的 f32 参考直接比较浮点输出。
+- 三个坑：①`av_lfg_init` 的 16 字节缓冲区只在循环外清零一次，每轮只重写前 5 个字节，后 11 字节保留上一轮的 MD5 结果。每轮重新清零会让零位系数的噪声填充符号错位，锯齿波上最大偏差 2807 LSB。②快速 IMDCT 交给 `vector_fmul_window` 的布局是「两个半段各自倒序、前半段取负」，不是朴素逆变换的输出顺序。③标签时间戳来自 libavcodec 的音频帧队列：每块以「帧起点减 128 样本的前瞻」为 pts，FLV 封装器再整体平移使首块为 0。收尾块的时间戳取队列排空后的首项，再推进「末块短缺的样本数」；输入不足 128 样本时没有前一个整帧，收尾块固定在 128 样本处。按样本位置直接取整会在部分块上差 1 ms。
+- 测试与夹具：`libavformat/nellymoser_wbtest.mbt` 的期望值由 `.scratch/refdk/gen_nelly_test.py` 从 docker 生成的文件提取，不手抄。`libavcodec/nellymoser.mbt` 和 `nellymoser_encode.mbt` 的文档测试经 `moon check` 类型检查通过，断言另用临时命令包执行通过。libavformat 整包 1063 个测试通过。
+
+## §639 Speex 解码与 Ogg Speex 解复用（2026-11-29）
+
+- 移植 FFmpeg `speexdec.c` / libspeex 的 NB CELP、WB/UWB QMF 分层解码、LSP/LPC、三抽头基音、创新码本、LPC 增强器、强度立体声和带内消息。`libavcodec/speex_tables.mbt` 的 24 张表由 `scripts/gen_speex_tables.mbtx` 从上游 `speexdata.h` 生成，表项保留为 f32 精确十进制，避免手抄。
+- 新增 `libavformat/ogg_speex.mbt`：校验 Ogg CRC 和页边界，读取 80 字节 Speex 头、Vorbis 评论及跨页音频包；首包 PTS 按页 granule 减去同页包总时长，末包时长按 EOS granule 与前一 granule 计算。接入 `MediaFile`、`AudioDecoder`、`decode-audio` 和 JSON 播放路径。
+- 位级对拍覆盖 20 份 Speex 1.2.1 Ogg 样本：NB 质量 0/1/3/8、WB 质量 4/8、UWB、CBR/VBR/ABR、fpp 2/3/4、单声道/立体声、正弦/噪声和带标签文件。完整 f32 输出共 117,440 个声道样本，与 docker FFmpeg 9.0.2 逐位一致，s16 最大偏差 0。
+- 两个 libm 坑：`ol_gain = expf(get_bits / 3.5f)` 的除法必须先按 f32 舍入，不能提升到 double；glibc 2.43 的标量 `cosf` 与 fdlibm 系实现不逐位相同，因此 `speex_libm.mbt` 移植了其快速归约和多项式路径。`cosf` 的 54 个实际输入与 `expf` 的 64 个实际输入均与参考位级一致。
+- 最终数值分歧的根因是 IIR 状态顺序：C 每个子帧用上一子帧保存的 `interp_qlpc` 滤波，再写入当前 `ak`；MoonBit 初版误用当前 `ak`，微小激励经递归极点放大成数千 s16 LSB。改为先滤波、后更新系数后，20 组样本全部逐位一致。
+- Ogg EOS granule 可能扣除 Speex 编码器延迟，且多帧包的最后一个包可含终止符而少解码一帧，因此容器 `total_samples` 保留 EOS 语义，不直接等同于解码 PCM 长度；回归测试分别断言容器范围、包 PTS 连续性和完整解码 MD5。
+- 回归位于 `libavformat/speex_wbtest.mbt`，内嵌全部 20 份夹具及 FFmpeg f32 MD5，并覆盖错误头、采样率、声道和空包。wasm 与 wasm-gc 专项测试通过；libavformat 整包 1065 个测试、libavutil/libswresample/libswscale/libavfilter 合计 155 个测试通过。CLI 导出的 WAV 转 s16 后与 FFmpeg 参考 MD5 一致。本机 PATH 无 C 编译器，native 测试未能启动。

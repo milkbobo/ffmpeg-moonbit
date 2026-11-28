@@ -65,6 +65,39 @@ pub fn av_sbc_open(data : Bytes) -> Result[RawAudioTrack, String] {
 }
 
 ///|
+/// Encode mono or stereo as a raw SBC stream, or mono as mSBC. SBC keeps
+/// the input rate, which must be 16, 32, 44.1 or 48 kHz; mSBC resamples to
+/// 16 kHz. Only whole frames are written, as FFmpeg does, so an incomplete
+/// final frame is dropped.
+pub fn DecodedAudio::to_sbc(
+  self : DecodedAudio,
+  msbc~ : Bool = false,
+) -> Bytes raise MediaError {
+  if msbc {
+    guard self.channels == 1 else {
+      raise UnsupportedCodec("mSBC export requires a mono track")
+    }
+  } else {
+    guard self.channels == 1 || self.channels == 2 else {
+      raise UnsupportedCodec("SBC export requires mono or stereo")
+    }
+  }
+  let audio = if msbc && self.sample_rate != 16000 {
+    self.resample_to(16000)
+  } else {
+    self
+  }
+  let samples = @swr.swr_flt_planar_to_s16(audio.samples, audio.channels) catch {
+    error => raise DecodeError(error.to_string())
+  }
+  match
+    @libavcodec.encode_sbc(samples[:], audio.sample_rate, audio.channels, msbc~) {
+    Ok(data) => data
+    Err(error) => raise DecodeError(error)
+  }
+}
+
+///|
 /// FFmpeg's raw SBC format uses the extension. Buffer-only playback probes
 /// the protected header and checks the next frame boundary when available.
 fn probe_sbc(pd : ProbeData) -> Int32 {

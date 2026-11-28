@@ -123,6 +123,7 @@ pub(all) enum Source {
   OggOpus(OggOpusDemux)
   OggVorbis(OggVorbisDemux)
   OggFlac(OggFlacDemux)
+  OggSpeex(OggSpeexDemux)
   StillImage(Bytes)
   Wav(WavDemux, Bytes)
   AiffAudio(AiffDemux, Bytes)
@@ -1091,6 +1092,18 @@ pub fn MediaFile::next_packet(
         keyframe: true,
       })
     }
+    OggSpeex(demux) => {
+      let index = self.cursor[0]
+      guard index < demux.packets.length() else { return None }
+      self.cursor[0] = index + 1
+      let packet = demux.packets[index]
+      Some({
+        stream_index: 0,
+        data: packet.data,
+        pts: packet.pts,
+        keyframe: true,
+      })
+    }
     Wav(demux, data) => {
       let cur = self.cursor[0]
       if cur >= demux.packets.length() {
@@ -1333,6 +1346,8 @@ pub(all) enum AudioDec {
   MonkeyAudio(@libavcodec.ApeDecoder)
   Cook(@libavcodec.CookDecoder)
   Sipr(@libavcodec.SiprDecoder)
+  Nellymoser(@libavcodec.NellymoserDecoder)
+  Speex(@libavcodec.SpeexDecoder)
   RealAudio144(@libavcodec.Ra144Decoder)
   RealAudio288(@libavcodec.Ra288Decoder)
   AmrNb(@libavcodec.AmrNbDecoder)
@@ -1585,6 +1600,24 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
         raise DecodeError("adpcm_swf: expected one or two channels")
       }
       { dec: AdpcmSwf, channels: info.channels, sample_rate: info.sample_rate, }
+    }
+    "nellymoser" =>
+      {
+        dec: Nellymoser(@libavcodec.nellymoser_decoder_new()),
+        channels: 1,
+        sample_rate: info.sample_rate,
+      }
+    "speex" => {
+      let dec = match
+        @libavcodec.speex_decoder_new(
+          info.extradata,
+          info.sample_rate,
+          info.channels,
+        ) {
+        Ok(value) => value
+        Err(e) => raise DecodeError(e)
+      }
+      { dec: Speex(dec), channels: dec.nb_channels, sample_rate: dec.rate, }
     }
     "adpcm_ima_qt" =>
       match @libavcodec.adpcm_ima_qt_decoder_new(info.channels) {
@@ -2559,6 +2592,28 @@ pub fn AudioDecoder::decode(
           })
         Err(e) => raise DecodeError(e)
       }
+    Nellymoser(dec) =>
+      match dec.decode_packet(pkt.data) {
+        Ok(pcm) =>
+          Some({
+            samples: [pcm],
+            nb_samples: pcm.length(),
+            sample_rate: self.sample_rate,
+            pts: playback_optional_pts(pkt.pts),
+          })
+        Err(e) => raise DecodeError(e)
+      }
+    Speex(dec) =>
+      match dec.decode_packet(pkt.data) {
+        Ok(rows) =>
+          Some({
+            samples: rows,
+            nb_samples: rows[0].length(),
+            sample_rate: self.sample_rate,
+            pts: playback_optional_pts(pkt.pts),
+          })
+        Err(e) => raise DecodeError(e)
+      }
     RealAudio144(dec) => {
       // The C decoder consumes a packet 20 bytes at a time and refuses only
       // a trailing partial frame (`Frame too small`) - after the complete
@@ -3322,7 +3377,9 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
       Some(demux.total_samples.to_double() / demux.sample_rate.to_double())
     OggFlac(demux) if demux.total_samples > 0L =>
       Some(demux.total_samples.to_double() / demux.sample_rate.to_double())
-    OggVorbis(_) | OggFlac(_) => None
+    OggSpeex(demux) if demux.total_samples > 0L =>
+      Some(demux.total_samples.to_double() / demux.rate.to_double())
+    OggVorbis(_) | OggFlac(_) | OggSpeex(_) => None
     Mov(movie, _) =>
       if movie.timescale != 0U && movie.duration > 0UL {
         Some(movie.duration.to_double() / movie.timescale.to_double())
