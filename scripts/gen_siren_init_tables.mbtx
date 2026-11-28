@@ -1,0 +1,55 @@
+---
+import {
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/x/fs",
+}
+---
+
+///|
+fn main raise {
+  let encoded = "/v9/OfQEtTkCAAA68gQ1OgAAgDr3BLU6/v//OvUENTv7/3878gS1OwEAADzzBDU8//9/PPUEtTwAAAA98gQ1Pf7/fz30BLU9////" +
+    "PfMENT7//38+8wS1Pv///z7zBDU/AACAP/MEtT8AAABA8wQ1QAAAgEDzBLVAAAAAQfIENUEBAIBB9AS1Qf///0HyBDVCAACAQvME" +
+    "tUL+//9C9AQ1QwIAgEPyBLVDAQAARPAENUT+/39E9QS1RPv//0TyBDVFAQCARfAEtUX///9F7gQ1Rvz/f0bzBLVGAQAAR/cENUcE" +
+    "AIBH7wS1R/z//0fzBDVIAQCASPcEtUj3//9I7wQ1SXHZIDurRfE7kA5JPIa8jDzn8LQ8KSTdPAirAj0swxY9YdoqPYrwPj2FBVM9" +
+    "MxlnPXQrez0Unoc9mKWRPTasmz3esaU9gLavPQ26uT11vMM9p73NPZW91z0uvOE9Y7nrPSO19T1gr/89BNQEPobPCT4vyg4+98MT" +
+    "PtW8GD7CtB0+tqsiPqmhJz6Sliw+bIoxPi59Nj7Pbjs+SF9APpJORT6kPEo+dSlPPgEVVD49/1g+I+hdPqvPYj7MtWc+gJpsPrx9" +
+    "cT59X3Y+uD97PjQPgD7AfYI+f+uEPmxYhz6ExIk+wS+MPiKajj6hA5E+O2yTPu3TlT6yOpg+hqCaPmcFnT5PaZ8+PMyhPikupD4S" +
+    "j6Y+9e6oPs1Nqz6Wq60+TQiwPu9jsj52vrQ+4Re3PipwuT5Ox7s+Sh2+PhlywD65xcI+JRjFPlppxz5Tuck+DgjMPodVzj67odA+" +
+    "pOzSPkE21T6Nftc+hcXZPiUL3D5qT94+T5LgPtLT4j7uE+U+oVLnPueP6T66y+s+GwbuPgM/8D5wdvI+X6z0Psrg9j6wE/k+DUX7" +
+    "Pt10/T4do/8+5OcAP2/9AT8sEgM/GiYEPzg5BT+DSwY/+lwHP5ttCD9lfQk/VowKP2uaCz+lpww//7MNP3u/Dj8Vyg8/zNMQP5/c" +
+    "ET+L5BI/j+sTP6rxFD/Z9hU/HPsWP3D+Fz/UABk/RgIaP8UCGz9QAhw/5AAdP4D+HT8j+x4/y/YfP3bxID8j6yE/0OMiP3zbIz8l" +
+    "0iQ/ysclP2m8Jj8BsCc/kKIoPxWUKT+OhCo/+XMrP1ZiLD+jTy0/3jsuPwYnLz8ZETA/FvowP/zhMT/JyDI/fK4zPxKTND+MdjU/" +
+    "51g2PyM6Nz88Gjg/NPk4PwfXOT+0szo/O487P5ppPD/PQj0/2Ro+P7fxPj9nxz8/6ZtAPzpvQT9aQUI/SBJDPwHiQz+FsEQ/0X1F" +
+    "P+dJRj/DFEc/Zd5HP8umSD/1bUk/4DNKP4z4Sj/4u0s/IX5MPwg/TT+r/k0/CL1OPx96Tz/vNVA/dfBQP7KpUT+kYVI/SRhTP6HN" +
+    "Uz+qgVQ/ZDRVP87lVT/llVY/qkRXPxryVz82nlg/+0hZP2ryWT+Amlo/PkFbP6DmWz+oilw/Uy1dP6LOXT+Rbl4/Ig1fP1KqXz8i" +
+    "RmA/juBgP5h5YT8+EWI/f6diP1o8Yz/Oz2M/2mFkP33yZD+4gWU/hw9mP+ybZj/kJmc/cLBnP404aD88v2g/ekRpP0rIaT+nSmo/" +
+    "k8tqPwtLaz8RyWs/okVsP77AbD9kOm0/k7JtP0spbj+Lnm4/UhJvP6CEbz9z9W8/zGRwP6jScD8JP3E/7KlxP1MTcj86e3I/ouFy" +
+    "P4xGcz/1qXM/3Qt0P0RsdD8py3Q/iyh1P2uEdT/G3nU/njd2P/COdj+95HY/BDl3P8WLdz//3Hc/six4P9x6eD9/x3g/mBJ5Pyhc" +
+    "eT8upHk/qup5P5svej8Cc3o/3bR6Pyz1ej/uM3s/JHF7P82sez/o5ns/dh98P3ZWfD/ni3w/yb98PxzyfD/gIn0/FFJ9P7h/fT/M" +
+    "q30/T9Z9P0H/fT+iJn4/ckx+P7Bwfj9ck34/d7R+P//Tfj/18X4/WA5/Pygpfz9mQn8/EFp/Pydwfz+rhH8/nJd/P/iofz/BuH8/" +
+    "9sZ/P5jTfz+l3n8/Huh/PwPwfz9U9n8/Eft/Pzn+fz/N/38/"
+  let data = @base64.decode(encoded)
+  let out = StringBuilder()
+  out.write_string(
+    "///|\n/// Exact f32 initialization tables dumped from the FFmpeg Siren decoder.\n\n",
+  )
+  for
+    (name, offset, count) in [
+      ("siren_standard_deviation", 0, 64),
+      ("siren_window", 256, 320),
+    ] {
+    out.write_string("///|\nlet \{name} : Array[Double] = [\n")
+    for i in 0..<count {
+      let at = offset + i * 4
+      let bits = data[at].to_uint() |
+        (data[at + 1].to_uint() << 8) |
+        (data[at + 2].to_uint() << 16) |
+        (data[at + 3].to_uint() << 24)
+      out.write_string(
+        "  Float::reinterpret_from_uint(\{bits}U).to_double(),\n",
+      )
+    }
+    out.write_string("]\n\n")
+  }
+  @fs.write_string_to_file("libavcodec/siren_init_tables.mbt", out.to_string())
+}

@@ -19190,3 +19190,13 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - 四个位流边界语义：①subframe 长度宽度是 `av_log2(max_num_subframes - 1) + 1`，不能对 `log2_max_num_subframes` 再取 log2；②无长度前缀帧可在不消耗 packet 字节时输出，调用方必须用同一剩余包继续取帧；③24 位解码器输出左移 8 位的 S32，转 S24 参考时算术右移 8，CLI 转 S16 时按 `audioconvert.c` 的整数路径算术右移 16，不能走浮点舍入；④C 在末帧残差越界后仍继续重建并输出，MoonBit 保留该行为以匹配 FATE 的最后一帧。
 - `libavformat/wmalossless_realdata_wbtest.mbt` 内嵌四份 FATE 码流和一份 WAV 重封装码流，断言 packet 数量/MD5、PCM 前缀、样本数、完整 PCM MD5 和 CLI S16 WAV MD5。ASF 解复用新增文件级 fragment 组装、变宽字段边界检查、缺口零填充及 EOF 短包；reservoir 失效时同步复位写指针。`scripts/gen_wmalossless_fixtures.mbtx` 从 `.scratch/wmalossless` 重新生成测试夹具。算术残差编码、超过 2 声道和编码器不在本片范围。
 - wasm 与 wasm-gc 的 libavformat 整包分别 1,584 / 1,496 项通过，全目标检查 0 错误。libavcodec 的按文件测试仍受 Windows 命令行长度限制，未能生成测试驱动；新解码器的功能由 libavformat 端到端回归覆盖。CLI 将 24 位 WAV 转为 S16 后的 MD5 为 `d69a8cb774f433441789274d8141d669`，与 FFmpeg 9.0.2 一致。
+
+## §642 MSN Siren 解码（2026-11-29）
+
+- 移植 FFmpeg `siren.c` 的 MSN Siren14/16 熵解码：包络差分树、速率控制分类、7 组向量码表、符号/噪声填充、PRNG、备份帧与错误恢复，以及 f32 MLT 逆变换和重叠窗口。新增 `libavcodec/siren.mbt`、`siren_decode.mbt`、`siren_dsp.mbt`、`siren_tables.mbt` 和从参考初始化输出提取的 `siren_init_tables.mbt`。
+- WAV 标签 `0x028E` 映射为 `msnsiren`，接入 `MediaFile`、`AudioDecoder`、`decode-audio` 和 wasm probe。首轮容器范围为 16 kHz 单声道 WAV；标准 Siren 解码核心同时保留，VIVO 容器尚未接入。
+- FATE `msnsiren2.wav` 为 16 kHz、单声道、204 帧、65,280 样本。MoonBit 与 FFmpeg 9.0.2 参考 PCM 逐样本比较，最大差异 1 LSB（65,280 个样本中 11 个相差 1，其余完全一致）。CLI 导出 WAV 的样本数和时长一致。
+- 四个容易静默出错的语义：①包络差分树是 do-while，首个节点也必须读一位；②向量树遍历的 `show_bits1` 后必须真实消费该位；③速率控制的 `category_balance` 与 min/max 调整共用一块 64 项暂存数组，最后 15 项会横跨两个写入区，拆成两个数组会从第 12 帧开始分叉；④Siren 使用逆 MDCT，窗口调用的 `src0` 已先偏移半帧，`vector_fmul_window` 内部还会再偏移一次，因此实际读取上一变换的第二半。
+- `libavformat/siren_realdata_wbtest.mbt` 同时覆盖 codec core、统一播放和短包/非法采样率边界；完整参考 PCM 内嵌于 `siren_fixture_wbtest.mbt`。`scripts/gen_siren_tables.mbtx` 从上游 `siren.c` 提取整数/浮点码表，`scripts/gen_siren_fixture.mbtx` 从 `.scratch/siren` 重新生成 WAV 与 PCM 夹具。
+- 独立审查补齐三个边界：WAV packet 时长按 `编码帧数 × 320` 计算，包内每帧 PTS 再递增 320；多帧包只解码完整帧，尾残字节不再丢弃已输出帧；Microsoft Siren 接受 22,050 Hz 等非整字节帧长（441 bit/55 byte），不额外要求 `% 8 == 0`。
+- wasm 与 wasm-gc 的 libavformat 整包各 1,079 项通过，全目标检查 0 错误；三个生成脚本均验证可重复生成相同文件。CLI 实际导出 65,280 样本、4.08 秒 WAV，无读取错误。

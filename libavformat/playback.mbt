@@ -1369,6 +1369,7 @@ pub(all) enum AudioDec {
   /// `decode` call did not return yet.
   WmaPro(@libavcodec.WmaProDecoder, Ref[Array[AudioFrame]])
   WmaLossless(@libavcodec.WmaLosslessDecoder, Ref[Array[AudioFrame]])
+  Siren(@libavcodec.SirenDecoder, Ref[Array[AudioFrame]])
   MonkeyAudio(@libavcodec.ApeDecoder)
   Cook(@libavcodec.CookDecoder)
   Sipr(@libavcodec.SiprDecoder)
@@ -1645,6 +1646,20 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
         Err(e) => raise DecodeError(e)
       }
       { dec: Speex(dec), channels: dec.nb_channels, sample_rate: dec.rate, }
+    }
+    "siren" | "msnsiren" => {
+      if info.channels != 1 {
+        raise DecodeError("siren: expected mono")
+      }
+      let dec = match
+        @libavcodec.SirenDecoder::new(
+          info.codec_id == "msnsiren",
+          info.sample_rate,
+        ) {
+        Ok(value) => value
+        Err(e) => raise DecodeError(e)
+      }
+      { dec: Siren(dec, Ref([])), channels: 1, sample_rate: info.sample_rate, }
     }
     "adpcm_ima_qt" =>
       match @libavcodec.adpcm_ima_qt_decoder_new(info.channels) {
@@ -2393,6 +2408,42 @@ fn playback_wmalossless_frames(
 }
 
 ///|
+fn playback_siren_frames(
+  dec : @libavcodec.SirenDecoder,
+  data : Bytes,
+  rate : Int32,
+  pts : Int64,
+) -> Array[AudioFrame] raise MediaError {
+  let frames : Array[AudioFrame] = []
+  let mut pos = 0
+  let mut frame_index = 0
+  let frame_bytes = dec.frame_bytes()
+  while pos < data.length() &&
+        (frame_bytes == 0 || pos + frame_bytes <= data.length()) {
+    let (used, frame) = match dec.decode_packet(data[pos:].to_owned()) {
+      Ok(value) => value
+      Err(e) => raise DecodeError(e)
+    }
+    match frame {
+      Some(samples) =>
+        frames.push({
+          samples: [samples],
+          nb_samples: samples.length(),
+          sample_rate: rate,
+          pts: Some(pts + frame_index.to_int64() * 320L),
+        })
+      None => ()
+    }
+    frame_index += 1
+    if used <= 0 {
+      break
+    }
+    pos += used
+  }
+  frames
+}
+
+///|
 /// `aac_decode_frame_int` consumes an in-band ADTS header when a packet
 /// starts with the 12-bit syncword: 7 bytes, plus the 2-byte CRC when
 /// `protection_absent` is clear.
@@ -2648,6 +2699,23 @@ pub fn AudioDecoder::decode(
     WmaLossless(dec, pending) => {
       if pending.val.length() == 0 {
         pending.val = playback_wmalossless_frames(
+          dec,
+          pkt.data,
+          self.sample_rate,
+          pkt.pts,
+        )
+      }
+      if pending.val.length() == 0 {
+        None
+      } else {
+        let first = pending.val[0]
+        pending.val = pending.val[1:].to_owned()
+        Some(first)
+      }
+    }
+    Siren(dec, pending) => {
+      if pending.val.length() == 0 {
+        pending.val = playback_siren_frames(
           dec,
           pkt.data,
           self.sample_rate,
@@ -3333,6 +3401,8 @@ pub fn AudioDecoder::decode_all(
       playback_wmapro_frames(dec, pkt.data, self.sample_rate, Some(pkt.pts))
     WmaLossless(dec, _) =>
       playback_wmalossless_frames(dec, pkt.data, self.sample_rate, pkt.pts)
+    Siren(dec, _) =>
+      playback_siren_frames(dec, pkt.data, self.sample_rate, pkt.pts)
     Mlp(_) | Wma(_, _) => {
       let frames = []
       let mut pos = 0

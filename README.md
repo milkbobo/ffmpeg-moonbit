@@ -36,6 +36,7 @@
 | WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，输出 WMA 压缩包 |
 | WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
 | WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
+| MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.2 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器尚未接入 | 未实现 |
 | DTS | 支持裸 `.dts`、`.spdif`、Matroska、MPEG-TS/M2TS、WAV 和 Wave64 中的 DTS 核心解码，含 DTS-CD 和 IEC 61937。类型 IV 可播放 DTS-HD 的内嵌核心，WAV 导出可保留环绕声布局 | 支持将 DTS 核心帧重封装为 `.spdif`，也可将带核心的 DTS-HD 裸流封装为 IEC 61937 类型 IV |
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
@@ -168,6 +169,14 @@ moon run --target wasm cmd/decode-audio -- lossless.wav --output audio.wav
 ```
 
 支持 ASF/WMA 与 WAV 标签 `0x0163` 中的 16/24 位单声道和立体声。4 份 FATE 样本及 24 位 WAV 重封装样本的完整 PCM 与 FFmpeg 9.0.2 逐字节一致。算术残差编码、超过 2 声道和编码器暂未实现。
+
+### MSN Siren 解码
+
+```sh
+moon run --target wasm cmd/decode-audio -- msnsiren.wav --output audio.wav
+```
+
+支持 WAV 标签 `0x028E` 的 16 kHz 单声道 MSN Siren。FATE `msnsiren2.wav` 的 65,280 个样本与 FFmpeg 9.0.2 参考 PCM 最大相差 1 LSB；标准 Siren 核心可解码，但 VIVO 容器和编码器尚未接入。
 
 ### ALP IMA ADPCM 音频
 

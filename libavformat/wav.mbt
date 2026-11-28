@@ -188,6 +188,7 @@ pub fn ff_wav_codec_id(tag : Int32, bits : Int32) -> String {
     0x0020 => "adpcm_yamaha"
     0x0031 | 0x0032 | 0x1500 => "gsm_ms"
     0x028F => "adpcm_g722"
+    0x028E => "msnsiren"
     0x0042 | 0x0111 => "g723_1"
     0x0045 | 0x0014 | 0x0040 | 0x0064 => "adpcm_g726"
     0x0050 => "mp2"
@@ -923,6 +924,8 @@ fn wav_build_demux(
             )
           } else if continuous_adpcm && fmt.channels > 0 {
             size * 2 / fmt.channels
+          } else if fmt.codec == "msnsiren" && fmt.block_align > 0 {
+            size / fmt.block_align * 320
           } else if fmt.block_align > 0 {
             size / fmt.block_align
           } else if fmt.channels > 0 && exact_bits > 0 {
