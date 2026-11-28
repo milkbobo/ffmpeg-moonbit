@@ -23,5 +23,6 @@ fn playback_decode_wavpack(
     duration_seconds: Some(count.to_double() / out.sample_rate.to_double()),
     read_error: "",
     channel_mask: 0U,
+    s16_shift: 0,
   }
 }

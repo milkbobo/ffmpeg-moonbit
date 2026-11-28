@@ -730,6 +730,7 @@ fn main raise {
   let _ = @libavcodec.wma_decoder_new(abort("p"), abort("p"), abort("p"), abort("p"), abort("p"), abort("p"))
   let _ = @libavcodec.wma_encoder_new(abort("p"), abort("p"), abort("p"), abort("p"))
   let _ = @libavcodec.wmapro_decoder_new(abort("p"), abort("p"), abort("p"), abort("p"))
+  let _ = @libavcodec.wmalossless_decoder_new(abort("p"), abort("p"), abort("p"), abort("p"))
   let _ = @libavcodec.xan_dpcm_packet_frames(abort("p"), abort("p"))
   let _ = @av1_mc_core.av1_mc_avg(abort("p"), abort("p"), abort("p"))
   let _ = @av1_mc_core.av1_mc_blend_pixels(abort("p"), abort("p"), abort("p"))

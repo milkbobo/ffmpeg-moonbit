@@ -1368,6 +1368,7 @@ pub(all) enum AudioDec {
   /// WMA Pro; the queue holds the frames of a packet that a single
   /// `decode` call did not return yet.
   WmaPro(@libavcodec.WmaProDecoder, Ref[Array[AudioFrame]])
+  WmaLossless(@libavcodec.WmaLosslessDecoder, Ref[Array[AudioFrame]])
   MonkeyAudio(@libavcodec.ApeDecoder)
   Cook(@libavcodec.CookDecoder)
   Sipr(@libavcodec.SiprDecoder)
@@ -2051,6 +2052,23 @@ pub fn MediaFile::audio_decoder(
           sample_rate: track.sample_rate,
         }
       }
+      if track.codec == "wmalossless" {
+        let dec = match
+          @libavcodec.wmalossless_decoder_new(
+            track.extradata,
+            track.sample_rate,
+            track.channels,
+            track.block_align,
+          ) {
+          Ok(dec) => dec
+          Err(e) => raise DecodeError(e)
+        }
+        return {
+          dec: WmaLossless(dec, Ref([])),
+          channels: track.channels,
+          sample_rate: track.sample_rate,
+        }
+      }
       let version = if track.codec == "wmav1" { 1 } else { 2 }
       let offset = if version == 1 { 2 } else { 4 }
       let flags2 = if track.extradata.length() >= offset + 2 {
@@ -2214,6 +2232,23 @@ pub fn MediaFile::audio_decoder(
         sample_rate: demux.format.sample_rate,
       }
     }
+    Wav(demux, _) if info.codec_id == "wmalossless" => {
+      let dec = match
+        @libavcodec.wmalossless_decoder_new(
+          demux.format.extradata,
+          demux.format.sample_rate,
+          demux.format.channels,
+          demux.format.block_align,
+        ) {
+        Ok(dec) => dec
+        Err(e) => raise DecodeError(e)
+      }
+      {
+        dec: WmaLossless(dec, Ref([])),
+        channels: demux.format.channels,
+        sample_rate: demux.format.sample_rate,
+      }
+    }
     RetroAudio(_, _) if info.codec_id == "adpcm_ima_wav" =>
       match @libavcodec.adpcm_decoder_new(info.codec_id, info.channels) {
         Ok(dec) =>
@@ -2306,6 +2341,48 @@ fn playback_wmapro_frames(
           pts,
         })
       None => ()
+    }
+    if used <= 0 {
+      break
+    }
+    pos += used
+  }
+  frames
+}
+
+///|
+fn playback_wmalossless_frames(
+  dec : @libavcodec.WmaLosslessDecoder,
+  data : Bytes,
+  rate : Int32,
+  pts : Int64,
+) -> Array[AudioFrame] raise MediaError {
+  let frames : Array[AudioFrame] = []
+  let mut pos = 0
+  while pos < data.length() {
+    let (used, frame) = match dec.decode_packet(data[pos:].to_owned()) {
+      Ok(v) => v
+      Err(e) => raise DecodeError(e)
+    }
+    let mut produced = false
+    match frame {
+      Some(out) => {
+        produced = true
+        let scale = if out.bits <= 16 { 32768.0 } else { 2147483648.0 }
+        frames.push(
+          playback_integer_audio_frame(
+            out.samples,
+            out.channels,
+            rate,
+            scale,
+            pts,
+          ),
+        )
+      }
+      None => ()
+    }
+    if used == 0 && produced {
+      continue
     }
     if used <= 0 {
       break
@@ -2558,6 +2635,23 @@ pub fn AudioDecoder::decode(
           pkt.data,
           self.sample_rate,
           Some(pkt.pts),
+        )
+      }
+      if pending.val.length() == 0 {
+        None
+      } else {
+        let first = pending.val[0]
+        pending.val = pending.val[1:].to_owned()
+        Some(first)
+      }
+    }
+    WmaLossless(dec, pending) => {
+      if pending.val.length() == 0 {
+        pending.val = playback_wmalossless_frames(
+          dec,
+          pkt.data,
+          self.sample_rate,
+          pkt.pts,
         )
       }
       if pending.val.length() == 0 {
@@ -3237,6 +3331,8 @@ pub fn AudioDecoder::decode_all(
     }
     WmaPro(dec, _) =>
       playback_wmapro_frames(dec, pkt.data, self.sample_rate, Some(pkt.pts))
+    WmaLossless(dec, _) =>
+      playback_wmalossless_frames(dec, pkt.data, self.sample_rate, pkt.pts)
     Mlp(_) | Wma(_, _) => {
       let frames = []
       let mut pos = 0
@@ -3315,6 +3411,33 @@ pub fn AudioDecoder::decode_all(
 }
 
 ///|
+fn playback_wmalossless_flush(
+  dec : @libavcodec.WmaLosslessDecoder,
+  rate : Int32,
+) -> AudioFrame? raise MediaError {
+  let frames = match dec.flush() {
+    Ok(v) => v
+    Err(e) => raise DecodeError(e)
+  }
+  guard frames.get(0) is Some(first) else { return None }
+  let rows = Array::makei(first.channels, _ => [])
+  let mut nb_samples = 0
+  for frame in frames {
+    let scale = if frame.bits <= 16 { 32768.0 } else { 2147483648.0 }
+    let frame_len = frame.samples.length() / frame.channels
+    for ch in 0..<frame.channels {
+      for i in 0..<frame_len {
+        rows[ch].push(
+          frame.samples[i * frame.channels + ch].to_double() / scale,
+        )
+      }
+    }
+    nb_samples += frame_len
+  }
+  Some({ samples: rows, nb_samples, sample_rate: rate, pts: None, })
+}
+
+///|
 /// Drain a buffered final audio frame at EOF. Call once after the last packet.
 pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError {
   match self.dec {
@@ -3324,6 +3447,7 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
           playback_wma_frame(samples, delay, self.sample_rate, None)
         Err(e) => raise DecodeError(e)
       }
+    WmaLossless(dec, _) => playback_wmalossless_flush(dec, self.sample_rate)
     // WMA Pro has no end-of-stream frame to drain here: the decoder can
     // emit the last half frame (`WmaProDecoder::flush`), but the C codec
     // lacks AV_CODEC_CAP_DELAY, so fftools never asks for it.
@@ -3541,6 +3665,7 @@ pub struct DecodedAudio {
   /// packets before the failure are complete and are all decoded, as
   /// fftools keeps the output of a damaged input.
   read_error : String
+  s16_shift : Int32
 }
 
 ///|
@@ -3687,6 +3812,17 @@ pub fn decode_audio_file(
     raise UnsupportedCodec("no audio stream in \{mf.format_name()}")
   }
   let dec = mf.audio_decoder(audio)
+  let source_bits = match mf.source {
+    AsfAudio(demux) => demux.tracks[audio].bits_per_sample
+    Wav(demux, _) => demux.format.bits_per_sample
+    _ => 0
+  }
+  let s16_shift = if mf.streams()[audio].codec_id == "wmalossless" &&
+    source_bits > 16 {
+    16
+  } else {
+    0
+  }
   let rows : Array[Array[Double]] = []
   let mut rate = dec.sample_rate()
   // Encoder priming and end padding are not presentation audio; FFmpeg drops
@@ -3895,6 +4031,7 @@ pub fn decode_audio_file(
     codec_id: mf.streams()[audio].codec_id,
     duration_seconds: mf.duration_seconds(),
     read_error,
+    s16_shift,
   }
 }
 
@@ -4005,8 +4142,28 @@ pub fn DecodedAudio::to_wav_s16(self : DecodedAudio) -> Bytes raise MediaError {
     Ok(v) => v
     Err(e) => raise DemuxError(e)
   }
-  let inter = @swr.swr_flt_planar_to_s16(self.samples, self.channels) catch {
-    e => raise DecodeError(e.to_string())
+  let inter = if self.s16_shift > 0 {
+    let count = if self.samples.length() > 0 {
+      self.samples[0].length() * self.channels
+    } else {
+      0
+    }
+    Array::makei(count, index => {
+      let channel = index % self.channels
+      let sample = index / self.channels
+      let value = (self.samples[channel][sample] * 2147483648.0).to_int() >>
+        self.s16_shift
+      let low = value & 0xFFFF
+      if low >= 0x8000 {
+        low - 0x10000
+      } else {
+        low
+      }
+    })
+  } else {
+    @swr.swr_flt_planar_to_s16(self.samples, self.channels) catch {
+      e => raise DecodeError(e.to_string())
+    }
   }
   mux.write_samples(inter[:])
   mux.finish()

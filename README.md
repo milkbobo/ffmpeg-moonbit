@@ -34,7 +34,8 @@
 | TTA（True Audio） | 支持未加密的原生 `.tta`，8/16/24 位无损解码，可校验文件头、寻址表和压缩帧的 CRC | 支持写入 8/16/24 位原生 `.tta` |
 | TAK（Tom's lossless Audio Kompressor） | 支持原生 `.tak` 的 16 位单声道和立体声无损解码，可校验元数据、帧头与帧负载 CRC；FATE `luckynight-partial.tak` 与 FFmpeg PCM 逐字节一致 | 未实现 |
 | WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，输出 WMA 压缩包 |
-| WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB。XMA 与 WMA Lossless 未实现 | 未实现 |
+| WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
+| WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
 | DTS | 支持裸 `.dts`、`.spdif`、Matroska、MPEG-TS/M2TS、WAV 和 Wave64 中的 DTS 核心解码，含 DTS-CD 和 IEC 61937。类型 IV 可播放 DTS-HD 的内嵌核心，WAV 导出可保留环绕声布局 | 支持将 DTS 核心帧重封装为 `.spdif`，也可将带核心的 DTS-HD 裸流封装为 IEC 61937 类型 IV |
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
@@ -158,6 +159,15 @@ moon run --target wasm cmd/decode-audio -- audio.tak --output audio.wav
 ```
 
 首轮支持 16 位单声道和立体声，覆盖残差熵编码、LPC 积分预测、子帧热启动和全部立体声去相关模式。`av_tak_open(verify_crc=true)` 校验元数据与帧头 CRC，`TakDecoder::decode_frame(verify_crc=true)` 继续校验帧负载 CRC。无 `tBaK` 头的裸 TAK 帧可从首帧 STREAMINFO 恢复参数；采样率、声道和位深需跨帧保持稳定。FATE 的 `luckynight-partial.tak`（44.1 kHz、双声道、38 帧）解码后 S16LE MD5 为 `97223f65c91213694a660d52f87f35aa`，FATE CRC 为 `0x4ec0971f`。8/24 位、多声道和 TAK 编码暂未实现。
+
+### WMA Lossless 解码
+
+```sh
+moon run --target wasm cmd/decode-audio -- audio.wma --output audio.wav
+moon run --target wasm cmd/decode-audio -- lossless.wav --output audio.wav
+```
+
+支持 ASF/WMA 与 WAV 标签 `0x0163` 中的 16/24 位单声道和立体声。4 份 FATE 样本及 24 位 WAV 重封装样本的完整 PCM 与 FFmpeg 9.0.2 逐字节一致。算术残差编码、超过 2 声道和编码器暂未实现。
 
 ### ALP IMA ADPCM 音频
 

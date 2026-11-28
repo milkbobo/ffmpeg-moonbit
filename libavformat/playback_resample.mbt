@@ -67,5 +67,6 @@ pub fn DecodedAudio::resample_to(
     duration_seconds: self.duration_seconds,
     read_error: self.read_error,
     channel_mask: self.channel_mask,
+    s16_shift: 0,
   }
 }

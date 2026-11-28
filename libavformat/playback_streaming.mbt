@@ -1712,6 +1712,7 @@ pub fn StreamingMedia::decode_audio(
     duration_seconds: self.duration,
     read_error: "",
     channel_mask: 0U,
+    s16_shift: 0,
   }
 }
 

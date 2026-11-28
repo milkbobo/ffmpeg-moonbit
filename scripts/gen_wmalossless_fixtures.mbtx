@@ -1,0 +1,81 @@
+---
+import {
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/x/fs",
+}
+---
+
+///|
+fn main {
+  let root = ".scratch/wmalossless/"
+  let fixtures = [
+    (
+      "luckynight-partial", "luckynight.fate.s16", 44100, 2, 16, 428032, "ab45f262b22030e908cb03f2cc8e89b5",
+    ),
+    (
+      "master_audio_2.0_24bit", "master.fate.s24", 48000, 2, 24, 92160, "9ade91f506bc025854f6ffea0d635bc6",
+    ),
+    (
+      "Mega_Weird_Audio_Test_24bit", "mega.fate.s24", 48000, 2, 24, 18432, "908ec5c16f497bf7d5658d2689d125c8",
+    ),
+    (
+      "g2_24bit", "g2.fate.s24", 44100, 2, 24, 10143, "337592f38a2218a5bc95ceb9b5e72c8b",
+    ),
+    (
+      "master_audio_2.0_24bit-wav", "master.fate.s24", 48000, 2, 24, 92160, "9ade91f506bc025854f6ffea0d635bc6",
+    ),
+  ]
+  let out = StringBuilder()
+  out.write_string(
+    "///|\nlet wmalossless_fixtures : Array[\n  (String, Int32, Int32, Int32, Bytes, String, Bytes, Int32),\n] = [\n",
+  )
+  for (name, reference, rate, channels, bits, samples, digest) in fixtures {
+    let source = if name.has_suffix("-wav") {
+      "master_audio_2.0_24bit.wav"
+    } else {
+      name + ".wma"
+    }
+    let encoded = @base64.encode(
+      @fs.read_file_to_bytes(root + source),
+      padding=true,
+    )
+    let prefix = @base64.encode(
+      @fs.read_file_to_bytes(root + reference)[:1024],
+      padding=true,
+    )
+    out.write_string(
+      "  (\n    \"" +
+      name +
+      "\",\n    " +
+      rate.to_string() +
+      ",\n    " +
+      channels.to_string() +
+      ",\n    " +
+      bits.to_string() +
+      ",\n    b\"",
+    )
+    for start = 0; start < encoded.length(); start = start + 1000 {
+      if start > 0 {
+        out.write_string("\" +\n    b\"")
+      }
+      out.write_string(
+        encoded[start:(start + 1000).min(encoded.length())].to_owned(),
+      )
+    }
+    out.write_string(
+      "\",\n    \"" +
+      digest +
+      "\",\n    b\"" +
+      prefix +
+      "\",\n    " +
+      samples.to_string() +
+      ",\n  ),\n",
+    )
+  }
+  out.write_string("]\n")
+  @fs.write_string_to_file(
+    "libavformat/wmalossless_fixtures_wbtest.mbt",
+    out.to_string(),
+  )
+  println("generated wmalossless_fixtures_wbtest.mbt")
+}

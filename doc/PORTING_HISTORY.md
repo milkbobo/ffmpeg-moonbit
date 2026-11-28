@@ -19181,3 +19181,12 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - FATE `luckynight-partial.tak` 为 44.1 kHz、双声道、16 位、38 帧、418,950 样本/声道。MoonBit 完整 S16LE 输出 837,900 个交错样本，MD5 `97223f65c91213694a660d52f87f35aa`，与 FFmpeg 9.0.2 及 FATE 参考一致；初值 1 的 Adler-32 为 `0x4ec0971f`。CLI 导出 WAV 后重新解出的 PCM MD5 相同。
 - 三个关键整数语义：①`av_clip_intp2(v,13)` 的区间是 `[-8192,8191]`，不是 `[-4096,4095]`；②`decode_lpc` 模式 1 的 C 指针先自增，首系数不参与第一次累加；③预测器宽度每组从 `tmp - get_bits(2)` 重新计算，不跨组累减。残差环搬移在有效数据之后覆写前，C 的越界尾部不会参与卷积，MoonBit 对不可达尾部按零处理并在 FATE 全量样本上验证一致。
 - `libavformat/tak_wbtest.mbt` 内嵌完整 FATE 夹具，覆盖头/负载 CRC、38 帧 PTS、统一播放、样本预算、元数据损坏、帧头损坏、截断和无 `tBaK` 裸帧回退。`scripts/gen_tak_tables.mbtx` 从上游 `takdec.c` 生成 50 项 `xcodes` 表。wasm 与 wasm-gc 专项各 3 项通过，libavformat 整包 1069 项通过，全目标检查 0 错误；CLI WAV 的 PCM MD5 与参考一致。
+
+## §641 WMA Lossless 16/24 位解码（2026-11-29）
+
+- 移植 `wmalosslessdec.c` 的 WAVEFORMATEX 初始化、跨包 bit reservoir、无长度前缀帧状态机、tile/subframe 布局、raw PCM、CDLMS 16/32、MCLMS、声道去相关、AC filter、瞬态标志、V3RTM 更新速度和 LPC 语法，以及 EOF 延迟帧。新增 `libavcodec/wmalossless.mbt`、`wmalossless_tile.mbt`、`wmalossless_packet.mbt`，统一播放路径覆盖 ASF 标签 `0x0163` 与 WAV。
+- 四份 FATE 样本完整 PCM 与 FFmpeg 9.0.2 逐字节一致：`luckynight-partial` 的 S16LE MD5 为 `ab45f262b22030e908cb03f2cc8e89b5`，`master_audio_2.0_24bit`、`Mega_Weird_Audio_Test_24bit`、`g2_24bit` 的 S24LE MD5 分别为 `9ade91f506bc025854f6ffea0d635bc6`、`908ec5c16f497bf7d5658d2689d125c8`、`337592f38a2218a5bc95ceb9b5e72c8b`。24 位 WAV 重封装样本复用同一 PCM MD5。
+- ASF 解复用补齐文件级 fragment 组装和 EOF 短包。`Mega_Weird_Audio_Test_24bit` 的媒体对象跨 ASF packet，`luckynight-partial` 的最后一个 media packet 只有 120 字节；四份 ASF 与 WAV 样本的压缩 packet 拼接 MD5 均与 FFmpeg 一致。
+- 四个位流边界语义：①subframe 长度宽度是 `av_log2(max_num_subframes - 1) + 1`，不能对 `log2_max_num_subframes` 再取 log2；②无长度前缀帧可在不消耗 packet 字节时输出，调用方必须用同一剩余包继续取帧；③24 位解码器输出左移 8 位的 S32，转 S24 参考时算术右移 8，CLI 转 S16 时按 `audioconvert.c` 的整数路径算术右移 16，不能走浮点舍入；④C 在末帧残差越界后仍继续重建并输出，MoonBit 保留该行为以匹配 FATE 的最后一帧。
+- `libavformat/wmalossless_realdata_wbtest.mbt` 内嵌四份 FATE 码流和一份 WAV 重封装码流，断言 packet 数量/MD5、PCM 前缀、样本数、完整 PCM MD5 和 CLI S16 WAV MD5。ASF 解复用新增文件级 fragment 组装、变宽字段边界检查、缺口零填充及 EOF 短包；reservoir 失效时同步复位写指针。`scripts/gen_wmalossless_fixtures.mbtx` 从 `.scratch/wmalossless` 重新生成测试夹具。算术残差编码、超过 2 声道和编码器不在本片范围。
+- wasm 与 wasm-gc 的 libavformat 整包分别 1,584 / 1,496 项通过，全目标检查 0 错误。libavcodec 的按文件测试仍受 Windows 命令行长度限制，未能生成测试驱动；新解码器的功能由 libavformat 端到端回归覆盖。CLI 将 24 位 WAV 转为 S16 后的 MD5 为 `d69a8cb774f433441789274d8141d669`，与 FFmpeg 9.0.2 一致。

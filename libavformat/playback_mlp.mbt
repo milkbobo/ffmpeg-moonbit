@@ -50,5 +50,6 @@ fn playback_decode_mlp(
     duration_seconds: Some(first.length().to_double() / rate.to_double()),
     read_error: "",
     channel_mask: 0U,
+    s16_shift: 0,
   }
 }

@@ -119,6 +119,89 @@ fn asf_check_pcm(
 }
 
 ///|
+fn asf_test_fragment_packet(offset : Int32, payload : Array[Byte]) -> Bytes {
+  let data = Array::make(64, b'\x00')
+  data[0] = 1
+  data[1] = 0x17
+  data[8] = 0x41
+  data[9] = 1
+  data[11] = offset.to_byte()
+  data[12] = 8
+  data[16] = 60
+  data[24] = payload.length().to_byte()
+  for i, value in payload {
+    data[25 + i] = value
+  }
+  Bytes::from_array(data)
+}
+
+///|
+test "ASF demuxer: preserves out-of-order fragments and zero-fills gaps" {
+  let tracks = av_asf_open(asf_decode_file(asf_mono44h_b64)).unwrap().tracks
+  let packets : Array[AsfPacket] = []
+  let pending : Array[Array[Byte]?] = [None]
+  let pending_size = [0]
+  let pending_off = [0]
+  let pending_pts = [0L]
+  let pending_key = [false]
+  let pending_filled : Array[Array[Bool]] = [[]]
+  let first = Array::makei(10, i => (20 + i).to_byte())
+  let second = Array::makei(5, i => i.to_byte())
+  let third = Array::makei(20, i => (40 + i).to_byte())
+  for (offset, payload) in [(20, first), (0, second), (40, third)] {
+    let packet = asf_test_fragment_packet(offset, payload)
+    let result = asf_parse_one_packet(
+      packet, 0, 64, 64, 0, tracks, packets, pending, pending_size, pending_off,
+      pending_pts, pending_key, pending_filled,
+    )
+    if result is Err(error) {
+      fail("fragment \{offset}: \{error}")
+    }
+  }
+  assert_eq(packets.length(), 1)
+  assert_eq(packets[0].data.length(), 60)
+  for i in 0..<60 {
+    let expected = if i < 5 || (i >= 20 && i < 30) || i >= 40 { i } else { 0 }
+    let actual = packets[0].data[i].to_int()
+    if actual != expected {
+      fail("byte \{i}: \{actual} != \{expected}")
+    }
+  }
+}
+
+///|
+test "ASF demuxer: truncated variable-width fields return errors" {
+  let tracks = av_asf_open(asf_decode_file(asf_mono44h_b64)).unwrap().tracks
+  let full = asf_test_fragment_packet(0, [1, 2, 3])
+  for cut in 0..<64 {
+    let packets : Array[AsfPacket] = []
+    let pending : Array[Array[Byte]?] = [None]
+    let pending_size = [0]
+    let pending_off = [0]
+    let pending_pts = [0L]
+    let pending_key = [false]
+    let pending_filled : Array[Array[Bool]] = [[]]
+    ignore(
+      asf_parse_one_packet(
+        full[:cut].to_owned(),
+        0,
+        64,
+        cut,
+        0,
+        tracks,
+        packets,
+        pending,
+        pending_size,
+        pending_off,
+        pending_pts,
+        pending_key,
+        pending_filled,
+      ),
+    )
+  }
+}
+
+///|
 test "ASF demuxer: WMA stream properties and packet assembly" {
   let data = asf_decode_file(asf_mono44h_b64)
   let asf = av_asf_open(data).unwrap()

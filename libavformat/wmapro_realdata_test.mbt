@@ -2340,8 +2340,9 @@ test "wmapro: decoder facts" {
   assert_eq(dec.channels(), 6)
   assert_eq(dec.samples_per_frame(), 2048)
   assert_eq(dec.block_align(), 8192)
-  assert_eq(packets.length(), 3)
+  assert_eq(packets.length(), 4)
   assert_eq(packets[0].length(), 8192)
+  assert_eq(packets[3].length(), 2793)
 }
 
 ///|
@@ -2384,7 +2385,9 @@ test "wmapro: a packet shorter than block_align is dropped and reported" {
 test "wmapro: the decoder's end-of-stream frame" {
   let (dec, packets) = wmapro_latin_packets()
   let mut frames = 0
-  for packet in packets {
+  // Keep the EOF-frame check independent of the ASF tail stub, which the
+  // decoder deliberately drops as a short packet.
+  for packet in packets[:3] {
     let mut pos = 0
     while pos < packet.length() {
       let (used, frame) = dec.decode_packet(packet[pos:].to_owned()).unwrap()

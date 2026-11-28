@@ -122,6 +122,7 @@ fn asf_parse_stream_properties(
     0x160 => "wmav1"
     0x161 => "wmav2"
     0x162 => "wmapro"
+    0x163 => "wmalossless"
     _ => return None
   }
   let channels = asf_u16(data, wav + 2)
@@ -185,21 +186,44 @@ fn asf_read_field(
 }
 
 ///|
+fn asf_read_field_checked(
+  data : Bytes,
+  pos : Ref[Int32],
+  code : Int32,
+  value : Int32,
+  limit : Int32,
+) -> Result[Int32, String] {
+  let width = match code & 3 {
+    1 => 1
+    2 => 2
+    3 => 4
+    _ => 0
+  }
+  if pos.val + width > limit {
+    return Err("asf: truncated variable-width field")
+  }
+  Ok(asf_read_field(data, pos, code, value))
+}
+
+///|
 /// `asf_parse_packet` for one fixed-size ASF packet.  Appends complete media
 /// objects to `packets` and returns the number of bytes consumed.
 fn asf_parse_one_packet(
   data : Bytes,
   start : Int32,
   packet_size : Int32,
+  data_end : Int32,
   preroll : Int32,
   tracks : Array[AsfTrack],
   packets : Array[AsfPacket],
+  pending : Array[Array[Byte]?],
+  pending_size : Array[Int32],
+  pending_off : Array[Int32],
+  pending_pts : Array[Int64],
+  pending_key : Array[Bool],
+  pending_filled : Array[Array[Bool]],
 ) -> Result[Unit, String] {
-  let limit = if start + packet_size > data.length() {
-    data.length()
-  } else {
-    start + packet_size
-  }
+  let limit = (start + packet_size).min(data_end).min(data.length())
   let pos : Ref[Int32] = { val: start, }
   if pos.val + 8 > limit {
     return Err("asf: truncated packet")
@@ -233,9 +257,19 @@ fn asf_parse_one_packet(
   let length_type = (packet_flags >> 5) & 3
   let seq_type = (packet_flags >> 1) & 3
   let pad_type = (packet_flags >> 3) & 3
-  let packet_length = asf_read_field(data, pos, length_type, packet_size)
-  let _ = asf_read_field(data, pos, seq_type, 0)
-  let padding = asf_read_field(data, pos, pad_type, 0)
+  let packet_length = match
+    asf_read_field_checked(data, pos, length_type, packet_size, limit) {
+    Ok(value) => value
+    Err(error) => return Err(error)
+  }
+  let _ = match asf_read_field_checked(data, pos, seq_type, 0, limit) {
+    Ok(value) => value
+    Err(error) => return Err(error)
+  }
+  let padding = match asf_read_field_checked(data, pos, pad_type, 0, limit) {
+    Ok(value) => value
+    Err(error) => return Err(error)
+  }
   if packet_length <= 0 ||
     packet_length > packet_size ||
     padding >= packet_length {
@@ -257,29 +291,17 @@ fn asf_parse_one_packet(
     segments = segsizetype & 0x3F
   }
   let header_end = pos.val
-  let packet_end = start + packet_length - padding
+  let packet_end = (start + packet_length - padding).min(limit)
   let mut left = packet_end - header_end
   if left < 0 {
     return Err("asf: invalid packet header size")
   }
   // Per-stream fragment assembly.
-  let pending : Array[Array[Byte]?] = []
-  let pending_size : Array[Int32] = []
-  let pending_off : Array[Int32] = []
-  let pending_pts : Array[Int64] = []
-  let pending_key : Array[Bool] = []
-  for _t = 0; _t < tracks.length(); _t = _t + 1 {
-    pending.push(None)
-    pending_size.push(0)
-    pending_off.push(0)
-    pending_pts.push(0L)
-    pending_key.push(false)
-  }
   let multi_size : Ref[Int32] = { val: 0, }
   let multi_time_start : Ref[Int32] = { val: 0, }
   let multi_time_delta : Ref[Int32] = { val: 0, }
   let multi_active : Ref[Bool] = { val: false, }
-  while segments > 0 && left >= 3 {
+  while segments > 0 && left >= 3 && pos.val < limit {
     segments = segments - 1
     if pos.val + 2 > packet_end {
       break
@@ -288,9 +310,33 @@ fn asf_parse_one_packet(
     pos.val = pos.val + 1
     let stream_number = stream_byte & 0x7F
     let key_frame = (stream_byte & 0x80) != 0
-    let _ = asf_read_field(data, pos, (packet_property >> 4) & 3, 0)
-    let frag_offset = asf_read_field(data, pos, (packet_property >> 2) & 3, 0)
-    let replic_size = asf_read_field(data, pos, packet_property & 3, 0)
+    let _ = match
+      asf_read_field_checked(
+        data,
+        pos,
+        (packet_property >> 4) & 3,
+        0,
+        packet_end,
+      ) {
+      Ok(value) => value
+      Err(error) => return Err(error)
+    }
+    let frag_offset = match
+      asf_read_field_checked(
+        data,
+        pos,
+        (packet_property >> 2) & 3,
+        0,
+        packet_end,
+      ) {
+      Ok(value) => value
+      Err(error) => return Err(error)
+    }
+    let replic_size = match
+      asf_read_field_checked(data, pos, packet_property & 3, 0, packet_end) {
+      Ok(value) => value
+      Err(error) => return Err(error)
+    }
     let mut obj_size = 0
     let mut obj_ts = packet_timestamp
     if replic_size >= 8 {
@@ -301,6 +347,9 @@ fn asf_parse_one_packet(
       obj_ts = asf_u32(data, pos.val + 4).to_int()
       pos.val = pos.val + replic_size
     } else if replic_size == 1 {
+      if pos.val >= packet_end {
+        return Err("asf: truncated multi-payload header")
+      }
       multi_time_start.val = frag_offset
       multi_time_delta.val = data[pos.val].to_int()
       pos.val = pos.val + 1
@@ -313,7 +362,11 @@ fn asf_parse_one_packet(
     }
     let mut frag_size = left - (pos.val - header_end)
     if (packet_flags & 0x01) != 0 {
-      frag_size = asf_read_field(data, pos, segsizetype >> 6, 0)
+      frag_size = match
+        asf_read_field_checked(data, pos, segsizetype >> 6, 0, packet_end) {
+        Ok(value) => value
+        Err(error) => return Err(error)
+      }
     }
     if replic_size == 1 {
       multi_size.val = frag_size
@@ -371,13 +424,13 @@ fn asf_parse_one_packet(
       let current = pending[stream_index]
       let need_new = match current {
         None => true
-        Some(buf) =>
-          buf.length() != obj_size || frag_offset != pending_off[stream_index]
+        Some(buf) => buf.length() != obj_size
       }
       let target = if need_new {
         let buf : Array[Byte] = Array::make(obj_size, b'\x00')
         pending[stream_index] = Some(buf)
         pending_size[stream_index] = obj_size
+        pending_filled[stream_index] = Array::make(obj_size, false)
         pending_off[stream_index] = 0
         pending_pts[stream_index] = (obj_ts - preroll).to_int64()
         pending_key[stream_index] = key_frame
@@ -388,8 +441,19 @@ fn asf_parse_one_packet(
           None => return Err("asf: missing fragment buffer")
         }
       }
+      if frag_offset > pending_off[stream_index] {
+        let filled = pending_filled[stream_index]
+        for gap in pending_off[stream_index]..<frag_offset {
+          if !filled[gap] {
+            target[gap] = b'\x00'
+            filled[gap] = true
+          }
+        }
+      }
+      let filled = pending_filled[stream_index]
       for i = 0; i < frag_size; i = i + 1 {
         target[frag_offset + i] = data[pos.val + i]
+        filled[frag_offset + i] = true
       }
       pos.val = pos.val + frag_size
       pending_off[stream_index] = frag_offset + frag_size
@@ -401,6 +465,17 @@ fn asf_parse_one_packet(
           is_keyframe: pending_key[stream_index],
         })
         pending[stream_index] = None
+        pending_filled[stream_index] = []
+        pending_off[stream_index] = 0
+      } else if start + packet_size > data_end && pending_off[stream_index] > 0 {
+        packets.push({
+          stream_index,
+          data: Bytes::from_array(target[:pending_off[stream_index]]),
+          pts: pending_pts[stream_index],
+          is_keyframe: pending_key[stream_index],
+        })
+        pending[stream_index] = None
+        pending_filled[stream_index] = []
         pending_off[stream_index] = 0
       }
     } else {
@@ -494,9 +569,20 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
     (data_start.to_int64() + data_size).to_int()
   }
   let mut pos = packets_start
-  while pos + packet_size <= packets_end {
+  let pending : Array[Array[Byte]?] = Array::makei(tracks.length(), _ => None)
+  let pending_size = Array::make(tracks.length(), 0)
+  let pending_off = Array::make(tracks.length(), 0)
+  let pending_pts = Array::make(tracks.length(), 0L)
+  let pending_key = Array::make(tracks.length(), false)
+  let pending_filled : Array[Array[Bool]] = Array::makei(tracks.length(), _ => {
+    []
+  })
+  while pos < packets_end {
     match
-      asf_parse_one_packet(data, pos, packet_size, preroll, tracks, packets) {
+      asf_parse_one_packet(
+        data, pos, packet_size, packets_end, preroll, tracks, packets, pending, pending_size,
+        pending_off, pending_pts, pending_key, pending_filled,
+      ) {
       Ok(_) => ()
       Err(_) => ()
     }
