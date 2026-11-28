@@ -137,6 +137,17 @@ test "Ogg Speex demux and decode match FFmpeg bit for bit" {
     if name == "tag_n8" {
       assert_true(demux.tags.length() > 0)
     }
+    match name {
+      "q8_n8_sine" | "abr_n8" => {
+        assert_eq(demux.packets[0].pts, -120L)
+        assert_eq(demux.packets[demux.packets.length() - 1].duration, 40)
+      }
+      "q8_n32_fpp2" => {
+        assert_eq(demux.packets[0].pts, -1080L)
+        assert_eq(demux.packets[demux.packets.length() - 1].duration, 200)
+      }
+      _ => ()
+    }
     let audio = decode_audio_file(data)
     assert_eq((audio.sample_rate, audio.channels()), (rate, channels))
     assert_eq(audio.samples[0].length(), samples)

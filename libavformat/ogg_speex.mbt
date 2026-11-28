@@ -67,7 +67,10 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
   let packets : Array[OggSpeexPacket] = []
   let mut samples_per_packet = 0
   let mut pts : Int64 = 0L
+  let mut next_pts : Int64? = Some(0L)
   let mut eos_granule : Int64 = 0L
+  let mut eos_previous : Int64 = 0L
+  let mut eos_page_total = 0
   let magic = b"Speex   "
   while pos + 27 <= data.length() {
     if data[pos:pos + 4].to_owned() != b"OggS" {
@@ -114,6 +117,12 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
         page_total += 1
       }
     }
+    let page_start_pts = next_pts
+    if (header_type & 4) != 0 && granule > 0L {
+      eos_previous = page_start_pts.unwrap_or(pts)
+      eos_page_total = page_total
+    }
+    let mut page_packet = 0
     for i in 0..<nseg {
       let lace = data[pos + 27 + i].to_int()
       for j in 0..<lace {
@@ -166,16 +175,31 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
             Err(e) => return Err(e)
           }
         } else if !packet.is_empty() {
-          if samples_per_packet > 0 && packets.is_empty() {
+          let packet_pts = if samples_per_packet > 0 && packets.is_empty() {
             // First audio packet: its timestamp is the page granule minus
             // the samples of every packet on the page.
-            pts = granule -
-              samples_per_packet.to_int64() * page_total.to_int64()
+            if granule > 0L {
+              granule - samples_per_packet.to_int64() * page_total.to_int64()
+            } else {
+              0L
+            }
+          } else if page_packet == 0 {
+            next_pts.unwrap_or(pts)
+          } else {
+            pts
           }
-          packets.push({ data: packet, pts, duration: samples_per_packet, })
-          pts += samples_per_packet.to_int64()
+          packets.push({
+            data: packet,
+            pts: packet_pts,
+            duration: samples_per_packet,
+          })
+          pts = packet_pts + samples_per_packet.to_int64()
         }
         seq += 1
+        if page_packet == page_total - 1 && granule != -1L {
+          next_pts = Some(granule)
+        }
+        page_packet += 1
       }
     }
     pos = page_end
@@ -185,10 +209,11 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
   }
   // The final packet on the last page is trimmed to the EOS granule.
   let count = packets.length()
-  if count > 0 && eos_granule > 0L {
-    let full = samples_per_packet.to_int64() * (count - 1).to_int64()
-    let last = eos_granule - full
-    if last > 0L && last < samples_per_packet.to_int64() {
+  if count > 0 && eos_granule > 0L && eos_page_total > 0 {
+    let last = eos_granule -
+      eos_previous -
+      samples_per_packet.to_int64() * (eos_page_total - 1).to_int64()
+    if last > 0L {
       packets[count - 1].duration = last.to_int()
     }
   }

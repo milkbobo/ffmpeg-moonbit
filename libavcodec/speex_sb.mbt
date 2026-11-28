@@ -409,6 +409,9 @@ pub fn SpeexDecoder::decode_packet(
   self : SpeexDecoder,
   data : Bytes,
 ) -> Result[Array[Array[Double]], String] {
+  if data.length() > 0x7fffffff / 8 {
+    return Err("speex: packet too large")
+  }
   let gb = SpeexBits::init(data)
   let fs = self.frame_size
   let ch = self.nb_channels

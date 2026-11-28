@@ -19168,3 +19168,8 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - 最终数值分歧的根因是 IIR 状态顺序：C 每个子帧用上一子帧保存的 `interp_qlpc` 滤波，再写入当前 `ak`；MoonBit 初版误用当前 `ak`，微小激励经递归极点放大成数千 s16 LSB。改为先滤波、后更新系数后，20 组样本全部逐位一致。
 - Ogg EOS granule 可能扣除 Speex 编码器延迟，且多帧包的最后一个包可含终止符而少解码一帧，因此容器 `total_samples` 保留 EOS 语义，不直接等同于解码 PCM 长度；回归测试分别断言容器范围、包 PTS 连续性和完整解码 MD5。
 - 回归位于 `libavformat/speex_wbtest.mbt`，内嵌全部 20 份夹具及 FFmpeg f32 MD5，并覆盖错误头、采样率、声道和空包。wasm 与 wasm-gc 专项测试通过；libavformat 整包 1065 个测试、libavutil/libswresample/libswscale/libavfilter 合计 155 个测试通过。CLI 导出的 WAV 转 s16 后与 FFmpeg 参考 MD5 一致。本机 PATH 无 C 编译器，native 测试未能启动。
+
+## §639a Speex 包边界与页时间戳修正（2026-11-29）
+
+- 独立审查指出两个边界：首包之后按标称包长累加会跳过 Ogg 页 granule 重同步；`SpeexBits` 以 Int32 保存位长，超大包可能溢出。现在每页末包用当前 granule 更新下一包 PTS，EOS 末包时长按上一页 granule 与同页包数计算；解码前显式拒绝超过 `INT_MAX / 8` 字节的包。
+- `q8_n8_sine`、`abr_n8` 的首包 PTS `-120` / 末包时长 `40`，以及 `q8_n32_fpp2` 的首包 PTS `-1080` / 末包时长 `200` 均与 ffprobe 一致。wasm、wasm-gc 专项和 libavformat 1065 项回归通过，全目标检查 0 错误。
