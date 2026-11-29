@@ -49,6 +49,7 @@ fn MediaFile::stream_timebase(
     | RawTelephony({ sample_rate, .. }, _, _)
     | WestwoodAud({ sample_rate, .. }, _)
     | RawSbc({ sample_rate, .. }, _)
+    | VivoAudio({ track: { sample_rate, .. }, .. }, _)
     | RawAdx({ sample_rate, .. }, _)
     | RetroAudio({ sample_rate, .. }, _)
     | ProPinball({ sample_rate, .. }, _)

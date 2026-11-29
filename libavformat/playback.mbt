@@ -149,6 +149,7 @@ pub(all) enum Source {
   ProPinball(PpBnk, Bytes)
   RawQoa(RawAudioTrack, Bytes)
   AsfAudio(AsfDemux)
+  VivoAudio(VivoDemux, Bytes)
   RawAc3(RawAudioTrack, Bytes)
   /// A raw AMR-NB / AMR-WB stream (`av_amr_open`), in one channel.
   Amr(RawAudioTrack, Bytes)
@@ -550,6 +551,29 @@ pub fn MediaFile::open(
           G722 | G726 | G726Le => RawTelephony(track, data, telephony_bits)
           _ => RetroAudio(track, data)
         },
+        cursor: [0],
+      }
+    }
+    Vivo => {
+      let demux = match av_vivo_open(data) {
+        Ok(d) => d
+        Err(error) => raise DemuxError(error)
+      }
+      {
+        format_name: "vivo",
+        streams: [
+          {
+            index: 1,
+            media_type: Audio,
+            codec_id: "siren",
+            sample_rate: demux.sample_rate,
+            channels: 1,
+            width: 0,
+            height: 0,
+            extradata: None,
+          },
+        ],
+        source: VivoAudio(demux, data),
         cursor: [0],
       }
     }
@@ -1245,7 +1269,8 @@ pub fn MediaFile::next_packet(
         keyframe: p.is_keyframe,
       })
     }
-    RawDts({ frames, .. }, data)
+    VivoAudio({ track: { frames, .. }, .. }, data)
+    | RawDts({ frames, .. }, data)
     | RawTak({ frames, .. }, data)
     | RawTta({ frames, .. }, data)
     | RawAdx({ frames, .. }, data)
@@ -3678,6 +3703,7 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
     | RawTelephony({ total_samples, sample_rate, .. }, _, _)
     | WestwoodAud({ total_samples, sample_rate, .. }, _)
     | RawSbc({ total_samples, sample_rate, .. }, _)
+    | VivoAudio({ track: { total_samples, sample_rate, .. }, .. }, _)
     | RawAdx({ total_samples, sample_rate, .. }, _)
     | RetroAudio({ total_samples, sample_rate, .. }, _)
     | RawQoa({ total_samples, sample_rate, .. }, _)

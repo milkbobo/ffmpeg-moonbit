@@ -116,6 +116,7 @@ pub(all) enum FormatId {
   Wav
   Wady
   Wsaud
+  Vivo
 }
 
 ///|
@@ -198,6 +199,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Wav => "wav"
     Wady => "wady"
     Wsaud => "wsaud"
+    Vivo => "vivo"
   }
 }
 
@@ -270,6 +272,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Wav => "wav,rf64,bw64"
     Wady => "way"
     Wsaud => "aud"
+    Vivo => "viv"
   }
 }
 
@@ -333,6 +336,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     W64 => "audio/x-w64"
     Wav => "audio/x-wav"
     Wsaud => ""
+    Vivo => ""
   }
 }
 
@@ -651,6 +655,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Roq, probe: probe_roq, },
     { id: W64, probe: probe_w64, },
     { id: Wsaud, probe: probe_wsaud, },
+    { id: Vivo, probe: probe_vivo, },
     { id: Wav, probe: probe_wav, },
   ]
 }

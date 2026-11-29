@@ -19219,3 +19219,11 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - 验证：真 codelet 采出的 8 组金标向量（4 fwd + 4 inv，raw f32 位）在 wasm 与 wasm-gc 上均 `0/1024` 差异；模型本身对真 codelet 300 组随机向量 `0/19200`（fwd 与 inv）；`moon check --target all` 0 错误；新子包 `wmavoice_tx_simd` wasm/wasm-gc 均 2/2；`libavformat` wasm 1087/1087、wasm-gc 1087/1087。
 - 回归夹具改为双参考：`libavformat/wmavoice_fixture_wbtest.mbt` 新增 `*_ref_simd`，`wmavoice_realdata_wbtest.mbt` 的 8 项断言由 `ref_c` 改指 `ref_simd`；`scripts/gen_wmavoice_fixture.mbtx` 同时产出两种参考，幂等。
 - 回归可常规执行：金标 wbtest 与实现一并放在独立子包 `libavcodec/wmavoice_tx_simd/`，`moon test -p milkbobo/ffmpeg-moonbit/libavcodec/wmavoice_tx_simd` 在 wasm / wasm-gc 上均 2/2 通过；这样绕开了 `libavcodec` 整包在 Windows 上的 32K 命令行上限（该上限本身仍存在，属既有问题）。子包自带 tab32/tab64（同公式构造，因循环依赖不能 import 主包），端到端 diff=0 反向印证一致。编码器与 WMAPro-in-WMAVoice 音乐帧仍不支持。
+
+## §645 Vivo（`.viv`）容器的 Siren 音轨接入（2026-11-29）
+
+- 新增 `libavformat/vivo_demux.mbt`（约 257 行）：按 FFmpeg `libavformat/vivo.c` 实现 probe、文本头（`Version`/`SamplingFrequency`）、type 0/1/2/3/4 包解析与同 sequence 同类型音频包聚合；只支持 version >= 2 的 Siren 音轨，version 1 的 G.723.1 明确报错。
+- 接入 `probe.mbt` 的 `FormatId::Vivo`（`vivo`/`.viv`）、`playback.mbt` 的 `Source::VivoAudio`、`MediaFile::open`、packet 读取、`duration_seconds` 与 `playback_dump.mbt` 的 `stream_timebase`；`AudioDecoder::open` 已有的 `"siren"` 分支直接复用，无需改动。
+- 验收：FFmpeg 无 vivo muxer，故从 FATE `msnsiren2.wav` 的 data 块（8160 字节 = 204×40）手工封装 VIVO v2 文件（sequence 交替使每包独立）。`ffprobe -show_packets` 权威：204 个音频包，pts 0..64960 步长 320、pos 83..8406 步长 41、size 40、duration 320。新增 `libavformat/vivo_playback_wbtest.mbt` 4 项：probe/元数据、逐包对齐、payload MD5（`a4bf96e2cb10b78e2f8b06272eea986a`）、解码接线；wasm/wasm-gc 均 4/4。
+- 限制：源 payload 是 MSN Siren 码流，Vivo v2 声明的是 `siren` codec，FFmpeg 对其中 74/204 帧同样报 "Invalid data"，故无法产出完整 PCM 参考；端到端仅断言容器把 codec 与 packet 正确送到了 Siren 解码器。真正的 PCM 级验证仍由既有 `siren` wbtest 覆盖。FFmpeg 亦无 VIVO FATE 样本。
+- `moon check --target all` 0 错误；`libavformat` wasm/wasm-gc 均 1091/1091（新增 4 项）；`wmavoice_tx_simd` 子包仍 2/2。
