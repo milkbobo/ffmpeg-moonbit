@@ -30,6 +30,10 @@ let asf_guid_data_header : Bytes = b"\x36\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x0
 ///|
 let asf_guid_audio_stream : Bytes = b"\x40\x9E\x69\xF8\x4D\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
 
+///|
+/// Extended Stream Properties Object.
+let asf_guid_ext_stream_header : Bytes = b"\x40\xA4\xD0\xD2\x07\xE3\xD2\x11\x97\xF0\x00\xA0\xC9\x5E\xA8\x50"
+
 // ---------------------------------------------------------------------------
 // data model
 // ---------------------------------------------------------------------------
@@ -123,6 +127,7 @@ fn asf_parse_stream_properties(
     0x161 => "wmav2"
     0x162 => "wmapro"
     0x163 => "wmalossless"
+    0xA => "wmavoice"
     _ => return None
   }
   let channels = asf_u16(data, wav + 2)
@@ -153,6 +158,48 @@ fn asf_parse_stream_properties(
     bits_per_sample,
     extradata: data[extra_start:extra_end].to_owned(),
   })
+}
+
+///|
+/// The audio track embedded in an Extended Stream Properties Object, if any
+/// (`asf_read_ext_stream_properties`): start/end time, bitrate, 28 unused
+/// bytes, stream number and language, time per frame, the stream names and
+/// the payload extension systems, then an optional nested object.
+fn asf_parse_ext_stream_properties(
+  data : Bytes,
+  body : Int32,
+  size : Int32,
+) -> AsfTrack? {
+  if size < 8 + 8 + 4 + 28 + 2 + 2 + 8 + 2 + 2 {
+    return None
+  }
+  let mut pos = body + 8 + 8 + 4 + 28 + 2 + 2 + 8
+  let names = asf_u16(data, pos)
+  let extensions = asf_u16(data, pos + 2)
+  pos += 4
+  for _i in 0..<names {
+    if pos + 4 > body + size {
+      return None
+    }
+    let len = asf_u16(data, pos + 2)
+    pos += 4 + len
+  }
+  for _i in 0..<extensions {
+    if pos + 22 > body + size {
+      return None
+    }
+    let len = asf_u32(data, pos + 18).to_int()
+    pos += 22 + len
+  }
+  if pos + 24 > body + size || asf_guid_at(data, pos) != asf_guid_stream_header {
+    return None
+  }
+  let nested_size = asf_u64(data, pos + 16)
+  if nested_size < 24 ||
+    pos.to_int64() + nested_size > body.to_int64() + size.to_int64() {
+    return None
+  }
+  asf_parse_stream_properties(data, pos + 24, nested_size.to_int() - 24)
 }
 
 // ---------------------------------------------------------------------------
@@ -529,6 +576,13 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
       }
     } else if guid == asf_guid_stream_header {
       match asf_parse_stream_properties(data, body, body_size) {
+        Some(track) => tracks.push(track)
+        None => ()
+      }
+    } else if guid == asf_guid_ext_stream_header {
+      // `asf_read_ext_stream_properties`: the stream properties object of
+      // an extended stream follows the names and payload extensions.
+      match asf_parse_ext_stream_properties(data, body, body_size) {
         Some(track) => tracks.push(track)
         None => ()
       }

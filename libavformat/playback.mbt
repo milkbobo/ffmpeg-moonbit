@@ -1369,6 +1369,9 @@ pub(all) enum AudioDec {
   /// `decode` call did not return yet.
   WmaPro(@libavcodec.WmaProDecoder, Ref[Array[AudioFrame]])
   WmaLossless(@libavcodec.WmaLosslessDecoder, Ref[Array[AudioFrame]])
+  /// WMA Voice; the queue holds the superframes of a packet that a single
+  /// `decode` call did not return yet.
+  WmaVoice(@libavcodec.WmaVoiceDecoder, Ref[Array[AudioFrame]])
   Siren(@libavcodec.SirenDecoder, Ref[Array[AudioFrame]])
   MonkeyAudio(@libavcodec.ApeDecoder)
   Cook(@libavcodec.CookDecoder)
@@ -2084,6 +2087,22 @@ pub fn MediaFile::audio_decoder(
           sample_rate: track.sample_rate,
         }
       }
+      if track.codec == "wmavoice" {
+        let dec = match
+          @libavcodec.wmavoice_decoder_new(
+            track.extradata,
+            track.sample_rate,
+            track.block_align,
+          ) {
+          Ok(dec) => dec
+          Err(e) => raise DecodeError(e)
+        }
+        return {
+          dec: WmaVoice(dec, Ref([])),
+          channels: 1,
+          sample_rate: track.sample_rate,
+        }
+      }
       let version = if track.codec == "wmav1" { 1 } else { 2 }
       let offset = if version == 1 { 2 } else { 4 }
       let flags2 = if track.extradata.length() >= offset + 2 {
@@ -2408,6 +2427,74 @@ fn playback_wmalossless_frames(
 }
 
 ///|
+/// A WMA Voice packet holds up to a few superframes, and a superframe can
+/// spill over into the next packet, so the packet is fed to the decoder
+/// until it is used up; each completed superframe is one 480-sample frame.
+fn playback_wmavoice_frames(
+  dec : @libavcodec.WmaVoiceDecoder,
+  data : Bytes,
+  rate : Int32,
+  pts : Int64,
+) -> Array[AudioFrame] raise MediaError {
+  let frames : Array[AudioFrame] = []
+  let mut pos = 0
+  while pos < data.length() {
+    // The C decoder reports errors per packet; ffmpeg drops the packet and
+    // keeps decoding, so a failed packet discards only its remainder.
+    let (used, frame) = match dec.decode_packet(data[pos:].to_owned()) {
+      Ok(v) => v
+      Err(_) => break
+    }
+    match frame {
+      Some(samples) =>
+        frames.push({
+          samples: [Array::makei(samples.length(), i => samples[i].to_double())],
+          nb_samples: samples.length(),
+          sample_rate: rate,
+          pts: Some(pts),
+        })
+      None => ()
+    }
+    if used <= 0 {
+      break
+    }
+    pos += used
+  }
+  frames
+}
+
+///|
+/// Drain a superframe left in the decoder's cache at EOF: the C decoder has
+/// `AV_CODEC_CAP_DELAY` and completes the spanning superframe when ffmpeg
+/// feeds empty packets.
+fn playback_wmavoice_flush(
+  dec : @libavcodec.WmaVoiceDecoder,
+  rate : Int32,
+) -> AudioFrame? raise MediaError {
+  let mut tries = 0
+  while tries < 8 {
+    tries += 1
+    let frame = match dec.decode_packet(b"") {
+      Ok((_, frame)) => frame
+      Err(_) => None
+    }
+    match frame {
+      Some(samples) => {
+        let rows = [Array::makei(samples.length(), i => samples[i].to_double())]
+        return Some({
+          samples: rows,
+          nb_samples: samples.length(),
+          sample_rate: rate,
+          pts: None,
+        })
+      }
+      None => return None
+    }
+  }
+  None
+}
+
+///|
 fn playback_siren_frames(
   dec : @libavcodec.SirenDecoder,
   data : Bytes,
@@ -2699,6 +2786,23 @@ pub fn AudioDecoder::decode(
     WmaLossless(dec, pending) => {
       if pending.val.length() == 0 {
         pending.val = playback_wmalossless_frames(
+          dec,
+          pkt.data,
+          self.sample_rate,
+          pkt.pts,
+        )
+      }
+      if pending.val.length() == 0 {
+        None
+      } else {
+        let first = pending.val[0]
+        pending.val = pending.val[1:].to_owned()
+        Some(first)
+      }
+    }
+    WmaVoice(dec, pending) => {
+      if pending.val.length() == 0 {
+        pending.val = playback_wmavoice_frames(
           dec,
           pkt.data,
           self.sample_rate,
@@ -3401,6 +3505,8 @@ pub fn AudioDecoder::decode_all(
       playback_wmapro_frames(dec, pkt.data, self.sample_rate, Some(pkt.pts))
     WmaLossless(dec, _) =>
       playback_wmalossless_frames(dec, pkt.data, self.sample_rate, pkt.pts)
+    WmaVoice(dec, _) =>
+      playback_wmavoice_frames(dec, pkt.data, self.sample_rate, pkt.pts)
     Siren(dec, _) =>
       playback_siren_frames(dec, pkt.data, self.sample_rate, pkt.pts)
     Mlp(_) | Wma(_, _) => {
@@ -3518,6 +3624,7 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
         Err(e) => raise DecodeError(e)
       }
     WmaLossless(dec, _) => playback_wmalossless_flush(dec, self.sample_rate)
+    WmaVoice(dec, _) => playback_wmavoice_flush(dec, self.sample_rate)
     // WMA Pro has no end-of-stream frame to drain here: the decoder can
     // emit the last half frame (`WmaProDecoder::flush`), but the C codec
     // lacks AV_CODEC_CAP_DELAY, so fftools never asks for it.

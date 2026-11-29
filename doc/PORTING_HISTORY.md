@@ -19200,3 +19200,12 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - `libavformat/siren_realdata_wbtest.mbt` 同时覆盖 codec core、统一播放和短包/非法采样率边界；完整参考 PCM 内嵌于 `siren_fixture_wbtest.mbt`。`scripts/gen_siren_tables.mbtx` 从上游 `siren.c` 提取整数/浮点码表，`scripts/gen_siren_fixture.mbtx` 从 `.scratch/siren` 重新生成 WAV 与 PCM 夹具。
 - 独立审查补齐三个边界：WAV packet 时长按 `编码帧数 × 320` 计算，包内每帧 PTS 再递增 320；多帧包只解码完整帧，尾残字节不再丢弃已输出帧；Microsoft Siren 接受 22,050 Hz 等非整字节帧长（441 bit/55 byte），不额外要求 `% 8 == 0`。
 - wasm 与 wasm-gc 的 libavformat 整包各 1,079 项通过，全目标检查 0 错误；三个生成脚本均验证可重复生成相同文件。CLI 实际导出 65,280 样本、4.08 秒 WAV，无读取错误。
+
+## §643 WMA Voice 解码（2026-11-29）
+
+- 移植 FFmpeg `wmavoice.c` 解码器与 WMA Voice 专用浮点 libm、C 版 av_tx codelet（split-radix FFT 4/8/16/32/64、fft5/7/9/13、PFA/naive small、rdft r2c/c2r/r2i、dctI/dstI）以及 glibc 2.43 的 `sinf/log10f/expf/powf`。共新增 `libavcodec/wmavoice*.mbt` 十一个文件；所有内部数值改为原生 `Float`（f32），不再用 Double 模拟。
+- ASF 解复用新增 Extended Stream Properties Object（GUID `40A4D0D2-07E3-D211-97F0-00A0C95EA850`）的嵌套 Stream Properties 解析；三份 FATE 流的 codec packet 拼接与 FFmpeg 一致。WAV 标签 `0x000A` 映射为 `wmavoice`，接入 `MediaFile`、`AudioDecoder`、`decode-audio` 与统一播放。
+- 五层对拍：libm 随机 24,858 向量、av_tx 随机 1,000 向量、ASF packet 拼接、C 侧插桩 8 个 superframe 共 1,114 行 trace（首 782 行逐位一致，分歧精确定位）、端到端 S16。三份 FATE CBR 流 `7K`/`11K`（8 kHz）各 132,007 样本、`19K`（16 kHz）263,953 样本，与 `ffmpeg -cpuflags 0` 纯 C 路径输出 **diff=0 / max=0**；对默认 ffmpeg 的 SIMD FFT 差异（87/107/1797 个样本，max 1/1/210）是上游 C 与 SIMD codelet 的固有差异，非移植 bug。
+- 九个实码 bug 按发现顺序修掉：VLC 只生成短码、续包误解析 packet header、superframe cache 写入偏移、`copy_bits` 的 gb 推进语义、postfilter 历史拷贝目标、`lspd2lpc` 的 lpc2 索引、相位索引先截断后 clip、`last_coeff` 漏加 `255 +`、相位分离循环尾 `n--`（sf#6 `phs[45]/[46]` 分歧的根因）。
+- `libavformat/wmavoice_realdata_wbtest.mbt` 覆盖 codec core、统一播放、坏 extradata/denoise strength/VBM tree、截断包、WMAPro-in-WMAVoice 位、跨包 cache 与 flush；`scripts/gen_wmavoice_fixture.mbtx` 从 `.scratch/wmavoice` 生成内嵌夹具。注意巨大 base64 字面量必须按 8,000 字符分块，否则 wasm init 函数触发 local count too large。
+- 交付前清理：删除临时 `wmavoice_probe` 包、trace 设施与 tmp_debug，临时 `pub` 还原为包内私有，删除无用的 `gb` 字段。wasm 检查 0 错误（6 项既有 unused 警告），8/8 项新回归通过。

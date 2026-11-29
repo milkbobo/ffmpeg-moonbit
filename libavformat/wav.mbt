@@ -183,6 +183,7 @@ pub fn ff_wav_codec_id(tag : Int32, bits : Int32) -> String {
     0x0002 => "adpcm_ms"
     0x0006 => "pcm_alaw"
     0x0007 => "pcm_mulaw"
+    0x000A => "wmavoice"
     0x0010 | 0x0017 => "adpcm_ima_oki"
     0x0011 => "adpcm_ima_wav"
     0x0020 => "adpcm_yamaha"
