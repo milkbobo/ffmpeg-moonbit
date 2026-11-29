@@ -4,6 +4,7 @@ import {
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/libavcodec/av1_mc_core",
   "milkbobo/ffmpeg-moonbit/libavcodec/aac_mdct_tx",
+  "milkbobo/ffmpeg-moonbit/libavcodec/wmavoice_tx_simd",
 }
 
 warnings = "-alert_experimental"

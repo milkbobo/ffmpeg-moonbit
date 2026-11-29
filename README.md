@@ -36,7 +36,7 @@
 | WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，输出 WMA 压缩包 |
 | WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
 | WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
-| WMA Voice | 支持 ASF/WMA 与 WAV（标签 `0x000A`）中的 8/16 kHz 单声道解码，覆盖跨包 superframe cache 与 EOF 冲刷；3 份 FATE CBR 样本的完整 PCM 与 FFmpeg 9.0.2 纯 C 路径（`-cpuflags 0`）逐字节一致 | 未实现 |
+| WMA Voice | 支持 ASF/WMA 与 WAV（标签 `0x000A`）中的 8/16 kHz 单声道解码，覆盖跨包 superframe cache 与 EOF 冲刷；3 份 FATE CBR 样本的完整 PCM 与**默认 ffmpeg（AVX2 SIMD FFT）逐字节一致**，其中 FFT-64 由 `wmavoice_tx_simd/` 按 lane 转写上游 AVX2 codelet（含融合 FMA） | 未实现 |
 | MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.2 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器尚未接入 | 未实现 |
 | DTS | 支持裸 `.dts`、`.spdif`、Matroska、MPEG-TS/M2TS、WAV 和 Wave64 中的 DTS 核心解码，含 DTS-CD 和 IEC 61937。类型 IV 可播放 DTS-HD 的内嵌核心，WAV 导出可保留环绕声布局 | 支持将 DTS 核心帧重封装为 `.spdif`，也可将带核心的 DTS-HD 裸流封装为 IEC 61937 类型 IV |
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
@@ -186,7 +186,7 @@ moon run --target wasm cmd/decode-audio -- voice.wma --output audio.wav
 moon run --target wasm cmd/decode-audio -- voice.wav --output audio.wav
 ```
 
-支持 ASF/WMA 与 WAV 标签 `0x000A` 的 8 kHz / 16 kHz 单声道。FATE `streaming_CBR-{7K,11K,19K}` 三份样本分别输出 132,007 / 132,007 / 263,953 个样本，与 FFmpeg 9.0.2 的 `-cpuflags 0` 纯 C 路径逐字节一致；对默认 ffmpeg（AVX2/FMA SIMD FFT）的差异（87 / 107 / 1797 个样本，最大 1 / 1 / 210 LSB，19K 为 210）是上游 C 与 SIMD codelet 的固有差异，不是移植 bug。WMAPro-in-WMAVoice 音乐帧和编码器暂不支持。
+支持 ASF/WMA 与 WAV 标签 `0x000A` 的 8 kHz / 16 kHz 单声道。FATE `streaming_CBR-{7K,11K,19K}` 三份样本分别输出 132,007 / 132,007 / 263,953 个样本，与**默认 ffmpeg（AVX2/FMA SIMD FFT）逐字节一致（diff=0 max=0）**：`libavcodec/wmavoice_tx_simd/` 把上游 `libavutil/x86/tx_float.asm` 的 `fft_sr_float_avx2` FFT-64 按 lane 转写为 MoonBit（含 FMA 融合、split-radix parity map 与 `.64pt_deint` 交错布局），并在 `wasm` / `wasm-gc` 上用 `@simd.f32x4_relaxed_madd` 复现单次舍入。对 `-cpuflags 0` 纯 C 路径则有 87 / 107 / 1797 个样本差异（最大 1 / 1 / 210 LSB）——那是上游两条 codelet 路径的固有差异。`js` 目标没有融合 fma，自动回退到 C codelet。WMAPro-in-WMAVoice 音乐帧和编码器暂不支持。
 
 ### ALP IMA ADPCM 音频
 

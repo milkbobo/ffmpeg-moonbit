@@ -57,6 +57,35 @@ let wmavoice_tx_revtab_64_inv : FixedArray[Int32] = wmavoice_tx_ptwo_revtab(
 )
 
 ///|
+/// `ff_tx_gen_split_radix_parity_revtab` (tx.c:241) for `len = 64`,
+/// `basis = 8`, `dual_stride = 2`, gather direction — i.e. the map that
+/// `parity_revtab_generator` (tx.c:198) produces for the split-radix codelet.
+///
+/// This is *not* the same table as `wmavoice_tx_ptwo_revtab`: the generic
+/// FFT-64 (`fft_float_c` -> `fft64_ns_float_c`, used by `-cpuflags 0`) and the
+/// AVX2 split-radix codelet (`fft_sr_float_avx2`, used by default ffmpeg) walk
+/// the input in different orders, and the bit-exactness of the SIMD path
+/// depends on feeding it *this* map. Values verified against
+/// `ff_tx_gen_split_radix_parity_revtab` at run time (see
+/// `doc/handoff/AGENT_HANDOFF_2026-11-29_WMA_VOICE_SIMD.md` §11).
+let wmavoice_tx_parity_revtab_64_fwd : FixedArray[Int32] = [
+  0, 16, 8, 56, 32, 48, 40, 24, 4, 20, 60, 12, 36, 52, 28, 44, 2, 18, 62, 14, 10,
+  58, 6, 54, 34, 50, 30, 46, 42, 26, 38, 22, 1, 17, 9, 57, 33, 49, 41, 25, 5, 21,
+  61, 13, 37, 53, 29, 45, 63, 15, 7, 55, 31, 47, 39, 23, 3, 19, 59, 11, 35, 51, 27,
+  43,
+]
+
+///|
+/// Inverse-direction counterpart of `wmavoice_tx_parity_revtab_64_fwd`
+/// (`inv = 1` in the generator).
+let wmavoice_tx_parity_revtab_64_inv : FixedArray[Int32] = [
+  0, 48, 56, 8, 32, 16, 24, 40, 60, 44, 4, 52, 28, 12, 36, 20, 62, 46, 2, 50, 54,
+  6, 58, 10, 30, 14, 34, 18, 22, 38, 26, 42, 63, 47, 55, 7, 31, 15, 23, 39, 59, 43,
+  3, 51, 27, 11, 35, 19, 1, 49, 57, 9, 33, 17, 25, 41, 61, 45, 5, 53, 29, 13, 37,
+  21,
+]
+
+///|
 fn wmavoice_tx_mulinv(n : Int32, m : Int32) -> Int32 {
   let n = n % m
   for x in 1..<m {
@@ -166,6 +195,83 @@ let wmavoice_tx_rdft_r2i_130 : WmavoiceRdftTab = wmavoice_tx_rdft_tab(
 // ---------------------------------------------------------------------------
 
 ///|
+/// Whether the RDFT path should use the bit-exact SIMD FFT-64 port
+/// (`wmavoice_tx_simd.mbt`) instead of the C-codelet port (`wmavoice_tx.mbt`).
+///
+/// ffmpeg's *default* build selects `fft_sr_float_avx2` for length 64 (both
+/// the `rdft_r2c_float_c` and `rdft_c2r_float_c` wrappers hand their complex
+/// FFT to it), while `-cpuflags 0` selects `fft_float_c` ->
+/// `fft64_ns_float_c`. The two differ in the last bit for roughly 40% of the
+/// outputs, which the WMA Voice decoder amplifies. To reproduce default
+/// ffmpeg byte for byte we must use the SIMD variant.
+///
+/// Set to `true` for the default-ffmpeg acceptance target; `false` keeps the
+/// C path (used by the existing `ref_c` regressions).
+
+///|
+/// Pick the input-gather map that matches the active FFT-64 implementation.
+///
+/// The two implementations permute their input differently:
+///   - the C codelet (`fft64_ns_float_c`) uses `ff_tx_gen_ptwo_revtab`;
+///   - the AVX2 split-radix codelet uses
+///     `ff_tx_gen_split_radix_parity_revtab`.
+/// Passing the wrong one silently produces a permuted spectrum, so the choice
+/// is tied to the same switch that selects the implementation.
+fn wmavoice_tx_fft64_map(
+  parity : FixedArray[Int32],
+  ptwo : FixedArray[Int32],
+) -> FixedArray[Int32] {
+  if wmavoice_tx_use_simd_fft {
+    parity
+  } else {
+    ptwo
+  }
+}
+
+///|
+let wmavoice_tx_use_simd_fft : Bool = true
+
+///|
+/// Dispatch hook for the SIMD FFT-64 port, defined only on targets where
+/// `@simd` provides a fused multiply-add. Returns `true` when it handled the
+/// call; the `js` build has no such overload, so the caller falls back to the
+/// C codelet.
+#cfg(any(target="native", target="wasm", target="wasm-gc"))
+fn wmavoice_tx_fft64_try_simd(
+  dst : Array[Float],
+  dst_off : Int32,
+  src : Array[Float],
+  src_off : Int32,
+  map : FixedArray[Int32],
+) -> Bool {
+  if not(wmavoice_tx_use_simd_fft) {
+    return false
+  }
+  // Bit-exact AVX2 codelet port; same signature, same gather semantics.
+  @wmavoice_tx_simd.wmavoice_tx_fft64_gather_simd(
+    dst, dst_off, src, src_off, map,
+  )
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm", target="wasm-gc")))
+fn wmavoice_tx_fft64_try_simd(
+  dst : Array[Float],
+  dst_off : Int32,
+  src : Array[Float],
+  src_off : Int32,
+  map : FixedArray[Int32],
+) -> Bool {
+  ignore(dst)
+  ignore(dst_off)
+  ignore(src)
+  ignore(src_off)
+  ignore(map)
+  false
+}
+
+///|
 /// `ff_tx_fft`: gather `src[map[i]]` and run `fft64_ns` in place, writing
 /// 64 complex values (128 floats) to `dst[dst_off..]`.
 fn wmavoice_tx_fft64_gather(
@@ -175,6 +281,9 @@ fn wmavoice_tx_fft64_gather(
   src_off : Int32,
   map : FixedArray[Int32],
 ) -> Unit {
+  if wmavoice_tx_fft64_try_simd(dst, dst_off, src, src_off, map) {
+    return
+  }
   let re = (Array::make(64, (0.0 : Float)) : Array[Float])
   let im = (Array::make(64, (0.0 : Float)) : Array[Float])
   for i in 0..<64 {
@@ -329,7 +438,15 @@ fn wmavoice_tx_rdft_fwd(
 ) -> Unit {
   let tab = wmavoice_tx_rdft_fwd_128
   let fact = tab.fact
-  wmavoice_tx_fft64_gather(dst, 0, src, src_off, wmavoice_tx_revtab_64_fwd)
+  wmavoice_tx_fft64_gather(
+    dst,
+    0,
+    src,
+    src_off,
+    wmavoice_tx_fft64_map(
+      wmavoice_tx_parity_revtab_64_fwd, wmavoice_tx_revtab_64_fwd,
+    ),
+  )
   wmavoice_tx_rdft_post(tab, dst)
   // Move [0].im to the last position (data[len2], i.e. floats 128 and 129),
   // as convention requires
@@ -350,7 +467,15 @@ fn wmavoice_tx_rdft_inv(
   // data[0].im = data[len2].re
   src[1] = src[128]
   wmavoice_tx_rdft_post(tab, src)
-  wmavoice_tx_fft64_gather(dst, dst_off, src, 0, wmavoice_tx_revtab_64_inv)
+  wmavoice_tx_fft64_gather(
+    dst,
+    dst_off,
+    src,
+    0,
+    wmavoice_tx_fft64_map(
+      wmavoice_tx_parity_revtab_64_inv, wmavoice_tx_revtab_64_inv,
+    ),
+  )
 }
 
 ///|

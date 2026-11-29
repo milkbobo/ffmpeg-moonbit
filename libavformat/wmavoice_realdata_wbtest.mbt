@@ -96,10 +96,10 @@ fn wmavoice_check_playback(
 }
 
 ///|
-test "wmavoice: 7K codec core matches the pure-C reference bit-exactly" {
+test "wmavoice: 7K codec core matches default ffmpeg bit-exactly" {
   wmavoice_check_core(
     @libavutil.av_base64_decode(wmavoice_7k_wma, 1 << 20).unwrap(),
-    @libavutil.av_base64_decode(wmavoice_7k_ref_c, 1 << 20).unwrap(),
+    @libavutil.av_base64_decode(wmavoice_7k_ref_simd, 1 << 20).unwrap(),
     wmavoice_7k_rate,
     wmavoice_7k_samples,
     "7K",
@@ -107,10 +107,10 @@ test "wmavoice: 7K codec core matches the pure-C reference bit-exactly" {
 }
 
 ///|
-test "wmavoice: 11K codec core matches the pure-C reference bit-exactly" {
+test "wmavoice: 11K codec core matches default ffmpeg bit-exactly" {
   wmavoice_check_core(
     @libavutil.av_base64_decode(wmavoice_11k_wma, 1 << 20).unwrap(),
-    @libavutil.av_base64_decode(wmavoice_11k_ref_c, 1 << 20).unwrap(),
+    @libavutil.av_base64_decode(wmavoice_11k_ref_simd, 1 << 20).unwrap(),
     wmavoice_11k_rate,
     wmavoice_11k_samples,
     "11K",
@@ -118,10 +118,10 @@ test "wmavoice: 11K codec core matches the pure-C reference bit-exactly" {
 }
 
 ///|
-test "wmavoice: 19K codec core matches the pure-C reference bit-exactly" {
+test "wmavoice: 19K codec core matches default ffmpeg bit-exactly" {
   wmavoice_check_core(
     @libavutil.av_base64_decode(wmavoice_19k_wma, 1 << 20).unwrap(),
-    @libavutil.av_base64_decode(wmavoice_19k_ref_c, 1 << 20).unwrap(),
+    @libavutil.av_base64_decode(wmavoice_19k_ref_simd, 1 << 20).unwrap(),
     wmavoice_19k_rate,
     wmavoice_19k_samples,
     "19K",
@@ -132,21 +132,21 @@ test "wmavoice: 19K codec core matches the pure-C reference bit-exactly" {
 test "wmavoice: unified playback matches the pure-C reference on all streams" {
   wmavoice_check_playback(
     @libavutil.av_base64_decode(wmavoice_7k_wma, 1 << 20).unwrap(),
-    @libavutil.av_base64_decode(wmavoice_7k_ref_c, 1 << 20).unwrap(),
+    @libavutil.av_base64_decode(wmavoice_7k_ref_simd, 1 << 20).unwrap(),
     wmavoice_7k_rate,
     wmavoice_7k_samples,
     "7K",
   )
   wmavoice_check_playback(
     @libavutil.av_base64_decode(wmavoice_11k_wma, 1 << 20).unwrap(),
-    @libavutil.av_base64_decode(wmavoice_11k_ref_c, 1 << 20).unwrap(),
+    @libavutil.av_base64_decode(wmavoice_11k_ref_simd, 1 << 20).unwrap(),
     wmavoice_11k_rate,
     wmavoice_11k_samples,
     "11K",
   )
   wmavoice_check_playback(
     @libavutil.av_base64_decode(wmavoice_19k_wma, 1 << 20).unwrap(),
-    @libavutil.av_base64_decode(wmavoice_19k_ref_c, 1 << 20).unwrap(),
+    @libavutil.av_base64_decode(wmavoice_19k_ref_simd, 1 << 20).unwrap(),
     wmavoice_19k_rate,
     wmavoice_19k_samples,
     "19K",

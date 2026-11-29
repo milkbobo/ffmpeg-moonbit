@@ -14908,7 +14908,7 @@ CDF 槽位 oracle）。
 - `scripts/_fix_doc_links.py` —— 按「旧 basename → 新路径」映射表重写
   **markdown 链接**（按引用方所在目录算相对路径）与**反引号裸路径**
   （统一改仓库根相对形态）；判定原则是**目标已能解析到磁盘上的文件就不动**，
-  因此 `cmd/encode-h264/README.md` 这类同名文件不会被误伤。
+  因此 `README.md` 这类同名文件不会被误伤。
 - `scripts/_check_doc_links.py` —— 校验全仓 92 处引用是否可解析。
 
 首轮改写 56 个文件（含 22 个源码 `.mbt` 的文档注释——`PORTING_HISTORY` /
@@ -16560,7 +16560,7 @@ t = (2·mag·scale + gt − (2·dz_pm·gt)/1000) / (2·gt)——**dz=0 与旧式
 - **边界**：逐帧穷举，开销 ≈ 候选数×单帧编码；不做 per-SB/delta_q、
   真 RD/trellis、CABAC 级 bit 代价、VBV/ABR。下一片候选：per-SB skip/MV
   决策（tile 写端已参数化 skip~，需同步 a/l skip/tx/lcoef/ccoef 银行）。
-- 交接 `AGENT_HANDOFF_2026-11-20_AV1_RD.md`。**未提交**（随 §446–§456 留在工作树）。
+- 交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_RD.md`。**未提交**（随 §446–§456 留在工作树）。
 
 ## §458 AV1 编码器 per-SB skip/MV 模式决策（2026-11-20）
 
@@ -16584,7 +16584,7 @@ RD 4/4；`moon check --deny-warn` 0、fmt/info 已跑。
 **边界**：只对全零 MV 触发，NEARMV skip 未做；SAD 阈值启发式未与 §457
 RD 联动；未接 `Av1Encoder::encode_frame` 门面。下一片候选：接 session
 门面（`skip_sad_pct~`）、NEARMV skip、skip 与 RD 统一模式选择。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_SB_SKIP.md`。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_SB_SKIP.md`。
 
 > §446–§458 已于 2026-11-20 一并提交 `c69b909`（上文 §457/§458 的
 > 「未提交」为该切片记录时点状态，现已固化）。
@@ -16604,7 +16604,7 @@ RD 联动；未接 `Av1Encoder::encode_frame` 门面。下一片候选：接 ses
 RD 4/4、skip 5/5、inter 24/24 回归；CLI 64×64 三种配置端到端通过；
 `moon check --deny-warn` 0、fmt/info 已跑。
 **边界**：CLI 仅 8-bit 4:2:0/64 倍数；RD+skip 联合代价、NEARMV skip、
-高位深编码未做。交接 `AGENT_HANDOFF_2026-11-20_AV1_FACADE_CLI.md`。
+高位深编码未做。交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_FACADE_CLI.md`。
 
 ## §460 AV1 编码器 NEARMV skip（2026-11-20）
 
@@ -16627,7 +16627,7 @@ skip 5/5、inter 24/24、tile 12/12；CLI `--skip-uniform` 端到端通过；
 
 **边界**：仅 mv8 偶数（hp=0 可编码）；未针对 skip 优化 NEARESTMV 命中率；
 RD+skip 联合代价、高位深编码未做。交接
-`AGENT_HANDOFF_2026-11-20_AV1_NEARMV_SKIP.md`。**未提交**。
+`doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_NEARMV_SKIP.md`。**未提交**。
 
 ## §462 AV1 编码器 RD×skip 联合决策（2026-11-20）
 
@@ -16652,7 +16652,7 @@ encoder 8/8、RD 4/4、skip 5/5、NEARMV 2/2、inter 24/24、tile 12/12；
 
 **边界**：逐帧穷举，开销 ≈ |q|×|skip|×单帧编码；无 per-SB delta_q、
 无 trellis、无码控闭环；分区/变换/帧内模式未进同一代价函数。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_RD_SKIP_JOINT.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_RD_SKIP_JOINT.md`。**未提交**。
 
 ## §463 AV1 编码器多参考（ref_slot / ref_idx）（2026-11-20）
 
@@ -16680,7 +16680,7 @@ frame 7/7（共 70）；`moon check --deny-warn` 0、fmt/info 已跑。
 **边界**：只做「单参考 + 可任意选索引/槽」；尚无同帧内多参考候选选择、
 复合预测、session 层参考帧环形缓冲（`Av1Encoder` 仍只保留上一帧）。
 七项 ref_frame_idx 同指一槽，跨索引的 MV 预测器候选尚未真正利用。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_MULTIREF.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_MULTIREF.md`。**未提交**。
 
 ## §464 AV1 编码器 session 参考帧管理（ref_age）（2026-11-20）
 
@@ -16706,7 +16706,7 @@ frame 7/7（共 75）；`moon check --deny-warn` 0、fmt/info 已跑。
 
 **边界**：ref_age 由调用方显式指定，无自动多参考择优；仍是单参考，
 无复合预测；分区树/变换尺寸/CDEF/LR 未做。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_REFRING.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_REFRING.md`。**未提交**。
 
 ## §465 AV1 编码器 q×skip×ref_age 三维联合决策（2026-11-20）
 
@@ -16734,7 +16734,7 @@ fmt/info 已跑。
 
 **边界**：三维穷举开销 = |q|×|skip|×|ref|×单帧编码，生产需缩候选或
 early-out；仍是单参考无复合预测；分区树/变换尺寸/CDEF/LR 未做。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_RD_3WAY.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_RD_3WAY.md`。**未提交**。
 
 ## §466 AV1 编码器 RD 搜索的 ME 复用（2026-11-20）
 
@@ -16764,7 +16764,7 @@ ME 复用 4/4、inter 24/24、tile 12/12、frame 7/7（共 84）；
 
 **边界**：只消除 ME 重复；残差编码仍每组合全跑（依赖 q/skip，不可复用）。
 进一步可做「预测/残差缓存」或「参考维度粗筛 early-out」（后者会改变
-搜索结果，需新验收标准）。交接 `AGENT_HANDOFF_2026-11-20_AV1_ME_REUSE.md`。
+搜索结果，需新验收标准）。交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_ME_REUSE.md`。
 **未提交**。
 
 ## §467 AV1 encode-av1 CLI 扩展（2026-11-20）
@@ -16792,7 +16792,7 @@ ME 复用 4/4、inter 24/24、tile 12/12、frame 7/7（共 84）；
 
 **边界**：CLI 仅 8-bit 4:2:0/64 倍数；三维开销 = |q|×|skip|×|ref|×单帧
 （ME 已由 §466 复用，残差仍每组合全跑）；未接 `--rd-candidates`。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_CLI_EXTEND.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_CLI_EXTEND.md`。**未提交**。
 
 ## §468a AV1 编码器 loop_filter 帧头打通（2026-11-20）
 
@@ -16821,8 +16821,8 @@ fmt/info 已跑。注：wasm-gc 目标报 `cmd/encode-h264` 的 FrameReader/Writ
 不依赖 Av1FrameCtx；`av1_calc_eih`/`av1_calc_lf_values` 可直接调），缺
 intra 的 lf_mask 构造与帧级 cols/rows 循环需新写。本节的 114/117 差异
 像素即第二步必须复现的目标。交接
-`AGENT_HANDOFF_2026-11-20_AV1_LF_HEADER.md` +
-`AGENT_HANDOFF_2026-11-20_AV1_ENCODER_DEBLOCK_RESEARCH.md`。**未提交**。
+`doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_LF_HEADER.md` +
+`doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_ENCODER_DEBLOCK_RESEARCH.md`。**未提交**。
 
 ## §468b AV1 编码器侧去块滤波（2026-11-20）
 
@@ -16858,7 +16858,7 @@ fmt/info 已跑。
 **边界**：仅覆盖编码器当前形态（单 tile/intra key/4:2:0/8-bit/TX_32X32）；
 **inter 帧未接**（需走公开的 `av1_create_lf_mask_inter` 并按块传
 skip/ytx/uvtx，多一层记账）；未处理 tile 边界强度修正；CDEF/LR 未做。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_ENCODER_DEBLOCK.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_ENCODER_DEBLOCK.md`。**未提交**。
 
 ## §468c AV1 编码器 inter 帧去块（2026-11-20）
 
@@ -16893,7 +16893,7 @@ RD×skip 4/4、multiref 4/4、ME 复用 4/4、loop-filter 3/3、deblock-intra
 **边界**：只覆盖全残差 inter 路径（所有 SB skip=0）；**skip 混合路径
 （§458/§460）尚未接 loop_filter**（`skips` 数组已存在，接入很直接）；
 tile 边界强度修正未做；CDEF/LR 未做。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_DEBLOCK_INTER.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_DEBLOCK_INTER.md`。**未提交**。
 
 ## §468d AV1 编码器去块收口（skip 路径 + 多 SB 修复）（2026-11-20）
 
@@ -16925,7 +16925,7 @@ fmt/info 已跑。
 **覆盖范围**：intra key + inter（全残差与 skip 混合两条路径）× 任意 SB
 网格 × 4:2:0 8-bit。**剩余**：tile 边界强度修正（`tile_cols>1` 分支）、
 CDEF、LR、高位深/其它色度。
-交接 `AGENT_HANDOFF_2026-11-20_AV1_DEBLOCK_SKIP.md`。**未提交**。
+交接 `doc/handoff/AGENT_HANDOFF_2026-11-20_AV1_DEBLOCK_SKIP.md`。**未提交**。
 ## §469-§471 swscale 三内核 @v128 SIMD 化——hscale / yuv2planeX / yuv2rgb（2026-11-20）
 
 SIMD 迁移第二波：把已移植的 swscale 字节域内核按既有 `_v128` 范式
@@ -19209,3 +19209,13 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - 九个实码 bug 按发现顺序修掉：VLC 只生成短码、续包误解析 packet header、superframe cache 写入偏移、`copy_bits` 的 gb 推进语义、postfilter 历史拷贝目标、`lspd2lpc` 的 lpc2 索引、相位索引先截断后 clip、`last_coeff` 漏加 `255 +`、相位分离循环尾 `n--`（sf#6 `phs[45]/[46]` 分歧的根因）。
 - `libavformat/wmavoice_realdata_wbtest.mbt` 覆盖 codec core、统一播放、坏 extradata/denoise strength/VBM tree、截断包、WMAPro-in-WMAVoice 位、跨包 cache 与 flush；`scripts/gen_wmavoice_fixture.mbtx` 从 `.scratch/wmavoice` 生成内嵌夹具。注意巨大 base64 字面量必须按 8,000 字符分块，否则 wasm init 函数触发 local count too large。
 - 交付前清理：删除临时 `wmavoice_probe` 包、trace 设施与 tmp_debug，临时 `pub` 还原为包内私有，删除无用的 `gb` 字段。wasm 检查 0 错误（6 项既有 unused 警告），8/8 项新回归通过。
+
+## §644 WMA Voice 对默认 ffmpeg SIMD 路径逐位对齐（2026-11-29）
+
+- 把上游 `libavutil/x86/tx_float.asm` 的 `fft_sr_float_avx2`（len=64，`FFT_SPLIT_RADIX_FN avx2,0`）按 lane 转写为 MoonBit：新增独立子包 `libavcodec/wmavoice_tx_simd/`（`wmavoice_tx_simd.mbt`，`pub fn wmavoice_tx_fft64_gather_simd`），与既有 C codelet 版 `wmavoice_tx_fft64_gather` 同签名可直接互换。
+- 三份 FATE CBR 流完整解码 132,007 / 132,007 / 263,953 样本，与**默认 ffmpeg**（AVX2/FMA）S16 参考 `ref.s16` **diff=0 max=0**；对 `-cpuflags 0` 纯 C 路径为 87 / 107 / 1797 个样本差异（最大 1 / 1 / 210 LSB），即上游两条 codelet 的固有差异。
+- 关键结论：① `qXXXX` 立即数是 MSB-first；② 所有交叉下标 SIMD helper 必须用临时数组（dest==src 的别名会污染后续读）；③ `.32pt` 的 m9 与 `.64pt` 两组 `tw_o` 布局不能按立即数推理，须以插桩 asm 的实采值为准（分别是 `[tab32[5..8],tab32[1..4]]`、`[tab64[13..16],tab64[9..12]]`、`[tab64[5..8],tab64[1..4]]`）；④ `.64pt_deint` 的 `out+k*mmsize` 是浮点下标 `8k`，且两处 `movaps` 写回输出缓冲覆盖前段 extract；⑤ 上游 avx2 codelet 实际走 **FMA 分支**，四处乘法加必须融合，否则有 15～44 个 float 差 1 ULP；⑥ codelet 只读 `ctx->len` 与 `ctx->map`，fwd/inv 是同一函数体配不同 **split-radix parity map**（与 `ptwo_revtab` 不同，用错会整条流全错）。
+- MoonBit 侧融合 fma：`@simd.f32x4_relaxed_madd` 在 `wasm` / `wasm-gc` 上真单次舍入（与 C `fmaf` 200/200 位一致），在 `js` 上不融合；`relaxed_nmadd` 不融合，故 `a*b±c` 一律写成 `madd(a,b,±c)`。SIMD 端口因此门控在 `native|wasm|wasm-gc`，`js` 自动回退 C codelet（`wmavoice_tx_fft64_try_simd` 按 target 二选一）。
+- 验证：真 codelet 采出的 8 组金标向量（4 fwd + 4 inv，raw f32 位）在 wasm 与 wasm-gc 上均 `0/1024` 差异；模型本身对真 codelet 300 组随机向量 `0/19200`（fwd 与 inv）；`moon check --target all` 0 错误；新子包 `wmavoice_tx_simd` wasm/wasm-gc 均 2/2；`libavformat` wasm 1087/1087、wasm-gc 1087/1087。
+- 回归夹具改为双参考：`libavformat/wmavoice_fixture_wbtest.mbt` 新增 `*_ref_simd`，`wmavoice_realdata_wbtest.mbt` 的 8 项断言由 `ref_c` 改指 `ref_simd`；`scripts/gen_wmavoice_fixture.mbtx` 同时产出两种参考，幂等。
+- 回归可常规执行：金标 wbtest 与实现一并放在独立子包 `libavcodec/wmavoice_tx_simd/`，`moon test -p milkbobo/ffmpeg-moonbit/libavcodec/wmavoice_tx_simd` 在 wasm / wasm-gc 上均 2/2 通过；这样绕开了 `libavcodec` 整包在 Windows 上的 32K 命令行上限（该上限本身仍存在，属既有问题）。子包自带 tab32/tab64（同公式构造，因循环依赖不能 import 主包），端到端 diff=0 反向印证一致。编码器与 WMAPro-in-WMAVoice 音乐帧仍不支持。
