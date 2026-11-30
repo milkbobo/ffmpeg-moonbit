@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 kvag.c and apm.c, Copyright (C) 2020 Zane van Iperen.
+/// FFmpeg 9.0.3 kvag.c and apm.c, Copyright (C) 2020 Zane van Iperen.
 /// LGPL-2.1-or-later.
 fn probe_kvag(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 4 && pd.buf[:4] == b"KVAG" {

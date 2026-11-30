@@ -1,7 +1,7 @@
 ///|
 /// Tests for the HEVC 8-bit inverse transforms.
 ///
-/// Expected vectors were produced by FFmpeg 9.0.2's own C DSP:
+/// Expected vectors were produced by FFmpeg 9.0.3's own C DSP:
 /// `ff_hevc_dsp_init(&ctx, 8)` then `ctx.idct[0/1](coeffs, 4/8)`,
 /// `ctx.idct_dc[0/1]` and `ctx.transform_4x4_luma`, compiled standalone from
 /// `libavcodec/hevc/dsp.c` with the same deterministic coefficient patterns

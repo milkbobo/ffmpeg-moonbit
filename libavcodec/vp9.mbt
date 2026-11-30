@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 frame header from FFmpeg 9.0.2
+/// MoonBit port of the VP9 frame header from FFmpeg 9.0.3
 /// `libavcodec/vp9.c` (`decode_frame_header`, `read_colorspace_details`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

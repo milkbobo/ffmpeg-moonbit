@@ -2,7 +2,7 @@
 /// Black-box tests for HEVC cross-component prediction combined with
 /// dependent slice segments and PCM: four HM 16.8 4:4:4 streams decoded both
 /// with and without the in-loop filters and compared per frame against
-/// FFmpeg 9.0.2 single-thread references. Fixtures and reference MD5s live in
+/// FFmpeg 9.0.3 single-thread references. Fixtures and reference MD5s live in
 /// `hevc_ccp_combo_vectors_test.mbt`.
 
 ///|

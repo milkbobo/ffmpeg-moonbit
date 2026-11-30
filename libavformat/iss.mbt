@@ -1,5 +1,5 @@
 ///|
-/// Funcom ISS header based on FFmpeg 9.0.2 iss.c.
+/// Funcom ISS header based on FFmpeg 9.0.3 iss.c.
 /// Copyright (c) 2008 Jaikrishnan Menon. LGPL-2.1-or-later.
 fn probe_iss(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 15 && pd.buf[:15] == b"IMA_ADPCM_Sound" {

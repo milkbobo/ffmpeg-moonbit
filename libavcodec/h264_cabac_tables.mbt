@@ -1,5 +1,5 @@
 ///|
-/// H.264 CABAC tables, batch-extracted from FFmpeg 9.0.2
+/// H.264 CABAC tables, batch-extracted from FFmpeg 9.0.3
 /// `libavcodec/cabac.c` (`ff_h264_cabac_tables`) and
 /// `libavcodec/h264_cabac.c` (`cabac_context_init_I`,
 /// `cabac_context_init_PB`).

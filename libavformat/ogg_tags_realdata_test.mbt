@@ -1,5 +1,5 @@
 ///|
-/// Real FFmpeg 9.0.2 Ogg files with Vorbis comments: a libvorbis stream and an
+/// Real FFmpeg 9.0.3 Ogg files with Vorbis comments: a libvorbis stream and an
 /// Ogg FLAC stream, both carrying stream-level title/artist tags.
 
 ///|

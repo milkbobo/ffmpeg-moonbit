@@ -1,7 +1,7 @@
 ///|
 // HEVC reference-list modification (`ref_pic_list_modification`) decoding.
 // Streams come from HM 16.8 patched to reverse every active list; references
-// are FFmpeg 9.0.2 single-thread framemd5s (see
+// are FFmpeg 9.0.3 single-thread framemd5s (see
 // scripts/generate_hevc_rplm_vectors.mbtx for the exact commands).
 
 ///|

@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 generated each fixture from
+/// FFmpeg 9.0.3 generated each fixture from
 /// `-f lavfi -i sine=frequency=997:sample_rate=8000:duration=0.004`.
 /// References use `-c:a pcm_s16le -f md5`; the G.726LE encode uses `-b:a 32k`.
 test "AU, CAF and Wave64 playback matches FFmpeg s16 PCM" {

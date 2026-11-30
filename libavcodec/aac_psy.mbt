@@ -1,7 +1,7 @@
 ///|
 /// 3GPP psychoacoustic model for the AAC encoder.
 ///
-/// Port of FFmpeg 9.0.2 `libavcodec/aacpsy.c` (`psy_3gpp_init`,
+/// Port of FFmpeg 9.0.3 `libavcodec/aacpsy.c` (`psy_3gpp_init`,
 /// `calc_thr_3gpp`, `psy_3gpp_analyze_channel`, `calc_bit_demand`,
 /// `calc_pe_3gpp`, `calc_reduction_3gpp`, `calc_reduced_thr_3gpp`) plus the
 /// band/context plumbing of `psymodel.c`.  It replaces the simplified

@@ -1,6 +1,6 @@
 ///|
 /// Real libaom resize_10bit IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_resize_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_resize_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx resize_10bit
 let resize_10bit_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxwACAAAUAAAABAAAAGAAAAAAAAABLCQAAAAAAAAAAAAASAAoKAAAAA7X/82vnATK6EhQAIJAAACEAIIIC3VFSoR2KZDajilZg" +
   b"q5lSCRZSobtnf0wNRP2NWrfauof/1rOIdS+CkO4VocYqx3eWfNoh+eR5t4sxzhFpjb2/IuYTISkyzcZY/6twJtibX1xVediijuL0Arv/MMEsNqV7" +

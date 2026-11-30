@@ -1,4 +1,4 @@
-/// MoonBit port of the CELT encoding path of FFmpeg 9.0.2 `libavcodec/opus/`
+/// MoonBit port of the CELT encoding path of FFmpeg 9.0.3 `libavcodec/opus/`
 /// (`enc.c`: input staging, pre-emphasis, forward MDCT, band energies;
 /// coarse/fine/final energy quantisation and the tf change encoder).
 ///
@@ -251,10 +251,12 @@ fn opus_enc_cos_half(x : Double) -> Double {
 
 ///|
 /// `celt_apply_preemph_filter`: first-order pre-emphasis with the deemphasis
-/// coefficient, applied to the overlap and all but the last subframe's tail.
+/// coefficient, applied to the overlap and to the frame's samples. The
+/// trailing `CELT_OVERLAP` samples are filtered again as the next frame's
+/// overlap, so the state saved for the next frame is the one from right
+/// before them (FFmpeg 9.0.3).
 fn OpusEncoder::apply_preemph(self : OpusEncoder, f : OpusEncCeltFrame) -> Unit {
-  let subframesize = self.frame_size
-  let subframes = 960 / subframesize
+  let frame_len = 2 * 15 * (1 << (self.packet_framesize + 2))
   let c = opus_enc_deemph_weights[0]
   for ch in 0..<f.channels {
     let b = f.block[ch]
@@ -264,20 +266,13 @@ fn OpusEncoder::apply_preemph(self : OpusEncoder, f : OpusEncCeltFrame) -> Unit 
       b.overlap[i] = sample - m
       m = sample * c
     }
-    b.emph_coeff = m
-  }
-  for sf in 0..<subframes {
-    for ch in 0..<f.channels {
-      let b = f.block[ch]
-      let mut m : Float = b.emph_coeff
-      for i in 0..<subframesize {
-        let sample = b.samples[sf * subframesize + i]
-        b.samples[sf * subframesize + i] = sample - m
-        m = sample * c
-      }
-      if sf != subframes - 1 {
+    for i in 0..<frame_len {
+      let sample = b.samples[i]
+      if i == frame_len - opus_enc_overlap {
         b.emph_coeff = m
       }
+      b.samples[i] = sample - m
+      m = sample * c
     }
   }
 }

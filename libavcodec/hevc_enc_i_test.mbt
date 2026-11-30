@@ -1,6 +1,6 @@
 ///|
 /// HEVC intra encoder, black-box arbitration: the pure-MoonBit stream is
-/// decoded by reference FFmpeg 9.0.2 (docker linuxserver/ffmpeg:9.0.2,
+/// decoded by reference FFmpeg 9.0.3 (docker linuxserver/ffmpeg:9.0.2,
 /// framemd5 of the rawvideo yuv420p output) and by this repository's own
 /// HEVC decoder - the three must agree byte-for-byte. The pin values were
 /// generated once from the reference decode (the `hevc enc i: ffmpeg

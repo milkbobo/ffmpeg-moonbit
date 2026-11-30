@@ -1,5 +1,5 @@
 ///|
-/// `search_for_pns`, FFmpeg 9.0.2 `libavcodec/aaccoder.c:489`, both window
+/// `search_for_pns`, FFmpeg 9.0.3 `libavcodec/aaccoder.c:489`, both window
 /// shapes: one long window, or the eight short windows walked in their
 /// `w += group_len[w]` groups. Runs *after* the twoloop search: it decides
 /// which bands are cheaper to send as noise (`NOISE_BT = 13`) than as

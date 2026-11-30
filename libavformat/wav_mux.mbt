@@ -1,5 +1,5 @@
 ///|
-/// Minimal in-memory WAV/PCM writer following FFmpeg 9.0.2 `wavenc.c`
+/// Minimal in-memory WAV/PCM writer following FFmpeg 9.0.3 `wavenc.c`
 /// (`wav_write_header`, `wav_write_trailer`) for the PCM sample formats the
 /// demuxer already understands.  The payload is accumulated in memory and the
 /// RIFF sizes are patched by `finish`.

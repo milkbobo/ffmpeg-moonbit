@@ -1,5 +1,5 @@
 ///|
-/// Real FFmpeg 9.0.2 Matroska (Opus audio) carrying a three-chapter
+/// Real FFmpeg 9.0.3 Matroska (Opus audio) carrying a three-chapter
 /// `Chapters`/`EditionEntry`/`ChapterAtom` tree.
 
 ///|

@@ -1,6 +1,6 @@
 ///|
 /// RIFF `LIST`/`INFO` metadata for WAV files: reader and a post-processing
-/// writer, following FFmpeg 9.0.2 `riffdec.c` (`ff_read_riff_info`) and
+/// writer, following FFmpeg 9.0.3 `riffdec.c` (`ff_read_riff_info`) and
 /// `riffenc.c` (`ff_riff_write_info`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

@@ -1,5 +1,5 @@
 ///|
-/// Stereo PCM references decoded by FFmpeg 9.0.2, generated from real
+/// Stereo PCM references decoded by FFmpeg 9.0.3, generated from real
 /// native/FDK encoder output and explicit CPE syntax. LGPL-2.1-or-later.
 priv struct AacStereoCoverage {
   frames : Int32

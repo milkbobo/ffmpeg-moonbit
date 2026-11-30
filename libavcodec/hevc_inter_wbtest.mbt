@@ -2,7 +2,7 @@
 /// White-box test for the HEVC P/B frame-inter prediction path: real x265
 /// Annex B streams (gray I+6P, moving I+6P, I/P/B with bframes=2, and a
 /// four-slice 320x240 I/P stream) decoded end-to-end and compared per-frame
-/// against FFmpeg 9.0.2's default decode (YUV420P MD5, presentation order).
+/// against FFmpeg 9.0.3's default decode (YUV420P MD5, presentation order).
 /// Stream data and reference MD5s live in `hevc_inter_realdata_wbtest.mbt`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
@@ -91,7 +91,7 @@ test "hevc pb: four-slice pictures match FFmpeg (unfiltered)" {
 
 ///|
 test "hevc pb: PCM-capable SPS still permits ordinary coded blocks" {
-  // FFmpeg 9.0.2 -xerror decodes this old SPS-patched fixture to the same
+  // FFmpeg 9.0.3 -xerror decodes this old SPS-patched fixture to the same
   // seven gray frames; enabling PCM does not require every CU to use it.
   hevc_check_stream(hevc_pb_neg_pcm_b64, hevc_pb_refs[0])
 }

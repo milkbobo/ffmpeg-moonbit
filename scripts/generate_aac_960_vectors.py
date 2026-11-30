@@ -1,4 +1,4 @@
-"""Synthetic MP4 AAC-LC 960/120 references from FFmpeg 9.0.2.
+"""Synthetic MP4 AAC-LC 960/120 references from FFmpeg 9.0.3.
 
 All reference PCM decodes the MP4 with skip_manual, preserving encoded
 frames/priming so the raw packet decoder can compare every sample.
@@ -81,7 +81,7 @@ class Frame:
                       (size >> 3) & 255, ((size & 7) << 5) | 31, 252]) + payload
 
 lines = ["///|\n/// Synthetic AAC-LC 960/120 references; scripts/generate_aac_960_vectors.py.",
-         "/// FFmpeg 9.0.2 PCM with -flags2 +skip_manual; MP4 ASC frameLengthFlag=1.",
+         "/// FFmpeg 9.0.3 PCM with -flags2 +skip_manual; MP4 ASC frameLengthFlag=1.",
          "/// Every window sequence and shape, independent CPE windows, first/final bands.",
          "/// Fixture MP4 timestamps retain ADTS remuxer's 1024 ticks; PCM frames are 960.",
          "/// LGPL-2.1-or-later.\n"]

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Batch-extract AAC decode tables from FFmpeg 9.0.2 sources into aac_tables.mbt.
+"""Batch-extract AAC decode tables from FFmpeg 9.0.3 sources into aac_tables.mbt.
 
 Sources: libavcodec/aactab.c (scalefactor VLC, spectral codebooks 1..11,
 codebook value/index tables) and the runtime-tablegen algorithms of
@@ -67,7 +67,7 @@ def emit_floats(out, name, vals, per_line=4):
 
 lines = []
 lines.append('///|')
-lines.append('/// AAC decode tables, batch-extracted from FFmpeg 9.0.2')
+lines.append('/// AAC decode tables, batch-extracted from FFmpeg 9.0.3')
 lines.append('/// `libavcodec/aactab.c` by `scripts/extract_aac_tables.py`')
 lines.append('/// (scalefactor VLC, spectral codebooks 1..11, codebook')
 lines.append('/// value/index tables) plus faithful re-implementations of the')

@@ -2,7 +2,7 @@
 /// ADPCM through the unified playback API, against the C decoder and FATE.
 /// Every file is decoded by `decode_audio_file` (container, demuxer, the
 /// ADPCM block decoders) and its interleaved s16le output must match the
-/// MD5 of what FFmpeg 9.0.2 `adpcm.c` decodes from the same blocks
+/// MD5 of what FFmpeg 9.0.3 `adpcm.c` decodes from the same blocks
 /// (`scripts/adpcm_c_ref/build.cmd` compiles it unmodified); the OKI file
 /// additionally carries FATE's own `adpcm-ima-oki` reference MD5.
 ///

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the HEVC SEI message layer from FFmpeg 9.0.2
+/// MoonBit port of the HEVC SEI message layer from FFmpeg 9.0.3
 /// `libavcodec/hevc/sei.c` plus the common payload syntax shared with
 /// `libavcodec/h2645_sei.c`.
 ///

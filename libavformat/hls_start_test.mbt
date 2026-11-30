@@ -210,3 +210,21 @@ test "HLS selected live segment retries without fetching an obsolete key" {
   assert_eq(reader.next().unwrap().unwrap().sequence, 1L)
   assert_eq(calls, ["b.ts", "b.ts"])
 }
+
+///|
+/// 9.0.3 regression guard: in the C demuxer an EXT-X-START at the top of a
+/// master playlist used to allocate a media playlist, and the master was
+/// then rejected by the "master tag in a media playlist" check. The MoonBit
+/// parser has no such allocation step, so the same document parses fine;
+/// pin down that behaviour here. Upstream applies a master offset only to
+/// playlists that already exist at parse time (usually none), so there is
+/// no master-to-media propagation to port.
+test "HLS master playlist keeps EXT-X-START before its stream entries" {
+  let playlist = @libavformat.av_hls_parse(
+    "#EXTM3U\n#EXT-X-START:TIME-OFFSET=6,PRECISE=YES\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,CODECS=\"avc1\"\nvideo.m3u8\n",
+  ).unwrap()
+  assert_true(playlist.is_master)
+  assert_eq(playlist.streams.length(), 1)
+  assert_eq(playlist.streams[0].uri, "video.m3u8")
+  assert_eq(playlist.start, "TIME-OFFSET=6,PRECISE=YES")
+}

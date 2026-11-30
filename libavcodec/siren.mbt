@@ -1,5 +1,5 @@
 ///|
-/// Microsoft Siren14/16 decoder, ported from FFmpeg 9.0.2 `siren.c`.
+/// Microsoft Siren14/16 decoder, ported from FFmpeg 9.0.3 `siren.c`.
 /// Original FFmpeg code is LGPL-2.1-or-later.
 
 ///|

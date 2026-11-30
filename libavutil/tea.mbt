@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/tea.c` / `tea.h`.
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/tea.c` / `tea.h`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (c) 2015 Vesselin
 /// Bontchev. This port keeps the same license.

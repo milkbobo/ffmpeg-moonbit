@@ -8,7 +8,7 @@
 ///   * WAV carrying MP3 (`0x0055`) and AAC (`0x1610`) payloads
 ///   * MKV/MP3 (`A_MPEG/L3`) and MKV MJPEG/PNG writing
 ///
-/// Fixtures are FFmpeg 9.0.2 encodings; frame MD5s equal `ffmpeg -f framemd5`
+/// Fixtures are FFmpeg 9.0.3 encodings; frame MD5s equal `ffmpeg -f framemd5`
 /// for the same decoded frames.
 
 ///|

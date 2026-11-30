@@ -1,4 +1,4 @@
-"""Generate mono AAC window-switching vectors with FFmpeg 9.0.2.
+"""Generate mono AAC window-switching vectors with FFmpeg 9.0.3.
 
 Requires the local linuxserver/ffmpeg:9.0.2 Docker image. Reference PCM
 comes from decoding the encoded stream, never from the source waveform.
@@ -125,7 +125,7 @@ pulse = b"".join([
     pulse_frame([]),
 ])
 pulse_pcm = ffmpeg(["-i", "pipe:0", "-f", "s16le", "pipe:1"], pulse)
-lines.append("/// Synthetic pulse syntax (six frames); reference decoded by FFmpeg 9.0.2.\n")
+lines.append("/// Synthetic pulse syntax (six frames); reference decoded by FFmpeg 9.0.3.\n")
 lines.append(emit("aac_pulse_b64", pulse))
 lines.append(emit("aac_pulse_pcm_b64", pulse_pcm))
 print("pulse ADTS bytes", len(pulse), "PCM samples", len(pulse_pcm) // 2)

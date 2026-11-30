@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the 8-bit H.264 intra prediction kernels from FFmpeg 9.0.2
+/// MoonBit port of the 8-bit H.264 intra prediction kernels from FFmpeg 9.0.3
 /// `libavcodec/h264pred_template.c`, together with the availability-driven
 /// mode remapping of `ff_h264_check_intra4x4_pred_mode` and
 /// `ff_h264_check_intra_pred_mode` (`libavcodec/h264_parse.c`).

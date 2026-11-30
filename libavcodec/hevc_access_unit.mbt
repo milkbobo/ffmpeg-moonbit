@@ -1,5 +1,5 @@
 ///|
-/// HEVC access-unit assembly and POC tracking, following FFmpeg 9.0.2
+/// HEVC access-unit assembly and POC tracking, following FFmpeg 9.0.3
 /// `libavcodec/hevc/parser.c` (`hevc_parse_slice_header`,
 /// `hevc_find_frame_end`) and `libavcodec/hevc/ps.h`
 /// (`ff_hevc_compute_poc`).

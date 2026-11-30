@@ -36,7 +36,7 @@ fn sbc_test_encode(
 }
 
 ///|
-/// FFmpeg 9.0.2 `ffmpeg -f s16le -ar RATE -ac CH -i pcm -c:a sbc OPTIONS
+/// FFmpeg 9.0.3 `ffmpeg -f s16le -ar RATE -ac CH -i pcm -c:a sbc OPTIONS
 /// -f sbc` output for the test signal. `bit_rate` is `-b:a`, `max_delay`
 /// is `-sbc_delay` in microseconds and `bitpool` is `-q:a`; unset values
 /// are the encoder defaults. `samples` and `size` describe one frame.

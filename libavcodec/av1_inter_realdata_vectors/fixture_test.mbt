@@ -1,6 +1,6 @@
 ///|
 /// libaom testsrc2=160x120:rate=5, eight frames, cpu-used=6, crf=30,
-/// aq-mode=1, lag-in-frames=0, g=30. Reference: FFmpeg 9.0.2 libdav1d
+/// aq-mode=1, lag-in-frames=0, g=30. Reference: FFmpeg 9.0.3 libdav1d
 /// framemd5. Regenerate with scripts/emit_av1_session_vectors.mbtx.
 let session_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxoAB4AAUAAAABAAAACAAAAAAAAACWBwAAAAAAAAAAAAASAAoKAAAAA7T/c2vkATKFDxQAIGgAACEIIAKA3TAOBOfxBZi+oxOV" +
   b"bjynB7NuvczMb+40ITkE+Zxysp8Hz6BGQKjVeto0HpyNMy3y9vikgrQv/hKQ+E+6hyFJp6pkXBpQMoGHLoHuJ4i0q3lwTUVriGkGdlAKSUGT9Jre" +

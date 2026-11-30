@@ -1,5 +1,5 @@
 ///|
-/// RoQ audio from FFmpeg 9.0.2 `dpcm.c` and `roqaudioenc.c`.
+/// RoQ audio from FFmpeg 9.0.3 `dpcm.c` and `roqaudioenc.c`.
 /// Copyright (c) 2003 The FFmpeg project and (c) 2005 Eric Lasota.
 /// This port is LGPL-2.1-or-later.
 pub fn decode_roq_dpcm(

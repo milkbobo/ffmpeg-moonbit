@@ -1,7 +1,7 @@
 ///|
 /// FLAC encoder tests: fixed predictors + Rice residuals are encoded into a
 /// complete `fLaC` stream and decoded back through `ff_flac_decode`.  Fixtures
-/// are FFmpeg 9.0.2 PCM WAVs (16-bit stereo, 24-bit mono, 8-bit mono); the
+/// are FFmpeg 9.0.3 PCM WAVs (16-bit stereo, 24-bit mono, 8-bit mono); the
 /// round-trip is sample-exact and the decoded PCM MD5 equals FFmpeg's decode of
 /// the source WAV (checked externally for all three bit depths).
 

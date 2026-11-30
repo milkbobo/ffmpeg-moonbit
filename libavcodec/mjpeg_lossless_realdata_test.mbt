@@ -1,5 +1,5 @@
 ///|
-/// Lossless JPEG (SOF3) decoder tests on FFmpeg 9.0.2 `ljpeg` encodings:
+/// Lossless JPEG (SOF3) decoder tests on FFmpeg 9.0.3 `ljpeg` encodings:
 /// 4:2:0 with predictors 1/2, 4:2:2 and 4:4:4 (vertical sampling).  The
 /// decoded planar samples must match `ffmpeg -f rawvideo` byte for byte.
 

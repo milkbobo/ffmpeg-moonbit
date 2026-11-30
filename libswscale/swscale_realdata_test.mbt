@@ -1,7 +1,7 @@
 ///|
 test "swscale: neutral ramp reproduces the official table shape" {
   // The 256-column luma ramp with neutral chroma reads the Y axis of the
-  // official table directly. Cross-build probe of FFmpeg n9.0.2's
+  // official table directly. Cross-build probe of FFmpeg n9.0.3's
   // ff_yuv2rgb_c_init_tables shows the blob start (17 zeros, then the
   // 1,2,3,... ramp with periodic double steps) reproduced here; different
   // docker builds of the same source produce blobs shifted by 1 LSB, so

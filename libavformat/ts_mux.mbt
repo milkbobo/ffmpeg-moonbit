@@ -1,6 +1,6 @@
 ///|
 /// Minimal in-memory MPEG-TS writer for one video and one audio elementary
-/// stream.  It mirrors the table/PES layout used by FFmpeg 9.0.2
+/// stream.  It mirrors the table/PES layout used by FFmpeg 9.0.3
 /// `mpegtsenc.c` (PAT, PMT, PES with optional PTS+DTS headers) without the transport
 /// buffering and PCR scheduling.  The PMT stream types default to H.264
 /// (0x1B) + AAC ADTS (0x0F) and can be overridden per constructor call

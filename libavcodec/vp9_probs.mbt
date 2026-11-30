@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the VP9 probability context persistence and backward
-/// adaptation from FFmpeg 9.0.2 `libavcodec/vp9prob.c` (`adapt_prob`,
+/// adaptation from FFmpeg 9.0.3 `libavcodec/vp9prob.c` (`adapt_prob`,
 /// `ff_vp9_adapt_probs`) plus the flat `ProbContext` offsets from
 /// `libavcodec/vp9dec.h` shared by the frame-header reader.
 ///

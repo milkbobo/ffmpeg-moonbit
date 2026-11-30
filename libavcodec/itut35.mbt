@@ -469,8 +469,7 @@ fn parse_hdr_vivid(s : HdrVivid, data : Bytes) -> Result[Int32, String] {
           }
           tm_params.three_Spline_enable_flag = gb.read1().reinterpret_as_int()
           if tm_params.three_Spline_enable_flag != 0 {
-            if gb.bits_left() <
-              1 + tm_params.three_Spline_num * (2 + 12 + 28 + 1) {
+            if gb.bits_left() < 1 {
               return Err("EINVAL")
             }
             tm_params.three_Spline_num = gb.read1().reinterpret_as_int() + 1
@@ -479,9 +478,12 @@ fn parse_hdr_vivid(s : HdrVivid, data : Bytes) -> Result[Int32, String] {
             }
             for j = 0; j < tm_params.three_Spline_num; j = j + 1 {
               let three_spline = tm_params.three_spline[j]
+              if gb.bits_left() < 2 + 12 + 10 + 10 + 8 {
+                return Err("EINVAL")
+              }
               three_spline.th_mode = gb.read(2).reinterpret_as_int()
               if three_spline.th_mode == 0 || three_spline.th_mode == 2 {
-                if gb.bits_left() < 8 {
+                if gb.bits_left() < 8 + 12 + 10 + 10 + 8 {
                   return Err("EINVAL")
                 }
                 three_spline.th_enable_mb = @libavutil.av_make_q(
@@ -509,12 +511,18 @@ fn parse_hdr_vivid(s : HdrVivid, data : Bytes) -> Result[Int32, String] {
           }
         }
       }
+      if gb.bits_left() < 1 {
+        return Err("EINVAL")
+      }
       params.color_saturation_mapping_flag = gb.read1().reinterpret_as_int()
       if params.color_saturation_mapping_flag != 0 {
-        if gb.bits_left() < 3 + params.color_saturation_num * 8 {
+        if gb.bits_left() < 3 {
           return Err("EINVAL")
         }
         params.color_saturation_num = gb.read(3).reinterpret_as_int()
+        if gb.bits_left() < params.color_saturation_num * 8 {
+          return Err("EINVAL")
+        }
         for i = 0; i < params.color_saturation_num; i = i + 1 {
           params.color_saturation_gain[i] = @libavutil.av_make_q(
             gb.read(8).reinterpret_as_int(),
@@ -779,7 +787,8 @@ pub fn parse_aom_film_grain_sets(
         let bits_scaling = gb.read(2).reinterpret_as_int() + 5
         for i = 0; i < aom.num_y_points; i = i + 1 {
           y_value = y_value + gb.read(bits_inc).reinterpret_as_int()
-          if y_value > 255 {
+          // 9.0.3: a scaling point whose x repeats the previous one is rejected
+          if y_value > 255 || (i > 0 && y_value == aom.y_points[i - 1][0]) {
             return aom_fgs_error(s)
           }
           aom.y_points[i][0] = y_value
@@ -841,7 +850,8 @@ pub fn parse_aom_film_grain_sets(
             let uv_offset = gb.read(8).reinterpret_as_int()
             for i = 0; i < aom.num_uv_points[uv]; i = i + 1 {
               uv_value = uv_value + gb.read(bits_inc).reinterpret_as_int()
-              if uv_value > 255 {
+              if uv_value > 255 ||
+                (i > 0 && uv_value == aom.uv_points[uv][i - 1][0]) {
                 return aom_fgs_error(s)
               }
               aom.uv_points[uv][i][0] = uv_value

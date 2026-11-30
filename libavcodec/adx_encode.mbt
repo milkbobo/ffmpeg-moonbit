@@ -1,7 +1,7 @@
 ///|
 /// Encode CRI ADX type-3 blocks using the standard 500 Hz cutoff.
 /// The terminal marker and stream header are written by the container.
-/// FFmpeg 9.0.2 adxenc.c, Copyright (c) 2001,2003 BERO. LGPL-2.1-or-later.
+/// FFmpeg 9.0.3 adxenc.c, Copyright (c) 2001,2003 BERO. LGPL-2.1-or-later.
 pub fn encode_adx_blocks(
   samples : ArrayView[Int32],
   sample_rate : Int32,

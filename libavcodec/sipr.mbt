@@ -1,6 +1,6 @@
 ///|
 /// SIPR / ACELP.NET decoder (RealAudio "Sipro", also Audible format 4): a
-/// port of FFmpeg 9.0.2 `libavcodec/sipr.c` and `libavcodec/sipr16k.c` with
+/// port of FFmpeg 9.0.3 `libavcodec/sipr.c` and `libavcodec/sipr16k.c` with
 /// the `lsp.c` / `acelp_*` / `celp_*` helpers they call. Original FFmpeg
 /// code is LGPL-2.1-or-later; this port keeps the same license.
 ///

@@ -1,5 +1,5 @@
 ///|
-/// Broadcast Wave (`bext`) metadata. The layout mirrors FFmpeg 9.0.2
+/// Broadcast Wave (`bext`) metadata. The layout mirrors FFmpeg 9.0.3
 /// `wavdec.c::wav_parse_bext_tag` / `wavenc.c::bwf_write_bext_chunk`:
 /// five fixed strings, a 64-bit little-endian time reference, version 1,
 /// a 64-byte UMID, 190 reserved bytes and an optional NUL-terminated coding
@@ -102,6 +102,11 @@ pub fn wav_read_bext(data : Bytes) -> WavBext? {
     }
     if is_bext {
       if size < 602 {
+        return None
+      }
+      // 9.0.3: professional coding history rarely exceeds a few KB; a bigger
+      // chunk is rejected instead of being read into memory
+      if size > 602 + 1024 * 1024 {
         return None
       }
       let payload = data[start:start + size].to_owned()

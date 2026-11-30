@@ -1,5 +1,5 @@
 ///|
-/// TAK 16-bit mono/stereo decoder, ported from FFmpeg 9.0.2 `takdec.c`.
+/// TAK 16-bit mono/stereo decoder, ported from FFmpeg 9.0.3 `takdec.c`.
 
 ///|
 pub struct TakAudio {

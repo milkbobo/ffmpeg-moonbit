@@ -7,7 +7,7 @@
 /// (the map/gather, non-asm-call variant; see tx_float.asm 1123-1509 and
 /// 1516). The intermediate model this file transcribes
 /// (`.scratch/wmavoice/fft64_scalar_model.c`) was validated bit-exact against
-/// the real codelet (`ff_sr_64_float_avx2` of a locally built FFmpeg 9.0.2)
+/// the real codelet (`ff_sr_64_float_avx2` of a locally built FFmpeg 9.0.3)
 /// over 300 random inputs, forward AND inverse: every output float matched
 /// (`0 / 19200` differing floats). The transcription below therefore does not
 /// "improve" anything: every SIMD instruction of the assembly is eight scalar

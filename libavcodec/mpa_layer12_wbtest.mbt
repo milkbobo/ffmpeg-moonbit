@@ -1,6 +1,6 @@
 ///|
 /// White-box tests for the MPEG-1/2/2.5 Layer I and Layer II decoders. Every
-/// expected PCM MD5 comes from FFmpeg 9.0.2's fixed decoder (see
+/// expected PCM MD5 comes from FFmpeg 9.0.3's fixed decoder (see
 /// `mpa_layer12_realdata_wbtest.mbt` for the generator commands).
 
 ///|

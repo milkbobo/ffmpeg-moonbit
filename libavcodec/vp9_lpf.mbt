@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 loop filter driver from FFmpeg 9.0.2
+/// MoonBit port of the VP9 loop filter driver from FFmpeg 9.0.3
 /// `libavcodec/vp9block.c` (`mask_edges`) and `libavcodec/vp9lpf.c`
 /// (`filter_plane_cols`/`filter_plane_rows`/`ff_vp9_loopfilter_sb`).
 ///

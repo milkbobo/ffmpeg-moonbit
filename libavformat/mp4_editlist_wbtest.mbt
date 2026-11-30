@@ -1,5 +1,5 @@
 ///|
-/// Whitebox tests for the advanced edit-list slice, ported from FFmpeg 9.0.2
+/// Whitebox tests for the advanced edit-list slice, ported from FFmpeg 9.0.3
 /// `libavformat/mov.c` (`mov_fix_index`, `find_prev_closest_index`,
 /// `get_edit_list_entry`, `fix_index_entry_timestamps`,
 /// `mov_estimate_video_delay`, the elst pre-pass branch and the fragmented
@@ -80,6 +80,79 @@ test "elst: empty first edit offsets the timeline and sets start_time" {
   }
   assert_eq(t.start_time, 500)
   assert_eq(t.min_corrected_pts, 0)
+}
+
+///|
+test "elst: an empty edit after a non-empty one only advances the timeline" {
+  // elst [(20, 0), (50, -1), (40, 30)]: the first edit keeps samples 0-1
+  // (plus the two trailing discards), the empty edit is a 50-unit gap and
+  // the third edit resumes at media time 30. FFmpeg 9.0.3 walked the middle
+  // empty edit like a regular one and replayed the track from its start.
+  let t = keyed_video_movie(edts_of([(20, 0), (50, -1), (40, 30)])).tracks[0]
+  assert_eq(t.samples.length(), 7)
+  let dts : Array[Int64] = [0L, 10L, 20L, 30L, 70L, 80L, 90L]
+  let disc = [false, false, true, true, false, false, false]
+  for i = 0; i < 7; i = i + 1 {
+    assert_eq(t.samples[i].dts, dts[i])
+    assert_eq(t.samples[i].discard, disc[i])
+  }
+  // Only empty edits ahead of the first non-empty one count as start time.
+  assert_eq(t.start_time, 0)
+}
+
+///|
+/// A 4-frame audio track (250/frame) whose movie and track timescales are
+/// both 1000. */
+fn plain_audio_movie(edts : Array[Byte]) -> Mp4Movie {
+  let stbl = build_stbl(
+    stsd_box(audio_entry_isom(b"mp4a", 1, 16, 44100)),
+    stts_box([(4, 250)]),
+    [],
+    stsc_box([(1, 4, 1)]),
+    stsz_box(100, 4),
+    stco_box([500]),
+    [],
+  )
+  let trak = build_trak(
+    tkhd_box(1, 1000, 0, 0),
+    mdhd_box(1000, 1000),
+    hdlr_box(b"soun"),
+    stbl,
+    edts,
+  )
+  av_mov_open(
+      Bytes::from_array(build_movie(mvhd_box(1000, 1000), trak, false)),
+    ).unwrap()
+}
+
+///|
+test "elst: an edit starting further before zero than its duration keeps it" {
+  // elst [(1000, -2000), (1000, 0)] on an audio track: the first edit covers
+  // no frame, but its duration still advances the timeline, so the second
+  // edit starts at 1000. FFmpeg 9.0.3 wrapped its overflow check for a media
+  // time below minus the duration, zeroed that edit and started the second
+  // one at 0.
+  let t = plain_audio_movie(edts_of([(1000, -2000), (1000, 0)])).tracks[0]
+  assert_eq(t.samples.length(), 5)
+  let dts : Array[Int64] = [750L, 1000L, 1250L, 1500L, 1750L]
+  let disc = [true, false, false, false, false]
+  for i = 0; i < 5; i = i + 1 {
+    assert_eq(t.samples[i].dts, dts[i])
+    assert_eq(t.samples[i].discard, disc[i])
+  }
+}
+
+///|
+test "elst: the rebuilt sample index is bounded" {
+  // Every (20, 0) edit appends four entries (samples 0-1 plus the two
+  // trailing discards). FFmpeg 9.0.3 caps the rebuilt index at
+  // nb_old * 16 + 65536 entries and keeps what was built up to the cap.
+  let edits : Array[(UInt32, Int32)] = []
+  for i = 0; i < 20000; i = i + 1 {
+    edits.push((20U, 0))
+  }
+  let t = keyed_video_movie(edts_of(edits)).tracks[0]
+  assert_eq(t.samples.length(), 6 * 16 + 65536)
 }
 
 ///|

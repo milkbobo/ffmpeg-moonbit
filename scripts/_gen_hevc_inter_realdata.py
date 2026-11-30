@@ -26,7 +26,7 @@ REFS = {
 TMP = r"C:\Users\milkb\AppData\Local\Temp\hevcp"
 
 header = '''///|
-/// Real x265 Annex B streams and FFmpeg 9.0.2 default-decode per-frame YUV420P
+/// Real x265 Annex B streams and FFmpeg 9.0.3 default-decode per-frame YUV420P
 /// MD5 references for the HEVC P/B slice decoder, plus bit-patched variants
 /// that exercise the decoder's rejected paths.
 ///

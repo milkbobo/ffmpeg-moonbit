@@ -1,5 +1,5 @@
 ///|
-/// Stereo 48 kHz Enhanced FLV fixtures muxed by FFmpeg 9.0.2.
+/// Stereo 48 kHz Enhanced FLV fixtures muxed by FFmpeg 9.0.3.
 fn check_enhanced_flv(
   file : Bytes,
   codec : String,

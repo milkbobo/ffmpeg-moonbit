@@ -1,7 +1,7 @@
 ///|
 /// Black-box tests for HEVC tiles + WPP (High Throughput Intra 4:4:4). The
 /// three HM 16.8 streams are decoded with the in-loop filters and compared
-/// per frame against HM decoder output: FFmpeg 9.0.2 cannot decode this
+/// per frame against HM decoder output: FFmpeg 9.0.3 cannot decode this
 /// combination (its single-thread cabac_init uses the tile-scan index modulo
 /// the picture CTB width), so it cannot supply the reference. Fixtures and
 /// reference MD5s live in `hevc_tiles_wpp_vectors_test.mbt`.

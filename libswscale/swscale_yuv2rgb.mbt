@@ -1,7 +1,7 @@
 ///|
 /// libswscale port, slice 1: the 24-bit packed-RGB output path for planar
 /// 8-bit YUV 4:2:0 (`yuv2rgb_1_c_template` + `yuv2rgb_write`). The lookup
-/// tables are the official FFmpeg n9.0.2 probe (see
+/// tables are the official FFmpeg n9.0.3 probe (see
 /// swscale_official_data.mbt) - FFmpeg 9 builds them through the
 /// double-precision color-management pass, so byte-exactness comes from
 /// consuming the probed data rather than re-deriving it.

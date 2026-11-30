@@ -1,5 +1,5 @@
 ///|
-/// Official tables probed from FFmpeg n9.0.2's
+/// Official tables probed from FFmpeg n9.0.3's
 /// `ff_yuv2rgb_c_init_tables` (SWS_CS_DEFAULT, limited range): the 24bpp
 /// luma blob and the per-chroma-index byte offsets (`table_rV[i] -
 /// yuvTable`, etc.). FFmpeg 9 derives these through the swscale color

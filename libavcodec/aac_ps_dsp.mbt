@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/aacps.c` (Parametric Stereo
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/aacps.c` (Parametric Stereo
 /// synthesis: hybrid analysis/synthesis, decorrelation, stereo processing,
 /// `ff_ps_apply`) and the float kernels of `aacpsdsp_template.c`, over the
 /// tables of `aac_ps_tables.mbt`. Products are computed in Double from the

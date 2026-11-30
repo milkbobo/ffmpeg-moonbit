@@ -1,6 +1,6 @@
 ///|
 /// MP4 demux -> ASC/PCE bootstrap -> raw AAC-LC packets -> PCM, compared
-/// to FFmpeg 9.0.2 and ffprobe. References retain complete encoded frames
+/// to FFmpeg 9.0.3 and ffprobe. References retain complete encoded frames
 /// (-flags2 +skip_manual), so no second priming offset is applied.
 /// LGPL-2.1-or-later.
 fn aac_check_asc_mp4(

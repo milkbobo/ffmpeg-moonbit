@@ -1,7 +1,7 @@
 ///|
 /// End-to-end decode of the TS writer's HEVC + MP3 output: the muxer's own
 /// elementary payloads are demuxed back and decoded, and the framemd5/PCM
-/// hashes match FFmpeg 9.0.2 decoding the elementary streams (which itself
+/// hashes match FFmpeg 9.0.3 decoding the elementary streams (which itself
 /// was checked to equal FFmpeg decoding the emitted `.ts`).
 
 ///|

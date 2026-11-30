@@ -1,5 +1,5 @@
 ///|
-/// Native Vorbis encoder — MoonBit port of FFmpeg 9.0.2
+/// Native Vorbis encoder — MoonBit port of FFmpeg 9.0.3
 /// `libavcodec/vorbisenc.c` (`ff_vorbis_encoder`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
@@ -523,8 +523,9 @@ pub fn vorbis_encoder_new(
     mappings: [mapping],
     modes,
     extradata: None,
-    frame_size: 64,
-    initial_padding: 1 << (log2_blocksize[1] - 1),
+    // 9.0.3: `avctx->frame_size` is the MDCT block size, not 64.
+    frame_size: half,
+    initial_padding: half,
   }
   match vorbis_enc_put_main_header(enc) {
     Err(e) => return Err(e)

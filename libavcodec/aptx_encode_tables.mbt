@@ -1,5 +1,5 @@
 ///|
-/// Forward quantizer dither factors from FFmpeg 9.0.2 `aptx.c`.
+/// Forward quantizer dither factors from FFmpeg 9.0.3 `aptx.c`.
 /// Original code copyright (C) 2017 Aurelien Jacobs.
 /// Original FFmpeg code and this port are licensed LGPL-2.1-or-later.
 let aptx_encode_dither_lf : FixedArray[Int32] = [

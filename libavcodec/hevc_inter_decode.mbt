@@ -1,7 +1,7 @@
 ///|
 /// HEVC P/B slice decoding: prediction-unit motion compensation, MV-based
 /// deblocking boundary strengths and the frame-level DPB driver, ported from
-/// FFmpeg 9.0.2 `libavcodec/hevc/hevcdec.c` (`hls_prediction_unit` MC calls,
+/// FFmpeg 9.0.3 `libavcodec/hevc/hevcdec.c` (`hls_prediction_unit` MC calls,
 /// `hevc_frame_start`, `ff_hevc_deblocking_boundary_strengths` from
 /// `filter.c`, `boundary_strength`) and `libavcodec/hevc/refs.c`.
 ///
@@ -1508,7 +1508,7 @@ fn hevc_decode_picture(
     // with fresh probabilities; a later CTU line of the same tile reloads
     // the state saved after the second CTU of the previous line when the
     // top-right CTU is in the same slice/tile.
-    // FFmpeg 9.0.2 cannot decode this combination (its single-thread path
+    // FFmpeg 9.0.3 cannot decode this combination (its single-thread path
     // uses the tile-scan index modulo the picture CTB width), so tiles+WPP
     // fixtures are validated against HM recon instead.
     // Tile scan also equals raster scan when tiles are disabled.

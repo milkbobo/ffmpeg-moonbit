@@ -2,7 +2,7 @@
 /// Crafted white-box tests for the polyphase resampler: structural
 /// invariants of the filter bank, the phase-clock stepping for exact
 /// rational ratios, and chunking invariance of the output stream.
-/// Byte-level vectors against FFmpeg 9.0.2 live in
+/// Byte-level vectors against FFmpeg 9.0.3 live in
 /// `swresample_realdata_test.mbt`.
 
 ///|

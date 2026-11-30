@@ -1,5 +1,5 @@
 ///|
-/// LOAS framing from FFmpeg 9.0.2 latmenc.c (LGPL-2.1-or-later).
+/// LOAS framing from FFmpeg 9.0.3 latmenc.c (LGPL-2.1-or-later).
 pub struct LoasAacMuxer {
   priv asc : Bytes
   priv asc_bits : Int32

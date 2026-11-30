@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the DASH MPD layer from FFmpeg 9.0.2
+/// MoonBit port of the DASH MPD layer from FFmpeg 9.0.3
 /// `libavformat/dashdec.c` (`parse_manifest`, `parse_manifest_adaptationset`,
 /// `parse_manifest_representation`, `get_*_segment_list`, template expansion)
 /// on top of the package's minimal XML parser.
@@ -382,7 +382,9 @@ fn dash_segments_from_timeline(
       return Err("dash: SegmentTimeline does not match SegmentURL count")
     }
     let max_value = 9223372036854775807L
-    if repeats >= 2147483647L - out.length().to_int64() {
+    // MAX_TIMELINE_SEGMENTS (1 << 24) over all the entries, so that a huge
+    // `r` attribute is rejected before the segment list is built
+    if repeats + 1L > 16777216L - out.length().to_int64() {
       return Err("dash: timeline has too many segments")
     }
     if repeats > max_value - number || repeats + 1L > (max_value - t) / d {

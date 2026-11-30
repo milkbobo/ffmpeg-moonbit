@@ -1,6 +1,6 @@
 ///|
 /// RealMedia / RealAudio container demuxer (`.rm`, `.rmvb`, `.ra`): a port of
-/// FFmpeg 9.0.2 `libavformat/rmdec.c` together with `rmsipr.c` (the SIPR
+/// FFmpeg 9.0.3 `libavformat/rmdec.c` together with `rmsipr.c` (the SIPR
 /// sub-packet de-scrambling) and `rm.c` (codec tags, metadata keys).
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

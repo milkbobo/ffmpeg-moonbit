@@ -1,5 +1,5 @@
 ///|
-/// iTunes metadata (`udta/meta/ilst`) writer: FFmpeg 9.0.2 `mov_write_udta_tag`
+/// iTunes metadata (`udta/meta/ilst`) writer: FFmpeg 9.0.3 `mov_write_udta_tag`
 /// and `mov_write_ilst_tag`, exposed as a post-processing step for finished
 /// MP4 files.
 

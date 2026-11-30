@@ -1,6 +1,6 @@
 ///|
 /// Real libaom inter_10bit IVF fixture; encoding settings are recorded in
-/// AGENT_HANDOFF_2026-10-26_INTER_SESSION.md. Reference: FFmpeg 9.0.2
+/// AGENT_HANDOFF_2026-10-26_INTER_SESSION.md. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx inter_10bit
 let inter_10bit_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxoAB4AAUAAAABAAAABQAAAAAAAAA0CAAAAAAAAAAAAAASAAoKAAAAA7T/c2vlATKjEBQAIJAAACEAIIKA3VFSoR2KZDajilZg" +
   b"q5lSCRZSobtnf0wNR8Z3zcd3CUDHJQ/IrzOzQIwTQkLyryckjg7cPGc52JF+PyrsDx1EnfWGgEbUvGGc+xWMOc+uyll4a26GVNTWzJ/BHf+5z4QW" +

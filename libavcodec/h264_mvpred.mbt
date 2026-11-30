@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the H.264 motion vector prediction from FFmpeg 9.0.2
+/// MoonBit port of the H.264 motion vector prediction from FFmpeg 9.0.3
 /// `libavcodec/h264_mvpred.h` (`pred_motion`, `pred_16x8_motion`,
 /// `pred_8x16_motion`, `pred_pskip_motion`), for progressive frame pictures
 /// and a single L0 reference list.

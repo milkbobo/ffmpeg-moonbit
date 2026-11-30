@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 JPEG/MJPEG decoder slice:
+/// MoonBit port of the FFmpeg 9.0.3 JPEG/MJPEG decoder slice:
 /// `libavcodec/mjpegdec.c` (`ff_mjpeg_decode_sof`, `ff_mjpeg_decode_dqt`,
 /// `ff_mjpeg_decode_dht`, `ff_mjpeg_decode_sos`, `decode_block`,
 /// `decode_dc_progressive`, `decode_block_progressive`,

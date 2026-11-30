@@ -1,5 +1,5 @@
 ///|
-/// Vorbis I decoder (audio packets), ported from FFmpeg 9.0.2
+/// Vorbis I decoder (audio packets), ported from FFmpeg 9.0.3
 /// `libavcodec/vorbisdec.c`, the shared helpers in `vorbis.c`
 /// (`ff_vorbis_len2vlc`, floor1 rendering) and the two data tables from
 /// `vorbis_data.c` (generated into `vorbis_tables.mbt`).

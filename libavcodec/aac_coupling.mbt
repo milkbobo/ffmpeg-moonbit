@@ -1,5 +1,5 @@
 ///|
-/// AAC-LC coupling from FFmpeg 9.0.2 aac/aacdec_proc_template.c
+/// AAC-LC coupling from FFmpeg 9.0.3 aac/aacdec_proc_template.c
 /// (decode_cce), aacdec.c (apply_channel_coupling) and
 /// aacdec_float_coupling.h. Copyright (c) 2005-2006 Oded Shimon,
 /// 2006-2007 Maxim Gavrilov, 2008-2013 Alex Converse.

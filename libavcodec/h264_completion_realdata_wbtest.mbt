@@ -1,5 +1,5 @@
 ///|
-/// H.264 regression streams with original FFmpeg 9.0.2 framemd5 reference.
+/// H.264 regression streams with original FFmpeg 9.0.3 framemd5 reference.
 /// CAVLC8: testsrc2 96x64@5, six frames, high qp22, bframes=0:cabac=0:
 /// 8x8dct=1:ref=3:weightp=0:keyint=999:scenecut=0.
 /// cabac_pcm: random geq 32x48@2, three frames, qp1, CABAC, ref1, weightp0;

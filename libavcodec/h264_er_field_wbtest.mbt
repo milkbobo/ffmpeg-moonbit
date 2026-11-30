@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 does not conceal field pictures at all:
+/// FFmpeg 9.0.3 does not conceal field pictures at all:
 ///
 ///   * `h264_slice.c` sets `pic->field_picture = h->picture_structure != PICT_FRAME`,
 ///   * `error_resilience.c:er_supported()` returns 0 when `s->cur_pic.field_picture`,

@@ -1,5 +1,5 @@
 ///|
-/// Real-data E-AC-3 decoding tests.  Fixtures encoded with FFmpeg 9.0.2's
+/// Real-data E-AC-3 decoding tests.  Fixtures encoded with FFmpeg 9.0.3's
 /// native `eac3` encoder (independent frames; the encoder never emits SPX,
 /// AHT or enhanced coupling):
 ///   ffmpeg -f lavfi -i "<lavfi>:s=48000:d=0.128" -c:a eac3 -b:a <rate> \

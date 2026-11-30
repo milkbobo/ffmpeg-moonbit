@@ -5,7 +5,7 @@
 /// the 2-byte NAL header and the 2-byte slice header (header_bits=27 plus the
 /// alignment bit). Slice QP = 26 + 0 - 1 = 25, I slice.
 ///
-/// Reference from FFmpeg 9.0.2 C: states[7..9]=1, then 64 bins at ctx 7 and 16
+/// Reference from FFmpeg 9.0.3 C: states[7..9]=1, then 64 bins at ctx 7 and 16
 /// bypass bits decoded from the same payload (compiled `hevc/cabac.c` +
 /// `libavcodec/cabac.c`).
 

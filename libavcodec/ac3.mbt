@@ -1,5 +1,5 @@
 ///|
-/// AC-3 (ATSC A/52A) decoder, ported from FFmpeg 9.0.2 `libavcodec/ac3dec.c`
+/// AC-3 (ATSC A/52A) decoder, ported from FFmpeg 9.0.3 `libavcodec/ac3dec.c`
 /// (float path), `ac3.c` (bit allocation) and `ac3_parser.c` (frame header).
 ///
 /// AC-3 (bsid <= 10) covers all channel modes including dual mono and

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/aacps_common.c` (Parametric
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/aacps_common.c` (Parametric
 /// Stereo syntax: `ff_ps_read_data`, the parameter Huffman decoders of
 /// `READ_PAR_DATA`, `num_env_tab` / `nr_*_par_tab`) and the
 /// `PSCommonContext` state of `aacps.h`. The ten Huffman tries are built

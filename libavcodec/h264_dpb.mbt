@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the H.264 decoded picture buffer bookkeeping needed for
-/// P-picture decoding, after FFmpeg 9.0.2 `libavcodec/h264dec.c` /
+/// P-picture decoding, after FFmpeg 9.0.3 `libavcodec/h264dec.c` /
 /// `h264_slice.c` (`ff_h264_execute_ref_pic_marking`'s sliding window and
 /// the default `ff_h264_build_ref_list0` ordering) plus the POC type 0/2
 /// tracking from `h264_slice.c: h264_field_start` / `ff_h264_init_poc`.

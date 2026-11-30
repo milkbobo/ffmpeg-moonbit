@@ -1,5 +1,5 @@
 ///|
-/// H.264 slice header parsing (FFmpeg 9.0.2 `h264_slice.c`,
+/// H.264 slice header parsing (FFmpeg 9.0.3 `h264_slice.c`,
 /// `ff_h264_decode_slice_header`): I/P/B/SP/SI header syntax. Pixel decoding
 /// remains a separate layer and currently supports progressive I/P.
 ///

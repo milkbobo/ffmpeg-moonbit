@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 CAF fixtures. AMR-NB was stream-copied from FATE
+/// FFmpeg 9.0.3 CAF fixtures. AMR-NB was stream-copied from FATE
 /// amrnb/4.75k.amr and MP1 from the Layer I mono decoder fixture.
 fn check_caf_legacy_fixture(
   file : Bytes,

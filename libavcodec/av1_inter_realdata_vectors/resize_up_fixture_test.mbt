@@ -1,6 +1,6 @@
 ///|
 /// Real libaom resize_up IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_resize_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_resize_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx resize_up
 let resize_up_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxwACAAAUAAAABAAAAGAAAAAAAAADmEQAAAAAAAAAAAAASAAoKAAAAA7X/82vmATLVIxAAg2AIIGIIggrLAArAgIC+eedOJO5p" +
   b"5mp3ryo2eXDYnhVLs5db3U/7hoamP+P/Xs7rNKcaFeuwNNHVjGLRZP4Zn3EDtBPcE2fX8QYlDeSm6FijwLmHjiYgKKp/DVLzcJQC79X9YtASn5yq" +

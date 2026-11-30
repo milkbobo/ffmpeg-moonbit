@@ -2,7 +2,7 @@
 /// Black-box regression for the 3GPP psychoacoustic model.
 ///
 /// Expected values come from `_ref/aacenc/vectors.txt`, produced by running
-/// the unmodified FFmpeg 9.0.2 `aacpsy.c` (`psy_3gpp_analyze_channel`) on the
+/// the unmodified FFmpeg 9.0.3 `aacpsy.c` (`psy_3gpp_analyze_channel`) on the
 /// same deterministic spectrum. Regenerate with:
 ///   bash _ref/aacenc/build.sh && ./aac_ref.exe > vectors.txt
 ///   python scripts/gen_aac_psy_vectors.py
@@ -28,7 +28,7 @@ fn aac_psy_close(
 }
 
 ///|
-test "3GPP psy matches FFmpeg 9.0.2 aacpsy.c (5 frames x 49 bands)" {
+test "3GPP psy matches FFmpeg 9.0.3 aacpsy.c (5 frames x 49 bands)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   for f in 0..<5 {
     let r = ctx.analyze(0, @aac_psy_vectors.aac_psy_spec[f], 0, 0, 0)

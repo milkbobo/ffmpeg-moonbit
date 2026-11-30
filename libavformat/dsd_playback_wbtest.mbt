@@ -85,7 +85,7 @@ test "DSF and DSDIFF reproduce FFmpeg's float PCM and packet indexing" {
         }
       }
     }
-    // Docker FFmpeg 9.0.2, -c:a pcm_f32le -f md5.
+    // Docker FFmpeg 9.0.3, -c:a pcm_f32le -f md5.
     assert_eq(
       caf_md5(Bytes::from_array(pcm)),
       "bb8c89540b49cce738320389ab3df4d5",

@@ -1,5 +1,5 @@
 ///|
-/// G.722 quantizer thresholds from FFmpeg 9.0.2 `g722enc.c` (LGPL-2.1-or-later).
+/// G.722 quantizer thresholds from FFmpeg 9.0.3 `g722enc.c` (LGPL-2.1-or-later).
 let g722_low_quant : FixedArray[Int32] = [
   35, 72, 110, 150, 190, 233, 276, 323, 370, 422, 473, 530, 587, 650, 714, 786, 858,
   940, 1023, 1121, 1219, 1339, 1458, 1612, 1765, 1980, 2195, 2557, 2919,

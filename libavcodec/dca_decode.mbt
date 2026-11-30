@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2 DCA (DTS Coherent Acoustics) core decoder:
+/// MoonBit port of FFmpeg 9.0.3 DCA (DTS Coherent Acoustics) core decoder:
 /// `dca_core.c` frame/header/subframe parsing, the residual coders, ADPCM
 /// inversion, joint intensity, LFE and the fixed-point filter/output stage
 /// (`ff_dca_core_filter_fixed` + `filter_frame_fixed`), plus the raw-stream

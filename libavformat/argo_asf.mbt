@@ -1,5 +1,5 @@
 ///|
-/// Argonaut Games ASF from FFmpeg 9.0.2 argo_asf.c.
+/// Argonaut Games ASF from FFmpeg 9.0.3 argo_asf.c.
 /// Copyright (C) 2020 Zane van Iperen. LGPL-2.1-or-later.
 fn probe_argo_asf(pd : ProbeData) -> Int32 {
   let data = pd.buf

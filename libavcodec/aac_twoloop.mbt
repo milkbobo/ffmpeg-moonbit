@@ -1,7 +1,7 @@
 ///|
 /// AAC encoder two-loop quantizer.
 ///
-/// Port of FFmpeg 9.0.2 `libavcodec/aaccoder_twoloop.h`
+/// Port of FFmpeg 9.0.3 `libavcodec/aaccoder_twoloop.h`
 /// (`search_for_quantizers_twoloop`) plus the helpers it pulls in from
 /// `aacenc_utils.h` (`find_max_val`, `find_min_book`, `coef2minsf`,
 /// `find_form_factor`, `ff_init_nextband_map`, `ff_sfdelta_can_remove_band`),

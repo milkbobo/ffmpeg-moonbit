@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 references for synthetic SDX2/CBD2 codes and the first
+/// FFmpeg 9.0.3 references for synthetic SDX2/CBD2 codes and the first
 /// few bytes of FFmpeg-encoded ADP4, wrapped as mono and stereo AIFF-C.
 test "AIFF-C SDX2, CBD2 and ADP4 match FFmpeg and retain packet state" {
   for

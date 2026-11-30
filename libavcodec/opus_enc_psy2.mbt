@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2 `opus/enc_psy.c` part two: per-frame setup,
+/// MoonBit port of FFmpeg 9.0.3 `opus/enc_psy.c` part two: per-frame setup,
 /// the lambda/boost gauge, the intensity-stereo / dual-stereo / tf searches
 /// (`pvq_band_cost` / `bands_dist`) and the post-encode update.
 
@@ -222,12 +222,11 @@ fn OpusEncoder::psy_celt_frame_init(
       silence = 0
     }
   }
-  if self.psy.eof == 1 && step_offset >= self.psy.buffered_steps {
-    silence = 1
-  }
   f.silence = silence
   if f.silence != 0 {
-    f.framebits = 0
+    // Explicitly signal silence in a 2 byte frame, like libopus does. A zero
+    // length frame would signal a lost frame to decoders instead.
+    f.framebits = 16
     f.intensity_stereo = f.end_band
     return
   }
@@ -436,13 +435,15 @@ fn OpusEncoder::psy_postencode_update(self : OpusEncoder) -> Unit {
   let ideal_fbits = Float::from_int(self.bit_rate / (48000 / 960))
   for i in 0..<self.packet_frames {
     self.psy.avg_is_band += Float::from_int(self.frames[i].intensity_stereo)
-    if self.frames[i].framebits > 0 {
+    if self.frames[i].silence == 0 && self.frames[i].framebits > 0 {
       let scaled = self.psy.lambda * ideal_fbits
       self.psy.lambda = scaled / Float::from_int(self.frames[i].framebits)
     }
   }
   self.psy.avg_is_band = self.psy.avg_is_band /
     Float::from_int(self.packet_frames + 1)
-  self.psy.buffered_steps -= steps_out
+  // At EOF one more frame than there are psy steps is encoded to flush the
+  // last frame's MDCT overlap.
+  self.psy.buffered_steps = (self.psy.buffered_steps - steps_out).max(0)
   self.psy.inflection_points_count = 0
 }

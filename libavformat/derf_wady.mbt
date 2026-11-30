@@ -1,5 +1,5 @@
 ///|
-/// Xilam DERF and Marble WADY from FFmpeg 9.0.2 derf.c and wady.c.
+/// Xilam DERF and Marble WADY from FFmpeg 9.0.3 derf.c and wady.c.
 /// Copyright (c) 2020, 2023 Paul B Mahol. LGPL-2.1-or-later.
 fn probe_derf(pd : ProbeData) -> Int32 {
   let data = pd.buf

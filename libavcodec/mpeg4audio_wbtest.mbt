@@ -157,7 +157,7 @@ test "mpeg4audio: implicit SBR sync extension raises the sample rate" {
 
 ///|
 test "mpeg4audio: SBR signalled but flag 0 keeps the base rate" {
-  // The aac.mp4 produced by FFmpeg 9.0.2: ext_object_type 5 with sbr flag 0.
+  // The aac.mp4 produced by FFmpeg 9.0.3: ext_object_type 5 with sbr flag 0.
   // Bytes 12 08 56 e5 00.
   let cfg = new_mpeg4_audio_config()
   let _ = ff_mpeg4audio_get_config(cfg, b"\x12\x08\x56\xe5\x00", true).unwrap()

@@ -175,6 +175,11 @@ test "av_q2intfloat binary32 bit patterns" {
   assert_eq(av_q2intfloat(av_make_q(0, 1)), 0)
   assert_eq(av_q2intfloat(av_make_q(1, 0)), 0x7F800000)
   assert_eq(av_q2intfloat(av_make_q(0, 0)), 0xFFC00000)
+  // 9.0.3: the sign is derived in 64 bits, so a negative denominator with a
+  // zero numerator keeps the sign bit, and INT_MIN negates without overflow
+  assert_eq(av_q2intfloat(av_make_q(-1, 0)), 0xFF800000)
+  assert_eq(av_q2intfloat(av_make_q(-2147483648, 1)), 0xCF000000)
+  assert_eq(av_q2intfloat(av_make_q(-2147483648, -1)), 0x4F000000)
 }
 
 ///|

@@ -1,6 +1,6 @@
 ///|
 /// White-box test for the H.264 Baseline I-picture reconstruction path against
-/// FFmpeg 9.0.2's `-skip_loop_filter all` output for the real vector in
+/// FFmpeg 9.0.3's `-skip_loop_filter all` output for the real vector in
 /// `h264_decode_realdata.mbt`.
 ///
 /// The stream has two IDR frames (64x48, 4x3 macroblocks, one slice each).

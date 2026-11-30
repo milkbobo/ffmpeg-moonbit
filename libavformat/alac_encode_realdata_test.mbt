@@ -1,7 +1,7 @@
 ///|
 /// ALAC encoder tests: mono/stereo SCE/CPE elements with Rice entropy coding,
 /// wrapped in the 36-byte ALACSpecificConfig cookie.  The encoded frames are
-/// decoded by `alac_decoder_new` and by FFmpeg 9.0.2 (via MP4), both matching
+/// decoded by `alac_decoder_new` and by FFmpeg 9.0.3 (via MP4), both matching
 /// the source WAV PCM byte for byte.
 
 ///|

@@ -1,5 +1,5 @@
 ///|
-/// AIFF/AIFC demuxer, ported from FFmpeg 9.0.2 `libavformat/aiffdec.c` and
+/// AIFF/AIFC demuxer, ported from FFmpeg 9.0.3 `libavformat/aiffdec.c` and
 /// `aiff.c`: `FORM`/`COMM`/`SSND`, 80-bit extended sample rates, and
 /// block-aligned PCM, Apple IMA4, and MACE packets.
 ///

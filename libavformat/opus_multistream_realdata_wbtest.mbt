@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 libopus: six sine tones, 5.1, 48 kHz, 0.06 s,
+/// FFmpeg 9.0.3 libopus: six sine tones, 5.1, 48 kHz, 0.06 s,
 /// -mapping_family 1 -b:a 256k -vbr off -f webm. Four packets, 640 bytes each.
 /// ffprobe: 48000 Hz / 6 channels / 5.1 / initial_padding 312; 20 ms packets.
 /// Reference header/maps/stream spans from scripts/opus_multistream_reference.c.

@@ -1,5 +1,5 @@
 ///|
-/// Creative Voice block layout from FFmpeg 9.0.2 vocenc.c.
+/// Creative Voice block layout from FFmpeg 9.0.3 vocenc.c.
 /// Copyright (c) 2006 Aurelien Jacobs. LGPL-2.1-or-later.
 fn voc_mux_block(out : Array[Byte], kind : Byte, size : Int32) -> Unit {
   out.push(kind)

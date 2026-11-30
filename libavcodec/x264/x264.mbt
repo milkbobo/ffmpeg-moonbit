@@ -941,7 +941,7 @@
 ///|
 /// One picture as the real FFmpeg H.264 decoder output it, in display
 /// order. `pict_type` follows `AVPictureType` (1 = I, 2 = P, 3 = B);
-/// `key_frame` is 1 when `AV_FRAME_FLAG_KEY` is set (FFmpeg n9.0.2 removed
+/// `key_frame` is 1 when `AV_FRAME_FLAG_KEY` is set (FFmpeg n9.0.3 removed
 /// `AVFrame.key_frame`). `flags` / `decode_error_flags` are the raw frame
 /// flags. `digest_lo` / `digest_hi` are the halves of a 64-bit FNV-1a
 /// digest over the visible-area planes (Y, then chroma, row-major, LE

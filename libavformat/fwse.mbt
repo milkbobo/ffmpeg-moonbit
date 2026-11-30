@@ -1,5 +1,5 @@
 ///|
-/// Capcom MT Framework sound from FFmpeg 9.0.2 fwse.c.
+/// Capcom MT Framework sound from FFmpeg 9.0.3 fwse.c.
 /// Copyright (c) 2020 Paul B Mahol. LGPL-2.1-or-later.
 fn probe_fwse(pd : ProbeData) -> Int32 {
   let data = pd.buf

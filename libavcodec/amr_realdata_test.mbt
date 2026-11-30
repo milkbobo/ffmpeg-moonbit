@@ -1,5 +1,5 @@
 ///|
-/// Real-data AMR-NB decoding tests.  Fixtures encoded with FFmpeg 9.0.2
+/// Real-data AMR-NB decoding tests.  Fixtures encoded with FFmpeg 9.0.3
 /// libopencore_amrnb at every mode (4.75-12.2 kbit/s), 8 kHz mono, 0.4 s:
 ///   ffmpeg -f lavfi -i "aevalsrc=<three tones + bursts>:s=8000:d=0.4" \
 ///          -c:a libopencore_amrnb -b:a <mode> -f amr mode_<mode>.amr

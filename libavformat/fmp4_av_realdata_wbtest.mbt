@@ -3,7 +3,7 @@
 /// track share the `moov` and one media segment (`mfhd` + two `traf` boxes).
 /// The concatenated init+media bytes are parsed back by `av_mov_open` and
 /// both tracks are decoded against the same references as the MP4/MKV A/V
-/// tests (FFmpeg 9.0.2 video frame MD5s, ADTS-equivalent AAC packets).
+/// tests (FFmpeg 9.0.3 video frame MD5s, ADTS-equivalent AAC packets).
 
 ///|
 test "fmp4 muxer: real H.264 + AAC dual-track segments round-trip" {

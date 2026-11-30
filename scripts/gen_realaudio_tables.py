@@ -1,5 +1,5 @@
 # Generate libavcodec/realaudio_tables.mbt: the tables of the RealAudio
-# decoders (SIPR, RA 14.4, RA 28.8), extracted from the FFmpeg 9.0.2 C
+# decoders (SIPR, RA 14.4, RA 28.8), extracted from the FFmpeg 9.0.3 C
 # sources. Nothing is transcribed by hand; every value is parsed from the
 # C initializer it came from and the count is checked against the declared
 # dimensions.
@@ -231,7 +231,7 @@ PROLOGUE = '''///|
 /// Tables of the RealAudio decoders - SIPR / ACELP.NET (`siprdata.h`,
 /// `sipr16kdata.h`, the shared ACELP tables `sipr.c` and `sipr16k.c` use),
 /// RealAudio 14.4 (`ra144.c`) and RealAudio 28.8 (`ra288.h`) - extracted
-/// from FFmpeg 9.0.2 by `scripts/gen_realaudio_tables.py`, which parses the
+/// from FFmpeg 9.0.3 by `scripts/gen_realaudio_tables.py`, which parses the
 /// C initializers and checks every count against the declared dimensions.
 /// Original FFmpeg code is LGPL-2.1-or-later; this transcription keeps the
 /// same license.

@@ -1,7 +1,7 @@
 ///|
 /// HEVC streaming encoder black-box arbitration. The 64x64 five-frame CRF
 /// stream (odd length — the §459 B schedule) comes out of
-/// `HevcStreamEncoder` push by push; FFmpeg 9.0.2 decodes it with zero
+/// `HevcStreamEncoder` push by push; FFmpeg 9.0.3 decodes it with zero
 /// warnings and the raw-HEVC decode-order framemd5 values are pinned below.
 /// Byte equality with the batch entry is pinned by hevc_enc_stream_wbtest.
 ///

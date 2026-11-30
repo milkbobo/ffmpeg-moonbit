@@ -1,5 +1,5 @@
 ///|
-/// WMA Pro decoder (`wmapro`), ported from FFmpeg 9.0.2
+/// WMA Pro decoder (`wmapro`), ported from FFmpeg 9.0.3
 /// `libavcodec/wmaprodec.c`, `wmaprodata.h`, the shared helpers of `wma.c`
 /// / `wma_common.c`, and the float DSP kernels it calls
 /// (`vector_fmul_scalar`, `vector_fmul_window`).

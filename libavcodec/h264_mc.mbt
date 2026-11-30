@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the H.264 motion compensation half of FFmpeg 9.0.2:
+/// MoonBit port of the H.264 motion compensation half of FFmpeg 9.0.3:
 /// the quarter-pel luma interpolation (the 6-tap filter behind
 /// `put_h264_qpel*` in `libavcodec/h264_mc_template.h` plus the border
 /// replication of `ff_emulated_edge_mc`) and the 1/8-pel chroma filter

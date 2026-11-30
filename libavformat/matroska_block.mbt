@@ -2,7 +2,7 @@
 /// Matroska/WebM slice 4: Clusters and Blocks — `matroska_cluster_parsing[]`,
 /// `matroska_cluster_enter[]`, `matroska_blockgroup[]`,
 /// `matroska_parse_laces`, `matroska_parse_block` and the packet queue of
-/// `matroska_parse_frame`/`matroska_parse_cluster` from FFmpeg 9.0.2
+/// `matroska_parse_frame`/`matroska_parse_cluster` from FFmpeg 9.0.3
 /// `libavformat/matroskadec.c`.
 ///
 /// Out of scope (later work, per README): BlockAdditions side data
@@ -377,7 +377,7 @@ pub fn matroska_parse_block(
           data: bytes_sub(frames, off, off + sz),
           pts: timecode,
           duration: lace_duration,
-          // FFmpeg 9.0.2 sets `pkt->pos = pos` for every lace: the Block
+          // FFmpeg 9.0.3 sets `pkt->pos = pos` for every lace: the Block
           // payload start, not the lace's own offset.
           pos,
           is_keyframe,

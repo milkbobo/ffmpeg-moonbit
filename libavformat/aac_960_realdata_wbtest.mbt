@@ -1,6 +1,6 @@
 ///|
 /// Synthetic AAC-LC 960/120 references; scripts/generate_aac_960_vectors.py.
-/// FFmpeg 9.0.2 PCM with -flags2 +skip_manual; MP4 ASC frameLengthFlag=1.
+/// FFmpeg 9.0.3 PCM with -flags2 +skip_manual; MP4 ASC frameLengthFlag=1.
 /// Every window sequence and shape, independent CPE windows, first/final bands.
 /// Fixture MP4 timestamps retain ADTS remuxer's 1024 ticks; PCM frames are 960.
 /// LGPL-2.1-or-later.

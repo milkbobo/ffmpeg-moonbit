@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 APNG decoder path in
+/// MoonBit port of the FFmpeg 9.0.3 APNG decoder path in
 /// `libavcodec/pngdec.c` (`decode_fctl_chunk`, `handle_p_frame_apng`,
 /// `apng_reset_background`) plus `libavcodec/apng.h`.
 ///

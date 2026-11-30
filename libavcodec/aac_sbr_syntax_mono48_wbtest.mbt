@@ -1,5 +1,5 @@
 ///|
-/// SBR syntax-layer bit-exactness against the instrumented FFmpeg 9.0.2
+/// SBR syntax-layer bit-exactness against the instrumented FFmpeg 9.0.3
 /// decoder dump (`_build/sbr_work`, `instrument_sbr.py`): every parsed
 /// field of every frame of `sbr_mono48.aac` must match. Post-apply fields
 /// (bw_array, f_indexnoise/sine, Ypos) are excluded. LGPL-2.1-or-later.

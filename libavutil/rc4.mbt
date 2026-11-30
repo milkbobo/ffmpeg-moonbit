@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 libavutil/rc4.c and rc4.h.
+/// MoonBit port of FFmpeg 9.0.3 libavutil/rc4.c and rc4.h.
 ///
 /// The original FFmpeg code is LGPL-2.1-or-later, copyright 2007
 /// Reimar Doeffinger. This port keeps the same license.

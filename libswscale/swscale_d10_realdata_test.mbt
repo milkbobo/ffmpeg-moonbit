@@ -1,6 +1,6 @@
 ///|
 /// Byte-level vectors for 10-bit planar scaling (yuv420p10le)
-/// against the FFmpeg 9.0.2 C scalar path.  hScale16To15_c runs
+/// against the FFmpeg 9.0.3 C scalar path.  hScale16To15_c runs
 /// with sh = depth - 1 (LE u16 reads) and the output is
 /// yuv2planeX_10_c_template (shift 11 + 16 - bits, rounding offset,
 /// av_clip_uintp2, LE store); the 8-bit output path is unchanged

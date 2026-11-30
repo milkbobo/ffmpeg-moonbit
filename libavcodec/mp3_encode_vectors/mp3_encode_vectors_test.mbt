@@ -7,7 +7,7 @@
 /// with a platform-independent `ln` (`mp3enc_ln` / `shine_ref_log`) because
 /// libm `log` and wasm `Math.log` differ by ulps and the truncation to `Int`
 /// flips scfsi decisions near integer boundaries; everything else is
-/// upstream-exact. The reference MP3s decode cleanly with FFmpeg 9.0.2
+/// upstream-exact. The reference MP3s decode cleanly with FFmpeg 9.0.3
 /// (`ffprobe`: `mp3` at the expected rate/channels, `ffmpeg -v error` silent).
 ///
 /// Vector configs:

@@ -1,5 +1,5 @@
 ///|
-/// Loki SMJPEG audio framing from FFmpeg 9.0.2 smjpegdec.c and smjpegenc.c.
+/// Loki SMJPEG audio framing from FFmpeg 9.0.3 smjpegdec.c and smjpegenc.c.
 /// LGPL-2.1-or-later.
 let smjpeg_magic : Bytes = b"\x00\x0aSMJPEG"
 

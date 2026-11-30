@@ -1,7 +1,7 @@
 ///|
 /// WMA Voice averaging projection filter: Kalman smoothing, the Wiener
 /// denoiser built on the `av_tx` transforms of `wmavoice_tx*.mbt`, adaptive
-/// gain control and the DC filter. Ported from FFmpeg 9.0.2 `wmavoice.c`
+/// gain control and the DC filter. Ported from FFmpeg 9.0.3 `wmavoice.c`
 /// (LGPL-2.1-or-later).
 
 ///|

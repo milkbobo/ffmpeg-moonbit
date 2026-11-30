@@ -11,7 +11,7 @@
 /// therefore damages 6 pairs = 12 macroblocks, which is the `12 DC, 12 AC,
 /// 12 MV` FFmpeg reports for the IDR frame.
 ///
-/// Reference: FFmpeg 9.0.2
+/// Reference: FFmpeg 9.0.3
 /// `-flags2 +showall -fps_mode passthrough -f framemd5`, one entry per frame in
 /// display order.
 let h264_er_mbaff_expected : Array[(Int32, Array[String])] = [
@@ -116,7 +116,7 @@ let h264_er_mbaff_expected : Array[(Int32, Array[String])] = [
 ]
 
 ///|
-test "h264: MBAFF damaged slice recovery matches FFmpeg 9.0.2" {
+test "h264: MBAFF damaged slice recovery matches FFmpeg 9.0.3" {
   let data = @libavutil.av_base64_decode(h264_mbaff_slices_b64, 1000000).unwrap()
   for entry in h264_er_mbaff_expected {
     let (target, expected) = entry

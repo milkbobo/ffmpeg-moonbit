@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 PNG decoder slice:
+/// MoonBit port of the FFmpeg 9.0.3 PNG decoder slice:
 /// `libavcodec/pngdec.c` (signature/IHDR/PLTE/tRNS/IDAT handling, row
 /// unfiltering, pass packing) and the native pixel-format selection at
 /// `pngdec.c:914`, backed by the in-tree `inflate_zlib`.

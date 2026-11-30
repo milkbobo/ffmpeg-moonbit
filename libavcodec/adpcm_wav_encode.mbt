@@ -1,5 +1,5 @@
 ///|
-/// ADPCM blocks and WAVEFORMATEX extension from FFmpeg 9.0.2's default
+/// ADPCM blocks and WAVEFORMATEX extension from FFmpeg 9.0.3's default
 /// (non-trellis) encoder paths in adpcmenc.c, LGPL-2.1-or-later.
 pub struct AdpcmWavEncoding {
   payload : Bytes

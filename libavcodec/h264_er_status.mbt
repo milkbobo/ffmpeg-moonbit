@@ -1,6 +1,6 @@
 ///|
 /// H.264 use of FFmpeg's error_resilience.c status table. Data partitioning
-/// is not decoded by FFmpeg 9.0.2, so all three error classes end together.
+/// is not decoded by FFmpeg 9.0.3, so all three error classes end together.
 /// LGPL-2.1-or-later.
 
 ///|

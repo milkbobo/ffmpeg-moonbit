@@ -738,7 +738,7 @@ let aac_transient_fdk_pcm_b64 : Bytes = b"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
   b"+v/6//r/+//7//v/+//7//v/+//7//z//P/8//3//f/+/////////wAA/////wAAAAAAAAAAAQABAAEAAQACAAIAAgACAAIAAgACAAIAAgACAAIA" +
   b"AgACAAIAAgACAAMAAwADAAMAAwADAAMAAwADAA=="
 
-/// Synthetic pulse syntax (six frames); reference decoded by FFmpeg 9.0.2.
+/// Synthetic pulse syntax (six frames); reference decoded by FFmpeg 9.0.3.
 
 ///|
 let aac_pulse_b64 : Bytes = b"//FMQAKf/AFoIRQqFzAAGV9UfXz/8UxAAx/8AWghFCoXPAB4SCoRK+qPr4D/8UxAAx/8AWghFCoXPAGQTAI/K+qPr4D/8UxAAl/8AWghFCAUBB5X" +

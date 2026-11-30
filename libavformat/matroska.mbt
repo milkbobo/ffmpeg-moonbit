@@ -1,5 +1,5 @@
 ///|
-/// Matroska/WebM demuxer slice 1: the EBML header, ported from FFmpeg 9.0.2
+/// Matroska/WebM demuxer slice 1: the EBML header, ported from FFmpeg 9.0.3
 /// `libavformat/matroskadec.c` — the `ebml_header[]`/`ebml_syntax[]`
 /// tables and the validation chain at the top of `matroska_read_header`.
 ///

@@ -1,5 +1,5 @@
 ///|
-/// Nintendo DSP ADPCM synthesis from FFmpeg 9.0.2 adpcm.c.
+/// Nintendo DSP ADPCM synthesis from FFmpeg 9.0.3 adpcm.c.
 /// THP ADPCM decoder by Marco Gerards. LGPL-2.1-or-later.
 pub struct RsdDspDecoder {
   priv coeffs : FixedArray[Int32]

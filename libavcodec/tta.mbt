@@ -1,5 +1,5 @@
 ///|
-/// TTA (The Lossless True Audio) decoder, ported from FFmpeg 9.0.2
+/// TTA (The Lossless True Audio) decoder, ported from FFmpeg 9.0.3
 /// `libavcodec/tta.c`, `ttadata.c` and `ttadsp.c`.
 ///
 /// `ff_tta_decode` takes a complete native TTA file (`TTA1` header, seek

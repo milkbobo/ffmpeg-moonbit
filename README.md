@@ -1,6 +1,6 @@
 # MoonFFmpeg
 
-用 MoonBit 移植 FFmpeg 9.0.2 的常用媒体处理功能，面向 WebAssembly。可以读取媒体信息、解码音视频、转码和封装文件。
+用 MoonBit 移植 FFmpeg 9.0.3 的常用媒体处理功能，面向 WebAssembly。可以读取媒体信息、解码音视频、转码和封装文件。
 
 需要 MoonBit 1.0 及以上工具链。SIMD 实现使用 `moonbitlang/core/simd`，各包在 `moon.pkg` 中通过 `"allow-experimental-packages"` 显式声明依赖。
 
@@ -37,9 +37,9 @@
 | WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
 | WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
 | WMA Voice | 支持 ASF/WMA 与 WAV（标签 `0x000A`）中的 8/16 kHz 单声道解码，覆盖跨包 superframe cache 与 EOF 冲刷；3 份 FATE CBR 样本的完整 PCM 与**默认 ffmpeg（AVX2 SIMD FFT）逐字节一致**，其中 FFT-64 由 `wmavoice_tx_simd/` 按 lane 转写上游 AVX2 codelet（含融合 FMA） | 未实现 |
-| MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.2 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器已接入 | 未实现 |
+| MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.3 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器已接入 | 未实现 |
 | Vivo（`.viv`） | 支持 Vivo v1 的单声道 G.723.1 音轨与 v2 的单声道 Siren 音轨：文本头解析、type 3/4 音频包按序列与奇偶聚合；probe 与 packet 的 `pts`/`pos`/`size`/`duration` 对齐 FFmpeg | 未实现 |
-| G.723.1 | 支持裸 `.tco`/`.rco`、WAV（标签 `0x0042` / `0x0111` / `0xA100`）与 Vivo v1 的 6.3k/5.3k 单声道解码，含 SID/DTX、丢帧隐藏和基音/共振峰后置滤波（默认开，可关）。FATE 的 8 条 `.tco` 流在两种 postfilter 口径下的完整 PCM 与 FFmpeg 9.0.2 逐字节一致，三个容器端到端同样一致 | 未实现 |
+| G.723.1 | 支持裸 `.tco`/`.rco`、WAV（标签 `0x0042` / `0x0111` / `0xA100`）与 Vivo v1 的 6.3k/5.3k 单声道解码，含 SID/DTX、丢帧隐藏和基音/共振峰后置滤波（默认开，可关）。FATE 的 8 条 `.tco` 流在两种 postfilter 口径下的完整 PCM 与 FFmpeg 9.0.3 逐字节一致，三个容器端到端同样一致 | 未实现 |
 | DTS | 支持裸 `.dts`、`.spdif`、Matroska、MPEG-TS/M2TS、WAV 和 Wave64 中的 DTS 核心解码，含 DTS-CD 和 IEC 61937。类型 IV 可播放 DTS-HD 的内嵌核心，WAV 导出可保留环绕声布局 | 支持将 DTS 核心帧重封装为 `.spdif`，也可将带核心的 DTS-HD 裸流封装为 IEC 61937 类型 IV |
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
@@ -103,7 +103,7 @@
 | Cook（RealAudio G2） | 支持从 RealMedia 容器解码单声道、立体声和联合立体声 | 未实现 |
 | RealAudio 14.4 / 28.8 | 支持从 RealMedia 容器解码；RA 14.4 整文件输出与 FATE 参照位级一致 | 未实现 |
 | SIPR（RealAudio SIPR / ACELP.NET） | 支持从 RealMedia 容器解码 5k0、6k5、8k5、16k 四种模式 | 未实现 |
-| ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.2 的 `adpcm.c` 位级一致 | 未实现 |
+| ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.3 的 `adpcm.c` 位级一致 | 未实现 |
 
 **容器和工具**　支持读取 MP4/MOV、MKV/WebM、MPEG-TS、WAV、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4、WebM、MPEG-TS、WAV 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
 
@@ -171,7 +171,7 @@ moon run --target wasm cmd/decode-audio -- audio.wma --output audio.wav
 moon run --target wasm cmd/decode-audio -- lossless.wav --output audio.wav
 ```
 
-支持 ASF/WMA 与 WAV 标签 `0x0163` 中的 16/24 位单声道和立体声。4 份 FATE 样本及 24 位 WAV 重封装样本的完整 PCM 与 FFmpeg 9.0.2 逐字节一致。算术残差编码、超过 2 声道和编码器暂未实现。
+支持 ASF/WMA 与 WAV 标签 `0x0163` 中的 16/24 位单声道和立体声。4 份 FATE 样本及 24 位 WAV 重封装样本的完整 PCM 与 FFmpeg 9.0.3 逐字节一致。算术残差编码、超过 2 声道和编码器暂未实现。
 
 ### G.723.1 解码
 
@@ -181,13 +181,13 @@ moon run --target wasm cmd/decode-audio -- call.wav --output call.wav
 moon run --target wasm cmd/decode-audio -- voice.viv --output voice.wav
 ```
 
-移植 FFmpeg 9.0.2 `g723_1dec.c` 与共享核心 `g723_1.c` 的全定点解码路径：6.3k / 5.3k
+移植 FFmpeg 9.0.3 `g723_1dec.c` 与共享核心 `g723_1.c` 的全定点解码路径：6.3k / 5.3k
 双速率、SID 舒适噪声与丢帧隐藏（erasure/DTX）、LSP 反量化与稳定性校正、自适应与固定
 码书激励、基音后置滤波与共振峰后置滤波（`postfilter` 可关）。表由
 `scripts/gen_g7231_tables.py` 从 C 初始值批量提取。逐位对拍的关键是
 `ff_sqrt` 的表近似（含 `FFDIV` 与一次校正）与所有 `int`/`int16` 的回绕语义。
 FATE 的 8 条 `g723_1/*.tco` 流在 `postfilter` 开/关两种口径下的完整 PCM 与
-FFmpeg 9.0.2 **逐字节一致**；裸 `.tco`、WAV（fmt 标签 `0x0042` / `0x0111` /
+FFmpeg 9.0.3 **逐字节一致**；裸 `.tco`、WAV（fmt 标签 `0x0042` / `0x0111` /
 `0xA100`）与 Vivo v1 三个容器同样与 FFmpeg 的 demux+decode 端到端逐位一致。
 编码器暂未实现。
 
@@ -197,7 +197,7 @@ FFmpeg 9.0.2 **逐字节一致**；裸 `.tco`、WAV（fmt 标签 `0x0042` / `0x0
 moon run --target wasm cmd/decode-audio -- msnsiren.wav --output audio.wav
 ```
 
-支持 WAV 标签 `0x028E` 的 16 kHz 单声道 MSN Siren。FATE `msnsiren2.wav` 的 65,280 个样本与 FFmpeg 9.0.2 参考 PCM 最大相差 1 LSB；标准 Siren 核心可解码，编码器尚未接入。
+支持 WAV 标签 `0x028E` 的 16 kHz 单声道 MSN Siren。FATE `msnsiren2.wav` 的 65,280 个样本与 FFmpeg 9.0.3 参考 PCM 最大相差 1 LSB；标准 Siren 核心可解码，编码器尚未接入。
 
 ### WMA Voice 解码
 
@@ -216,7 +216,7 @@ moon run --target wasm cmd/decode-audio -- voice.viv --output audio.wav
 
 支持 Vivo v2 容器中的单声道 Siren 音轨（8/16 kHz，block_align=40）与 Vivo v1
 容器中的单声道 G.723.1 音轨（8 kHz）。手工构造的 `.viv` 样本经 probe、流元数据与
-全部 packet 的 `pts`/`pos`/`size`/`duration` 均与 FFmpeg 9.0.2 的
+全部 packet 的 `pts`/`pos`/`size`/`duration` 均与 FFmpeg 9.0.3 的
 `ffprobe -show_packets` 一致，解码 PCM 与 FFmpeg 端到端逐位一致（v2 Siren 的
 PCM 对拍受限于码流来源，只钉住容器层与解码接线）。注意：FFmpeg 没有 Siren
 编码器也没有 VIVO 的 FATE 样本。
@@ -472,7 +472,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --format ts_latm --output l
 
 四种导出都沿用单声道或立体声输入的 AAC 标准采样率。MPEG-TS 的 `ts_aac` 使用 ADTS，`ts_latm` 使用 LOAS/LATM。两种 LOAS/LATM 输出均每隔 20 帧重复写入配置。回读包含 AAC 编码延迟和末帧填充。已有 AAC-LC ADTS 码流可通过 `av_loas_from_adts` 重封装为 LOAS。
 
-FFmpeg 9.0.2 会将只有两个 AAC 访问单元的 TS LATM 音轨报告为未知编码。MoonBit 可以回读这类音轨，TS ADTS 也已通过单样本互操作验证。
+FFmpeg 9.0.3 会将只有两个 AAC 访问单元的 TS LATM 音轨报告为未知编码。MoonBit 可以回读这类音轨，TS ADTS 也已通过单样本互操作验证。
 
 ### SMPTE 302M
 
@@ -498,7 +498,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --format ts_bluray_lpcm --b
 moon run --target wasm cmd/decode-audio -- input.wav --format ts_opus --output track.ts
 ```
 
-支持单声道和立体声，自动重采样到 48 kHz。DVB Opus 访问单元记录启动延迟和末包填充，MoonBit 回读按样本裁剪。FFmpeg 9.0.2 回读会保留这些样本。
+支持单声道和立体声，自动重采样到 48 kHz。DVB Opus 访问单元记录启动延迟和末包填充，MoonBit 回读按样本裁剪。FFmpeg 9.0.3 回读会保留这些样本。
 
 ### Amiga MAUD
 
@@ -700,7 +700,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --format sbc --output track
 moon run --target wasm cmd/decode-audio -- voice.wav --format msbc --output voice.msbc
 ```
 
-`--format sbc` 沿用输入采样率（16、32、44.1 或 48 kHz），支持单声道和立体声。`--format msbc` 把单声道输入重采样到 16 kHz。帧布局和 bitpool 按 FFmpeg 的默认音频码率 128 kb/s 推导，编码结果与 FFmpeg 9.0.2 逐字节一致。只写入完整帧，末尾不足一帧的样本被丢弃，与 FFmpeg 相同。
+`--format sbc` 沿用输入采样率（16、32、44.1 或 48 kHz），支持单声道和立体声。`--format msbc` 把单声道输入重采样到 16 kHz。帧布局和 bitpool 按 FFmpeg 的默认音频码率 128 kb/s 推导，编码结果与 FFmpeg 9.0.3 逐字节一致。只写入完整帧，末尾不足一帧的样本被丢弃，与 FFmpeg 相同。
 
 ### Nellymoser 音频
 
@@ -708,7 +708,7 @@ moon run --target wasm cmd/decode-audio -- voice.wav --format msbc --output voic
 moon run --target wasm cmd/decode-audio -- voice.wav --format flv_nellymoser --output voice.flv
 ```
 
-FLV 音轨中的 Nellymoser（SoundFormat 4、5、6）可直接解码播放。`--format flv_nellymoser` 要求单声道输入，采样率为 8、11.025、16、22.05 或 44.1 kHz。编码结果与 FFmpeg 9.0.2 逐字节一致。码流与采样率无关。末尾不足一块的样本补零成块；最后一块的有效样本少于 128 个时（输入恰好是整块时也算），再补一块静音收尾，与 FFmpeg 相同。标签时间戳沿用 FFmpeg 的算法：每块从「起点减 128 样本」处计时，整体平移使首块为 0。
+FLV 音轨中的 Nellymoser（SoundFormat 4、5、6）可直接解码播放。`--format flv_nellymoser` 要求单声道输入，采样率为 8、11.025、16、22.05 或 44.1 kHz。编码结果与 FFmpeg 9.0.3 逐字节一致。码流与采样率无关。末尾不足一块的样本补零成块；最后一块的有效样本少于 128 个时（输入恰好是整块时也算），再补一块静音收尾，与 FFmpeg 相同。标签时间戳沿用 FFmpeg 的算法：每块从「起点减 128 样本」处计时，整体平移使首块为 0。
 
 ### Ogg Speex 解码
 
@@ -716,7 +716,7 @@ FLV 音轨中的 Nellymoser（SoundFormat 4、5、6）可直接解码播放。`-
 moon run --target wasm cmd/decode-audio -- input.spx --output decoded.wav
 ```
 
-支持 8 kHz 窄带、16 kHz 宽带和 32 kHz 超宽带，单声道或强度立体声。读取 Speex 头、Vorbis 评论和多帧音频包，按页 granule 计算时间戳。20 组 Speex 1.2.1 参考样本（CBR、VBR、ABR、不同质量、多帧包、立体声和标签）解码后的完整 f32 输出与 FFmpeg 9.0.2 逐位一致。当前不提供 Speex 编码。
+支持 8 kHz 窄带、16 kHz 宽带和 32 kHz 超宽带，单声道或强度立体声。读取 Speex 头、Vorbis 评论和多帧音频包，按页 granule 计算时间戳。20 组 Speex 1.2.1 参考样本（CBR、VBR、ABR、不同质量、多帧包、立体声和标签）解码后的完整 f32 输出与 FFmpeg 9.0.3 逐位一致。当前不提供 Speex 编码。
 
 ### 图像编码
 

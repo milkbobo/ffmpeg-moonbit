@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 `-c:a adpcm_adx` from 997/1201 Hz stereo sine waves:
+/// FFmpeg 9.0.3 `-c:a adpcm_adx` from 997/1201 Hz stereo sine waves:
 /// 0.003 seconds at 44100 Hz stereo and downmixed at 22050 Hz mono.
 let adx_stereo_fixture = b"gAAAIAMSBAIAAKxEAAAAoAH0AwAAAAAAAAAAAAAAKGMpQ1JJAWwHEhAgEADw8O/+/+/+//DwAU4HEgEB8eD+/+/v4OD/EBARAEriEkRlZ3dnd2REMQD928qpAF90VWVUNCEA/dzLu6u73O/hAEqoqKqq3N/xA0NlZnd3d2RTAEgiNlZ3d3ZVMy8N3KuZmZqrAEFBL/3buaiYiIiqvM/hEkRlAEjN/wJDVmd3d2VEIfDOq6maAa8RIGgAAAAAAAAAAAAAAAAABB/wD3wAAAAAAAAAAAAAAAAAgAEADgAAAAAAAAAAAAAAAAAA"
 
@@ -7,7 +7,7 @@ let adx_stereo_fixture = b"gAAAIAMSBAIAAKxEAAAAoAH0AwAAAAAAAAAAAAAAKGMpQ1JJAWwHE
 let adx_mono_fixture = b"gAAAIAMSBAEAAFYiAAAAgAH0AwAAAAAAAAAAAAAAKGMpQ1JJAd8nQi/+3NztDyEzMzEQ/+3uAFuJwDVndlMgDu/gAAD+3MrMAr8AewAAAAAAAAAAAAAAAAAAgAEADgAAAAAAAAAAAAAAAAAA"
 
 ///|
-/// FFmpeg 9.0.2 `-c:a g726` at 16/24/32/40 kb/s from the same 8 kHz,
+/// FFmpeg 9.0.3 `-c:a g726` at 16/24/32/40 kb/s from the same 8 kHz,
 /// 997 Hz, 0.008-second mono sine. Reference format: pcm_s16le.
 let g726_wav_fixtures : Array[(Bytes, String)] = [
   (

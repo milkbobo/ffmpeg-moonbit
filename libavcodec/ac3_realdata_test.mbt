@@ -1,5 +1,5 @@
 ///|
-/// Real-data AC-3 decoding tests.  Fixtures encoded with FFmpeg 9.0.2:
+/// Real-data AC-3 decoding tests.  Fixtures encoded with FFmpeg 9.0.3:
 ///   ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=0.128" \
 ///          -c:a ac3 -b:a 96k -f ac3 mono48.ac3
 ///   ffmpeg -f lavfi -i "aevalsrc=<two tones + bursts>:s=48000:d=0.128" \

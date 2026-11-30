@@ -1,6 +1,6 @@
 ///|
 /// The `av_tx` FFT codelets used by the WMA Voice averaging projection
-/// filter, ported bit for bit from FFmpeg 9.0.2 `libavutil/tx_template.c`
+/// filter, ported bit for bit from FFmpeg 9.0.3 `libavutil/tx_template.c`
 /// (the C codelets the reference picks with SIMD disabled): the power-of-two
 /// split-radix codelets `fft4/8/16/32/64_ns`, and the odd factors `fft5`,
 /// `fft7`, `fft9` plus the naive 13-point DFT.

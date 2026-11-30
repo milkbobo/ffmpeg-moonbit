@@ -1,5 +1,5 @@
 ///|
-/// NIST SPHERE fields from FFmpeg 9.0.2 nistspheredec.c.
+/// NIST SPHERE fields from FFmpeg 9.0.3 nistspheredec.c.
 /// Copyright (c) 2012 Paul B Mahol. LGPL-2.1-or-later.
 let sphere_magic : Bytes = b"NIST_1A\n"
 

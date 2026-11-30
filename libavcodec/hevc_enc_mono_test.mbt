@@ -1,7 +1,7 @@
 ///|
 /// HEVC encoder monochrome black-box arbitration. The 64x64 two-frame
 /// monochrome I/P stream (empty chroma planes, Rext monochrome profile);
-/// FFmpeg 9.0.2 decodes it as gray with zero warnings and the raw-HEVC
+/// FFmpeg 9.0.3 decodes it as gray with zero warnings and the raw-HEVC
 /// framemd5 values are pinned below. The local round-trip is pinned by
 /// hevc_enc_mono_wbtest.
 ///

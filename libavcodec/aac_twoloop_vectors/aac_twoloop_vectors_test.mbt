@@ -2,7 +2,7 @@
 /// Black-box regression for the two-loop quantizer.
 ///
 /// Expected values come from `_ref/aacenc/vectors.txt`, produced by the
-/// unmodified FFmpeg 9.0.2 `search_for_quantizers_twoloop`
+/// unmodified FFmpeg 9.0.3 `search_for_quantizers_twoloop`
 /// (`aaccoder_twoloop.h`) running on the same deterministic spectrum and on
 /// the psy model output of `aacpsy.c`.  Regenerate with:
 ///   bash _ref/aacenc/build.sh && ./aac_ref.exe > vectors.txt
@@ -11,7 +11,7 @@
 /// `sf_idx`, `band_type` and `zeroes` are integer decisions and must agree
 /// bit for bit (245 bands over 5 frames).  `maxval` is a float pipeline
 /// (`abs_pow34` + `find_max_val`) and is compared with a relative tolerance.
-test "twoloop matches FFmpeg 9.0.2 for 5 frames x 49 bands" {
+test "twoloop matches FFmpeg 9.0.3 for 5 frames x 49 bands" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes()
   if sizes.length() != 49 {

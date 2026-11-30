@@ -1,5 +1,5 @@
 ///|
-/// Computerized Speech Lab NSP layout from FFmpeg 9.0.2 nspdec.c.
+/// Computerized Speech Lab NSP layout from FFmpeg 9.0.3 nspdec.c.
 /// Copyright (c) 2017 Paul B Mahol. LGPL-2.1-or-later.
 fn probe_nsp(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 12 && pd.buf[:8] == b"FORMDS16" {

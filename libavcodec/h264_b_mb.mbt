@@ -1,5 +1,5 @@
 ///|
-/// B macroblocks from FFmpeg 9.0.2 h264_cabac.c/h264_cavlc.c and h264data.c.
+/// B macroblocks from FFmpeg 9.0.3 h264_cabac.c/h264_cavlc.c and h264data.c.
 /// Copyright (c) 2003 Michael Niedermayer. LGPL-2.1-or-later.
 priv enum H264BEntropy {
   Cavlc(BitReader)

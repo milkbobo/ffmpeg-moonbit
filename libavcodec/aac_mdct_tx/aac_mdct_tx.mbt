@@ -3,7 +3,7 @@
 /// AAC encoder's two sizes (1024 and 128, scale 32768 - `aacenc.c:1124`
 /// passes `scale = 32768.0f`), replacing the direct f64 O(N^2) MDCT so the
 /// encoder's analysis coefficients carry the same f32 rounding as the stock
-/// FFmpeg 9.0.2 build (§370).
+/// FFmpeg 9.0.3 build (§370).
 ///
 /// The reference path: `ff_tx_mdct_init` folds the window with the
 /// `ff_tx_mdct_gen_exp` twiddles (sqrt(scale) folded into both rotations),

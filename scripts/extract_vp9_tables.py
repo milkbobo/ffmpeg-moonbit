@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the VP9 decoder tables from FFmpeg 9.0.2 libavcodec/vp9data.c
+"""Extract the VP9 decoder tables from FFmpeg 9.0.3 libavcodec/vp9data.c
 into libavcodec/vp9_tables.mbt (flat Array[Int32] literals).
 
 Rules follow agent.md §9: no manual transcription, every table is parsed
@@ -254,7 +254,7 @@ def build_content():
         coef))
 
     header = """///|
-/// VP9 decoder tables, batch-extracted from FFmpeg 9.0.2
+/// VP9 decoder tables, batch-extracted from FFmpeg 9.0.3
 /// `libavcodec/vp9data.c` by `scripts/extract_vp9_tables.py`
 /// (no manual transcription; `--check` re-parses and diffs value by value).
 ///

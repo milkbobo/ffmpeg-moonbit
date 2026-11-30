@@ -1,7 +1,7 @@
 /// Opus (native FFmpeg CELT-only) encoder tests.
 ///
 /// The fixtures (`fixtures.mbt`) hold the exact f32le planar PCM fed to the
-/// patched FFmpeg 9.0.2 reference harness and the byte-exact packet stream it
+/// patched FFmpeg 9.0.3 reference harness and the byte-exact packet stream it
 /// produced (packets concatenated without their u32 length prefixes). The
 /// reference applies the same deterministic-math patch as the port (see
 /// `_ref/opus/ref_det.c`): `log2f`/`expf`/`atan2f`/`cos`/`sin` replaced by
@@ -300,4 +300,52 @@ test "opus_encode_config_validation" {
   // extradata: OpusHead, 19 bytes
   inspect(enc.extradata().length(), content="19")
   inspect(enc.extradata()[0].to_int() & 0xFF, content="79")
+}
+
+///|
+/// Byte-wise equality of two byte strings (length included).
+fn opus_test_same(a : Bytes, b : Bytes) -> Bool {
+  if a.length() != b.length() {
+    false
+  } else {
+    let mut same = true
+    for i in 0..<a.length() {
+      if a[i] != b[i] {
+        same = false
+        println("first diff at byte \{i}")
+        break
+      }
+    }
+    same
+  }
+}
+
+///|
+/// Digital silence, 3 frames of stereo at 96 kbps. FFmpeg 9.0.3 signals a
+/// silent frame explicitly in 2 bytes, like `fate-opus-enc-silence` (9.0.2
+/// wrote zero-length frames, i.e. 1-byte packets), so the psy module's
+/// 2-frame packet and the 1-frame packet that follows are `fd ff fe ff fe`
+/// and `fc ff fe`: the stock 9.0.3 encoder and the patched reference harness
+/// (OPUS_SILENCE=1) both write them. The EOF flush packet is then an ordinary
+/// frame for the zero padding left once the psy steps run out (9.0.2 forced
+/// it to silence): the TOC plus 240 bytes of frame data. Its contents are not
+/// compared: a band whose coefficients are all zero quantises to a
+/// unit-length shape in C but to zero in this port.
+test "opus_encode_byte_exact_silence" {
+  let (packets, _) = opus_test_encode_packets(
+    [Array::make(3 * 960, 0.0), Array::make(3 * 960, 0.0)],
+    2,
+    96000,
+  )
+  inspect(packets.length(), content="3")
+  inspect(
+    opus_test_same(packets[0], opus_test_hex_bytes("fdfffefffe")),
+    content="true",
+  )
+  inspect(
+    opus_test_same(packets[1], opus_test_hex_bytes("fcfffe")),
+    content="true",
+  )
+  inspect(packets[2].length(), content="241")
+  inspect(packets[2][0].to_int(), content="252")
 }

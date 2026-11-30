@@ -1,5 +1,5 @@
 ///|
-/// CCE expected PCM is decoded by FFmpeg 9.0.2 from the same synthetic
+/// CCE expected PCM is decoded by FFmpeg 9.0.3 from the same synthetic
 /// ADTS bytes; see scripts/generate_aac_coupling_vectors.py. LGPL-2.1-or-later.
 test "aac CCE: before TNS signed differential gains and grouped short windows" {
   assert_eq(

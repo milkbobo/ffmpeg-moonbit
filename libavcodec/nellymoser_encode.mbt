@@ -1,5 +1,5 @@
 ///|
-/// Nellymoser Asao encoder from FFmpeg 9.0.2 `nellymoserenc.c`
+/// Nellymoser Asao encoder from FFmpeg 9.0.3 `nellymoserenc.c`
 /// (LGPL-2.1-or-later). The MDCT is the bit-exact single precision port
 /// shared with the AAC encoder, and every other step narrows to single
 /// precision the way the C `float` variables do. Only the default greedy
@@ -161,7 +161,9 @@ fn nelly_find_best(
 
 ///|
 /// `encode_block`: turn the buffered 384 samples into one 64-byte block.
-fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Bytes {
+/// 9.0.3 rejects inputs that produce non-finite band energies and exponent
+/// indices whose power scale runs off the table.
+fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Result[Bytes, String] {
   self.apply_mdct()
   let zero = Float::from_int(0)
   let writer : NellyBits = { bytes: Array::make(64, b'\x00'), pos: 0, }
@@ -179,6 +181,9 @@ fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Bytes {
     let mean = coeff_sum / Float::from_int(size << 7)
     let clipped = if 1.0 > mean.to_double() { 1.0 } else { mean.to_double() }
     cand[band] = Float::from_double(@math.log2(clipped) * 1024.0)
+    if !cand[band].to_double().is_finite() {
+      return Err("nellymoser: input contains NaN/+-Inf")
+    }
   }
 
   // get_exponent_greedy
@@ -211,6 +216,10 @@ fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Bytes {
       writer.put(idx_table[0], 6)
     }
     let scale = 1 << ((power_idx >> 11) + 3).to_int()
+    // POW_TABLE_OFFSET is 3; beyond (31 - 3) << 11 the scale overflows
+    if power_idx >= 28 << 11 {
+      return Err("nellymoser: invalid exponent")
+    }
     let power_val = self.pow_table[power_idx & 0x7FF] / Float::from_int(scale)
     for _ in 0..<nelly_band_sizes[band] {
       let first = Float::from_double(self.mdct_out[i]) * power_val
@@ -250,7 +259,7 @@ fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Bytes {
       writer.seek(116 + 198)
     }
   }
-  Bytes::from_array(writer.bytes)
+  Ok(Bytes::from_array(writer.bytes))
 }
 
 ///|
@@ -260,7 +269,7 @@ fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Bytes {
 pub fn NellymoserEncoder::encode(
   self : NellymoserEncoder,
   samples : ArrayView[Double],
-) -> Bytes? {
+) -> Result[Bytes, String]? {
   if self.last_frame {
     return None
   }
@@ -285,7 +294,7 @@ pub fn NellymoserEncoder::encode(
 ///|
 /// Finish the stream with a block of silence, as FFmpeg's null frame does.
 /// Returns `None` if a short final frame already ended it.
-pub fn NellymoserEncoder::flush(self : NellymoserEncoder) -> Bytes? {
+pub fn NellymoserEncoder::flush(self : NellymoserEncoder) -> Result[Bytes, String]? {
   if self.last_frame {
     return None
   }
@@ -327,22 +336,36 @@ pub fn encode_nellymoser(
   let out : Array[Byte] = []
   let mut pos = 0
   while pos + 256 <= samples.length() {
-    if encoder.encode(samples[pos:pos + 256]) is Some(block) {
+    match encoder.encode(samples[pos:pos + 256]) {
+      Some(Ok(block)) => {
+        for byte in block {
+          out.push(byte)
+        }
+      }
+      Some(Err(e)) => return Err(e)
+      None => ()
+    }
+    pos += 256
+  }
+  if pos < samples.length() {
+    match encoder.encode(samples[pos:]) {
+      Some(Ok(block)) => {
+        for byte in block {
+          out.push(byte)
+        }
+      }
+      Some(Err(e)) => return Err(e)
+      None => ()
+    }
+  }
+  match encoder.flush() {
+    Some(Ok(block)) => {
       for byte in block {
         out.push(byte)
       }
     }
-    pos += 256
-  }
-  if pos < samples.length() && encoder.encode(samples[pos:]) is Some(block) {
-    for byte in block {
-      out.push(byte)
-    }
-  }
-  if encoder.flush() is Some(block) {
-    for byte in block {
-      out.push(byte)
-    }
+    Some(Err(e)) => return Err(e)
+    None => ()
   }
   Ok(Bytes::from_array(out))
 }

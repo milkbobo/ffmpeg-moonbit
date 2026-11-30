@@ -2,7 +2,7 @@
 /// Encode continuous Westwood IMA from interleaved s16 PCM. Each channel
 /// takes one byte per sample pair, with the earlier sample in the low
 /// nibble. Fill a missing final high nibble with code zero.
-/// FFmpeg 9.0.2 adpcmenc.c, LGPL-2.1-or-later.
+/// FFmpeg 9.0.3 adpcmenc.c, LGPL-2.1-or-later.
 pub fn encode_adpcm_ima_ws(
   samples : ArrayView[Int32],
   channels : Int32,

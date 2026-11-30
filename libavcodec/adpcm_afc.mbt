@@ -1,5 +1,5 @@
 ///|
-/// Nintendo AFC from FFmpeg 9.0.2 adpcm.c (LGPL-2.1-or-later).
+/// Nintendo AFC from FFmpeg 9.0.3 adpcm.c (LGPL-2.1-or-later).
 let adpcm_afc_coefficients : FixedArray[(Int32, Int32)] = [
   (0, 0),
   (2048, 0),

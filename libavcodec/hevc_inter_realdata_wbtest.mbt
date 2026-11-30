@@ -1,5 +1,5 @@
 ///|
-/// Real x265 Annex B streams and FFmpeg 9.0.2 default-decode per-frame YUV420P
+/// Real x265 Annex B streams and FFmpeg 9.0.3 default-decode per-frame YUV420P
 /// MD5 references for the HEVC P/B slice decoder, plus bit-patched variants
 /// that exercise the decoder's rejected paths.
 ///
@@ -33,7 +33,7 @@
 /// `pcm_enabled_flag` is set and the parameter set is
 /// re-serialized (all other fields keep their values, the SPS VUI is dropped).
 /// The historical `neg_pcm` fixture now verifies that a PCM-capable SPS can
-/// still carry ordinary coded blocks: FFmpeg 9.0.2 produces the same gray
+/// still carry ordinary coded blocks: FFmpeg 9.0.3 produces the same gray
 /// frame MD5s as the original stream, and the PCM rejection was removed.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
@@ -57,7 +57,7 @@ let hevc_pb_slices_b64 : Bytes = b"AAAAAUABDAH//wFgAAADAJAAAAMAAAMAPJKAkAAAAAFCA
 /// Per-frame YUV420P MD5 of the FFmpeg default decode.
 
 ///|
-/// FFmpeg 9.0.2 default-decode frame MD5s of the four-slice stream, in
+/// FFmpeg 9.0.3 default-decode frame MD5s of the four-slice stream, in
 /// presentation order (filtered and `-skip_loop_filter all`).
 let hevc_pb_slices_refs : Array[String] = [
   "348236c86d7dc361f99355769bec2bb6", "6f88ca02fc3a6c0d4071d5750ee07b5b", "f6714a1b1d6fce893f8b45c7cc00b642",

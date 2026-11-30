@@ -1,7 +1,7 @@
 ///|
 /// Vorbis comment payload (vendor string + `KEY=value` entries), shared by
 /// FLAC metadata blocks, Ogg OpusTags and Ogg Vorbis/FLAC headers. Follows
-/// FFmpeg 9.0.2 `vorbiscomment.c` / `flacenc.c`.
+/// FFmpeg 9.0.3 `vorbiscomment.c` / `flacenc.c`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

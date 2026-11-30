@@ -1,5 +1,5 @@
 ///|
-/// Matroska `Tags` writer (FFmpeg 9.0.2 `matroskaenc.c` `mkv_write_tags`):
+/// Matroska `Tags` writer (FFmpeg 9.0.3 `matroskaenc.c` `mkv_write_tags`):
 /// tag names are uppercased with spaces turned into underscores, and the
 /// element is appended to an existing Segment for `mkv_add_tags`.
 

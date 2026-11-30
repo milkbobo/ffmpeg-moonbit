@@ -6,7 +6,7 @@
 /// + `search_for_ms`, all walking `w += group_len[w]`.
 ///
 /// Expected values come from `_ref/aacenc/vectors_isms_short.txt`, produced by
-/// the unmodified FFmpeg 9.0.2 pair of tools on the same phase-mixed stereo
+/// the unmodified FFmpeg 9.0.3 pair of tools on the same phase-mixed stereo
 /// spectra the port replays (window-dependent correlation sign, so both
 /// intensity phases, the flip variant and mid/side wins all fire - 79 IS
 /// accepts with 12 `INTENSITY_BT2` and 7 flips, 122 M/S wins over the 5
@@ -25,7 +25,7 @@ fn aac_isms_close(got : Double, want : Double, label : String) -> Unit raise {
 }
 
 ///|
-test "IS/MS match FFmpeg 9.0.2 on eight short windows (5 frames, stereo pair)" {
+test "IS/MS match FFmpeg 9.0.3 on eight short windows (5 frames, stereo pair)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes_short()
   let offsets : Array[Int32] = []

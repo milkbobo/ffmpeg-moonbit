@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2's fixed-point AC-3 encoder
+/// MoonBit port of FFmpeg 9.0.3's fixed-point AC-3 encoder
 /// (`ac3enc.c` + `ac3enc_fixed.c` + `ac3enc_template.c`, ~3.0k lines C).
 ///
 /// The encoder targets the `ac3_fixed` codec: a fully integer pipeline

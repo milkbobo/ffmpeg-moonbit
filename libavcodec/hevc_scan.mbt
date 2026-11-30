@@ -1,5 +1,5 @@
 ///|
-/// HEVC coefficient scan tables from FFmpeg 9.0.2 `libavcodec/hevc/cabac.c`,
+/// HEVC coefficient scan tables from FFmpeg 9.0.3 `libavcodec/hevc/cabac.c`,
 /// converted to flat MoonBit arrays. The 4x4/8x8 diagonal coordinate tables
 /// already live in `hevc_ps.mbt`.
 ///

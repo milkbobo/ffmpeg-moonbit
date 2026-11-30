@@ -5,7 +5,7 @@ fn nelly_test_pcm(count : Int32) -> Array[Double] {
 }
 
 ///|
-/// FFmpeg 9.0.2 reference files for the shared test signal
+/// FFmpeg 9.0.3 reference files for the shared test signal
 /// (`i * 12289 % 65536 - 32768`): three `-c:a nellymoser -f flv` outputs and
 /// the s16le PCM FFmpeg decodes them to.
 fn nelly_join(parts : Array[Bytes]) -> Bytes {
@@ -118,7 +118,7 @@ let nelly_tiny_f32 : Array[Bytes] = [
 ]
 
 ///|
-/// The FFmpeg 9.0.2 CLI output for the shared test signal, one row per
+/// The FFmpeg 9.0.3 CLI output for the shared test signal, one row per
 /// input length: the number of blocks, the md5 of all blocks (the bitstream
 /// does not depend on the sample rate) and the tag timestamps in ms for
 /// 8000, 11025, 16000, 22050 and 44100 Hz.
@@ -525,4 +525,25 @@ test "Nellymoser FLV export reproduces FFmpeg's packets and tag timestamps" {
     _ => fail("32 kHz Nellymoser export should fail")
   }
   assert_eq(error, "Nellymoser requires 8000, 11025, 16000, 22050 or 44100 Hz")
+}
+
+
+///|
+/// 9.0.3: non-finite input fails the block instead of emitting garbage.
+test "nellymoser: NaN and infinite input is rejected" {
+  let pcm = nelly_test_pcm(512)
+  let copy = fn(patch : Double) -> Array[Double] {
+    let out : Array[Double] = []
+    for v in pcm {
+      out.push(v)
+    }
+    out[10] = patch
+    out
+  }
+  let nan = copy(0.0 / 0.0)
+  assert_true(@libavcodec.encode_nellymoser(nan[:], 22050) is Err(_))
+  let inf = copy(1.0 / 0.0)
+  assert_true(@libavcodec.encode_nellymoser(inf[:], 22050) is Err(_))
+  // the clean signal still encodes
+  assert_true(@libavcodec.encode_nellymoser(pcm[:], 22050) is Ok(_))
 }

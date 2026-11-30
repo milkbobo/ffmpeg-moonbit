@@ -228,7 +228,7 @@ test "h264: truncated P slice keeps decoded macroblocks and conceals the rest" {
 }
 
 ///|
-test "h264: Annex B truncated P slice matches FFmpeg 9.0.2 recovery" {
+test "h264: Annex B truncated P slice matches FFmpeg 9.0.3 recovery" {
   let source = @libavutil.av_base64_decode(h264_slices1_b64, 100000).unwrap()
   let damaged = h264_truncate_annexb_slice(source, 5)
   let dec = new_h264_decoder()
@@ -245,7 +245,7 @@ test "h264: Annex B truncated P slice matches FFmpeg 9.0.2 recovery" {
 }
 
 ///|
-test "h264: damaged slice recovery follows FFmpeg 9.0.2 across six frames" {
+test "h264: damaged slice recovery follows FFmpeg 9.0.3 across six frames" {
   let data = @libavutil.av_base64_decode(h264_slices1_b64, 100000).unwrap()
   let nals = ff_h2645_packet_split(data, 4, H264, false).unwrap().nals
   let parameters = nals.filter(fn(nal) {
@@ -294,7 +294,7 @@ test "h264: damaged slice recovery follows FFmpeg 9.0.2 across six frames" {
 }
 
 ///|
-test "h264: missing B slice matches FFmpeg 9.0.2 display output" {
+test "h264: missing B slice matches FFmpeg 9.0.3 display output" {
   let source = @libavutil.av_base64_decode(h264_b_slices_cabac_b64, 1000000).unwrap()
   let damaged = h264_drop_annexb_nal(source, 10)
   let dec = new_h264_decoder()

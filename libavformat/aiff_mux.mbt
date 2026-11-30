@@ -1,5 +1,5 @@
 ///|
-/// Minimal AIFF PCM writer following FFmpeg 9.0.2 `aiffenc.c`: `FORM`/`AIFF`
+/// Minimal AIFF PCM writer following FFmpeg 9.0.3 `aiffenc.c`: `FORM`/`AIFF`
 /// with `COMM` and `SSND`, big-endian samples and the 80-bit extended sample
 /// rate. The whole file is built in memory by `finish`.
 ///

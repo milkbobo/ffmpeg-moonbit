@@ -6,7 +6,7 @@ Outputs (both regenerated wholesale):
       the two HE-AACv2 streams, replayed through `read_data` with every
       post-parse state line compared bit-exactly
   libavcodec/aac_ps_pcm_wbtest.mbt     end-to-end PCM of the same streams
-      against the docker FFmpeg 9.0.2 native-decoder s16le output, with the
+      against the docker FFmpeg 9.0.3 native-decoder s16le output, with the
       SBR slice's max-diff tolerance style
 
 Run after `_build/ps_work/run_trace.sh`.
@@ -259,7 +259,7 @@ def gen_dsp():
     raw = (WORK / "ps_dsp_reference.f32").read_bytes()
     values = struct.unpack("<%df" % (len(raw) // 4), raw)
     assert len(values) == 6 * 2 * 2 * 5 * 64
-    out = [HDR, "///| FFmpeg 9.0.2 ps_dsp_harness.c float32 output.",
+    out = [HDR, "///| FFmpeg 9.0.3 ps_dsp_harness.c float32 output.",
            "let ps_dsp_reference : Bytes = @libavutil.av_base64_decode(%s, 1 << 20).unwrap()" % bytes_lit(b64(raw), 60000),
            DSP_DRIVER]
     (ROOT / "libavcodec" / "aac_ps_reference_wbtest.mbt").write_text(

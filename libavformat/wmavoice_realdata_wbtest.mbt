@@ -1,6 +1,6 @@
 ///|
 /// WMA Voice FATE streams through the ASF demuxer, the codec core and the
-/// unified playback facade.  The PCM reference is FFmpeg 9.0.2 with
+/// unified playback facade.  The PCM reference is FFmpeg 9.0.3 with
 /// `-cpuflags 0` (pure C path, i.e. the av_tx C codelets this port follows).
 /// The port is bit-exact against that path; differences against ffmpeg's
 /// default SIMD codelets are an upstream C/SIMD divergence, not a port bug.

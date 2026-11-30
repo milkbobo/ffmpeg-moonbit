@@ -138,7 +138,7 @@ pub fn AacEncoder::flush(self : AacEncoder) -> Result[Array[Bytes], String] {
 /// ONLY_LONG -> LONG_START -> EIGHT_SHORT -> LONG_STOP -> ONLY_LONG so the
 /// long/short transition windows always meet a matching short block.
 ///
-/// The quantiser/demultiplexing conventions follow FFmpeg 9.0.2
+/// The quantiser/demultiplexing conventions follow FFmpeg 9.0.3
 /// `libavcodec/aacenc.c` / `aacenc_quantization.h`:
 ///   * encoder MDCT coefficient `c` is `32768 * X` where `X` is the textbook
 ///     forward MDCT - the exact scale of the reference encoder's `av_tx`

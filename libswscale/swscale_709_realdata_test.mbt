@@ -1,6 +1,6 @@
 ///|
 /// Byte-level vectors for the BT.709 (SWS_CS_ITU709) colorspace
-/// matrix against the FFmpeg 9.0.2 C scalar path: the harness
+/// matrix against the FFmpeg 9.0.3 C scalar path: the harness
 /// selects coefficients through the public sws_getCoefficients +
 /// sws_setColorspaceDetails (srcRange following the yuvj input).
 /// Both the 24bpp tables and the per-pixel coefficients are the

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 Opus packet layer:
+/// MoonBit port of the FFmpeg 9.0.3 Opus packet layer:
 /// `libavcodec/opus/parse.c` (`ff_opus_parse_packet`), `frame_duration_tab.c`
 /// and the TOC handling used by `libavcodec/opus/parser.c`.
 ///

@@ -2,7 +2,7 @@
 /// Black-box regression for the eight-short-window branch of the 3GPP model.
 ///
 /// Expected values come from `_ref/aacenc/vectors_short.txt`, produced by
-/// running the unmodified FFmpeg 9.0.2 `aacpsy.c`
+/// running the unmodified FFmpeg 9.0.3 `aacpsy.c`
 /// (`psy_3gpp_analyze_channel`, `wi->num_windows == 8`) on the same
 /// deterministic spectrum. Regenerate with:
 ///   bash _ref/aacenc/build.sh
@@ -40,7 +40,7 @@ let aac_psy_only_long_seq : Int32 = 0
 let aac_psy_long_start_seq : Int32 = 1
 
 ///|
-test "3GPP psy eight short windows matches FFmpeg 9.0.2 aacpsy.c (5 frames x 8 x 14)" {
+test "3GPP psy eight short windows matches FFmpeg 9.0.3 aacpsy.c (5 frames x 8 x 14)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   for f in 0..<5 {
     // The harness alternates the previous frame's sequence so both pre-echo

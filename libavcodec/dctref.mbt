@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/dctref.c`: the double-precision
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/dctref.c`: the double-precision
 /// reference DCT/IDCT used by `libavcodec/tests/dct.c` to validate the integer
 /// IDCTs (`ff_ref_dct_init`, `ff_ref_fdct`, `ff_ref_idct`).
 ///

@@ -1,5 +1,5 @@
 ///|
-/// Pro Pinball IMA tables from FFmpeg 9.0.2 adpcm.c. LGPL-2.1-or-later.
+/// Pro Pinball IMA tables from FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.
 let cunning_steps : FixedArray[Int32] = [
   1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48,
   56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 640, 768, 896,

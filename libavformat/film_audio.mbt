@@ -1,5 +1,5 @@
 ///|
-/// Sega FILM/CPK audio indexing based on FFmpeg 9.0.2 segafilm.c.
+/// Sega FILM/CPK audio indexing based on FFmpeg 9.0.3 segafilm.c.
 /// LGPL-2.1-or-later.
 fn probe_film(pd : ProbeData) -> Int32 {
   let data = pd.buf

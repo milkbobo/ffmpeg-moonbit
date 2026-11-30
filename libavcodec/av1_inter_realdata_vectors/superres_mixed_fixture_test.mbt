@@ -1,6 +1,6 @@
 ///|
 /// Real libaom superres_mixed IVF fixture; encoding settings are recorded in
-/// AGENT_HANDOFF_2026-10-26_SUPERRES.md. Reference: FFmpeg 9.0.2
+/// AGENT_HANDOFF_2026-10-26_SUPERRES.md. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx superres_mixed
 let superres_mixed_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxwACAAAUAAAABAAAACAAAAAAAAACaDQAAAAAAAAAAAAASAAoKAAAAA7X/92vuATKJGxQBRBoAAAhCCACqIOBR8Fq1InJ52SB7" +
   b"omWc/lRjpp0kjTfistM5flPRC/PmCDa1hts+msSvKcf1+28oltTUTUsbI7V/BL+klKBKBNDxaswPKh/L9kmjwG7ZqA03G/8gtjGDjxrY3Op8PYSL" +

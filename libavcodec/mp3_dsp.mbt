@@ -1,5 +1,5 @@
 ///|
-/// Fixed-point MPEG Audio Layer III DSP (FFmpeg 9.0.2):
+/// Fixed-point MPEG Audio Layer III DSP (FFmpeg 9.0.3):
 /// `libavcodec/mpegaudiodsp_template.c` (fixed path, `USE_FLOATS = 0`),
 /// `libavcodec/mpegaudiodsp.c` (MDCT/synthesis window tables) and
 /// `libavcodec/dct32_template.c`.

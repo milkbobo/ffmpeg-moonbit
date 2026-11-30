@@ -1,5 +1,5 @@
 ///|
-/// SBC and mSBC encoder from FFmpeg 9.0.2 `sbcenc.c`, `sbcdsp.c` and
+/// SBC and mSBC encoder from FFmpeg 9.0.3 `sbcenc.c`, `sbcdsp.c` and
 /// `sbc.c` (LGPL-2.1-or-later). Only the portable C analysis filter is
 /// ported; FFmpeg's checkasm requires its SSE2 variant to match this code
 /// bit for bit, so encoded frames equal the x86 build's.

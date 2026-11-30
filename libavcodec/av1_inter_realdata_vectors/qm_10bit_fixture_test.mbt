@@ -1,6 +1,6 @@
 ///|
 /// Real libaom qm_10bit IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx qm_10bit
 let qm_10bit_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxgABgAAUAAAABAAAABQAAAAAAAAD3BgAAAAAAAAAAAAASAAoKAAAAAzf75tfOAjLmDRQAIKDVAAAhCCACAt0wDgH/4iwxGCNc" +
   b"aXFMimWQeK1tZyI335dR6pT8yskWLexTT69LWoDUAFHJQtFlFEZz56/ZIOPUSQKQeVfw048DDv6fW6MP/7IWYvIZ7XmeSPtWE66HBmg7Kuvl3rsE" +

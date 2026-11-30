@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 WAV/RIFF demuxer slice:
+/// MoonBit port of the FFmpeg 9.0.3 WAV/RIFF demuxer slice:
 /// `libavformat/wavdec.c` (`wav_read_header`, `wav_read_packet`,
 /// `wav_probe`, `set_max_size`), `libavformat/riffdec.c`
 /// (`ff_get_wav_header`, `ff_wav_codec_get_id`, `parse_waveformatex`) and

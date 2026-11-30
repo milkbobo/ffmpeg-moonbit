@@ -1,5 +1,5 @@
 ///|
-/// Fragment-index boxes of the MP4/MOV demuxer, ported from FFmpeg 9.0.2
+/// Fragment-index boxes of the MP4/MOV demuxer, ported from FFmpeg 9.0.3
 /// `libavformat/mov.c` (`mov_read_sidx`, `mov_read_mfra`, `read_tfra`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
@@ -138,6 +138,12 @@ fn mov_read_mfra(movie : Mp4Movie, r : AvioContext) -> Unit {
     let pos = r.avio_tell()
     let size = r.avio_rb32().to_int64()
     if r.avio_rl32_tag() != tag('t', 'f', 'r', 'a') {
+      break
+    }
+    // A tfra box is never smaller than its 24-byte header. A declared size
+    // of 0 would seek back to `pos` below and read the same box forever
+    // (`read_tfra`, FFmpeg 9.0.3).
+    if size < 24 {
       break
     }
     let version = r.avio_r8().reinterpret_as_int()

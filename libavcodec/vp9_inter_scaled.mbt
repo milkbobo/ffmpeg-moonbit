@@ -11,7 +11,7 @@ fn vp9_clip_i32(v : Int32, lo : Int32, hi : Int32) -> Int32 {
 }
 
 ///|
-/// Scaled-reference motion compensation, port of FFmpeg 9.0.2
+/// Scaled-reference motion compensation, port of FFmpeg 9.0.3
 /// `libavcodec/vp9recon.c` (`mc_luma_scaled`, `mc_chroma_scaled`) and
 /// `libavcodec/vp9dsp_template.c` (`do_scaled_8tap_c`, `do_scaled_bilin_c`).
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (C) 2013

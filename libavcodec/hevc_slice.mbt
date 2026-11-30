@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the HEVC slice segment header from FFmpeg 9.0.2
+/// MoonBit port of the HEVC slice segment header from FFmpeg 9.0.3
 /// `libavcodec/hevc/hevcdec.c` (`hls_slice_header`) for the first slice segment
 /// of a picture, using the parameter sets from `hevc_ps.mbt`.
 ///

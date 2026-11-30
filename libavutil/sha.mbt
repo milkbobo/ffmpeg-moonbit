@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/sha.c` / `sha.h` (SHA-1, SHA-224,
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/sha.c` / `sha.h` (SHA-1, SHA-224,
 /// SHA-256; `sha512.c` is out of scope for this slice).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (C) 2007

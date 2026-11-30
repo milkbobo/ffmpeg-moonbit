@@ -1,5 +1,5 @@
 ///|
-/// Blu-ray LPCM packing from FFmpeg 9.0.2 pcm-blurayenc.c.
+/// Blu-ray LPCM packing from FFmpeg 9.0.3 pcm-blurayenc.c.
 /// Copyright (c) 2013 Christian Schmidt. LGPL-2.1-or-later.
 pub struct BlurayLpcmEncoder {
   priv channels : Int32

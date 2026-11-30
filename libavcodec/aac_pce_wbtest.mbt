@@ -1,5 +1,5 @@
 ///|
-/// AAC layout/PCE boundary cases derived from FFmpeg 9.0.2 decode_pce,
+/// AAC layout/PCE boundary cases derived from FFmpeg 9.0.3 decode_pce,
 /// ff_aac_channel_layout_map and ff_aac_channel_map. LGPL-2.1-or-later.
 fn aac_test_pce(
   front : Array[Array[Int32]],

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/cast5.c` / `cast5.h` (CAST-128,
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/cast5.c` / `cast5.h` (CAST-128,
 /// RFC 2144).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (c) 2014 Supraja

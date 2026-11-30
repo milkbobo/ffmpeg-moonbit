@@ -1,6 +1,6 @@
 ///|
 /// Black-box tests for the unified format probe. The base64 fixtures are real
-/// files written by the reference FFmpeg 9.0.2 build
+/// files written by the reference FFmpeg 9.0.3 build
 /// (`scripts/gen_probe_fixtures.sh`) and re-encoded by
 /// `scripts/gen_probe_vectors.py`; every expected name comes from
 /// `ffprobe -show_entries format=format_name` on the same file.

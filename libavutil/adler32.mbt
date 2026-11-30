@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/adler32.c`.
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/adler32.c`.
 ///
 /// Original is a modified version of zlib's adler32.c by Mark Adler (zlib
 /// licence) as shipped with FFmpeg; this port keeps the same terms.

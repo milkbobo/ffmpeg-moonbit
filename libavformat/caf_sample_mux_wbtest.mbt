@@ -1,5 +1,5 @@
 ///|
-test "CAF float and G.711 exports match FFmpeg 9.0.2" {
+test "CAF float and G.711 exports match FFmpeg 9.0.3" {
   let wav = wav_muxer_new(32000, 2, 16).unwrap()
   let samples = Array::makei(5203 * 2, i => {
     let n = i / 2

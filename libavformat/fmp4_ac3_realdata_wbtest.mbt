@@ -1,8 +1,8 @@
 ///|
-/// fMP4 AC-3/E-AC-3 tests.  The raw frames are the FFmpeg 9.0.2 fixtures from
+/// fMP4 AC-3/E-AC-3 tests.  The raw frames are the FFmpeg 9.0.3 fixtures from
 /// the codec tests; one init segment (`ac-3`/`dac3`, `ec-3`/`dec3`) plus two
 /// media segments are concatenated and parsed by `av_mov_open`.  External
-/// FFmpeg 9.0.2 decodes both fragment sequences byte-identically to the raw
+/// FFmpeg 9.0.3 decodes both fragment sequences byte-identically to the raw
 /// streams.
 
 ///|

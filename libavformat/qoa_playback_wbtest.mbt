@@ -1,7 +1,7 @@
 ///|
 /// The first two frames from FATE coin_48_1_152 and banjo_48_2_303.
 /// Retain the original LMS state and slices, trimming to 27 and 19 samples
-/// and fixing the header lengths. PCM references use FFmpeg 9.0.2 s16le.
+/// and fixing the header lengths. PCM references use FFmpeg 9.0.3 s16le.
 let qoa_mono_fixture = b"cW9hZgAAAC4BALuAABsAKAAAAAAAAAAAAAAAAOAAQADAT9u4g6Em4roTLwpSDCDQAQC7gAATACD0IRBLCcTxEPQECzbafgTKZAmJ31lNsTQ="
 
 ///|

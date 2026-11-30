@@ -1,5 +1,5 @@
 ///|
-/// Seeking for the MP4/MOV demuxer slice, ported from FFmpeg 9.0.2
+/// Seeking for the MP4/MOV demuxer slice, ported from FFmpeg 9.0.3
 /// `libavformat/mov.c` (`mov_seek_stream`, `can_seek_to_key_sample`) and
 /// `libavformat/seek.c` (`ff_index_search_timestamp`).
 ///

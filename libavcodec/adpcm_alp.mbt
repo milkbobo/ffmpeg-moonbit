@@ -1,5 +1,5 @@
 ///|
-/// IMA ALP from FFmpeg 9.0.2 `adpcm.c` and `adpcmenc.c` (LGPL-2.1-or-later).
+/// IMA ALP from FFmpeg 9.0.3 `adpcm.c` and `adpcmenc.c` (LGPL-2.1-or-later).
 pub struct AlpDecoder {
   priv states : Array[AdpcmChannel]
 }

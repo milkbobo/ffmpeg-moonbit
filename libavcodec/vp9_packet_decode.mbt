@@ -1,7 +1,7 @@
 ///|
 /// Displayed frame output from a VP9 container packet. Planar 8-bit YUV420,
 /// tightly packed Y then Cb then Cr with the frame's native subsampling and bit depth.
-/// Based on FFmpeg 9.0.2 vp9.c reference/display and superframe semantics.
+/// Based on FFmpeg 9.0.3 vp9.c reference/display and superframe semantics.
 /// LGPL-2.1-or-later.
 pub struct Vp9Frame {
   width : Int32

@@ -1,5 +1,5 @@
 ///|
-/// Psion 3 WVE header from FFmpeg 9.0.2 wvedec.c (LGPL-2.1-or-later).
+/// Psion 3 WVE header from FFmpeg 9.0.3 wvedec.c (LGPL-2.1-or-later).
 let wve_magic : Bytes = b"ALawSoundFile**\x00\x0f\x10"
 
 ///|

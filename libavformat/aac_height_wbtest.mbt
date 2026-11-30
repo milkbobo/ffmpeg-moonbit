@@ -1,6 +1,6 @@
 ///|
 /// MP4 -> indexed/height ASC -> AAC-LC PCM, independently decoded by
-/// FFmpeg 9.0.2; see scripts/generate_aac_height_vectors.py.
+/// FFmpeg 9.0.3; see scripts/generate_aac_height_vectors.py.
 /// LGPL-2.1-or-later.
 test "aac height: MP4 indexed config 11 is 6.1 back" {
   aac_check_asc_mp4(

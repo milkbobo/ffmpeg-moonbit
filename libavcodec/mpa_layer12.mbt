@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the MPEG-1/2/2.5 Audio Layer I and Layer II decoders from
-/// FFmpeg 9.0.2 `libavcodec/mpegaudiodec_template.c` (`mp_decode_layer1`,
+/// FFmpeg 9.0.3 `libavcodec/mpegaudiodec_template.c` (`mp_decode_layer1`,
 /// `mp_decode_layer2`) and the requisites in `mpegaudiodec_common.c` /
 /// `mpegaudio.c`.
 ///

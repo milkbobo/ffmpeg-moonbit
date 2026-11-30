@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/avstring.c` / `avstring.h`, plus the
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/avstring.c` / `avstring.h`, plus the
 /// `av_bprint_escape` body that `av_escape` delegates to
 /// (`libavutil/bprint.c`).
 ///

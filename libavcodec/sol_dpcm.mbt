@@ -1,5 +1,5 @@
 ///|
-/// Sierra SOL DPCM from FFmpeg 9.0.2 dpcm.c, LGPL-2.1-or-later.
+/// Sierra SOL DPCM from FFmpeg 9.0.3 dpcm.c, LGPL-2.1-or-later.
 let sol_dpcm_nibble_deltas : FixedArray[Int32] = [0, 1, 2, 3, 6, 10, 15, 21]
 
 ///|

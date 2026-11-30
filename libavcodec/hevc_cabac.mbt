@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the HEVC CABAC context initialization from FFmpeg 9.0.2
+/// MoonBit port of the HEVC CABAC context initialization from FFmpeg 9.0.3
 /// `libavcodec/hevc/cabac.c` (`init_values`, `cabac_init_state`), using the
 /// shared arithmetic decoder in `cabac.mbt`.
 ///

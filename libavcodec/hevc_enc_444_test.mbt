@@ -1,6 +1,6 @@
 ///|
 /// HEVC 4:4:4 (Range Extensions) encoder black-box arbitration. The streams are
-/// produced by `cmd/generate-hevc-422` and decoded by reference FFmpeg 9.0.2 as
+/// produced by `cmd/generate-hevc-422` and decoded by reference FFmpeg 9.0.3 as
 /// `yuv444p`; the framemd5 values of that rawvideo output are pinned below and
 /// must match this repository's own decoder byte-for-byte.
 ///

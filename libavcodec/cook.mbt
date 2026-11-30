@@ -1,6 +1,6 @@
 ///|
 /// Cook / Cooker / Gecko (RealAudio G2) decoder — a port of
-/// `libavcodec/cook.c` (FFmpeg n9.0.2).
+/// `libavcodec/cook.c` (FFmpeg n9.0.3).
 ///
 /// Scope: mono, stereo and joint-stereo subpacket streams as described by
 /// the codec extradata (MONO / STEREO / JOINT_STEREO cook versions; the
@@ -729,6 +729,9 @@ pub fn CookDecoder::new(
     sp.numvector_size = 1 << sp.log2_numvector_size
     if sp.total_subbands > 53 {
       return Err("cook: total_subbands > 53")
+    }
+    if sp.joint_stereo == 1 && sp.js_subband_start > sp.subbands {
+      return Err("cook: js_subband_start > subbands")
     }
     if sp.js_vlc_bits > 6 || sp.js_vlc_bits < 2 * sp.joint_stereo {
       return Err("cook: bad js_vlc_bits")

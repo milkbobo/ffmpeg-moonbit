@@ -1,6 +1,6 @@
 ///|
 /// Byte-level vectors for planar YUV 4:2:2 / 4:4:4 scaling
-/// (source or destination) against the FFmpeg 9.0.2 C scalar
+/// (source or destination) against the FFmpeg 9.0.3 C scalar
 /// path: `av_force_cpu_flags(0)` harness inside docker,
 /// sws_getContext(SWS_BICUBIC) + sws_scale over
 /// yuv422p/yuv444p combinations.  Chroma geometry is

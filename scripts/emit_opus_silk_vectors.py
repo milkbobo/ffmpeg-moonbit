@@ -4,7 +4,7 @@
 #
 # Streams: linuxserver/ffmpeg:9.0.2 (libopus), tone+pink noise, 2 s,
 #   -application voip -vbr on (CBR variant -vbr off, FEC variant -fec 1
-#   -packet_loss 15). Reference: FFmpeg 9.0.2 built with --disable-asm
+#   -packet_loss 15). Reference: FFmpeg 9.0.3 built with --disable-asm
 #   (assembly-free scalar path; the x86 resample kernels use FMA and produce
 #   different low float bits), decoded with -c:a pcm_f32le -f framemd5.
 #   framemd5 hashes the interleaved f32le frames after the CLI applied the
@@ -102,9 +102,9 @@ def framemd5_lines(path):
 def main():
     out = []
     out.append("///|")
-    out.append("/// FFmpeg 9.0.2 Opus SILK/hybrid end-to-end vectors. Streams encoded by")
+    out.append("/// FFmpeg 9.0.3 Opus SILK/hybrid end-to-end vectors. Streams encoded by")
     out.append("/// libopus (linuxserver/ffmpeg:9.0.2, tone + pink noise, voip); reference")
-    out.append("/// MD5s from the assembly-free FFmpeg 9.0.2 build (see")
+    out.append("/// MD5s from the assembly-free FFmpeg 9.0.3 build (see")
     out.append("/// scripts/emit_opus_silk_vectors.py for generation commands). framemd5")
     out.append("/// covers interleaved f32le frames after the 312-sample pre-skip, with")
     out.append("/// the resampler drain as the final frame. Regenerate with")
@@ -189,7 +189,7 @@ def main():
     # count of libavcodec.
     hybrid_out = []
     hybrid_out.append("///|")
-    hybrid_out.append("/// FFmpeg 9.0.2 Opus hybrid end-to-end vectors: selected reference f32le")
+    hybrid_out.append("/// FFmpeg 9.0.3 Opus hybrid end-to-end vectors: selected reference f32le")
     hybrid_out.append("/// frames from the assembly-free build (SILK low band resampled to 48 kHz")
     hybrid_out.append("/// plus the CELT high band, so the whole composition is exercised).")
     hybrid_out.append("/// Kept in a separate package so the tables do not inflate the")

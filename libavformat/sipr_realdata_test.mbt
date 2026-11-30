@@ -1,6 +1,6 @@
 ///|
 /// First 20 packets of each FATE SIPR stream, with s16le output from
-/// FFmpeg 9.0.2. Decode from packet zero to preserve the predictor history.
+/// FFmpeg 9.0.3. Decode from packet zero to preserve the predictor history.
 fn check_sipr_reference(
   packet_size : Int32,
   packets_b64 : Bytes,

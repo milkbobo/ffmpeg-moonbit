@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 H.264 I/P/B reconstruction:
+/// MoonBit port of FFmpeg 9.0.3 H.264 I/P/B reconstruction:
 /// CAVLC/CABAC macroblocks, 4x4/8x8 transforms, intra/inter prediction,
 /// multiple slices sharing one picture and the in-loop deblocking filter.
 ///

@@ -4,7 +4,7 @@
 /// `aacenc.c`'s element loop.
 ///
 /// Expected values come from `_ref/aacenc/vectors_pns_short.txt`, produced by
-/// running the unmodified FFmpeg 9.0.2 pair of tools on the same eight windows
+/// running the unmodified FFmpeg 9.0.3 pair of tools on the same eight windows
 /// the port analyses, with the frame-start `> RESERVED_BT` cleanup and the
 /// sticky `sf_idx`/`band_type`/`zeroes` slot arrays carried across frames -
 /// `search_for_pns` prices a group's inner windows against slots twoloop never
@@ -26,7 +26,7 @@ fn aac_pns_s_close(got : Double, want : Double, label : String) -> Unit raise {
 }
 
 ///|
-test "PNS mark/search matches FFmpeg 9.0.2 on eight short windows (5 frames, sticky slots)" {
+test "PNS mark/search matches FFmpeg 9.0.3 on eight short windows (5 frames, sticky slots)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes_short()
   let offsets : Array[Int32] = []

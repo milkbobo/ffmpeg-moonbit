@@ -1,6 +1,6 @@
 ///|
 /// Whitebox tests for the EBML layer (`ebml.mbt`) and the Matroska EBML
-/// header slice (`matroska.mbt`), ported from FFmpeg 9.0.2
+/// header slice (`matroska.mbt`), ported from FFmpeg 9.0.3
 /// `libavformat/matroskadec.c`.
 ///
 /// VINT encodings are the EBML spec's own examples (RFC 8796 §4); the

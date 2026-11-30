@@ -1,6 +1,6 @@
 ///|
 /// CELT normalized spectrum and time-block collapse masks, ported from
-/// FFmpeg 9.0.2 opus/celt.c (ff_celt_quant_bands, decoder path).
+/// FFmpeg 9.0.3 opus/celt.c (ff_celt_quant_bands, decoder path).
 /// Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla Corporation.
 /// LGPL-2.1-or-later. Final energy, anti-collapse, denormalization and
 /// synthesis are separate stages.

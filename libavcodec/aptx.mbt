@@ -1,5 +1,5 @@
 ///|
-/// aptX / aptX HD decoder, ported from FFmpeg 9.0.2 `libavcodec/aptx.c`,
+/// aptX / aptX HD decoder, ported from FFmpeg 9.0.3 `libavcodec/aptx.c`,
 /// `aptx.h` and `aptxdec.c`.
 ///
 /// `ff_aptx_decode` takes a raw aptX stream (4-byte blocks: 2 channels ×

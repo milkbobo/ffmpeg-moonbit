@@ -1,6 +1,6 @@
 ///|
 /// Real libaom qm_planes IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx qm_planes
 let qm_planes_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxgABgAAUAAAABAAAAAQAAAAAAAADMEQAAAAAAAAAAAAASAAoKIAAAAzf75tfOUDK7IxQAIKBOMAABCEFcABDYOzflSIofsD1b" +
   b"1CWof/Dj6nNmOj93UMzikanlglZg9vMxBCLzpoK6kcoV8oCAhINxgWKMSKQL5l7kWBK0AA/lneg4j6ogQUl8+MI0i+f0hw5glth2QD8J/c4B2Xi1" +

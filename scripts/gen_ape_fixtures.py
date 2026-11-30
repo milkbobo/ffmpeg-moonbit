@@ -78,7 +78,7 @@ TEMPLATE = '''///|
 ///   ffmpeg -v error -y -i /s/{stem}.ape -map 0:a:0 -c copy -f data /s/{stem}.packets
 ///   ffmpeg -v error -y -i /s/{stem}.ape -f {pcmfmt} /s/{stem}.pcm
 ///   python -I scripts/gen_ape_fixtures.py .scratch/ape_dl libavcodec
-/// Expected PCM is the docker FFmpeg 9.0.2 decode (lossless: bit-exact MD5;
+/// Expected PCM is the docker FFmpeg 9.0.3 decode (lossless: bit-exact MD5;
 /// the first four interleaved samples are pinned as spot values).
 
 ///|

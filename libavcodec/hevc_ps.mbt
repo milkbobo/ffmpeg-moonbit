@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/hevc/ps.c` (+ `ps.h`), the HEVC
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/hevc/ps.c` (+ `ps.h`), the HEVC
 /// VPS/SPS/PPS parameter set parser, and the extradata walker of
 /// `libavcodec/hevc/parse.c` (`ff_hevc_decode_extradata`).
 ///

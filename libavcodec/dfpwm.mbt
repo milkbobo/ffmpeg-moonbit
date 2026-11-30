@@ -1,5 +1,5 @@
 ///|
-/// DFPWM1a from FFmpeg 9.0.2 `dfpwmdec.c` and `dfpwmenc.c`.
+/// DFPWM1a from FFmpeg 9.0.3 `dfpwmdec.c` and `dfpwmenc.c`.
 /// Copyright (c) 2022 Jack Bruienne and (c) 2012, 2016 Ben Russell.
 /// This port is LGPL-2.1-or-later.
 priv struct DfpwmPredictor {

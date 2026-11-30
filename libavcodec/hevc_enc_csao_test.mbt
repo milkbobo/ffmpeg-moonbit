@@ -1,7 +1,7 @@
 ///|
 /// HEVC encoder chroma SAO black-box arbitration. The 64x64 five-frame CRF
 /// stream (per-frame chroma bias, `slice_sao_chroma_flag = 1`) carries Cb/Cr
-/// band offsets in the bitstream; FFmpeg 9.0.2 decodes it with zero warnings
+/// band offsets in the bitstream; FFmpeg 9.0.3 decodes it with zero warnings
 /// and the raw-HEVC decode-order framemd5 values are pinned below.
 ///
 /// Regenerate the stream with:

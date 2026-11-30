@@ -1,6 +1,6 @@
 ///|
 test "SMAF Yamaha ADPCM matches FFmpeg across packets and padded final blocks" {
-  // FFmpeg 9.0.2 references use -fflags +bitexact and -strict experimental.
+  // FFmpeg 9.0.3 references use -fflags +bitexact and -strict experimental.
   for
     (channels, rate, file_hash, pcm_hash) in [
       (

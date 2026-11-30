@@ -1,7 +1,7 @@
 ///|
 /// White-box test for HEVC scaling lists: per-coefficient `scale_matrix` and
 /// DC scale application during dequantization, using the default SPS matrices
-/// signalled without explicit scaling list data. Stream and FFmpeg 9.0.2 frame
+/// signalled without explicit scaling list data. Stream and FFmpeg 9.0.3 frame
 /// MD5s live in `hevc_scaling_realdata_wbtest.mbt`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

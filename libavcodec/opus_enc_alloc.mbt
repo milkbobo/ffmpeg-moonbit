@@ -1,4 +1,4 @@
-/// MoonBit port of the encode path of FFmpeg 9.0.2 `opus/celt.c`:
+/// MoonBit port of the encode path of FFmpeg 9.0.3 `opus/celt.c`:
 /// `ff_celt_bitalloc` (encode branches) and `ff_celt_quant_bands`.
 /// Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla Corporation.
 /// LGPL-2.1-or-later.

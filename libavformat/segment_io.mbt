@@ -1,6 +1,6 @@
 ///|
 /// Callback boundary for adaptive-streaming resources. The orchestration
-/// follows FFmpeg 9.0.2 hls.c's open_input/update_init_section/read_data and
+/// follows FFmpeg 9.0.3 hls.c's open_input/update_init_section/read_data and
 /// dashdec.c's init/media ordering. LGPL-2.1-or-later.
 /// Original HLS authors: Martin Storsjo (2010), Anssi Hannula (2013),
 /// Nachiket Tarate (2021); DASH authors: samsamsam@o2.pl and Steven Liu (2017).

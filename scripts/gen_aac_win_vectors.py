@@ -76,7 +76,7 @@ def main():
     lines = [
         "///|",
         "/// Window-decision golden vectors from `_ref/aacenc/vectors_win.txt`",
-        "/// (FFmpeg 9.0.2 `psy_lame_window`, harness `--win`, %d frames x 2"
+        "/// (FFmpeg 9.0.3 `psy_lame_window`, harness `--win`, %d frames x 2"
         % frames,
         "/// channels, %d kbps/ch, attack threshold %s).  Row index is"
         % (kbps, threshold),

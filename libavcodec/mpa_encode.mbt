@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/mpegaudioenc.c`: the simple MPEG
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/mpegaudioenc.c`: the simple MPEG
 /// audio Layer II encoder, fixed-point path (`mp2fixed`).
 ///
 /// FFmpeg ships no Layer III encoder, so `mpegaudioenc.c` is the whole encoder

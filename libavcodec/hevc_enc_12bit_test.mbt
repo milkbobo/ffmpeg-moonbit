@@ -1,7 +1,7 @@
 ///|
 /// HEVC 12-bit (Range Extensions) encoder black-box arbitration. The 64x64
 /// I/P/B stream contains 12-bit-only sample values and fractional-pel motion.
-/// FFmpeg 9.0.2 decodes it as yuv420p12le under the Rext profile; the raw-HEVC
+/// FFmpeg 9.0.3 decodes it as yuv420p12le under the Rext profile; the raw-HEVC
 /// decode-order framemd5 values are pinned below. POC coverage in display
 /// order is checked by hevc_enc_12bit_wbtest.mbt.
 ///

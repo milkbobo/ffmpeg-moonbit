@@ -1,5 +1,5 @@
 ///|
-/// Port of the EBML reading layer of FFmpeg 9.0.2
+/// Port of the EBML reading layer of FFmpeg 9.0.3
 /// `libavformat/matroskadec.c` (`ebml_read_num` .. `ebml_parse_nest`,
 /// `is_ebml_id_valid`, `matroska_ebmlnum_sint`) plus the pieces of
 /// `matroska.h` it needs. Every Matroska/WebM element — header, segment,

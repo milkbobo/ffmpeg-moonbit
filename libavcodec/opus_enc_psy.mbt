@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2 `opus/enc_psy.c` (encoder psychoacoustics):
+/// MoonBit port of FFmpeg 9.0.3 `opus/enc_psy.c` (encoder psychoacoustics):
 /// per-step analysis (windowed 20 ms MDCT, band energies/tonality, excitation
 /// tracking through the dumped Bessel filters), transient inflection points,
 /// frame-size grouping. The Bessel filter coefficients are the dumped

@@ -1,5 +1,5 @@
 ///|
-/// Generated from FFmpeg 9.0.2 opus/tab.c, celt_pvq_u.
+/// Generated from FFmpeg 9.0.3 opus/tab.c, celt_pvq_u.
 /// Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla Corporation,
 /// 2016 Rostislav Pehlivanov. LGPL-2.1-or-later.
 /// Regenerate with scripts/extract_opus_pvq_tables.mbtx.

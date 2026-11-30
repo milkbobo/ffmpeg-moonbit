@@ -1,5 +1,5 @@
 ///|
-/// Argonaut Games ADPCM from FFmpeg 9.0.2 adpcm.c and adpcmenc.c.
+/// Argonaut Games ADPCM from FFmpeg 9.0.3 adpcm.c and adpcmenc.c.
 /// LGPL-2.1-or-later.
 pub struct ArgoAdpcmDecoder {
   priv states : Array[AdpcmChannel]

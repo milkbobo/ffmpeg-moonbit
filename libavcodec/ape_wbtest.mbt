@@ -183,6 +183,23 @@ test "APE: invalid frame headers are rejected" {
 }
 
 ///|
+/// Legacy streams (< 3930) decode a whole packet per call, so their block
+/// count is capped at 73728 (FFmpeg 9.0.3) instead of the 28-bit maximum.
+test "APE: legacy streams reject more than 73728 blocks" {
+  let dec = ape_decoder_new(ape_test_extradata(3800, 2000, 0), 1, 16).unwrap()
+  let stream : Array[Byte] = []
+  ape_test_be32(stream, 73729U) // nblocks
+  ape_test_be32(stream, 0) // offset
+  ape_test_be32(stream, 0)
+  stream.push(0)
+  stream.push(0)
+  match dec.decode_frame(ape_test_word_swap(stream)) {
+    Err(e) => inspect(e, content="ape: invalid sample count 73729")
+    Ok(_) => fail("expected the legacy block-count cap to fire")
+  }
+}
+
+///|
 /// Level 1000 (`filter_fast_3320`) with a v3.80 stream: the FATE suite has
 /// no `-c1000` sample, so drive the untested branch with a hand-built
 /// all-zero residual frame over the bit-level (non-range-coder) entropy

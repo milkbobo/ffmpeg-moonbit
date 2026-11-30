@@ -1,4 +1,4 @@
-/// MoonBit tables for the FFmpeg 9.0.2 native Opus encoder port.
+/// MoonBit tables for the FFmpeg 9.0.3 native Opus encoder port.
 ///
 /// GENERATED FILE - do not edit. Regenerate with:
 ///   scripts/gen_opus_enc_tables.sh

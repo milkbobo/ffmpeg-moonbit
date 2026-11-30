@@ -74,7 +74,7 @@ def main():
         )
 
     out = f'''///|
-/// Vorbis encoder tables extracted from FFmpeg 9.0.2
+/// Vorbis encoder tables extracted from FFmpeg 9.0.3
 /// `libavcodec/vorbis_enc_data.h` by `scripts/gen_vorbis_enc_tables.py`
 /// (rerun to regenerate).  Original FFmpeg code is LGPL-2.1-or-later.
 

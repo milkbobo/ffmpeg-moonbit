@@ -1,5 +1,5 @@
 ///|
-/// G.726 ADPCM decoder, ported from FFmpeg 9.0.2 `libavcodec/g726.c`.
+/// G.726 ADPCM decoder, ported from FFmpeg 9.0.3 `libavcodec/g726.c`.
 ///
 /// Supports 16/24/32/40 kbit/s (2-5 bits per sample, MSB-first packing) and
 /// keeps the adaptive predictor/quantizer state across packets, like the C.

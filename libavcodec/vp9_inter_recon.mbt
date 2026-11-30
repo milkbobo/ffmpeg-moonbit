@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 inter-frame reconstruction from FFmpeg 9.0.2
+/// MoonBit port of the VP9 inter-frame reconstruction from FFmpeg 9.0.3
 /// `libavcodec/vp9dsp_template.c` (the 8-bit MC kernels),
 /// `libavcodec/vp9recon.c` (`mc_luma_unscaled`, `mc_chroma_unscaled`,
 /// `inter_recon`) and `libavcodec/vp9_mc_template.c` (`inter_pred`).

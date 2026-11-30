@@ -4,7 +4,7 @@
 /// stereo decorrelation, and a complete `fLaC` stream (STREAMINFO + frames +
 /// MD5).
 ///
-/// The layout follows FFmpeg 9.0.2 `flacenc.c` (frame header, subframe types,
+/// The layout follows FFmpeg 9.0.3 `flacenc.c` (frame header, subframe types,
 /// `set_sr_golomb_flac`, CRC-8/CRC-16 and STREAMINFO) and `lpc.c` (Welch
 /// window, Levinson-Durbin recursion, 15-bit error-feedback coefficient
 /// quantization), but the predictor choice uses a single Rice partition.

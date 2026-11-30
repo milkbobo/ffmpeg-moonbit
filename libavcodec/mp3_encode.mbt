@@ -1,7 +1,7 @@
 /// MoonBit port of the shine 3.1.1 Layer III (MP3) encoder
 /// (`layer3.c`, `reservoir.c` and the shared state of `types.h`).
 ///
-/// FFmpeg 9.0.2 ships no native Layer III encoder: `libavcodec/libshine.c`
+/// FFmpeg 9.0.3 ships no native Layer III encoder: `libavcodec/libshine.c`
 /// wraps the external shine library, which is a fixed-point ISO-11172
 /// derivative. This port follows shine 3.1.1 (`src/lib/*.c`) exactly, so the
 /// bitstream matches the C reference when the granules can hold the frame

@@ -2,7 +2,7 @@
 /// AC-3 and E-AC-3 container round-trips.  The raw frames are the FFmpeg
 /// 9.0.2 fixtures from the codec tests; MP4 (`ac-3`+`dac3`, `ec-3`+`dec3`),
 /// MPEG-TS (stream types 0x81/0x87) and Matroska (`A_AC3`/`A_EAC3`) files are
-/// written and parsed back.  External FFmpeg 9.0.2 decodes all six outputs
+/// written and parsed back.  External FFmpeg 9.0.3 decodes all six outputs
 /// byte-identically to the raw streams.
 
 ///|

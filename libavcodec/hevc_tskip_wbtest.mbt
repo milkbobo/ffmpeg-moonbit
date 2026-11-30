@@ -2,7 +2,7 @@
 /// White-box tests for HEVC transform skip: the per-TU transform_skip_flag,
 /// transform-skip significance contexts, coefficient dequantization without an
 /// inverse transform, and the resulting pixels. Compared per frame against
-/// FFmpeg 9.0.2 with and without in-loop filters.
+/// FFmpeg 9.0.3 with and without in-loop filters.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

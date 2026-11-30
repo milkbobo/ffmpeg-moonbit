@@ -1,5 +1,5 @@
 # Generate libavcodec/wmapro_tables.mbt: every table the WMA Pro decoder
-# (wmaprodec.c) reads, extracted from FFmpeg 9.0.2 `libavcodec/wmaprodata.h`.
+# (wmaprodec.c) reads, extracted from FFmpeg 9.0.3 `libavcodec/wmaprodata.h`.
 # Nothing is transcribed by hand; each value is parsed from its C
 # initializer and the count is checked against the declared dimensions.
 #
@@ -178,7 +178,7 @@ def main():
     out = [
         "///|",
         "/// Tables of the WMA Pro decoder (`libavcodec/wmaprodata.h`), extracted",
-        "/// from FFmpeg 9.0.2 by `scripts/gen_wmapro_tables.py`, which parses the C",
+        "/// from FFmpeg 9.0.3 by `scripts/gen_wmapro_tables.py`, which parses the C",
         "/// initializers and checks every count against the declared dimensions.",
         "/// Original FFmpeg code is LGPL-2.1-or-later; this transcription keeps the",
         "/// same license.",

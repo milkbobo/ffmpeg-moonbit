@@ -1,5 +1,5 @@
 ///|
-/// CELT pulse-vector decoding, ported from FFmpeg 9.0.2 opus/pvq.c.
+/// CELT pulse-vector decoding, ported from FFmpeg 9.0.3 opus/pvq.c.
 /// Copyright (c) 2007-2008 CSIRO, 2007-2009 Xiph.Org Foundation,
 /// 2008-2009 Gregory Maxwell, 2012 Andrew D'Addesio, 2013-2014 Mozilla
 /// Corporation, 2017 Rostislav Pehlivanov. LGPL-2.1-or-later.

@@ -1,4 +1,4 @@
-/// MoonBit port of the encoder side of FFmpeg 9.0.2 `libavcodec/opus/rc.c`
+/// MoonBit port of the encoder side of FFmpeg 9.0.3 `libavcodec/opus/rc.c`
 /// (range coder with end-bit raw bits, `ff_opus_rc_enc_*`).
 ///
 /// The C range coder keeps two regions of one buffer: range-coded bytes grow

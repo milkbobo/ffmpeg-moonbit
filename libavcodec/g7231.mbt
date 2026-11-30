@@ -1,5 +1,5 @@
 ///|
-/// G.723.1 decoder, ported from FFmpeg 9.0.2 `g723_1dec.c` plus the shared
+/// G.723.1 decoder, ported from FFmpeg 9.0.3 `g723_1dec.c` plus the shared
 /// fixed-point core of `g723_1.c` and the small fixed-point helpers it pulls
 /// from `celp_math.c` (`ff_dot_product`), `acelp_vectors.c`
 /// (`ff_acelp_weighted_vector_sum`) and `celp_filters.c`
@@ -1786,10 +1786,12 @@ pub fn G7231Decoder::decode_packet(
           for k in 0..<g7231_pitch_max {
             p.exc_buf[k] = 0
           }
-          if ch == 0 {
-            for k in 0..<(g7231_frame_len + g7231_lpc_order) {
-              out[k] = 0
-            }
+          // Mute: zero the synthesis input itself, for every channel. The
+          // synthesis below then only decays its filter memory (FFmpeg
+          // 9.0.3; 9.0.2 zeroed the output plane 0 and let stale `p->audio`
+          // drive the synthesis).
+          for k in g7231_lpc_order..<(g7231_lpc_order + g7231_frame_len) {
+            p.audio[k] = 0
           }
         } else {
           let buf_off = g7231_lpc_order

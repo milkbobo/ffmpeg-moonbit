@@ -3,7 +3,7 @@
 /// plus the AC-3 mono fixture are muxed as two tracks into MP4, MPEG-TS and
 /// Matroska.  Files are parsed back (`av_mov_open`/`av_mpegts_open`/
 /// `av_matroska_open`), the video payloads decode to the FFmpeg frame MD5s,
-/// and external FFmpeg 9.0.2 decodes both streams byte-identically to the
+/// and external FFmpeg 9.0.3 decodes both streams byte-identically to the
 /// raw streams.
 
 ///|

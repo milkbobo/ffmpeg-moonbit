@@ -63,3 +63,12 @@ test "DASH final maximum sequence is valid but wrapping sequences fail" {
     }
   }
 }
+
+///|
+test "DASH caps the total SegmentTimeline segment count at 1 << 24" {
+  // r=16777216 sits below the old INT32_MAX guard; 9.0.3 rejects it before
+  // the 16777217-segment list is built. A positive case at the exact limit
+  // would allocate the same amount of memory and is not exercised.
+  let text = "<MPD><Period><AdaptationSet><Representation><SegmentTemplate media=\"t$Time$.m4s\"><SegmentTimeline><S d=\"1\" r=\"16777216\"/></SegmentTimeline></SegmentTemplate></Representation></AdaptationSet></Period></MPD>"
+  assert_true(@libavformat.av_dash_parse(text) is Err(_))
+}

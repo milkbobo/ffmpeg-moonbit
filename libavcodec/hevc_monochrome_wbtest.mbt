@@ -1,7 +1,7 @@
 ///|
 /// White-box tests for HEVC monochrome (`chroma_format_idc = 0`): luma-only
 /// plane allocation, intra/inter prediction, residual coding, deblocking and
-/// SAO. Streams and FFmpeg 9.0.2 frame MD5s live in
+/// SAO. Streams and FFmpeg 9.0.3 frame MD5s live in
 /// `hevc_monochrome_realdata_wbtest.mbt`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

@@ -1,5 +1,5 @@
 ///|
-/// Windows Media Audio Lossless decoder, ported from FFmpeg 9.0.2.
+/// Windows Media Audio Lossless decoder, ported from FFmpeg 9.0.3.
 
 ///|
 let wmall_max_channels : Int32 = 2

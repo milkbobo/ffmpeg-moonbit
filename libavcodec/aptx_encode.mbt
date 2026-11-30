@@ -1,5 +1,5 @@
 ///|
-/// aptX and aptX HD encoding from FFmpeg 9.0.2 `aptxenc.c` (LGPL-2.1-or-later).
+/// aptX and aptX HD encoding from FFmpeg 9.0.3 `aptxenc.c` (LGPL-2.1-or-later).
 /// Original code copyright (C) 2017 Aurelien Jacobs.
 fn aptx_qmf_analyze_pair(
   signals : Array[AptxFilterSignal],

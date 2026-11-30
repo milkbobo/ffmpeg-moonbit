@@ -1,6 +1,6 @@
 ///|
 /// Real libaom qm_inter IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx qm_inter
 let qm_inter_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxgABgAAUAAAABAAAABQAAAAAAAACrBgAAAAAAAAAAAAASAAoKAAAAAzf75tfMAjKaDRQAIHiqgAAhCCCuAt1RUqP+lIfXGtm5" +
   b"z5rwRKK0NtkDAho3kUKwW89+0eMzfU4O7gsKAqM44jU+fvpo/ftocp7vfmUDqDWzuNBYX1lSYQf9Limjvh1f4sar5VL0aouDSXCiJxV+Ag7ujxRm" +

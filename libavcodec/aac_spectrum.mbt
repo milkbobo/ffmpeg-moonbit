@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the AAC (MPEG-4 Audio / AAC-LC) spectral decoding half of
-/// FFmpeg 9.0.2 `libavcodec/aac/aacdec_proc_template.c`
+/// FFmpeg 9.0.3 `libavcodec/aac/aacdec_proc_template.c`
 /// (`decode_spectrum_and_dequant`, float path), `aacdec.c`'s
 /// `decode_scalefactors` and `aacdec_dsp_template.c`'s
 /// `dequant_scalefactors` / `apply_tns`, over the tables of

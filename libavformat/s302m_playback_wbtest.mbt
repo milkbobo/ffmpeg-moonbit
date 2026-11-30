@@ -14,7 +14,7 @@ fn s302m_test_ts(payload : Bytes) -> Bytes {
 
 ///|
 test "SMPTE 302M MPEG-TS playback preserves all PCM bits" {
-  // First four samples from 48 kHz FFmpeg 9.0.2 s302m sine fixtures.
+  // First four samples from 48 kHz FFmpeg 9.0.3 s302m sine fixtures.
   // References use -af atrim=end_sample=4 -c:a pcm_s32le -f md5.
   for
     (b64, width, channels, md5) in [

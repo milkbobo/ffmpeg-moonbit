@@ -1,6 +1,6 @@
 ///|
 /// Vorbis I decoder + Ogg demuxer tests on real libvorbis streams encoded by
-/// FFmpeg 9.0.2 (`libvorbis` at quality 0/3/4/10, mono/stereo/5.1 and a pink
+/// FFmpeg 9.0.3 (`libvorbis` at quality 0/3/4/10, mono/stereo/5.1 and a pink
 /// noise transient stream).  Each fixture is parsed by `av_ogg_vorbis_open`,
 /// decoded with `vorbis_decoder_new` + `decode_stream[_trimmed]`, and the s16
 /// output must keep the FFmpeg reference within 1 LSB with identical length.

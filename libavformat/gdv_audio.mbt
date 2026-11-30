@@ -1,5 +1,5 @@
 ///|
-/// Gremlin Digital Video audio indexing, from FFmpeg 9.0.2 gdv.c.
+/// Gremlin Digital Video audio indexing, from FFmpeg 9.0.3 gdv.c.
 /// Copyright (c) 2017 Paul B Mahol. LGPL-2.1-or-later.
 fn probe_gdv(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 4 && pd.buf[:4] == b"\x94\x19\x11\x29" {

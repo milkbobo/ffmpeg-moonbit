@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 frame-level decoder from FFmpeg 9.0.2
+/// MoonBit port of the VP9 frame-level decoder from FFmpeg 9.0.3
 /// `libavcodec/vp9.c` (`decode_frame_header` probability handling,
 /// `decode_tiles`, the qmul/filter-LUT setup) and `libavcodec/vp9dec.h`
 /// (context layout).

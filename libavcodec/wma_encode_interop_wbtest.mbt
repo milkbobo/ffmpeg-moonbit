@@ -1,6 +1,6 @@
 ///|
 /// WMA v2 encoder interop test, pinned byte-for-byte against the stock
-/// FFmpeg 9.0.2 `wmav2` encoder.
+/// FFmpeg 9.0.3 `wmav2` encoder.
 ///
 /// Regeneration: the six tone frames come from `wma_enc_test_tone_frame`
 /// (wma_encode_wbtest.mbt); the packets are the MoonBit encoder's output

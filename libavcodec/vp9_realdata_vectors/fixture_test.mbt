@@ -10,7 +10,7 @@
 ///       top (128+127+1)>>1 = 128, bottom (128+129+1)>>1 = 129
 /// Distinct from both f0 and either single-reference copy, so a decoder
 /// that skips compound averaging is caught.
-/// Reference: FFmpeg 9.0.2 native vp9 decoder framemd5 (`-threads 1`).
+/// Reference: FFmpeg 9.0.3 native vp9 decoder framemd5 (`-threads 1`).
 
 ///|
 let compound_ivf_b64 : Bytes = b"REtJRgAAIABWUDkwQABAAB4AAAABAAAAAwAAAAAAAAAeAAAAAAAAAAAAAACCSYNCAAPwA/AAACAACAegAAAAAAAARFAAAAAAAAAgAAAAAQAAAAAAAACGAIACBAAAQAASAD6AAAAAAAAAedZu180NYAAAAAAAABwAAAACAAAAAAAAAIYAAMYEAABAABIHXSAAAAAAAABnTgAAAAAAAAA="
@@ -49,7 +49,7 @@ fn vp9_frame_md5(frame : @libavcodec.Vp9Frame) -> String {
 }
 
 ///|
-test "vp9 compound prediction matches FFmpeg 9.0.2" {
+test "vp9 compound prediction matches FFmpeg 9.0.3" {
   let ivf = @libavutil.av_base64_decode(compound_ivf_b64, 100000).unwrap()
   let decoder = @libavcodec.vp9_decoder_new()
   let frames = vp9_ivf_frames(ivf)

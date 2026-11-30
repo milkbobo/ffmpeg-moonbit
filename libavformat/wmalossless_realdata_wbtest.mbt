@@ -1,6 +1,6 @@
 ///|
 /// WMA Lossless FATE fixtures through the ASF/WAV demuxers and unified
-/// playback API. PCM is compared byte-for-byte with FFmpeg 9.0.2.
+/// playback API. PCM is compared byte-for-byte with FFmpeg 9.0.3.
 
 ///|
 fn wmalossless_pcm_bytes(audio : DecodedAudio, bits : Int32) -> Bytes {

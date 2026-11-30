@@ -1,5 +1,5 @@
 ///|
-/// CAF (Core Audio Format) demuxer, ported from FFmpeg 9.0.2
+/// CAF (Core Audio Format) demuxer, ported from FFmpeg 9.0.3
 /// `libavformat/cafdec.c`: `desc`/`kuki`/`pakt`/`data` chunks.
 ///
 /// Supports ALAC, AAC-LC, FLAC, Opus, MPEG audio, AC-3, AMR-NB, LPCM,
@@ -336,6 +336,11 @@ pub fn av_caf_open(data : Bytes) -> Result[CafDemux, String] {
       valid_frames < 0L ||
       priming < 0 ||
       (codec != "alac" && remainder < 0) {
+      return Err("caf: invalid pakt fields")
+    }
+    // 9.0.3: valid_frames + priming + remainder must stay within Int64
+    if valid_frames >
+      9223372036854775807L - priming.to_int64() - remainder.to_int64() {
       return Err("caf: invalid pakt fields")
     }
     if codec == "opus" && priming > 65535 {

@@ -1,5 +1,5 @@
 ///|
-/// Frame-entry wiring of SBR into the AAC decoder: FFmpeg 9.0.2
+/// Frame-entry wiring of SBR into the AAC decoder: FFmpeg 9.0.3
 /// `aacdec.c` `decode_extension_payload` gating (EXT_SBR_DATA /
 /// EXT_SBR_DATA_CRC) and the `ff_aac_sbr_apply` per-element pass of
 /// `spectral_to_sample`. LGPL-2.1-or-later.

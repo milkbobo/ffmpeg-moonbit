@@ -3,7 +3,7 @@
 /// Main10 I/P/B with weighted prediction and Main12 with 32x32 TUs, decoded
 /// both with the in-loop filters (deblock + SAO) and with
 /// `-skip_loop_filter all` equivalents, then compared per frame against
-/// FFmpeg 9.0.2 in presentation order. Fixtures and references live in
+/// FFmpeg 9.0.3 in presentation order. Fixtures and references live in
 /// `hevc_bitdepth_realdata_wbtest.mbt`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

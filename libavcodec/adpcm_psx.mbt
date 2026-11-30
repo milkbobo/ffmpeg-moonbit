@@ -1,5 +1,5 @@
 ///|
-/// PlayStation ADPCM filters from FFmpeg 9.0.2 adpcm.c. LGPL-2.1-or-later.
+/// PlayStation ADPCM filters from FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.
 let psx_adpcm_coeffs : FixedArray[(Int32, Int32)] = [
   (0, 0),
   (60, 0),

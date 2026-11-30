@@ -2,7 +2,7 @@
 /// Black-box tests for HEVC dependent slice segments with the remaining RExt
 /// combinations (4:4:4 10-bit and 4:2:2 8/12-bit). Each stream decodes both
 /// with and without the in-loop filters and is compared per frame against
-/// FFmpeg 9.0.2 single-thread framemd5s. Fixtures live in
+/// FFmpeg 9.0.3 single-thread framemd5s. Fixtures live in
 /// `hevc_dependent_rext_vectors_test.mbt`; the 4:4:4 8/12-bit and 4:2:2
 /// 10-bit combinations stay in the white-box harness.
 

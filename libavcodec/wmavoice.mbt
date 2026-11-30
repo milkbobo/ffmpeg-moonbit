@@ -1,5 +1,5 @@
 ///|
-/// Windows Media Audio Voice decoder, ported from FFmpeg 9.0.2 `wmavoice.c`.
+/// Windows Media Audio Voice decoder, ported from FFmpeg 9.0.3 `wmavoice.c`.
 /// Original FFmpeg code is LGPL-2.1-or-later. All signal state is `Float`
 /// (binary32) and every operation keeps the C evaluation order, so the
 /// output matches the reference decoder bit for bit.
@@ -394,23 +394,24 @@ fn WmaVoiceDecoder::wmavoice_frame_type(
 /// `copy_bits(pb, buf, size, gb, nbits)` into the superframe cache: the
 /// cache writer persists across packets, so the bits are appended right
 /// after the cached ones. Like the C, nothing is copied when the source has
-/// fewer than `nbits` bits left or the 256-byte cache would overflow; the
-/// caller still accounts for `nbits`. Also like the C, the bit reader only
-/// advances by the sub-byte remainder (`rmn_bits`): the whole-byte tail is
-/// copied straight from the buffer.
+/// fewer than `nbits` bits left or the 256-byte cache would overflow.
+/// Returns the number of bits actually cached (`put_bits_count` in the C
+/// since FFmpeg 9.0.3), which the callers record instead of `nbits`. Also
+/// like the C, the bit reader only advances by the sub-byte remainder
+/// (`rmn_bits`): the whole-byte tail is copied straight from the buffer.
 fn WmaVoiceDecoder::wmavoice_copy_bits(
   self : WmaVoiceDecoder,
   gb : BitReader,
   data : Bytes,
   size : Int32,
   nbits : Int32,
-) -> Unit {
+) -> Int32 {
   let left = gb.bits_left()
   if left < nbits {
-    return
+    return 0
   }
   if nbits > wmavoice_cache_size * 8 - self.sframe_cache_size {
-    return
+    return 0
   }
   let rmn_bytes = left >> 3
   let rmn = (left & 7).min(nbits)
@@ -430,6 +431,7 @@ fn WmaVoiceDecoder::wmavoice_copy_bits(
     let bit = (byte >> (7 - i % 8)) & 1
     wmapro_set_bit(self.sframe_cache, self.sframe_cache_size + written + i, bit)
   }
+  written + byte_bits
 }
 
 ///|
@@ -470,13 +472,15 @@ pub fn WmaVoiceDecoder::decode_packet(
       if cnt + self.spillover_nbits > packet_size * 8 {
         self.spillover_nbits = packet_size * 8 - cnt
       }
-      self.wmavoice_copy_bits(gb, data, size, self.spillover_nbits)
-      self.sframe_cache_size += self.spillover_nbits
-      let cached = BitReader::with_size(
+      // The cache holds whatever `copy_bits` could append; a short source or
+      // a leftover larger than the cache is simply not cached (FFmpeg 9.0.3).
+      let cached = self.wmavoice_copy_bits(gb, data, size, self.spillover_nbits)
+      self.sframe_cache_size += cached
+      let cached_reader = BitReader::with_size(
         Bytes::from_array(self.sframe_cache),
         self.sframe_cache_size,
       )
-      match self.synth_superframe(cached) {
+      match self.synth_superframe(cached_reader) {
         Ok(samples) => {
           let total = cnt + self.spillover_nbits
           self.skip_bits_next = total & 7
@@ -513,8 +517,7 @@ pub fn WmaVoiceDecoder::decode_packet(
   }
   // ... cache it for spillover in next packet
   if remaining > 0 {
-    self.wmavoice_copy_bits(gb, data, size, remaining)
-    self.sframe_cache_size = remaining
+    self.sframe_cache_size = self.wmavoice_copy_bits(gb, data, size, remaining)
   }
   Ok((size, None))
 }

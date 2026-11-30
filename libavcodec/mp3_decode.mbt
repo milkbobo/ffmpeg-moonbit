@@ -1,7 +1,7 @@
 ///|
 /// MPEG Audio decoder: Layer III lives here, Layer I/II in `mpa_layer12.mbt`.
 /// Built on the tables in `mp3_tables.mbt`/`mpa_layer12_tables.mbt` and the DSP
-/// in `mp3_dsp.mbt`, following FFmpeg 9.0.2 `mpegaudiodec_template.c` along the
+/// in `mp3_dsp.mbt`, following FFmpeg 9.0.3 `mpegaudiodec_template.c` along the
 /// fixed-point path (`USE_FLOATS=0`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the libswresample float polyphase resampler used by the
-/// FFmpeg 9.0.2 Opus decoder (`libswresample/resample.c`, `resample_template.c`
+/// FFmpeg 9.0.3 Opus decoder (`libswresample/resample.c`, `resample_template.c`
 /// and the planar-float path of `swresample.c`), specialized to the exact
 /// configuration `opus/dec.c` builds: AV_SAMPLE_FMT_FLTP in and out, mono or
 /// stereo, out rate 48000 Hz, `filter_size` 16, `phase_shift` 10, Kaiser

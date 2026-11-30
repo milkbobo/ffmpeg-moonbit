@@ -1,6 +1,6 @@
 ///|
 /// Real-data Cook decoder tests. The fixtures are RealMedia streams from the
-/// FFmpeg FATE suite, decoded by the docker reference FFmpeg 9.0.2
+/// FFmpeg FATE suite, decoded by the docker reference FFmpeg 9.0.3
 /// (linuxserver/ffmpeg:9.0.2). The C decoder runs a float pipeline while the
 /// port evaluates the same algorithm in doubles, so the tests bound the
 /// output by one s16 LSB instead of comparing an MD5.
@@ -3404,6 +3404,26 @@ test "Cook: rejects unusable stream setups" {
   // a packet below block_align is not decoded at all
   let short = @libavcodec.CookDecoder::new(joint, 2, 186).unwrap()
   assert_true(short.decode_packet(b"\x00\x00\x00\x00").unwrap() is None)
+}
+
+///|
+test "Cook: joint stereo starting beyond the subbands is rejected" {
+  // FFmpeg 9.0.3: with joint stereo enabled, `js_subband_start > subbands`
+  // is invalid even when the band total (20 + 30) stays within 53. FFmpeg
+  // 9.0.2 read past the subband data, leaking heap contents into the output.
+  assert_eq(
+    @libavcodec.CookDecoder::new(
+      b"\x01\x00\x00\x03\x08\x00\x00\x14\x00\x00\x00\x00\x00\x1e\x00\x05", 2, 186,
+    ).unwrap_err(),
+    "cook: js_subband_start > subbands",
+  )
+  // The same layout with the start inside the subbands builds.
+  assert_true(
+    @libavcodec.CookDecoder::new(
+      b"\x01\x00\x00\x03\x08\x00\x00\x14\x00\x00\x00\x00\x00\x0a\x00\x05", 2, 186,
+    )
+    is Ok(_),
+  )
 }
 
 ///|

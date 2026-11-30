@@ -1,7 +1,7 @@
 ///|
 // HEVC dependent slice segments with RExt chroma formats (4:4:4/4:2:2).
 // Streams come from HM 16.8 (`SliceSegmentMode=1`, one CTB per segment);
-// references are FFmpeg 9.0.2 single-thread framemd5s.
+// references are FFmpeg 9.0.3 single-thread framemd5s.
 
 ///|
 fn hevc_check_dependent_rext(

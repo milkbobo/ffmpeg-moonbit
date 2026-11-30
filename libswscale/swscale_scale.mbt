@@ -936,7 +936,7 @@ pub fn SwsRgbScaler::scale(
   if self.full_chroma {
     // Odd width or 4:4:4 source: full-chroma interpolation
     // (yuv2rgb_full_X_c_template + yuv2rgb_write_full), coefficients
-    // probed from FFmpeg 9.0.2 (SWS_CS_DEFAULT BT.601; limited and
+    // probed from FFmpeg 9.0.3 (SWS_CS_DEFAULT BT.601; limited and
     // full-range pairs).
     let (y_coeff, y_off, v2r, v2g, u2g, u2b) = sws_rgb_full_chroma_coeffs(
       self.colorspace,

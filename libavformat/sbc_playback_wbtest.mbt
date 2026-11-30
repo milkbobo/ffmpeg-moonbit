@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 SBC reference streams. Stereo input uses 48 kHz
+/// FFmpeg 9.0.3 SBC reference streams. Stereo input uses 48 kHz
 /// `aevalsrc=0.55*sin(2*PI*997*t)|0.42*sin(2*PI*1201*t)`, encoded at
 /// 160 and 320 kb/s. The 16 kHz 997 Hz mono sine uses `-b:a 96k
 /// -sbc_delay 0.003` and `-msbc 1`, respectively.

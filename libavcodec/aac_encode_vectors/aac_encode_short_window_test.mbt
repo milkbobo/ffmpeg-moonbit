@@ -192,7 +192,7 @@ test "aac_lc_perceptual_short_keeps_long_window_baseline" {
 ///|
 /// The switch really does hand short frames to the psy/twoloop chain: the
 /// short frames change, while their ICS stays a legal single-group eight-window
-/// stream that both this port's decoder and FFmpeg 9.0.2 decode identically.
+/// stream that both this port's decoder and FFmpeg 9.0.3 decode identically.
 test "aac_lc_perceptual_short_window_stream" {
   let rate = 44100
   let frames = 8
@@ -499,7 +499,7 @@ test "aac_lc_perceptual_short_noise_to_mask" {
 
 ///|
 /// Stereo short frames take the same arm with the single-window IS/M-S tools
-/// switched off; the pair must still decode cleanly (the external FFmpeg 9.0.2
+/// switched off; the pair must still decode cleanly (the external FFmpeg 9.0.3
 /// cross-check covers the CPE case at 64 kbps / 2ch).
 test "aac_lc_perceptual_short_window_stereo_decodes" {
   let rate = 44100

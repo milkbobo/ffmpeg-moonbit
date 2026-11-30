@@ -1,5 +1,5 @@
 ///|
-/// The `DATA` chunk walk of FFmpeg 9.0.2 `libavformat/rmdec.c`: `rm_sync`,
+/// The `DATA` chunk walk of FFmpeg 9.0.3 `libavformat/rmdec.c`: `rm_sync`,
 /// `ff_rm_parse_packet`, `ff_rm_retrieve_cache`,
 /// `rm_assemble_video_frame` and `rm_read_packet`, plus the timestamp
 /// bookkeeping of the generic `compute_pkt_fields`. Original FFmpeg code is

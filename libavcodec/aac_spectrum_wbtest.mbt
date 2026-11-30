@@ -3,7 +3,7 @@
 /// the docker-generated mono 440 Hz tone of
 /// `aac_spectrum_realdata_wbtest.mbt` decoded frame by frame through
 /// `AacDecoder::decode_frame` (sections, scalefactors, spectral codebooks,
-/// TNS, IMDCT/windowing) and compared against the PCM the FFmpeg 9.0.2
+/// TNS, IMDCT/windowing) and compared against the PCM the FFmpeg 9.0.3
 /// native float decoder produced for the same stream.
 ///
 /// FFmpeg's decoder accumulates in float32 while this port works in Double,

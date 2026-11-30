@@ -1,7 +1,7 @@
 ///|
 /// RealMedia header parsing: `rm_read_header`, `rm_read_header_old`,
 /// `rm_read_audio_stream_info`, `ff_rm_read_mdpr_codecdata`, `rm_read_multi`
-/// and `rm_read_index` of FFmpeg 9.0.2 `libavformat/rmdec.c`, plus the
+/// and `rm_read_index` of FFmpeg 9.0.3 `libavformat/rmdec.c`, plus the
 /// `av_realmedia_open` entry point. Original FFmpeg code is LGPL-2.1-or-later;
 /// this port keeps the same license. See `realmedia.mbt` for the module notes.
 

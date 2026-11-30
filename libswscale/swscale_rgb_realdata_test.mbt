@@ -1,6 +1,6 @@
 ///|
 /// Byte-level vectors for the scaled YUV420P -> RGB24 path
-/// against the FFmpeg 9.0.2 C scalar reference (docker harness,
+/// against the FFmpeg 9.0.3 C scalar reference (docker harness,
 /// av_force_cpu_flags(0), SWS_BICUBIC).  Same SIMD dual-path note
 /// as the planar scaler tests.
 

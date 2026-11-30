@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 Opus packet decoder orchestration,
+/// MoonBit port of the FFmpeg 9.0.3 Opus packet decoder orchestration,
 /// `libavcodec/opus/dec.c`. Copyright (c) 2012 Andrew D'Addesio,
 /// 2013-2014 Mozilla Corporation. LGPL-2.1-or-later.
 ///

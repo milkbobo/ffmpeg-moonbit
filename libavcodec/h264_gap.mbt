@@ -1,5 +1,5 @@
 ///|
-/// frame_num-gap synthesis from FFmpeg 9.0.2 h264_slice.c:h264_field_start
+/// frame_num-gap synthesis from FFmpeg 9.0.3 h264_slice.c:h264_field_start
 /// and h264_refs.c:ff_h264_execute_ref_pic_marking. Synthetic pictures enter
 /// the DPB but are never returned as output frames. Pixel storage is copied
 /// instead of aliasing the C's refcounted AVFrame buffers.

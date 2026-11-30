@@ -1,5 +1,5 @@
 ///|
-/// FLAC decoder, ported from FFmpeg 9.0.2 `libavcodec/flacdec.c`,
+/// FLAC decoder, ported from FFmpeg 9.0.3 `libavcodec/flacdec.c`,
 /// `libavcodec/flac.c` (frame header) and `libavcodec/flacdsp.c` /
 /// `flacdsp_template.c` (fixed/LPC prediction, wasted bits and channel
 /// decorrelation).

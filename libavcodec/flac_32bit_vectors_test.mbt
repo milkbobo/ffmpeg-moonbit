@@ -1,7 +1,7 @@
 ///|
 /// 32-bit FLAC fixture: libFLAC 1.4.3 `flac -0` of a near-DC full-scale sine
 /// (44.1 kHz mono), i.e. fixed subframes at 32 bps that need the wide
-/// predictor path. Reference PCM MD5 is FFmpeg 9.0.2's s32le decode, which is
+/// predictor path. Reference PCM MD5 is FFmpeg 9.0.3's s32le decode, which is
 /// bit-identical to the source samples.
 
 ///|

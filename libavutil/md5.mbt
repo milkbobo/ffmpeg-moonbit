@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/md5.c` / `md5.h`.
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/md5.c` / `md5.h`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (C) 2006
 /// Michael Niedermayer and Copyright (C) 2003-2005 Christopher R. Hertel.

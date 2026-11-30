@@ -1,4 +1,4 @@
-"""Real Main-profile (CABAC) H.264 P-frame references from FFmpeg 9.0.2.
+"""Real Main-profile (CABAC) H.264 P-frame references from FFmpeg 9.0.3.
 
 Encodes four testsrc2 64x48 frames with libx264 main profile (cabac=1,
 bframes=0, single slice, no 8x8 transform): frame 0 is an IDR, frames 1..3

@@ -1,5 +1,5 @@
 ///|
-/// Opus identification and channel mapping, ported from FFmpeg 9.0.2
+/// Opus identification and channel mapping, ported from FFmpeg 9.0.3
 /// opus/parse.c (ff_opus_parse_extradata), vorbis_data.c and opus/dec.c.
 /// Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla Corporation.
 /// LGPL-2.1-or-later. The OpusHead signature is checked explicitly; this

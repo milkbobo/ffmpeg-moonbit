@@ -1,5 +1,5 @@
 ///|
-/// HEVC intra reference-sample preparation, ported from FFmpeg 9.0.2
+/// HEVC intra reference-sample preparation, ported from FFmpeg 9.0.3
 /// `libavcodec/hevc/pred_template.c` (`intra_pred`, `ref_filter_3tap`,
 /// `ref_filter_strong`) for 8/10/12-bit 4:2:0 pictures without constrained
 /// intra prediction.

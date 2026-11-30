@@ -208,6 +208,8 @@ test "itut35: HDR Vivid tone mapping parse" {
   // gain 0 (128/128 = 1.0)
   put(bits, 100, 8)
   // gain 1
+  put(bits, 60, 8)
+  // gain 2
   let payload = bits_pack_be(bits)
   let s = new_hdr_vivid()
   assert_eq(parse_hdr_vivid(s, payload), Ok(0))
@@ -236,7 +238,105 @@ test "itut35: HDR Vivid tone mapping parse" {
   assert_eq(s.params[0].color_saturation_num, 3)
   assert_eq(s.params[0].color_saturation_gain[0].num, 128)
   assert_eq(s.params[0].color_saturation_gain[1].num, 100)
-  assert_eq(s.params[0].color_saturation_gain[2].num, 0)
+  assert_eq(s.params[0].color_saturation_gain[2].num, 60)
+}
+
+///|
+/// Pack the common HDR Vivid header (country code, window, base params) and
+/// return the bit list ready for the tail under test.
+fn hdr_vivid_header_bits() -> Array[Int32] {
+  let bits : Array[Int32] = []
+  let put = fn(bits : Array[Int32], v : Int32, n : Int32) -> Unit {
+    for i = n - 1; i >= 0; i = i - 1 {
+      bits.push((v >> i) & 1)
+    }
+  }
+  put(bits, 0x01, 8)
+  // window: four 12-bit maxrgb values
+  put(bits, 100, 12)
+  put(bits, 200, 12)
+  put(bits, 300, 12)
+  put(bits, 400, 12)
+  put(bits, 1, 1)
+  // tone_mapping_mode_flag
+  put(bits, 0, 1)
+  put(bits, 3000, 12)
+  // targeted_system_display_maximum_luminance
+  put(bits, 1, 1)
+  // base_enable_flag
+  put(bits, 12345, 14)
+  put(bits, 5, 6)
+  put(bits, 1000, 10)
+  put(bits, 1001, 10)
+  put(bits, 9, 6)
+  put(bits, 1, 2)
+  put(bits, 2, 2)
+  put(bits, 3, 4)
+  put(bits, 5, 3)
+  put(bits, 100, 7)
+  bits
+}
+
+///|
+/// 9.0.3 regression: payloads truncated inside the three_spline block or in
+/// the saturation gains used to overread silently (zeros) and parse as
+/// success; they must now be rejected after the counts are read.
+test "itut35: HDR Vivid spline truncated before strength is rejected" {
+  let bits = hdr_vivid_header_bits()
+  let put = fn(bits : Array[Int32], v : Int32, n : Int32) -> Unit {
+    for i = n - 1; i >= 0; i = i - 1 {
+      bits.push((v >> i) & 1)
+    }
+  }
+  put(bits, 1, 1)
+  // three_Spline_enable_flag
+  put(bits, 0, 1)
+  // three_Spline_num - 1
+  // spline 0: th_mode 1, th_enable + deltas, strength missing
+  put(bits, 1, 2)
+  put(bits, 3000, 12)
+  put(bits, 500, 10)
+  put(bits, 501, 10)
+  assert_eq(parse_hdr_vivid(new_hdr_vivid(), bits_pack_be(bits)), Err("EINVAL"))
+}
+
+///|
+test "itut35: HDR Vivid th_mode 0 requires the whole spline block" {
+  let bits = hdr_vivid_header_bits()
+  let put = fn(bits : Array[Int32], v : Int32, n : Int32) -> Unit {
+    for i = n - 1; i >= 0; i = i - 1 {
+      bits.push((v >> i) & 1)
+    }
+  }
+  put(bits, 1, 1)
+  // three_Spline_enable_flag
+  put(bits, 0, 1)
+  // three_Spline_num - 1
+  // spline 0: th_mode 0 reads th_enable_mb but stops before delta2
+  put(bits, 0, 2)
+  put(bits, 123, 8)
+  put(bits, 3000, 12)
+  put(bits, 500, 10)
+  assert_eq(parse_hdr_vivid(new_hdr_vivid(), bits_pack_be(bits)), Err("EINVAL"))
+}
+
+///|
+test "itut35: HDR Vivid saturation gains shorter than the count are rejected" {
+  let bits = hdr_vivid_header_bits()
+  let put = fn(bits : Array[Int32], v : Int32, n : Int32) -> Unit {
+    for i = n - 1; i >= 0; i = i - 1 {
+      bits.push((v >> i) & 1)
+    }
+  }
+  put(bits, 0, 1)
+  // three_Spline_enable_flag
+  put(bits, 1, 1)
+  // color_saturation_mapping_flag
+  put(bits, 3, 3)
+  // color_saturation_num = 3, only two gains follow
+  put(bits, 128, 8)
+  put(bits, 100, 8)
+  assert_eq(parse_hdr_vivid(new_hdr_vivid(), bits_pack_be(bits)), Err("EINVAL"))
 }
 
 ///|
@@ -416,4 +516,57 @@ test "itut35: parse_payload fills the T.35 meta slots" {
   assert_true(meta.hdr_plus is None)
   assert_true(meta.hdr_smpte2094_app5 is None)
   assert_eq(meta.aom_film_grain.enable, 0)
+}
+
+
+///|
+/// 9.0.3: a luma scaling point whose x repeats the previous point is
+/// rejected; strictly increasing x is still accepted.
+test "itut35: AOM film grain duplicate y scaling points are rejected" {
+  let build = fn(delta2 : Int32) -> Array[Int32] {
+    let bits : Array[Int32] = []
+    let put = fn(bits : Array[Int32], v : Int32, n : Int32) -> Unit {
+      for i = n - 1; i >= 0; i = i - 1 {
+        bits.push((v >> i) & 1)
+      }
+    }
+    put(bits, 1, 1) // enable
+    put(bits, 0, 4) // reserved
+    put(bits, 0, 3) // num_sets - 1
+    put(bits, 0, 1) // payload_4byte = 0
+    put(bits, 12, 8) // payload_size (bytes)
+    put(bits, 0, 3) // set_idx
+    put(bits, 1, 1) // grain type = AV1
+    put(bits, 0x1234, 16) // seed
+    put(bits, 1, 1) // update_grain
+    put(bits, 2, 4) // apply_units_log2
+    put(bits, 40, 12) // width field
+    put(bits, 30, 12) // height field
+    put(bits, 1, 1) // luma_only
+    put(bits, 0, 1) // video_signal_characteristics_flag
+    put(bits, 0, 1) // predict_scaling
+    put(bits, 2, 4) // num_y_points = 2
+    put(bits, 0, 3) // bits_inc code -> 1-bit increments
+    put(bits, 0, 2) // bits_scaling code -> 5 bits
+    put(bits, 1, 1) // point 0 x = 1
+    put(bits, 20, 5) // point 0 scaling
+    put(bits, delta2, 1) // point 1 x delta
+    put(bits, 21, 5) // point 1 scaling
+    put(bits, 0, 2) // scaling_shift code
+    put(bits, 0, 2) // ar_coeff_lag
+    put(bits, 1, 2) // ar_coeff_shift code
+    put(bits, 0, 2) // grain_scale_shift
+    put(bits, 0, 1) // overlap_flag
+    put(bits, 0, 1) // limit_output_range
+    bits
+  }
+  // delta 0: x repeats -> rejected
+  assert_true(
+    parse_aom_film_grain_sets(new_aom_fgs1_params(), bits_pack_be(build(0)))
+      is Err(_),
+  )
+  // delta 1: strictly increasing x -> accepted
+  let s = new_aom_fgs1_params()
+  assert_eq(parse_aom_film_grain_sets(s, bits_pack_be(build(1))), Ok(0))
+  assert_eq(s.sets[0].unwrap().num_y_points, 2)
 }

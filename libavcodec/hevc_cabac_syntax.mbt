@@ -1,5 +1,5 @@
 ///|
-/// HEVC CABAC syntax-element decoding from FFmpeg 9.0.2
+/// HEVC CABAC syntax-element decoding from FFmpeg 9.0.3
 /// `libavcodec/hevc/cabac.c`. Context offsets follow the `CABAC_ELEMS`
 /// enumeration order; residual coding lives in `hevc_residual.mbt`.
 ///

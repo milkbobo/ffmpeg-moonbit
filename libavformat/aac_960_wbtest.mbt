@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 reference PCM, including first/final scalefactor bands
+/// FFmpeg 9.0.3 reference PCM, including first/final scalefactor bands
 /// and all four window sequences with alternating sine/KBD shapes.
 /// LGPL-2.1-or-later.
 test "aac 960: MP4 mono full-band geometry and window transitions match FFmpeg" {

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the AAC IMDCT and windowing half of FFmpeg 9.0.2
+/// MoonBit port of the AAC IMDCT and windowing half of FFmpeg 9.0.3
 /// `libavcodec/aac/aacdec_dsp_template.c` (`imdct_and_windowing`) plus the
 /// raw_data_block / SCE/CPE/LFE element framing of `aacdec.c`.
 ///

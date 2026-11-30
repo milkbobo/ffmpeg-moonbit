@@ -1,7 +1,7 @@
 ///|
 /// HEVC encoder CRF black-box arbitration. The 64x64 I/P/B stream uses the
 /// §458 per-picture QPs at crf=28 over the classic gradient + translation
-/// vector. FFmpeg 9.0.2 decodes it as yuv420p; the raw-HEVC decode-order
+/// vector. FFmpeg 9.0.3 decodes it as yuv420p; the raw-HEVC decode-order
 /// framemd5 values are pinned below. POC coverage in display order is checked
 /// by hevc_enc_crf_wbtest.mbt.
 ///

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/h264idct_template.c` for the
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/h264idct_template.c` for the
 /// 8-bit H.264 4x4 inverse transform and the luma/chroma DC dequantisation
 /// transforms.
 ///

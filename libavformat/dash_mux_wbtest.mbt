@@ -263,3 +263,28 @@ test "dash muxer: multi-period SegmentTemplate" {
   assert_eq(r1.segments[0].uri, "p1-00003.m4s")
   assert_eq(r1.segments[1].number, 4L)
 }
+
+
+///|
+/// 9.0.3: attribute values are XML-escaped when written into the MPD.
+test "dash muxer: lang attributes are XML-escaped" {
+  let text = dash_write_segment_template_mpd(
+    [
+      DashAdaptation::new(
+        "audio",
+        "audio/mp4",
+        "mp4a.40.2",
+        "a123",
+        192L,
+        48000L,
+        10000L,
+        "",
+        "a$Number$.m4s",
+        lang="de\"<>&'",
+      ),
+    ],
+    media_duration_seconds=10.0,
+  )
+  assert_true(text.contains("lang=\"de&quot;&lt;&gt;&amp;&apos;\""))
+  assert_false(text.contains("lang=\"de\""))
+}

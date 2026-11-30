@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the MSB-first subset of FFmpeg 9.0.2
+/// MoonBit port of the MSB-first subset of FFmpeg 9.0.3
 /// `libavcodec/get_bits.h` and `libavcodec/golomb.h` used by the H.264 /
 /// HEVC / AAC / MPEG-audio header parsers.
 ///

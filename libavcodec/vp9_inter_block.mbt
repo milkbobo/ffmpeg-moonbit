@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 block mode syntax from FFmpeg 9.0.2
+/// MoonBit port of the VP9 block mode syntax from FFmpeg 9.0.3
 /// `libavcodec/vp9block.c` (`decode_mode` including the inter branches and
 /// `SET_CTXS`, the per-block MV-reference bookkeeping).
 ///

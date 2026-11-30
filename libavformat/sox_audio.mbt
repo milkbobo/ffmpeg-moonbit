@@ -1,5 +1,5 @@
 ///|
-/// Native SoX format from FFmpeg 9.0.2 soxdec.c and soxenc.c.
+/// Native SoX format from FFmpeg 9.0.3 soxdec.c and soxenc.c.
 /// Copyright (c) 2009 Daniel Verkamp. LGPL-2.1-or-later.
 fn probe_sox(pd : ProbeData) -> Int32 {
   let data = pd.buf

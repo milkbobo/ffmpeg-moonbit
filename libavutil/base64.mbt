@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/base64.c` / `base64.h`.
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/base64.c` / `base64.h`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (c) 2006
 /// Ryan Martell. This port keeps the same license.

@@ -1,5 +1,5 @@
 ///|
-/// Nellymoser Asao from FFmpeg 9.0.2: the shared tables and the sample bit
+/// Nellymoser Asao from FFmpeg 9.0.3: the shared tables and the sample bit
 /// allocation of `nellymoser.c` and the decoder of `nellymoserdec.c`. Both
 /// carry the MIT-style license of the nelly2pcm authors. Each 64-byte
 /// block holds 256 mono samples.

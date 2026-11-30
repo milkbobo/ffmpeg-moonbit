@@ -105,6 +105,10 @@ pub fn Mpc7Decoder::new(extradata : Bytes) -> Result[Mpc7Decoder, String] {
   }
   reader.skip(89)
   let last_samples = reader.read(11).reinterpret_as_int()
+  // 9.0.3: the last-frame length cannot exceed the MPC frame size
+  if last_samples > 1152 {
+    return Err("musepack: invalid last frame length")
+  }
   Ok({
     max_band,
     mid_side,

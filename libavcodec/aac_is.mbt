@@ -1,5 +1,5 @@
 ///|
-/// `ff_aac_search_for_is` and its helper `aac_is_encoding_err`, FFmpeg 9.0.2
+/// `ff_aac_search_for_is` and its helper `aac_is_encoding_err`, FFmpeg 9.0.3
 /// `libavcodec/aacenc_is.c`, both window shapes: one long window, or the
 /// eight short windows walked in their `w += group_len[w]` groups. It runs
 /// *after* the twoloop search and before mid/side, exactly like `aacenc.c`:

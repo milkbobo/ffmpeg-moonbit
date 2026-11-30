@@ -1,5 +1,5 @@
 ///|
-/// D-Cinema PCM packing from FFmpeg 9.0.2 pcm.c (LGPL-2.1-or-later).
+/// D-Cinema PCM packing from FFmpeg 9.0.3 pcm.c (LGPL-2.1-or-later).
 /// Each signed 16-bit sample occupies a 24-bit word with room for sync bits.
 pub fn encode_pcm_daud(samples : ArrayView[Int32]) -> Bytes {
   let out : Array[Byte] = Array(capacity=samples.length() * 3)

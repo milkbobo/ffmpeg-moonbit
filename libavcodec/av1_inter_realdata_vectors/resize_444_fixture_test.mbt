@@ -1,6 +1,6 @@
 ///|
 /// Real libaom resize_444 IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_resize_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_resize_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx resize_444
 let resize_444_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxwACAAAUAAAABAAAAGAAAAAAAAADlGQAAAAAAAAAAAAASAAoKIAAAA7X/82vmCDLUMxQAIGgAACIAIIK4IAAC2OkAtYx9WMyK" +
   b"H9mUhAlUVsYnv71Bl2UZzYvpN9LoXmqksVFSJQSMQ4HJVkimvoWvH8LfPulEv8FBypIt7SFDxIwZLNQYl2ScXuzussi51GJQLqnOWwdfzQDBCuhj" +

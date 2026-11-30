@@ -1,5 +1,5 @@
 ///|
-test "IRCAM little-endian exports and decoded samples match FFmpeg 9.0.2" {
+test "IRCAM little-endian exports and decoded samples match FFmpeg 9.0.3" {
   let samples = Array::makei(5203 * 2, i => {
     let n = i / 2
     let value = if i % 2 == 0 { 19 * n + 37 } else { 73 * n + 11 }

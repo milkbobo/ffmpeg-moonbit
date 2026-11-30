@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 reference PCM: `-c:a pcm_s16le -f md5`. The SVX
+/// FFmpeg 9.0.3 reference PCM: `-c:a pcm_s16le -f md5`. The SVX
 /// cases contain an odd-sized ANNO chunk and distinct channel planes.
 /// The PCM and G.711 VOC files use a stereo 8 kHz sine pair
 /// (997/1201 Hz, 0.004 seconds). Each crafted SBPro VOC has a first

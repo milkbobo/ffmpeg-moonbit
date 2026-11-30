@@ -1,6 +1,6 @@
 ///|
 /// AAC-LC transient streams from FFmpeg's native and FDK encoders, with
-/// PCM reference output from FFmpeg 9.0.2. LGPL-2.1-or-later.
+/// PCM reference output from FFmpeg 9.0.3. LGPL-2.1-or-later.
 priv struct AacTransientCoverage {
   windows : Array[Int32]
   shapes : Array[Int32]

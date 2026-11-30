@@ -1,6 +1,6 @@
 ///|
 /// Real libaom inter_tiles IVF fixture; encoding settings are recorded in
-/// AGENT_HANDOFF_2026-10-26_INTER_SESSION.md. Reference: FFmpeg 9.0.2
+/// AGENT_HANDOFF_2026-10-26_INTER_SESSION.md. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx inter_tiles
 let inter_tiles_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxQAHAAAUAAAABAAAABQAAAAAAAAA/DwAAAAAAAAAAAAASAAoLAAAABDz+/Nr5AEAyrR4UADWhoAAAiCCAAAuAAgAzBdgcp2l7" +
   b"VwO8T++JapNnC6WMvJpNUDjZa1+i0bmmbuIIhO3dwDk8z7UNPCttQ9vPNU/+5WOu3LtvQD68h1s1UGB2ZWp69noW/Kzmfy+S1gxkxR+yjZ05MEeK" +

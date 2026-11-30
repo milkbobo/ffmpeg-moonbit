@@ -479,7 +479,7 @@ test "h264 deblock: default on with explicit opt-out" {
 }
 
 ///|
-/// External arbitration (`docker ffmpeg-moonbit-ffref:nine`, FFmpeg 9.0.2):
+/// External arbitration (`docker ffmpeg-moonbit-ffref:nine`, FFmpeg 9.0.3):
 /// this deblock-enabled CABAC B-schedule stream decodes with zero warnings
 /// to `6ed6c2cec81a95e66e174817d4c3cf8a` (display order, packed yuv420p),
 /// which equals the local decode; `-skip_loop_filter all` yields

@@ -1,7 +1,7 @@
 ///|
 /// LAME block switcher of FFmpeg's AAC psy model: `psy_lame_window`
 /// (`libavcodec/aacpsy.c`), the callback registered as
-/// `ff_aac_psy_model.window` (FFmpeg 9.0.2 does not use `psy_3gpp_window` -
+/// `ff_aac_psy_model.window` (FFmpeg 9.0.3 does not use `psy_3gpp_window` -
 /// that one is `av_unused` dead code with a mismatching signature).
 ///
 /// One instance carries one channel's cross-frame grouping state

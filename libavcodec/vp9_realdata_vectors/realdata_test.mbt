@@ -1,5 +1,5 @@
 ///|
-/// libvpx-vp9 testsrc2, 128x96 crf30 g=3 alt-ref off, 10 frames.  Reference: FFmpeg 9.0.2 native vp9
+/// libvpx-vp9 testsrc2, 128x96 crf30 g=3 alt-ref off, 10 frames.  Reference: FFmpeg 9.0.3 native vp9
 /// decoder framemd5 (-threads 1).  Reproduce with
 /// scripts/emit_vp9_realdata_vectors.py.
 
@@ -15,7 +15,7 @@ let r1_md5 : Array[String] = [
 ]
 
 ///|
-test "vp9 realdata: 128x96 multi-P session matches FFmpeg 9.0.2" {
+test "vp9 realdata: 128x96 multi-P session matches FFmpeg 9.0.3" {
   let ivf = @libavutil.av_base64_decode(r1_ivf_b64, 1000000).unwrap()
   let decoder = @libavcodec.vp9_decoder_new()
   let frames = vp9_ivf_frames(ivf)
@@ -37,7 +37,7 @@ test "vp9 realdata: 128x96 multi-P session matches FFmpeg 9.0.2" {
 }
 
 ///|
-/// libvpx-vp9 testsrc2, 64x48 crf8 g=2 alt-ref off, 12 frames.  Reference: FFmpeg 9.0.2 native vp9
+/// libvpx-vp9 testsrc2, 64x48 crf8 g=2 alt-ref off, 12 frames.  Reference: FFmpeg 9.0.3 native vp9
 /// decoder framemd5 (-threads 1).  Reproduce with
 /// scripts/emit_vp9_realdata_vectors.py.
 
@@ -53,7 +53,7 @@ let r2_md5 : Array[String] = [
 ]
 
 ///|
-test "vp9 realdata: 64x48 high-quality dense-keyframe session matches FFmpeg 9.0.2" {
+test "vp9 realdata: 64x48 high-quality dense-keyframe session matches FFmpeg 9.0.3" {
   let ivf = @libavutil.av_base64_decode(r2_ivf_b64, 1000000).unwrap()
   let decoder = @libavcodec.vp9_decoder_new()
   let frames = vp9_ivf_frames(ivf)
@@ -75,7 +75,7 @@ test "vp9 realdata: 64x48 high-quality dense-keyframe session matches FFmpeg 9.0
 }
 
 ///|
-/// libvpx-vp9 testsrc2, 96x64 crf40 g=4 alt-ref on, 12 displayed frames.  Reference: FFmpeg 9.0.2 native vp9
+/// libvpx-vp9 testsrc2, 96x64 crf40 g=4 alt-ref on, 12 displayed frames.  Reference: FFmpeg 9.0.3 native vp9
 /// decoder framemd5 (-threads 1).  Reproduce with
 /// scripts/emit_vp9_realdata_vectors.py.
 
@@ -91,7 +91,7 @@ let r3_md5 : Array[String] = [
 ]
 
 ///|
-test "vp9 realdata: 96x64 alt-ref session with hidden frames matches FFmpeg 9.0.2" {
+test "vp9 realdata: 96x64 alt-ref session with hidden frames matches FFmpeg 9.0.3" {
   let ivf = @libavutil.av_base64_decode(r3_ivf_b64, 1000000).unwrap()
   let decoder = @libavcodec.vp9_decoder_new()
   let frames = vp9_ivf_frames(ivf)

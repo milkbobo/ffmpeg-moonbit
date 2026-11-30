@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 AAC-LC LATM from 650 Hz at 32 kHz (-b:a 40k).
+/// FFmpeg 9.0.3 AAC-LC LATM from 650 Hz at 32 kHz (-b:a 40k).
 let loas_mono_b64 : Bytes = b"VuD3IAASiB/nhuACYwuzGbGZcYlxiYGQABIlauUKIejIWpF1lue/PtMRe1ypkjY95LWQQOauYe6uye4uafq3735L7z3F6zYwMgkoo9ot" +
   b"tYk6rlsM7vJ7LPztg5ZpWkgjWESO8i4hI4iJT3cjOpLGL9d8G7p7q5t2Nt3SW3cxZpzViuXrZsrMOXsVxbCba1u21uNi42LbVNtU22Lj" +
   b"YuNa1WbjYuNi21TbTZ02dNnTWps6bOmzpsZmMSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUSUF8JUUUUUUUUUUUUUUUUUUUU" +
@@ -11,7 +11,7 @@ let loas_mono_b64 : Bytes = b"VuD3IAASiB/nhuACYwuzGbGZcYlxiYGQABIlauUKIejIWpF1lu
   b"1agDVq1agDVq1agD+39v7f24AFbgB4KAjEDaOAA="
 
 ///|
-/// FFmpeg 9.0.2 AAC-LC LATM from 440/660 Hz at 48 kHz (-b:a 96k).
+/// FFmpeg 9.0.3 AAC-LC LATM from 440/660 Hz at 48 kHz (-b:a 96k).
 let loas_stereo_b64 : Bytes = b"VuD4IAARkB/njuACYwuzGbGZcYlxiYGQAhKcgAN/gACas9JROuMd60a0lJRJJI8ZIuRIgZSzTn7ZuJZh4u/K9hEEKlkusv5NLeFgry9V" +
   b"ltia1XaZ5fmqpq2UslKoyaMmjJQpQpWhtDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMbNm5adB0ZDijwkXRkTQkFxSmZxLl/d69iSS" +
   b"QscMmomgCQkJGJGJTXWm3jg6vBr/7fwYGBkQMDVKj0wZEtYAAACKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK" +

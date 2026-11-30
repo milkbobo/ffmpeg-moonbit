@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 MPEG-TS demuxer slice:
+/// MoonBit port of the FFmpeg 9.0.3 MPEG-TS demuxer slice:
 /// `libavformat/mpegts.c` (`handle_packet`, `mpegts_push_data` PES assembly,
 /// `parse_pcr`, PAT/PMT section parsing and `ff_mpegts_stream_type`), with the
 /// 188/192/204-byte packet layouts from `mpegts_probe`/`mpegts_read_header`.

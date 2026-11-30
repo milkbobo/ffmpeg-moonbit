@@ -1,6 +1,6 @@
 ///|
 /// MKV demuxing of a real ffmpeg-made HEVC + AAC file: track parameters,
-/// packet table, and a HEVC decode round-trip against FFmpeg 9.0.2
+/// packet table, and a HEVC decode round-trip against FFmpeg 9.0.3
 /// framemd5s. The AAC packets are decoded to prove the demuxer feeds the
 /// decoder correctly (AAC content coverage lives in the libavcodec suites).
 

@@ -1,5 +1,5 @@
 ///|
-/// WebVTT segment writer for HLS subtitle renditions (FFmpeg 9.0.2
+/// WebVTT segment writer for HLS subtitle renditions (FFmpeg 9.0.3
 /// `webvttenc.c` layout: `WEBVTT` marker plus absolute cue timestamps).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

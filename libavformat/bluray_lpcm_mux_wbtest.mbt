@@ -23,7 +23,7 @@ test "Blu-ray LPCM HDMV export preserves PCM, speaker mapping, and the final sho
     let media = MediaFile::open(data)
     assert_eq(media.streams()[0].codec_id, "pcm_bluray")
     let first = media.next_packet().unwrap()
-    // FFmpeg 9.0.2 drops the top eight bits when encoding 24-bit 7.1.
+    // FFmpeg 9.0.3 drops the top eight bits when encoding 24-bit 7.1.
     // That fixture is verified by comparing FFmpeg-decoded PCM with the source.
     assert_eq(caf_md5(first.data), first_hash)
     assert_eq(

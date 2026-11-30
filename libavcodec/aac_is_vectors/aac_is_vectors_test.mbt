@@ -2,7 +2,7 @@
 /// Black-box regression for the ported intensity stereo search.
 ///
 /// Expected values come from `_ref/aacenc/aac_ref.exe --is`, which runs the
-/// unmodified FFmpeg 9.0.2 `ff_aac_search_for_is` (`libavcodec/aacenc_is.c`) on
+/// unmodified FFmpeg 9.0.3 `ff_aac_search_for_is` (`libavcodec/aacenc_is.c`) on
 /// the channel-pair state the MoonBit encoder reaches at its stereo stage.
 /// Regenerate with:
 ///   bash _ref/aacenc/build.sh
@@ -27,7 +27,7 @@
 /// flags and `cpe->is_mode` - is asserted exactly, and so are the magnitudes:
 /// one test per tool, both pinning the comparison itself rather than only its
 /// outcome.
-test "AAC intensity stereo matches FFmpeg 9.0.2 aacenc_is.c (4 frames x 49 bands)" {
+test "AAC intensity stereo matches FFmpeg 9.0.3 aacenc_is.c (4 frames x 49 bands)" {
   let swb = match @libavcodec.aac_swb_tables(4) {
     Ok(v) => v
     Err(e) => {
@@ -151,7 +151,7 @@ test "AAC intensity stereo matches FFmpeg 9.0.2 aacenc_is.c (4 frames x 49 bands
 /// settled it, the two distortion sums and the outgoing `sf_idx`/`band_type`;
 /// everything is compared exactly, on the state our own (bit-exact) intensity
 /// stage produced.
-test "AAC mid/side search matches FFmpeg 9.0.2 aaccoder.c (4 frames x 49 bands)" {
+test "AAC mid/side search matches FFmpeg 9.0.3 aaccoder.c (4 frames x 49 bands)" {
   let swb = match @libavcodec.aac_swb_tables(4) {
     Ok(v) => v
     Err(e) => {

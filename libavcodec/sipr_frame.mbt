@@ -1,5 +1,5 @@
 ///|
-/// The SIPR frame below 16 kHz (`decode_frame` of FFmpeg 9.0.2
+/// The SIPR frame below 16 kHz (`decode_frame` of FFmpeg 9.0.3
 /// `libavcodec/sipr.c`) and the `lsp.c` functions it builds on. See
 /// `sipr.mbt` for the module notes. Original FFmpeg code is LGPL-2.1-or-later;
 /// this port keeps the same license.

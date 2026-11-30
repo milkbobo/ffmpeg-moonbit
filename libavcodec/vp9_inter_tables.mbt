@@ -1,5 +1,5 @@
 ///|
-/// VP9 inter-prediction tables extracted from FFmpeg 9.0.2
+/// VP9 inter-prediction tables extracted from FFmpeg 9.0.3
 /// `libavcodec/vp9data.c` and `libavcodec/vp9dsp.c`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (C) 2013

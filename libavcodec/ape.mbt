@@ -1,5 +1,5 @@
 ///|
-/// Monkey's Audio (APE) lossless decoder — MoonBit port of FFmpeg 9.0.2
+/// Monkey's Audio (APE) lossless decoder — MoonBit port of FFmpeg 9.0.3
 /// `libavcodec/apedec.c` (the `ff_ape_decoder` pure-algorithm core).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
@@ -1893,7 +1893,11 @@ pub fn ApeDecoder::decode_frame(
         self.gb.skip(offset)
       }
     }
-    if nblocks <= 0 || nblocks > 268435455 - 8 {
+    // Legacy streams (< 3930) decode a whole packet per call, so their block
+    // count is bounded to 73728 instead of the 28-bit maximum (FFmpeg 9.0.3).
+    if nblocks <= 0 ||
+      nblocks > 268435455 - 8 ||
+      (self.fileversion < 3930 && nblocks > 73728) {
       return Err("ape: invalid sample count \{nblocks}")
     }
     // Initialize the frame decoder

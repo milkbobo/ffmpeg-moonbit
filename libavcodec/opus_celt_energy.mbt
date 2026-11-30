@@ -1,5 +1,5 @@
 ///|
-/// CELT frame setup through fine-energy decoding, ported from FFmpeg 9.0.2
+/// CELT frame setup through fine-energy decoding, ported from FFmpeg 9.0.3
 /// opus/dec_celt.c. Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla
 /// Corporation, 2016 Rostislav Pehlivanov. LGPL-2.1-or-later.
 /// This is intermediate pre-PVQ state, not PCM

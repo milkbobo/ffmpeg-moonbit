@@ -1,5 +1,5 @@
 ///|
-/// Real FFmpeg 9.0.2 WAV with a `LIST`/`INFO` chunk (IART/INAM/IPRD/IPRT/ISFT).
+/// Real FFmpeg 9.0.3 WAV with a `LIST`/`INFO` chunk (IART/INAM/IPRD/IPRT/ISFT).
 
 ///|
 fn wavtags_concat(parts : Array[Bytes]) -> Bytes {

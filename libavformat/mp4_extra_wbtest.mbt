@@ -615,10 +615,9 @@ fn xsidx(
 }
 
 ///|
-/// mfra trailer with a v1 tfra of the given (time, offset) entries, plus
-/// the trailing `mfro` box whose last word carries the mfra size (this is
-/// what `mov_read_mfra` probes from the end of the file).
-fn xmfra(entries : Array[(Int64, Int64)]) -> Array[Byte] {
+/// v1 `tfra` box with the given (time, offset) entries. All three auxiliary
+/// fields (`traf`/`trun`/`sample` sizes) are one byte wide.
+fn xtfra_v1(entries : Array[(Int64, Int64)]) -> Array[Byte] {
   let tfra : Array[Byte] = []
   xpush(tfra, xbytes([1]))
   xpush(tfra, xb24(0))
@@ -631,7 +630,15 @@ fn xmfra(entries : Array[(Int64, Int64)]) -> Array[Byte] {
     xpush(tfra, xb64(o.reinterpret_as_uint64()))
     xpush(tfra, xbytes([0, 0, 0]))
   }
-  let tfra_box = xbox("tfra", tfra)
+  xbox("tfra", tfra)
+}
+
+///|
+/// mfra trailer with a v1 tfra of the given (time, offset) entries, plus
+/// the trailing `mfro` box whose last word carries the mfra size (this is
+/// what `mov_read_mfra` probes from the end of the file).
+fn xmfra(entries : Array[(Int64, Int64)]) -> Array[Byte] {
+  let tfra_box = xtfra_v1(entries)
   // mfra size = header(8) + tfra + mfro(8 + 4 + 4).
   let mfra_size = 8 + tfra_box.length() + 16
   let mfro = xbox(
@@ -698,6 +705,112 @@ test "mov: sidx references are recorded and set the track duration" {
   assert_eq(t.samples.length(), 4)
   assert_eq(t.samples[0].dts, 0)
   assert_eq(t.samples[2].dts, 1000)
+}
+
+///|
+/// mfra trailer holding a valid tfra, then a tfra whose declared size is 0
+/// followed by its body bytes (as a truncated or crafted file would carry).
+fn xmfra_zero_size_tfra(entries : Array[(Int64, Int64)]) -> Array[Byte] {
+  let zero : Array[Byte] = []
+  xpush(zero, xb32(0)) // declared size: 0
+  xpush(zero, xbytes([0x74, 0x66, 0x72, 0x61])) // "tfra"
+  xpush(zero, xbytes([1, 0, 0, 0])) // version 1, flags
+  xpush(zero, xb32(1)) // track id
+  xpush(zero, xb32(0)) // field length
+  xpush(zero, xb32(0)) // item count
+  let tfra_box = xtfra_v1(entries)
+  let mfra_size = 8 + tfra_box.length() + zero.length() + 16
+  let mfro = xbox(
+    "mfro",
+    xconcat([xb32(0), xb32(mfra_size.reinterpret_as_uint())]),
+  )
+  xbox("mfra", xconcat([tfra_box, zero, mfro]))
+}
+
+///|
+test "mov: a tfra box smaller than its header ends the mfra scan" {
+  // FFmpeg 9.0.3 `read_tfra` rejects a tfra below its 24-byte header: with
+  // a declared size of 0 the scan would seek back to the same box and read
+  // it forever.
+  let all : Array[Byte] = []
+  xpush(all, xftyp("isom"))
+  xpush(all, xfrag_init())
+  let (moof1, mdat1) = xmoof(
+    Some(0),
+    0,
+    [],
+    [(100, 500, 0x02000000), (100, 500, 0x01010000)],
+    xfill(200),
+  )
+  let ref1_size = moof1.length() + mdat1.length()
+  let sidx1 = xsidx(1000, 0, [(ref1_size.reinterpret_as_uint(), 1000)])
+  let moof1_off = all.length() + sidx1.length()
+  xpush(all, sidx1)
+  xpush(all, moof1)
+  xpush(all, mdat1)
+  xpush(all, xmfra_zero_size_tfra([(0, moof1_off.to_int64())]))
+  let movie = av_mov_open(Bytes::from_array(all[:])).unwrap()
+  // The valid tfra is kept and the undersized one stops the scan.
+  assert_eq(movie.mfra.length(), 1)
+  assert_eq(movie.mfra[0].entries.length(), 1)
+  assert_eq(movie.mfra[0].entries[0].offset, moof1_off.to_int64())
+  assert_eq(movie.mfra[0].entries[0].time, 0)
+  // The movie itself is unaffected.
+  assert_eq(movie.tracks[0].samples.length(), 2)
+}
+
+///|
+test "mov: an explicit zero sample size in trun stays in the index" {
+  // FFmpeg 9.0.3 keeps explicitly sized empty samples so that sample
+  // numbering and timing are preserved (a fragmented recording with an
+  // occasional empty sample); FFmpeg 9.0.3 rejected the whole file.
+  let all : Array[Byte] = []
+  xpush(all, xftyp("isom"))
+  xpush(all, xfrag_init())
+  let (moof, mdat) = xmoof(
+    Some(0),
+    0,
+    [],
+    [(100, 500, 0x02000000), (0, 500, 0x02000000), (100, 500, 0x02000000)],
+    xfill(200),
+  )
+  xpush(all, moof)
+  xpush(all, mdat)
+  let movie = av_mov_open(Bytes::from_array(all[:])).unwrap()
+  let t = movie.tracks[0]
+  assert_eq(t.samples.length(), 3)
+  assert_eq(t.samples[0].size, 100)
+  assert_eq(t.samples[1].size, 0)
+  assert_eq(t.samples[2].size, 100)
+  assert_eq(t.samples[1].dts, 500)
+  assert_eq(t.samples[2].dts, 1000)
+  // The empty sample consumes no data: the next sample starts where it does.
+  assert_eq(t.samples[2].offset - t.samples[1].offset, 0L)
+}
+
+///|
+test "mov: a trun inheriting a zero default sample size is rejected" {
+  // The tfhd declares no default sample size and the trun carries no
+  // per-sample sizes, so every sample would be empty.
+  let trun : Array[Byte] = []
+  xpush(trun, xbytes([0]))
+  xpush(trun, xb24(0x0501)) // data-offset | duration | flags
+  xpush(trun, xb32(1))
+  xpush(trun, xb32(0)) // data offset (rejected before it is used)
+  xpush(trun, xb32(500)) // duration
+  xpush(trun, xb32(0x02000000)) // flags
+  let moof = xbox(
+    "moof",
+    xconcat([
+      xbox("mfhd", xbytes([0, 0, 0, 0])),
+      xbox("traf", xconcat([xtfhd(1), xbox("trun", trun)])),
+    ]),
+  )
+  let all : Array[Byte] = []
+  xpush(all, xftyp("isom"))
+  xpush(all, xfrag_init())
+  xpush(all, moof)
+  assert_true(av_mov_open(Bytes::from_array(all[:])) is Err(_))
 }
 
 ///|
@@ -1054,4 +1167,67 @@ test "mov: saiz/saio stream-level auxiliary info builds the encryption samples" 
   assert_eq(e0.subsamples.length(), 0)
   let e1 = t.cenc_samples[1].unwrap()
   assert_eq(e1.iv[0], 0xB2)
+}
+
+
+///|
+/// QuickTime AudioSampleEntry version 2 with a 64-bit IEEE sample rate. */
+fn xaudio_entry_v2(codec : String, rate_bits : UInt64) -> Array[Byte] {
+  xaudio_entry_common(
+    codec,
+    xconcat([
+      xbytes(Array::make(6, 0)),
+      xb16(1),
+      xb16(2), // entry version
+      xb16(0), // revision
+      xb32(0), // vendor
+      xb16(2),
+      xb16(16),
+      xb16(0),
+      xb16(0),
+      xb32(48000 << 16),
+      xb32(72), // sizeof struct only
+      xb64(rate_bits),
+      xb32(2), // channels
+      xb32(0x7F000000),
+      xb32(16), // bits per sample
+      xb32(0), // lpcm format specific flag
+      xb32(4), // bytes per frame
+      xb32(1), // samples per frame
+    ]),
+    [],
+  )
+}
+
+///|
+/// 9.0.3: stsd v2 rates that are NaN, negative or beyond INT_MAX are rejected.
+test "mov: stsd v2 rejects unrepresentable sample rates" {
+  for rate_bits in [
+    0x7FF8000000000000UL, // NaN
+    0xC014000000000000UL, // -5.0
+    0x42021C0000000000UL, // 8e9, beyond INT_MAX
+  ] {
+    let stbl = xstbl([
+      xstsd([xaudio_entry_v2("mp4a", rate_bits)]),
+      xstts([(10, 1024)]),
+      xstsc([(1, 10, 1)]),
+      xstsz_const(100, 10),
+      xstco([2000]),
+    ])
+    let trak = xtrak([xtkhd(1), xmdia([xmdhd(44100, 10240), xhdlr("soun"), stbl])])
+    let bytes = xbuild([xmoov([xmvhd(44100, 10240), trak]), xmdat([])])
+    assert_true(av_mov_open(bytes) is Err(_))
+  }
+  // 48000.0 still opens and lands on the track
+  let stbl = xstbl([
+    xstsd([xaudio_entry_v2("mp4a", 0x40E7700000000000UL)]),
+    xstts([(10, 1024)]),
+    xstsc([(1, 10, 1)]),
+    xstsz_const(100, 10),
+    xstco([2000]),
+  ])
+  let trak = xtrak([xtkhd(1), xmdia([xmdhd(44100, 10240), xhdlr("soun"), stbl])])
+  let bytes = xbuild([xmoov([xmvhd(44100, 10240), trak]), xmdat([])])
+  let movie = av_mov_open(bytes).unwrap()
+  assert_eq(movie.tracks[0].sample_rate, 48000)
 }

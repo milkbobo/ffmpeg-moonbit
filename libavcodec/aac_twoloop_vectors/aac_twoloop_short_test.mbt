@@ -3,7 +3,7 @@
 /// quantiser search.
 ///
 /// Expected values come from `_ref/aacenc/vectors_short.txt`, produced by
-/// running the unmodified FFmpeg 9.0.2 `aaccoder_twoloop.h` on the same eight
+/// running the unmodified FFmpeg 9.0.3 `aaccoder_twoloop.h` on the same eight
 /// windows the port analyses (the harness forces `EIGHT_SHORT_SEQUENCE`, since
 /// upstream only reaches it when the psy model's block switcher asks for it).
 /// Regenerate with:
@@ -39,7 +39,7 @@ let aac_two_seq_long_start : Int32 = 1
 let aac_two_seq_eight_short : Int32 = 2
 
 ///|
-test "twoloop eight short windows matches FFmpeg 9.0.2 aaccoder.c (5 frames x 8 windows)" {
+test "twoloop eight short windows matches FFmpeg 9.0.3 aaccoder.c (5 frames x 8 windows)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes_short()
   if sizes.length() != 14 {

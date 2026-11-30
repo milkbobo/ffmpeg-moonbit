@@ -1,5 +1,5 @@
 ///|
-/// HEVC reference picture management, ported from FFmpeg 9.0.2
+/// HEVC reference picture management, ported from FFmpeg 9.0.3
 /// `libavcodec/hevc/refs.c` (`ff_hevc_set_new_ref`, `ff_hevc_frame_rps`,
 /// `ff_hevc_slice_rpl`, `find_ref_idx`, `add_candidate_ref`,
 /// `generate_missing_ref`) and `libavcodec/hevc/mvs.c` (`mv_scale`,

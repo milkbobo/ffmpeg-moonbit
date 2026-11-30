@@ -1,5 +1,5 @@
 ///|
-/// Yamaha SMAF audio-track layout from FFmpeg 9.0.2 mmf.c.
+/// Yamaha SMAF audio-track layout from FFmpeg 9.0.3 mmf.c.
 /// Copyright (c) 2005 Vidar Madsen. LGPL-2.1-or-later.
 let mmf_rates : FixedArray[Int32] = [4000, 8000, 11025, 22050, 44100]
 

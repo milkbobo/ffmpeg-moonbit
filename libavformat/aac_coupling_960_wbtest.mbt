@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 generated PCM, with CCE declarations in MP4 ASC/PCE.
+/// FFmpeg 9.0.3 generated PCM, with CCE declarations in MP4 ASC/PCE.
 /// LGPL-2.1-or-later.
 test "aac CCE 960: independent source overlap and CPE selection match FFmpeg" {
   let asc = @libavutil.av_base64_decode(

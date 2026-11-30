@@ -1,4 +1,4 @@
-// Original FFmpeg 9.0.2 celt.c/dec_celt.c golden results.
+// Original FFmpeg 9.0.3 celt.c/dec_celt.c golden results.
 // Produced by scripts/opus_celt_reference.c, embedded with
 // scripts/emit_opus_celt_vectors.mbtx. LGPL-2.1-or-later.
 // A/E/R/Z: allocation, synthetic setup, real 5.1 setup, silence setup.

@@ -84,3 +84,14 @@ test "av_add_stable reproduces FFmpeg's AAC-in-TS timestamp walk" {
   // An increment below one tick cannot move the timestamp.
   assert_eq(av_add_stable(tb, 7L, av_make_q(1, 180000), 1L), 7L)
 }
+
+
+///|
+/// `av_sat_sub64` saturates at the Int64 bounds instead of wrapping.
+test "av_sat_sub64 saturates at the Int64 bounds" {
+  assert_eq(av_sat_sub64(5L, 3L), 2L)
+  assert_eq(av_sat_sub64(-5L, -3L), -2L)
+  assert_eq(av_sat_sub64(-9223372036854775808L, 1L), -9223372036854775808L)
+  assert_eq(av_sat_sub64(0L, -9223372036854775808L), 9223372036854775807L)
+  assert_eq(av_sat_sub64(-9223372036854775808L, -9223372036854775808L), 0L)
+}

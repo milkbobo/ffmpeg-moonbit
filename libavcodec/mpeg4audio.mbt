@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/mpeg4audio.c`
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/mpeg4audio.c`
 /// (`ff_mpeg4audio_get_config_gb` / `avpriv_mpeg4audio_get_config2`), the
 /// parser of the MPEG-4 AudioSpecificConfig found inside an `esds` box.
 ///

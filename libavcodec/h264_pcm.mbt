@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 h264_cabac.c I_PCM: rewind arithmetic lookahead, read samples,
+/// FFmpeg 9.0.3 h264_cabac.c I_PCM: rewind arithmetic lookahead, read samples,
 /// then restart arithmetic decoding while retaining probability contexts.
 /// Copyright (c) 2003 Michael Niedermayer. LGPL-2.1-or-later.
 fn h264_decode_pcm_cabac(

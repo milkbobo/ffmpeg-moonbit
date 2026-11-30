@@ -1,4 +1,4 @@
-/// MoonBit port of the encode side of FFmpeg 9.0.2 `opus/pvq.c`:
+/// MoonBit port of the encode side of FFmpeg 9.0.3 `opus/pvq.c`:
 /// `ppp_pvq_search_c`, `celt_exp_rotation`, `celt_alg_quant`, and the
 /// recursive `quant_band_template` with `quant = 1`. Reuses the shared
 /// integer helpers from `opus_celt_math.mbt` and the PVQ tables from

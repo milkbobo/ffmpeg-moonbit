@@ -1,5 +1,5 @@
 ///|
-/// Perceptual noise substitution, encoder side: `mark_pns` from FFmpeg 9.0.2
+/// Perceptual noise substitution, encoder side: `mark_pns` from FFmpeg 9.0.3
 /// `libavcodec/aaccoder.c:631`, both window shapes - one long window or the
 /// eight short windows walked in their `w += group_len[w]` groups.
 ///

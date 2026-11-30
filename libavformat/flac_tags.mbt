@@ -1,6 +1,6 @@
 ///|
 /// FLAC Vorbis comments (`VORBIS_COMMENT` metadata block, type 4): reader and
-/// a post-processing writer, following FFmpeg 9.0.2 `flacenc.c` /
+/// a post-processing writer, following FFmpeg 9.0.3 `flacenc.c` /
 /// `vorbiscomment.c`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

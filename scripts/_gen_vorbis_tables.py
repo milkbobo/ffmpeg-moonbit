@@ -1,4 +1,4 @@
-"""Generate libavcodec/vorbis_tables.mbt from the FFmpeg 9.0.2 Vorbis sources.
+"""Generate libavcodec/vorbis_tables.mbt from the FFmpeg 9.0.3 Vorbis sources.
 
 Run from the moonbit/ directory:
     python scripts/_gen_vorbis_tables.py
@@ -72,7 +72,7 @@ def main():
     lines = []
     lines.append("///|")
     lines.append("/// Vorbis window slopes and floor1 curve table, extracted from")
-    lines.append("/// FFmpeg 9.0.2 `libavcodec/vorbis_data.c` by `scripts/_gen_vorbis_tables.py`.")
+    lines.append("/// FFmpeg 9.0.3 `libavcodec/vorbis_data.c` by `scripts/_gen_vorbis_tables.py`.")
     lines.append("///")
     lines.append("/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.")
     lines.append("")

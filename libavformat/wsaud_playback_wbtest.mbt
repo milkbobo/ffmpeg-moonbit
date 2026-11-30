@@ -5,7 +5,7 @@ let wsaud_snd1_fixture = b"IlYsAAAAIAAAAAABDgAXAK/eAAAB5BtB8KavtIL+CP+vxAIABQCv3
 let wsaud_stereo_fixture = b"IlYgAAAAQAAAAANjCAAgAK/eAABwd3d3d5d3/wgAIACv3gAAqRPcAby5q8w="
 
 ///|
-/// References from FFmpeg 9.0.2. IMA includes two shortened chunks from
+/// References from FFmpeg 9.0.3. IMA includes two shortened chunks from
 /// the FATE excellent.aud sample and from an FFmpeg-encoded stereo file.
 /// The SND1 payload exercises both ADPCM widths, deltas, literals and runs.
 test "Westwood AUD IMA and SND1 playback match FFmpeg PCM" {

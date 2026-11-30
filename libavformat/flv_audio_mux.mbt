@@ -108,26 +108,34 @@ pub fn DecodedAudio::to_flv_nellymoser(
   let mut pos = 0
   while pos < pcm.length() {
     let end = (pos + 256).min(pcm.length())
-    if encoder.encode(pcm[pos:end]) is Some(block) {
-      let start = blocks * 256L - 128L
-      blocks += 1L
+    match encoder.encode(pcm[pos:end]) {
+      Some(Ok(block)) => {
+        let start = blocks * 256L - 128L
+        blocks += 1L
+        let timestamp = @libavutil.av_rescale(start, 1000L, rate) + shift
+        if flv_write_audio_tag(out, timestamp, prefix, block[:]) is Err(error) {
+          raise DecodeError(error)
+        }
+      }
+      Some(Err(e)) => raise DecodeError(e)
+      None => ()
+    }
+    pos = end
+  }
+  match encoder.flush() {
+    Some(Ok(block)) => {
+      // The queue is drained: the timestamp comes from its first entry, moved
+      // on by the samples the last block was short of. A short frame that no
+      // full frame preceded is that entry itself, already past them.
+      let short = if blocks == 1L { 0L } else { tail }
+      let start = blocks * 256L - 128L - short
       let timestamp = @libavutil.av_rescale(start, 1000L, rate) + shift
       if flv_write_audio_tag(out, timestamp, prefix, block[:]) is Err(error) {
         raise DecodeError(error)
       }
     }
-    pos = end
-  }
-  if encoder.flush() is Some(block) {
-    // The queue is drained: the timestamp comes from its first entry, moved
-    // on by the samples the last block was short of. A short frame that no
-    // full frame preceded is that entry itself, already past them.
-    let short = if blocks == 1L { 0L } else { tail }
-    let start = blocks * 256L - 128L - short
-    let timestamp = @libavutil.av_rescale(start, 1000L, rate) + shift
-    if flv_write_audio_tag(out, timestamp, prefix, block[:]) is Err(error) {
-      raise DecodeError(error)
-    }
+    Some(Err(e)) => raise DecodeError(e)
+    None => ()
   }
   Bytes::from_array(out)
 }

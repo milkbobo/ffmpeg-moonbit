@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the MP4/MOV demuxer core of FFmpeg 9.0.2
+/// MoonBit port of the MP4/MOV demuxer core of FFmpeg 9.0.3
 /// (`libavformat/mov.c`), scoped to container parsing and sample-table
 /// extraction.
 ///
@@ -1459,7 +1459,7 @@ fn parse_stsd_video(st : MovState, r : AvioContext) -> Unit {
 /// the PCM packing (`samples_per_frame`/`bytes_per_frame`) needed by the
 /// chunked audio index path, and the codec-specific packing defaults
 /// (`av_get_bits_per_sample` for the PCM fourccs).
-fn parse_stsd_audio(st : MovState, r : AvioContext) -> Unit {
+fn parse_stsd_audio(st : MovState, r : AvioContext) -> Unit raise MovError {
   let version = r.avio_rb16()
   if st.movie.isom {
     let _ = r.avio_skip(6L) // reserved
@@ -1483,9 +1483,12 @@ fn parse_stsd_audio(st : MovState, r : AvioContext) -> Unit {
       let _ = r.avio_rb32() // bytes per sample
     } else if version == 2 {
       let _ = r.avio_rb32() // sizeof struct only
-      st.cur.sample_rate = mov_int2double(r.avio_rb64())
-        .to_int()
-        .reinterpret_as_uint()
+      let rate = mov_int2double(r.avio_rb64())
+      // 9.0.3: NaN, negative and out-of-range rates are rejected
+      if rate.is_nan() || rate < 0.0 || rate > 2147483647.0 {
+        raise InvalidData("invalid sample rate in stsd v2")
+      }
+      st.cur.sample_rate = rate.to_int().reinterpret_as_uint()
       st.cur.channels = r.avio_rb32()
       let _ = r.avio_rb32() // always 0x7F000000
       st.cur.bits_per_sample = r.avio_rb32()
@@ -2187,6 +2190,14 @@ fn parse_trun(
       if (flags & trun_first_sample_flags) != 0 {
         first_sample_flags = r.avio_rb32()
       }
+      // Explicit zero sizes are bounded by the trun payload. A zero default
+      // size that every sample inherits is rejected before the sample index
+      // is touched (`mov_read_trun`, FFmpeg 9.0.3).
+      if entries != 0 &&
+        st.frag.size == 0U &&
+        (flags & trun_sample_size) == 0U {
+        raise InvalidData("trun inherits a zero sample size")
+      }
       // Bound the entry count to what the atom can still hold.
       let opt_bytes = (if (flags & trun_data_offset) != 0 { 4 } else { 0 }) +
         (if (flags & trun_first_sample_flags) != 0 { 4 } else { 0 })
@@ -2294,9 +2305,6 @@ fn parse_trun(
         distance = distance + 1
         dts = dts + sample_duration.to_int64()
         offset = offset + sample_size.to_int64()
-        if sample_size == 0 {
-          raise InvalidData("zero sample size in trun")
-        }
       }
       st.frag.next_trun_dts = Some(dts + track.time_offset)
       st.frag.implicit_offset = offset
@@ -3069,11 +3077,12 @@ fn get_edit_list_entry(
     return None
   }
   duration = mov_rescale(duration, track.timescale, movie.timescale)
-  // `duration + (uint64_t)media_time > INT64_MAX` with wrapping u64 math:
-  // media_time -1 (empty edit) wraps around and keeps the duration.
-  let sum = duration.reinterpret_as_uint64() +
-    media_time.reinterpret_as_uint64()
-  if sum > 9223372036854775807UL {
+  // A negative rescaled duration is an overflow, and so is a media time
+  // that leaves no room for the duration. The media time is a composition
+  // time and may legitimately be negative; an empty edit (-1) keeps its
+  // duration (`get_edit_list_entry`, FFmpeg 9.0.3).
+  if duration < 0L ||
+    media_time > 9223372036854775807L - duration {
     duration = 0L
   }
   Some((media_time, duration))
@@ -3204,6 +3213,9 @@ fn mov_fix_index(st : MovState, track : Mp4Track) -> Unit {
       track.dts_shift.to_int64()
   }
   let start_dts = edit_list_dts_entry_end
+  // An edit list must not expand the sample index without bound
+  // (`max_entries`, FFmpeg 9.0.3).
+  let max_entries = nb_old.to_int64() * 16L + 65536L
   let mut edit_list_index = 0
   let mut stop_outer = false
   while stop_outer == false {
@@ -3222,8 +3234,15 @@ fn mov_fix_index(st : MovState, track : Mp4Track) -> Unit {
       break
     }
     num_discarded_begin = 0
-    if found_non_empty_edit == false && edit_list_media_time == -1 {
-      empty_edits_sum_duration = empty_edits_sum_duration + edit_list_duration
+    // Every empty edit is skipped. The leading ones still count towards the
+    // start time; later ones only advance the timeline, so the next edit
+    // starts after the gap instead of replaying the track from media time
+    // -1 (FFmpeg 9.0.3).
+    if edit_list_media_time == -1 {
+      if found_non_empty_edit == false {
+        empty_edits_sum_duration = empty_edits_sum_duration +
+          edit_list_duration
+      }
       continue
     }
     found_non_empty_edit = true
@@ -3242,7 +3261,7 @@ fn mov_fix_index(st : MovState, track : Mp4Track) -> Unit {
     // earlier to cover decoder delay.
     let mut search_timestamp = edit_list_media_time
     if media_is_audio(track.media_type) {
-      let back = search_timestamp - track.timescale.to_int64()
+      let back = @libavutil.av_sat_sub64(search_timestamp, track.timescale.to_int64())
       search_timestamp = if back > e_old[0].dts { back } else { e_old[0].dts }
     }
     let found = match
@@ -3277,6 +3296,13 @@ fn mov_fix_index(st : MovState, track : Mp4Track) -> Unit {
         // Iterate over the old index and arrange it according to the edit.
         let mut stop_inner = false
         while index < nb_old && stop_inner == false {
+          if new_samples.length().to_int64() >= max_entries {
+            // "Edit list expands the sample index beyond N entries": keep
+            // what has been rebuilt so far (the C's `goto truncated`).
+            stop_inner = true
+            stop_outer = true
+            break
+          }
           let current = index
           let frame_duration : Int64 = if current + 1 < nb_old {
             e_old[current + 1].dts - e_old[current].dts

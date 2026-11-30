@@ -1,5 +1,5 @@
 ///|
-/// Pro Pinball soundbanks from FFmpeg 9.0.2 pp_bnk.c.
+/// Pro Pinball soundbanks from FFmpeg 9.0.3 pp_bnk.c.
 /// Copyright (C) 2020 Zane van Iperen. LGPL-2.1-or-later.
 pub struct PpBnk {
   sample_rate : Int32

@@ -1,5 +1,5 @@
 ///|
-/// Real FFmpeg 9.0.2 MP3 with an ID3v2.4 tag (UTF-8 text frames, TSSE and a
+/// Real FFmpeg 9.0.3 MP3 with an ID3v2.4 tag (UTF-8 text frames, TSSE and a
 /// `TXXX` comment frame).
 
 ///|

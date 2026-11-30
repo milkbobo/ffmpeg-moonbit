@@ -1,5 +1,5 @@
 ///|
-/// GameCube RSD audio demuxing based on FFmpeg 9.0.2 rsd.c.
+/// GameCube RSD audio demuxing based on FFmpeg 9.0.3 rsd.c.
 /// LGPL-2.1-or-later.
 fn probe_rsd(pd : ProbeData) -> Int32 {
   let data = pd.buf

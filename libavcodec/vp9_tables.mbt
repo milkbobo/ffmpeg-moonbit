@@ -1,5 +1,5 @@
 ///|
-/// VP9 decoder tables, batch-extracted from FFmpeg 9.0.2
+/// VP9 decoder tables, batch-extracted from FFmpeg 9.0.3
 /// `libavcodec/vp9data.c` by `scripts/extract_vp9_tables.py`
 /// (no manual transcription; `--check` re-parses and diffs value by value).
 ///

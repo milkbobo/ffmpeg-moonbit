@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the HLS playlist layer from FFmpeg 9.0.2
+/// MoonBit port of the HLS playlist layer from FFmpeg 9.0.3
 /// `libavformat/hls.c` (`parse_playlist`, `parse_playlist_line`,
 /// `parse_media_playlist`, `parse_master_playlist`, attribute and byte-range
 /// helpers) and `libavformat/hlsproto.c` URL handling.

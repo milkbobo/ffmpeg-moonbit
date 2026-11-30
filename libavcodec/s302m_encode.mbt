@@ -1,5 +1,5 @@
 ///|
-/// SMPTE 302M encoder derived from FFmpeg 9.0.2 s302menc.c.
+/// SMPTE 302M encoder derived from FFmpeg 9.0.3 s302menc.c.
 /// LGPL-2.1-or-later.
 pub struct S302mEncoder {
   priv channels : Int32

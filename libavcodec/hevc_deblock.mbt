@@ -1,5 +1,5 @@
 ///|
-/// HEVC deblocking filter, ported from FFmpeg 9.0.2
+/// HEVC deblocking filter, ported from FFmpeg 9.0.3
 /// `libavcodec/hevc/filter.c` and `libavcodec/h26x/h2656_deblock_template.c`
 /// for 8/10/12-bit monochrome/4:2:0/4:2:2/4:4:4 pictures (no PCM, no transquant
 /// bypass). Tile and
@@ -497,13 +497,15 @@ pub fn hevc_deblock_picture(
             } else {
               0
             }
+            // A vertical edge belongs to the CTB holding its q side, so it
+            // always takes the current CTB's offsets.
             let tc0 = if bs0 == 2 {
-              hevc_chroma_tc(pps, sps, qp0, chroma, tc_offset) << bd_shift
+              hevc_chroma_tc(pps, sps, qp0, chroma, cur_tc_offset) << bd_shift
             } else {
               0
             }
             let tc1 = if bs1 == 2 {
-              hevc_chroma_tc(pps, sps, qp1, chroma, tc_offset) << bd_shift
+              hevc_chroma_tc(pps, sps, qp1, chroma, cur_tc_offset) << bd_shift
             } else {
               0
             }
@@ -524,7 +526,6 @@ pub fn hevc_deblock_picture(
           x = x + 8 * h
         }
         if y != 0 {
-          tc_offset = if x0 > 0 { left_tc_offset } else { cur_tc_offset }
           let mut x_end2c = x_end
           if x_end != sps.width {
             x_end2c = x_end - 8 * h
@@ -534,6 +535,10 @@ pub fn hevc_deblock_picture(
             let bs0 = horizontal_bs[(x + y * bs_width) >> 2]
             let bs1 = horizontal_bs[(x + 4 * h + y * bs_width) >> 2]
             if bs0 == 2 || bs1 == 2 {
+              // Both sample groups of a horizontal edge take the offsets of
+              // the CTB that holds them: the current one, or the left one
+              // for the first column (FFmpeg 9.0.3; 9.0.2 mixed the two).
+              let off = if x >= x0 { cur_tc_offset } else { left_tc_offset }
               let qp0 = if bs0 == 2 {
                 (
                   hevc_qp_at(sps, qp_y_tab, x, y - 1) +
@@ -555,12 +560,12 @@ pub fn hevc_deblock_picture(
                 0
               }
               let tc0 = if bs0 == 2 {
-                hevc_chroma_tc(pps, sps, qp0, chroma, tc_offset) << bd_shift
+                hevc_chroma_tc(pps, sps, qp0, chroma, off) << bd_shift
               } else {
                 0
               }
               let tc1 = if bs1 == 2 {
-                hevc_chroma_tc(pps, sps, qp1, chroma, cur_tc_offset) << bd_shift
+                hevc_chroma_tc(pps, sps, qp1, chroma, off) << bd_shift
               } else {
                 0
               }

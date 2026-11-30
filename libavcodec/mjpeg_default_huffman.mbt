@@ -1,5 +1,5 @@
 ///|
-/// Standard JPEG Huffman tables from FFmpeg n9.0.2 libavcodec/jpegtabs.h.
+/// Standard JPEG Huffman tables from FFmpeg n9.0.3 libavcodec/jpegtabs.h.
 /// Copyright (c) 2000, 2001 Fabrice Bellard; 2003 Alex Beregszaszi;
 /// 2003-2004 Michael Niedermayer. LGPL-2.1-or-later.
 /// FFmpeg installs these before processing DHT, supporting abbreviated MJPEG.

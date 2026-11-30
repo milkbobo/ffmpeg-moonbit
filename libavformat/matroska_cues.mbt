@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the Matroska Cues index and cue-based seeking from
-/// FFmpeg 9.0.2 `libavformat/matroskadec.c` (`matroska_parse_cues`,
+/// FFmpeg 9.0.3 `libavformat/matroskadec.c` (`matroska_parse_cues`,
 /// `matroska_cuepoint`, `matroska_seek`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

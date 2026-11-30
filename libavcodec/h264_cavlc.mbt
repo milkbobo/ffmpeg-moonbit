@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the CAVLC residual decoder from FFmpeg 9.0.2
+/// MoonBit port of the CAVLC residual decoder from FFmpeg 9.0.3
 /// `libavcodec/h264_cavlc.c` (`decode_residual`) together with the
 /// PPS-derived dequantisation tables (`ff_h264_dequant4_coeff_init`,
 /// `ff_h264_chroma_qp`) consumed by it.

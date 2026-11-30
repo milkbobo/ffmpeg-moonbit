@@ -2,7 +2,7 @@
 /// White-box tests for HEVC 4:4:4: full-size chroma planes, per-PU chroma
 /// intra modes, 4x4 chroma transform units, 4:4:4 chroma QP mappings in
 /// residual coding and deblocking, plus chroma motion compensation with
-/// hshift = vshift = 0. Streams and FFmpeg 9.0.2 frame MD5s live in
+/// hshift = vshift = 0. Streams and FFmpeg 9.0.3 frame MD5s live in
 /// `hevc_444_realdata_wbtest.mbt`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/huffman.c` and `libavcodec/huffman.h`:
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/huffman.c` and `libavcodec/huffman.h`:
 /// the Huffman tree builder (`ff_huff_build_tree`) and the heap-based code
 /// length generator (`ff_huff_gen_len_table`), plus the bit-level canonical
 /// Huffman code assignment / encode / decode that the C code hands to the VLC

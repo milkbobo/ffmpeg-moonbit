@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the HEVC intra predictors from FFmpeg 9.0.2
+/// MoonBit port of the HEVC intra predictors from FFmpeg 9.0.3
 /// `libavcodec/hevc/pred_template.c` (`pred_planar`, `pred_dc`,
 /// `pred_angular`) for 8/10/12-bit samples.
 ///

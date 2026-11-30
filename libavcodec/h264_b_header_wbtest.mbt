@@ -1,5 +1,5 @@
 ///|
-/// Header expectations transcribed from original FFmpeg 9.0.2 trace_headers.
+/// Header expectations transcribed from original FFmpeg 9.0.3 trace_headers.
 /// Real source: testsrc2 96x64@5, 7 frames, x264 high qp22, bframes2,
 /// b-adapt0:cabac1:8x8dct1:weightp0:weightb1:ref3:keyint999:scenecut0.
 /// Explicit B source: generate_h264_marking_vectors.mbtx --weighted-b;

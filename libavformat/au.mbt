@@ -1,5 +1,5 @@
 ///|
-/// Sun/NeXT AU (`\.snd`) demuxer, ported from FFmpeg 9.0.2 `libavformat/au.c`.
+/// Sun/NeXT AU (`\.snd`) demuxer, ported from FFmpeg 9.0.3 `libavformat/au.c`.
 ///
 /// Supports µ-law/A-law, signed PCM 8/16/24/32-bit big-endian, IEEE float
 /// 32/64-bit, G.722 and G.726LE (2/3/4/5-bit codewords, tags 23/25/26/'7262').

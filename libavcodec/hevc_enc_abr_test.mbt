@@ -1,7 +1,7 @@
 ///|
 /// HEVC streaming ABR black-box arbitration. The 64x64 four-frame B-schedule
 /// stream comes out of the §462 controller at a tight budget (target
-/// 60 kbit/s at 30 fps, flat qp 22); FFmpeg 9.0.2 decodes it with zero
+/// 60 kbit/s at 30 fps, flat qp 22); FFmpeg 9.0.3 decodes it with zero
 /// warnings and the raw-HEVC decode-order framemd5 values are pinned below.
 ///
 /// Regenerate the stream with:

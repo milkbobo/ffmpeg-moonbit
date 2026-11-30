@@ -98,7 +98,7 @@ test "Cook: {tag} stream ({source}) matches FFmpeg PCM within one s16 LSB" {{
 
 TEMPLATE = '''///|
 /// Real-data Cook decoder tests. The fixtures are RealMedia streams from the
-/// FFmpeg FATE suite, decoded by the docker reference FFmpeg 9.0.2
+/// FFmpeg FATE suite, decoded by the docker reference FFmpeg 9.0.3
 /// (linuxserver/ffmpeg:9.0.2). The C decoder runs a float pipeline while the
 /// port evaluates the same algorithm in doubles, so the tests bound the
 /// output by one s16 LSB instead of comparing an MD5.

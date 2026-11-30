@@ -1,4 +1,4 @@
-"""Generate indexed/PCE multichannel AAC references using FFmpeg 9.0.2.
+"""Generate indexed/PCE multichannel AAC references using FFmpeg 9.0.3.
 
 The reference PCM always decodes the same encoded bytes. Real 5.1/7.1
 signals have distinct frequencies per speaker. Synthetic PCE streams

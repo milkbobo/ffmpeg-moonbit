@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the HEVC inverse transforms from FFmpeg 9.0.2
+/// MoonBit port of the HEVC inverse transforms from FFmpeg 9.0.3
 /// `libavcodec/hevc/dsp_template.c` (`idct_4x4/8x8/16x16/32x32`,
 /// `idct_*_dc`, `transform_4x4_luma`, `dequant`, `add_residual`) for
 /// 8/10/12-bit samples. The transforms take the coded bit depth because the

@@ -1,5 +1,5 @@
 ///|
-/// Adaptive Rice encoder from FFmpeg 9.0.2 `ttaenc.c` (LGPL-2.1-or-later).
+/// Adaptive Rice encoder from FFmpeg 9.0.3 `ttaenc.c` (LGPL-2.1-or-later).
 fn tta_write_residual(
   writer : VorbisBitWriter,
   rice : TtaRice,

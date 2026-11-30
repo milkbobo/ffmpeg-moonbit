@@ -1,5 +1,5 @@
 ///|
-/// Gremlin DPCM delta table from FFmpeg 9.0.2 dpcm.c.
+/// Gremlin DPCM delta table from FFmpeg 9.0.3 dpcm.c.
 /// Copyright (c) 2003 The FFmpeg project. LGPL-2.1-or-later.
 let gremlin_dpcm_deltas : FixedArray[Int32] = {
   let deltas = FixedArray::make(256, 0)

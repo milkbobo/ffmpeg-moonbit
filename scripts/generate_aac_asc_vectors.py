@@ -1,4 +1,4 @@
-"""MP4 AAC-LC ASC/PCE-only bootstrap references from FFmpeg 9.0.2.
+"""MP4 AAC-LC ASC/PCE-only bootstrap references from FFmpeg 9.0.3.
 
 All reference PCM decodes the MP4 with skip_manual, preserving encoded
 frames/priming so the raw packet decoder can compare every sample.

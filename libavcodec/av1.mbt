@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 AV1 header layer:
+/// MoonBit port of the FFmpeg 9.0.3 AV1 header layer:
 /// `libavcodec/av1_parse.h` (`parse_obu_header`, `get_obu_bit_length`),
 /// `libavformat/av1.c` (`parse_sequence_header`, `parse_color_config`,
 /// `ff_av1_parse_seq_header`) and the `av1C` configuration-record path.

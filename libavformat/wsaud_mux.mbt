@@ -1,5 +1,5 @@
 ///|
-/// Westwood Studios AUD muxing from FFmpeg 9.0.2 westwood_audenc.c.
+/// Westwood Studios AUD muxing from FFmpeg 9.0.3 westwood_audenc.c.
 /// Copyright (c) 2021 Aidan Richmond. LGPL-2.1-or-later.
 /// Write IMA ADPCM with 1024-byte chunks and the decoded track's sample rate.
 pub fn DecodedAudio::to_wsaud(self : DecodedAudio) -> Bytes raise MediaError {

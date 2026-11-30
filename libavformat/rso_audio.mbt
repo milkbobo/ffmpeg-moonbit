@@ -1,5 +1,5 @@
 ///|
-/// LEGO Mindstorms RSO layout from FFmpeg 9.0.2 rsodec.c and rsoenc.c.
+/// LEGO Mindstorms RSO layout from FFmpeg 9.0.3 rsodec.c and rsoenc.c.
 /// Copyright (c) 2010 Rafael Carre. LGPL-2.1-or-later.
 fn rso_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard data.length() >= 8 && pb_be16(data, 0) == 0x0100U else {

@@ -1,5 +1,5 @@
 ///|
-/// Nintendo AST layout from FFmpeg 9.0.2 astdec.c and astenc.c.
+/// Nintendo AST layout from FFmpeg 9.0.3 astdec.c and astenc.c.
 /// Copyright (c) 2012 Paul B Mahol and James Almer. LGPL-2.1-or-later.
 fn probe_ast(pd : ProbeData) -> Int32 {
   let data = pd.buf

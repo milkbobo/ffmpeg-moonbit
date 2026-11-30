@@ -1,5 +1,5 @@
 ///|
-/// Real libx264 CABAC regression streams, FFmpeg 9.0.2 reference YUV MD5.
+/// Real libx264 CABAC regression streams, FFmpeg 9.0.3 reference YUV MD5.
 /// Source: testsrc2 16x48/32x48/64x48, 1 fps, one IDR each; smptebars
 /// 64x16, 1 fps, I+3P; testsrc2 96x64, 5 fps, I+5P.
 /// All: profile main, yuv420p, cabac=1:bframes=0:8x8dct=0:slices=1:ref=1.

@@ -1,6 +1,6 @@
 ///|
 /// The `av_tx` transforms of the WMA Voice averaging projection filter,
-/// ported bit for bit from FFmpeg 9.0.2 `libavutil/tx_template.c` and the
+/// ported bit for bit from FFmpeg 9.0.3 `libavutil/tx_template.c` and the
 /// codelet selection of `tx.c` with SIMD disabled (the reference `ffmpeg`
 /// run with `-cpuflags 0` picks exactly these C codelets):
 ///

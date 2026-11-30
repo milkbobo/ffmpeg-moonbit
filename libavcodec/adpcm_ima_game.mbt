@@ -33,7 +33,7 @@ fn AdpcmDecoder::decode_ima_channel_pairs(
 }
 
 ///|
-/// MT Framework quantizer index deltas from FFmpeg 9.0.2 adpcm.c.
+/// MT Framework quantizer index deltas from FFmpeg 9.0.3 adpcm.c.
 let adpcm_mtf_indices : FixedArray[Int32] = [
   8, 6, 4, 2, -1, -1, -1, -1, -1, -1, -1, -1, 2, 4, 6, 8,
 ]

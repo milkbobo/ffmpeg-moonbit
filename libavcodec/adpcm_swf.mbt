@@ -108,7 +108,7 @@ pub fn decode_swf_adpcm(
 ///|
 /// Encode interleaved s16 PCM into 4-bit Flash ADPCM packets of 4096
 /// samples per channel. The last packet is padded with silence.
-/// FFmpeg 9.0.2 adpcmenc.c, LGPL-2.1-or-later.
+/// FFmpeg 9.0.3 adpcmenc.c, LGPL-2.1-or-later.
 pub fn encode_swf_adpcm(
   samples : ArrayView[Int32],
   channels : Int32,

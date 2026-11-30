@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/mathematics.c` plus the small
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/mathematics.c` plus the small
 /// integer helpers it relies on (`libavutil/intmath.h`, `libavutil/mathematics.h`).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (c) 2005-2012
@@ -204,6 +204,19 @@ pub fn av_sat_add64(a : Int64, b : Int64) -> Int64 {
   } else {
     s
   }
+}
+
+///|
+/// `av_sat_sub64`: 64-bit subtraction that saturates instead of wrapping
+/// (the portable branch of the C inline).
+pub fn av_sat_sub64(a : Int64, b : Int64) -> Int64 {
+  if b <= 0L && a >= int64_max + b {
+    return int64_max
+  }
+  if b >= 0L && a <= int64_min + b {
+    return int64_min
+  }
+  a - b
 }
 
 ///|

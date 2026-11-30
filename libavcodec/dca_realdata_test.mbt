@@ -1,5 +1,5 @@
 ///|
-/// Real DCA core streams: three from the FFmpeg 9.0.2 native `dca`
+/// Real DCA core streams: three from the FFmpeg 9.0.3 native `dca`
 /// encoder (docker reference build, deterministic synthetic sine
 /// inputs, incl. 5.1+LFE), plus a real-world FATE sample
 /// (dts/dcadec-suite/core_51_24_48_768_1.dtshd, core frames

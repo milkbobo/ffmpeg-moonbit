@@ -1,6 +1,6 @@
 ///|
 /// Byte-level vectors for full-range (yuvj / JPEG colorimetry)
-/// planar YUV -> RGB24/BGR24 against the FFmpeg 9.0.2 C scalar
+/// planar YUV -> RGB24/BGR24 against the FFmpeg 9.0.3 C scalar
 /// path: cy 1<<16 / oy 0, chroma coefficients x 224/255; both the
 /// 24bpp lookup tables and the per-pixel full-chroma coefficients
 /// are probed twins of the limited-range set.  All byte-exact.

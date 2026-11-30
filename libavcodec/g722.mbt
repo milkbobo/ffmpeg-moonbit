@@ -1,5 +1,5 @@
 ///|
-/// G.722 ADPCM decoder, ported from FFmpeg 9.0.2 `libavcodec/g722dec.c`,
+/// G.722 ADPCM decoder, ported from FFmpeg 9.0.3 `libavcodec/g722dec.c`,
 /// `g722.c` and `g722dsp.c` (ITU-T G.722, 48/56/64 kbit/s).
 ///
 /// `G722Decoder` keeps the sub-band predictor state and the QMF history

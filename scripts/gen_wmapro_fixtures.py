@@ -26,7 +26,7 @@
 # extracted with `-f data` and the header is assembled here; the reference
 # build must then decode the result to FATE's PCM, which this script checks.
 #
-# Usage (from the repo root; needs the local FFmpeg 9.0.2 reference build):
+# Usage (from the repo root; needs the local FFmpeg 9.0.3 reference build):
 #   python -I scripts/gen_wmapro_fixtures.py libavformat [ffmpeg.exe]
 import base64
 import os

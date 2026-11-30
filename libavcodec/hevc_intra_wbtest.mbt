@@ -1,5 +1,5 @@
 ///|
-/// Tests for HEVC intra prediction, cross-checked against FFmpeg 9.0.2 C DSP
+/// Tests for HEVC intra prediction, cross-checked against FFmpeg 9.0.3 C DSP
 /// (compiled standalone from libavcodec/hevc/pred.c + pred_template.c).
 ///
 /// Reference inputs: top[0]=corner=200, top[i]=(i*37+11)%256 (i>=1);

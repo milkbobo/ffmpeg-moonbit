@@ -1,5 +1,5 @@
 ///|
-/// Reference: FFmpeg 9.0.2 `-flags2 +showall -fps_mode passthrough -f framemd5`
+/// Reference: FFmpeg 9.0.3 `-flags2 +showall -fps_mode passthrough -f framemd5`
 /// on the intact streams. These pin multi-slice decoding for 10-bit 4:2:0,
 /// 4:4:4 and 4:2:2, which the error-concealment matrix builds on.
 let h264_er_format_intact : Array[(String, Bytes, Array[String])] = [
@@ -30,7 +30,7 @@ let h264_er_format_intact : Array[(String, Bytes, Array[String])] = [
 ]
 
 ///|
-test "h264: multi-slice 10-bit/4:4:4/4:2:2 streams match FFmpeg 9.0.2" {
+test "h264: multi-slice 10-bit/4:4:4/4:2:2 streams match FFmpeg 9.0.3" {
   for entry in h264_er_format_intact {
     let (name, b64, expected) = entry
     let data = @libavutil.av_base64_decode(b64, 1000000).unwrap()

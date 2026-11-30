@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/mlpdec.c` (with `mlp.c`,
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/mlpdec.c` (with `mlp.c`,
 /// `mlp_parse.c` and `mlpdsp.c` folded in): the MLP (Meridian Lossless
 /// Packing) and Dolby TrueHD decoder.
 ///

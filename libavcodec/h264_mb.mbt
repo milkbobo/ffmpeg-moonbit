@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the macroblock *reconstruction* half of FFmpeg 9.0.2
+/// MoonBit port of the macroblock *reconstruction* half of FFmpeg 9.0.3
 /// `libavcodec/h264_mb_template.c` (`hl_decode_mb_predict_luma` /
 /// `hl_decode_mb_idct_luma` and the chroma paths of `hl_decode_mb` /
 /// `hl_decode_mb_444`).

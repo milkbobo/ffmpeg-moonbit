@@ -1,5 +1,5 @@
 ///|
-/// HEVC inter prediction, ported from FFmpeg 9.0.2
+/// HEVC inter prediction, ported from FFmpeg 9.0.3
 /// `libavcodec/hevc/mvs.c` (`derive_spatial_merge_candidates`,
 /// `ff_hevc_luma_mv_merge_mode`, `ff_hevc_luma_mv_mvp_mode`,
 /// `temporal_luma_motion_vector`, `derive_temporal_colocated_mvs`) and

@@ -1,5 +1,5 @@
 ///|
-/// AAC-LC AudioSpecificConfig bootstrap from FFmpeg 9.0.2
+/// AAC-LC AudioSpecificConfig bootstrap from FFmpeg 9.0.3
 /// libavcodec/aac/aacdec.c: decode_audio_specific_config_gb and
 /// decode_ga_specific_config, over mpeg4audio.c's generic ASC header.
 /// Copyright (c) 2005-2006 Oded Shimon

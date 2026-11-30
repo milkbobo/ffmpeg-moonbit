@@ -2,7 +2,7 @@
 /// Byte-level vectors for the FCC / SMPTE 240M / BT.2020
 /// colorspace matrices (the remaining sws_getCoefficients
 /// entries with values distinct from BT.601) against the
-/// FFmpeg 9.0.2 C scalar path.  All byte-exact.
+/// FFmpeg 9.0.3 C scalar path.  All byte-exact.
 /// Probe material: .scratch/_sws_scale/.
 
 ///|

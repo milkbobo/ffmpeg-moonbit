@@ -1,7 +1,7 @@
 ///|
 /// White-box tests for H.264 explicit weighted P prediction, reference-list
 /// modification and picture-identity deblocking boundary strengths. Streams
-/// and FFmpeg 9.0.2 frame MD5s live in `h264_weightp_realdata_wbtest.mbt`.
+/// and FFmpeg 9.0.3 frame MD5s live in `h264_weightp_realdata_wbtest.mbt`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

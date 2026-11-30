@@ -1,7 +1,7 @@
 ///|
 /// Real-data tests for the ADTS AAC and Ogg Opus writers. The AAC fixture is
 /// the first five access units of the real MKV stream; the reference PCM is
-/// FFmpeg 9.0.2's decode of this port's ADTS output. Opus reuses the MP4 Opus
+/// FFmpeg 9.0.3's decode of this port's ADTS output. Opus reuses the MP4 Opus
 /// reference PCM (three real packets, 312-sample pre-skip).
 
 ///|

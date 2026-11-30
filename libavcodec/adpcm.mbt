@@ -1,5 +1,5 @@
 ///|
-/// ADPCM block decoders ported from FFmpeg 9.0.2 `libavcodec/adpcm.c` and
+/// ADPCM block decoders ported from FFmpeg 9.0.3 `libavcodec/adpcm.c` and
 /// `adpcm_data.c`: IMA WAV, Microsoft ADPCM, Yamaha ADPCM, Dialogic OKI IMA,
 /// Creative Technology and IMA QuickTime.
 ///

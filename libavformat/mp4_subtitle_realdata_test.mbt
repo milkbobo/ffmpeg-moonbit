@@ -1,5 +1,5 @@
 ///|
-/// Real FFmpeg 9.0.2 mov_text MP4: one `tx3g` subtitle track with the two
+/// Real FFmpeg 9.0.3 mov_text MP4: one `tx3g` subtitle track with the two
 /// cues, gap and flush samples FFmpeg writes.
 
 ///|

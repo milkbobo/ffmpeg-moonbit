@@ -67,6 +67,22 @@ pub fn DashAdaptation::new(
 }
 
 ///|
+/// `xmlescape` (dashenc.c): the characters that would break the MPD's
+/// double-quoted attributes (AV_ESCAPE_MODE_XML with both quote flags).
+fn dash_xml_escape(s : String) -> String {
+  let sb = StringBuilder()
+  for ch in s {
+    match ch.to_int() {
+      0x26 => sb.write_string("&amp;")
+      0x3C => sb.write_string("&lt;")
+      0x3E => sb.write_string("&gt;")
+      0x27 => sb.write_string("&apos;")
+      0x22 => sb.write_string("&quot;")
+      _ => sb.write_char(ch)
+    }
+  }
+  sb.to_string()
+}
 
 ///|
 /// Emit the SegmentTemplate AdaptationSets of one Period (shared by the
@@ -84,7 +100,7 @@ fn dash_write_template_adaptations(
       sb.write_string(" codecs=\"" + a.codecs + "\"")
     }
     if a.lang != "" {
-      sb.write_string(" lang=\"" + a.lang + "\"")
+      sb.write_string(" lang=\"" + dash_xml_escape(a.lang) + "\"")
     }
     sb.write_string(">\n")
     sb.write_string(
@@ -303,7 +319,7 @@ pub fn dash_write_segment_list_mpd(
       sb.write_string(" codecs=\"" + a.codecs + "\"")
     }
     if a.lang != "" {
-      sb.write_string(" lang=\"" + a.lang + "\"")
+      sb.write_string(" lang=\"" + dash_xml_escape(a.lang) + "\"")
     }
     sb.write_string(">\n")
     sb.write_string("      <Representation id=\"" + a.id + "\"")
@@ -444,7 +460,7 @@ pub fn dash_write_segment_base_mpd(
       sb.write_string(" codecs=\"" + a.codecs + "\"")
     }
     if a.lang != "" {
-      sb.write_string(" lang=\"" + a.lang + "\"")
+      sb.write_string(" lang=\"" + dash_xml_escape(a.lang) + "\"")
     }
     sb.write_string(">\n")
     sb.write_string("      <Representation id=\"" + a.id + "\"")

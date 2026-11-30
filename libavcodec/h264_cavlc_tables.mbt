@@ -1,5 +1,5 @@
 ///|
-/// H.264 CAVLC / dequantisation tables, extracted from FFmpeg 9.0.2
+/// H.264 CAVLC / dequantisation tables, extracted from FFmpeg 9.0.3
 /// `libavcodec/h264_cavlc.c`, `libavcodec/h264data.c` and
 /// `libavcodec/mathtables.c`.
 ///

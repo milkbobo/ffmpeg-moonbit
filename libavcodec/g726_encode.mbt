@@ -1,5 +1,5 @@
 ///|
-/// Adaptive quantizer from FFmpeg 9.0.2 `libavcodec/g726.c` (LGPL-2.1-or-later).
+/// Adaptive quantizer from FFmpeg 9.0.3 `libavcodec/g726.c` (LGPL-2.1-or-later).
 fn G726Decoder::quantize_sample(self : G726Decoder, sample : Int32) -> Int32 {
   let difference = sample.clamp(min=-32768, max=32767) / 4 - self.se
   let magnitude = difference.abs()

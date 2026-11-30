@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract the FFmpeg native Opus encoder tables from a C dump.
 
-Reads the output of `_ref/opus/dumper.exe` (built from the FFmpeg 9.0.2 tree,
+Reads the output of `_ref/opus/dumper.exe` (built from the FFmpeg 9.0.3 tree,
 see scripts/gen_opus_enc_tables.sh) and writes `libavcodec/opus_enc_tables.mbt`.
 
 Zero-transcription policy: floats are copied verbatim as IEEE-754 bit patterns
@@ -57,7 +57,7 @@ def main():
         flat[k].extend(v)
 
     lines = [
-        "/// MoonBit tables for the FFmpeg 9.0.2 native Opus encoder port.",
+        "/// MoonBit tables for the FFmpeg 9.0.3 native Opus encoder port.",
         "///",
         "/// GENERATED FILE - do not edit. Regenerate with:",
         "///   scripts/gen_opus_enc_tables.sh",

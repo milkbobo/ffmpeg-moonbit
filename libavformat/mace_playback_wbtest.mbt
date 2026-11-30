@@ -1,7 +1,7 @@
 ///|
 /// FFmpeg FATE qt-surge-suite audio, trimmed with `-c copy -t 0.04`.
 /// AIFC and CAF were stream-copied from the stereo clips.
-/// Reference hashes are from FFmpeg 9.0.2 `-f s16le`.
+/// Reference hashes are from FFmpeg 9.0.3 `-f s16le`.
 fn check_mace_fixture(
   encoded : Bytes,
   format : String,

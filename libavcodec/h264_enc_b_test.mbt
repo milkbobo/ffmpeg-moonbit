@@ -367,7 +367,7 @@ test "h264 enc b: aud and aq combine" {
     dq = dq + (stream[i].to_int() & 0xFF).to_string() + ","
   }
   println("ARBBAQ:\{dq}")
-  // §424: re-pinned with deblocking on by default (external FFmpeg 9.0.2
+  // §424: re-pinned with deblocking on by default (external FFmpeg 9.0.3
   // decodes the dump with zero warnings; the stream shrank on filtered refs).
   inspect(
     h264b_md5(stream),

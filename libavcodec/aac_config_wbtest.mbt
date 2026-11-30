@@ -1,5 +1,5 @@
 ///|
-/// AAC-LC GASpecificConfig grammar from FFmpeg 9.0.2 aac/aacdec.c.
+/// AAC-LC GASpecificConfig grammar from FFmpeg 9.0.3 aac/aacdec.c.
 /// Real ASC-only PCE packet/PCM references live in libavformat's AAC ASC
 /// MP4 integration tests. LGPL-2.1-or-later.
 fn aac_test_asc_header(

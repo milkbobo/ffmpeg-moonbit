@@ -1,6 +1,6 @@
 ///|
 /// H.264 reference-list construction for frame and field pictures, after
-/// FFmpeg 9.0.2 `h264_refs.c` (`h264_initialise_ref_list`, `build_def_list`,
+/// FFmpeg 9.0.3 `h264_refs.c` (`h264_initialise_ref_list`, `build_def_list`,
 /// `pic_as_field`, `split_field_copy`) and the `ff_h264_build_ref_list`
 /// modification pass. LGPL-2.1-or-later.
 /// Copyright (c) 2003 Michael Niedermayer.

@@ -1,6 +1,6 @@
 ///|
 /// Real libaom inter_global IVF fixture; encoding settings are recorded in
-/// AGENT_HANDOFF_2026-10-26_INTER_SESSION.md. Reference: FFmpeg 9.0.2
+/// AGENT_HANDOFF_2026-10-26_INTER_SESSION.md. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx inter_global
 let inter_global_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxoAB4AAUAAAABAAAABQAAAAAAAABCEwAAAAAAAAAAAAASAAoKAAAAA7T/c2vmATKxJhAAgcACCEEISCAAgIC8LN+53kcsqh7U" +
   b"gVwXfDXJsnjN4VSHvNpVwfM5wypVMB8rvfVIJ/MP0IgBZVv/KSiQz8S4YYeLBD9HNevA05QzBR0oLL7qZirT0Sb15nsGqMG4nqMh6GwTF0nVvKjY" +

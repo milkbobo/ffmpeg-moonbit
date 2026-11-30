@@ -1,5 +1,5 @@
 ///|
-// Original FFmpeg 9.0.2 cross-component loop: 4 sizes x 9 scales x 16 seeds.
+// Original FFmpeg 9.0.3 cross-component loop: 4 sizes x 9 scales x 16 seeds.
 // Odd seeds use no coded chroma residual. Regenerate with emit_hevc_ccp_reference.mbtx.
 let hevc_ccp_reference : FixedArray[UInt32] = [
   3269661491U, 1768495365U, 1319372646U, 1768495365U, 3731103729U, 1768495365U, 1433986288U,

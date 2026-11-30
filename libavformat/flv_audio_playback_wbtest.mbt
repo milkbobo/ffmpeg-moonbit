@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 muxed 997 Hz tones into FLV. The AAC fixture includes
+/// FFmpeg 9.0.3 muxed 997 Hz tones into FLV. The AAC fixture includes
 /// a video stream. MP3 PCM was generated with FFmpeg's fixed decoder.
 fn check_flv_fixture(
   file : Bytes,

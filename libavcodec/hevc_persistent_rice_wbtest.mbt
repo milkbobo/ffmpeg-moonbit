@@ -2,7 +2,7 @@
 // HEVC persistent Rice parameter adaptation
 // (`persistent_rice_adaptation_enabled_flag`). Streams come from HM 16.8 with
 // the tool enabled (see scripts/generate_hevc_persistent_rice_vectors.mbtx);
-// references are FFmpeg 9.0.2 single-thread framemd5s.
+// references are FFmpeg 9.0.3 single-thread framemd5s.
 
 ///|
 fn hevc_check_persistent_rice(

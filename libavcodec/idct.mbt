@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/simple_idct.c` (the C "SIMPLE-C"
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/simple_idct.c` (the C "SIMPLE-C"
 /// inverse DCT that `ff_idctdsp_init` selects by default) together with the
 /// pixel-clamping and scan-table helpers from `libavcodec/idctdsp.c`.
 ///

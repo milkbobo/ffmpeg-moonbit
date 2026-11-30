@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavcodec/adts_header.c`,
+/// MoonBit port of FFmpeg 9.0.3 `libavcodec/adts_header.c`,
 /// `libavcodec/adts_parser.c`, `libavcodec/mpegaudiodecheader.c` and the
 /// tables of `libavcodec/mpegaudiotabs.h`: the AAC ADTS header and the MPEG
 /// audio (MP1/MP2/MP3) frame header.

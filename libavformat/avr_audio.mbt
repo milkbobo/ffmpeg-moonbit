@@ -1,5 +1,5 @@
 ///|
-/// Audio Visual Research PCM layout from FFmpeg 9.0.2 and SoX avr.c.
+/// Audio Visual Research PCM layout from FFmpeg 9.0.3 and SoX avr.c.
 let avr_header_size = 128
 
 ///|

@@ -1,5 +1,5 @@
 # Generate libavcodec/amrwb_tables.mbt: every table the AMR-WB decoder
-# (amrwbdec.c) reads, extracted from FFmpeg 9.0.2 `libavcodec/amrwbdata.h`.
+# (amrwbdec.c) reads, extracted from FFmpeg 9.0.3 `libavcodec/amrwbdata.h`.
 # Nothing is transcribed by hand; each value is parsed from its C
 # initializer and the count is checked against the declared dimensions.
 #
@@ -177,7 +177,7 @@ def order_table(text, mode):
 
 PROLOGUE = r'''///|
 /// Tables of the AMR-WB decoder (`libavcodec/amrwbdata.h`), extracted from
-/// FFmpeg 9.0.2 by `scripts/gen_amrwb_tables.py`, which parses the C
+/// FFmpeg 9.0.3 by `scripts/gen_amrwb_tables.py`, which parses the C
 /// initializers and checks every count against the declared dimensions.
 /// Original FFmpeg code is LGPL-2.1-or-later; this transcription keeps the
 /// same license.

@@ -101,7 +101,7 @@ test "DSDIFF DST matches FFmpeg float PCM" {
       }
     }
   }
-  // Docker FFmpeg 9.0.2: -c:a pcm_f32le -f md5.
+  // Docker FFmpeg 9.0.3: -c:a pcm_f32le -f md5.
   assert_eq(caf_md5(Bytes::from_array(pcm)), "c8f5f98c983ef30f8b4a8c6f17c3e4b3")
 }
 

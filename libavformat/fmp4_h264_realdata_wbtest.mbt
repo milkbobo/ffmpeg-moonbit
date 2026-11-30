@@ -2,7 +2,7 @@
 /// Real-data fMP4/H.264 test: an x264 64x48 five-frame stream (avcC and
 /// length-prefixed samples taken from ffmpeg's MP4) is written as an fMP4
 /// init + media segment, parsed back by `av_mov_open`, converted to Annex B
-/// and decoded. Frame MD5s match FFmpeg 9.0.2 single-thread decode.
+/// and decoded. Frame MD5s match FFmpeg 9.0.3 single-thread decode.
 
 ///|
 let fmp4_h264_avcc_b64 : Bytes = b"AWQACv/hABdnZAAKrLII9gIgAAADACAAAAMCgeJEyQEABmjrw8siwP34+AA="

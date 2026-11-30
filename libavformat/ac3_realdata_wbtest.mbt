@@ -1,5 +1,5 @@
 ///|
-/// Raw AC-3 demuxer tests: FFmpeg 9.0.2 encodes (see the fixture commands in
+/// Raw AC-3 demuxer tests: FFmpeg 9.0.3 encodes (see the fixture commands in
 /// `libavcodec/ac3_realdata_test.mbt`) are split into frames by
 /// `av_ac3_open`, then decoded; 48 kHz mono output matches FFmpeg's s16le
 /// reference exactly (MD5 `0b4d53cb6c20a3642b1b06b01546afae`).

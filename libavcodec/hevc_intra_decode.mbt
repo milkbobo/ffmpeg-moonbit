@@ -1,5 +1,5 @@
 ///|
-/// Restricted HEVC intra-frame decoder built on FFmpeg 9.0.2
+/// Restricted HEVC intra-frame decoder built on FFmpeg 9.0.3
 /// `libavcodec/hevc/hevcdec.c` (`hls_coding_quadtree`, `hls_coding_unit`,
 /// `hls_transform_tree`, `hls_transform_unit`) and
 /// `libavcodec/hevc/pred_template.c`.

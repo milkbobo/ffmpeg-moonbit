@@ -1,6 +1,6 @@
 ///|
 /// HEVC sample adaptive offset (SAO) parsing and filtering, ported from
-/// FFmpeg 9.0.2 `libavcodec/hevc/hevcdec.c` (`hls_sao_param`) and
+/// FFmpeg 9.0.3 `libavcodec/hevc/hevcdec.c` (`hls_sao_param`) and
 /// `libavcodec/h26x/h2656_sao_template.c`.
 ///
 /// Filtering reads neighbouring samples from a pre-SAO copy of the deblocked

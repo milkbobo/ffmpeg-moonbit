@@ -1,7 +1,7 @@
 ///|
 /// Encode interleaved signed 16-bit PCM as Apple IMA4 blocks. Each block
 /// holds 64 samples per channel and the last block is padded with silence.
-/// FFmpeg 9.0.2 adpcmenc.c, LGPL-2.1-or-later.
+/// FFmpeg 9.0.3 adpcmenc.c, LGPL-2.1-or-later.
 pub fn encode_adpcm_ima_qt(
   samples : ArrayView[Int32],
   channels : Int32,

@@ -1,7 +1,7 @@
 ///|
 /// MP4 Opus writer end-to-end test: three real Opus packets are muxed with
 /// `mp4_opus_muxer`, read back by `av_mov_open`, and decoded through the
-/// dOps-derived OpusHead. Reference PCM is FFmpeg 9.0.2's s16le decode of the
+/// dOps-derived OpusHead. Reference PCM is FFmpeg 9.0.3's s16le decode of the
 /// same MP4 (one pre-skip of 312 samples trimmed); the port matches within
 /// one LSB on four of 2568 samples.
 

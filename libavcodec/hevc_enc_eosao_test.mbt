@@ -1,7 +1,7 @@
 ///|
 /// HEVC encoder edge-offset SAO black-box arbitration. The 64x64 two-frame
 /// 1-pixel-stripe stream (phase-shifted in frame 2, qp 38) runs with both
-/// SAO flags on; FFmpeg 9.0.2 decodes it with zero warnings and the
+/// SAO flags on; FFmpeg 9.0.3 decodes it with zero warnings and the
 /// raw-HEVC framemd5 values are pinned below. Whether a CTB's EO candidate
 /// beats its band candidate is the decision's business (pinned at unit
 /// level in hevc_enc_eosao_wbtest); the stream contract is that either way

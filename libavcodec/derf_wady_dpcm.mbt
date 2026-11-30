@@ -1,5 +1,5 @@
 ///|
-/// Magnitudes from FFmpeg 9.0.2 dpcm.c, LGPL-2.1-or-later.
+/// Magnitudes from FFmpeg 9.0.3 dpcm.c, LGPL-2.1-or-later.
 let wady_magnitudes : FixedArray[Int32] = [
   0, 2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28, 32, 36, 40, 44, 49, 54, 59, 64, 70,
   76, 82, 88, 95, 102, 109, 116, 124, 132, 140, 148, 160, 170, 180, 190, 200, 210,

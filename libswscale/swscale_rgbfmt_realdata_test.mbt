@@ -1,6 +1,6 @@
 ///|
 /// Byte-level vectors for planar YUV 4:2:2 / 4:4:4 -> packed
-/// RGB24/BGR24 against the FFmpeg 9.0.2 C scalar path
+/// RGB24/BGR24 against the FFmpeg 9.0.3 C scalar path
 /// (`av_force_cpu_flags(0)` harness in docker).  Routing:
 /// a 4:4:4 source or an odd dstW forces full internal chroma
 /// (yuv2rgb_full_X_c); subsampled sources with even dstW take

@@ -19281,3 +19281,30 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
   4 项 vivo 与全部既有回归）；`g7231_vectors` 子包 wasm/wasm-gc 均为 20/20；
   `wasm_probe` 体积探针已重新生成。CLI `decode-audio` 对三种容器的导出时长
   0.78 s / 3 s / 3 s 与参考一致。编码器与立体声容器不在本切片范围。
+
+## §647 FFmpeg 9.0.2 → 9.0.3 升级施工（2026-11-30）
+
+把移植基线从 n9.0.2 升到 n9.0.3。清单与施工记录在
+`doc/UPGRADE_FFMPEG_9.0.3.md`（第 10 节）。全部改动留在工作区，未提交。
+
+- 必改：`frag.mbt` 的 `tfra` 死循环、`mov.mbt` 编辑列表两处与 `trun`
+  零样本、G.723.1 第三次丢帧的合成输入清零（向量更新为 9.0.3 参考）、
+  WMA Voice 的缓存位数、APE 旧版本块数上限、Cook 联合立体声子带起点、
+  HEVC 去块的色度 tc 偏移、Opus 编码器四处（含多帧静音包修复，向量重生成）。
+- 建议同步：HDR Vivid 位数检查挪到读取之后、DASH 段数上限 `1 << 24`、
+  `av_q2intfloat` 的 64 位符号、HLS `EXT-X-START`（确认无需改动，补固化
+  测试）、vorbisenc 的整帧 `frame_size`（方波全链对拍，13 个音频包与
+  docker 9.0.3 逐字节一致，flush 末包为 9.0.3 特有行为）。
+- 可选加固 9 项 + 1 项不适用（MJPEG RCT 无对应移植）：AFGS1 重复缩放点、
+  stsd v2 采样率、`av_sat_sub64` 饱和减法、MPC7 末帧长度、Nellymoser
+  输入校验（`encode`/`flush` 改 `Result`）、DASH MPD 属性 XML 转义、
+  WAV BEXT 的 1 MB coding history 上限、CAF pakt 溢出。
+- 版本标注：源码树 637 个文件的 `FFmpeg 9.0.2` 注释头、README 14 处、
+  `moon.mod`、项目申报书改 9.0.3。依据：上游 n9.0.2..n9.0.3 源码 diff 中
+  这些解码器输出路径无变化（ADPCM/WMA Lossless/Siren/SBC/Speex/DSD/DST/
+  TAK/Nellymoser 解码与编码为源码零改动或仅默认路径外的校验，G.723.1/
+  WMA Voice 完成同步且 9.0.2 时代向量全绿）。向量来源标注
+  （`linuxserver/ffmpeg:9.0.2` 等 294 处）保留原样：那是历史参考的出处。
+  PNG/MJPEG/HEVC 解码器的 9.0.3 行为修复（APNG 子 8 位偏移、RCT/THP/
+  AVID、受限帧内预测）不在必改清单、未同步，对应行为仍锚定 9.0.2；
+  Opus 编码器向量继续对齐带确定性补丁的 C 参照，与 stock 无逐字节关系。

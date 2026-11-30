@@ -12,10 +12,10 @@ fn opus_hybrid_b64(s : String) -> Bytes {
 /// Hybrid has both stages active: SILK drives the low band (resampled from
 /// 16 kHz to 48 kHz) while CELT fills the high band. This compares the final
 /// interleaved f32le output against reference frames from the assembly-free
-/// FFmpeg 9.0.2 build. CELT synthesis is bit-exact only to 3e-6 (see
+/// FFmpeg 9.0.3 build. CELT synthesis is bit-exact only to 3e-6 (see
 /// opus_celt_pcm_reference.c), so the check is sample tolerance based; the
 /// reference framemd5s match the stored hyb_*.md5 bit for bit.
-test "Opus hybrid end-to-end PCM matches assembly-free FFmpeg 9.0.2" {
+test "Opus hybrid end-to-end PCM matches assembly-free FFmpeg 9.0.3" {
   let tolerance = 0.000003
   for case in @opus_hybrid_pcm_vectors.opus_hybrid_pcm_ref_cases {
     let (name, packets_b64, head_b64, pkt_sizes, sizes, ref_frames) = case

@@ -1,5 +1,5 @@
 ///|
-/// Speex decoder ported from FFmpeg 9.0.2 (`libavcodec/speexdec.c`, itself
+/// Speex decoder ported from FFmpeg 9.0.3 (`libavcodec/speexdec.c`, itself
 /// derived from libspeex). One packet holds `frames_per_packet` frames of
 /// `frame_size` samples; the narrowband layer is a CELP codec and the
 /// wideband / ultra-wideband layers are folded on top with a QMF synthesis

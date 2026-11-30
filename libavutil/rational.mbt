@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of FFmpeg 9.0.2 `libavutil/rational.c` / `rational.h`.
+/// MoonBit port of FFmpeg 9.0.3 `libavutil/rational.c` / `rational.h`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, Copyright (c) 2003
 /// Michael Niedermayer <michaelni@gmx.at>. This port keeps the same license.
@@ -199,43 +199,44 @@ pub fn av_gcd_q(
 /// `av_q2intfloat`: convert a rational to the IEEE-754 binary32 bit pattern
 /// of its value, expressed as an unsigned 32-bit integer.
 pub fn av_q2intfloat(q : AVRational) -> UInt32 {
-  let mut num = q.num
-  let mut den = q.den
-  let mut sign = 0
-  if den < 0 {
+  let mut num = q.num.to_int64()
+  let mut den = q.den.to_int64()
+  let mut sign : UInt32 = 0U
+  if den < 0L {
     den = -den
     num = -num
   }
-  if num < 0 {
+  if num < 0L {
     num = -num
-    sign = 1
+    sign = 0x80000000U
   }
-  if num == 0 && den == 0 {
+  if num == 0L && den == 0L {
     return 0xFFC00000
   }
-  if num == 0 {
-    return 0
+  if num == 0L {
+    return 0U
   }
-  if den == 0 {
-    return 0x7F800000 | (num.reinterpret_as_uint() & 0x80000000)
+  if den == 0L {
+    return sign | 0x7F800000
   }
+  // num and den are non-negative here and fit in Int, so to_int() is lossless.
   let mut shift = 23 +
-    av_log2(den.reinterpret_as_uint()) -
-    av_log2(num.reinterpret_as_uint())
-  let mut n : Int64 = 0
+    av_log2(den.to_int().reinterpret_as_uint()) -
+    av_log2(num.to_int().reinterpret_as_uint())
+  let mut n : Int64 = 0L
   if shift >= 0 {
-    n = av_rescale(num.to_int64(), 1L << shift, den.to_int64())
+    n = av_rescale(num, 1L << shift, den)
   } else {
-    n = av_rescale(num.to_int64(), 1L, den.to_int64() << -shift)
+    n = av_rescale(num, 1L, den << -shift)
   }
   shift = shift - (if n >= 16777216L { 1 } else { 0 })
   shift = shift + (if n < 8388608L { 1 } else { 0 })
   if shift >= 0 {
-    n = av_rescale(num.to_int64(), 1L << shift, den.to_int64())
+    n = av_rescale(num, 1L << shift, den)
   } else {
-    n = av_rescale(num.to_int64(), 1L, den.to_int64() << -shift)
+    n = av_rescale(num, 1L, den << -shift)
   }
-  (sign.reinterpret_as_uint() << 31) |
+  sign |
   ((150 - shift).reinterpret_as_uint() << 23) |
   (n.reinterpret_as_uint64().to_uint() - 0x800000)
 }

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the H.264 in-loop deblocking filter from FFmpeg 9.0.2:
+/// MoonBit port of the H.264 in-loop deblocking filter from FFmpeg 9.0.3:
 /// `libavcodec/h264dsp_template.c` (`h264_loop_filter_luma{,_intra}` and
 /// `h264_loop_filter_chroma{,_intra}`) plus the edge-strength derivation of
 /// `libavcodec/h264_loopfilter.c` (`filter_mb_dir` / `ff_h264_filter_mb`).

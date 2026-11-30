@@ -1,5 +1,5 @@
 ///|
-/// `search_for_ms`, FFmpeg 9.0.2 `libavcodec/aaccoder.c:702`, both window
+/// `search_for_ms`, FFmpeg 9.0.3 `libavcodec/aaccoder.c:702`, both window
 /// shapes: one long window, or the eight short windows walked in their
 /// `w += group_len[w]` groups. It runs after intensity stereo has been mixed
 /// in, and for every band that neither tool has already claimed it prices

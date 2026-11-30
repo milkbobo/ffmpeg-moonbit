@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the bitstream-syntax half of FFmpeg 9.0.2 AAC Spectral
+/// MoonBit port of the bitstream-syntax half of FFmpeg 9.0.3 AAC Spectral
 /// Band Replication: `libavcodec/aacsbr_template.c` (read_sbr_header,
 /// sbr_make_f_master / f_derived / hf_calc_npatches / f_tablelim,
 /// read_sbr_grid/dtdf/invf/envelope/noise/data/extension,

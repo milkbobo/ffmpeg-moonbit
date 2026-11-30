@@ -1,5 +1,5 @@
 ///|
-/// D-Cinema audio from FFmpeg 9.0.2 dauddec.c and daudenc.c.
+/// D-Cinema audio from FFmpeg 9.0.3 dauddec.c and daudenc.c.
 /// Copyright (c) 2005 Reimar Döffinger. LGPL-2.1-or-later.
 let daud_sample_rate = 96000
 

@@ -1,5 +1,5 @@
 ///|
-/// AMR-NB decoder, ported from FFmpeg 9.0.2 `libavcodec/amrnbdec.c` plus the
+/// AMR-NB decoder, ported from FFmpeg 9.0.3 `libavcodec/amrnbdec.c` plus the
 /// ACELP/CELP/LSP helpers it calls (`acelp_filters.c`, `acelp_vectors.c`,
 /// `acelp_pitch_delay.c`, `celp_filters.c`, `lsp.c`).
 ///

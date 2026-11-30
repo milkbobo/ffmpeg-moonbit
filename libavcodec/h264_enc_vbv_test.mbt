@@ -566,7 +566,7 @@ test "h264 vbv: opt-in leaves flat streams byte-identical" {
     fd1 = fd1 + (flat[i].to_int() & 0xFF).to_string() + ","
   }
   println("FLATARB:\{fd1}")
-  // §424: FFmpeg 9.0.2 decodes the re-pinned default-deblock stream cleanly.
+  // §424: FFmpeg 9.0.3 decodes the re-pinned default-deblock stream cleanly.
   if flat.length() != 2621 {
     fail("flat CAVLC length changed: \{flat.length()}")
   }

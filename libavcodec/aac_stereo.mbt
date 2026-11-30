@@ -1,5 +1,5 @@
 ///|
-/// AAC-LC channel pairs from FFmpeg 9.0.2 libavcodec/aac/aacdec.c
+/// AAC-LC channel pairs from FFmpeg 9.0.3 libavcodec/aac/aacdec.c
 /// (`decode_cpe`, `decode_mid_side_stereo`) and aacdec_dsp_template.c
 /// (`apply_mid_side_stereo`, `apply_intensity_stereo`).
 /// Copyright (c) 2005-2006 Oded Shimon

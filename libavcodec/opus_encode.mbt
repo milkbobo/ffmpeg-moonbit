@@ -1,4 +1,4 @@
-/// MoonBit port of FFmpeg 9.0.2 `opus/enc.c` (`ff_opus_encoder`): the CELT-only
+/// MoonBit port of FFmpeg 9.0.3 `opus/enc.c` (`ff_opus_encoder`): the CELT-only
 /// native Opus encoder orchestration — input queueing, packet decisions,
 /// `celt_encode_frame`, the TOC/frame assembler and the `OpusHead` extradata.
 ///
@@ -31,7 +31,8 @@ pub struct OpusEncoder {
   bit_rate : Int32
   sample_rate : Int32
   frames : Array[OpusEncCeltFrame]
-  rc : OpusRangeEncoder
+  /// One range coder per frame slot of the packet (`s->rc[i]`).
+  rc : Array[OpusRangeEncoder]
   last_quantized_energy : Array[Array[Float]]
   psy : OpusEncPsy
   bufqueue : Array[OpusEncPcmFrame]
@@ -79,7 +80,7 @@ pub fn opus_encoder_new(
     bit_rate,
     sample_rate: 48000,
     frames: frame,
-    rc: OpusRangeEncoder::new(),
+    rc: [OpusRangeEncoder::new()],
     last_quantized_energy: [Array::make(21, 0.0), Array::make(21, 0.0)],
     psy: OpusEncPsy::new(channels),
     bufqueue: [],
@@ -141,16 +142,26 @@ fn OpusEncoder::frame_setup_input(
   f : OpusEncCeltFrame,
 ) -> Unit {
   let cur = self.bufqueue[0]
-  let n = cur.nb_samples.min(opus_enc_overlap)
+  // The overlap is the trailing CELT_OVERLAP samples of the previous packet's
+  // last frame as it was encoded. A short last frame is zero padded at its
+  // end, so the samples at [frame_size - overlap, nb_samples) are taken and
+  // the rest of the overlap is zero (FFmpeg 9.0.3).
+  let start = self.frame_size - opus_enc_overlap
+  let avail = cur.nb_samples - start
+  let n = if avail < 0 {
+    0
+  } else if avail > opus_enc_overlap {
+    opus_enc_overlap
+  } else {
+    avail
+  }
   for ch in 0..<f.channels {
     let b = f.block[ch]
-    if n < opus_enc_overlap {
-      for i in 0..<(opus_enc_overlap - n) {
-        b.overlap[i] = 0.0
-      }
-    }
     for i in 0..<n {
-      b.overlap[opus_enc_overlap - n + i] = cur.data[ch][cur.nb_samples - n + i]
+      b.overlap[i] = cur.data[ch][start + i]
+    }
+    for i in n..<opus_enc_overlap {
+      b.overlap[i] = 0.0
     }
   }
   let _overlap_removed = self.bufqueue.remove(0)
@@ -259,7 +270,7 @@ fn OpusEncoder::packet_assembler(
   }
   for i in 0..<self.packet_frames {
     let size = self.frames[i].framebits >> 3
-    self.rc.end_frame(i, out, offset, size)
+    self.rc[i].end_frame(i, out, offset, size)
     offset += size
   }
   offset
@@ -314,9 +325,15 @@ fn OpusEncoder::encode_decision(self : OpusEncoder) -> Result[Bytes, String] {
   for _i in 0..<pad_empty {
     self.bufqueue.push(OpusEncoder::empty_frame(self.frame_size, self.channels))
   }
+  // A silent packet can hold several frames: every frame slot has its own
+  // frame state and range coder, like C's `s->frame[i]` and `s->rc[i]`.
+  while self.frames.length() < self.packet_frames {
+    self.frames.push(OpusEncCeltFrame::new(self.channels, true))
+    self.rc.push(OpusRangeEncoder::new())
+  }
   let mut alloc_size = 0
   for i in 0..<self.packet_frames {
-    self.celt_encode_frame(self.rc, self.frames[i], i)
+    self.celt_encode_frame(self.rc[i], self.frames[i], i)
     alloc_size += self.frames[i].framebits >> 3
   }
   alloc_size += 2 + self.packet_frames * 2
@@ -337,8 +354,8 @@ fn OpusEncoder::encode_decision(self : OpusEncoder) -> Result[Bytes, String] {
 ///|
 /// Flush the encoder (EOF): mark the psy end-of-stream and drain the
 /// remaining buffered steps as packets, mirroring C's NULL-frame callbacks.
-/// The final packets pad with silence and may be 1-byte TOC-only silent
-/// frames, exactly like the reference.
+/// Silent frames are signalled in 2-byte frames (a 3-byte packet for one
+/// frame), exactly like the reference.
 pub fn OpusEncoder::flush(self : OpusEncoder) -> Result[Array[Bytes], String] {
   self.psy.eof = 1
   let out : Array[Bytes] = []
@@ -371,11 +388,15 @@ fn OpusEncoder::celt_encode_frame(
       rc.encode_log(1, 15)
     }
     for ch in 0..<self.channels {
+      // The decoder sets every band energy to CELT_ENERGY_SILENCE on a
+      // silence frame and predicts the next frame's from them.
       for i in 0..<21 {
-        self.last_quantized_energy[ch][i] = 0.0
+        self.last_quantized_energy[ch][i] = opus_enc_energy_silence
       }
+      // The frame is all zeros, so this is the pre-emphasis state at the
+      // point where the next frame's overlap starts.
+      f.block[ch].emph_coeff = 0.0
     }
-    f.framebits = 0
     return
   }
   self.apply_preemph(f)

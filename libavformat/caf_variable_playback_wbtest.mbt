@@ -1,5 +1,5 @@
 ///|
-/// FFmpeg 9.0.2 encoded the source tones at 48 kHz. The unchanged
+/// FFmpeg 9.0.3 encoded the source tones at 48 kHz. The unchanged
 /// access units and codec configuration were wrapped in CAF chunks.
 fn check_caf_variable_fixture(
   file : Bytes,

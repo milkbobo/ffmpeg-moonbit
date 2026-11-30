@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the DSP half of FFmpeg 9.0.2 AAC SBR (float instance):
+/// MoonBit port of the DSP half of FFmpeg 9.0.3 AAC SBR (float instance):
 /// `aacsbr.c` (sbr_dequant, sbr_hf_inverse_filter, sbr_chirp, sbr_gain_calc,
 /// sbr_hf_assemble, make_bands is in aac_sbr.mbt), `sbrdsp.c` kernels and the
 /// `aacsbr_template.c` QMF banks / lf_gen / hf_gen / x_gen / mapping /

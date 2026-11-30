@@ -1,5 +1,5 @@
 ///|
-/// CELT decoder bit allocation, ported from FFmpeg 9.0.2 opus/celt.c,
+/// CELT decoder bit allocation, ported from FFmpeg 9.0.3 opus/celt.c,
 /// ff_celt_bitalloc(..., encode=0). Copyright (c) 2012 Andrew D'Addesio,
 /// 2013-2014 Mozilla Corporation. LGPL-2.1-or-later.
 /// All band arrays have 21 entries. `pvq_bits` and `remaining` are budgets

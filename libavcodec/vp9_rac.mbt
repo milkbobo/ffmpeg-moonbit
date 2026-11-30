@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 boolean/range decoder from FFmpeg 9.0.2:
+/// MoonBit port of the VP9 boolean/range decoder from FFmpeg 9.0.3:
 /// `libavcodec/vpx_rac.h`, `libavcodec/vpx_rac.c`,
 /// `libavcodec/vp89_rac.h` and the probability-update helpers in
 /// `libavcodec/vp9.c`.

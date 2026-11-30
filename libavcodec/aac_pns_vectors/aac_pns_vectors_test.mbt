@@ -2,7 +2,7 @@
 /// Black-box regression for the encoder-side PNS decision (`mark_pns`).
 ///
 /// Expected values come from `_ref/aacenc/aac_ref.exe --pns`, which runs the
-/// unmodified FFmpeg 9.0.2 `mark_pns` (`aaccoder.c:631`) on an LCG-noise
+/// unmodified FFmpeg 9.0.3 `mark_pns` (`aaccoder.c:631`) on an LCG-noise
 /// spectrum. Regenerate with:
 ///   bash _ref/aacenc/build.sh
 ///   python scripts/gen_aac_pns_vectors.py
@@ -11,7 +11,7 @@
 /// spectra: the psy port is bit-exact against `aacpsy.c` (§277), so this keeps
 /// the fixture to the inputs that matter (spectrum -> can_pns / pns_ener) and
 /// also pins the psy-to-PNS interface.
-test "PNS mark_pns matches FFmpeg 9.0.2 aaccoder.c (5 frames x 49 bands)" {
+test "PNS mark_pns matches FFmpeg 9.0.3 aaccoder.c (5 frames x 49 bands)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes()
   let offsets : Array[Int32] = []
@@ -71,7 +71,7 @@ test "PNS mark_pns matches FFmpeg 9.0.2 aaccoder.c (5 frames x 49 bands)" {
 /// 1.15 bandwidth factor, and the `overdist`-driven zeroing block. The C
 /// reference `--pns` run calls `mark_pns` and then the unmodified twoloop, so
 /// its `TWOBAND` lines are the golden `sf/cb/zeroes`.
-test "PNS-aware twoloop matches FFmpeg 9.0.2 (5 frames x 49 bands)" {
+test "PNS-aware twoloop matches FFmpeg 9.0.3 (5 frames x 49 bands)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes()
   let offsets : Array[Int32] = []
@@ -136,7 +136,7 @@ test "PNS-aware twoloop matches FFmpeg 9.0.2 (5 frames x 49 bands)" {
 /// after `mark_pns` and the PNS-aware twoloop and dumps `PNSFINAL` — the final
 /// band type (13 = NOISE_BT), scalefactor, zero flag and noise energy. The LCG
 /// state is carried across frames, so this test threads it through too.
-test "PNS search_for_pns matches FFmpeg 9.0.2 (5 frames x 49 bands)" {
+test "PNS search_for_pns matches FFmpeg 9.0.3 (5 frames x 49 bands)" {
   let ctx = @libavcodec.aac_psy_new(4, 44100, 128000, 2)
   let sizes = ctx.band_sizes()
   let offsets : Array[Int32] = []

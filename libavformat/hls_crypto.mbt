@@ -1,5 +1,5 @@
 ///|
-/// HLS AES-128 segment decryption, following FFmpeg 9.0.2
+/// HLS AES-128 segment decryption, following FFmpeg 9.0.3
 /// `libavformat/hls.c` (`hls_encryption`/`do_encrypt`) and
 /// `libavformat/hlsenc.c`'s key/IV handling.
 ///

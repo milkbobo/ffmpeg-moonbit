@@ -18,15 +18,15 @@ SCRATCH = r"D:\project\FFmpeg-n9.0.2\moonbit\.scratch\vp9real"
 
 STREAMS = [
     ("r1", "128x96 crf30 g=3 alt-ref off, 10 frames",
-     "vp9 realdata: 128x96 multi-P session matches FFmpeg 9.0.2"),
+     "vp9 realdata: 128x96 multi-P session matches FFmpeg 9.0.3"),
     ("r2", "64x48 crf8 g=2 alt-ref off, 12 frames",
-     "vp9 realdata: 64x48 high-quality dense-keyframe session matches FFmpeg 9.0.2"),
+     "vp9 realdata: 64x48 high-quality dense-keyframe session matches FFmpeg 9.0.3"),
     ("r3", "96x64 crf40 g=4 alt-ref on, 12 displayed frames",
-     "vp9 realdata: 96x64 alt-ref session with hidden frames matches FFmpeg 9.0.2"),
+     "vp9 realdata: 96x64 alt-ref session with hidden frames matches FFmpeg 9.0.3"),
 ]
 
 TEMPLATE = '''///|
-/// libvpx-vp9 testsrc2, {desc}.  Reference: FFmpeg 9.0.2 native vp9
+/// libvpx-vp9 testsrc2, {desc}.  Reference: FFmpeg 9.0.3 native vp9
 /// decoder framemd5 (-threads 1).  Reproduce with
 /// scripts/emit_vp9_realdata_vectors.py.
 

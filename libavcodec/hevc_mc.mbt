@@ -1,7 +1,7 @@
 ///|
 /// HEVC motion compensation: luma 8-tap qpel / chroma 4-tap epel interpolation
 /// for uni/bi prediction, with and without explicit weights, plus the
-/// `ff_emulated_edge_mc` boundary replication. Ported from FFmpeg 9.0.2
+/// `ff_emulated_edge_mc` boundary replication. Ported from FFmpeg 9.0.3
 /// `libavcodec/h26x/h2656_inter_template.c` (uni/weighted paths) and
 /// `libavcodec/hevc/dsp_template.c` (bi paths).
 ///

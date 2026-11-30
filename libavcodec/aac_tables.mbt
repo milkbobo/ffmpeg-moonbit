@@ -1,5 +1,5 @@
 ///|
-/// AAC decode tables, batch-extracted from FFmpeg 9.0.2
+/// AAC decode tables, batch-extracted from FFmpeg 9.0.3
 /// `libavcodec/aactab.c` by `scripts/extract_aac_tables.py`
 /// (scalefactor VLC, spectral codebooks 1..11, codebook
 /// value/index tables) plus faithful re-implementations of the

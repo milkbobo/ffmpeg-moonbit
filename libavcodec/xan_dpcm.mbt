@@ -16,7 +16,7 @@ pub fn xan_dpcm_packet_frames(
 ///|
 /// Decode one Xan DPCM packet to s16. The N leading little-endian predictors
 /// and the shift state are local to the packet.
-/// FFmpeg 9.0.2 dpcm.c, Copyright (c) 2003 The FFmpeg project.
+/// FFmpeg 9.0.3 dpcm.c, Copyright (c) 2003 The FFmpeg project.
 /// LGPL-2.1-or-later.
 pub fn decode_xan_dpcm(
   data : BytesView,

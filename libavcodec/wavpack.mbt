@@ -1,5 +1,5 @@
 ///|
-/// WavPack lossless decoder, ported from FFmpeg 9.0.2 `libavcodec/wavpack.c`,
+/// WavPack lossless decoder, ported from FFmpeg 9.0.3 `libavcodec/wavpack.c`,
 /// `wavpackdata.c` and the `wavpack.h` helpers.
 ///
 /// `ff_wavpack_decode` parses a complete `.wv` file (concatenated `wvpk`

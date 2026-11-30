@@ -1,5 +1,5 @@
 ///|
-/// AAC channel configuration from FFmpeg 9.0.2 aac/aacdec.c
+/// AAC channel configuration from FFmpeg 9.0.3 aac/aacdec.c
 /// (decode_pce, count_paired_channels, assign_channels, sniff_channel_order)
 /// and aac/aacdec_tab.c (ff_aac_channel_layout_map / ff_aac_channel_map).
 /// Copyright (c) 2005-2006 Oded Shimon

@@ -1,6 +1,6 @@
 ///|
 /// MoonBit port of the AAC (MPEG-4 Audio / AAC-LC) individual channel
-/// stream parsing from FFmpeg 9.0.2 `libavcodec/aac/aacdec.c`:
+/// stream parsing from FFmpeg 9.0.3 `libavcodec/aac/aacdec.c`:
 /// `decode_ics_info`, `decode_band_types` (section data),
 /// `ff_aac_decode_tns` and the pulse / gain-control syntax of
 /// ISO/IEC 14496-3 §4.6.2.

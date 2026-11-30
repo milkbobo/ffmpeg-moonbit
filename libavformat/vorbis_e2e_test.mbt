@@ -21,18 +21,16 @@ test "Vorbis E2E: encode -> Ogg mux -> demux -> decode" {
     )
   }
   let packets : Array[Bytes] = []
-  let mut qi = 0
-  // The encoder consumes 16 queued 64-sample frames per emitted packet
-  // (mirrors C's bufqueue semantics: 1024 new samples per long block).
-  while qi + 16 <= queue.length() {
-    let pkt = match enc.encode(queue, qi, 16, false) {
+  // 9.0.3 semantics: one packet per queued frame; the flush emits the final
+  // packet from the saved overlap.
+  for k = 0; k < nframes; k = k + 1 {
+    let pkt = match enc.encode(queue, k, 1, false) {
       Ok(p) => p
       Err(e) => fail("encode: \{e}")
     }
     packets.push(pkt)
-    qi = qi + 16
   }
-  let tail = match enc.encode(queue, qi, queue.length() - qi, true) {
+  let tail = match enc.encode(queue, nframes, 0, true) {
     Ok(p) => p
     Err(e) => fail("flush: \{e}")
   }

@@ -1,6 +1,6 @@
 ///|
 /// Real libaom qm_identity IVF fixture; encoding settings are recorded in
-/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.2
+/// scripts/generate_av1_qm_vectors.mbtx. Reference: FFmpeg 9.0.3
 /// libdav1d framemd5. Regenerate: moon run scripts/emit_av1_session_vectors.mbtx qm_identity
 let qm_identity_ivf_b64 : Bytes = b"REtJRgAAIABBVjAxgABgAAUAAAABAAAABQAAAAAAAADWBgAAAAAAAAAAAAASAAoKAAAAAzf75tfMAjLFDRQAIHj/gAAgCCAg3TUAac/iCzF9Ricq" +
   b"3HlOD2bde5kVMFzjsdsDZsiLaxT6ae87F9sEcV6AUIbQKO1L1dnQqk6YbqGEZE1AKoKcFAO0fnmYS+weXkcQjuUhN4900C3ybOLnFFj0gw3GtRKL" +

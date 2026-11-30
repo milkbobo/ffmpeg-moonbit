@@ -1,7 +1,7 @@
 ///|
 /// Real-data DASH end-to-end test: the x264 fMP4 fixture is described by this
 /// port's SegmentTemplate MPD writer, fetched through the DASH segment reader
-/// and decoded. Frame MD5s match FFmpeg 9.0.2 single-thread decode.
+/// and decoded. Frame MD5s match FFmpeg 9.0.3 single-thread decode.
 
 ///|
 fn dash_h264_fetch(init : Bytes, media : Bytes) -> MediaFetch {

@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.2 input-format probing layer:
+/// MoonBit port of the FFmpeg 9.0.3 input-format probing layer:
 /// `libavformat/format.c` (`av_probe_input_format3`, `av_probe_input_buffer2`,
 /// `av_match_ext`) plus the `read_probe` callbacks of every demuxer this
 /// port already implements.
@@ -164,7 +164,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Loas => "loas"
     Matroska => "matroska,webm"
     // `mjpeg_probe` is shared by the `mjpeg` and `jpeg_pipe` demuxers; on a
-    // single JPEG file FFmpeg 9.0.2 wins with `jpeg_pipe` (verified with
+    // single JPEG file FFmpeg 9.0.3 wins with `jpeg_pipe` (verified with
     // ffprobe), so that is the name reported here.
     Mjpeg => "jpeg_pipe"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2"

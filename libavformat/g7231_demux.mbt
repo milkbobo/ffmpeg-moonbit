@@ -1,5 +1,5 @@
 ///|
-/// Raw G.723.1 demuxer, ported from FFmpeg 9.0.2 `libavformat/g723_1.c`
+/// Raw G.723.1 demuxer, ported from FFmpeg 9.0.3 `libavformat/g723_1.c`
 /// (LGPL-2.1-or-later): 8000 Hz mono, packets framed by the first byte's
 /// two low bits (`frame_size[byte & 3]` = 24 / 20 / 4 / 1), every packet
 /// worth 240 samples. The C demuxer registers no `read_probe`; files are

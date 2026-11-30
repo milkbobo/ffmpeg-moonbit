@@ -1,7 +1,7 @@
 ///|
 /// Byte-level vectors for the resample facade (S338).  Source: a
 /// deterministic 48 kHz mono two-tone WAV (4800 samples).  Reference:
-/// data chunk of docker FFmpeg 9.0.2
+/// data chunk of docker FFmpeg 9.0.3
 /// `ffmpeg -i in48.wav -ar 8000 -c:a pcm_s16le ref8k.wav` (aresample
 /// defaults: 32 taps, kaiser 9, exact rational, FLTP).
 

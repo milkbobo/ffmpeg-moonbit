@@ -1,5 +1,5 @@
 ///|
-/// Real FFmpeg 9.0.2 FLAC with a `VORBIS_COMMENT` block (lowercase keys, an
+/// Real FFmpeg 9.0.3 FLAC with a `VORBIS_COMMENT` block (lowercase keys, an
 /// encoder tag and a trailing PADDING block).
 
 ///|

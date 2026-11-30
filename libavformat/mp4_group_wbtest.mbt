@@ -1,7 +1,7 @@
 ///|
 /// Whitebox tests for the sample-group (sgpd/sbgp) + open-GOP seek +
 /// multi-sample-description (pseudo_stream_id) slice, ported from
-/// FFmpeg 9.0.2 `libavformat/mov.c` (`mov_read_sgpd`, `mov_read_sbgp`,
+/// FFmpeg 9.0.3 `libavformat/mov.c` (`mov_read_sgpd`, `mov_read_sbgp`,
 /// `build_open_gop_key_points`, `can_seek_to_key_sample`,
 /// `ff_mov_read_stsd_entries`, the `pseudo_stream_id` index filter and the
 /// tfdt/trun `stsd_id` gates).

@@ -1,6 +1,6 @@
 ///|
 /// Minimal ASF (Advanced Systems Format) demuxer for audio-only files,
-/// following FFmpeg 9.0.2 `libavformat/asfdec_f.c` / `asf.h`.
+/// following FFmpeg 9.0.3 `libavformat/asfdec_f.c` / `asf.h`.
 ///
 /// Scope: File Properties, audio Stream Properties (WAVEFORMATEX; WMA v1/v2
 /// and WMA Pro codec ids) and Data Object packets with standard error

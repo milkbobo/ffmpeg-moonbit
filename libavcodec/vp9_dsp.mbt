@@ -1,5 +1,5 @@
 ///|
-/// MoonBit port of the VP9 sample reconstruction kernels from FFmpeg 9.0.2
+/// MoonBit port of the VP9 sample reconstruction kernels from FFmpeg 9.0.3
 /// `libavcodec/vp9dsp_template.c` (8-bit path): intra prediction, inverse
 /// transforms (DCT/ADST/IWHT + DC-only fast paths) and the loop-filter core.
 ///

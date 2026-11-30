@@ -48,7 +48,7 @@ test "mp4 muxer: invalid AV1 parameters are rejected" {
 }
 
 ///|
-/// av1C from an FFmpeg 9.0.2 `libaom-av1` 64x48 Main-profile MP4 (16 bytes,
+/// av1C from an FFmpeg 9.0.3 `libaom-av1` 64x48 Main-profile MP4 (16 bytes,
 /// including the four-byte record header).
 let mp4_av1_real_av1c_b64 : Bytes = b"gQAMAAoKAAAAAq/3m18gCA=="
 

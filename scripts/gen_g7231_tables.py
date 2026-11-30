@@ -1,5 +1,5 @@
 # Generate libavcodec/g7231_tables.mbt: every table the G.723.1 decoder
-# (g723_1dec.c) reads, extracted from FFmpeg 9.0.2 `libavcodec/g723_1.c`,
+# (g723_1dec.c) reads, extracted from FFmpeg 9.0.3 `libavcodec/g723_1.c`,
 # `g723_1.h` and the decoder-local statics in `g723_1dec.c`. Nothing is
 # transcribed by hand; each value is parsed from its C initializer and the
 # count is checked against the declared dimensions.
@@ -157,7 +157,7 @@ def emit(name, kind, init):
 
 PROLOGUE = r'''///|
 /// Tables of the G.723.1 decoder (`libavcodec/g723_1.c`, `g723_1.h` and the
-/// decoder-local statics of `g723_1dec.c`), extracted from FFmpeg 9.0.2 by
+/// decoder-local statics of `g723_1dec.c`), extracted from FFmpeg 9.0.3 by
 /// `scripts/gen_g7231_tables.py`, which parses the C initializers and checks
 /// every count against the declared dimensions. Original FFmpeg code is
 /// LGPL-2.1-or-later; this transcription keeps the same license.

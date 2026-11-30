@@ -1,5 +1,5 @@
 ///|
-/// SILK decoder tables, generated from FFmpeg 9.0.2 libavcodec/opus/tab.c.
+/// SILK decoder tables, generated from FFmpeg 9.0.3 libavcodec/opus/tab.c.
 /// Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla Corporation.
 /// LGPL-2.1-or-later. Multi-dimensional tables are flattened row-major;
 /// regenerate with scripts/extract_opus_silk_tables.mbtx (--check to verify).

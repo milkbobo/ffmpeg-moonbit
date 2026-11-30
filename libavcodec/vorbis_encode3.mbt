@@ -44,19 +44,21 @@ fn vorbis_enc_apply_window_and_mdct(enc : VorbisEncoder) -> Unit {
 }
 
 ///|
-/// `move_audio`: assemble the next 2*window_len samples from the saved
-/// overlap plus queued input frames (`sf_size` = frame_size = 64 samples).
-/// `queue` holds interleaved frames of `frame_size * channels` samples each.
+/// `move_audio` (9.0.3): copy the saved overlap into the window's front
+/// half, then pull one queued frame into the back half. `cur` holds
+/// interleaved samples for `nb = cur.length() / channels` samples per
+/// channel; positions beyond `nb` keep the previous block's values (the C
+/// memcpys exactly `nb_samples` floats and leaves the rest untouched). At
+/// flush the queue is empty and the whole back half stays as it was, so the
+/// final packet encodes the saved overlap twice instead of padding zeros.
 fn vorbis_enc_move_audio(
   enc : VorbisEncoder,
   queue : Array[Array[Double]],
   qi : Int32,
-  nsub : Int32,
+  nqueued : Int32,
 ) -> Unit {
   let channels = enc.channels
   let frame_size = 1 << (enc.log2_blocksize[1] - 1)
-  let sf_size = enc.frame_size
-  let subframes = frame_size / sf_size
   // Copy samples from last frame into current frame.  The buffers are
   // channel-major with a 2*frame_size window per channel, so both the saved
   // copy and the zero fill must be done per channel (C memcpys
@@ -77,12 +79,16 @@ fn vorbis_enc_move_audio(
       }
     }
   }
-  for sf = 0; sf < subframes && sf < nsub; sf = sf + 1 {
-    let cur = queue[qi + sf]
+  if nqueued > 0 {
+    let cur = queue[qi]
+    let mut nb = cur.length() / channels
+    if nb > frame_size {
+      nb = frame_size
+    }
     for ch = 0; ch < channels; ch = ch + 1 {
-      let offset = 2 * ch * frame_size + frame_size + sf * sf_size
-      let save = ch * frame_size + sf * sf_size
-      for i = 0; i < sf_size; i = i + 1 {
+      let offset = 2 * ch * frame_size + frame_size
+      let save = ch * frame_size
+      for i = 0; i < nb; i = i + 1 {
         let v = cur[i * channels + ch]
         enc.samples[offset + i] = v
         enc.saved[save + i] = v
@@ -99,13 +105,11 @@ fn vorbis_enc_move_audio(
 }
 
 ///|
-/// `vorbis_encode_frame`: consume queued 64-sample frames; when at least
-/// one full MDCT block is buffered, emit one packet.  Returns the packet
-/// bytes (empty = need more input).
-///
-/// Mirrors the C's queueing semantics: with `frame_size = 64` and a 2048
-/// block, 16 queued frames (1024 new samples) trigger a packet; at flush
-/// the remainder is padded with zero frames.
+/// `vorbis_encode_frame` (9.0.3): every call consumes exactly one queued
+/// frame and emits one packet; `frame_size` equals the MDCT block size. At
+/// flush with an empty queue the block reuses the previous block's samples,
+/// which is how the final packet is produced. Returns the packet bytes
+/// (empty = need more input).
 pub fn VorbisEncoder::encode(
   self : VorbisEncoder,
   queue : Array[Array[Double]],
@@ -113,22 +117,10 @@ pub fn VorbisEncoder::encode(
   nqueued : Int32,
   flush : Bool,
 ) -> Result[Bytes, String] {
-  let frame_size = 1 << (self.log2_blocksize[1] - 1)
-  let need_more = nqueued * self.frame_size < frame_size
-  if need_more && !flush {
+  if nqueued == 0 && !flush {
     return Ok(b"")
   }
-  // Pad the queue with empty frames for the last packet.
-  let mut nsub = nqueued
-  let queue_mut = queue
-  if flush && nqueued * self.frame_size < frame_size {
-    let frames_needed = frame_size / self.frame_size - nqueued
-    for _i in 0..<frames_needed {
-      queue_mut.push(Array::make(self.frame_size * self.channels, 0.0))
-      nsub = nsub + 1
-    }
-  }
-  vorbis_enc_move_audio(self, queue_mut, qi, nsub)
+  vorbis_enc_move_audio(self, queue, qi, nqueued)
   vorbis_enc_apply_window_and_mdct(self)
   let bw = VorbisBitWriter::new()
   bw.put(0, 1) // magic bit

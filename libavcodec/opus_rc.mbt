@@ -1,5 +1,5 @@
 ///|
-/// Opus entropy decoder, ported from FFmpeg 9.0.2 libavcodec/opus/rc.c
+/// Opus entropy decoder, ported from FFmpeg 9.0.3 libavcodec/opus/rc.c
 /// and rc.h. Copyright (c) 2012 Andrew D'Addesio, 2013-2014 Mozilla
 /// Corporation, 2017 Rostislav Pehlivanov. LGPL-2.1-or-later.
 ///

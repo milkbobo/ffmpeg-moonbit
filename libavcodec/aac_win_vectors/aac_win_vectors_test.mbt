@@ -1,6 +1,6 @@
 ///|
 /// Black-box regression for the LAME window/grouping analyser
-/// (`AacLameWindow`, the port of FFmpeg 9.0.2 `psy_lame_window`).
+/// (`AacLameWindow`, the port of FFmpeg 9.0.3 `psy_lame_window`).
 ///
 /// Expected values come from `_ref/aacenc/vectors_win.txt`, produced by
 /// running the unmodified FFmpeg block switcher (function pointer
@@ -77,7 +77,7 @@ fn aac_win_pcm(ch : Int32, n : Int32) -> Double {
 }
 
 ///|
-test "lame window grouping matches FFmpeg 9.0.2 (26 frames x 2 channels)" {
+test "lame window grouping matches FFmpeg 9.0.3 (26 frames x 2 channels)" {
   // 64 kbps/ch picks the exact ABR entry: f32(7.40).
   let lame_ch : Array[@libavcodec.AacLameWindow] = [
     @libavcodec.AacLameWindow::new(64),

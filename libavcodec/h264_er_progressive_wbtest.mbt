@@ -32,11 +32,11 @@ fn h264_er_damage(
 }
 
 ///|
-/// Progressive-stream error concealment cases that reproduce FFmpeg 9.0.2
+/// Progressive-stream error concealment cases that reproduce FFmpeg 9.0.3
 /// byte-exactly. `h264_slices1.264` is 96x64, six pictures (one IDR, five P),
 /// three slices per picture at `first_mb_in_slice` 0, 12 and 18.
 ///
-/// Reference: FFmpeg 9.0.2 `-flags2 +showall -fps_mode passthrough -f framemd5`
+/// Reference: FFmpeg 9.0.3 `-flags2 +showall -fps_mode passthrough -f framemd5`
 /// with the same damaged stream.
 let h264_er_progressive_expected : Array[
   (String, Array[Int32], Array[(Int32, Int32)], Array[String]),
@@ -80,7 +80,7 @@ let h264_er_progressive_expected : Array[
 ]
 
 ///|
-test "h264: progressive damage matrix matches FFmpeg 9.0.2" {
+test "h264: progressive damage matrix matches FFmpeg 9.0.3" {
   let data = @libavutil.av_base64_decode(h264_slices1_b64, 100000).unwrap()
   for entry in h264_er_progressive_expected {
     let (name, drop, trunc, expected) = entry

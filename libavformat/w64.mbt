@@ -1,5 +1,5 @@
 ///|
-/// Sony Wave64 reader and PCM writer (FFmpeg 9.0.2 `w64.c` plus the W64 half
+/// Sony Wave64 reader and PCM writer (FFmpeg 9.0.3 `w64.c` plus the W64 half
 /// of `wavdec.c` / `wavenc.c`): GUID-tagged chunks whose 64-bit size includes
 /// the 24-byte chunk header and whose ends are padded to eight bytes.
 ///

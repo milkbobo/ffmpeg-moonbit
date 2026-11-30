@@ -1,6 +1,6 @@
 ///|
 /// HEVC P-slice encoder, black-box arbitration: the pure-MoonBit I+P stream is
-/// decoded by reference FFmpeg 9.0.2 (`framemd5` of the rawvideo yuv420p
+/// decoded by reference FFmpeg 9.0.3 (`framemd5` of the rawvideo yuv420p
 /// output, pinned below) and by this repository's own decoder — both must
 /// agree byte-for-byte. The frame generator is recorded in
 /// `scripts/generate_hevc_p_vectors.mbtx` (4 frames, 64x64, qp 26, frame k
@@ -126,7 +126,7 @@ test "hevc enc p: ffmpeg arbitration framemd5 pins" {
 
 ///|
 /// P slice whose RD decision selects intra CUs (frame 1 is unrelated new
-/// content). FFmpeg 9.0.2 framemd5 pins for the two frames:
+/// content). FFmpeg 9.0.3 framemd5 pins for the two frames:
 /// `2c22b1c1db90c212edc036dfff2cb2ff` / `a36cb10d0d9d443b8015a33253cd99d7`.
 test "hevc enc p: intra-CU mode ffmpeg arbitration" {
   let w = 64
