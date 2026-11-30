@@ -313,7 +313,7 @@ async function openFile(file, id) {
   $("fileName").textContent = file.name;
   $("fileInfo").textContent = `${sizeLabel(file.size)} · 本地文件`;
   $("audioTitle").textContent = "转音频 / 提取音轨";
-  const audioOnly = file.type.startsWith("audio/") || /\.(mp[123]|m1a|m2a|mpa|wav|w64|flac|aac|adts|loas|latm|m4a|oga|opus|aiff?|aifc|au|snd|caf|ape|tta|wma|dts|ac3|eac3|ec3|spdif|mlp|thd|truehd|wv|shn|mpc|ra|rm|amr|awb|gsm|sbc|msbc|dsf|dff|adx|8svx|16sv|svx|voc|aud|qoa)$/i.test(file.name);
+  const audioOnly = file.type.startsWith("audio/") || /\.(mp[123]|m1a|m2a|mpa|wav|w64|flac|aac|adts|loas|latm|m4a|oga|opus|aiff?|aifc|au|snd|caf|ape|tta|wma|dts|ac3|eac3|ec3|spdif|mlp|thd|truehd|wv|shn|mpc|ra|rm|amr|awb|gsm|sbc|msbc|dsf|dff|adx|8svx|16sv|svx|voc|aud|qoa|tco|rco|g723_1)$/i.test(file.name);
   usePlayer(selection, audioOnly ? audio : video);
   $("probeMessage").textContent = engineState === "error" ? $("engineStatus").title : "正在探测媒体流…";
   updateControls();

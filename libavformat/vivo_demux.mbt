@@ -3,8 +3,8 @@
 /// `libavformat/vivo.c` (LGPL-2.1-or-later, (c) 2009 Daniel Verkamp).
 ///
 /// Only the audio track is parsed. Vivo version 1 carries G.723.1 audio
-/// (no decoder in this project) and is rejected explicitly; version 2 carries
-/// Siren, which reuses the existing `siren` decoder.
+/// (8 kHz mono, packets report no duration in the C), version 2 carries
+/// Siren; both reuse the existing decoders.
 ///
 /// Packet layout (`vivo_get_packet_header`):
 ///   byte0 = (type << 4) | sequence
@@ -116,7 +116,7 @@ fn vivo_parse_text(text : Bytes, sample_rate : Int32) -> (Int32, Int32) {
 
 ///|
 /// Open a Vivo stream and build the audio frame table. Returns an error for
-/// probes that fail, truncated headers, and version-1 (G.723.1) audio.
+/// probes that fail and for truncated headers.
 pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
   if probe_vivo(ProbeData::new(data)) == 0 {
     return Err("vivo: invalid header")
@@ -134,9 +134,13 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
   let mut rate = vr.1
   p = p + header_len
   guard version >= 0 else { return Err("vivo: missing Version") }
-  guard version >= 2 else {
-    return Err("vivo: version 1 uses G.723.1 (unsupported)")
-  }
+
+  // Version 1 is G.723.1 (8 kHz mono, 6400 b/s); version 2 is Siren. The C
+  // leaves `vivo->duration` at 0 for version 1, so those packets carry no
+  // duration and no advancing pts.
+  let siren = version >= 2
+  let frame_duration = if siren { 320 } else { 0 }
+  let frame_size = if siren { 320 } else { 240 }
 
   // Remaining type-0/seq-0 packets are continuation text headers; skip them.
   while p < data.length() {
@@ -163,7 +167,8 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
   }
 
   // Parse the remaining packets. Type 3 is fixed 40 bytes; type 4 is 24.
-  // Consecutive packets with the same (type, sequence) are merged.
+  // Consecutive packets with the same sequence and the same audio/video
+  // parity (`(type - 1) >> 1`) are merged, as in `vivo_read_packet`.
   let frames : Array[RawAudioFrame] = []
   let mut pts = 0L
   let mut old_type = -1
@@ -177,10 +182,10 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
         pos: pending_pos,
         size: pending_size,
         pts,
-        duration: 320,
+        duration: frame_duration,
         is_keyframe: true,
       })
-      pts = pts + 320L
+      pts = pts + frame_duration.to_int64()
       pending_size = 0
     }
   }
@@ -221,8 +226,9 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
       continue
     }
 
-    // Audio: merge with the previous packet only when type and sequence match.
-    if typ == old_type && seq == old_seq && pending_size > 0 {
+    // Audio: merge with the previous packet when sequence and parity match.
+    if seq == old_seq && ((typ - 1) >> 1) == ((old_type - 1) >> 1) &&
+      pending_size > 0 {
       pending_size = pending_size + size
     } else {
       flush()
@@ -240,14 +246,14 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
     version,
     sample_rate: rate,
     track: {
-      codec: "siren",
+      codec: if siren { "siren" } else { "g723_1" },
       profile: "",
       sample_rate: rate,
       channels: 1,
-      frame_size: 320,
+      frame_size,
       frames,
       total_samples: total,
-      bit_rate: 16000,
+      bit_rate: 6400,
       id3v2_size: 0,
       info_frame_size: 0,
     },

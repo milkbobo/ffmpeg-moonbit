@@ -456,6 +456,7 @@ pub fn MediaFile::open(
     | Voc
     | Qoa
     | G722
+    | G7231
     | G726
     | G726Le
     | Wsaud
@@ -515,6 +516,7 @@ pub fn MediaFile::open(
         Dfpwm => dfpwm_open(data)
         Aptx | AptxHd => aptx_open(data, format, aptx_rate)
         G722 | G726 | G726Le => telephony_open(data, format, telephony_bits)
+        G7231 => g7231_open(data)
         _ => av_gsm_open(data)
       }
       let track = match opened {
@@ -565,7 +567,7 @@ pub fn MediaFile::open(
           {
             index: 1,
             media_type: Audio,
-            codec_id: "siren",
+            codec_id: demux.track.codec,
             sample_rate: demux.sample_rate,
             channels: 1,
             width: 0,
@@ -1398,6 +1400,9 @@ pub(all) enum AudioDec {
   /// `decode` call did not return yet.
   WmaVoice(@libavcodec.WmaVoiceDecoder, Ref[Array[AudioFrame]])
   Siren(@libavcodec.SirenDecoder, Ref[Array[AudioFrame]])
+  /// G.723.1; a WAV packet or a merged Vivo packet can hold several frames,
+  /// so the queue holds what one `decode` call has not returned yet.
+  G7231(@libavcodec.G7231Decoder, Ref[Array[AudioFrame]])
   MonkeyAudio(@libavcodec.ApeDecoder)
   Cook(@libavcodec.CookDecoder)
   Sipr(@libavcodec.SiprDecoder)
@@ -1575,6 +1580,24 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
       }
       { dec, channels: info.channels, sample_rate: info.sample_rate, }
     }
+    // G.723.1 carries no codec parameters: 8 kHz mono, from the raw stream,
+    // the WAV fmt chunk, or the Vivo v1 text header.
+    "g723_1" =>
+      {
+        dec: G7231(
+          match @libavcodec.G7231Decoder::new(info.channels) {
+            Ok(dec) => dec
+            Err(e) => raise DecodeError(e)
+          },
+          Ref([]),
+        ),
+        channels: info.channels,
+        sample_rate: if info.sample_rate > 0 {
+          info.sample_rate
+        } else {
+          8000
+        },
+      }
     "ra_144" =>
       // RealAudio 1.0 carries no codec parameters: 8 kHz mono, as the C
       // decoder's init fixes it.
@@ -2556,6 +2579,41 @@ fn playback_siren_frames(
 }
 
 ///|
+/// G.723.1 frames from one packet: a WAV block or a merged Vivo packet can
+/// hold several frames, each advancing 240 samples. A tail shorter than the
+/// frame type its first byte declares is skipped whole (the C decoder
+/// consumes it without output), matching `g723_1_decode_frame`.
+fn playback_g7231_frames(
+  dec : @libavcodec.G7231Decoder,
+  data : Bytes,
+  channels : Int32,
+  rate : Int32,
+  pts : Int64,
+) -> Array[AudioFrame] raise MediaError {
+  let frames : Array[AudioFrame] = []
+  let mut pos = 0
+  let mut frame_index = 0
+  while pos < data.length() {
+    let (used, pcm) = match dec.decode_packet(data[pos:].to_owned()) {
+      Ok(value) => value
+      Err(e) => raise DecodeError(e)
+    }
+    match pcm {
+      Some(samples) =>
+        frames.push(playback_adpcm_frame(samples, channels, rate,
+          pts + frame_index.to_int64() * 240L))
+      None => break
+    }
+    frame_index += 1
+    if used <= 0 {
+      break
+    }
+    pos += used
+  }
+  frames
+}
+
+///|
 /// `aac_decode_frame_int` consumes an in-band ADTS header when a packet
 /// starts with the 12-bit syncword: 7 bytes, plus the 2-byte CRC when
 /// `protection_absent` is clear.
@@ -2847,6 +2905,24 @@ pub fn AudioDecoder::decode(
         pending.val = playback_siren_frames(
           dec,
           pkt.data,
+          self.sample_rate,
+          pkt.pts,
+        )
+      }
+      if pending.val.length() == 0 {
+        None
+      } else {
+        let first = pending.val[0]
+        pending.val = pending.val[1:].to_owned()
+        Some(first)
+      }
+    }
+    G7231(dec, pending) => {
+      if pending.val.length() == 0 {
+        pending.val = playback_g7231_frames(
+          dec,
+          pkt.data,
+          self.channels,
           self.sample_rate,
           pkt.pts,
         )
@@ -3534,6 +3610,14 @@ pub fn AudioDecoder::decode_all(
       playback_wmavoice_frames(dec, pkt.data, self.sample_rate, pkt.pts)
     Siren(dec, _) =>
       playback_siren_frames(dec, pkt.data, self.sample_rate, pkt.pts)
+    G7231(dec, _) =>
+      playback_g7231_frames(
+        dec,
+        pkt.data,
+        self.channels,
+        self.sample_rate,
+        pkt.pts,
+      )
     Mlp(_) | Wma(_, _) => {
       let frames = []
       let mut pos = 0

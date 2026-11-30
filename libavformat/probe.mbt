@@ -71,6 +71,7 @@ pub(all) enum FormatId {
   Flv
   Fwse
   G722
+  G7231
   G726
   G726Le
   Dfpwm
@@ -151,6 +152,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Flv => "flv"
     Fwse => "fwse"
     G722 => "g722"
+    G7231 => "g723_1"
     G726 => "g726"
     G726Le => "g726le"
     Dfpwm => "dfpwm"
@@ -233,6 +235,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Flv => "flv"
     Fwse => "fwse"
     G722 => "g722,722"
+    G7231 => "tco,rco,g723_1"
     G726 => "g726"
     G726Le => "g726le"
     Dfpwm => "dfpwm"
@@ -301,7 +304,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Film | Sox => ""
     Flv => "video/x-flv"
     Fwse => ""
-    G722 | G726 | G726Le | Dfpwm | Aptx | AptxHd => ""
+    G722 | G7231 | G726 | G726Le | Dfpwm | Aptx | AptxHd => ""
     Gsm => ""
     Hls => "application/vnd.apple.mpegurl"
     Loas => ""
@@ -602,6 +605,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Flac, probe: probe_flac, },
     { id: Flv, probe: probe_flv, },
     { id: G722, probe: pd => probe_telephony(pd, G722), },
+    { id: G7231, probe: pd => probe_telephony(pd, G7231), },
     { id: G726, probe: pd => probe_telephony(pd, G726), },
     { id: G726Le, probe: pd => probe_telephony(pd, G726Le), },
     { id: Dfpwm, probe: pd => probe_telephony(pd, Dfpwm), },

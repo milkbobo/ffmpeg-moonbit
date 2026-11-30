@@ -16,7 +16,7 @@
 
 ## 编解码支持范围
 
-截至 2026-11-29，主要格式的实现情况如下。
+截至 2026-11-30，主要格式的实现情况如下。
 
 | 格式 | 解码 | 编码 |
 | --- | --- | --- |
@@ -37,8 +37,9 @@
 | WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
 | WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
 | WMA Voice | 支持 ASF/WMA 与 WAV（标签 `0x000A`）中的 8/16 kHz 单声道解码，覆盖跨包 superframe cache 与 EOF 冲刷；3 份 FATE CBR 样本的完整 PCM 与**默认 ffmpeg（AVX2 SIMD FFT）逐字节一致**，其中 FFT-64 由 `wmavoice_tx_simd/` 按 lane 转写上游 AVX2 codelet（含融合 FMA） | 未实现 |
-| MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.2 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器尚未接入 | 未实现 |
-| Vivo（`.viv`） | 支持 Vivo v2 容器的单声道 Siren 音轨：文本头解析、type 3/4 音频包聚合，probe 与 204 包逐包对齐 FFmpeg；v1 的 G.723.1 音轨明确拒绝 | 未实现 |
+| MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.2 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器已接入 | 未实现 |
+| Vivo（`.viv`） | 支持 Vivo v1 的单声道 G.723.1 音轨与 v2 的单声道 Siren 音轨：文本头解析、type 3/4 音频包按序列与奇偶聚合；probe 与 packet 的 `pts`/`pos`/`size`/`duration` 对齐 FFmpeg | 未实现 |
+| G.723.1 | 支持裸 `.tco`/`.rco`、WAV（标签 `0x0042` / `0x0111` / `0xA100`）与 Vivo v1 的 6.3k/5.3k 单声道解码，含 SID/DTX、丢帧隐藏和基音/共振峰后置滤波（默认开，可关）。FATE 的 8 条 `.tco` 流在两种 postfilter 口径下的完整 PCM 与 FFmpeg 9.0.2 逐字节一致，三个容器端到端同样一致 | 未实现 |
 | DTS | 支持裸 `.dts`、`.spdif`、Matroska、MPEG-TS/M2TS、WAV 和 Wave64 中的 DTS 核心解码，含 DTS-CD 和 IEC 61937。类型 IV 可播放 DTS-HD 的内嵌核心，WAV 导出可保留环绕声布局 | 支持将 DTS 核心帧重封装为 `.spdif`，也可将带核心的 DTS-HD 裸流封装为 IEC 61937 类型 IV |
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
@@ -172,13 +173,31 @@ moon run --target wasm cmd/decode-audio -- lossless.wav --output audio.wav
 
 支持 ASF/WMA 与 WAV 标签 `0x0163` 中的 16/24 位单声道和立体声。4 份 FATE 样本及 24 位 WAV 重封装样本的完整 PCM 与 FFmpeg 9.0.2 逐字节一致。算术残差编码、超过 2 声道和编码器暂未实现。
 
+### G.723.1 解码
+
+```sh
+moon run --target wasm cmd/decode-audio -- call.tco --output call.wav
+moon run --target wasm cmd/decode-audio -- call.wav --output call.wav
+moon run --target wasm cmd/decode-audio -- voice.viv --output voice.wav
+```
+
+移植 FFmpeg 9.0.2 `g723_1dec.c` 与共享核心 `g723_1.c` 的全定点解码路径：6.3k / 5.3k
+双速率、SID 舒适噪声与丢帧隐藏（erasure/DTX）、LSP 反量化与稳定性校正、自适应与固定
+码书激励、基音后置滤波与共振峰后置滤波（`postfilter` 可关）。表由
+`scripts/gen_g7231_tables.py` 从 C 初始值批量提取。逐位对拍的关键是
+`ff_sqrt` 的表近似（含 `FFDIV` 与一次校正）与所有 `int`/`int16` 的回绕语义。
+FATE 的 8 条 `g723_1/*.tco` 流在 `postfilter` 开/关两种口径下的完整 PCM 与
+FFmpeg 9.0.2 **逐字节一致**；裸 `.tco`、WAV（fmt 标签 `0x0042` / `0x0111` /
+`0xA100`）与 Vivo v1 三个容器同样与 FFmpeg 的 demux+decode 端到端逐位一致。
+编码器暂未实现。
+
 ### MSN Siren 解码
 
 ```sh
 moon run --target wasm cmd/decode-audio -- msnsiren.wav --output audio.wav
 ```
 
-支持 WAV 标签 `0x028E` 的 16 kHz 单声道 MSN Siren。FATE `msnsiren2.wav` 的 65,280 个样本与 FFmpeg 9.0.2 参考 PCM 最大相差 1 LSB；标准 Siren 核心可解码，但 VIVO 容器和编码器尚未接入。
+支持 WAV 标签 `0x028E` 的 16 kHz 单声道 MSN Siren。FATE `msnsiren2.wav` 的 65,280 个样本与 FFmpeg 9.0.2 参考 PCM 最大相差 1 LSB；标准 Siren 核心可解码，编码器尚未接入。
 
 ### WMA Voice 解码
 
@@ -195,12 +214,12 @@ moon run --target wasm cmd/decode-audio -- voice.wav --output audio.wav
 moon run --target wasm cmd/decode-audio -- voice.viv --output audio.wav
 ```
 
-支持 Vivo v2 容器中的单声道 Siren 音轨（8/16 kHz，block_align=40）。手工构造的
-`.viv` 样本（204 帧）经 probe、流元数据与全部 204 个 packet 的
-`pts`/`pos`/`size`/`duration` 均与 FFmpeg 9.0.2 的 `ffprobe -show_packets` 一致，
-demuxed payload 的 MD5 与源 Siren 数据块相同。Vivo v1 的 G.723.1 音轨无解码器，
-明确报错。注意：FFmpeg 没有 Siren 编码器也没有 VIVO 的 FATE 样本，因此端到端
-PCM 对拍受限于码流来源；本切片只钉住容器层与解码接线。
+支持 Vivo v2 容器中的单声道 Siren 音轨（8/16 kHz，block_align=40）与 Vivo v1
+容器中的单声道 G.723.1 音轨（8 kHz）。手工构造的 `.viv` 样本经 probe、流元数据与
+全部 packet 的 `pts`/`pos`/`size`/`duration` 均与 FFmpeg 9.0.2 的
+`ffprobe -show_packets` 一致，解码 PCM 与 FFmpeg 端到端逐位一致（v2 Siren 的
+PCM 对拍受限于码流来源，只钉住容器层与解码接线）。注意：FFmpeg 没有 Siren
+编码器也没有 VIVO 的 FATE 样本。
 
 ### ALP IMA ADPCM 音频
 
@@ -721,7 +740,7 @@ python -m http.server 8000 --directory demo
 用支持 WasmGC 和 JS String Builtins 的浏览器打开 [本地 Demo](http://localhost:8000/)。点击「试用样片」或「选择文件」查看媒体信息，然后按需操作。
 
 - **播放和截图**　视频可切换「Wasm 播放」后定位并截图，也可用 MoonBit 把首帧导出为 PNG 或 JPEG。音频文件可用「Wasm 播放」解码成 WAV 在页面试听。
-- **导入音频**　支持 APE、ASF/WMA（含 WMA Pro）、WAV 里的 WMA Pro（标签 0x0162）、WavPack、Shorten、Musepack SV7/SV8、RealMedia/RealAudio（RA 14.4、RA 28.8、Cook、SIPR 音轨，含带视频轨的 RM/RMVB）、AMR-NB/AMR-WB（`.amr`、`.awb` 与 3GP 的 AMR 音轨）、ADPCM（WAV 里的 MS / IMA / OKI / Yamaha，MOV/MP4 里的 MS / IMA / `ima4`），以及 AIFF/AIFF-C（PCM、Apple IMA4）、裸 `.dts` 核心流和 MLP/TrueHD 裸流。Matroska 文件可读取 DTS 核心、AC-3、E-AC-3 和 MLP/TrueHD 音轨。
+- **导入音频**　支持 APE、ASF/WMA（含 WMA Pro）、WAV 里的 WMA Pro（标签 0x0162）、WavPack、Shorten、Musepack SV7/SV8、RealMedia/RealAudio（RA 14.4、RA 28.8、Cook、SIPR 音轨，含带视频轨的 RM/RMVB）、AMR-NB/AMR-WB（`.amr`、`.awb` 与 3GP 的 AMR 音轨）、G.723.1（裸 `.tco`/`.rco`、WAV 标签 0x0042/0x0111/0xA100 与 Vivo v1 音轨）、ADPCM（WAV 里的 MS / IMA / OKI / Yamaha，MOV/MP4 里的 MS / IMA / `ima4`），以及 AIFF/AIFF-C（PCM、Apple IMA4）、裸 `.dts` 核心流和 MLP/TrueHD 裸流。Matroska 文件可读取 DTS 核心、AC-3、E-AC-3 和 MLP/TrueHD 音轨。
 - **导出音频**　选择 WAV、FLAC、WavPack、AC-3、S/PDIF（AC-3）或 Ogg/Vorbis，点击「生成音频」。WavPack 导出为 16 位单声道或立体声。AC-3 和 S/PDIF 支持 32、44.1 和 48 kHz 的单声道或立体声，末帧补齐到 1,536 个样本。实验性 Ogg/Vorbis 输出需要立体声。
 - **音频后期处理**　展开音频导出下的「音频后期处理」，可加淡入淡出、去除首尾静音、按目标 LUFS 调整音量，或添加第二条音轨混音。响度归一化和混音支持单声道与立体声。
 - **分析音轨**　点击「分析音轨」，查看首条音轨的波形、采样峰值和静音区间。单声道和立体声可测整体响度（LUFS）。

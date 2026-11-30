@@ -19227,3 +19227,57 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
 - 验收：FFmpeg 无 vivo muxer，故从 FATE `msnsiren2.wav` 的 data 块（8160 字节 = 204×40）手工封装 VIVO v2 文件（sequence 交替使每包独立）。`ffprobe -show_packets` 权威：204 个音频包，pts 0..64960 步长 320、pos 83..8406 步长 41、size 40、duration 320。新增 `libavformat/vivo_playback_wbtest.mbt` 4 项：probe/元数据、逐包对齐、payload MD5（`a4bf96e2cb10b78e2f8b06272eea986a`）、解码接线；wasm/wasm-gc 均 4/4。
 - 限制：源 payload 是 MSN Siren 码流，Vivo v2 声明的是 `siren` codec，FFmpeg 对其中 74/204 帧同样报 "Invalid data"，故无法产出完整 PCM 参考；端到端仅断言容器把 codec 与 packet 正确送到了 Siren 解码器。真正的 PCM 级验证仍由既有 `siren` wbtest 覆盖。FFmpeg 亦无 VIVO FATE 样本。
 - `moon check --target all` 0 错误；`libavformat` wasm/wasm-gc 均 1091/1091（新增 4 项）；`wmavoice_tx_simd` 子包仍 2/2。
+
+## §646 G.723.1 解码（2026-11-30）
+
+- 移植 FFmpeg `g723_1dec.c` 与共享定点核心 `g723_1.c`：6.3k/5.3k 双速率解包、LSP
+  反量化（预测 + 稳定性校正迭代）、LSP 插值与位精确 `lsp2lpc`、自适应码书（85/170
+  增益表）与固定码书（MP-MLQ 组合表分解 + 5.3k 八脉冲）、基音后置滤波
+  （`comp_ppf_coeff`/`comp_ppf_gains`）、共振峰后置滤波与增益伸缩、SID/DTX
+  舒适噪声（`generate_noise` 的 CNG 随机序列与噪声修补）、丢帧隐藏
+  （`residual_interp` 的 `av_memcpy_backptr` 周期延拓）。新增
+  `libavcodec/g7231.mbt` 与 `libavcodec/g7231_tables.mbt`（21 张表由
+  `scripts/gen_g7231_tables.py` 从 C 初始值批量提取，含 `ff_sqrt_tab` 与
+  `ff_inverse`）。
+- 逐位对拍的关键语义：① `ff_sqrt` 不是精确 floor sqrt，而是查表近似 + FFDIV +
+  一次校正，且全为无符号移位——按精确 sqrt 实现会差 2 LSB（PPF2 的 sc_gain
+  30420 vs 30422 即首例）；② `av_log2` 对 v≥1 的映射逐级是 0/1/2/...，写错一位
+  会让 `normalize_bits`/`scale_vector` 整体差 2 的幂（EN 能量恰为对拍值一半即此
+  病因）；③ C 结构体里 `prev_excitation` 紧邻 `excitation` 之前，`get_residual`
+  对 lag>143 读 `excitation[-4..-1]`——MoonBit 用单数组 `exc_buf` 复刻布局；
+  ④ 5300 模式的 pulse 偏移可达 63，越界写 C 的栈上 `vector[60..63]`（后续从不
+  读取），本地激励缓冲多配 8 槽复刻该容忍；⑤ `av_sat_add32/av_sat_dadd32/
+  av_clipl_int32/av_clip_int16/av_clip_uintp2` 与 int16 存储回绕按 C 逐条复刻；
+  `ff_dot_product` 的 int64 累加按 C 截断为 int 后翻倍。
+- 解码器级回归：FATE 的 8 条 `g723_1/*.tco`（ineqd53/overd53/overd63p/pathd53/
+  pathd63p/tamed63p/dtx63b/dtx63e）在 `-postfilter 0/1` 两种口径下的完整 PCM 与
+  FFmpeg 9.0.2 **逐字节一致**（16/16，wasm 与 wasm-gc）。夹具由
+  `scripts/gen_g7231_fixtures.py` 生成，放在独立子包
+  `libavformat/g7231_vectors/`（libavformat 的 wasm 测试二进制已顶到 V8 init
+  local-count 上限，与 `aac_psy_vectors` 同因）。
+- 容器接线：新增 `libavformat/g7231_demux.mbt`（裸 `.tco`/`.rco`，首字节低两位
+  分帧 24/20/4/1、每包 240 样本，8000 Hz 单声道；C 不注册 read_probe，仅扩展名
+  探测）；`probe.mbt` 增加 `FormatId::G7231`；`playback.mbt` 增加
+  `AudioDec::G7231`（WAV 块与 Vivo 聚合包的多帧队列）与 `AudioDecoder::open`
+  的 `"g723_1"` 分支；`wav.mbt` 的 `0xA100`（Comverse）补入标签映射。
+- Vivo v1 接入：`vivo_demux.mbt` 移除 v1 拒绝路径——v1 为 `g723_1`（8 kHz 单声
+  道，6400 b/s），C 的 `vivo->duration` 对 v1 为 0，故音轨包无 duration 且 pts
+  恒 0；聚合条件修正为 C 的「sequence 相同且 `(type-1)>>1` 同类」，v2 Siren 行
+  为不受影响（`vivo_playback_wbtest.mbt` 仍 4/4）。
+- 容器级回归：`scripts/gen_g7231_containers.py` 生成
+  `g7231_containers_test.mbt`——裸 `.tco`（overd53，6240 样本）、WAV（fmt 标签
+  `0x0111`、block_align 24、byte rate 800，即 riffenc.c 对 G.723.1 的取值；
+  pathd63p，24000 样本）、手工构造的 Vivo v1 `.viv`（type-4 包每帧一个、
+  sequence 交替，首包 payload pos=39 与 ffprobe 一致）三个容器都经
+  `decode_audio_file` 端到端与 FFmpeg 9.0.2 的 demux+decode 逐字节一致，并断言
+  v1 帧表的 pos/size/duration/pts。参考生成与构造脚本见
+  `.scratch/g7231_c_ref/make_containers.py`（含 ffprobe 验证）。
+- C 参照程序 `.scratch/g7231_c_ref/g7231_ref.c`：把 `g723_1.c`/`g723_1dec.c`
+  及依赖（celp_math/celp_filters/acelp_vectors/mathtables/log2_tab）原样编译为
+  独立解码器，输出与 FFmpeg 完全一致，`--trace` 可逐帧转储内部状态；
+  `make_dbg.py` 生成的插桩副本可按阶段（UNP/SF/PPF/EN/PPFG）转储，逐级定位了
+  上述五类语义差异。调试设施交付前全部移除。
+- `moon check --target all` 无新增告警；`libavformat` wasm 1091/1091（含既有
+  4 项 vivo 与全部既有回归）；`g7231_vectors` 子包 wasm/wasm-gc 均为 20/20；
+  `wasm_probe` 体积探针已重新生成。CLI `decode-audio` 对三种容器的导出时长
+  0.78 s / 3 s / 3 s 与参考一致。编码器与立体声容器不在本切片范围。
