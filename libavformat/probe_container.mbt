@@ -409,3 +409,34 @@ fn probe_dash(pd : ProbeData) -> Int32 {
   }
   0
 }
+
+// ---------------------------------------------------------------------------
+// AVI (avidec.c: avi_probe)
+// ---------------------------------------------------------------------------
+
+///|
+/// `avi_probe`: RIFF AVI/AVIX/AMV or ON2 header. */
+fn probe_avi(pd : ProbeData) -> Int32 {
+  if av_avi_probe(pd.buf) {
+    probe_score_max
+  } else {
+    0
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MPEG-PS (mpeg.c: mpegps_probe)
+// ---------------------------------------------------------------------------
+
+///|
+/// `mpegps_probe`: score Pack/System/PES headers. Short MPEG-TS clips carry
+/// raw PES payloads without Pack headers and score only 2 in `mpegts_probe`,
+/// so yield to MPEG-TS when TS sync is detected and no PS Pack header exists. */
+fn probe_mpegps(pd : ProbeData) -> Int32 {
+  let score = av_mpegps_probe(pd.buf)
+  if score > 0 && probe_mpegts(pd) > 0 && !mpegps_has_pack_header(pd.buf) {
+    0
+  } else {
+    score
+  }
+}

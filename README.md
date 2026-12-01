@@ -44,6 +44,8 @@
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
 | MOV 音轨 | 支持 G.711 A-law/μ-law 及 `fl32`/`fl64` 大端和小端浮点 PCM | 见各编码器的封装支持 |
+| AVI 音轨 | 支持 RIFF AVI / AVIX 音轨解复用（含 `idx1`、OpenDML `indx`、非交错模式与 `LIST INFO` 标签），覆盖 PCM、IMA/MS ADPCM、MP2/MP3、AC-3、DTS、WMA v1/v2/Pro/Lossless/Voice 等 `WAVEFORMATEX` 音频格式 | 未实现 |
+| MPEG-PS / VOB 音轨 | 支持 MPEG-1/2 Program Stream（`.mpg`、`.mpeg`、`.vob`）解复用，含 Pack/System/PSM/PES 解析、`0xC0–0xDF`（MP1/MP2/MP3/AAC）与 Private Stream 1（AC-3、DTS、MLP/TrueHD 及 16/20/24 位 DVD LPCM `pcm_dvd`） | 未实现 |
 | FLV 音轨 | 支持传统 FLV 的 AAC-LC、MP3、Nellymoser、8/16 位 PCM、G.711 和 Flash ADPCM，以及单音轨 Enhanced FLV 的 AAC-LC、MP3、Opus、FLAC、AC-3 和 E-AC-3 | 支持纯音频 Flash ADPCM、AAC-LC、Nellymoser 和 Enhanced FLV FLAC |
 | Flash ADPCM | 支持 FLV 和 WAV（标签 `0x5346`）中的 2/3/4/5 位单声道及立体声音轨 | 支持写入单声道和立体声 4 位 Flash ADPCM FLV |
 | WAV ADPCM | 支持 IMA WAV、Microsoft、Yamaha、Dialogic OKI 及单声道和立体声 Creative ADPCM（标签 `0x0200`） | 支持单声道和立体声 IMA WAV、Microsoft 和 Yamaha ADPCM |
@@ -105,7 +107,7 @@
 | SIPR（RealAudio SIPR / ACELP.NET） | 支持从 RealMedia 容器解码 5k0、6k5、8k5、16k 四种模式 | 未实现 |
 | ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.3 的 `adpcm.c` 位级一致 | 未实现 |
 
-**容器和工具**　支持读取 MP4/MOV、MKV/WebM、MPEG-TS、WAV、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4、WebM、MPEG-TS、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
+**容器和工具**　支持读取 MP4/MOV、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、WAV、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4、WebM、MPEG-TS、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
 
 IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 的小端封装和 RIFX 的大端封装。
 
@@ -691,6 +693,16 @@ moon run --target wasm cmd/decode-audio -- input.wav --format wma1 --wma-bitrate
 MP3 导出沿用 FFmpeg `mp3` 封装器的布局：空的 ID3v2.4 标签、Xing/Info 帧和音频帧。Xing/Info 帧记录帧数、字节数、目录表和 LAME 延迟与填充，回读时裁掉首尾填充。`Mp3Muxer` 还可以写入 ID3v2.3/2.4 文本帧、`TXXX` 帧、封面（`APIC`）和 ID3v1 尾标签；`DecodedAudio::to_mp3` 接受 `tags`、`cover` 和 `write_id3v1`。把同一批 libmp3lame 帧交给 `Mp3Muxer` 和 FFmpeg 9.0.3 的 `-c copy` 重封装，输出逐字节一致。
 
 WMA 导出沿用 FFmpeg `asf` 封装器：头部对象、3200 字节的定长数据包和按帧拆分的负载，默认 128 kbit/s。`wmav1`/`wmav2`、单声道和立体声、22.05–48 kHz 的导出文件与 FFmpeg 9.0.3 命令行编码结果逐字节一致。
+
+### AVI 和 MPEG-PS / DVD VOB 音轨
+
+```sh
+moon run --target wasm cmd/decode-audio -- clip.avi --output track.wav
+moon run --target wasm cmd/decode-audio -- clip.mpg --output track.wav
+moon run --target wasm cmd/decode-audio -- title.vob --output track.wav
+```
+
+AVI 读取支持交错与非交错文件、`idx1` 与 OpenDML `indx` 索引及 `LIST INFO` 标签，音频轨通过 `WAVEFORMATEX` 对接 PCM、ADPCM、MP2/MP3、AC-3、DTS 与 WMA 全系解码器；音视频混合文件中自动提取首条音轨。MPEG-PS / VOB 读取覆盖 MPEG-1/2 PES、`0xC0–0xDF` 常规音轨与 Private Stream 1 子流（AC-3、DTS、MLP/TrueHD 与 16/20/24 位 DVD LPCM `pcm_dvd`），流编号、PES 偏移、90 kHz 时间戳与解码 PCM 均对标 FFmpeg 9.0.3。
 
 ### GSM 和 WAV49
 

@@ -149,6 +149,8 @@ pub(all) enum Source {
   ProPinball(PpBnk, Bytes)
   RawQoa(RawAudioTrack, Bytes)
   AsfAudio(AsfDemux)
+  Avi(AviDemux, Array[MediaPacket])
+  MpegPs(MpegPsDemux, Array[MediaPacket])
   VivoAudio(VivoDemux, Bytes)
   RawAc3(RawAudioTrack, Bytes)
   /// A raw AMR-NB / AMR-WB stream (`av_amr_open`), in one channel.
@@ -1046,6 +1048,8 @@ pub fn MediaFile::open(
       }
     }
     Png => playback_open_png(data, format.name())
+    Avi => avi_playback_open(data, format.name())
+    MpegPs => mpegps_playback_open(data, format.name())
     MpegTs => playback_ts_build(data)
     other => raise UnsupportedFormat(other.name())
   }
@@ -1190,6 +1194,12 @@ pub fn MediaFile::next_packet(
         pts: p.pts,
         keyframe: p.is_keyframe,
       })
+    }
+    Avi(_, packets) | MpegPs(_, packets) => {
+      let index = self.cursor[0]
+      guard index < packets.length() else { return None }
+      self.cursor[0] = index + 1
+      Some(packets[index])
     }
     AiffAudio(demux, data) => {
       let index = self.cursor[0]
@@ -1427,6 +1437,7 @@ pub(all) enum AudioDec {
   Sbpro(@libavcodec.SbproDecoder)
   Qoa
   BlurayLpcm
+  PcmDvd(@libavcodec.PcmDvdDecoder)
   S302m
   G722(@libavcodec.G722Decoder)
   Dfpwm(@libavcodec.DfpwmDecoder)
@@ -1875,6 +1886,12 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
     "pcm_bluray" =>
       {
         dec: BlurayLpcm,
+        channels: info.channels,
+        sample_rate: info.sample_rate,
+      }
+    "pcm_dvd" =>
+      {
+        dec: PcmDvd(@libavcodec.PcmDvdDecoder::new()),
         channels: info.channels,
         sample_rate: info.sample_rate,
       }
@@ -2374,6 +2391,7 @@ pub fn MediaFile::audio_decoder(
           }
         Err(e) => raise DecodeError(e)
       }
+    Avi(demux, _) => avi_open_audio_decoder(demux, index, info)
     _ => AudioDecoder::open(info)
   }
 }
@@ -3405,6 +3423,17 @@ pub fn AudioDecoder::decode(
         ),
       )
     }
+    PcmDvd(dec) => {
+      let (ch, sr, bits, pcm) = match dec.decode_packet(pkt.data) {
+        Ok(v) => v
+        Err(e) => raise DecodeError(e)
+      }
+      if pcm.is_empty() {
+        return None
+      }
+      let scale = if bits == 16 { 32768.0 } else { 2147483648.0 }
+      Some(playback_integer_audio_frame(pcm, ch, sr, scale, pkt.pts))
+    }
     Qoa => {
       let (header, pcm) = match @libavcodec.decode_qoa_frame(pkt.data) {
         Ok(v) => v
@@ -3749,7 +3778,25 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
 /// carries no duration.
 pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
   match self.source {
-    StillImage(_) | AsfAudio(_) => None
+    StillImage(_) | AsfAudio(_) | MpegPs(_, _) => None
+    Avi(demux, _) => {
+      let mut best = 0.0
+      for track in demux.tracks {
+        if track.scale > 0U && track.rate > 0U && track.nb_frames > 0U {
+          let sec = track.nb_frames.to_double() *
+            track.scale.to_double() /
+            track.rate.to_double()
+          if sec > best {
+            best = sec
+          }
+        }
+      }
+      if best > 0.0 {
+        Some(best)
+      } else {
+        None
+      }
+    }
     FlvAudio(demux, _) => Some(demux.duration)
     SmjpegAudio(track, _, duration_ms) =>
       Some(

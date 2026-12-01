@@ -38,6 +38,15 @@ fn MediaFile::stream_timebase(
     OggFlac(demux) => Some((demux.sample_rate.to_double(), 0.0))
     OggSpeex(demux) => Some((demux.rate.to_double(), 0.0))
     AsfAudio(_) | FlvAudio(_, _) | SmjpegAudio(_, _, _) => Some((1000.0, 0.0))
+    MpegPs(_, _) => Some((90000.0, 0.0))
+    Avi(demux, _) => {
+      guard demux.tracks.get(index) is Some(track) &&
+        track.scale > 0U &&
+        track.rate > 0U else {
+        return None
+      }
+      Some((track.rate.to_double() / track.scale.to_double(), 0.0))
+    }
     RealMediaAudio(_) => Some((1000.0, 0.0))
     RawAdts(_, _, _) => Some((self.streams[index].sample_rate.to_double(), 0.0))
     LoasAac(_, sample_rate, _) => Some((sample_rate.to_double(), 0.0))

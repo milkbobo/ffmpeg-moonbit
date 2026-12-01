@@ -19347,3 +19347,44 @@ WAVEFORMATEX 与纠错数据、编解码器列表、数据对象；3200 字节�
 - 未被参考覆盖：跨包分片分支（实际编码器的 `block_align` 不超过单负载上限）。
 - 向量：`scripts/emit_asf_mux_vectors.py` → `asf_mux_vectors_wbtest.mbt`；
   测试 2 项。
+
+## §650 AVI 音频解复用（2026-12-01）
+
+对标 `D:\project\FFmpeg`（n9.0.3）`libavformat/avidec.c` 移植为
+`libavformat/avi_demux.mbt`：`av_avi_probe`、`av_avi_open`（RIFF AVI / AVIX
+头解析、`hdrl`/`avih`/`strh`/`strf`/`strd`、复接 `wav_parse_fmt` 与
+`WAVEFORMATEX`、`idx1` 旧索引与 OpenDML `indx`/`ix##` 索引、交错/非交错读取与
+`LIST INFO` 元数据）。接入 `probe_container.mbt`、`probe.mbt`（`FormatId::Avi`）、
+`playback.mbt`（`Source::Avi`，含 MP1/MP2/MP3/AC-3/DTS/ADTS 音频帧切分与
+ADPCM/WMA 容器参数转发）及 `playback_dump.mbt`。
+
+- 对拍：docker `ffmpeg-903-ref:n9.0.3` 生成 6 组 `.avi`（MJPEG + 22.05k 立体声
+  PCM 交错带 INFO 标签、IMA WAV ADPCM、MP2、MP3、AC-3、WMAv2）。`av_avi_open`
+  的流参数、包偏移、包长与 `dts` 均匹配 `ffprobe -show_packets`；`decode_audio_file`
+  的 PCM / IMA ADPCM / MP2 / WMAv2 完整 S16LE 与参考逐字节一致，AC-3 与 MP3
+  最大偏差 ≤ 1 LSB；另附非交错 + OpenDML `indx` 单元测试。
+- 向量：`scripts/emit_avi_vectors.py` → `avi_demux_vectors_wbtest.mbt`（函数形式
+  `fn ...() -> Bytes` 避免扩增 `__moonbit__init` 局部变量）；测试 3 项。
+
+## §651 MPEG-PS / VOB 音频解复用与 DVD LPCM（2026-12-01）
+
+对标 FFmpeg 9.0.3 `libavformat/mpeg.c`、`mpeg.h` 与 `libavcodec/pcm-dvd.c`，新增
+`libavformat/mpegps_demux.mbt` 与 `libavcodec/pcm_dvd.mbt`：
+
+- 容器层：`av_mpegps_probe`、`av_mpegps_open`（Pack/System/PSM/PES 头与 33 位
+  90 kHz PTS/DTS、`0xC0–0xDF` 常规音轨与 Private Stream 1 `0xBD` 子流：AC-3
+  `0x80–0x87`、DTS `0x88–0x8F`、DVD LPCM / MLP `0xA0–0xAF`、TrueHD `0xB0–0xBF`）。
+  在 `probe_container.mbt` 中对短 MPEG-TS 分片（`probe_mpegts > 0` 且无 Pack 头）
+  主动让位，避免抢占短 HLS/TS 测试样本。
+- 编解码与播放：`PcmDvdDecoder` 支持 16/20/24 位大端 DVD LPCM 与跨包块缓存；
+  接入 `probe.mbt`（`FormatId::MpegPs` → `"mpeg"`）、`playback.mbt`（`Source::MpegPs`
+  加 PES 拼流拆帧与 90 kHz 帧时间戳）及 `playback_dump.mbt`。
+- 对拍：docker `ffmpeg-903-ref:n9.0.3` 生成 6 组 `.mpg`/`.vob`（MPEG-2 视频 +
+  MP2、AC-3、16 位与 24 位 DVD LPCM、DTS、MP3）。流 ID、PES 偏移、包长与 90 kHz
+  PTS 匹配 `ffprobe`；MP2 与 16 位 LPCM 完整 S16LE 逐字节一致，24 位 LPCM 完整
+  S32LE（46,080 字节）逐字节一致，AC-3 / DTS / MP3 最大偏差 ≤ 1 LSB；另附 PSM
+  与 20 位跨包 DVD LPCM 单元测试。
+- 向量：`scripts/emit_mpegps_vectors.py` → `mpegps_demux_vectors_wbtest.mbt`；
+  测试 3 项。全量验证：`moon check` wasm / wasm-gc 零错误，新文件零警告，
+  `libavformat` 全包 wasm 回归 **1153/1153** 通过。
+

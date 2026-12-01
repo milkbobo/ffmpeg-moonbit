@@ -59,6 +59,7 @@ pub(all) enum FormatId {
   Png
   Asf
   Au
+  Avi
   Caf
   Dash
   Derf
@@ -87,6 +88,7 @@ pub(all) enum FormatId {
   Mpc8
   Mov
   Mp3
+  MpegPs
   MpegTs
   Ogg
   RealMedia
@@ -140,6 +142,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Png => "png_pipe"
     Asf => "asf"
     Au => "au"
+    Avi => "avi"
     Caf => "caf"
     Dash => "dash"
     Derf => "derf"
@@ -169,6 +172,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Mjpeg => "jpeg_pipe"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2"
     Mp3 => "mp3"
+    MpegPs => "mpeg"
     MpegTs => "mpegts"
     Mpc7 => "mpc"
     Mpc8 => "mpc8"
@@ -222,6 +226,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Png => "png"
     Asf => "asf,wmv,wma"
     Au => "au,snd"
+    Avi => "avi"
     Caf => "caf"
     Dash => "mpd"
     Derf => "adp"
@@ -246,6 +251,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Mjpeg => "mjpg,mjpeg,mpo"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2,qt"
     Mp3 => "mp3,mp2,mp1,m1a,m2a,mpa"
+    MpegPs => ""
     MpegTs => "ts,m2t,m2ts,mts,mpg,mpeg"
     Mpc7 => "mpc"
     Mpc8 => "mpc"
@@ -294,6 +300,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Png => "image/png"
     Asf => "video/x-ms-asf"
     Au => "audio/basic"
+    Avi => "video/x-msvideo"
     Caf => "audio/x-caf"
     Dash => "application/dash+xml"
     Derf | Wady => ""
@@ -312,6 +319,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Mjpeg => "video/x-mjpeg"
     Mov => "video/mp4"
     Mp3 => "audio/mpeg"
+    MpegPs => ""
     MpegTs => "video/mp2t"
     Mpc7 => ""
     Mpc8 => ""
@@ -596,6 +604,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Png, probe: probe_png, },
     { id: Asf, probe: probe_asf, },
     { id: Au, probe: probe_au, },
+    { id: Avi, probe: probe_avi, },
     { id: Caf, probe: probe_caf, },
     { id: Dash, probe: probe_dash, },
     { id: Dff, probe: probe_dff, },
@@ -618,6 +627,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Mjpeg, probe: probe_mjpeg, },
     { id: Mov, probe: probe_mov, },
     { id: Mp3, probe: probe_mp3, },
+    { id: MpegPs, probe: probe_mpegps, },
     { id: MpegTs, probe: probe_mpegts, },
     { id: Mpc7, probe: probe_mpc7, },
     { id: Mpc8, probe: probe_mpc8, },
