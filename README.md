@@ -16,7 +16,7 @@
 
 ## 编解码支持范围
 
-截至 2026-11-30，主要格式的实现情况如下。
+截至 2026-12-01，主要格式的实现情况如下。
 
 | 格式 | 解码 | 编码 |
 | --- | --- | --- |
@@ -26,14 +26,14 @@
 | MJPEG、PNG/APNG | 已实现，MJPEG 支持部分格式 | 已实现 8 位 baseline MJPEG，以及 8/16 位 PNG 和全画幅 APNG |
 | AAC | 裸 ADTS（`.aac`、`.adts`）、MPEG-TS、WAV、Wave64 和 IEC 61937 支持播放单原始数据块的 AAC-LC 和 HE-AAC v1/v2。MP4、CAF 和 Matroska 支持 AAC-LC。裸 LOAS（`.loas`、`.latm`）、WAV 标签 `0x1602` 和 MPEG-TS 类型 `0x11` 支持 AAC-LC LATM | 支持 AAC-LC 编码和 MP4、CAF、Matroska、FLV、ADTS、LOAS 及 MPEG-TS 导出，可将连续 ADTS 帧重封装为 `.spdif` |
 | AMR-NB / AMR-WB | 已实现：裸 `.amr`/`.awb` 流与 3GP/MP4 中的 `samr`/`sawb` 轨（单声道；多声道与 SID 舒适噪声帧不支持）。对 FATE 的 17 个样本，AMR-NB 与 FFmpeg 自带浮点解码器的偏差不超过 2 LSB，AMR-WB 不超过该解码器自身的偏差 | 未实现 |
-| MPEG 音频 Layer I/II/III | 支持裸 MP1、MP2、MP3、MPEG-TS 音轨（PMT 类型 `0x03`、`0x04`）和 IEC 61937 音频（裸 `.spdif`、WAV、Wave64）。裸 MP3 读取 Xing/Info 中的 LAME 延迟与填充信息，导出 PCM 时裁掉首尾填充 | 支持 MP2 和 MP3 编码，可将 MP1、MP2 和 MP3 连续帧重封装为 `.spdif` |
+| MPEG 音频 Layer I/II/III | 支持裸 MP1、MP2、MP3、MPEG-TS 音轨（PMT 类型 `0x03`、`0x04`）和 IEC 61937 音频（裸 `.spdif`、WAV、Wave64）。裸 MP3 读取 Xing/Info 中的 LAME 延迟与填充信息，导出 PCM 时裁掉首尾填充 | 支持 MP2 和 MP3 编码：MP3 可导出带 Xing/Info 帧（含 LAME 延迟与填充）和可选 ID3v2.3/2.4 标签、封面、ID3v1 尾标签的 `.mp3` 文件，MP2 导出为裸流；MP1、MP2 和 MP3 连续帧可重封装为 `.spdif` |
 | FLAC | 支持原生 `.flac`、WAV 和 Wave64（标签 `0xF1AC`）的逐帧解复用与 CRC 校验，也支持 Ogg、MP4 和 Matroska 等容器内的 FLAC 音轨解码 | 支持编码为原生 FLAC，也可通过命令行导出 16/24/32 位 CAF、Ogg、WAV、Wave64、MP4 和 Matroska FLAC |
 | ALAC | 支持 MP4、CAF 和 Matroska 解码 | 支持 16/24/32 位单声道或立体声 MP4、CAF 和 Matroska 导出 |
 | Opus | 支持 Ogg 和 MPEG-TS 中的单声道、立体声及标准多声道映射，保留 5.1、7.1 的 WAV 声道布局。支持 WebM 和 Matroska 回读 | 支持单声道和立体声编码，导出 Ogg、CAF、WebM、Matroska 或 MPEG-TS |
 | APE（Monkey's Audio） | 支持读取 v3.80–3.99 文件及解码 | 未实现 |
 | TTA（True Audio） | 支持未加密的原生 `.tta`，8/16/24 位无损解码，可校验文件头、寻址表和压缩帧的 CRC | 支持写入 8/16/24 位原生 `.tta` |
 | TAK（Tom's lossless Audio Kompressor） | 支持原生 `.tak` 的 16 位单声道和立体声无损解码，可校验元数据、帧头与帧负载 CRC；FATE `luckynight-partial.tak` 与 FFmpeg PCM 逐字节一致 | 未实现 |
-| WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，输出 WMA 压缩包 |
+| WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，可写入 ASF 容器的 `.wma` 文件（元数据写入内容描述和扩展内容描述对象），文件与 FFmpeg 9.0.3 逐字节一致 |
 | WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
 | WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
 | WMA Voice | 支持 ASF/WMA 与 WAV（标签 `0x000A`）中的 8/16 kHz 单声道解码，覆盖跨包 superframe cache 与 EOF 冲刷；3 份 FATE CBR 样本的完整 PCM 与**默认 ffmpeg（AVX2 SIMD FFT）逐字节一致**，其中 FFT-64 由 `wmavoice_tx_simd/` 按 lane 转写上游 AVX2 codelet（含融合 FMA） | 未实现 |
@@ -105,7 +105,7 @@
 | SIPR（RealAudio SIPR / ACELP.NET） | 支持从 RealMedia 容器解码 5k0、6k5、8k5、16k 四种模式 | 未实现 |
 | ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.3 的 `adpcm.c` 位级一致 | 未实现 |
 
-**容器和工具**　支持读取 MP4/MOV、MKV/WebM、MPEG-TS、WAV、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4、WebM、MPEG-TS、WAV 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
+**容器和工具**　支持读取 MP4/MOV、MKV/WebM、MPEG-TS、WAV、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4、WebM、MPEG-TS、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
 
 IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 的小端封装和 RIFX 的大端封装。
 
@@ -678,6 +678,19 @@ moon run --target wasm cmd/decode-audio -- input.wav --format caf_mp3 --output t
 ```
 
 MP2 和 MP3 导出支持单声道和立体声。MP2 支持 16、22.05、24、32、44.1 和 48 kHz，MP3 还支持 8、11.025 和 12 kHz。包表分别记录 481 和 1,057 个启动样本，以及各自的末包填充。已有 MP1、MP2 或 MP3 帧可用 `av_caf_mux_mpeg_audio` 重封装。MP3 的 Xing/Info 标签含无缝播放信息时，默认沿用其中的裁剪范围。
+
+### MP3 文件和 WMA 文件
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --format mp3 --output track.mp3
+moon run --target wasm cmd/decode-audio -- input.wav --format mp2 --output track.mp2
+moon run --target wasm cmd/decode-audio -- input.wav --format wma --output track.wma
+moon run --target wasm cmd/decode-audio -- input.wav --format wma1 --wma-bitrate 64000 --output track.wma
+```
+
+MP3 导出沿用 FFmpeg `mp3` 封装器的布局：空的 ID3v2.4 标签、Xing/Info 帧和音频帧。Xing/Info 帧记录帧数、字节数、目录表和 LAME 延迟与填充，回读时裁掉首尾填充。`Mp3Muxer` 还可以写入 ID3v2.3/2.4 文本帧、`TXXX` 帧、封面（`APIC`）和 ID3v1 尾标签；`DecodedAudio::to_mp3` 接受 `tags`、`cover` 和 `write_id3v1`。把同一批 libmp3lame 帧交给 `Mp3Muxer` 和 FFmpeg 9.0.3 的 `-c copy` 重封装，输出逐字节一致。
+
+WMA 导出沿用 FFmpeg `asf` 封装器：头部对象、3200 字节的定长数据包和按帧拆分的负载，默认 128 kbit/s。`wmav1`/`wmav2`、单声道和立体声、22.05–48 kHz 的导出文件与 FFmpeg 9.0.3 命令行编码结果逐字节一致。
 
 ### GSM 和 WAV49
 

@@ -32,11 +32,11 @@ let mpa_mono : Int32 = 3
 
 ///|
 /// `ff_mpa_freq_tab[3]`. */
-let ff_mpa_freq_tab : Array[Int32] = [44100, 48000, 32000]
+pub let ff_mpa_freq_tab : Array[Int32] = [44100, 48000, 32000]
 
 ///|
 /// `ff_mpa_bitrate_tab[2][3][15]`. */
-let ff_mpa_bitrate_tab : Array[Array[Array[Int32]]] = [
+pub let ff_mpa_bitrate_tab : Array[Array[Array[Int32]]] = [
   [
     [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
     [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],

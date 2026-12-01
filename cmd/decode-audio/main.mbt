@@ -69,6 +69,10 @@ fn main raise {
       "  --format ts_aac|ts_latm writes AAC-LC in MPEG-TS with ADTS or LATM",
     )
     println("  --format adts writes a raw AAC-LC ADTS stream")
+    println("  --format mp3 or mp2 writes a Layer III or Layer II audio file")
+    println(
+      "  --format wma or wma1 writes Windows Media Audio v2 or v1 at 128 kbit/s or --wma-bitrate N",
+    )
     println(
       "  --bluray-bits 16|24 sets Blu-ray LPCM output depth (default: 24)",
     )
@@ -152,6 +156,7 @@ fn main raise {
   let mut g726_bits = 4
   let mut aptx_rate = 48000
   let mut tta_bits = 24
+  let mut wma_bitrate = 128000
   let mut flac_bits = 24
   let mut alac_bits = 24
   let mut ircam_codec = "pcm_s16le"
@@ -217,6 +222,14 @@ fn main raise {
       }
       flac_bits = @string.parse_int(args[i + 1]) catch {
         _ => fail("decode-audio: \{a} expects a number")
+      }
+      i = i + 2
+    } else if a == "--wma-bitrate" {
+      if i + 1 >= args.length() {
+        fail("decode-audio: --wma-bitrate requires a value")
+      }
+      wma_bitrate = @string.parse_int(args[i + 1]) catch {
+        _ => fail("decode-audio: --wma-bitrate expects a number")
       }
       i = i + 2
     } else if a == "--alac-bits" {
@@ -294,6 +307,10 @@ fn main raise {
     | "sphere"
     | "loas"
     | "adts"
+    | "mp3"
+    | "mp2"
+    | "wma"
+    | "wma1"
     | "8svx"
     | "16sv"
     | "avr"
@@ -459,6 +476,10 @@ fn main raise {
         "sphere" => audio.to_sphere(codec=sphere_codec)
         "loas" => audio.to_loas()
         "adts" => audio.to_adts()
+        "mp3" => audio.to_mp3()
+        "mp2" => audio.to_mp2()
+        "wma" => audio.to_wma(bit_rate=wma_bitrate)
+        "wma1" => audio.to_wma(version=1, bit_rate=wma_bitrate)
         "8svx" => audio.to_svx()
         "16sv" => audio.to_svx(bits=16)
         "avr" => audio.to_avr()

@@ -150,41 +150,9 @@ fn DecodedAudio::encode_caf_mpeg(
   encode : (Array[Int32]) -> Result[Bytes, String],
   flush : () -> Bytes,
 ) -> Bytes raise MediaError {
-  let channels = self.channels
   let count = self.samples[0].length()
-  guard count > 0 else { raise DecodeError("caf: no MPEG audio input samples") }
-  let end = count.to_int64() + priming.to_int64()
-  let raw : Array[Byte] = []
-  for start = 0L; start < end; start = start + block.to_int64() {
-    let remaining = (count.to_int64() - start).max(0L).to_int()
-    let pcm = Array::makei(block * channels, i => {
-      let frame = i / channels
-      if frame < remaining {
-        playback_pcm_quantize(
-          self.samples[i % channels][start.to_int() + frame],
-          16,
-        )
-      } else {
-        0
-      }
-    })
-    match encode(pcm) {
-      Ok(packet) =>
-        for byte in packet {
-          raw.push(byte)
-        }
-      Err(error) => raise DecodeError(error)
-    }
-  }
-  for byte in flush() {
-    raw.push(byte)
-  }
-  match
-    av_caf_mux_mpeg_audio(
-      Bytes::from_array(raw),
-      priming~,
-      valid_frames=count.to_int64(),
-    ) {
+  let stream = self.encode_mpeg_stream(block, priming, encode, flush)
+  match av_caf_mux_mpeg_audio(stream, priming~, valid_frames=count.to_int64()) {
     Ok(value) => value
     Err(error) => raise DecodeError(error)
   }

@@ -19308,3 +19308,42 @@ Int32/Int64 全程定点，S32 输出 `clip23(x) << 8`（低 8 位恒 0），
   PNG/MJPEG/HEVC 解码器的 9.0.3 行为修复（APNG 子 8 位偏移、RCT/THP/
   AVID、受限帧内预测）不在必改清单、未同步，对应行为仍锚定 9.0.2；
   Opus 编码器向量继续对齐带确定性补丁的 C 参照，与 stock 无逐字节关系。
+
+## §648 MP3 文件写入（2026-12-01）
+
+对标地址自本节起改为 `D:\project\FFmpeg`（n9.0.3）。移植 `mp3enc.c`、`id3v2enc.c`、
+`id3v1.c` 为 `libavformat/mp3_mux.mbt`：`Mp3Muxer`（ID3v2.3/2.4 文本帧、`TXXX`、
+`APIC` 封面、Xing/Info 帧含 LAME 延迟与填充、目录表折半收缩、音乐 CRC 与标签
+CRC、ID3v1 尾标签）；`DecodedAudio::to_mp3` / `to_mp2`；`decode-audio --format mp3|mp2`。
+CAF MPEG 导出的编码循环抽成 `encode_mpeg_stream` 共用。全部改动留在工作区，未提交。
+
+- 对拍：docker `linuxserver/ffmpeg:9.0.2` 用 libmp3lame 生成 CBR/VBR/MPEG-2/
+  MPEG-2.5 四条流，`ffmpeg-903-ref:n9.0.3` 以 `-c copy -bitexact` 重封装；
+  同一批帧过 `Mp3Muxer` 与之逐字节一致。带元数据与封面的 ID3v2.4/2.3 文件、
+  ID3v1 尾标签、1234 帧混合码率长流（覆盖目录表收缩）同样逐字节一致。
+  `id3v2enc.c`/`mp3enc.c`/`id3v1.c` 在 n9.0.2 与 n9.0.3 之间零差异，带封面的
+  参考由 9.0.2 镜像生成。命令行导出的 MP3 由 9.0.3 回读：时长 0.300000 s、
+  13230 样本、重封装零差异。
+- 向量：`scripts/emit_mp3_mux_vectors.py` → `mp3_mux_vectors_wbtest.mbt`；
+  测试 7 项。`libavformat` wasm 1113/1113。
+- 工具链：`pub enum` 的构造器对包外只读，跨包构造要 `pub(all) enum`
+  （`AVCRCId` 已改）；`moon test` 的 `-f` 是测试名过滤，按文件跑要用路径参数；
+  `libavformat` 白盒包的顶层字节串常量须用 `bcat`，否则 init 函数超出 wasm
+  局部变量上限；`moon fmt` 会波及全包无关文件，需 `git checkout` 还原。
+
+## §649 ASF（WMA）文件写入（2026-12-01）
+
+移植 `asfenc.c` 为 `libavformat/asf_mux.mbt`：`AsfMuxer`（单音频流、可寻址
+文件：头对象、文件属性、头扩展、内容描述、扩展内容描述、流属性含
+WAVEFORMATEX 与纠错数据、编解码器列表、数据对象；3200 字节定长数据包、
+多负载打包、跨包分片）；`DecodedAudio::to_wma`；`decode-audio --format wma|wma1`
+与 `--wma-bitrate`。音频包不带关键帧标志，因此不产生简单索引对象（与上游一致）。
+
+- 对拍：`ffmpeg-903-ref:n9.0.3` 的 `wmav1`/`wmav2` 命令行编码结果与
+  `decode-audio --format wma` 导出逐字节一致，覆盖 44.1k 立体声 128k（v1、v2）、
+  22.05k 单声道 64k、48k 立体声 320k、8k 单声道 32k/192k，以及带 title/artist/
+  comment/genre 的文件（元数据键名按 `ff_asf_metadata_conv` 转 ASF 名）。
+  包时间戳沿用命令行口径：包 pts 为帧序号减一乘帧长换算到毫秒后整体平移一帧。
+- 未被参考覆盖：跨包分片分支（实际编码器的 `block_align` 不超过单负载上限）。
+- 向量：`scripts/emit_asf_mux_vectors.py` → `asf_mux_vectors_wbtest.mbt`；
+  测试 2 项。

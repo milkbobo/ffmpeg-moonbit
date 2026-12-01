@@ -12,7 +12,7 @@
 
 ///|
 /// CRC ids, same numeric order as `AVCRCId` in libavutil/crc.h. */
-pub enum AVCRCId {
+pub(all) enum AVCRCId {
   Crc8Atm
   Crc16Ansi
   Crc16Ccitt
