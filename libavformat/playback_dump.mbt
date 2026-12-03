@@ -138,6 +138,117 @@ fn MediaFile::stream_timebase(
       } else {
         None
       }
+    Gxf(demux) =>
+      if demux.time_base_num > 0 && demux.time_base_den > 0 {
+        Some(
+          (
+            demux.time_base_den.to_double() / demux.time_base_num.to_double(),
+            0.0,
+          ),
+        )
+      } else {
+        None
+      }
+    Lxf(demux) =>
+      if index == 1 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else if demux.video_tb_num > 0 && demux.video_tb_den > 0 {
+        Some(
+          (
+            demux.video_tb_den.to_double() / demux.video_tb_num.to_double(),
+            0.0,
+          ),
+        )
+      } else {
+        None
+      }
+    Genh(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Aix(demux) =>
+      match demux.streams.get(index) {
+        Some(st) if st.sample_rate > 0 => Some((st.sample_rate.to_double(), 0.0))
+        _ => None
+      }
+    PsxContainer(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Aax(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double() / 32.0, 0.0))
+      } else {
+        None
+      }
+    Scd(demux) =>
+      match demux.tracks.get(index) {
+        Some(t) if t.sample_rate > 0 => Some((t.sample_rate.to_double(), 0.0))
+        _ => None
+      }
+    Thp(demux) =>
+      match demux.streams.get(index) {
+        Some(st) if st.media_type == Audio && st.sample_rate > 0 =>
+          Some((st.sample_rate.to_double(), 0.0))
+        Some(_) if demux.fps > 0.0 => Some((demux.fps, 0.0))
+        _ => None
+      }
+    ThpAudio(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    SimpleAudio(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Aa(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Nuv(demux) =>
+      match demux.streams.get(index) {
+        Some(st) if st.media_type == Audio && st.codec == "mp3" && st.sample_rate > 0 =>
+          Some((st.sample_rate.to_double(), 0.0))
+        Some(_) => Some((1000.0, 0.0))
+        None => None
+      }
+    Mv(demux) =>
+      match demux.streams.get(index) {
+        Some(st) if st.media_type == Audio && st.sample_rate > 0 =>
+          Some((st.sample_rate.to_double(), 0.0))
+        Some(_) => Some((15.0, 0.0))
+        None => None
+      }
+    WsVqa(demux) =>
+      match demux.streams.get(index) {
+        Some(st) if st.media_type == Audio && st.sample_rate > 0 =>
+          Some((st.sample_rate.to_double(), 0.0))
+        Some(_) if demux.fps > 0 => Some((demux.fps.to_double(), 0.0))
+        _ => None
+      }
+    Siff(demux) =>
+      match demux.streams.get(index) {
+        Some(st) if st.media_type == Audio && st.sample_rate > 0 =>
+          Some((st.sample_rate.to_double(), 0.0))
+        Some(_) => Some((12.0, 0.0))
+        None => None
+      }
+    ConsoleAudio(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
     MusepackAudio(demux) => Some((demux.sample_rate.to_double() / 1152.0, 0.0))
     Musepack8Audio(demux) =>
       Some(

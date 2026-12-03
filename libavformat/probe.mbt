@@ -44,10 +44,14 @@ pub let probe_buf_max : Int32 = 1048576
 /// The input formats this port can actually open, named after FFmpeg's
 /// `AVInputFormat::name` so a probe result can be compared with `ffprobe`.
 pub(all) enum FormatId {
+  Aa
   Aac
+  Aax
+  Ads
   Adx
   Ac3
   Aiff
+  Aix
   Alp
   Amr
   Apc
@@ -56,14 +60,17 @@ pub(all) enum FormatId {
   Aptx
   AptxHd
   ArgoAsf
+  ArgoCvg
   Png
   Asf
   Au
   Avi
   Bfstm
   Brstm
+  Boa
   Caf
   Dash
+  Dcstr
   Derf
   Dff
   Dsf
@@ -83,10 +90,14 @@ pub(all) enum FormatId {
   Dfpwm
   Gsm
   Gdv
+  Genh
+  Gxf
   Hls
   Iss
   Kvag
   Loas
+  Lxf
+  Mca
   Matroska
   Mjpeg
   Mlp
@@ -97,9 +108,13 @@ pub(all) enum FormatId {
   MpegPs
   MpegTs
   Msf
+  Musx
+  Mv
   Nut
+  Nuv
   Ogg
   Oma
+  RedSpark
   RealMedia
   Roq
   Rsd
@@ -107,8 +122,11 @@ pub(all) enum FormatId {
   PpBnk
   Pvf
   Sbc
+  Scd
   Sds
+  Sdx
   Shorten
+  Siff
   Smjpeg
   Mmf
   Ircam
@@ -120,22 +138,28 @@ pub(all) enum FormatId {
   Sol
   Sox
   Spdif
+  Svag
+  Svs
   Svx
   Swf
   Maud
   Nsp
   Avr
   Tak
+  Thp
   TrueHd
   Tta
   Vag
   Voc
+  Vpk
   W64
   Wav
   Wady
   Wsaud
   Wsd
+  Wsvqa
   Wv
+  Xvag
   Xwma
   Vivo
 }
@@ -145,10 +169,14 @@ pub(all) enum FormatId {
 /// `format_name` for a single-demuxer match). */
 pub fn FormatId::name(self : FormatId) -> String {
   match self {
+    Aa => "aa"
     Aac => "aac"
+    Aax => "aax"
+    Ads => "ads"
     Adx => "adx"
     Ac3 => "ac3"
     Aiff => "aiff"
+    Aix => "aix"
     Alp => "alp"
     Amr => "amr"
     Apc => "apc"
@@ -157,14 +185,17 @@ pub fn FormatId::name(self : FormatId) -> String {
     Aptx => "aptx"
     AptxHd => "aptx_hd"
     ArgoAsf => "argo_asf"
+    ArgoCvg => "argo_cvg"
     Png => "png_pipe"
     Asf => "asf"
     Au => "au"
     Avi => "avi"
     Bfstm => "bfstm"
     Brstm => "brstm"
+    Boa => "boa"
     Caf => "caf"
     Dash => "dash"
+    Dcstr => "dcstr"
     Derf => "derf"
     Dff => "iff"
     Dsf => "dsf"
@@ -184,10 +215,14 @@ pub fn FormatId::name(self : FormatId) -> String {
     Dfpwm => "dfpwm"
     Gsm => "gsm"
     Gdv => "gdv"
+    Genh => "genh"
+    Gxf => "gxf"
     Hls => "hls"
     Iss => "iss"
     Kvag => "kvag"
     Loas => "loas"
+    Lxf => "lxf"
+    Mca => "mca"
     Matroska => "matroska,webm"
     // `mjpeg_probe` is shared by the `mjpeg` and `jpeg_pipe` demuxers; on a
     // single JPEG file FFmpeg 9.0.3 wins with `jpeg_pipe` (verified with
@@ -201,9 +236,13 @@ pub fn FormatId::name(self : FormatId) -> String {
     Mpc7 => "mpc"
     Mpc8 => "mpc8"
     Msf => "msf"
+    Musx => "musx"
+    Mv => "mv"
     Nut => "nut"
+    Nuv => "nuv"
     Ogg => "ogg"
     Oma => "oma"
+    RedSpark => "redspark"
     RealMedia => "rm"
     Roq => "roq"
     Rsd => "rsd"
@@ -211,8 +250,11 @@ pub fn FormatId::name(self : FormatId) -> String {
     PpBnk => "pp_bnk"
     Pvf => "pvf"
     Sbc => "sbc"
+    Scd => "scd"
     Sds => "sds"
+    Sdx => "sdx"
     Shorten => "shn"
+    Siff => "siff"
     Smjpeg => "smjpeg"
     Mmf => "mmf"
     Ircam => "ircam"
@@ -224,22 +266,28 @@ pub fn FormatId::name(self : FormatId) -> String {
     Sol => "sol"
     Sox => "sox"
     Spdif => "spdif"
+    Svag => "svag"
+    Svs => "svs"
     Svx => "iff"
     Swf => "swf"
     Maud => "iff"
     Nsp => "nsp"
     Avr => "avr"
     Tak => "tak"
+    Thp => "thp"
     TrueHd => "truehd"
     Tta => "tta"
     Vag => "vag"
     Voc => "voc"
+    Vpk => "vpk"
     W64 => "w64"
     Wav => "wav"
     Wady => "wady"
     Wsaud => "wsaud"
     Wsd => "wsd"
+    Wsvqa => "wsvqa"
     Wv => "wv"
+    Xvag => "xvag"
     Xwma => "xwma"
     Vivo => "vivo"
   }
@@ -249,13 +297,17 @@ pub fn FormatId::name(self : FormatId) -> String {
 /// `AVInputFormat::extensions` of the format. */
 pub fn FormatId::extensions(self : FormatId) -> String {
   match self {
+    Aa => "aa"
     Aac => "aac,adts"
+    Aax => "aax"
+    Ads => "ads,ss2"
     Adx => "adx"
     Ac3 => "ac3"
     Aiff => "aiff,aif,aifc,afc,afd"
+    Aix => "aix"
     Alp => ""
     Amr => "amr"
-    Apc | Apm | ArgoAsf | Gdv | Iss | Kvag | PpBnk | Sol => ""
+    Apc | Apm | ArgoAsf | ArgoCvg | Gdv | Iss | Kvag | Mv | Nuv | PpBnk | Sol | Wsvqa => ""
     Ape => "ape,apl,mac"
     Aptx => "aptx"
     AptxHd => "aptxhd"
@@ -265,8 +317,10 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Avi => "avi"
     Bfstm => "bfstm,bcstm"
     Brstm => "brstm"
+    Boa => ""
     Caf => "caf"
     Dash => "mpd"
+    Dcstr => "str"
     Derf => "adp"
     Dff => "dff"
     Dsf => "dsf"
@@ -286,8 +340,11 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     G726Le => "g726le"
     Dfpwm => "dfpwm"
     Gsm => "gsm"
+    Genh => "genh"
+    Gxf | Lxf => ""
     Hls => "m3u8,m3u"
     Loas => "loas,latm"
+    Mca => "mca"
     Matroska => "mkv,mka,mks,webm"
     Mjpeg => "mjpg,mjpeg,mpo"
     Mlp => "mlp"
@@ -298,17 +355,22 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Mpc7 => "mpc"
     Mpc8 => "mpc"
     Msf => "msf"
+    Musx => "musx"
     Nut => "nut"
     Ogg => "ogg,oga,ogv,ogx,opus,spx"
     Oma => "oma,omg,aa3"
+    RedSpark => "rsd"
     RealMedia => ""
     Roq => "roq"
     Rsd => "rsd"
     Qoa => "qoa"
     Pvf => "pvf"
     Sbc => "sbc,msbc"
+    Scd => ""
     Sds => "sds"
+    Sdx => "sdx"
     Shorten => "shn"
+    Siff => "vb,son"
     Smjpeg => "mjpg"
     Mmf => "mmf"
     Ircam => "sf,ircam"
@@ -318,22 +380,27 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Wve => ""
     NistSphere => "nist,sph"
     Spdif => "spdif"
+    Svag => "svag"
+    Svs => "svs"
     Svx => "8svx,16sv,svx,iff"
     Swf => ""
     Maud => "maud"
     Nsp => "nsp"
     Avr => "avr"
     Tak => "tak"
+    Thp => ""
     TrueHd => "thd"
     Tta => "tta"
     Vag => "vag"
     Voc => "voc"
+    Vpk => "vpk"
     W64 => "w64"
     Wav => "wav,rf64,bw64"
     Wady => "way"
     Wsaud => "aud"
     Wsd => "wsd"
     Wv => "wv"
+    Xvag => "xvag"
     Xwma => ""
     Vivo => "viv"
   }
@@ -355,7 +422,40 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Asf => "video/x-ms-asf"
     Au => "audio/basic"
     Avi => "video/x-msvideo"
-    Bfstm | Brstm | Dtshd | Epaf | Fsb | Msf | Pvf | Sds | Swf | Vag => ""
+    Aa
+    | Aax
+    | Ads
+    | Aix
+    | ArgoCvg
+    | Bfstm
+    | Boa
+    | Brstm
+    | Dcstr
+    | Dtshd
+    | Epaf
+    | Fsb
+    | Genh
+    | Gxf
+    | Lxf
+    | Mca
+    | Msf
+    | Musx
+    | Mv
+    | Nuv
+    | Pvf
+    | RedSpark
+    | Scd
+    | Sds
+    | Sdx
+    | Siff
+    | Svag
+    | Svs
+    | Swf
+    | Thp
+    | Vag
+    | Vpk
+    | Wsvqa
+    | Xvag => ""
     Caf => "audio/x-caf"
     Dash => "application/dash+xml"
     Derf | Wady => ""
@@ -658,10 +758,14 @@ priv struct ProbeEntry {
 /// restricted to the demuxers this port implements. */
 fn probe_registry() -> Array[ProbeEntry] {
   [
+    { id: Aa, probe: probe_aa, },
     { id: Aac, probe: probe_adts_aac, },
+    { id: Aax, probe: probe_aax, },
+    { id: Ads, probe: probe_ads, },
     { id: Adx, probe: probe_adx, },
     { id: Ac3, probe: probe_ac3, },
     { id: Aiff, probe: probe_aiff, },
+    { id: Aix, probe: probe_aix, },
     { id: Amr, probe: probe_amr, },
     { id: Ape, probe: probe_ape, },
     { id: Png, probe: probe_png, },
@@ -670,8 +774,10 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Avi, probe: probe_avi, },
     { id: Bfstm, probe: probe_bfstm, },
     { id: Brstm, probe: probe_brstm, },
+    { id: Boa, probe: probe_boa, },
     { id: Caf, probe: probe_caf, },
     { id: Dash, probe: probe_dash, },
+    { id: Dcstr, probe: probe_dcstr, },
     { id: Dff, probe: probe_dff, },
     { id: Dsf, probe: probe_dsf, },
     { id: Dts, probe: probe_dts, },
@@ -688,9 +794,13 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Dfpwm, probe: pd => probe_telephony(pd, Dfpwm), },
     { id: Aptx, probe: pd => probe_telephony(pd, Aptx), },
     { id: AptxHd, probe: pd => probe_telephony(pd, AptxHd), },
+    { id: Genh, probe: probe_genh, },
     { id: Gsm, probe: probe_gsm, },
+    { id: Gxf, probe: probe_gxf, },
     { id: Hls, probe: probe_hls, },
     { id: Loas, probe: probe_loas, },
+    { id: Lxf, probe: probe_lxf, },
+    { id: Mca, probe: probe_mca, },
     { id: Matroska, probe: probe_matroska, },
     { id: Mjpeg, probe: probe_mjpeg, },
     { id: Mlp, probe: probe_mlp, },
@@ -701,26 +811,38 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Mpc7, probe: probe_mpc7, },
     { id: Mpc8, probe: probe_mpc8, },
     { id: Msf, probe: probe_msf, },
+    { id: Musx, probe: probe_musx, },
+    { id: Mv, probe: probe_mv, },
     { id: Nut, probe: probe_nut, },
+    { id: Nuv, probe: probe_nuv, },
     { id: Ogg, probe: probe_ogg, },
     { id: Oma, probe: probe_oma, },
+    { id: RedSpark, probe: probe_redspark, },
     { id: RealMedia, probe: probe_realmedia, },
     { id: Qoa, probe: probe_qoa, },
     { id: Pvf, probe: probe_pvf, },
     { id: Sbc, probe: probe_sbc, },
+    { id: Scd, probe: probe_scd, },
     { id: Sds, probe: probe_sds, },
+    { id: Sdx, probe: probe_sdx, },
     { id: Shorten, probe: probe_shorten, },
+    { id: Siff, probe: probe_siff, },
     { id: Spdif, probe: probe_spdif, },
+    { id: Svag, probe: probe_svag, },
+    { id: Svs, probe: probe_svs, },
     { id: Svx, probe: probe_svx, },
     { id: Swf, probe: probe_swf, },
     { id: Maud, probe: probe_maud, },
     { id: Nsp, probe: probe_nsp, },
     { id: Avr, probe: probe_avr, },
     { id: Tak, probe: probe_tak, },
+    { id: Thp, probe: probe_thp, },
     { id: TrueHd, probe: probe_truehd, },
     { id: Tta, probe: probe_tta, },
     { id: Vag, probe: probe_vag, },
     { id: Voc, probe: probe_voc, },
+    { id: Vpk, probe: probe_vpk, },
+    { id: Xvag, probe: probe_xvag, },
     { id: Alp, probe: probe_alp, },
     { id: Apm, probe: probe_apm, },
     { id: Apc, probe: probe_apc, },
@@ -744,10 +866,12 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: PpBnk, probe: probe_pp_bnk, },
     { id: Kvag, probe: probe_kvag, },
     { id: ArgoAsf, probe: probe_argo_asf, },
+    { id: ArgoCvg, probe: probe_argo_cvg, },
     { id: Roq, probe: probe_roq, },
     { id: W64, probe: probe_w64, },
     { id: Wsaud, probe: probe_wsaud, },
     { id: Wsd, probe: probe_wsd, },
+    { id: Wsvqa, probe: probe_wsvqa, },
     { id: Wv, probe: probe_wv, },
     { id: Xwma, probe: probe_xwma, },
     { id: Vivo, probe: probe_vivo, },

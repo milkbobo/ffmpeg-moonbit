@@ -19716,5 +19716,154 @@ ADPCM/WMA 容器参数转发）及 `playback_dump.mbt`。
   `libavformat/containers_batch6_test.mbt`（3 项，覆盖 13 组向量）。全量验证：`moon check`
   wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1184/1184** 通过。
 
+## §670 GXF 与 LXF 广电音频容器解复用及 24/32 位平面 PCM 解码（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/gxf.c`（`gxf.h`）与 `libavformat/lxfdec.c`，新增
+`libavformat/gxf_demux.mbt`（`GxfStream`/`GxfPacket`/`GxfDemux`/`av_gxf_probe`/`av_gxf_open`）与
+`libavformat/lxf_demux.mbt`（`LxfPacket`/`LxfDemux`/`av_lxf_probe`/`av_lxf_open`），并在
+`libavformat/playback.mbt` 新增 `PcmPlanar` 分支补齐 `pcm_s24le_planar`/`pcm_s24be_planar`/
+`pcm_s32le_planar`/`pcm_s32be_planar` 解码。
+
+- GXF：解析 `PKT_MAP`/`PKT_FLT`/`PKT_UMF`/`PKT_MEDIA`/`PKT_EOS`，支持多音轨（`pcm_s16le`、
+  `pcm_s24le`、`ac3`）、`field_info` 样本起止裁剪窗口及时间码元数据（`timecode`/
+  `timecode_at_mark_in`/`timecode_at_mark_out`）。
+- LXF：支持 `LEITCH\0\0` 同步扫描、v0/v1 包头解析、48 kHz 多声道 16/24/32 位平面 PCM。
+- 对拍：GXF 3 轨混合流（`pcm_s16le` 窗口 `32971298ae0a12f50ff5871c33ce908e`、`pcm_s24le` 窗口
+  `57e37b9eb866072dea4096c7a5593c85`、`ac3` 裸流 `95bdbec2a155c67660f71c5793746c51`）与 LXF
+  3 组向量（4ch 16-bit `361efc853641f49a7be5be9ab01d9129`、v0 2ch 24-bit 与 v1 2ch 32-bit
+  `d552a4cc208599d5e9ded98e9a3e255b`）全部与 Docker `ffmpeg-903-ref:n9.0.3` 逐字节一致。
+
+## §671 GENH 与 CRI AIX 游戏音频容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/genh.c` 与 `libavformat/aixdec.c`，新增
+`libavformat/genh_demux.mbt`（`GenhDemux`/`av_genh_probe`/`av_genh_open`）与
+`libavformat/aix_demux.mbt`（`AixStream`/`AixDemux`/`av_aix_probe`/`av_aix_open`），并接入
+`probe.mbt`、`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- GENH：支持 `adpcm_psx`、`adpcm_ima_wav`、`adpcm_ima_qt`、`adpcm_ima_ws`、`adpcm_thp`
+  （从 `coef[ch]` 提取 32B/ch 系数表并支持 `dsp_int_type=1, interleave_size=2` 双字节交织重排）、
+  `pcm_s16be`/`pcm_s16le`/`pcm_s8`（交织与平面）与 `pcm_u8`。
+- CRI AIX：支持 `AIXF` 探测、多流 `adpcm_adx` `extradata` 提取、交织 `AIXP` 分包、`AIXE`
+  分段头跳过与负序号填充包过滤。
+- 对拍：GENH 4 组向量（`adpcm_psx` `b796753aeb351367b45f13b75a7ff9f8`、`adpcm_thp` type-1
+  `272035e2f4d65d10caf168d1cd9741eb`、`pcm_s16be_planar` `2d1927b9b5e8ce0f6c0e91aa82e0367b`、
+  `adpcm_ima_wav` `77660a6cbdc81c2b433cee61ab349a14`）及 CRI AIX 双流（单声道 stream 0
+  `f4ade3c5aa177288f692416a2712bc5a` + 双声道 stream 1 `ae70e86413cb631f8b83d54d24960eb2`）
+  端到端 PCM MD5 全部与 FFmpeg 9.0.3 逐字节一致。
+
+## §672 PlayStation 音频容器四件套 ADS / VPK / SVAG / XVAG 解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/ads.c`、`vpk.c`（含 `0dd458b6f6` 末整块修复）、`svag.c` 与
+`xvag.c`，新增 `libavformat/psx_containers_demux.mbt`（`PsxContainerDemux`、`av_ads_probe`/
+`av_ads_open`、`av_vpk_probe`/`av_vpk_open`、`av_svag_probe`/`av_svag_open`、`av_xvag_probe`/
+`av_xvag_open`），全部接入统一探测与播放管线。
+
+- ADS/SS2 支持 `adpcm_psx` 与 `pcm_s16le_planar`；VPK 支持 `adpcm_psx` 整块及末块多声道去填充；
+  SVAG 支持 `0x800` 头 `adpcm_psx`；XVAG 自动探测大小端并支持 `adpcm_psx` 与 `0xFFFB` MP3 帧切分。
+- 对拍：7 组向量（ADS PSX `0ba9bb4842f4440806a6988484c355f6`、ADS PCM16
+  `0416c6c6ad77fc2e424ea2c2a16eec45`、VPK 整块前 2 块 `c1df7a140accfc0d1ca2faeb2c961eef`
+  + 完整 3 块 168 样本、VPK 末块去填充码流 `ef16b11cccad28e5ac3c9616b1fad10f`、SVAG
+  `38cb5228f6669ec6de24dbc6ba95ae16`、XVAG BE PSX `b111128c3d67e24766977b0084a6e92d`、
+  XVAG LE MP3 裸流 `0e17d254ac077e5d0e489c09469792e9`）全部与 FFmpeg 9.0.3 逐字节一致。
+- 向量与测试：`scripts/emit_containers_batch7_vectors.py`、`libavformat/containers_batch7_vectors_test.mbt`、
+  `libavformat/containers_batch7_test.mbt`（3 项，覆盖 16 组向量 / 19 条校验路径）。全量验证：
+  `moon check` wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1187/1187** 通过。
+
+## §673 CRI AAX 与 Square Enix SCD 音频容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/aaxdec.c` 与 `libavformat/scd.c`，新增
+`libavformat/aax_demux.mbt`（`AaxPacket`/`AaxDemux`/`av_aax_probe`/`av_aax_open`）与
+`libavformat/scd_demux.mbt`（`ScdTrack`/`ScdPacket`/`ScdDemux`/`av_scd_probe`/`av_scd_open`），
+并接入 `probe.mbt`、`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- CRI AAX：完整解析 `@UTF` 表头、列 schema（含 `DEFAULT`/`ROW` 列）、字符串表与多段 `VLDATA`
+  `data` 切片，提取段首 `0x8000` ADX `extradata` 及切段 `new_extradata`，按 `18 * channels`
+  连续解包 `adpcm_adx`。
+- Square Enix SCD：解析 `SEDBSSCF` v3 三张偏移表与多轨 `SCDTrackHeader`（保留 `start`/
+  `loop_start`/`loop_end` 元数据与 `scd.c:208` MP3 采样率 `+1` 修正），轮询发射多轨 `pcm_s16be`
+  与 `mp3` 帧（修复了上游 `scd.c:308` 某轨读完后 `continue` 漏自增 `current_track` 导致其余轨提前 EOF 的问题）。
+- 对拍：AAX 双段立体声 ADX（`bdd82a588ede38fc95aed127260536e3`）、SCD 单轨 `pcm_s16be` 256B
+  （`5a61238e711248f93deb63807ce08b2c`）与双轨 MP3 裸流（`64f5f0a87f57ec4a77bd812c056e64d1`）
+  全部与 Docker `ffmpeg-903-ref:n9.0.3` 逐字节一致。
+
+## §674 Nintendo THP、Capcom MCA 与 RedSpark 容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/thp.c`、`mca.c` 与 `redspark.c`，新增
+`libavformat/thp_mca_demux.mbt`（`ThpDemux`/`av_thp_probe`/`av_thp_open`、`ThpAudioDemux`/
+`av_mca_probe`/`av_mca_open`/`av_redspark_probe`/`av_redspark_open`），统一对接
+`@libavcodec.ThpAdpcmDecoder`。
+
+- THP：`THP\0` + IEEE-754 float32 帧率探测、组件表（`thp` 视频 + `adpcm_thp` 音频）与链式帧头解复用。
+- MCA：`MADP` v1–v5（v1–v4 文件尾推算 `data_start`、v5 头内偏移及损坏回退）、`0x30` 对齐
+  32B/ch LE 系数表提取与 `loop_start`/`loop_end` 微秒元数据。
+- RedSpark：4KB 头 XOR 滚码解密（`key ^= 0x52656453`, `rol32(key, 11)`, `key += rol32(key, 3)`）
+  与每声道 32B BE 系数表提取（含 `loop_flag` 偏移分支）。
+- 对拍：THP v1.1 立体声（`a8f1c1ab613cc5ec43fe5c1260286be5`）、MCA v4 立体声
+  （`5f5bab15491cc8999c3bf76e006ceeb0`）、MCA v5 单声道（`7eaff6a1b884871cd4c239f0dfcc3bd4`）
+  与 RedSpark 立体声（`ac51233d2a019fff5631cbb596dc4751`）端到端 PCM MD5 全部逐字节一致。
+
+## §675 Square SVS、Black Ops BOA 与 SDX 容器解复用及 24 位无符号 PCM 解码（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/svs.c`、`boadec.c` 与 `sdxdec.c`，新增
+`libavformat/game_audio_extra_demux.mbt`（`SimpleAudioDemux`、`av_svs_probe`/`av_svs_open`、
+`av_boa_probe`/`av_boa_open`、`av_sdx_probe`/`av_sdx_open`），并在 `libavformat/playback.mbt`
+补齐 `PcmUnsigned24`（`pcm_u24le`/`pcm_u24be`）解码支持。
+
+- SVS：`SVS\0` + `pitch` 按 `AV_ROUND_INF` 换算采样率 + 立体声 `adpcm_psx`；BOA：2096B 头探测与
+  多声道 `adpcm_ms`；SDX：`SDX:` 文本前导 + `0x1a` 分隔 + 8/16/24/32 位无符号小端 PCM。
+- 对拍：SVS（`0bed3ee5674587b0bc8bdd2b0890b177`）、BOA（`9768feb6e067a84915bf2c75155b2712`）、
+  SDX 8/16/24/32-bit（`99dcb3a363afbb6f0f2bab9f5ecb9a32`、`c8d04fea6bce39410c1a0980070ae719`、
+  `f240b5d893d3541aeb9fed20482798a5`）全部与 FFmpeg 9.0.3 逐字节一致。
+- 向量与测试：`scripts/emit_containers_batch8_vectors.py`、`libavformat/containers_batch8_vectors_test.mbt`、
+  `libavformat/containers_batch8_test.mbt`（3 项，覆盖 13 组向量 / 14 条校验路径）。全量验证：
+  `moon check` wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1190/1190** 通过。
+
+## §676 Audible AA、MythTV/NuppelVideo NUV 与 SGI MV 容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/aadec.c`、`nuv.c` 与 `mvdec.c`，新增
+`libavformat/aa_demux.mbt`（`AaChapter`/`AaPacket`/`AaDemux`/`av_aa_probe`/`av_aa_open`，
+内置 16 轮 TEA ECB 密钥派生与流解密）与 `libavformat/nuv_mv_demux.mbt`（`NuvDemux`/
+`av_nuv_probe`/`av_nuv_open`、`MvDemux`/`av_mv_probe`/`av_mv_open`），全部接入统一探测与播放管线。
+
+- Audible AA：解析 TOC、字典元数据与多章节表，使用 `aa_fixed_key` + `HeaderSeed`/`HeaderKey`
+  派生 16B 文件密钥并逐块解密（保留不足 8B 尾部明文），支持 `mp332`（`mp3`）与 `acelp85`/`acelp16`
+  （`sipr` 对接 `SiprDecoder`）。
+- NUV：支持 `NuppelVideo`/`MythTVVideo` 与 `X` 512B 扩展头（`RAWA` PCM、`LAME` MP3 与 WAV tag 映射）。
+- SGI MV：支持 v2 固定头（含 `title`/`comment` 元数据）与 v3 变量表（`pcm_s16be`/`pcm_s8`）。
+- 对拍：AA 双章 MP3 解密裸流（`677700265a3efeff0aafb720cc86a1aa`）、AA SIPR 解密裸流
+  （`4a1bddc971c41a530bba87b5c53d273a`，解码产出 640 样本）、NUV PCM（`13f182e5afdf00d630ae51f0fb3bbcc0`）、
+  MythTV MP3 裸流（`64f5f0a87f57ec4a77bd812c056e64d1`）、MV v2（`0416c6c6ad77fc2e424ea2c2a16eec45`）
+  与 MV v3（`956b8cd1006d4f427e4b7fd15eb0293e`）全部与 Docker `ffmpeg-903-ref:n9.0.3` 逐字节一致。
+
+## §677 Westwood Studios VQA 与 Beam Software SIFF 容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/westwood_vqa.c` 与 `libavformat/siff.c`，新增
+`libavformat/wsvqa_siff_demux.mbt`（`WsVqaDemux`/`av_wsvqa_probe`/`av_wsvqa_open`、
+`SiffDemux`/`av_siff_probe`/`av_siff_open`）。
+
+- WSVQA：解析 `FORM`/`WVQA`/`VQHD` 与 `FINF` 前导块，支持 `SND0`（`pcm_s16le`/`pcm_u8`）、
+  `SND1`（`ws_snd1`）、`SND2`（`adpcm_ima_ws` 含 2B version extradata）及 `VQFL`+`VQFR` 视频拼接。
+- SIFF：同时支持 `SOUN`（纯音频）与 `VBV1`（音视频）子格式，提取 `pcm_u8` 音轨。
+- 对拍：WSVQA `SND0`（`7e6168ac0960f084aff59bff27278ca6`）、`SND1`（`9ee07710417c0f36d29f16978730c734`）、
+  `SND2`（`f06e55495bb77b50ecd9622a181dfb0a`）、SIFF `SOUN`（`0be159cd27bc244a10eb885ac671de3b`）
+  与 `VBV1`（`c5b80e86bab1ba652b532e3325c92b70`）全部逐字节一致。
+
+## §678 Sega Dreamcast STR、Eurocom MUSX 与 Argonaut CVG 双向读写（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/dcstr.c`、`musx.c` 与 `argo_cvg.c`（demuxer + muxer），新增
+`libavformat/dcstr_musx_cvg_demux.mbt`（`ConsoleAudioDemux`、`av_dcstr_probe`/`av_dcstr_open`、
+`av_musx_probe`/`av_musx_open`、`av_argo_cvg_probe`/`av_argo_cvg_open`/`av_argo_cvg_mux`）。
+
+- DCSTR：`Sega Stream` 探测与 `ch * mult` 多声道 `pcm_s16le_planar`/`adpcm_aica`。
+- MUSX：v4/v5/v6/v10/v201 多平台标签（`PS2_`/`PSP_`/`PS3_`/`WII_`/`GC__`/`XB__`/`XE__`）
+  支持 `adpcm_psx` 与 `adpcm_ima_dat4`。
+- Argonaut CVG：完整支持 `.cvg` 探测、解复用、元数据（`loop`/`reverb`/`checksum`）与 `av_argo_cvg_mux`
+  封装写入，复用输出与 FFmpeg 9.0.3 `-f argo_cvg` 逐字节一致。
+- 对拍：DCSTR 4ch（`becbf71695ed55a5d9064e07e713e535`）、MUSX PS2（`428a74ea4fee49ba158313b40cba4622`）
+  与 CVG（`d457c5922dcb608da28a1f232f701c28`）端到端 PCM MD5 全部逐字节一致。
+- 向量与测试：`scripts/emit_containers_batch9_vectors.py`、`libavformat/containers_batch9_vectors_test.mbt`、
+  `libavformat/containers_batch9_test.mbt`（3 项，覆盖 14 组向量）。全量验证：`moon check`
+  wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1193/1193** 通过。
+
 
 

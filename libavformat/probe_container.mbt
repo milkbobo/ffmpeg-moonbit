@@ -578,3 +578,143 @@ fn probe_pvf(pd : ProbeData) -> Int32 {
 fn probe_sds(pd : ProbeData) -> Int32 {
   av_sds_probe(pd.buf)
 }
+
+// ---------------------------------------------------------------------------
+// Broadcast & Game Audio Containers:
+// GXF (gxf.c), LXF (lxfdec.c), GENH (genh.c), CRI AIX (aixdec.c),
+// PlayStation ADS (ads.c), VPK (vpk.c), SVAG (svag.c), XVAG (xvag.c)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_gxf(pd : ProbeData) -> Int32 {
+  av_gxf_probe(pd.buf)
+}
+
+///|
+fn probe_lxf(pd : ProbeData) -> Int32 {
+  av_lxf_probe(pd.buf)
+}
+
+///|
+fn probe_genh(pd : ProbeData) -> Int32 {
+  av_genh_probe(pd.buf)
+}
+
+///|
+fn probe_aix(pd : ProbeData) -> Int32 {
+  av_aix_probe(pd.buf)
+}
+
+///|
+fn probe_ads(pd : ProbeData) -> Int32 {
+  av_ads_probe(pd.buf)
+}
+
+///|
+fn probe_vpk(pd : ProbeData) -> Int32 {
+  av_vpk_probe(pd.buf)
+}
+
+///|
+fn probe_svag(pd : ProbeData) -> Int32 {
+  av_svag_probe(pd.buf)
+}
+
+///|
+fn probe_xvag(pd : ProbeData) -> Int32 {
+  av_xvag_probe(pd.buf)
+}
+
+// ---------------------------------------------------------------------------
+// Game & Sampler Audio Containers (Batch 8):
+// CRI AAX (aaxdec.c), Square Enix SCD (scd.c), Nintendo THP (thp.c),
+// Capcom MCA (mca.c), RedSpark (redspark.c), Square SVS (svs.c),
+// Black Ops BOA (boadec.c), Sample Dump eXchange SDX (sdxdec.c)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_aax(pd : ProbeData) -> Int32 {
+  av_aax_probe(pd.buf)
+}
+
+///|
+fn probe_scd(pd : ProbeData) -> Int32 {
+  av_scd_probe(pd.buf)
+}
+
+///|
+fn probe_thp(pd : ProbeData) -> Int32 {
+  av_thp_probe(pd.buf)
+}
+
+///|
+fn probe_mca(pd : ProbeData) -> Int32 {
+  av_mca_probe(pd.buf)
+}
+
+///|
+fn probe_redspark(pd : ProbeData) -> Int32 {
+  av_redspark_probe(pd.buf)
+}
+
+///|
+fn probe_svs(pd : ProbeData) -> Int32 {
+  av_svs_probe(pd.buf)
+}
+
+///|
+fn probe_boa(pd : ProbeData) -> Int32 {
+  av_boa_probe(pd.buf)
+}
+
+///|
+fn probe_sdx(pd : ProbeData) -> Int32 {
+  av_sdx_probe(pd.buf)
+}
+
+// ---------------------------------------------------------------------------
+// Audiobook, Broadcast/Video & Console Audio Containers (Batch 9):
+// Audible AA (aadec.c), NuppelVideo/MythTV NUV (nuv.c), SGI MV (mvdec.c),
+// Westwood VQA (westwood_vqa.c), Beam SIFF (siff.c), Dreamcast STR (dcstr.c),
+// Eurocom MUSX (musx.c), Argonaut CVG (argo_cvg.c)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_aa(pd : ProbeData) -> Int32 {
+  av_aa_probe(pd.buf)
+}
+
+///|
+fn probe_nuv(pd : ProbeData) -> Int32 {
+  av_nuv_probe(pd.buf)
+}
+
+///|
+fn probe_mv(pd : ProbeData) -> Int32 {
+  av_mv_probe(pd.buf)
+}
+
+///|
+fn probe_wsvqa(pd : ProbeData) -> Int32 {
+  av_wsvqa_probe(pd.buf)
+}
+
+///|
+fn probe_siff(pd : ProbeData) -> Int32 {
+  av_siff_probe(pd.buf)
+}
+
+///|
+fn probe_dcstr(pd : ProbeData) -> Int32 {
+  av_dcstr_probe(pd.buf)
+}
+
+///|
+fn probe_musx(pd : ProbeData) -> Int32 {
+  av_musx_probe(pd.buf)
+}
+
+///|
+fn probe_argo_cvg(pd : ProbeData) -> Int32 {
+  av_argo_cvg_probe(pd.buf, pd.filename)
+}
