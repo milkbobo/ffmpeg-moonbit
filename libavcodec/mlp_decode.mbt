@@ -1325,26 +1325,26 @@ fn MlpDecoder::output_data(
   }
   for mat = 0; mat < s.num_primitive_matrices; mat = mat + 1 {
     let dest_ch = s.matrix_out_ch[mat]
-    let mut index = s.num_primitive_matrices - mat
+    let index = s.num_primitive_matrices - mat
     let index2 = 2 * index + 1
     let mask = -(1 << s.quant_step_size[dest_ch])
     let coeff_base = mat * mlp_max_channels
-    for i = 0; i < s.blockpos; i = i + 1 {
-      let base = i * mlp_max_channels
-      let mut accum : Int64 = 0
-      for src = 0; src <= maxchan; src = src + 1 {
-        accum += self.sample_buffer[base + src].to_int64() *
-          s.matrix_coeff[coeff_base + src].to_int64()
-      }
-      if s.matrix_noise_shift[mat] != 0 {
-        index = index & (self.access_unit_size_pow2 - 1)
-        accum += self.noise_buffer[index].to_int64() *
-          (1 << (s.matrix_noise_shift[mat] + 7)).to_int64()
-        index += index2
-      }
-      self.sample_buffer[base + dest_ch] = (((accum >> 14) & mask.to_int64()) +
-      self.bypassed_lsbs[base + mat].to_int64()).to_int()
-    }
+    mlp_rematrix_channel(
+      self.sample_buffer,
+      s.matrix_coeff,
+      coeff_base,
+      self.noise_buffer,
+      self.bypassed_lsbs,
+      s.blockpos,
+      maxchan,
+      dest_ch,
+      mat,
+      mask,
+      s.matrix_noise_shift[mat],
+      self.access_unit_size_pow2 - 1,
+      index,
+      index2,
+    )
   }
   let samples : Array[Int32] = []
   let mut lossless_check_data = s.lossless_check_data
@@ -1634,4 +1634,66 @@ pub fn ff_mlp_decode_stream(data : Bytes) -> Result[MlpAudio, String] {
 /// Decode a complete raw TrueHD elementary stream. */
 pub fn ff_truehd_decode_stream(data : Bytes) -> Result[MlpAudio, String] {
   MlpDecoder::new(true).decode_stream(data)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn mlp_rematrix_channel(
+  sample_buffer : FixedArray[Int32],
+  matrix_coeff : FixedArray[Int32],
+  coeff_base : Int32,
+  noise_buffer : FixedArray[Int32],
+  bypassed_lsbs : FixedArray[Int32],
+  blockpos : Int32,
+  maxchan : Int32,
+  dest_ch : Int32,
+  mat : Int32,
+  mask : Int32,
+  noise_shift : Int32,
+  au_mask : Int32,
+  init_index : Int32,
+  index2 : Int32,
+) -> Unit {
+  @mlpdsp_v128.mlp_rematrix_channel_v128(
+    sample_buffer, matrix_coeff, coeff_base, noise_buffer, bypassed_lsbs,
+    blockpos, maxchan, mlp_max_channels, dest_ch, mat, mask, noise_shift,
+    au_mask, init_index, index2,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn mlp_rematrix_channel(
+  sample_buffer : FixedArray[Int32],
+  matrix_coeff : FixedArray[Int32],
+  coeff_base : Int32,
+  noise_buffer : FixedArray[Int32],
+  bypassed_lsbs : FixedArray[Int32],
+  blockpos : Int32,
+  maxchan : Int32,
+  dest_ch : Int32,
+  mat : Int32,
+  mask : Int32,
+  noise_shift : Int32,
+  au_mask : Int32,
+  init_index : Int32,
+  index2 : Int32,
+) -> Unit {
+  let mut index = init_index
+  for i = 0; i < blockpos; i = i + 1 {
+    let base = i * mlp_max_channels
+    let mut accum : Int64 = 0
+    for src = 0; src <= maxchan; src = src + 1 {
+      accum += sample_buffer[base + src].to_int64() *
+        matrix_coeff[coeff_base + src].to_int64()
+    }
+    if noise_shift != 0 {
+      index = index & au_mask
+      accum += noise_buffer[index].to_int64() *
+        (1 << (noise_shift + 7)).to_int64()
+      index += index2
+    }
+    sample_buffer[base + dest_ch] = (((accum >> 14) & mask.to_int64()) +
+    bypassed_lsbs[base + mat].to_int64()).to_int()
+  }
 }

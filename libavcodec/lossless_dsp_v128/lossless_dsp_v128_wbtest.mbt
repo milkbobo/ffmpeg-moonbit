@@ -335,3 +335,150 @@ test "lossless dsp v128: AC-3 float_to_fixed24 rounding and clamping" {
   assert_eq(b[13], 8388607)
   assert_eq(b[14], -8388608)
 }
+
+///|
+/// Verbatim `flac_lpc_residual` (`libavcodec/flac_encode.mbt`).
+fn flac_lpc_residual_ref(
+  samples : Array[Int64],
+  n : Int32,
+  order : Int32,
+  coefs : Array[Int32],
+  shift : Int32,
+) -> Array[Int32]? {
+  let res : Array[Int32] = Array::make(n, 0)
+  for i = order; i < n; i = i + 1 {
+    let mut sum = 0L
+    for j = 0; j < order; j = j + 1 {
+      sum = sum + coefs[j].to_int64() * samples[i - 1 - j]
+    }
+    let r = samples[i] - (sum >> shift)
+    if r < -2147483648L || r > 2147483647L {
+      return None
+    }
+    res[i] = r.to_int()
+  }
+  Some(res)
+}
+
+///|
+test "flac_enc_lpc_residual_v128: bit-exact with the scalar encoder residual" {
+  let n : Int32 = 96
+  for bits in [12, 16, 24, 33] {
+    for order in [1, 2, 3, 8, 12, 16, 31, 32] {
+      let samples : Array[Int64] = Array::make(n, 0L)
+      let coefs : Array[Int32] = Array::make(order, 0)
+      let mut s = 0x9E3779B9U + bits.reinterpret_as_uint()
+      for i = 0; i < n; i = i + 1 {
+        let v = (s * 1664525U + 1013904223U).reinterpret_as_int()
+        samples[i] = (v >> (32 - bits)).to_int64()
+        s = v.reinterpret_as_uint()
+      }
+      for j = 0; j < order; j = j + 1 {
+        let v = (s * 1664525U + 1013904223U).reinterpret_as_int()
+        coefs[j] = v >> 14
+        s = v.reinterpret_as_uint()
+      }
+      let shift = 8 + bits % 9
+      let want = flac_lpc_residual_ref(samples, n, order, coefs, shift)
+      let got : Array[Int32] = Array::make(n, 0)
+      let ok = flac_enc_lpc_residual_v128(samples, n, order, coefs, shift, got)
+      match want {
+        Some(w) => {
+          assert_true(ok)
+          assert_eq(got, w)
+        }
+        None => assert_false(ok)
+      }
+    }
+  }
+  // 33-bit samples with order 1: a residual outside int32 must be rejected
+  let big : Array[Int64] = Array::make(4, 0L)
+  big[0] = 4294967295L
+  big[1] = -4294967295L
+  big[2] = 0L
+  big[3] = 0L
+  let c1 : Array[Int32] = [1]
+  let out : Array[Int32] = Array::make(4, 0)
+  assert_false(flac_enc_lpc_residual_v128(big, 4, 1, c1, 14, out))
+}
+
+///|
+/// Verbatim `flac_lpc_autocorr` (`libavcodec/flac_encode.mbt`).
+fn lpc_welch_autocorr_ref(
+  samples : Array[Int64],
+  n : Int32,
+  lag : Int32,
+) -> Array[Double] {
+  let windowed : Array[Double] = Array::make(n, 0.0)
+  let c = 2.0 / (n - 1).to_double()
+  for i = 0; i < n; i = i + 1 {
+    let t = c * i.to_double() - 1.0
+    windowed[i] = samples[i].to_double() * (1.0 - t * t)
+  }
+  let autoc : Array[Double] = Array::make(lag + 1, 1.0)
+  for j = 0; j <= lag; j = j + 1 {
+    let mut sum = 1.0
+    for i = j; i < n; i = i + 1 {
+      sum = sum + windowed[i] * windowed[i - j]
+    }
+    autoc[j] = sum
+  }
+  autoc
+}
+
+///|
+test "lpc_welch_autocorr_v128 and bswap32_buf_v128: bit-exact with scalar" {
+  for n in [2, 3, 16, 17, 64, 65] {
+    let samples : Array[Int64] = Array::make(n, 0L)
+    let mut s = 0x517CC1B7U + n.reinterpret_as_uint()
+    for i = 0; i < n; i = i + 1 {
+      s = s * 1664525U + 1013904223U
+      samples[i] = (s.reinterpret_as_int() >> 8).to_int64()
+    }
+    let lag = if n - 1 < 12 { n - 1 } else { 12 }
+    assert_eq(
+      lpc_welch_autocorr_v128(samples, n, lag),
+      lpc_welch_autocorr_ref(samples, n, lag),
+    )
+  }
+  for len in [0, 3, 4, 7, 12, 16, 17, 20, 35, 64] {
+    let raw = Bytes::makei(len, i => ((i * 73 + 19) & 0xFF).to_byte())
+    let want = Bytes::makei(len & -4, i => raw[i ^ 3])
+    assert_eq(bswap32_buf_v128(raw[:]), want)
+  }
+}
+
+///|
+test "butterflies_fixed_v128 and ac3_exponent_min_pair_v128: bit-exact" {
+  for len in [0, 1, 3, 4, 7, 16, 256] {
+    let a1 : FixedArray[Int32] = FixedArray::make(len, 0)
+    let b1 : FixedArray[Int32] = FixedArray::make(len, 0)
+    let mut s = 0xDCA0U + len.reinterpret_as_uint()
+    for i = 0; i < len; i = i + 1 {
+      s = s * 1664525U + 1013904223U
+      a1[i] = s.reinterpret_as_int() >> 4
+      s = s * 1664525U + 1013904223U
+      b1[i] = s.reinterpret_as_int() >> 4
+    }
+    let a2 = FixedArray::makei(len, i => a1[i])
+    let b2 = FixedArray::makei(len, i => b1[i])
+    for i = 0; i < len; i = i + 1 {
+      let t = a1[i] - b1[i]
+      a1[i] = a1[i] + b1[i]
+      b1[i] = t
+    }
+    butterflies_fixed_v128(a2, b2, len)
+    assert_eq(a2, a1)
+    assert_eq(b2, b1)
+
+    let e1 = FixedArray::makei(len, i => a1[i])
+    let e2 = FixedArray::makei(len, i => a1[i])
+    for i = 0; i < len; i = i + 1 {
+      if b1[i] < e1[i] {
+        e1[i] = b1[i]
+      }
+    }
+    ac3_exponent_min_pair_v128(e2, b1, len)
+    assert_eq(e2, e1)
+  }
+}

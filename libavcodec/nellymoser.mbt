@@ -406,13 +406,15 @@ pub fn NellymoserDecoder::decode_block(
     //                    ff_sine_128, 64): the C advances dst, win and src0
     // by 64 and writes 2 * 64 samples.
     let base = half * 128
-    for k in 0..<64 {
-      let s0 = prev[64 + k]
-      let s1 = out[63 - k]
-      let wi = self.sine[64 + k]
-      let wj = self.sine[63 - k]
-      audio[base + 64 + k] = (s0 * wj - s1 * wi).to_double()
-      audio[base + 63 - k] = (s0 * wi + s1 * wj).to_double()
+    if !nelly_window_simd(audio, base, prev, out, self.sine) {
+      for k in 0..<64 {
+        let s0 = prev[64 + k]
+        let s1 = out[63 - k]
+        let wi = self.sine[64 + k]
+        let wj = self.sine[63 - k]
+        audio[base + 64 + k] = (s0 * wj - s1 * wi).to_double()
+        audio[base + 63 - k] = (s0 * wi + s1 * wj).to_double()
+      }
     }
     self.current = 1 - self.current
   }
@@ -437,4 +439,39 @@ pub fn NellymoserDecoder::decode_packet(
     }
   }
   Ok(out)
+}
+
+///|
+/// `vector_fmul_window` of `nellymoserdec` in `f32x4` (`float_dsp_v128`):
+/// `s0 = prev[64 + k]`, `s1 = out[63 - k]`, `wi = sine[64 + k]`,
+/// `wj = sine[63 - k]`. Returns `true` when it ran.
+#cfg(any(target="native", target="wasm"))
+fn nelly_window_simd(
+  audio : Array[Double],
+  base : Int32,
+  prev : Array[Float],
+  out : Array[Float],
+  sine : Array[Float],
+) -> Bool {
+  @float_dsp_v128.vector_fmul_window_to_double_v128(
+    audio, base, prev, 64, out, 0, sine, 64, 0, 64,
+  )
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn nelly_window_simd(
+  audio : Array[Double],
+  base : Int32,
+  prev : Array[Float],
+  out : Array[Float],
+  sine : Array[Float],
+) -> Bool {
+  ignore(audio)
+  ignore(base)
+  ignore(prev)
+  ignore(out)
+  ignore(sine)
+  false
 }

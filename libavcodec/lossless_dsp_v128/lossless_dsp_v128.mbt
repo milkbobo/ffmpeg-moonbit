@@ -287,3 +287,235 @@ pub fn ac3_float_to_fixed24_v128(
     i = i + 1
   }
 }
+
+///|
+/// FLAC encoder LPC residual (`libavcodec/flacencdsp.c`:
+/// `ff_flac_enc_lpc_16`, against `x86/flacdsp.asm`-style paired
+/// products): `res[i] = samples[i] - (Σ_j coefs[j] * samples[i-1-j] >>
+/// shift)` for `i in order..n`. The accumulator is 64-bit, so the order of
+/// the `i64x2` pair accumulation is unobservable. Returns `false` when a
+/// residual leaves the 32-bit range, like the scalar port's `None`.
+#cfg(any(target="native", target="wasm"))
+pub fn flac_enc_lpc_residual_v128(
+  samples : Array[Int64],
+  n : Int32,
+  order : Int32,
+  coefs : Array[Int32],
+  shift : Int32,
+  res : Array[Int32],
+) -> Bool {
+  let mut i = order
+  while i < n {
+    let mut acc = @simd.i64x2_splat(0UL)
+    let mut j = 0
+    while j + 2 <= order {
+      let c = @simd.i64x2_extend_low_i32x4_s(
+        @simd.i32x4_const(
+          coefs[j].reinterpret_as_uint(),
+          coefs[j + 1].reinterpret_as_uint(),
+          0U,
+          0U,
+        ),
+      )
+      let sv = @simd.i64x2_const(
+        samples[i - 1 - j].reinterpret_as_uint64(),
+        samples[i - 2 - j].reinterpret_as_uint64(),
+      )
+      acc = @simd.i64x2_add(acc, @simd.i64x2_mul(c, sv))
+      j = j + 2
+    }
+    let mut sum : Int64 = @simd.i64x2_extract_lane(acc, 0).reinterpret_as_int64() +
+      @simd.i64x2_extract_lane(acc, 1).reinterpret_as_int64()
+    while j < order {
+      sum = sum + coefs[j].to_int64() * samples[i - 1 - j]
+      j = j + 1
+    }
+    let r = samples[i] - (sum >> shift)
+    if r < -2147483648L || r > 2147483647L {
+      return false
+    }
+    res[i] = r.to_int()
+    i = i + 1
+  }
+  true
+}
+
+///|
+/// Welch-windowed autocorrelation (`libavcodec/lpc.c`:
+/// `lpc_apply_welch_window_c` + `lpc_compute_autocorr_c`, against
+/// `libavcodec/x86/lpc.asm` SSE2 `f64x2` windowing and paired products).
+/// Shared by FLAC and ALAC encoders (`flac_lpc_autocorr`).
+///
+/// The Welch window is elementwise `f64x2` (bit-exact with scalar). The
+/// autocorrelation products are paired in `f64x2` and folded left-to-right
+/// in the scalar order so every lag stays bit-identical to the scalar loop.
+#cfg(any(target="native", target="wasm"))
+pub fn lpc_welch_autocorr_v128(
+  samples : Array[Int64],
+  n : Int32,
+  lag : Int32,
+) -> Array[Double] {
+  let windowed : Array[Double] = Array::make(n, 0.0)
+  let c = 2.0 / (n - 1).to_double()
+  let cv = @simd.f64x2_splat(c)
+  let one = @simd.f64x2_splat(1.0)
+  let mut i = 0
+  while i + 2 <= n {
+    let idx = @simd.f64x2_const(i.to_double(), (i + 1).to_double())
+    let t = @simd.f64x2_sub(@simd.f64x2_mul(cv, idx), one)
+    let w = @simd.f64x2_sub(one, @simd.f64x2_mul(t, t))
+    let sv = @simd.f64x2_const(
+      samples[i].to_double(),
+      samples[i + 1].to_double(),
+    )
+    let prod = @simd.f64x2_mul(sv, w)
+    windowed[i] = @simd.f64x2_extract_lane(prod, 0)
+    windowed[i + 1] = @simd.f64x2_extract_lane(prod, 1)
+    i = i + 2
+  }
+  while i < n {
+    let t = c * i.to_double() - 1.0
+    windowed[i] = samples[i].to_double() * (1.0 - t * t)
+    i = i + 1
+  }
+  let autoc : Array[Double] = Array::make(lag + 1, 1.0)
+  for j = 0; j <= lag; j = j + 1 {
+    let mut sum = 1.0
+    let mut k = j
+    while k + 2 <= n {
+      let a = @simd.f64x2_const(windowed[k], windowed[k + 1])
+      let b = @simd.f64x2_const(windowed[k - j], windowed[k + 1 - j])
+      let p = @simd.f64x2_mul(a, b)
+      sum = sum + @simd.f64x2_extract_lane(p, 0)
+      sum = sum + @simd.f64x2_extract_lane(p, 1)
+      k = k + 2
+    }
+    while k < n {
+      sum = sum + windowed[k] * windowed[k - j]
+      k = k + 1
+    }
+    autoc[j] = sum
+  }
+  autoc
+}
+
+///|
+/// 32-bit word byte-swap (`libavcodec/bswapdsp.c`: `bswap_buf`, against
+/// `libavcodec/x86/bswapdsp.asm` SSSE3 `pshufb`). Swaps each 4-byte word
+/// in `data[0 .. len & ~3]` using `i8x16_shuffle` (16 bytes per step).
+#cfg(any(target="native", target="wasm"))
+pub fn bswap32_buf_v128(data : BytesView) -> Bytes {
+  let n = data.length() & -4
+  let out : FixedArray[Byte] = FixedArray::make(n, b' ')
+  let mut i = 0
+  while i + 16 <= n {
+    let v = @simd.i8x16_const(
+      data[i],
+      data[i + 1],
+      data[i + 2],
+      data[i + 3],
+      data[i + 4],
+      data[i + 5],
+      data[i + 6],
+      data[i + 7],
+      data[i + 8],
+      data[i + 9],
+      data[i + 10],
+      data[i + 11],
+      data[i + 12],
+      data[i + 13],
+      data[i + 14],
+      data[i + 15],
+    )
+    let sw = @simd.i8x16_shuffle(
+      v, v, 3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12,
+    )
+    @simd.v128_store(out, i, sw)
+    i = i + 16
+  }
+  while i < n {
+    out[i] = data[i + 3]
+    out[i + 1] = data[i + 2]
+    out[i + 2] = data[i + 1]
+    out[i + 3] = data[i]
+    i = i + 4
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// `butterflies_fixed` (`libavutil/fixed_dsp.c`, against
+/// `libavutil/x86/fixed_dsp.asm` SSE2 `psubd`/`paddd`), used by DCA
+/// (`dca_butterflies_fixed`): `t = v1[i] - v2[i]; v1[i] += v2[i]; v2[i] = t`.
+#cfg(any(target="native", target="wasm"))
+pub fn butterflies_fixed_v128(
+  v1 : FixedArray[Int32],
+  v2 : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 4 <= len {
+    let a = @simd.i32x4_const(
+      v1[i].reinterpret_as_uint(),
+      v1[i + 1].reinterpret_as_uint(),
+      v1[i + 2].reinterpret_as_uint(),
+      v1[i + 3].reinterpret_as_uint(),
+    )
+    let b = @simd.i32x4_const(
+      v2[i].reinterpret_as_uint(),
+      v2[i + 1].reinterpret_as_uint(),
+      v2[i + 2].reinterpret_as_uint(),
+      v2[i + 3].reinterpret_as_uint(),
+    )
+    let diff = @simd.i32x4_sub(a, b)
+    let sum = @simd.i32x4_add(a, b)
+    for k = 0; k < 4; k = k + 1 {
+      v1[i + k] = @simd.i32x4_extract_lane(sum, k).reinterpret_as_int()
+      v2[i + k] = @simd.i32x4_extract_lane(diff, k).reinterpret_as_int()
+    }
+    i = i + 4
+  }
+  while i < len {
+    let t = v1[i] - v2[i]
+    v1[i] = v1[i] + v2[i]
+    v2[i] = t
+    i = i + 1
+  }
+}
+
+///|
+/// `ac3_exponent_min` pair step (`libavcodec/ac3dsp.c`, against
+/// `libavcodec/x86/ac3dsp.asm` SSE2 `pmin*`): `dst[i] = min(dst[i], src[i])`.
+#cfg(any(target="native", target="wasm"))
+pub fn ac3_exponent_min_pair_v128(
+  dst : FixedArray[Int32],
+  src : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 4 <= len {
+    let a = @simd.i32x4_const(
+      dst[i].reinterpret_as_uint(),
+      dst[i + 1].reinterpret_as_uint(),
+      dst[i + 2].reinterpret_as_uint(),
+      dst[i + 3].reinterpret_as_uint(),
+    )
+    let b = @simd.i32x4_const(
+      src[i].reinterpret_as_uint(),
+      src[i + 1].reinterpret_as_uint(),
+      src[i + 2].reinterpret_as_uint(),
+      src[i + 3].reinterpret_as_uint(),
+    )
+    let m = @simd.i32x4_min_s(a, b)
+    for k = 0; k < 4; k = k + 1 {
+      dst[i + k] = @simd.i32x4_extract_lane(m, k).reinterpret_as_int()
+    }
+    i = i + 4
+  }
+  while i < len {
+    if src[i] < dst[i] {
+      dst[i] = src[i]
+    }
+    i = i + 1
+  }
+}

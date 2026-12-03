@@ -1,6 +1,8 @@
 ///|
-/// Scalar TAK decorrelation helpers. All arithmetic wraps to 32 bits and
-/// filter/residue storage truncates to signed 16-bit, as in the C DSP.
+/// Scalar TAK decorrelation helpers (`*_scalar`, upstream `takdsp.c`) and
+/// the dispatch to the SIMD port (`takdsp_v128`, upstream `x86/takdsp.asm`
+/// and `x86/audiodsp.asm`) on native/wasm. All arithmetic wraps to 32 bits
+/// and filter/residue storage truncates to signed 16-bit, as in the C DSP.
 
 ///|
 fn tak_i16(value : Int32) -> Int32 {
@@ -29,6 +31,21 @@ fn tak_clip_intp2(value : Int32, bits : Int32) -> Int32 {
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn tak_scalar_signed(
+  residues : Array[Int32],
+  filter : Array[Int32],
+  residue_off : Int32,
+  filter_off : Int32,
+  length : Int32,
+) -> Int32 {
+  @takdsp_v128.tak_scalarproduct_int16_v128(
+    residues, filter, residue_off, filter_off, length,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn tak_scalar_signed(
   residues : Array[Int32],
   filter : Array[Int32],
@@ -46,6 +63,18 @@ fn tak_scalar_signed(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn tak_decorrelate_ls(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+) -> Unit {
+  @takdsp_v128.tak_decorrelate_ls_v128(p1, p2, off, length)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn tak_decorrelate_ls(
   p1 : Array[Int32],
   p2 : Array[Int32],
@@ -58,6 +87,18 @@ fn tak_decorrelate_ls(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn tak_decorrelate_sr(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+) -> Unit {
+  @takdsp_v128.tak_decorrelate_sr_v128(p1, p2, off, length)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn tak_decorrelate_sr(
   p1 : Array[Int32],
   p2 : Array[Int32],
@@ -70,6 +111,18 @@ fn tak_decorrelate_sr(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn tak_decorrelate_sm(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+) -> Unit {
+  @takdsp_v128.tak_decorrelate_sm_v128(p1, p2, off, length)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn tak_decorrelate_sm(
   p1 : Array[Int32],
   p2 : Array[Int32],
@@ -87,6 +140,20 @@ fn tak_decorrelate_sm(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn tak_decorrelate_sf(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+  dshift : Int32,
+  dfactor : Int32,
+) -> Unit {
+  @takdsp_v128.tak_decorrelate_sf_v128(p1, p2, off, length, dshift, dfactor)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn tak_decorrelate_sf(
   p1 : Array[Int32],
   p2 : Array[Int32],

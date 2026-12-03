@@ -663,15 +663,12 @@ fn Ac3FixedEncoder::encode_exponents(self : Ac3FixedEncoder) -> Unit {
       let num_reuse_blocks = blk1 - blk - 1
       // ac3_exponent_min: take the min over the reuse blocks
       let base = self.start_freq[ch]
-      for i = 0; i < ac3e_max_coefs; i = i + 1 {
-        let mut v = self.blocks[blk].exp[ch][i]
-        for b2 = 1; b2 <= num_reuse_blocks; b2 = b2 + 1 {
-          let v2 = self.blocks[blk + b2].exp[ch][i]
-          if v2 < v {
-            v = v2
-          }
-        }
-        self.blocks[blk].exp[ch][i] = v
+      for b2 = 1; b2 <= num_reuse_blocks; b2 = b2 + 1 {
+        ac3e_exponent_min_pair(
+          self.blocks[blk].exp[ch],
+          self.blocks[blk + b2].exp[ch],
+          ac3e_max_coefs,
+        )
       }
       if self.exp_strategy[ch][blk] != ac3e_exp_reuse {
         ac3e_encode_exponents_blk_ch(
@@ -1115,4 +1112,28 @@ fn Ac3FixedEncoder::compute_bit_allocation(
   self.exponent_bits = self.count_exponent_bits()
   self.bit_alloc_masking()
   self.cbr_bit_allocation()
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn ac3e_exponent_min_pair(
+  dst : FixedArray[Int32],
+  src : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  @lossless_dsp_v128.ac3_exponent_min_pair_v128(dst, src, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ac3e_exponent_min_pair(
+  dst : FixedArray[Int32],
+  src : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  for i = 0; i < len; i = i + 1 {
+    if src[i] < dst[i] {
+      dst[i] = src[i]
+    }
+  }
 }

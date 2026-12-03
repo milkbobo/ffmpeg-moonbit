@@ -19865,5 +19865,91 @@ ADPCM/WMA 容器参数转发）及 `playback_dump.mbt`。
   `libavformat/containers_batch9_test.mbt`（3 项，覆盖 14 组向量）。全量验证：`moon check`
   wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1193/1193** 通过。
 
+## §679 音频编解码 SIMD 补齐与全主路径接入（2026-12-03）
 
+核查最近一波音频迁移与 FFmpeg 9.0.3 `libavcodec/x86/` / `libavutil/x86/` 的对应关系：原版有
+SIMD 而本仓仍是标量的音频内核，按既有 `*_v128` 子包范式补齐，并把全部音频 SIMD 子包接入
+`libavcodec` 主包的实际编解码路径（此前仅 `wmavoice_tx_simd` 接入）。分发统一用
+`#cfg(any(target="native", target="wasm"))`：这两个目标走 SIMD，其余目标（含 wasm-gc）保留标量内核。
 
+新增子包（均含逐字转录标量内核的 wbtest，与标量位级一致）：
+
+- `libavcodec/takdsp_v128/`：对标 `x86/takdsp.asm`（SSE2/SSE4/AVX2）的 `decorrelate_ls/sr/sm/sf`
+  （纯 `i32x4` 环绕算术，位级一致；`sm` 与 asm 一样先读后写，`p1`/`p2` 不可别名），以及
+  `x86/audiodsp.asm` 的 `scalarproduct_int16`（`Array[Int32]` 供 TAK FIR，`FixedArray[Int32]`
+  供 RA144 40 点自适应码本能量）。
+- `libavcodec/lossless_audiodsp_v128/`：对标 `x86/lossless_audiodsp.asm`（SSSE3/SSE4）的
+  `scalarproduct_and_madd_int16/_int32`，供 WMA Lossless 的 CDLMS 预测。
+- `libavcodec/sbcdsp_v128/`：对标 `x86/sbcdsp.asm`（SSE2/SSE4）的 `sbc_analyze_4/8`
+  （多相窗口 + 余弦变换，`pmaddwd` 配对，级间 `packssdw` 饱和）与 `sbc_calc_scalefactors`
+  （`pabsd`/`pmaxud` 4 子带步进覆盖 4/8 子带）。
+- `libavcodec/ttadsp_v128/`：对标 `x86/ttadsp.asm` / `ttaencdsp.asm`（SSSE3/SSE4）的
+  `tta_filter_process`，单函数覆盖解码（`out = in + correction`）与编码（`out = in - correction`）。
+
+已有子包追加内核（均含 wbtest 位级对拍）：
+
+- `libavcodec/lossless_dsp_v128/`：
+  - `flac_enc_lpc_residual_v128`：FLAC 编码器 LPC 残差（`i64x2` 成对累加，64 位累加与顺序无关；越界返回 `false`）。
+  - `lpc_welch_autocorr_v128`：对标 `x86/lpc.asm`（SSE2 `f64x2`）的 Welch 窗与自相关（逐元素窗 + 左到右成对乘积折叠，FLAC 与 ALAC 编码器共用）。
+  - `bswap32_buf_v128`：对标 `x86/bswapdsp.asm`（SSSE3 `pshufb`），`i8x16_shuffle` 每步翻转 16 字节（4 个 32 位词），供 Musepack SV7 读包。
+- `libavcodec/float_dsp_v128/`：
+  - `f64x2`：`vector_dmul_window_inplace_v128`（WMA Pro 重叠相加窗）、`vector_dmul_scalar_off_v128`（WMA Pro 181/128 增益与频带反量化）、`vector_dmul_off_v128`（RA288 混合窗与带宽扩展）、`vector_clip_double_v128`（Cook 限幅，NaN 与 ±0 同标量）。
+  - `f32x4`：`vector_f32_window_double_v128`（Siren f32 舍入重叠相加窗）、`vector_fmul_window_to_double_v128`（Nellymoser 解码重叠相加窗）、`vector_fmul_to_double_v128` / `vector_fmul_reverse_to_double_v128`（Nellymoser 编码正反向加窗）、`vector_fmul_scalar_fixed_v128`（Speex 输出缩放）。
+
+主包接入点（`libavcodec/moon.pkg` 导入 7 个 `*_v128` 子包）：
+
+- `g722.mbt`（`g722_apply_qmf` → 既有 `g722_dsp_v128`，编解码共用）
+- `tak_dsp.mbt`（5 个内核 → `takdsp_v128`）
+- `ra144.mbt`（40 点能量点积 → `takdsp_v128`）
+- `wmalossless_tile.mbt`（`WmaLosslessDecoder::cdlms_dot` → `lossless_audiodsp_v128`）
+- `sbc_encode.mbt`（`sbc_enc_analyze`、`SbcEncoder::scale_factors` → `sbcdsp_v128`）
+- `tta.mbt`（`tta_filter_process` → `ttadsp_v128`，编解码共用）
+- `flac_encode.mbt`（`flac_lpc_residual`、`flac_lpc_autocorr` → `lossless_dsp_v128`，`flac_lpc_autocorr` 同时被 `alac_encode.mbt` 调用）
+- `musepack7.mbt`（`mpc7_word_swap` → `lossless_dsp_v128`）
+- `wmapro.mbt` / `wmapro_subframe.mbt`、`cook.mbt`、`ra288.mbt`、`siren_dsp.mbt`、`nellymoser.mbt`、`nellymoser_encode.mbt`、`speex_sb.mbt` → `float_dsp_v128`
+
+**求和次序约定**（与 §464 起裁定一致）：整数内核按上游 asm 的 `pmaddwd` 成对水平加实现，标量
+C 逐项累加，二者只在 `int32` 溢出时不同；真实流不会到达（回归逐字节不变）。SBC 级间窄化沿用
+asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
+
+**剩余不对应项**：
+
+- Siren / Cook / WMA Pro / Nellymoser 的朴素 MDCT/IMDCT 矩阵乘（上游 `tx_float.asm` 走 split-radix FMA，改求和次序会改变末位；WMA Voice 除外，已由 §640 独立逐 lane 对齐）。
+- Musepack SV7/SV8 的 `dct32`：本仓走定点 `dct32_fixed`，上游 x86 仅实现 `dct32_float`。
+- `vector_clip_int32`：上游仅 AC-3 定点编码器使用（本仓无）。
+
+验证：8 个音频 SIMD 子包 wbtest 全绿（`takdsp_v128` 3、`lossless_audiodsp_v128` 2、`ttadsp_v128` 1、
+`sbcdsp_v128` 1、`lossless_dsp_v128` 8、`float_dsp_v128` 9、`g722_dsp_v128` 3、`wmavoice_tx_simd` 2）；
+`moon check --target wasm` 0 错误（10 警告均为既有），`moon check --target wasm-gc` 0 错误；
+`libavformat` 全包 wasm 回归 **1193/1193** 逐字节通过。
+
+## §680 全仓剩余音频/图像 SIMD 补齐与主路径接入：ALAC / Vorbis / Opus / MLP / PNG / APE / FLAC 解码 / DTS / AC-3（2026-12-03）
+
+继续按 FFmpeg 9.0.3 `libavcodec/x86/` 与 `libavutil/x86/` 对全仓已迁移编解码器查漏补缺，
+新增 5 个 `*_v128` 子包并扩展 2 个既有子包，全部通过 `#cfg(any(target="native", target="wasm"))`
+接入 `libavcodec` 主路径（非 SIMD 目标含 wasm-gc 保留标量内核）：
+
+新增子包（均含位级对拍 wbtest）：
+
+- `libavcodec/alacdsp_v128/`：对标 `x86/alacdsp.asm`（SSE2/SSE4）的 `alac_decorrelate_stereo`、
+  `alac_append_extra_bits_mono`、`alac_append_extra_bits_stereo`（`i32x4`），接入 `alac.mbt`。
+- `libavcodec/vorbisdsp_v128/`：对标 `x86/vorbisdsp.asm`（SSE）的 `vorbis_inverse_coupling`
+  （`f64x2` 无分支符号翻转 + `v128_bitselect`，含 `±0.0` 全位级一致），接入 `vorbis.mbt`。
+- `libavcodec/opusdsp_v128/`：对标 `x86/opusdsp.asm` 的 5 抽头梳状后置滤波 `opus_postfilter`
+  （`f32x4`，保持非融合求值次序）与 60 对 `opus_celt_overlap`，接入 `opus_celt_synthesis.mbt`。
+- `libavcodec/mlpdsp_v128/`：对标 `x86/mlpdsp.asm` 的 `mlp_rematrix_channel`（`i64x2` 成对乘累加
+  + 噪声掩蔽 + LSB 旁路），接入 `mlp_decode.mbt`。
+- `libavcodec/pngdsp_v128/`：对标 `x86/pngdsp.asm`（SSE2/SSSE3）的 `png_add_bytes_l2`（Up filter
+  `i8x16_add` 16 字节步进）与 `png_add_paeth`（Paeth filter `i16x8` 逐像素多通道并行），接入 `png.mbt`。
+
+既有子包扩展与接入：
+
+- `libavcodec/lossless_audiodsp_v128/` 追加 `ape_sp_and_madd_i16_v128`（`FixedArray[Int16]` 版
+  `scalarproduct_and_madd_int16`），接入 `ape.mbt`。
+- `libavcodec/lossless_dsp_v128/` 追加 `butterflies_fixed_v128`（对标 `libavutil/x86/fixed_dsp.asm`）
+  与 `ac3_exponent_min_pair_v128`（对标 `x86/ac3dsp.asm`），分别接入 `dca_synth.mbt` 与
+  `ac3_encode_frame.mbt`；同时将既有的 `flac_lpc16_v128`/`flac_lpc32_v128` 接入 `flac_decode.mbt`。
+
+同时修复上一轮 `nellymoser.mbt` 接入 SIMD 时 `continue` 误跳过双缓冲切换 `self.current = 1 - self.current` 的回归缺陷。
+
+验证：全部 13 个已接入主包的音频/图像 SIMD 子包 wbtest 全绿（`alacdsp_v128` 1、`vorbisdsp_v128` 1、`opusdsp_v128` 1、`mlpdsp_v128` 1、`pngdsp_v128` 1、`takdsp_v128` 3、`lossless_audiodsp_v128` 3、`ttadsp_v128` 1、`sbcdsp_v128` 1、`lossless_dsp_v128` 10、`float_dsp_v128` 9、`g722_dsp_v128` 3、`wmavoice_tx_simd` 2）；`moon check --target wasm` 0 错误（10 既有警告），`moon check --target wasm-gc` 0 错误；`libavformat` 全包 wasm 回归 **1193/1193** 通过。

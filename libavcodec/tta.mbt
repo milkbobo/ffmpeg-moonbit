@@ -146,7 +146,25 @@ fn tta_rice_adjust(k : Int32, sum : UInt32, value : UInt32) -> (Int32, UInt32) {
 }
 
 ///|
-/// Hybrid filter shared by TTA decoding and encoding.
+/// Hybrid filter shared by TTA decoding and encoding. Native/wasm run the
+/// SIMD port (`ttadsp_v128`, upstream `x86/ttadsp.asm` / `ttaencdsp.asm`).
+#cfg(any(target="native", target="wasm"))
+fn tta_filter_process(
+  f : TtaFilter,
+  input : Int32,
+  shift : Int32,
+  round : Int32,
+  encode~ : Bool = false,
+) -> Int32 {
+  let (out, error) = @ttadsp_v128.tta_filter_process_v128(
+    f.qm, f.dx, f.dl, f.error, input, shift, round, encode,
+  )
+  f.error = error
+  out
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn tta_filter_process(
   f : TtaFilter,
   input : Int32,

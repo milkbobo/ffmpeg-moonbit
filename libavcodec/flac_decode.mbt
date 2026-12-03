@@ -308,6 +308,28 @@ fn flac_decode_subframe_fixed(
 
 ///|
 /// `lpc16` / `lpc32` predictor reconstruction.
+#cfg(any(target="native", target="wasm"))
+fn flac_lpc_predict(
+  decoded : Array[Int32],
+  coeffs : Array[Int32],
+  pred_order : Int32,
+  qlevel : Int32,
+  blocksize : Int32,
+  use16 : Bool,
+) -> Unit {
+  if use16 {
+    @lossless_dsp_v128.flac_lpc16_v128(
+      decoded, coeffs, pred_order, qlevel, blocksize,
+    )
+  } else {
+    @lossless_dsp_v128.flac_lpc32_v128(
+      decoded, coeffs, pred_order, qlevel, blocksize,
+    )
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn flac_lpc_predict(
   decoded : Array[Int32],
   coeffs : Array[Int32],

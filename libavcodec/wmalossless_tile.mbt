@@ -297,24 +297,10 @@ fn WmaLosslessDecoder::revert_cdlms(
     }
     for icoef in coef_begin..<coef_end {
       let residue = self.channel_residues[channel][icoef]
-      let mut pred = 1 << cdlms.scaling >> 1
       let sign = wmall_sign(residue)
-      for i in 0..<aligned {
-        let coef = wmall_i16(cdlms.coefs[i])
-        let previous = if self.bits_per_sample == 16 {
-          wmall_i16(cdlms.lms_prevvalues[cdlms.recent + i])
-        } else {
-          cdlms.lms_prevvalues[cdlms.recent + i]
-        }
-        let update = wmall_i16(cdlms.lms_updates[cdlms.recent + i])
-        let product = if self.bits_per_sample == 16 {
-          (coef * previous).reinterpret_as_uint()
-        } else {
-          coef.reinterpret_as_uint() * previous.reinterpret_as_uint()
-        }
-        pred = (pred.reinterpret_as_uint() + product).reinterpret_as_int()
-        cdlms.coefs[i] = wmall_i16(coef + sign * update)
-      }
+      let dot = self.cdlms_dot(cdlms, aligned, sign)
+      let pred = ((1 << cdlms.scaling >> 1).reinterpret_as_uint() +
+        dot.reinterpret_as_uint()).reinterpret_as_int()
       let input = residue.reinterpret_as_uint() +
         (pred >> cdlms.scaling).reinterpret_as_uint()
       let input = input.reinterpret_as_int()
@@ -701,4 +687,58 @@ fn WmaLosslessDecoder::decode_subframe(
     self.channel[channel].cur_subframe += 1
   }
   Ok(true)
+}
+
+///|
+/// `scalarproduct_and_madd_int16/_int32` over one aligned-order CDLMS
+/// filter: returns `Σ coef[i] * prev[i]` and adapts the coefficients by
+/// `sign`. The SIMD port is `lossless_audiodsp_v128` (upstream
+/// `x86/lossless_audiodsp.asm`); other targets keep the scalar loop.
+#cfg(any(target="native", target="wasm"))
+fn WmaLosslessDecoder::cdlms_dot(
+  self : WmaLosslessDecoder,
+  cdlms : WmallCdlms,
+  aligned : Int32,
+  sign : Int32,
+) -> Int32 {
+  let recent = cdlms.recent
+  if self.bits_per_sample == 16 {
+    @lossless_audiodsp_v128.wmall_sp_and_madd_i16_v128(
+      cdlms.coefs, cdlms.lms_prevvalues, cdlms.lms_updates, recent, recent,
+      aligned, sign,
+    )
+  } else {
+    @lossless_audiodsp_v128.wmall_sp_and_madd_i32_v128(
+      cdlms.coefs, cdlms.lms_prevvalues, cdlms.lms_updates, recent, recent,
+      aligned, sign,
+    )
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn WmaLosslessDecoder::cdlms_dot(
+  self : WmaLosslessDecoder,
+  cdlms : WmallCdlms,
+  aligned : Int32,
+  sign : Int32,
+) -> Int32 {
+  let mut pred : Int32 = 0
+  for i in 0..<aligned {
+    let coef = wmall_i16(cdlms.coefs[i])
+    let previous = if self.bits_per_sample == 16 {
+      wmall_i16(cdlms.lms_prevvalues[cdlms.recent + i])
+    } else {
+      cdlms.lms_prevvalues[cdlms.recent + i]
+    }
+    let update = wmall_i16(cdlms.lms_updates[cdlms.recent + i])
+    let product = if self.bits_per_sample == 16 {
+      (coef * previous).reinterpret_as_uint()
+    } else {
+      coef.reinterpret_as_uint() * previous.reinterpret_as_uint()
+    }
+    pred = (pred.reinterpret_as_uint() + product).reinterpret_as_int()
+    cdlms.coefs[i] = wmall_i16(coef + sign * update)
+  }
+  pred
 }

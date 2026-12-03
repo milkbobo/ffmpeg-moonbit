@@ -344,7 +344,19 @@ fn dca_lfe_fir_fixed(
 }
 
 ///|
-/// `butterflies_fixed_c`: sum/difference decoding. */
+/// `butterflies_fixed_c`: sum/difference decoding. Native/wasm run
+/// `i32x4` via `lossless_dsp_v128` (upstream `libavutil/x86/fixed_dsp.asm`).
+#cfg(any(target="native", target="wasm"))
+fn dca_butterflies_fixed(
+  v1 : FixedArray[Int32],
+  v2 : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  @lossless_dsp_v128.butterflies_fixed_v128(v1, v2, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn dca_butterflies_fixed(
   v1 : FixedArray[Int32],
   v2 : FixedArray[Int32],

@@ -443,36 +443,30 @@ fn alac_decode_element(
   }
   if channels == 2 {
     if decorr_left_weight != 0 {
-      let out0 = pkt.outputs[ch_index]
-      let out1 = pkt.outputs[ch_index + 1]
-      for i = 0; i < nb_samples; i = i + 1 {
-        let a0 = out0[i].reinterpret_as_uint()
-        let b0 = out1[i].reinterpret_as_uint()
-        let weighted = (b0 * decorr_left_weight.reinterpret_as_uint()).reinterpret_as_int() >>
-          decorr_shift
-        let a = a0 - weighted.reinterpret_as_uint()
-        let b = b0 + a
-        out0[i] = b.reinterpret_as_int()
-        out1[i] = a.reinterpret_as_int()
-      }
+      alac_decorrelate_stereo(
+        pkt.outputs[ch_index],
+        pkt.outputs[ch_index + 1],
+        nb_samples,
+        decorr_shift,
+        decorr_left_weight,
+      )
     }
     if extra_bits != 0 {
-      for ch = 0; ch < 2; ch = ch + 1 {
-        let out = pkt.outputs[ch_index + ch]
-        for i = 0; i < nb_samples; i = i + 1 {
-          let ext = pkt.extra_buf[i * 2 + ch]
-          out[i] = ((out[i].reinterpret_as_uint() << extra_bits) |
-          ext.reinterpret_as_uint()).reinterpret_as_int()
-        }
-      }
+      alac_append_extra_bits_stereo(
+        pkt.outputs[ch_index],
+        pkt.outputs[ch_index + 1],
+        pkt.extra_buf,
+        nb_samples,
+        extra_bits,
+      )
     }
   } else if extra_bits != 0 {
-    let out = pkt.outputs[ch_index]
-    for i = 0; i < nb_samples; i = i + 1 {
-      let ext = pkt.extra_buf[i]
-      out[i] = ((out[i].reinterpret_as_uint() << extra_bits) |
-      ext.reinterpret_as_uint()).reinterpret_as_int()
-    }
+    alac_append_extra_bits_mono(
+      pkt.outputs[ch_index],
+      pkt.extra_buf,
+      nb_samples,
+      extra_bits,
+    )
   }
   Ok(())
 }
@@ -560,4 +554,98 @@ pub fn AlacFrame::pcm_bytes(self : AlacFrame) -> Bytes {
     }
   }
   Bytes::from_array(out)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn alac_decorrelate_stereo(
+  out0 : Array[Int32],
+  out1 : Array[Int32],
+  nb_samples : Int32,
+  decorr_shift : Int32,
+  decorr_left_weight : Int32,
+) -> Unit {
+  @alacdsp_v128.alac_decorrelate_stereo_v128(
+    out0, out1, nb_samples, decorr_shift, decorr_left_weight,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn alac_decorrelate_stereo(
+  out0 : Array[Int32],
+  out1 : Array[Int32],
+  nb_samples : Int32,
+  decorr_shift : Int32,
+  decorr_left_weight : Int32,
+) -> Unit {
+  for i = 0; i < nb_samples; i = i + 1 {
+    let a0 = out0[i].reinterpret_as_uint()
+    let b0 = out1[i].reinterpret_as_uint()
+    let weighted = (b0 * decorr_left_weight.reinterpret_as_uint()).reinterpret_as_int() >>
+      decorr_shift
+    let a = a0 - weighted.reinterpret_as_uint()
+    let b = b0 + a
+    out0[i] = b.reinterpret_as_int()
+    out1[i] = a.reinterpret_as_int()
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn alac_append_extra_bits_mono(
+  out : Array[Int32],
+  extra : Array[Int32],
+  nb_samples : Int32,
+  extra_bits : Int32,
+) -> Unit {
+  @alacdsp_v128.alac_append_extra_bits_mono_v128(
+    out, extra, nb_samples, extra_bits,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn alac_append_extra_bits_mono(
+  out : Array[Int32],
+  extra : Array[Int32],
+  nb_samples : Int32,
+  extra_bits : Int32,
+) -> Unit {
+  for i = 0; i < nb_samples; i = i + 1 {
+    let ext = extra[i]
+    out[i] = ((out[i].reinterpret_as_uint() << extra_bits) |
+    ext.reinterpret_as_uint()).reinterpret_as_int()
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn alac_append_extra_bits_stereo(
+  out0 : Array[Int32],
+  out1 : Array[Int32],
+  extra : Array[Int32],
+  nb_samples : Int32,
+  extra_bits : Int32,
+) -> Unit {
+  @alacdsp_v128.alac_append_extra_bits_stereo_v128(
+    out0, out1, extra, nb_samples, extra_bits,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn alac_append_extra_bits_stereo(
+  out0 : Array[Int32],
+  out1 : Array[Int32],
+  extra : Array[Int32],
+  nb_samples : Int32,
+  extra_bits : Int32,
+) -> Unit {
+  for i = 0; i < nb_samples; i = i + 1 {
+    out0[i] = ((out0[i].reinterpret_as_uint() << extra_bits) |
+    extra[i * 2].reinterpret_as_uint()).reinterpret_as_int()
+    out1[i] = ((out1[i].reinterpret_as_uint() << extra_bits) |
+    extra[i * 2 + 1].reinterpret_as_uint()).reinterpret_as_int()
+  }
 }

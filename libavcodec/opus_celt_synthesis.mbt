@@ -69,6 +69,13 @@ fn opus_celt_imdct(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn opus_celt_overlap(buffer : Array[Float], offset : Int32) -> Unit {
+  @opusdsp_v128.opus_celt_overlap_v128(buffer, offset, opus_celt_window_padded)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn opus_celt_overlap(buffer : Array[Float], offset : Int32) -> Unit {
   for i in 0..<60 {
     let j = 59 - i
@@ -128,6 +135,25 @@ fn opus_celt_filter_transition(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn opus_celt_filter_stationary(
+  state : CeltSynthesisChannel,
+  offset : Int32,
+  length : Int32,
+) -> Unit {
+  @opusdsp_v128.opus_postfilter_v128(
+    state.buffer,
+    offset,
+    state.period,
+    state.gains[0],
+    state.gains[1],
+    state.gains[2],
+    length,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn opus_celt_filter_stationary(
   state : CeltSynthesisChannel,
   offset : Int32,

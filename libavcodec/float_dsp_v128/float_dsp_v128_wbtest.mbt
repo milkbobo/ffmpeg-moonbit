@@ -388,3 +388,224 @@ test "float dsp v128: scalarproduct_double order sensitivity" {
     scalarproduct_double_v128(v1, v2, len),
   )
 }
+
+///|
+test "float_dsp v128: f64 in-place window and clip bit-exact" {
+  let lens = [0, 1, 2, 3, 5, 8, 64]
+  for seed in [0x9E3779B9U, 0x5A5A5A5AU] {
+    for len in lens {
+      let buf : Array[Double] = Array::make(4 * len + 8, 0.0)
+      let win : Array[Double] = Array::make(2 * len + 1, 0.0)
+      let mut s = seed
+      for i = 0; i < buf.length(); i = i + 1 {
+        s = s * 1664525U + 1013904223U
+        buf[i] = s.reinterpret_as_int().to_double() / 1073741824.0 - 2.0
+      }
+      for i = 0; i < win.length(); i = i + 1 {
+        s = s * 1664525U + 1013904223U
+        win[i] = s.reinterpret_as_int().to_double() / 2147483648.0 - 1.0
+      }
+      let want = Array::makei(buf.length(), i => buf[i])
+      for k in 0..<len {
+        let j = len - 1 - k
+        let s0 = want[3 + k]
+        let s1 = want[3 + len + j]
+        let wi = win[k]
+        let wj = win[len + j]
+        want[3 + k] = s0 * wj - s1 * wi
+        want[3 + len + j] = s0 * wi + s1 * wj
+      }
+      vector_dmul_window_inplace_v128(buf, 3, win, len)
+      assert_eq(buf, want)
+    }
+    for len in lens {
+      let src : FixedArray[Double] = FixedArray::makei(len + 6, i => {
+        let v = (seed + i.reinterpret_as_uint() * 2654435761U).reinterpret_as_int()
+        v.to_double() / 536870912.0 - 4.0
+      })
+      let out : FixedArray[Double] = FixedArray::make(len + 6, 0.0)
+      let want : FixedArray[Double] = FixedArray::make(len + 6, 0.0)
+      for i = 0; i < len; i = i + 1 {
+        let v = src[2 + i]
+        want[1 + i] = if v < -1.0 { -1.0 } else if v > 1.0 { 1.0 } else { v }
+      }
+      vector_clip_double_v128(out, 1, src, 2, len, -1.0, 1.0)
+      assert_eq(out, want)
+    }
+  }
+  // NaN and signed zero pass through the clamp unchanged
+  let zero = 0.0
+  let nan = 0.0 / zero
+  let src : FixedArray[Double] = [-0.0, 0.0, nan, 2.0]
+  let out : FixedArray[Double] = FixedArray::make(4, 9.0)
+  vector_clip_double_v128(out, 0, src, 0, 4, -1.0, 1.0)
+  assert_eq(out[0].reinterpret_as_uint64(), (-0.0).reinterpret_as_uint64())
+  assert_eq(out[1], 0.0)
+  assert_true(out[2].is_nan())
+  assert_eq(out[3], 1.0)
+}
+
+///|
+fn fr_f32(v : Double) -> Double {
+  Float::from_double(v).to_double()
+}
+
+///|
+fn fr_next(s : UInt32) -> UInt32 {
+  s * 1664525U + 1013904223U
+}
+
+///|
+fn fr_val(s : UInt32) -> Double {
+  s.reinterpret_as_int().to_double() / 1073741824.0 - 2.0
+}
+
+///|
+test "float_dsp v128: offseted fmul, siren f32 window, nellymoser window bit-exact" {
+  for len in [0, 1, 2, 3, 4, 5, 7, 8, 9, 64] {
+    // vector_fmul with offsets, including in place
+    let src : Array[Double] = Array::make(len + 6, 0.0)
+    let mul : FixedArray[Double] = FixedArray::make(len + 9, 0.0)
+    let mut s = 0x1111U + len.reinterpret_as_uint()
+    for i = 0; i < src.length(); i = i + 1 {
+      s = fr_next(s)
+      src[i] = fr_val(s)
+    }
+    for i = 0; i < mul.length(); i = i + 1 {
+      s = fr_next(s)
+      mul[i] = fr_val(s)
+    }
+    let dst = Array::make(len + 6, 0.0)
+    vector_dmul_off_v128(dst, 2, src, 3, mul, 5, len)
+    for i = 0; i < len; i = i + 1 {
+      assert_eq(dst[2 + i], src[3 + i] * mul[5 + i])
+    }
+    let both = Array::makei(len + 6, i => src[i])
+    vector_dmul_off_v128(both, 2, both, 3, mul, 5, len)
+    for i = 0; i < len; i = i + 1 {
+      assert_eq(both[2 + i], dst[2 + i])
+    }
+
+    // siren: float-rounded doubles, float arithmetic
+    let prev = Array::make(2 * len + 4, 0.0)
+    let trans = Array::make(2 * len + 4, 0.0)
+    let win = Array::make(3 * len + 2, 0.0)
+    let want = Array::make(2 * len + 3, 0.0)
+    let got = Array::make(2 * len + 3, 0.0)
+    for i = 0; i < prev.length(); i = i + 1 {
+      s = fr_next(s)
+      prev[i] = fr_f32(fr_val(s))
+    }
+    for i = 0; i < trans.length(); i = i + 1 {
+      s = fr_next(s)
+      trans[i] = fr_f32(fr_val(s))
+    }
+    for i = 0; i < win.length(); i = i + 1 {
+      s = fr_next(s)
+      win[i] = fr_f32(fr_val(s))
+    }
+    for k in 0..<len {
+      let j = len - 1 - k
+      let s0 = prev[1 + k]
+      let s1 = trans[2 + j]
+      let wi = win[k]
+      let wj = win[len + j]
+      want[2 + k] = fr_f32(fr_f32(s0 * wj) - fr_f32(s1 * wi))
+      want[2 + len + j] = fr_f32(fr_f32(s0 * wi) + fr_f32(s1 * wj))
+    }
+    vector_f32_window_double_v128(prev, 1, trans, 2, win, 0, len, got, 2)
+    assert_eq(got, want)
+
+    // nellymoser: float rows into a double output
+    let pf : Array[Float] = Array::make(2 * len + 4, 0.0)
+    let tf : Array[Float] = Array::make(2 * len + 4, 0.0)
+    let wf : Array[Float] = Array::make(3 * len + 2, 0.0)
+    for i = 0; i < pf.length(); i = i + 1 {
+      s = fr_next(s)
+      pf[i] = Float::from_double(fr_val(s))
+    }
+    for i = 0; i < tf.length(); i = i + 1 {
+      s = fr_next(s)
+      tf[i] = Float::from_double(fr_val(s))
+    }
+    for i = 0; i < wf.length(); i = i + 1 {
+      s = fr_next(s)
+      wf[i] = Float::from_double(fr_val(s))
+    }
+    let wd = Array::make(3 * len + 4, 0.0)
+    let gd = Array::make(3 * len + 4, 0.0)
+    for k in 0..<len {
+      let j = len - 1 - k
+      let s0 = pf[1 + k]
+      let s1 = tf[2 + j]
+      let wi = wf[k]
+      let wj = wf[j]
+      wd[3 + len + k] = (s0 * wj - s1 * wi).to_double()
+      wd[3 + j] = (s0 * wi + s1 * wj).to_double()
+    }
+    vector_fmul_window_to_double_v128(gd, 3, pf, 1, tf, 2, wf, 0, 0, len)
+    assert_eq(gd, wd)
+  }
+}
+
+///|
+test "float_dsp v128: vector_dmul_scalar with offsets, in place and out of place" {
+  for len in [0, 1, 2, 3, 5, 8, 33] {
+    let src = fr_gen_d(0x8888U + len.reinterpret_as_uint(), len + 7)
+    let mul = fr_val(0x1234U)
+    let dst = Array::make(len + 7, 7.0)
+    vector_dmul_scalar_off_v128(dst, 2, src, 4, mul, len)
+    for i = 0; i < len; i = i + 1 {
+      assert_eq(dst[2 + i], src[4 + i] * mul)
+    }
+    assert_eq(dst[0], 7.0)
+    assert_eq(dst[1], 7.0)
+    let both = Array::makei(len + 7, i => src[i])
+    vector_dmul_scalar_off_v128(both, 2, both, 4, mul, len)
+    for i = 0; i < len; i = i + 1 {
+      assert_eq(both[2 + i], src[4 + i] * mul)
+    }
+    for i = len; i < 4; i = i + 1 {
+      assert_eq(both[2 + i], src[2 + i])
+    }
+  }
+}
+
+///|
+test "float_dsp v128: fixed fmul_scalar and f32-to-f64 fmul/reverse bit-exact" {
+  for len in [0, 1, 2, 3, 4, 5, 7, 8, 128] {
+    let mut s = 0x3344U + len.reinterpret_as_uint()
+    let fx : FixedArray[Float] = FixedArray::make(len + 4, 0.0)
+    let want_fx : FixedArray[Float] = FixedArray::make(len + 4, 0.0)
+    let mul : Float = 3.0517578125e-05
+    for i = 0; i < len + 4; i = i + 1 {
+      s = fr_next(s)
+      let v = Float::from_double(fr_val(s))
+      fx[i] = v
+      want_fx[i] = if i < len { v * mul } else { v }
+    }
+    vector_fmul_scalar_fixed_v128(fx, mul, len)
+    assert_eq(fx, want_fx)
+
+    let a : Array[Float] = Array::make(len + 5, 0.0)
+    let b : Array[Float] = Array::make(len + 5, 0.0)
+    for i = 0; i < len + 5; i = i + 1 {
+      s = fr_next(s)
+      a[i] = Float::from_double(fr_val(s))
+      s = fr_next(s)
+      b[i] = Float::from_double(fr_val(s))
+    }
+    let d1 = Array::make(len + 4, 0.0)
+    let w1 = Array::make(len + 4, 0.0)
+    let d2 = Array::make(len + 4, 0.0)
+    let w2 = Array::make(len + 4, 0.0)
+    for i = 0; i < len; i = i + 1 {
+      w1[2 + i] = (a[1 + i] * b[3 + i]).to_double()
+      w2[2 + i] = (a[1 + i] * b[3 + len - 1 - i]).to_double()
+    }
+    vector_fmul_to_double_v128(d1, 2, a, 1, b, 3, len)
+    vector_fmul_reverse_to_double_v128(d2, 2, a, 1, b, 3, len)
+    assert_eq(d1, w1)
+    assert_eq(d2, w2)
+  }
+}

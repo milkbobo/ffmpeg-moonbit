@@ -56,6 +56,7 @@ let g722_low_inv_quant5 : FixedArray[Int32] = [
 
 ///|
 /// QMF coefficients (ITU-T G.722 Table 11), alternating xout[1]/xout[0].
+#cfg(not(any(target="native", target="wasm")))
 let g722_qmf_coeffs : FixedArray[Int32] = [
   3, -11, -11, 53, 12, -156, 32, 362, -210, -805, 951, 3876, 3876, 951, -805, -210,
   362, 32, -156, 12, 53, -11, -11, 3,
@@ -276,7 +277,16 @@ fn g722_init_decoder(
 }
 
 ///|
-/// `g722_apply_qmf`: `(xout[0], xout[1])`.
+/// `g722_apply_qmf`: `(xout[0], xout[1])`. On native/wasm it runs the
+/// SIMD port (`g722_dsp_v128`, upstream `x86/g722dsp.asm`); the scalar
+/// loop stays for the other targets.
+#cfg(any(target="native", target="wasm"))
+fn g722_apply_qmf(prev : FixedArray[Int32], start : Int32) -> (Int32, Int32) {
+  @g722_dsp_v128.g722_apply_qmf_v128(prev, start)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn g722_apply_qmf(prev : FixedArray[Int32], start : Int32) -> (Int32, Int32) {
   let mut x0 = 0
   let mut x1 = 0

@@ -434,11 +434,9 @@ pub fn SpeexDecoder::decode_packet(
     }
     i += 1
   }
-  // 1.f / 32768.f
+  // 1.f / 32768.f (`fdsp->vector_fmul_scalar`)
   let scale : Float = 3.0517578125e-05
-  for k in 0..<(aligned * ch) {
-    dst[k] = dst[k] * scale
-  }
+  speex_scale_output(dst, scale, aligned * ch)
   let total = fs * fpp_left
   let rows : Array[Array[Double]] = []
   for c in 0..<ch {
@@ -449,4 +447,20 @@ pub fn SpeexDecoder::decode_packet(
     rows.push(row)
   }
   Ok(rows)
+}
+
+///|
+/// `vector_fmul_scalar(dst, dst, scale, len)` of `speexdec`. Native/wasm
+/// run it in `f32x4` (`float_dsp_v128`).
+#cfg(any(target="native", target="wasm"))
+fn speex_scale_output(dst : FixedArray[Float], scale : Float, len : Int32) -> Unit {
+  @float_dsp_v128.vector_fmul_scalar_fixed_v128(dst, scale, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn speex_scale_output(dst : FixedArray[Float], scale : Float, len : Int32) -> Unit {
+  for k in 0..<len {
+    dst[k] = dst[k] * scale
+  }
 }

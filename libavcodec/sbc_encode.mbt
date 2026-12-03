@@ -253,7 +253,24 @@ fn SbcEncoder::process_input_8s(
 
 ///|
 /// `sbc_analyze_simd`: a polyphase window with ten taps per subband
-/// followed by a cosine transform, in 32-bit fixed point.
+/// followed by a cosine transform, in 32-bit fixed point. Native/wasm run
+/// the SIMD port (`sbcdsp_v128`, upstream `x86/sbcdsp.asm`).
+#cfg(any(target="native", target="wasm"))
+fn sbc_enc_analyze(
+  x : FixedArray[Int32],
+  base : Int32,
+  consts : FixedArray[Int32],
+  subbands : Int32,
+  out : FixedArray[Int32],
+  out_base : Int32,
+) -> Unit {
+  @sbcdsp_v128.sbc_analyze_v128(
+    x, base, consts, subbands, out, out_base,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn sbc_enc_analyze(
   x : FixedArray[Int32],
   base : Int32,
@@ -384,6 +401,39 @@ fn sbc_enc_scale_of(or_bits : Int32) -> Int32 {
 ///|
 /// `sbc_calc_scalefactors`: each channel and subband gets its own factor.
 fn SbcEncoder::scale_factors(self : SbcEncoder) -> Unit {
+  if self.scale_factors_simd() {
+    return
+  }
+  self.scale_factors_scalar()
+}
+
+///|
+/// `sbc_calc_scalefactors` through the SIMD port (`sbcdsp_v128`, upstream
+/// `x86/sbcdsp.asm`); returns `true` when it ran.
+#cfg(any(target="native", target="wasm"))
+fn SbcEncoder::scale_factors_simd(self : SbcEncoder) -> Bool {
+  for ch in 0..<self.channels {
+    @sbcdsp_v128.sbc_calc_scalefactors_v128(
+      self.sb_sample,
+      ch * 8,
+      self.blocks,
+      self.subbands,
+      self.scale_factor,
+      ch * 8,
+    )
+  }
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn SbcEncoder::scale_factors_simd(self : SbcEncoder) -> Bool {
+  ignore(self)
+  false
+}
+
+///|
+fn SbcEncoder::scale_factors_scalar(self : SbcEncoder) -> Unit {
   for ch in 0..<self.channels {
     for sb in 0..<self.subbands {
       let mut bits = 0x8000

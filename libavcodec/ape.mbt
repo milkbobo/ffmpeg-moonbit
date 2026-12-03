@@ -1615,7 +1615,21 @@ fn ape_do_init_filter(f : ApeFilter) -> Unit {
 }
 
 ///|
-/// `scalarproduct_and_madd_int16` (the C reference version).
+/// `scalarproduct_and_madd_int16`: native/wasm run `lossless_audiodsp_v128`
+/// (upstream `x86/lossless_audiodsp.asm`), other targets keep the scalar loop.
+#cfg(any(target="native", target="wasm"))
+fn ape_scalarproduct_and_madd_int16(f : ApeFilter, mul : Int32) -> Int32 {
+  @lossless_audiodsp_v128.ape_sp_and_madd_i16_v128(
+    f.buf,
+    f.delay - f.order,
+    f.adapt - f.order,
+    f.order,
+    mul,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ape_scalarproduct_and_madd_int16(f : ApeFilter, mul : Int32) -> Int32 {
   let mut res : UInt32 = 0
   for i = 0; i < f.order; i = i + 1 {

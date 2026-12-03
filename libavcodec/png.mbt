@@ -93,6 +93,9 @@ fn png_unfilter_row(
   bpp : Int32,
   rowbytes : Int32,
 ) -> Unit {
+  if png_unfilter_row_simd(filter, cur, prev, bpp, rowbytes) {
+    return
+  }
   for x in 0..<rowbytes {
     let a = if x >= bpp { cur[x - bpp].to_int() } else { 0 }
     let b = prev[x].to_int()
@@ -635,4 +638,43 @@ pub fn av_png_decode_ex(
     pixels: Bytes::from_array(output[:]),
     palette: Bytes::from_array(palette[:]),
   })
+}
+
+///|
+/// Dispatch PNG Up (filter 2) and Paeth (filter 4) row unfilters to
+/// `pngdsp_v128` (upstream `x86/pngdsp.asm`). Returns `true` when handled.
+#cfg(any(target="native", target="wasm"))
+fn png_unfilter_row_simd(
+  filter : Int32,
+  cur : Array[Byte],
+  prev : Array[Byte],
+  bpp : Int32,
+  rowbytes : Int32,
+) -> Bool {
+  if filter == 2 {
+    @pngdsp_v128.png_add_bytes_l2_v128(cur, prev, rowbytes)
+    true
+  } else if filter == 4 {
+    @pngdsp_v128.png_add_paeth_v128(cur, prev, bpp, rowbytes)
+    true
+  } else {
+    false
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn png_unfilter_row_simd(
+  filter : Int32,
+  cur : Array[Byte],
+  prev : Array[Byte],
+  bpp : Int32,
+  rowbytes : Int32,
+) -> Bool {
+  ignore(filter)
+  ignore(cur)
+  ignore(prev)
+  ignore(bpp)
+  ignore(rowbytes)
+  false
 }

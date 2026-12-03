@@ -127,11 +127,7 @@ pub fn nellymoser_encoder_new() -> NellymoserEncoder {
 /// `apply_mdct`: two sine-windowed 256-point MDCTs over the sample buffer.
 fn NellymoserEncoder::apply_mdct(self : NellymoserEncoder) -> Unit {
   for half in 0..<2 {
-    for i in 0..<128 {
-      self.in_buff[i] = (self.buf[half * 128 + i] * self.sine[i]).to_double()
-      self.in_buff[128 + i] = (self.buf[(half + 1) * 128 + i] *
-      self.sine[127 - i]).to_double()
-    }
+    nelly_enc_window(self.in_buff, self.buf, half * 128, self.sine)
     let out = @aac_mdct_tx.aac_mdct_tx_128(self.tx, self.in_buff)
     for i in 0..<128 {
       self.mdct_out[half * 128 + i] = out[i]
@@ -368,4 +364,34 @@ pub fn encode_nellymoser(
     None => ()
   }
   Ok(Bytes::from_array(out))
+}
+
+///|
+/// `vector_fmul` + `vector_fmul_reverse` windowing of `nellymoserenc`.
+/// Native/wasm run both halves in `f32x4` (`float_dsp_v128`).
+#cfg(any(target="native", target="wasm"))
+fn nelly_enc_window(
+  in_buff : Array[Double],
+  buf : Array[Float],
+  off : Int32,
+  sine : Array[Float],
+) -> Unit {
+  @float_dsp_v128.vector_fmul_to_double_v128(in_buff, 0, buf, off, sine, 0, 128)
+  @float_dsp_v128.vector_fmul_reverse_to_double_v128(
+    in_buff, 128, buf, off + 128, sine, 0, 128,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn nelly_enc_window(
+  in_buff : Array[Double],
+  buf : Array[Float],
+  off : Int32,
+  sine : Array[Float],
+) -> Unit {
+  for i in 0..<128 {
+    in_buff[i] = (buf[off + i] * sine[i]).to_double()
+    in_buff[128 + i] = (buf[off + 128 + i] * sine[127 - i]).to_double()
+  }
 }

@@ -50,6 +50,15 @@ fn mpc7_vlc(book : DcaVlcBook, reader : BitReader) -> Int32 raise Mpc7Error {
 }
 
 ///|
+/// `bswap_buf` (`libavcodec/x86/bswapdsp.asm`): swap each 32-bit word.
+/// Native/wasm shuffle 16 bytes at a time via `lossless_dsp_v128`.
+#cfg(any(target="native", target="wasm"))
+fn mpc7_word_swap(data : BytesView) -> Bytes {
+  @lossless_dsp_v128.bswap32_buf_v128(data)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn mpc7_word_swap(data : BytesView) -> Bytes {
   Bytes::makei(data.length() & -4, i => data[i ^ 3])
 }

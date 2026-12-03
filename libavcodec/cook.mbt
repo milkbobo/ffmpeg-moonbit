@@ -1401,7 +1401,10 @@ fn CookDecoder::mlt_compensate_output(
   for i = 0; i < n; i = i + 1 {
     previous_buffer[i] = full[i]
   }
-  // saturate into out
+  // saturate into out (`vector_clipf`; native/wasm pair it in `f64x2`)
+  if cook_saturate_simd(out, full, n) {
+    return
+  }
   for i = 0; i < n; i = i + 1 {
     let v = full[n + i]
     out[i] = if v < -1.0 { -1.0 } else if v > 1.0 { 1.0 } else { v }
@@ -1524,4 +1527,22 @@ pub fn CookDecoder::decode_packet(
       sample_rate: self.sample_rate,
     }),
   )
+}
+
+///|
+/// `vector_clipf(out, full + n, n, -1, 1)` through the SIMD port
+/// (`float_dsp_v128`); returns `true` when it ran.
+#cfg(any(target="native", target="wasm"))
+fn cook_saturate_simd(out : FixedArray[Double], full : FixedArray[Double], n : Int32) -> Bool {
+  @float_dsp_v128.vector_clip_double_v128(out, 0, full, n, n, -1.0, 1.0)
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn cook_saturate_simd(out : FixedArray[Double], full : FixedArray[Double], n : Int32) -> Bool {
+  ignore(out)
+  ignore(full)
+  ignore(n)
+  false
 }

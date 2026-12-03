@@ -147,12 +147,10 @@ fn Ra144Decoder::decode_subblock(
   let mut adaptive_gain = 0
   if adaptive_index != 0 {
     let delay = adaptive_index + 19
-    let mut sum = 0U
     for i = 0; i < 40; i = i + 1 {
-      let sample = self.adaptive[148 - delay + i % delay]
-      old[i] = sample
-      sum += (sample * sample).reinterpret_as_uint()
+      old[i] = self.adaptive[148 - delay + i % delay]
     }
+    let sum = ra144_energy40(old)
     if sum != 0 {
       let inv_rms = 0x20000000U / (ra144_scaled_sqrt(sum) >> 8)
       adaptive_gain = ((inv_rms * rms.reinterpret_as_uint()) >> 12).reinterpret_as_int()
@@ -247,4 +245,23 @@ pub fn Ra144Decoder::decode_packet(
     self.lpc = previous
   }
   Ok(out)
+}
+
+///|
+/// `adsp.scalarproduct_int16(old, old, 40)` of `ra144`. Native/wasm run
+/// `pmaddwd` via `takdsp_v128`.
+#cfg(any(target="native", target="wasm"))
+fn ra144_energy40(old : FixedArray[Int32]) -> UInt32 {
+  @takdsp_v128.scalarproduct_int16_fixed_v128(old, old, 40).reinterpret_as_uint()
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ra144_energy40(old : FixedArray[Int32]) -> UInt32 {
+  let mut sum = 0U
+  for i = 0; i < 40; i = i + 1 {
+    let sample = old[i]
+    sum += (sample * sample).reinterpret_as_uint()
+  }
+  sum
 }

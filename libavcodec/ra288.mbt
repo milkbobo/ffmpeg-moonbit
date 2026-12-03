@@ -37,9 +37,7 @@ fn ra288_backward_filter(
   move_size : Int32,
 ) -> Unit {
   let order = lpc.length()
-  let work = Array::makei(order + input_length + nonrecursive_length, i => {
-    history[i] * window[i]
-  })
+  let work = ra288_window_history(history, window, order + input_length + nonrecursive_length)
   let correlation = Array::make(order + 1, 0.0)
   for lag = 0; lag <= order; lag = lag + 1 {
     let tail = order + input_length
@@ -50,9 +48,7 @@ fn ra288_backward_filter(
   }
   correlation[0] *= 257.0 / 256.0
   if ra288_levinson(correlation, lpc) {
-    for i = 0; i < order; i = i + 1 {
-      lpc[i] *= bandwidth[i]
-    }
+    ra288_apply_bandwidth(lpc, bandwidth)
   }
   for i = 0; i < move_size; i = i + 1 {
     history[i] = history[i + input_length]
@@ -160,4 +156,44 @@ pub fn Ra288Decoder::decode_packet(
     }
   }
   Ok(out)
+}
+
+///|
+/// `vector_fmul(hist, hist, window, n)` (`ra288`'s `do_hybrid_window`
+/// windowing). Native/wasm pair it in `f64x2` (`float_dsp_v128`).
+#cfg(any(target="native", target="wasm"))
+fn ra288_window_history(
+  history : Array[Double],
+  window : FixedArray[Double],
+  n : Int32,
+) -> Array[Double] {
+  let work = Array::make(n, 0.0)
+  @float_dsp_v128.vector_dmul_off_v128(work, 0, history, 0, window, 0, n)
+  work
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ra288_window_history(
+  history : Array[Double],
+  window : FixedArray[Double],
+  n : Int32,
+) -> Array[Double] {
+  Array::makei(n, i => history[i] * window[i])
+}
+
+///|
+/// `vector_fmul(lpc, lpc, tab, order)` in place.
+#cfg(any(target="native", target="wasm"))
+fn ra288_apply_bandwidth(lpc : Array[Double], bandwidth : FixedArray[Double]) -> Unit {
+  let n = lpc.length()
+  @float_dsp_v128.vector_dmul_off_v128(lpc, 0, lpc, 0, bandwidth, 0, n)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ra288_apply_bandwidth(lpc : Array[Double], bandwidth : FixedArray[Double]) -> Unit {
+  for i = 0; i < lpc.length(); i = i + 1 {
+    lpc[i] *= bandwidth[i]
+  }
 }

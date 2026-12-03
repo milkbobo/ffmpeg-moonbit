@@ -483,7 +483,20 @@ fn wmapro_imdct(
 
 ///|
 /// `vector_fmul_window(start, start, start + len, window, len)` of
-/// `float_dsp.c`, in place on `buf[start ..]`.
+/// `float_dsp.c`, in place on `buf[start ..]`. Native/wasm run it in
+/// `f64x2` (`float_dsp_v128`, the `x86/float_dsp.asm` window shape).
+#cfg(any(target="native", target="wasm"))
+fn wmapro_fmul_window(
+  buf : Array[Double],
+  start : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmul_window_inplace_v128(buf, start, win, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn wmapro_fmul_window(
   buf : Array[Double],
   start : Int32,
@@ -498,5 +511,39 @@ fn wmapro_fmul_window(
     let wj = win[len + j]
     buf[start + k] = s0 * wj - s1 * wi
     buf[start + len + j] = s0 * wi + s1 * wj
+  }
+}
+
+///|
+/// `vector_fmul_scalar(dst + dst_off, src + src_off, mul, len)`, the two
+/// `wmaprodec` calls (the 181/128 stereo gain and the band quantiser).
+/// Native/wasm pair it in `f64x2` (`float_dsp_v128`); in place the pair is
+/// read before it is written.
+#cfg(any(target="native", target="wasm"))
+fn wmapro_fmul_scalar(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  src_off : Int32,
+  mul : Double,
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmul_scalar_off_v128(
+    dst, dst_off, src, src_off, mul, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn wmapro_fmul_scalar(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  src_off : Int32,
+  mul : Double,
+  len : Int32,
+) -> Unit {
+  for i in 0..<len {
+    dst[dst_off + i] = src[src_off + i] * mul
   }
 }

@@ -21,6 +21,11 @@ fn SirenDecoder::synthesize(self : SirenDecoder) -> Array[Double] {
     self.imdct_out[half + i] = siren_f32(-sum_up * self.tx_scale)
   }
   let samples = Array::make(siren_frame_size, 0.0)
+  if siren_window_simd(
+    samples, self.imdct_prev, self.imdct_out, self.window, half,
+  ) {
+    return samples
+  }
   for k in 0..<half {
     let reverse = half - 1 - k
     // The C call pre-shifts src0 by half, and vector_fmul_window shifts it again.
@@ -38,4 +43,39 @@ fn SirenDecoder::synthesize(self : SirenDecoder) -> Array[Double] {
     )
   }
   samples
+}
+
+///|
+/// `vector_fmul_window` of `sirendec` in `f32x4` (`float_dsp_v128`); the
+/// rows are `double` but every value and operation is `float`-rounded, so
+/// the pairing is bit-exact. Returns `true` when it ran.
+#cfg(any(target="native", target="wasm"))
+fn siren_window_simd(
+  samples : Array[Double],
+  previous : Array[Double],
+  transformed : Array[Double],
+  window : Array[Double],
+  half : Int32,
+) -> Bool {
+  @float_dsp_v128.vector_f32_window_double_v128(
+    previous, half, transformed, 0, window, 0, half, samples, 0,
+  )
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn siren_window_simd(
+  samples : Array[Double],
+  previous : Array[Double],
+  transformed : Array[Double],
+  window : Array[Double],
+  half : Int32,
+) -> Bool {
+  ignore(samples)
+  ignore(previous)
+  ignore(transformed)
+  ignore(window)
+  ignore(half)
+  false
 }

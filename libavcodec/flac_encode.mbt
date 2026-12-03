@@ -341,6 +341,18 @@ fn flac_fixed_residual(
 /// Welch-windowed autocorrelation of `samples[0..n]`
 /// (`lpc_apply_welch_window_c` + `lpc_compute_autocorr_c`). The `+1.0` seeds
 /// match the C so that a silent block still yields a solvable system.
+/// Native/wasm run `f64x2` via `lossless_dsp_v128` (upstream `x86/lpc.asm`).
+#cfg(any(target="native", target="wasm"))
+fn flac_lpc_autocorr(
+  samples : Array[Int64],
+  n : Int32,
+  lag : Int32,
+) -> Array[Double] {
+  @lossless_dsp_v128.lpc_welch_autocorr_v128(samples, n, lag)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn flac_lpc_autocorr(
   samples : Array[Int64],
   n : Int32,
@@ -445,6 +457,26 @@ fn flac_quantize_lpc(
 ///|
 /// LPC residual `x[i] - (sum_j coef[j] * x[i-1-j] >> shift)`; `None` when a
 /// residual falls outside the 32-bit range the bitstream can carry.
+#cfg(any(target="native", target="wasm"))
+fn flac_lpc_residual(
+  samples : Array[Int64],
+  n : Int32,
+  order : Int32,
+  coefs : Array[Int32],
+  shift : Int32,
+) -> Array[Int32]? {
+  let res : Array[Int32] = Array::make(n, 0)
+  if @lossless_dsp_v128.flac_enc_lpc_residual_v128(
+    samples, n, order, coefs, shift, res,
+  ) {
+    Some(res)
+  } else {
+    None
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn flac_lpc_residual(
   samples : Array[Int64],
   n : Int32,

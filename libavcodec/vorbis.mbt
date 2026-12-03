@@ -1225,6 +1225,18 @@ fn clip_u16(v : Int32) -> Int32 {
 
 ///|
 /// `vorbis_inverse_coupling_c`. */
+#cfg(any(target="native", target="wasm"))
+fn vorbis_inverse_coupling(
+  vec : Array[Double],
+  mag_off : Int32,
+  ang_off : Int32,
+  len : Int32,
+) -> Unit {
+  @vorbisdsp_v128.vorbis_inverse_coupling_v128(vec, mag_off, ang_off, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn vorbis_inverse_coupling(
   vec : Array[Double],
   mag_off : Int32,
