@@ -73,6 +73,71 @@ fn MediaFile::stream_timebase(
     RawTak(track, _) => Some((track.info.sample_rate.to_double(), 0.0))
     RawTta(track, _) => Some((track.header.sample_rate.to_double(), 0.0))
     ApeAudio(demux) => Some((demux.sample_rate.to_double(), 0.0))
+    Wv(demux, _) => Some((demux.sample_rate.to_double(), 0.0))
+    Nut(demux, _) => {
+      guard demux.streams.get(index) is Some(st) &&
+        st.time_base_num > 0 &&
+        st.time_base_den > 0 else {
+        return None
+      }
+      Some((st.time_base_den.to_double() / st.time_base_num.to_double(), 0.0))
+    }
+    RawMlp(demux, _) => Some((demux.sample_rate.to_double(), 0.0))
+    RawShorten(demux, _) => Some((demux.sample_rate.to_double(), 0.0))
+    Xwma(demux, _) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Oma(demux, _) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Brstm(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Fsb(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Msf(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Vag(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Dtshd(demux, _) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Swf(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
+    Sds(demux) =>
+      if demux.sample_rate > 0 {
+        Some((demux.sample_rate.to_double(), 0.0))
+      } else {
+        None
+      }
     MusepackAudio(demux) => Some((demux.sample_rate.to_double() / 1152.0, 0.0))
     Musepack8Audio(demux) =>
       Some(

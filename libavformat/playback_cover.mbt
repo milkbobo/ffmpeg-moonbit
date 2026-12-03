@@ -46,6 +46,12 @@ pub fn MediaFile::cover(self : MediaFile) -> MediaCover? {
         Some((data, mime)) => Some({ mime, data, })
         None => None
       }
+    NativeFlac(_, data) =>
+      match av_flac_read_pictures(data) {
+        Ok(pics) if pics.length() > 0 =>
+          Some({ mime: pics[0].mime, data: pics[0].data, })
+        _ => None
+      }
     _ => None
   }
 }

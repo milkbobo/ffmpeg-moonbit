@@ -16,7 +16,7 @@
 
 ## 编解码支持范围
 
-截至 2026-12-01，主要格式的实现情况如下。
+截至 2026-12-03，主要格式的实现情况如下。
 
 | 格式 | 解码 | 编码 |
 | --- | --- | --- |
@@ -25,16 +25,16 @@
 | VP9 | 已实现 Profile 0–3 | 未实现 |
 | MJPEG、PNG/APNG | 已实现，MJPEG 支持部分格式 | 已实现 8 位 baseline MJPEG，以及 8/16 位 PNG 和全画幅 APNG |
 | AAC | 裸 ADTS（`.aac`、`.adts`）、MPEG-TS、WAV、Wave64 和 IEC 61937 支持播放单原始数据块的 AAC-LC 和 HE-AAC v1/v2。MP4、CAF 和 Matroska 支持 AAC-LC。裸 LOAS（`.loas`、`.latm`）、WAV 标签 `0x1602` 和 MPEG-TS 类型 `0x11` 支持 AAC-LC LATM | 支持 AAC-LC 编码和 MP4、CAF、Matroska、FLV、ADTS、LOAS 及 MPEG-TS 导出，可将连续 ADTS 帧重封装为 `.spdif` |
-| AMR-NB / AMR-WB | 已实现：裸 `.amr`/`.awb` 流与 3GP/MP4 中的 `samr`/`sawb` 轨（单声道；多声道与 SID 舒适噪声帧不支持）。对 FATE 的 17 个样本，AMR-NB 与 FFmpeg 自带浮点解码器的偏差不超过 2 LSB，AMR-WB 不超过该解码器自身的偏差 | 未实现 |
+| AMR-NB / AMR-WB | 已实现：裸 `.amr`/`.awb` 流与 3GP/MP4 中的 `samr`/`sawb` 轨（单声道；多声道与 SID 舒适噪声帧不支持）。对 FATE 的 17 个样本，AMR-NB 与 FFmpeg 自带浮点解码器的偏差不超过 2 LSB，AMR-WB 不超过该解码器自身的偏差 | 编码器未实现；支持将已编码 AMR-NB/AMR-WB 帧封装写入 RFC 3267 裸 `.amr`/`.awb` 与 3GPP `.3gp`（`ftyp` `3gp4` + `samr`/`sawb` + `damr`） |
 | MPEG 音频 Layer I/II/III | 支持裸 MP1、MP2、MP3、MPEG-TS 音轨（PMT 类型 `0x03`、`0x04`）和 IEC 61937 音频（裸 `.spdif`、WAV、Wave64）。裸 MP3 读取 Xing/Info 中的 LAME 延迟与填充信息，导出 PCM 时裁掉首尾填充 | 支持 MP2 和 MP3 编码：MP3 可导出带 Xing/Info 帧（含 LAME 延迟与填充）和可选 ID3v2.3/2.4 标签、封面、ID3v1 尾标签的 `.mp3` 文件，MP2 导出为裸流；MP1、MP2 和 MP3 连续帧可重封装为 `.spdif` |
-| FLAC | 支持原生 `.flac`、WAV 和 Wave64（标签 `0xF1AC`）的逐帧解复用与 CRC 校验，也支持 Ogg、MP4 和 Matroska 等容器内的 FLAC 音轨解码 | 支持编码为原生 FLAC，也可通过命令行导出 16/24/32 位 CAF、Ogg、WAV、Wave64、MP4 和 Matroska FLAC |
+| FLAC | 支持原生 `.flac`、WAV 和 Wave64（标签 `0xF1AC`）的逐帧解复用与 CRC 校验（含 `PICTURE` 封面与 Vorbis 评论读取），也支持 Ogg、MP4 和 Matroska 等容器内的 FLAC 音轨解码 | 支持原生 `.flac` 容器封装写入（`FlacMuxer` / `DecodedAudio::to_flac`，含 `STREAMINFO` 回填、`VORBIS_COMMENT`、内嵌 `PICTURE` 封面、`SEEKTABLE` 与 `PADDING`，经 FFmpeg 9.0.3 验证无损逐字节一致），也可导出 16/24/32 位 CAF、Ogg、WAV、Wave64、MP4 和 Matroska FLAC |
 | ALAC | 支持 MP4、CAF 和 Matroska 解码 | 支持 16/24/32 位单声道或立体声 MP4、CAF 和 Matroska 导出 |
 | Opus | 支持 Ogg 和 MPEG-TS 中的单声道、立体声及标准多声道映射，保留 5.1、7.1 的 WAV 声道布局。支持 WebM 和 Matroska 回读 | 支持单声道和立体声编码，导出 Ogg、CAF、WebM、Matroska 或 MPEG-TS |
 | APE（Monkey's Audio） | 支持读取 v3.80–3.99 文件及解码 | 未实现 |
 | TTA（True Audio） | 支持未加密的原生 `.tta`，8/16/24 位无损解码，可校验文件头、寻址表和压缩帧的 CRC | 支持写入 8/16/24 位原生 `.tta` |
 | TAK（Tom's lossless Audio Kompressor） | 支持原生 `.tak` 的 16 位单声道和立体声无损解码，可校验元数据、帧头与帧负载 CRC；FATE `luckynight-partial.tak` 与 FFmpeg PCM 逐字节一致 | 未实现 |
-| WMA v1/v2 | 支持从 ASF/WMA 文件解码 | 已实现编码器，可写入 ASF 容器的 `.wma` 文件（元数据写入内容描述和扩展内容描述对象），文件与 FFmpeg 9.0.3 逐字节一致 |
-| WMA Pro | 支持从 ASF/WMA 文件和 WAV（标签 0x0162）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
+| WMA v1/v2 | 支持从 ASF/WMA 与 Microsoft xWMA（`.xwm`）文件解码 | 已实现编码器，可写入 ASF 容器的 `.wma` 文件（元数据写入内容描述和扩展内容描述对象），文件与 FFmpeg 9.0.3 逐字节一致 |
+| WMA Pro | 支持从 ASF/WMA、WAV（标签 0x0162）与 Microsoft xWMA（`.xwm`）解码；对 FATE 的立体声与 5.1 样本，输出与参考 PCM 的偏差不超过 1 LSB | 未实现 |
 | WMA Lossless | 支持 ASF/WMA 与 WAV（标签 0x0163）中的 16/24 位单声道和立体声解码，覆盖跨包 reservoir、CDLMS/MCLMS、AC filter、V3RTM 与 EOF 延迟帧；4 份 FATE 样本及 WAV 重封装样本与 FFmpeg PCM 逐字节一致 | 未实现 |
 | WMA Voice | 支持 ASF/WMA 与 WAV（标签 `0x000A`）中的 8/16 kHz 单声道解码，覆盖跨包 superframe cache 与 EOF 冲刷；3 份 FATE CBR 样本的完整 PCM 与**默认 ffmpeg（AVX2 SIMD FFT）逐字节一致**，其中 FFT-64 由 `wmavoice_tx_simd/` 按 lane 转写上游 AVX2 codelet（含融合 FMA） | 未实现 |
 | MSN Siren | 支持 WAV 标签 `0x028E` 的 16 kHz 单声道解码；FATE `msnsiren2.wav` 完整 PCM 与 FFmpeg 9.0.3 的最大差异为 1 LSB。标准 Siren 解码核心已提供，VIVO 容器已接入 | 未实现 |
@@ -44,8 +44,11 @@
 | AIFF / AIFF-C | 支持 8/16/24/32 位有符号 PCM（含 `sowt`、`in24`、`in32`）、`raw ` 无符号 8 位 PCM、32/64 位浮点 PCM、G.711、Apple IMA4、MACE、GSM、G.722、单声道 5 位 G.726LE、SDX2、CBD2 和 ADP4 | 支持写入 PCM AIFF，以及 G.711、Apple IMA4、ADP4、单声道 GSM、G.722 和 5 位 G.726LE AIFF-C |
 | CAF | 支持 ALAC、AAC-LC、FLAC、单声道或立体声 Opus、MPEG 音频 Layer I/II/III、AC-3、AMR-NB，以及 PCM、G.711、MACE、Apple IMA4、WAV IMA／Microsoft ADPCM、GSM 和 WAV49 | 支持写入 ALAC、AC-3、16/24/32 位 FLAC、单声道或立体声 AAC-LC、Opus、MP2 和 MP3、整数和浮点 PCM、G.711、GSM、WAV49，以及单声道或立体声的三种 ADPCM。可重封装 MPEG 音频 Layer I/II/III |
 | MOV 音轨 | 支持 G.711 A-law/μ-law 及 `fl32`/`fl64` 大端和小端浮点 PCM | 见各编码器的封装支持 |
-| AVI 音轨 | 支持 RIFF AVI / AVIX 音轨解复用（含 `idx1`、OpenDML `indx`、非交错模式与 `LIST INFO` 标签），覆盖 PCM、IMA/MS ADPCM、MP2/MP3、AC-3、DTS、WMA v1/v2/Pro/Lossless/Voice 等 `WAVEFORMATEX` 音频格式 | 未实现 |
-| MPEG-PS / VOB 音轨 | 支持 MPEG-1/2 Program Stream（`.mpg`、`.mpeg`、`.vob`）解复用，含 Pack/System/PSM/PES 解析、`0xC0–0xDF`（MP1/MP2/MP3/AAC）与 Private Stream 1（AC-3、DTS、MLP/TrueHD 及 16/20/24 位 DVD LPCM `pcm_dvd`） | 未实现 |
+| AVI 音轨 | 支持 RIFF AVI / AVIX 音轨解复用（含 `idx1`、OpenDML `indx`、非交错模式与 `LIST INFO` 标签），覆盖 PCM、IMA/MS ADPCM、MP2/MP3、AC-3、DTS、WMA v1/v2/Pro/Lossless/Voice 等 `WAVEFORMATEX` 音频格式 | 支持写入单/多音轨 RIFF AVI（`hdrl`/`strh`/`strf` WAVEFORMATEX、`LIST INFO` 元数据、`movi` 块与 `idx1` 索引），覆盖 PCM、ADPCM、MP2/MP3、AC-3、WMA、AAC 等，输出可通过 FFmpeg 9.0.3 反向解码对拍 |
+| MPEG-PS / VOB 音轨 | 支持 MPEG-1/2 Program Stream（`.mpg`、`.mpeg`、`.vob`）解复用，含 Pack/System/PSM/PES 解析、`0xC0–0xDF`（MP1/MP2/MP3/AAC）与 Private Stream 1（AC-3、DTS、MLP/TrueHD 及 16/20/24 位 DVD LPCM `pcm_dvd`） | 支持写入 MPEG-2 Program Stream / VOB 音频（Pack/System/PES + 90 kHz PTS + `PROGRAM_END_CODE`），覆盖 MP1/MP2/MP3、AC-3、DTS 及 16/24 位 DVD LPCM（`DecodedAudio::to_mpegps_lpcm`），输出经 FFmpeg 9.0.3 反向解码逐字节一致 |
+| NUT 音轨 | 支持 FFmpeg 原生 `.nut` 解复用，含 main/stream/info/index/syncpoint 解析、CRC-32 校验、frame_code 表与 header elision 还原，覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus、AAC、WavPack 等音频流 | 支持单/多音轨 NUT v3 封装写入（MAIN/STREAM/INFO/SYNCPOINT/INDEX + CRC-32 + `DecodedAudio::to_nut_pcm`），覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus 等，输出经 FFmpeg 9.0.3 反向解码零报错且逐字节一致 |
+| Microsoft xWMA | 支持 RIFF `XWMA`（`.xwm`）解复用，含 `fmt `、`dpds` 累计解码字节索引表、WMAv2 假码率规范化与 WMAv2/WMAPro 缺省 extradata 合成，接入 `MediaFile::open` 端到端解码 | 未实现 |
+| Sony OMA（OpenMG Audio） | 支持未加密 `.oma`/`.omg`/`.aa3` 解复用，含 `ea3`（ID3v2 变体）标签解析与 96 字节 `EA3` 头，支持 ATRAC3/ATRAC3+/ATRAC3AL/ATRAC3PAL、AAC、MP3 与 LPCM（44.1 kHz 立体声 `pcm_s16be`），后三者接入 `MediaFile::open` 端到端解码 | 支持写入 `ea3`（ID3v2.3）+ 96 字节 `EA3` 头与音频负载，覆盖 ATRAC3/ATRAC3+、AAC、MP3 与 LPCM（`DecodedAudio::to_oma_lpcm`），重封装及 LPCM 导出经 FFmpeg 9.0.3 校验逐字节一致 |
 | FLV 音轨 | 支持传统 FLV 的 AAC-LC、MP3、Nellymoser、8/16 位 PCM、G.711 和 Flash ADPCM，以及单音轨 Enhanced FLV 的 AAC-LC、MP3、Opus、FLAC、AC-3 和 E-AC-3 | 支持纯音频 Flash ADPCM、AAC-LC、Nellymoser 和 Enhanced FLV FLAC |
 | Flash ADPCM | 支持 FLV 和 WAV（标签 `0x5346`）中的 2/3/4/5 位单声道及立体声音轨 | 支持写入单声道和立体声 4 位 Flash ADPCM FLV |
 | WAV ADPCM | 支持 IMA WAV、Microsoft、Yamaha、Dialogic OKI 及单声道和立体声 Creative ADPCM（标签 `0x0200`） | 支持单声道和立体声 IMA WAV、Microsoft 和 Yamaha ADPCM |
@@ -86,6 +89,12 @@
 | Argonaut ASF | 支持单音频块的单声道及立体声 ADPCM，按文件签名识别，并按 22.05 kHz 播放 v1.1 | 支持写入 v2.1 |
 | QOA（Quite OK Audio） | 支持带总样本数、采样率和声道数固定的原生 `.qoa` | 支持写入 1–8 声道 QOA，保留原始样本数 |
 | GameCube RSD | 支持单声道、立体声 RADP、XADP、VAG、WADP 与 16 位大小端 PCM，也支持单声道 GADP | 未实现 |
+| Nintendo BRSTM / BFSTM / BCSTM | 支持 `.brstm`（`RSTM`）、`.bfstm`/`.bcstm`（`FSTM`/`CSTM`）大小端流音频解复用，覆盖 `pcm_s8_planar`、`pcm_s16be_planar`、`pcm_s16le_planar` 与通用 `adpcm_thp`/`adpcm_thp_le`（含 `ADPC`/`SEEK` 历史表、尾块截断与 `loop_start` 元数据），接入统一播放管线，输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
+| FMOD Sample Bank（FSB） | 支持 FSB3（`pcm_s16le`、`adpcm_ima_wav`、`adpcm_psx`、`adpcm_thp`）与 FSB4（`adpcm_thp` 解码与 `xma2` 头解析），含多声道 2 字节交织 THP 解包与系数表提取，输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
+| Sony PlayStation MSF / VAG | 支持 PS3 `.msf`（`pcm_s16be`/`pcm_s16le`/`adpcm_psx`/`mp3` 及 `atrac3` 头解析）与 PS2 `.vag`（单/双声道 `adpcm_psx` 及 `0x1000` 块交织），接入统一播放管线，输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
+| DTS-HD（`.dtshd`） | 支持 `DTSHDHDR`、`AUPR-HDR`（采样率/帧数/声道掩码/padding）、`FILEINFO` 元数据与 `STRMDATA` 解复用，复用 `DcaCoreDecoder` 端到端出 PCM，裸流提取与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
+| Flash SWF（`.swf`） | 支持非压缩 `FWS` 与 zlib 压缩 `CWS` 音频解复用（`SoundStreamHead/Block` 与 `DefineSound`），覆盖 `mp3`、`adpcm_swf`、`nellymoser`、`pcm_s16le`、`pcm_u8` | 支持纯音频非压缩 `FWS` v4 / `AVM2` v9 MP3 写入（`av_swf_mux`），v4 输出与 FFmpeg 9.0.3 `swfenc.c` 逐字节一致 |
+| EPAF / PVF / SDS | 支持 Ensoniq Paris Audio（`.paf`/`.fap`，大小端 `pcm_s16` 与 `pcm_s8`）、Portable Voice Format（`.pvf`，`pcm_s8`/`pcm_s16be`/`pcm_s32be`）与 MIDI Sample Dump Standard（`.sds`，8–28 位 `pcm_u32le`），输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
 | DFPWM1a | 支持 48 kHz 单声道裸 `.dfpwm`，以及采样率由头部指定的单声道 WAV 和 Wave64 | 支持导出单声道裸 `.dfpwm`、WAV 和 Wave64 |
 | Blu-ray LPCM | 支持 HDMV MPEG-TS/M2TS 中的 16/24 位 LPCM，48/96/192 kHz，最多 8 声道 | 支持写入同规格的纯音频 HDMV MPEG-TS |
 | SMPTE 302M | 支持 MPEG-TS 的 `BSSD` PCM 音轨，48 kHz、16/20/24 位、2/4/6/8 声道 | 支持写入同规格的纯音频 MPEG-TS |
@@ -94,20 +103,20 @@
 | SBC / mSBC | 支持裸 `.sbc`、`.msbc`，含 4/8 子带、单声道、双声道和联合立体声 | 支持导出裸 `.sbc`（16/32/44.1/48 kHz 单声道或立体声）和 16 kHz 单声道 `.msbc`，码流与 FFmpeg 逐字节一致 |
 | Nellymoser | 支持 FLV 中的 8/11.025/16/22.05/44.1 kHz 单声道音轨 | 支持导出纯音频 FLV（8/11.025/16/22.05/44.1 kHz 单声道），码流和时间戳与 FFmpeg 一致 |
 | Speex | 支持 Ogg Speex 8/16/32 kHz NB/WB/UWB、单声道和立体声，覆盖 CBR/VBR/ABR、多帧包和 Vorbis 评论 | 未实现 |
-| DSD | 支持 `.dsf` 与未压缩 `.dff`（DSDIFF），输出采样率为 DSD 位率的 1/8 | 未实现 |
+| DSD | 支持 `.dsf`、未压缩 `.dff`（DSDIFF）与 `.wsd`（Wideband Single-bit Data，含版本 1.0/1.1+、SMPTE `playback_time`、声道掩码与 10 项文本元数据，输出与 FFmpeg 9.0.3 逐字节一致），输出采样率为 DSD 位率的 1/8 | 未实现 |
 | DST | 支持 `.dff` 中采用共享分段的算术编码 DST，复用 DSD 滤波器输出 PCM | 未实现 |
-| MLP、TrueHD | 支持裸码流和 Matroska。蓝光 M2TS 中的 TrueHD 与 AC-3 兼容子流可分别解码。读取裸 `.spdif`、WAV、Wave64 和 RIFX 中的 Dolby MAT TrueHD | 可将从主同步单元开始的 TrueHD 裸流封装为 Dolby MAT `.spdif` |
+| MLP、TrueHD | 支持独立 `.mlp`/`.thd` 探测与按访问单元解复用（接入统一 `MediaFile::open`），以及 Matroska、MPEG-PS 和蓝光 M2TS 解码；读取裸 `.spdif`、WAV、Wave64 和 RIFX 中的 Dolby MAT TrueHD | 可将从主同步单元开始的 TrueHD 裸流封装为 Dolby MAT `.spdif` |
 | Vorbis | 支持 Ogg 解码 | 支持实验性立体声 Ogg 导出，首包与 FFmpeg 原生编码器逐字节一致 |
-| AC-3、E-AC-3 | 支持裸码流、Matroska、MPEG-TS、WAV 和 Wave64 解码。IEC 61937（S/PDIF）支持裸 `.spdif` 及 WAV 和 Wave64 封装。E-AC-3 支持部分独立子流模式 | AC-3 定点编码支持裸码流、CAF 和 MPEG-TS。48 kHz 双声道参考流与 FFmpeg `ac3_fixed` 位级一致。支持将 AC-3 和独立 E-AC-3 帧重封装为 `.spdif` |
-| WavPack | 支持单声道和立体声无损整数解码 | 支持 16、24、32 位单声道和立体声无损编码，输出完整 `.wv` 文件 |
-| Shorten | 支持 `.shn` 无损整数解码，可用 `decode-audio` 转 WAV | 未实现 |
+| AC-3、E-AC-3 | 支持裸码流、Matroska、MPEG-TS、RealMedia（`dnet`）、WAV 和 Wave64 解码。IEC 61937（S/PDIF）支持裸 `.spdif` 及 WAV 和 Wave64 封装。E-AC-3 支持部分独立子流模式 | AC-3 定点编码支持裸码流、CAF、MPEG-TS 与 RealMedia（`.rm` `dnet`，`RmAudioMuxer` / `av_rm_mux_ac3` / `DecodedAudio::to_rm_ac3`）。48 kHz 双声道参考流与 FFmpeg `ac3_fixed` 位级一致。支持将 AC-3 和独立 E-AC-3 帧重封装为 `.spdif` |
+| WavPack | 支持原生 `.wv` 容器探测与块级解复用（含多声道拼块、自定义采样率、APEv2 标签），单声道和立体声 16/24/32 位无损整数解码 | 支持 16、24、32 位单声道和立体声无损编码及 `.wv` 容器封装写入（含首块总样本数回填与 APEv2 标签），重封装与 FFmpeg 9.0.3 逐字节一致 |
+| Shorten | 支持独立 `.shn` 探测与头解析（接入统一 `MediaFile::open`）及无损整数解码，可用 `decode-audio` 转 WAV | 未实现 |
 | Musepack | 支持 SV7 立体声和 SV8 单声道、立体声 `.mpc` 解码，可用 `decode-audio` 转 WAV | 未实现 |
 | Cook（RealAudio G2） | 支持从 RealMedia 容器解码单声道、立体声和联合立体声 | 未实现 |
 | RealAudio 14.4 / 28.8 | 支持从 RealMedia 容器解码；RA 14.4 整文件输出与 FATE 参照位级一致 | 未实现 |
 | SIPR（RealAudio SIPR / ACELP.NET） | 支持从 RealMedia 容器解码 5k0、6k5、8k5、16k 四种模式 | 未实现 |
 | ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.3 的 `adpcm.c` 位级一致 | 未实现 |
 
-**容器和工具**　支持读取 MP4/MOV、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、WAV、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4、WebM、MPEG-TS、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
+**容器和工具**　支持读取 MP4/MOV/3GP、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、NUT、WavPack（`.wv`）、MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`）、Sony OMA（`.oma`/`.aa3`）、WSD（`.wsd` 1-bit DSD）、Nintendo BRSTM/BFSTM/BCSTM、FMOD FSB（`.fsb`）、Sony MSF/VAG（`.msf`/`.vag`）、DTS-HD（`.dtshd`）、Flash SWF（`.swf` `FWS`/`CWS`）、EPAF（`.paf`/`.fap`）、PVF（`.pvf`）、MIDI SDS（`.sds`）、WAV、FLAC、Ogg、ASF/WMA、RealMedia（RM/RA）等容器，可写入 MP4/3GP、WebM、MPEG-TS、MPEG-PS/VOB（音频）、AVI（音频）、NUT（音频）、FLAC（原生 `.flac` 含封面/评论/寻址表）、RealMedia（`.rm` 音频）、Flash SWF（`.swf` MP3 音频）、WavPack（`.wv`）、Sony OMA（`.oma`）、AMR（`.amr`/`.awb`）、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
 
 IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 的小端封装和 RIFX 的大端封装。
 
@@ -702,7 +711,7 @@ moon run --target wasm cmd/decode-audio -- clip.mpg --output track.wav
 moon run --target wasm cmd/decode-audio -- title.vob --output track.wav
 ```
 
-AVI 读取支持交错与非交错文件、`idx1` 与 OpenDML `indx` 索引及 `LIST INFO` 标签，音频轨通过 `WAVEFORMATEX` 对接 PCM、ADPCM、MP2/MP3、AC-3、DTS 与 WMA 全系解码器；音视频混合文件中自动提取首条音轨。MPEG-PS / VOB 读取覆盖 MPEG-1/2 PES、`0xC0–0xDF` 常规音轨与 Private Stream 1 子流（AC-3、DTS、MLP/TrueHD 与 16/20/24 位 DVD LPCM `pcm_dvd`），流编号、PES 偏移、90 kHz 时间戳与解码 PCM 均对标 FFmpeg 9.0.3。
+AVI 读取支持交错与非交错文件、`idx1` 与 OpenDML `indx` 索引及 `LIST INFO` 标签，音频轨通过 `WAVEFORMATEX` 对接 PCM、ADPCM、MP2/MP3、AC-3、DTS 与 WMA 全系解码器；音视频混合文件中自动提取首条音轨；`AviMuxer` 与 `DecodedAudio::to_avi_pcm` 支持写入单/多音轨 AVI（含 `LIST INFO` 与 `idx1`）。MPEG-PS / VOB 读取覆盖 MPEG-1/2 PES、`0xC0–0xDF` 常规音轨与 Private Stream 1 子流（AC-3、DTS、MLP/TrueHD 与 16/20/24 位 DVD LPCM `pcm_dvd`），`MpegPsMuxer` 与 `DecodedAudio::to_mpegps_lpcm` 支持写入 MP1/MP2/MP3、AC-3、DTS 及 16/24 位 DVD LPCM。WavPack（`.wv`）提供独立容器探测、多声道拼块解复用、APEv2 标签读写与 `WvMuxer` / `DecodedAudio::to_wv` 封装写入。NUT（`.nut`）支持音视频多流解复用、CRC-32 校验、`INFO` 元数据与 header elision 还原，以及 `NutMuxer` / `av_nut_mux_audio` / `DecodedAudio::to_nut_pcm` 音频封装写入（含 SYNCPOINT 与 INDEX）。MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`，WMAv2/WMAPro + `dpds`）、Sony OMA（`.oma`/`.aa3`，`ea3` ID3v2 + `EA3` 头，支持读写）、WSD（`.wsd` 1-bit DSD，`av_wsd_open` 对接 `dsd_msbf`）、Nintendo BRSTM/BFSTM/BCSTM（`brstm`/`bfstm`，支持 `adpcm_thp`/`adpcm_thp_le` 与大小端平面 PCM）、FMOD Sample Bank（`.fsb`，FSB3/FSB4 支持 PCM/IMA/PSX/THP）、Sony PlayStation MSF/VAG（`.msf`/`.vag`，支持 PCM/PSX ADPCM/MP3）、DTS-HD（`.dtshd`，解析 `DTSHDHDR`/`AUPR-HDR`/`FILEINFO`/`STRMDATA` 对接 `DcaCoreDecoder`）、Flash SWF（`.swf`，`FWS`/`CWS` zlib 解压与 `av_swf_mux` MP3 写入，支持 `SoundStream` 与 `DefineSound`）、Ensoniq Paris Audio（`.paf`/`.fap`）、Portable Voice Format（`.pvf`）与 MIDI Sample Dump Standard（`.sds`，8–28 位 `pcm_u32le`）均已接入统一探测与 `MediaFile::open` 管线；原生 FLAC（`FlacMuxer` / `DecodedAudio::to_flac` / `av_flac_read_pictures`，支持 `PICTURE` 封面、`VORBIS_COMMENT`、`SEEKTABLE`、`PADDING`）、RealMedia（`RmAudioMuxer` / `av_rm_mux_ac3` / `DecodedAudio::to_rm_ac3`，`.RMF`/`PROP`/`CONT`/`MDPR`/`DATA` + `dnet` AC-3）与 AMR（`.amr`/`.awb`）/ 3GP（`.3gp` `samr`/`sawb`）均支持封装写入。上述容器均已对标 FFmpeg 9.0.3 验证。
 
 ### GSM 和 WAV49
 

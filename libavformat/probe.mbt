@@ -60,16 +60,21 @@ pub(all) enum FormatId {
   Asf
   Au
   Avi
+  Bfstm
+  Brstm
   Caf
   Dash
   Derf
   Dff
   Dsf
   Dts
+  Dtshd
   Eac3
+  Epaf
   Flac
   Film
   Flv
+  Fsb
   Fwse
   G722
   G7231
@@ -84,19 +89,26 @@ pub(all) enum FormatId {
   Loas
   Matroska
   Mjpeg
+  Mlp
   Mpc7
   Mpc8
   Mov
   Mp3
   MpegPs
   MpegTs
+  Msf
+  Nut
   Ogg
+  Oma
   RealMedia
   Roq
   Rsd
   Qoa
   PpBnk
+  Pvf
   Sbc
+  Sds
+  Shorten
   Smjpeg
   Mmf
   Ircam
@@ -109,16 +121,22 @@ pub(all) enum FormatId {
   Sox
   Spdif
   Svx
+  Swf
   Maud
   Nsp
   Avr
   Tak
+  TrueHd
   Tta
+  Vag
   Voc
   W64
   Wav
   Wady
   Wsaud
+  Wsd
+  Wv
+  Xwma
   Vivo
 }
 
@@ -143,16 +161,21 @@ pub fn FormatId::name(self : FormatId) -> String {
     Asf => "asf"
     Au => "au"
     Avi => "avi"
+    Bfstm => "bfstm"
+    Brstm => "brstm"
     Caf => "caf"
     Dash => "dash"
     Derf => "derf"
     Dff => "iff"
     Dsf => "dsf"
     Dts => "dts"
+    Dtshd => "dtshd"
     Eac3 => "eac3"
+    Epaf => "epaf"
     Flac => "flac"
     Film => "film_cpk"
     Flv => "flv"
+    Fsb => "fsb"
     Fwse => "fwse"
     G722 => "g722"
     G7231 => "g723_1"
@@ -170,19 +193,26 @@ pub fn FormatId::name(self : FormatId) -> String {
     // single JPEG file FFmpeg 9.0.3 wins with `jpeg_pipe` (verified with
     // ffprobe), so that is the name reported here.
     Mjpeg => "jpeg_pipe"
+    Mlp => "mlp"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2"
     Mp3 => "mp3"
     MpegPs => "mpeg"
     MpegTs => "mpegts"
     Mpc7 => "mpc"
     Mpc8 => "mpc8"
+    Msf => "msf"
+    Nut => "nut"
     Ogg => "ogg"
+    Oma => "oma"
     RealMedia => "rm"
     Roq => "roq"
     Rsd => "rsd"
     Qoa => "qoa"
     PpBnk => "pp_bnk"
+    Pvf => "pvf"
     Sbc => "sbc"
+    Sds => "sds"
+    Shorten => "shn"
     Smjpeg => "smjpeg"
     Mmf => "mmf"
     Ircam => "ircam"
@@ -195,16 +225,22 @@ pub fn FormatId::name(self : FormatId) -> String {
     Sox => "sox"
     Spdif => "spdif"
     Svx => "iff"
+    Swf => "swf"
     Maud => "iff"
     Nsp => "nsp"
     Avr => "avr"
     Tak => "tak"
+    TrueHd => "truehd"
     Tta => "tta"
+    Vag => "vag"
     Voc => "voc"
     W64 => "w64"
     Wav => "wav"
     Wady => "wady"
     Wsaud => "wsaud"
+    Wsd => "wsd"
+    Wv => "wv"
+    Xwma => "xwma"
     Vivo => "vivo"
   }
 }
@@ -227,17 +263,22 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Asf => "asf,wmv,wma"
     Au => "au,snd"
     Avi => "avi"
+    Bfstm => "bfstm,bcstm"
+    Brstm => "brstm"
     Caf => "caf"
     Dash => "mpd"
     Derf => "adp"
     Dff => "dff"
     Dsf => "dsf"
     Dts => "dts"
+    Dtshd => "dtshd"
     Eac3 => "eac3,ec3"
+    Epaf => "paf,fap"
     Flac => "flac"
     Film => ""
     Sox => ""
     Flv => "flv"
+    Fsb => "fsb"
     Fwse => "fwse"
     G722 => "g722,722"
     G7231 => "tco,rco,g723_1"
@@ -249,18 +290,25 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Loas => "loas,latm"
     Matroska => "mkv,mka,mks,webm"
     Mjpeg => "mjpg,mjpeg,mpo"
+    Mlp => "mlp"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2,qt"
     Mp3 => "mp3,mp2,mp1,m1a,m2a,mpa"
     MpegPs => ""
     MpegTs => "ts,m2t,m2ts,mts,mpg,mpeg"
     Mpc7 => "mpc"
     Mpc8 => "mpc"
+    Msf => "msf"
+    Nut => "nut"
     Ogg => "ogg,oga,ogv,ogx,opus,spx"
+    Oma => "oma,omg,aa3"
     RealMedia => ""
     Roq => "roq"
     Rsd => "rsd"
     Qoa => "qoa"
+    Pvf => "pvf"
     Sbc => "sbc,msbc"
+    Sds => "sds"
+    Shorten => "shn"
     Smjpeg => "mjpg"
     Mmf => "mmf"
     Ircam => "sf,ircam"
@@ -271,16 +319,22 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     NistSphere => "nist,sph"
     Spdif => "spdif"
     Svx => "8svx,16sv,svx,iff"
+    Swf => ""
     Maud => "maud"
     Nsp => "nsp"
     Avr => "avr"
     Tak => "tak"
+    TrueHd => "thd"
     Tta => "tta"
+    Vag => "vag"
     Voc => "voc"
     W64 => "w64"
     Wav => "wav,rf64,bw64"
     Wady => "way"
     Wsaud => "aud"
+    Wsd => "wsd"
+    Wv => "wv"
+    Xwma => ""
     Vivo => "viv"
   }
 }
@@ -301,6 +355,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Asf => "video/x-ms-asf"
     Au => "audio/basic"
     Avi => "video/x-msvideo"
+    Bfstm | Brstm | Dtshd | Epaf | Fsb | Msf | Pvf | Sds | Swf | Vag => ""
     Caf => "audio/x-caf"
     Dash => "application/dash+xml"
     Derf | Wady => ""
@@ -317,18 +372,22 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Loas => ""
     Matroska => "video/x-matroska"
     Mjpeg => "video/x-mjpeg"
+    Mlp => ""
     Mov => "video/mp4"
     Mp3 => "audio/mpeg"
     MpegPs => ""
     MpegTs => "video/mp2t"
     Mpc7 => ""
     Mpc8 => ""
+    Nut => ""
     Ogg => "application/ogg"
+    Oma => "audio/x-oma"
     RealMedia => ""
     Qoa => ""
     Roq => ""
     Rsd => ""
     Sbc => ""
+    Shorten => ""
     Smjpeg => ""
     Mmf => "application/vnd.smaf"
     Ircam => ""
@@ -342,11 +401,15 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Nsp => ""
     Avr => ""
     Tak => ""
+    TrueHd => ""
     Tta => ""
     Voc => "audio/x-voc"
     W64 => "audio/x-w64"
     Wav => "audio/x-wav"
     Wsaud => ""
+    Wsd => ""
+    Wv => "audio/x-wavpack"
+    Xwma => ""
     Vivo => ""
   }
 }
@@ -605,14 +668,19 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Asf, probe: probe_asf, },
     { id: Au, probe: probe_au, },
     { id: Avi, probe: probe_avi, },
+    { id: Bfstm, probe: probe_bfstm, },
+    { id: Brstm, probe: probe_brstm, },
     { id: Caf, probe: probe_caf, },
     { id: Dash, probe: probe_dash, },
     { id: Dff, probe: probe_dff, },
     { id: Dsf, probe: probe_dsf, },
     { id: Dts, probe: probe_dts, },
+    { id: Dtshd, probe: probe_dtshd, },
     { id: Eac3, probe: probe_eac3, },
+    { id: Epaf, probe: probe_epaf, },
     { id: Flac, probe: probe_flac, },
     { id: Flv, probe: probe_flv, },
+    { id: Fsb, probe: probe_fsb, },
     { id: G722, probe: pd => probe_telephony(pd, G722), },
     { id: G7231, probe: pd => probe_telephony(pd, G7231), },
     { id: G726, probe: pd => probe_telephony(pd, G726), },
@@ -625,23 +693,33 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Loas, probe: probe_loas, },
     { id: Matroska, probe: probe_matroska, },
     { id: Mjpeg, probe: probe_mjpeg, },
+    { id: Mlp, probe: probe_mlp, },
     { id: Mov, probe: probe_mov, },
     { id: Mp3, probe: probe_mp3, },
     { id: MpegPs, probe: probe_mpegps, },
     { id: MpegTs, probe: probe_mpegts, },
     { id: Mpc7, probe: probe_mpc7, },
     { id: Mpc8, probe: probe_mpc8, },
+    { id: Msf, probe: probe_msf, },
+    { id: Nut, probe: probe_nut, },
     { id: Ogg, probe: probe_ogg, },
+    { id: Oma, probe: probe_oma, },
     { id: RealMedia, probe: probe_realmedia, },
     { id: Qoa, probe: probe_qoa, },
+    { id: Pvf, probe: probe_pvf, },
     { id: Sbc, probe: probe_sbc, },
+    { id: Sds, probe: probe_sds, },
+    { id: Shorten, probe: probe_shorten, },
     { id: Spdif, probe: probe_spdif, },
     { id: Svx, probe: probe_svx, },
+    { id: Swf, probe: probe_swf, },
     { id: Maud, probe: probe_maud, },
     { id: Nsp, probe: probe_nsp, },
     { id: Avr, probe: probe_avr, },
     { id: Tak, probe: probe_tak, },
+    { id: TrueHd, probe: probe_truehd, },
     { id: Tta, probe: probe_tta, },
+    { id: Vag, probe: probe_vag, },
     { id: Voc, probe: probe_voc, },
     { id: Alp, probe: probe_alp, },
     { id: Apm, probe: probe_apm, },
@@ -669,6 +747,9 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Roq, probe: probe_roq, },
     { id: W64, probe: probe_w64, },
     { id: Wsaud, probe: probe_wsaud, },
+    { id: Wsd, probe: probe_wsd, },
+    { id: Wv, probe: probe_wv, },
+    { id: Xwma, probe: probe_xwma, },
     { id: Vivo, probe: probe_vivo, },
     { id: Wav, probe: probe_wav, },
   ]

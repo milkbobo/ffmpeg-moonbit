@@ -151,6 +151,19 @@ pub(all) enum Source {
   AsfAudio(AsfDemux)
   Avi(AviDemux, Array[MediaPacket])
   MpegPs(MpegPsDemux, Array[MediaPacket])
+  Wv(WvDemux, Bytes)
+  Nut(NutDemux, Bytes)
+  RawMlp(MlpDemux, Bytes)
+  RawShorten(ShortenDemux, Bytes)
+  Xwma(XwmaDemux, Bytes)
+  Oma(OmaDemux, Bytes)
+  Brstm(BrstmDemux)
+  Fsb(FsbDemux)
+  Msf(MsfDemux)
+  Vag(VagDemux)
+  Dtshd(DtshdDemux, Bytes)
+  Swf(SwfDemux)
+  Sds(SdsDemux)
   VivoAudio(VivoDemux, Bytes)
   RawAc3(RawAudioTrack, Bytes)
   /// A raw AMR-NB / AMR-WB stream (`av_amr_open`), in one channel.
@@ -421,11 +434,15 @@ pub fn MediaFile::open(
         cursor: [0],
       }
     }
-    Dsf | Dff => {
-      let opened = if format is Dsf {
-        av_dsf_open(data)
-      } else {
-        av_dff_open(data)
+    Dsf | Dff | Wsd => {
+      let opened = match format {
+        Dsf => av_dsf_open(data)
+        Dff => av_dff_open(data)
+        _ =>
+          match av_wsd_open(data) {
+            Ok(w) => Ok(w.track)
+            Err(e) => Err(e)
+          }
       }
       let track = match opened {
         Ok(v) => v
@@ -471,6 +488,8 @@ pub fn MediaFile::open(
     | Fwse
     | Sol
     | Sox
+    | Epaf
+    | Pvf
     | Mmf
     | Ircam
     | Daud
@@ -504,6 +523,8 @@ pub fn MediaFile::open(
         Fwse => fwse_open(data)
         Sol => sol_open(data)
         Sox => sox_open(data)
+        Epaf => av_epaf_open(data)
+        Pvf => av_pvf_open(data)
         Mmf => mmf_open(data)
         Ircam => ircam_open(data)
         Daud => daud_open(data)
@@ -1050,6 +1071,310 @@ pub fn MediaFile::open(
     Png => playback_open_png(data, format.name())
     Avi => avi_playback_open(data, format.name())
     MpegPs => mpegps_playback_open(data, format.name())
+    Wv => {
+      let demux = match av_wv_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: "wavpack",
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: Some(demux.extradata),
+        },
+      ]
+      { format_name: format.name(), streams, source: Wv(demux, data), cursor: [0], }
+    }
+    Nut => {
+      let demux = match av_nut_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams : Array[StreamInfo] = []
+      for st in demux.streams {
+        let mtype : MediaType = match st.stream_class {
+          Audio => Audio
+          Video => Video
+          Subtitle => Subtitle
+          Data => Subtitle
+        }
+        streams.push({
+          index: st.index,
+          media_type: mtype,
+          codec_id: st.codec,
+          sample_rate: st.sample_rate,
+          channels: st.channels,
+          width: st.width,
+          height: st.height,
+          extradata: if st.extradata.is_empty() {
+            None
+          } else {
+            Some(st.extradata)
+          },
+        })
+      }
+      { format_name: format.name(), streams, source: Nut(demux, data), cursor: [0], }
+    }
+    Mlp | TrueHd => {
+      let is_thd = format is TrueHd
+      let demux = match (if is_thd { av_truehd_open(data) } else { av_mlp_open(data) }) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let codec = if is_thd { "truehd" } else { "mlp" }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      { format_name: codec, streams, source: RawMlp(demux, data), cursor: [0], }
+    }
+    Shorten => {
+      let demux = match av_shorten_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: "shorten",
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      {
+        format_name: "shn",
+        streams,
+        source: RawShorten(demux, data),
+        cursor: [0],
+      }
+    }
+    Xwma => {
+      let demux = match av_xwma_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: if demux.extradata.is_empty() {
+            None
+          } else {
+            Some(demux.extradata)
+          },
+        },
+      ]
+      { format_name: "xwma", streams, source: Xwma(demux, data), cursor: [0] }
+    }
+    Oma => {
+      let demux = match av_oma_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let mut sr = demux.sample_rate
+      let mut ch = demux.channels
+      let mut extradata : Bytes? = if demux.extradata.is_empty() {
+        None
+      } else {
+        Some(demux.extradata)
+      }
+      if demux.codec == "aac" && !demux.packets.is_empty() {
+        let p0 = demux.packets[0]
+        let raw0 = match demux.packet_data(data, p0) {
+          Ok(b) => b
+          Err(e) => raise DemuxError(e)
+        }
+        let (asc, mult, aac_ch) = playback_adts_packet_config(
+          raw0,
+          p0.duration.to_int(),
+        )
+        sr = demux.sample_rate * mult
+        ch = aac_ch
+        extradata = Some(asc)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: sr,
+          channels: ch,
+          width: 0,
+          height: 0,
+          extradata,
+        },
+      ]
+      { format_name: "oma", streams, source: Oma(demux, data), cursor: [0] }
+    }
+    Brstm | Bfstm => {
+      let demux = match
+        (if format is Bfstm { av_bfstm_open(data) } else { av_brstm_open(data) }) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      {
+        format_name: demux.format_name,
+        streams,
+        source: Brstm(demux),
+        cursor: [0],
+      }
+    }
+    Fsb => {
+      let demux = match av_fsb_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: if demux.extradata.is_empty() {
+            None
+          } else {
+            Some(demux.extradata)
+          },
+        },
+      ]
+      { format_name: "fsb", streams, source: Fsb(demux), cursor: [0] }
+    }
+    Msf => {
+      let demux = match av_msf_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: if demux.extradata.is_empty() {
+            None
+          } else {
+            Some(demux.extradata)
+          },
+        },
+      ]
+      { format_name: "msf", streams, source: Msf(demux), cursor: [0] }
+    }
+    Vag => {
+      let demux = match av_vag_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      { format_name: "vag", streams, source: Vag(demux), cursor: [0] }
+    }
+    Dtshd => {
+      let demux = match av_dtshd_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: "dts",
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      { format_name: "dtshd", streams, source: Dtshd(demux, data), cursor: [0] }
+    }
+    Swf => {
+      let demux = match av_swf_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: demux.codec,
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      { format_name: "swf", streams, source: Swf(demux), cursor: [0] }
+    }
+    Sds => {
+      let demux = match av_sds_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Audio,
+          codec_id: "pcm_u32le",
+          sample_rate: demux.sample_rate,
+          channels: demux.channels,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      { format_name: "sds", streams, source: Sds(demux), cursor: [0] }
+    }
     MpegTs => playback_ts_build(data)
     other => raise UnsupportedFormat(other.name())
   }
@@ -1200,6 +1525,127 @@ pub fn MediaFile::next_packet(
       guard index < packets.length() else { return None }
       self.cursor[0] = index + 1
       Some(packets[index])
+    }
+    Wv(demux, data) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      let payload = match demux.packet_data(data, p) {
+        Ok(b) => b
+        Err(e) => raise DemuxError(e)
+      }
+      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true })
+    }
+    Nut(demux, data) => {
+      while self.cursor[0] < demux.packets.length() {
+        let index = self.cursor[0]
+        self.cursor[0] = index + 1
+        let p = demux.packets[index]
+        if p.size == 0 {
+          continue
+        }
+        let payload = match demux.packet_data(data, p) {
+          Ok(b) => b
+          Err(e) => raise DemuxError(e)
+        }
+        return Some({
+          stream_index: p.stream_index,
+          data: payload,
+          pts: p.pts,
+          keyframe: p.is_keyframe,
+        })
+      }
+      None
+    }
+    RawMlp(demux, data) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      let payload = match demux.packet_data(data, p) {
+        Ok(b) => b
+        Err(e) => raise DemuxError(e)
+      }
+      Some({
+        stream_index: 0,
+        data: payload,
+        pts: p.pts,
+        keyframe: p.is_major_sync,
+      })
+    }
+    RawShorten(_, data) => {
+      if self.cursor[0] != 0 {
+        return None
+      }
+      self.cursor[0] = 1
+      Some({ stream_index: 0, data, pts: 0L, keyframe: true })
+    }
+    Xwma(demux, data) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      let payload = match demux.packet_data(data, p) {
+        Ok(b) => b
+        Err(e) => raise DemuxError(e)
+      }
+      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true })
+    }
+    Oma(demux, data) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      let payload = match demux.packet_data(data, p) {
+        Ok(b) => b
+        Err(e) => raise DemuxError(e)
+      }
+      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true })
+    }
+    Brstm(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+    }
+    Fsb(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+    }
+    Msf(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+    }
+    Vag(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+    }
+    Dtshd(demux, data) => {
+      let index = self.cursor[0]
+      guard demux.frames.get(index) is Some(frame) else { return None }
+      self.cursor[0] = index + 1
+      let start = frame.pos.to_int()
+      Some({
+        stream_index: 0,
+        data: data[start:start + frame.size].to_owned(),
+        pts: frame.pts,
+        keyframe: frame.is_keyframe,
+      })
+    }
+    Swf(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+    }
+    Sds(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
     }
     AiffAudio(demux, data) => {
       let index = self.cursor[0]
@@ -1438,6 +1884,8 @@ pub(all) enum AudioDec {
   Qoa
   BlurayLpcm
   PcmDvd(@libavcodec.PcmDvdDecoder)
+  WavPack
+  Shorten
   S302m
   G722(@libavcodec.G722Decoder)
   Dfpwm(@libavcodec.DfpwmDecoder)
@@ -1453,6 +1901,7 @@ pub(all) enum AudioDec {
   ImaIss
   ImaSmjpeg
   RsdDsp(@libavcodec.RsdDspDecoder)
+  ThpAdpcm(@libavcodec.ThpAdpcmDecoder)
   Afc(@libavcodec.AfcDecoder)
   PsxAdpcm(@libavcodec.PsxAdpcmDecoder)
   CunningIma(@libavcodec.CunningImaDecoder)
@@ -1468,6 +1917,7 @@ pub(all) enum AudioDec {
   Pcm(Bool, Int32)
   PcmUnsigned8
   PcmUnsigned16(Bool)
+  PcmUnsigned32(Bool)
   PcmDaud
   PcmFloat(Bool, Int32)
 }
@@ -1895,6 +2345,10 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
         channels: info.channels,
         sample_rate: info.sample_rate,
       }
+    "wavpack" =>
+      { dec: WavPack, channels: info.channels, sample_rate: info.sample_rate, }
+    "shorten" =>
+      { dec: Shorten, channels: info.channels, sample_rate: info.sample_rate, }
     "s302m" =>
       { dec: S302m, channels: info.channels, sample_rate: info.sample_rate, }
     "sbc" =>
@@ -1949,7 +2403,11 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
           }
         Err(error) => raise DecodeError(error)
       }
-    "pcm_s8_planar" | "pcm_s16be_planar" | "8svx_fib" | "8svx_exp" =>
+    "pcm_s8_planar"
+    | "pcm_s16be_planar"
+    | "pcm_s16le_planar"
+    | "8svx_fib"
+    | "8svx_exp" =>
       {
         dec: Svx(info.codec_id),
         channels: info.channels,
@@ -2026,6 +2484,8 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
     "pcm_u8"
     | "pcm_u16le"
     | "pcm_u16be"
+    | "pcm_u32le"
+    | "pcm_u32be"
     | "pcm_s8"
     | "pcm_s16le"
     | "pcm_s16be"
@@ -2042,6 +2502,7 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
       let (width, encoding) = match info.codec_id {
         "pcm_u8" => (1, UnsignedPcm)
         "pcm_u16le" | "pcm_u16be" => (2, UnsignedPcm)
+        "pcm_u32le" | "pcm_u32be" => (4, UnsignedPcm)
         "pcm_s8" => (1, SignedPcm)
         "pcm_s16le" | "pcm_s16be" => (2, SignedPcm)
         "pcm_s24le" | "pcm_s24be" => (3, SignedPcm)
@@ -2059,8 +2520,10 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
           UnsignedPcm =>
             if width == 1 {
               PcmUnsigned8
-            } else {
+            } else if width == 2 {
               PcmUnsigned16(info.codec_id.has_suffix("le"))
+            } else {
+              PcmUnsigned32(info.codec_id.has_suffix("le"))
             }
           FloatPcm => PcmFloat(info.codec_id.has_suffix("le"), width)
         },
@@ -2200,6 +2663,53 @@ pub fn MediaFile::audio_decoder(
         channels: track.channels,
         sample_rate: track.sample_rate,
       }
+    }
+    Xwma(demux, _) => {
+      if demux.codec == "wmapro" {
+        let dec = match
+          @libavcodec.wmapro_decoder_new(
+            demux.extradata,
+            demux.sample_rate,
+            demux.channels,
+            demux.block_align,
+          ) {
+          Ok(dec) => dec
+          Err(e) => raise DecodeError(e)
+        }
+        return {
+          dec: WmaPro(dec, Ref([])),
+          channels: dec.channels(),
+          sample_rate: demux.sample_rate,
+        }
+      }
+      if demux.codec == "wmav2" || demux.codec == "wmav1" {
+        let version = if demux.codec == "wmav1" { 1 } else { 2 }
+        let offset = if version == 1 { 2 } else { 4 }
+        let flags2 = if demux.extradata.length() >= offset + 2 {
+          demux.extradata[offset].to_int() |
+          (demux.extradata[offset + 1].to_int() << 8)
+        } else {
+          0
+        }
+        let dec = match
+          @libavcodec.wma_decoder_new(
+            version,
+            demux.sample_rate,
+            demux.channels,
+            demux.bit_rate,
+            demux.block_align,
+            flags2,
+          ) {
+          Ok(dec) => dec
+          Err(e) => raise DecodeError(e)
+        }
+        return {
+          dec: Wma(dec, Ref(dec.frame_len * 2)),
+          channels: demux.channels,
+          sample_rate: demux.sample_rate,
+        }
+      }
+      raise UnsupportedCodec(demux.codec)
     }
     RealMediaAudio(demux) => {
       let track = demux.tracks[index]
@@ -2355,6 +2865,94 @@ pub fn MediaFile::audio_decoder(
             dec: Adpcm(dec),
             channels: info.channels,
             sample_rate: info.sample_rate,
+          }
+        Err(error) => raise DecodeError(error)
+      }
+    Brstm(demux) if demux.codec == "adpcm_thp" || demux.codec == "adpcm_thp_le" =>
+      match
+        @libavcodec.ThpAdpcmDecoder::new(
+          demux.channels,
+          extradata=None,
+          little_endian=demux.codec == "adpcm_thp_le",
+        ) {
+        Ok(dec) =>
+          {
+            dec: ThpAdpcm(dec),
+            channels: demux.channels,
+            sample_rate: demux.sample_rate,
+          }
+        Err(error) => raise DecodeError(error)
+      }
+    Fsb(demux) if demux.codec == "adpcm_thp" =>
+      match
+        @libavcodec.ThpAdpcmDecoder::new(
+          demux.channels,
+          extradata=Some(demux.extradata),
+          little_endian=false,
+        ) {
+        Ok(dec) =>
+          {
+            dec: ThpAdpcm(dec),
+            channels: demux.channels,
+            sample_rate: demux.sample_rate,
+          }
+        Err(error) => raise DecodeError(error)
+      }
+    Fsb(demux) if demux.codec == "adpcm_ima_wav" =>
+      match
+        @libavcodec.adpcm_decoder_new(
+          "adpcm_ima_wav",
+          demux.channels,
+          block_align=demux.block_align,
+          bits_per_coded_sample=4,
+        ) {
+        Ok(dec) =>
+          {
+            dec: Adpcm(dec),
+            channels: demux.channels,
+            sample_rate: demux.sample_rate,
+          }
+        Err(error) => raise DecodeError(error)
+      }
+    Fsb(demux) if demux.codec == "adpcm_psx" =>
+      match
+        @libavcodec.PsxAdpcmDecoder::new(
+          demux.channels,
+          block_align=demux.block_align,
+        ) {
+        Ok(dec) =>
+          {
+            dec: PsxAdpcm(dec),
+            channels: demux.channels,
+            sample_rate: demux.sample_rate,
+          }
+        Err(error) => raise DecodeError(error)
+      }
+    Msf(demux) if demux.codec == "adpcm_psx" =>
+      match
+        @libavcodec.PsxAdpcmDecoder::new(
+          demux.channels,
+          block_align=demux.block_align,
+        ) {
+        Ok(dec) =>
+          {
+            dec: PsxAdpcm(dec),
+            channels: demux.channels,
+            sample_rate: demux.sample_rate,
+          }
+        Err(error) => raise DecodeError(error)
+      }
+    Vag(demux) =>
+      match
+        @libavcodec.PsxAdpcmDecoder::new(
+          demux.channels,
+          block_align=demux.block_align,
+        ) {
+        Ok(dec) =>
+          {
+            dec: PsxAdpcm(dec),
+            channels: demux.channels,
+            sample_rate: demux.sample_rate,
           }
         Err(error) => raise DecodeError(error)
       }
@@ -3317,6 +3915,18 @@ pub fn AudioDecoder::decode(
       }
       Some(playback_adpcm_frame(pcm, self.channels, self.sample_rate, pkt.pts))
     }
+    ThpAdpcm(dec) => {
+      let pcm = match dec.decode_planar(pkt.data[:]) {
+        Ok(planes) => planes
+        Err(error) => raise DecodeError(error)
+      }
+      Some({
+        samples: pcm.map(row => row.map(v => v.to_double() / 32768.0)),
+        nb_samples: pcm[0].length(),
+        sample_rate: self.sample_rate,
+        pts: Some(pkt.pts),
+      })
+    }
     Afc(dec) => {
       let pcm = match dec.decode(pkt.data[:]) {
         Ok(samples) => samples
@@ -3434,6 +4044,22 @@ pub fn AudioDecoder::decode(
       let scale = if bits == 16 { 32768.0 } else { 2147483648.0 }
       Some(playback_integer_audio_frame(pcm, ch, sr, scale, pkt.pts))
     }
+    WavPack => Some(playback_decode_wavpack_packet(pkt.data, pkt.pts))
+    Shorten => {
+      let out = match
+        @libavcodec.ff_shorten_decode(pkt.data, allow_truncated=true) {
+        Ok(v) => v
+        Err(e) => raise DecodeError(e)
+      }
+      let count = out.samples.length() / out.channels
+      let (center, scale) = if out.bits == 8 { (128, 128.0) } else { (0, 32768.0) }
+      let samples = Array::makei(out.channels, ch => {
+        Array::makei(count, i => {
+          (out.samples[i * out.channels + ch] - center).to_double() / scale
+        })
+      })
+      Some({ samples, nb_samples: count, sample_rate: out.sample_rate, pts: Some(pkt.pts) })
+    }
     Qoa => {
       let (header, pcm) = match @libavcodec.decode_qoa_frame(pkt.data) {
         Ok(v) => v
@@ -3452,6 +4078,8 @@ pub fn AudioDecoder::decode(
     Svx(codec) => {
       let decoded = if codec == "pcm_s16be_planar" {
         @libavcodec.decode_pcm_s16be_planar(self.channels, pkt.data)
+      } else if codec == "pcm_s16le_planar" {
+        @libavcodec.decode_pcm_s16le_planar(self.channels, pkt.data)
       } else {
         @libavcodec.decode_svx_body(codec, self.channels, pkt.data)
       }
@@ -3495,11 +4123,16 @@ pub fn AudioDecoder::decode(
           pkt.pts,
         ),
       )
-    Pcm(_, _) | PcmUnsigned8 | PcmUnsigned16(_) | PcmFloat(_, _) => {
+    Pcm(_, _)
+    | PcmUnsigned8
+    | PcmUnsigned16(_)
+    | PcmUnsigned32(_)
+    | PcmFloat(_, _) => {
       let (little_endian, bytes_per_sample, encoding) = match self.dec {
         Pcm(le, width) => (le, width, SignedPcm)
         PcmFloat(le, width) => (le, width, FloatPcm)
         PcmUnsigned16(le) => (le, 2, UnsignedPcm)
+        PcmUnsigned32(le) => (le, 4, UnsignedPcm)
         _ => (false, 1, UnsignedPcm)
       }
       let frame_bytes = self.channels * bytes_per_sample
@@ -3797,6 +4430,88 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
         None
       }
     }
+    Wv(demux, _) =>
+      if demux.total_samples > 0L && demux.sample_rate > 0 {
+        Some(demux.total_samples.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Nut(demux, _) =>
+      if demux.duration_us > 0L {
+        Some(demux.duration_us.to_double() / 1000000.0)
+      } else {
+        None
+      }
+    RawMlp(demux, _) =>
+      if demux.sample_rate > 0 && demux.access_unit_samples > 0 {
+        Some(
+          (demux.packets.length().to_int64() * demux.access_unit_samples.to_int64()).to_double() /
+          demux.sample_rate.to_double(),
+        )
+      } else {
+        None
+      }
+    RawShorten(_, _) => None
+    Xwma(demux, _) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Oma(demux, _) =>
+      if demux.sample_rate > 0 && !demux.packets.is_empty() {
+        let last = demux.packets[demux.packets.length() - 1]
+        let total = last.pts + last.duration
+        if total > 0L {
+          Some(total.to_double() / demux.sample_rate.to_double())
+        } else {
+          None
+        }
+      } else {
+        None
+      }
+    Brstm(demux) =>
+      if demux.sample_rate > 0 && demux.total_samples > 0L {
+        Some(demux.total_samples.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Fsb(demux) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Msf(demux) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Vag(demux) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Dtshd(demux, _) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Swf(demux) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
+    Sds(demux) =>
+      if demux.sample_rate > 0 && demux.duration > 0L {
+        Some(demux.duration.to_double() / demux.sample_rate.to_double())
+      } else {
+        None
+      }
     FlvAudio(demux, _) => Some(demux.duration)
     SmjpegAudio(track, _, duration_ms) =>
       Some(
@@ -4077,21 +4792,6 @@ pub fn decode_audio_file(
   aptx_rate~ : Int32 = 48000,
   tta_verify_crc~ : Bool = false,
 ) -> DecodedAudio raise MediaError {
-  if data.length() >= 4 && data[:4] == b"ajkg"[:] {
-    return playback_decode_shorten(data, sample_budget)
-  }
-  if data.length() >= 4 && data[:4] == b"wvpk"[:] {
-    return playback_decode_wavpack(data, sample_budget)
-  }
-  if data.length() >= 8 {
-    match data[4:8] {
-      [0xf8, 0x72, 0x6f, 0xba] =>
-        return playback_decode_mlp(data, true, sample_budget)
-      [0xf8, 0x72, 0x6f, 0xbb] =>
-        return playback_decode_mlp(data, false, sample_budget)
-      _ => ()
-    }
-  }
   let mf = MediaFile::open(
     data,
     filename~,
@@ -4100,9 +4800,19 @@ pub fn decode_audio_file(
     aptx_rate~,
     tta_verify_crc~,
   )
+  if mf.source is RawShorten(_, _) {
+    return playback_decode_shorten(data, sample_budget)
+  }
   if mf.source is RawQoa(track, _) && sample_budget is Some(limit) {
     guard track.total_samples * track.channels.to_int64() <= limit else {
       raise DecodeError("decoded audio sample budget exceeded")
+    }
+  }
+  if mf.source is Wv(demux, _) && sample_budget is Some(limit) {
+    if demux.total_samples > 0L {
+      guard demux.total_samples * demux.channels.to_int64() <= limit else {
+        raise DecodeError("decoded audio sample budget exceeded")
+      }
     }
   }
   if mf.source is (RetroAudio(track, _) | WestwoodAud(track, _)) &&

@@ -19388,3 +19388,333 @@ ADPCM/WMA 容器参数转发）及 `playback_dump.mbt`。
   测试 3 项。全量验证：`moon check` wasm / wasm-gc 零错误，新文件零警告，
   `libavformat` 全包 wasm 回归 **1153/1153** 通过。
 
+## §652 WavPack 容器读写与 APEv2 标签（2026-12-02）
+
+对标 FFmpeg 9.0.3 `libavformat/wv.c`、`wvdec.c`、`wvenc.c` 与 `apetag.c`，新增
+`libavformat/wv_demux.mbt` 与 `libavformat/wv_mux.mbt`：
+
+- 解复用：`av_wv_probe`、`av_wv_parse_header`、`av_ape_parse_tag`、`av_wv_open`
+  支持标准 32 字节块头解析、16 档标准采样率、多声道拼块（`WV_FLAG_FINAL_BLOCK`）、
+  子块 `0x0D`（多声道掩码）、`0x0E`（DSD 速率倍率）、`0x27`（自定义 24 位采样率）
+  与尾部 APEv2 / ID3v1 边界识别。接入 `probe_container.mbt`、`probe.mbt`
+  （`FormatId::Wv` → `"wv"`）、`playback.mbt`（`Source::Wv` + `AudioDec::WavPack`，
+  移除 `decode_audio_file` 的硬编码特判，统一走 `MediaFile::open` 管线）与
+  `playback_dump.mbt`。
+- 封装写入：`av_ape_write_tag`、`WvMuxer`、`av_wv_mux` 与 `DecodedAudio::to_wv`
+  实现标准 `.wv` 封装写入，自动回填首块 `total_samples` 并追加 APEv2 头/字段/尾。
+- 对拍：docker `ffmpeg-903-ref:n9.0.3` 生成 4 组 `.wv`（16 位立体声带 APEv2、
+  24 位单声道、5.1 多声道、20 kHz 自定义采样率）。流参数、标签与每包偏移/长度/
+  PTS/时长全部对齐 `ffprobe`；16 位立体声、24 位 S32LE 与 20 kHz 单声道解码 PCM
+  MD5 逐字节一致；`av_wv_mux` 重封装与 FFmpeg 9.0.3 原文件逐字节一致；
+  `DecodedAudio::to_wv` 输出喂给 FFmpeg 9.0.3 反向解码无报错且 PCM MD5 逐字节一致。
+- 向量：`scripts/emit_wv_vectors.py` → `libavformat/wv_vectors_test.mbt`（黑盒测试，
+  配合源码零顶层 `let` 常量，不扩增 `libavformat.whitebox_test.wasm` 的
+  `__moonbit__init` 局部变量）；测试 3 项。
+
+## §653 AVI 音频封装写入（2026-12-02）
+
+对标 FFmpeg 9.0.3 `libavformat/avienc.c` 与 `riffenc.c`，新增
+`libavformat/avi_mux.mbt`：`AviAudioStreamConfig`、`AviMuxer`、`av_avi_mux_audio`
+与 `DecodedAudio::to_avi_pcm`。
+
+- 写入标准 `RIFF AVI ` 容器：`hdrl`（`avih` + `strl`/`strh`/`strf` WAVEFORMATEX +
+  可选 `strn`）、`LIST INFO` 元数据（`INAM`/`IART`/`ICMT`/`ISFT` 等）、`LIST movi`
+  音频块（`00wb`/`01wb` 偶数字节对齐）与 `idx1` 索引表，并回填 `strh.dwLength` 与
+  `dwSuggestedBufferSize`。覆盖 PCM、ADPCM、MP2/MP3（含 `MPEGLAYER3WAVEFORMAT`）、
+  AC-3、DTS、WMA、AAC、FLAC 等音频流。
+- 对拍：PCM 往返与 AC-3 + PCM 双轨测试通过；`DecodedAudio::to_avi_pcm` 与
+  `av_avi_mux_audio`（AC-3）写出文件经 FFmpeg 9.0.3 `ffprobe` 与解码反向实测零报错，
+  元数据与 PCM MD5 逐字节一致。测试文件 `libavformat/avi_mux_test.mbt`（2 项）。
+
+## §654 NUT 音频容器解复用（2026-12-02）
+
+对标 FFmpeg 9.0.3 `libavformat/nutdec.c` 与 `nut.c`，新增
+`libavformat/nut_demux.mbt`：`av_nut_probe`、`av_nut_open` 与
+`NutDemux::packet_data`，接入 `probe_container.mbt`、`probe.mbt`
+（`FormatId::Nut` → `"nut"`）、`playback.mbt`（`Source::Nut`，跳过 0 字节结束占位包）
+与 `playback_dump.mbt`。
+
+- 实现 8 字节 startcode 扫描、`ff_crc04C11DB7_update` 包头/包体 CRC-32 校验、
+  256 项 `frame_code` 表与 `elision_headers` 前缀还原、`STREAM_STARTCODE` 音频 tag
+  映射（`ff_nut_audio_tags` / `ff_nut_audio_extra_tags` / `ff_codec_wav_tags`）、
+  `INFO_STARTCODE` 元数据转换（`Author`→`artist` 等）、`INDEX_STARTCODE` 总时长与
+  `SYNCPOINT_STARTCODE` 时间戳重置及 `ff_lsb2full` PTS 推算。
+- 对拍：docker `ffmpeg-903-ref:n9.0.3` 生成 5 组 `.nut`（MJPEG+22.05k 立体声 PCM
+  带元数据、FLAC 立体声含 0 字节尾包、MP2 立体声含 header elision、AC-3 单声道、
+  Opus 立体声 4 字节 `'Opus'` tag）。流参数、标签、包偏移/大小/PTS 全匹配 `ffprobe`；
+  PCM / FLAC / MP2 完整 S16LE MD5 逐字节一致，AC-3 最大偏差 ≤ 1 LSB，Opus 偏差 ≤ 2 LSB。
+- 向量：`scripts/emit_nut_vectors.py` → `libavformat/nut_vectors_test.mbt`；测试 2 项。
+  全量验证：`moon check` wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包
+  wasm 回归 **1160/1160** 通过。
+
+## §655 MLP / TrueHD 与 Shorten 独立容器解复用及统一接入（2026-12-02）
+
+对标 FFmpeg 9.0.3 `libavformat/mlpdec.c` 与 `shortendec.c`，新增
+`libavformat/mlp_shn_demux.mbt`：
+
+- MLP / TrueHD：`av_mlp_probe`（`0xF8726FBB`）、`av_truehd_probe`（`0xF8726FBA`）、
+  `av_mlp_open`、`av_truehd_open` 与 `MlpDemux::packet_data`，按 Access Unit 精确
+  拆包并输出采样率、声道数、位深、每单元样本数及主同步标记。
+- Shorten：`av_shorten_probe`（`ajkg` + Golomb-Rice 校验 `internal_ftype`/
+  `channels`/`blocksize`）与 `av_shorten_open`（含按比特流解析内嵌 `VERBATIM` WAV
+  头提取采样率与位深）。
+- 统一接线：接入 `probe_container.mbt`、`probe.mbt`（`FormatId::Mlp` → `"mlp"`、
+  `FormatId::TrueHd` → `"truehd"`、`FormatId::Shorten` → `"shn"`）、`playback.mbt`
+  （`Source::RawMlp`、`Source::RawShorten`、`AudioDec::Shorten`，移除
+  `decode_audio_file` 里的硬编码魔数特判及旧 `playback_mlp.mbt`）与
+  `playback_dump.mbt`。
+- 对拍：docker `ffmpeg-903-ref:n9.0.3` 生成 `.mlp` 与 `.thd`（48 kHz 立体声），经
+  `probe`、`av_mlp_open`/`av_truehd_open`、`MediaFile::open` 与 `decode_audio_file`
+  解码输出 S16LE 与参考逐字节 MD5 一致；另构造 v2 `.shn`（带 bit-aligned VERBATIM
+  WAV 头）验证探测、头解析与无损还原。
+- 向量：`scripts/emit_mlp_vectors.py` → `libavformat/mlp_shn_vectors_test.mbt`；
+  测试文件 `libavformat/mlp_shn_demux_test.mbt`（2 项）。
+
+## §656 MPEG-PS / VOB 音频封装写入（2026-12-02）
+
+对标 FFmpeg 9.0.3 `libavformat/mpegenc.c`，新增 `libavformat/mpegps_mux.mbt`：
+`MpegPsStreamConfig`、`MpegPsMuxer`、`av_mpegps_mux_audio` 与
+`DecodedAudio::to_mpegps_lpcm`。
+
+- 写入标准 MPEG-2 Pack Header（`0x000001BA`，含 SCR/mux_rate）、System Header
+  （`0x000001BB`，含音频流 P-STD buffer bound）、MPEG-2 PES 头（33 位 90 kHz PTS、
+  首包 P-STD 扩展与 `0xFF` 填充字节）、Private Stream 1 子头（AC-3 `0x80`、DTS
+  `0x88`、DVD LPCM `0xA0` 含 3 字节参数头）与尾部 `PROGRAM_END_CODE`
+  （`0x000001B9`）；支持 MP1/MP2/MP3（`0xC0–0xDF`）、AC-3、DTS 及 16/24 位 DVD
+  LPCM（24 位按 2 样本帧高位 16-bit BE + 低位 8-bit 打包）。
+- 对拍：16 位立体声 LPCM、24 位单声道 LPCM、AC-3 与 MP2 往返通过；`mbt_lpcm16.vob`、
+  `mbt_lpcm24.vob` 与 `mbt_mp2.mpg` 经 FFmpeg 9.0.3 `ffprobe` 与反向解码零报错，
+  S16LE / S32LE PCM MD5 与参考逐字节一致。测试文件 `libavformat/mpegps_mux_test.mbt`
+  （2 项）。
+
+## §657 AMR 与 3GP 封装写入（2026-12-02）
+
+对标 FFmpeg 9.0.3 `libavformat/amr.c` 与 `movenc.c`（`mov_write_amr_tag`），新增
+`libavformat/amr_mux.mbt`：`AmrMuxer`、`av_amr_mux`、`av_3gp_mux_amr` 与
+`av_3gp_mux_amr_file`。
+
+- 裸 `.amr`/`.awb` 写入 RFC 3267 魔数头（`#!AMR\n` / `#!AMR-WB\n`）并按 FT 模式表
+  校验每帧字节长。
+- 3GP（`.3gp`）写入标准 `ftyp`（`3gp4`）、`mdat` 与 `moov`（含 `samr`/`sawb`
+  AudioSampleEntry + 17 字节 `damr` box：`FFMP`、`0x81FF` mode_set、1 frame/sample，
+  以及 8 kHz / 160 样本或 16 kHz / 320 样本的 `stts`/`stsz`/`stco`）。
+- 对拍：FFmpeg 9.0.3 生成的 AMR-NB 样本经 `av_amr_mux` 重封装与原 `.amr` 逐字节一致；
+  `av_3gp_mux_amr_file` 生成的 `.3gp`（AMR-NB 与 AMR-WB）同时通过本仓库
+  `MediaFile::open` + `decode_audio_file` 往返及 FFmpeg 9.0.3 反向解码实测，AMR-NB
+  解码 PCM MD5 与 FFmpeg 9.0.3 生成的 `ref_nb.3gp` 逐字节一致。
+- 测试文件 `libavformat/amr_mux_test.mbt`（2 项）。全量验证：`moon check` wasm /
+  wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1166/1166** 通过。
+
+## §658 NUT 音频封装写入（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/nutenc.c`，新增 `libavformat/nut_mux.mbt`：
+`NutAudioStreamConfig`、`NutMuxer`、`av_nut_mux_audio` 与 `DecodedAudio::to_nut_pcm`，
+补齐 §654 `nut_demux.mbt` 的写入端闭环。
+
+- 写入标准 NUT v3 封装：25 字节文件魔数、MAIN/STREAM/INFO 重复头、精简合法 256 项
+  `frame_code` 表、按 32 KiB `max_distance` 周期发出的 SYNCPOINT（含全流时间基 PTS
+  重置）、`ff_crc04C11DB7_update` 包头/包体小端 CRC-32 与尾部 1-based 关键帧索引
+  `INDEX` 包；覆盖 PCM（S16/S24/S32/F32/F64/U8/S8/A-law/μ-law）、FLAC、MP2/MP3、
+  AC-3、Opus、AAC、WavPack、ALAC、Vorbis、Speex、WMA 等音频标签。
+- 对拍：单轨 48 kHz 立体声 PCM S16LE（多 SYNCPOINT + 元数据 `artist`↔`Author`）、
+  S24LE 与双轨 FLAC+AC-3 往返通过；导出 `mbt_s16.nut` 与 `mbt_dual.nut` 经
+  `ffmpeg-903-ref:n9.0.3` `ffprobe` 与反向解码零报错，PCM MD5
+  `9634881499918d73cdf7c5fda0dc767c` 与 FLAC MD5 `4aa4b336ea834a793d34026640401c50`
+  与参考逐字节一致。测试文件 `libavformat/nut_mux_test.mbt`（2 项）。
+
+## §659 Microsoft xWMA 容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/xwma.c`，新增 `libavformat/xwma_demux.mbt`：
+`XwmaPacket`、`XwmaDemux`、`av_xwma_probe`、`av_xwma_open` 与 `XwmaDemux::packet_data`，
+并接入 `probe.mbt`（`FormatId::Xwma`）、`probe_container.mbt`、`playback.mbt` 与
+`playback_dump.mbt`。
+
+- 解析 RIFF `XWMA` 的 `fmt `（含 `WAVE_FORMAT_EXTENSIBLE`）、`dpds` 累计解码字节表
+  （计算 `duration` 与逐包 PTS）与 `data` 固定块切包；完整移植 xWMA WMAv2 假码率
+  规范化表及无 extradata 时 WMAv2（6B `[0,0,0,0,31,0]`）/ WMAPro（18B）缺省
+  extradata 合成；`MediaFile::open` 端到端对接 `wma_decoder_new` 与
+  `wmapro_decoder_new`。
+- 对拍：由 `ffmpeg-903-ref:n9.0.3` 生成真实 44.1 kHz 立体声 WMAv2 `.xwm`（经
+  FFmpeg `xwma` demuxer 校验零报错），本仓探测、头解析、`dpds` 时长与 8,192 立体声
+  样本端到端解码全部通过，另测假码率规范化与缺省 extradata 合成。
+
+## §660 Sony OMA（OpenMG Audio）容器读写（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/omadec.c`、`omaenc.c` 与 `oma.c`，新增
+`libavformat/oma.mbt`：`OmaPacket`、`OmaDemux`、`av_oma_probe`、`av_oma_open`、
+`av_oma_mux` 与 `DecodedAudio::to_oma_lpcm`，并接入 `probe.mbt`（`FormatId::Oma`）、
+`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- 读端支持 `ea3`（ID3v2 魔数变体）元数据解析、96 字节 `EA3` 头校验（拒绝加密
+  `eid != 0xFFFF && eid != 0xFF80`），完整解析 ATRAC3（含 14B WAV extradata 合成）、
+  ATRAC3+、ATRAC3AL/ATRAC3PAL（`BLK` 分块）、AAC（ADTS）、MP3 与 LPCM（44.1 kHz
+  立体声 `pcm_s16be`），其中 MP3、AAC（自动提取 ADTS ASC）与 LPCM 接入统一
+  `MediaFile::open` 端到端解码。
+- 写端按 `omaenc.c` 输出 `ea3`（ID3v2.3）+ 96 字节未加密 `EA3` 头与音频负载，支持
+  ATRAC3、ATRAC3+、AAC、MP3 与 LPCM。
+- 对拍：`scripts/emit_xwma_oma_vectors.py` 生成 MP3 / AAC / LPCM 参考 `.oma` 并全部经
+  `ffmpeg-903-ref:n9.0.3` `ffprobe`/`ffmpeg` 零报错验证；本仓 LPCM 解码 MD5
+  `1c1d8fb25e6db7cade4c73ea99b087f7` 与 FFmpeg 9.0.3 逐字节一致，`av_oma_mux`（MP3）
+  与 `DecodedAudio::to_oma_lpcm` 重封装/导出与参考 `.oma` 逐字节完全一致。
+- 向量：`libavformat/xwma_oma_vectors_test.mbt`；测试文件 `libavformat/xwma_oma_test.mbt`
+  （4 项）。全量验证：`moon check` wasm / wasm-gc 零错误，新文件零警告，`libavformat`
+  全包 wasm 回归 **1172/1172** 通过。
+
+## §661 原生 FLAC 容器封装写入与封面读取（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/flacenc.c`，新增 `libavformat/flac_mux.mbt`：
+`FlacPicture`、`FlacSeekPoint`、`FlacMuxer`（`flac_muxer_new` / `add_picture` /
+`update_streaminfo` / `write_packet` / `finish`）、`av_flac_read_pictures` 与
+`DecodedAudio::to_flac`，并更新 `libavformat/playback_cover.mbt` 让 `MediaFile::cover()`
+支持提取原生 FLAC 的 `PICTURE` 封面块。
+
+- 完整输出 `fLaC` 魔数、34 字节 `STREAMINFO`（支持收尾回填更新）、可选 `SEEKTABLE`
+  （18 字节/项，通过 `flac_frame_extent` 记录准确样本号与帧字节偏移）、`PICTURE`
+  附带图片块（严格复刻 `flacenc.c` 的 GIF 拒绝、type 1 须为 32x32 PNG、type 1/2
+  去重与 24 位块长校验）、`VORBIS_COMMENT`（键名按 `ff_vorbiscomment_metadata_conv`
+  正向映射，非标准声道布局自动补充 `WAVEFORMATEXTENSIBLE_CHANNEL_MASK`）与可选
+  `PADDING` 块，并支持 `write_header=false` 裸帧输出模式。
+- 对拍：由本仓 `DecodedAudio::to_flac` 生成含 5 项 Vorbis 评论、1x1 PNG 封面、
+  `SEEKTABLE` 与 64 字节 `PADDING` 的 `.flac` 喂给 `ffmpeg-903-ref:n9.0.3` 反向实测，
+  `ffprobe` 识别 `flac` + 附带 `png` 视频流与全部 5 项规范化标签，`ffmpeg` 零报错
+  解码 MD5 `135d69504e103a675778fa13a36b4fc4` 与源 WAV 逐字节一致。
+- 测试：`libavformat/flac_mux_test.mbt`（2 项）。
+
+## §662 WSD（Wideband Single-bit Data）1-bit DSD 容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/wsddec.c` 与 `libavutil/timecode_internal.c`，新增
+`libavformat/wsd_demux.mbt`：`WsdDemux`、`av_wsd_probe` 与 `av_wsd_open`，并接入
+`probe.mbt`（`FormatId::Wsd`）、`probe_container.mbt` 与 `playback.mbt`（复用
+`DsdAudio` 路径直连 `@libavcodec.dsd_decoder_new`）。
+
+- 支持 `1bit` 魔数探测、v1.0 固定偏移（`0x80`/`0x800`）与 v1.1+ 头指定偏移、
+  24 位 SMPTE BCD `playback_time` 格式化、WSD 声道位掩码映射（含立体声/5.1）、全部
+  10 项固定宽度文本元数据（`title`/`composer`/`song_writer`/`artist`/`album`/`genre`/
+  `date`/`location`/`comment`/`user`）与 `dsd_msbf` 分包索引，至此 DSD 三大容器
+  （DSF / DSDIFF-DFF / WSD）完整闭环。
+- 对拍：`scripts/emit_wsd_vectors.py` 生成标准 DSD64 立体声 `.wsd` 经
+  `ffmpeg-903-ref:n9.0.3` 验证 `wsd`/`dsd_msbf`/352800 Hz/`stereo`/`playback_time=01:23:45:00`
+  与全部文本标签，本仓 `decode_audio_file` 解码 s16le PCM MD5
+  `b0da84fbdc4c99647c237ee026a7e73e` 与 FFmpeg 9.0.3 逐字节完全一致。
+- 向量与测试：`libavformat/wsd_vectors_test.mbt`、`libavformat/wsd_demux_test.mbt`（2 项）。
+
+## §663 RealMedia 音频封装写入（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/rmenc.c`，新增 `libavformat/rm_mux.mbt`：
+`RmAudioMuxer`（`rm_audio_muxer_new` / `write_packet` / `finish`）、`av_rm_mux_ac3` 与
+`DecodedAudio::to_rm_ac3`。
+
+- 完整写出 `.RMF`、`PROP`（回填包统计、毫秒时长与 `data_offset`）、`CONT`
+  （`title`/`author`/`copyright`/`comment`）、`MDPR`（`audio/x-pn-realaudio` +
+  73 字节 `.ra4` 头与采样率 `fscode`/557 补偿）、`DATA` 分包流（`dnet` AC-3 按规范
+  执行 16 位字节交换）及 8 字节尾部，补齐 RealMedia 双向读写能力。
+- 对拍：本仓 `DecodedAudio::to_rm_ac3` 导出带 4 项 `CONT` 标签的 48 kHz 立体声 `.rm`
+  喂给 `ffmpeg-903-ref:n9.0.3`，`ffprobe` 识别 `rm` / `ac3` / `duration=0.128000` 及全部
+  4 项标签，`ffmpeg` 零报错完整解码 24,576 字节 s16le PCM，并经本仓 `av_realmedia_open`
+  与 `decode_audio_file` 完成往返验证。
+- 测试：`libavformat/rm_mux_test.mbt`（2 项）。全量验证：`moon check` wasm / wasm-gc
+  零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1178/1178** 通过。
+
+## §664 Nintendo BRSTM / BFSTM / BCSTM 流音频解复用与通用 THP ADPCM 解码（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/brstm.c` 与 `libavcodec/adpcm.c`（`AV_CODEC_ID_ADPCM_THP` /
+`AV_CODEC_ID_ADPCM_THP_LE`），新增 `libavcodec/adpcm_thp.mbt`（`ThpAdpcmDecoder` 与
+`decode_pcm_s16le_planar`）和 `libavformat/brstm_demux.mbt`（`BrstmDemux`、`av_brstm_probe`、
+`av_bfstm_probe`、`av_brstm_open`、`av_bfstm_open`），接入 `probe.mbt`（`FormatId::Brstm` /
+`FormatId::Bfstm`）、`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- 完整支持大小端 BOM（`0xFEFF`/`0xFFFE`）、`RSTM`（`HEAD` + `ADPC` + `DATA`）与
+  `FSTM`/`CSTM`（段目录 `0x4000`–`0x4003` + `INFO` + `SEEK` + `DATA` 含 24B 偏移与大端
+  BFSTM 小端 SEEK 翻转），支持 `pcm_s8_planar`、`pcm_s16be_planar`、`pcm_s16le_planar`、
+  `adpcm_thp`、`adpcm_thp_le`、`loop_start` 微秒换算元数据及 THP 末块精准截断（并修正
+  上游对 PCM 末块误用 THP 截断公式的问题）。
+- 对拍：`scripts/emit_game_audio_vectors.py` 生成的 4 组向量经 `ffmpeg-903-ref:n9.0.3` 验证，
+  `brstm_thp_stereo`（`f68d2ec43f6a31e5c14be3e2f0d111c8`，含 `loop_start=438` 与末块截断）与
+  `bfstm_thp_le_stereo`（`6bfb3f04f6e9e086415c9a364c68a0b4`）完整 PCM MD5 逐字节一致，
+  `brstm_pcm16be_stereo` / `bcstm_pcm16le_stereo` 完整无损还原。
+
+## §665 FMOD Sample Bank（FSB3 / FSB4）音频容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/fsb.c`，新增 `libavformat/fsb_demux.mbt`（`FsbDemux`、
+`av_fsb_probe`、`av_fsb_open`），接入 `probe.mbt`（`FormatId::Fsb`）、`probe_container.mbt`、
+`playback.mbt` 与 `playback_dump.mbt`。
+
+- 支持 FSB3（`pcm_s16le`、`adpcm_ima_wav`、`adpcm_psx`、`adpcm_thp`）与 FSB4（`adpcm_thp`
+  解码与 `xma2` 头解析），复刻 `0x68`/`0x80` 处系数表 `extradata` 提取与多声道 `adpcm_thp`
+  2 字节交织解包，并在 EOF 处准确停止（不产出上游多读的一块全零包）。
+- 对拍：FSB3 `pcm_s16le`（`63161c0eeb5189a1ef28872c7119a2d1`）、FSB3 `adpcm_psx`
+  （`e41abe50761ff18d3fa57ad5c3b3ffe1`）、FSB3 `adpcm_thp`（`5d4776b66127f888810fda9f919d820c`）
+  与 FSB4 `adpcm_thp`（`4b86dadeb2781c88244b1994e2cf3d06`）解码输出与 FFmpeg 9.0.3 逐字节一致。
+
+## §666 Sony PlayStation MSF 与 VAG 音频容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/msf.c`、`libavformat/vag.c` 与 `libavcodec/adpcm.c`
+（`AV_CODEC_ID_ADPCM_PSX`），扩展 `libavcodec/adpcm_psx.mbt`（`PsxAdpcmDecoder::new`
+支持 1–8 声道与任意 `16 * channels` 倍数 `block_align`），新增
+`libavformat/msf_vag_demux.mbt`（`MsfDemux`、`VagDemux`、`av_msf_probe`、`av_vag_probe`、
+`av_msf_open`、`av_vag_open`），接入 `probe.mbt`（`FormatId::Msf` / `FormatId::Vag`）、
+`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- `av_msf_open` 支持 `pcm_s16be`、`pcm_s16le`、`adpcm_psx`、`mp3`（自动按 MPEG 帧切分接入
+  `Mp3Decoder`）与 `atrac3` 头解析；`av_vag_open` 支持单声道（`0x30`）、双声道（`0x80`）
+  及 `0x1000` 块交织 `VAGp` 布局。
+- 对拍：MSF `adpcm_psx`（`e41abe50761ff18d3fa57ad5c3b3ffe1`）、MSF `pcm_s16be`
+  （`194468ef024b4214cca540ddab382cac`）、MSF `mp3` 端到端解码、VAG 单声道
+  （`d1ee82bfa69cefd4c1d594ddbb461475`）与双声道（`e41abe50761ff18d3fa57ad5c3b3ffe1`）均与
+  FFmpeg 9.0.3 逐字节一致。
+- 向量与测试：`libavformat/game_audio_vectors_test.mbt`、`libavformat/game_audio_demux_test.mbt`
+  （3 项，覆盖 13 组 FFmpeg 9.0.3 校验向量）。全量验证：`moon check` wasm / wasm-gc 零错误，
+  新文件零警告，`libavformat` 全包 wasm 回归 **1181/1181** 通过。
+
+## §667 Raw DTS-HD Master Audio 容器解复用（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/dtshddec.c` 与 `libavcodec/dca.h`（`ff_dca_count_chs_for_mask`），
+新增 `libavformat/dtshd_demux.mbt`（`DtshdDemux`、`av_dtshd_probe`、`av_dtshd_open`），
+接入 `probe.mbt`（`FormatId::Dtshd`）、`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- 完整解析 8 字节类型 + 8 字节 BE64 长度块序列，覆盖 `DTSHDHDR`、`AUPR-HDR`（采样率、
+  总帧数×每帧样本数、`orig_nb_samples`、声道掩码、起止 padding）、`FILEINFO` 元数据与
+  `STRMDATA` 数据块，复用 `dts_open` 按原文件绝对偏移索引 DTS core 帧并直接对接
+  `DcaCoreDecoder`（遇扩展子流时自动回退 1024 字节原始分块）。
+- 对拍：`dtshd_stereo`（48 kHz 立体声 4 帧）经 `ffmpeg-903-ref:n9.0.3` 校验，`ffprobe`
+  识别 `dtshd`/`dts`，提取出的 2,048 字节 DTS 码流 MD5（`ae787be838fb46af7b91e1ad798d82dc`）
+  与 FFmpeg `-c:a copy` 逐字节一致，端到端解码与裸 DTS 解码输出逐比特一致。
+
+## §668 Flash SWF 音频容器解复用与写入（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/swfdec.c` 与 `libavformat/swfenc.c`，新增
+`libavformat/swf_demux.mbt`（`SwfDemux`、`av_swf_probe`、`av_swf_open`）与
+`libavformat/swf_mux.mbt`（`av_swf_mux`），接入 `probe.mbt`（`FormatId::Swf`）、
+`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- 解复用同时支持非压缩 `FWS` 与 zlib 压缩 `CWS`（复用 `@libavcodec.inflate_zlib`），覆盖
+  `SoundStreamHead`/`SoundStreamHead2` + `SoundStreamBlock` 及 `DefineSound` 两种打包方式，
+  支持 `mp3`（自动 `av_mp3_open` 拼帧）、`adpcm_swf`、`nellymoser`、`pcm_s16le`、`pcm_u8`。
+- 写入 `av_swf_mux` 支持纯音频 `FWS` v4 与 `AVM2` v9（`FileAttributes` + `SoundStreamHead2` +
+  `SoundStreamBlock` + `ShowFrame` + `End`）MP3 封装，11025/22050/44100 Hz 单/双声道。
+- 对拍：FFmpeg 9.0.3 原生生成的 `swf_fws_mp3`（2,179 字节）提取 MP3 裸流 MD5
+  （`5d1f9810701e926ab05d2ea9018471c5`）与 FFmpeg `-c:a copy` 逐字节一致，使用 `av_swf_mux`
+  重封装回的 2,179 字节与 FFmpeg 9.0.3 `swfenc.c` 输出 **逐字节完全一致**；压缩 `CWS`
+  `pcm_s16le`（`1cb0d8a14da77bbbc5e1ae86462f2456`）、`DefineSound` `pcm_u8`
+  （`d93dcae67cf0fdd0dd8c77917d80a8f8`）与 `DefineSound` `adpcm_swf`
+  （`abb1b0af86a9facf09bd0eabb27e0bb5`）端到端 PCM MD5 与 FFmpeg 9.0.3 逐字节一致。
+
+## §669 EPAF、PVF 与 MIDI SDS 音频容器解复用及 32 位无符号 PCM 解码（2026-12-03）
+
+对标 FFmpeg 9.0.3 `libavformat/epafdec.c`、`libavformat/pvfdec.c` 与 `libavformat/sdsdec.c`，
+新增 `libavformat/pcm_containers_demux.mbt`（`av_epaf_probe`/`av_epaf_open`、`av_pvf_probe`/
+`av_pvf_open`、`SdsDemux`/`av_sds_probe`/`av_sds_open`），在 `libavformat/playback.mbt`
+补充 `PcmUnsigned32`（`pcm_u32le`/`pcm_u32be`）解码支持，并接入 `probe.mbt`
+（`FormatId::Epaf`/`Pvf`/`Sds`）、`probe_container.mbt`、`playback.mbt` 与 `playback_dump.mbt`。
+
+- EPAF（`.paf`/`.fap`）支持大小端 2048 字节头、`pcm_s16le`/`pcm_s16be`/`pcm_s8`；
+  PVF（`.pvf`）支持 `PVF1\n` 文本头解析及 8/16/32 位大端 PCM；
+  SDS（`.sds`）支持 8–28 位 7-bit 打包采样（每样本 2/3/4 字节 -> `pcm_u32le`）与采样周期换算。
+- 对拍：8 组向量（EPAF LE s16 / BE s16 / s8、PVF s16be / s32be、SDS 12/16/24-bit）端到端
+  s16le PCM MD5 与 FFmpeg 9.0.3 全部逐字节一致。
+- 向量与测试：`scripts/emit_containers_batch6_vectors.py`、`libavformat/containers_batch6_vectors_test.mbt`、
+  `libavformat/containers_batch6_test.mbt`（3 项，覆盖 13 组向量）。全量验证：`moon check`
+  wasm / wasm-gc 零错误，新文件零警告，`libavformat` 全包 wasm 回归 **1184/1184** 通过。
+
+
+

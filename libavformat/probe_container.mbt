@@ -440,3 +440,141 @@ fn probe_mpegps(pd : ProbeData) -> Int32 {
     score
   }
 }
+
+// ---------------------------------------------------------------------------
+// WavPack (wvdec.c: wv_probe)
+// ---------------------------------------------------------------------------
+
+///|
+/// `wv_probe`: `wvpk` header with valid block size and version 0x402..=0x410. */
+fn probe_wv(pd : ProbeData) -> Int32 {
+  if av_wv_probe(pd.buf) {
+    probe_score_max
+  } else {
+    0
+  }
+}
+
+// ---------------------------------------------------------------------------
+// NUT (nutdec.c: nut_probe)
+// ---------------------------------------------------------------------------
+
+///|
+/// `nut_probe`: scan for the 8-byte `MAIN_STARTCODE`. */
+fn probe_nut(pd : ProbeData) -> Int32 {
+  if av_nut_probe(pd.buf) {
+    probe_score_max
+  } else {
+    0
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MLP / TrueHD / Shorten (mlpdec.c, shortendec.c)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_mlp(pd : ProbeData) -> Int32 {
+  av_mlp_probe(pd.buf)
+}
+
+///|
+fn probe_truehd(pd : ProbeData) -> Int32 {
+  av_truehd_probe(pd.buf)
+}
+
+///|
+fn probe_shorten(pd : ProbeData) -> Int32 {
+  av_shorten_probe(pd.buf)
+}
+
+// ---------------------------------------------------------------------------
+// Microsoft xWMA (xwma.c: xwma_probe) & Sony OMA (omadec.c: oma_read_probe)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_xwma(pd : ProbeData) -> Int32 {
+  if av_xwma_probe(pd.buf) {
+    probe_score_max
+  } else {
+    0
+  }
+}
+
+///|
+fn probe_oma(pd : ProbeData) -> Int32 {
+  av_oma_probe(pd.buf)
+}
+
+// ---------------------------------------------------------------------------
+// Wideband Single-bit Data (wsddec.c: wsd_probe)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_wsd(pd : ProbeData) -> Int32 {
+  if av_wsd_probe(pd.buf) {
+    probe_score_max
+  } else {
+    0
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Nintendo BRSTM / BFSTM / BCSTM (brstm.c), FMOD FSB (fsb.c),
+// Sony PlayStation MSF (msf.c) & VAG (vag.c)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_brstm(pd : ProbeData) -> Int32 {
+  av_brstm_probe(pd.buf)
+}
+
+///|
+fn probe_bfstm(pd : ProbeData) -> Int32 {
+  av_bfstm_probe(pd.buf)
+}
+
+///|
+fn probe_fsb(pd : ProbeData) -> Int32 {
+  av_fsb_probe(pd.buf)
+}
+
+///|
+fn probe_msf(pd : ProbeData) -> Int32 {
+  av_msf_probe(pd.buf)
+}
+
+///|
+fn probe_vag(pd : ProbeData) -> Int32 {
+  av_vag_probe(pd.buf)
+}
+
+// ---------------------------------------------------------------------------
+// Raw DTS-HD (dtshddec.c), Flash SWF (swfdec.c),
+// EPAF (epafdec.c), PVF (pvfdec.c), MIDI Sample Dump Standard (sdsdec.c)
+// ---------------------------------------------------------------------------
+
+///|
+fn probe_dtshd(pd : ProbeData) -> Int32 {
+  av_dtshd_probe(pd.buf)
+}
+
+///|
+fn probe_swf(pd : ProbeData) -> Int32 {
+  av_swf_probe(pd.buf)
+}
+
+///|
+fn probe_epaf(pd : ProbeData) -> Int32 {
+  av_epaf_probe(pd.buf)
+}
+
+///|
+fn probe_pvf(pd : ProbeData) -> Int32 {
+  av_pvf_probe(pd.buf)
+}
+
+///|
+fn probe_sds(pd : ProbeData) -> Int32 {
+  av_sds_probe(pd.buf)
+}
