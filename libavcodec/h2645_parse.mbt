@@ -419,6 +419,14 @@ pub fn ff_h2645_packet_split(
 }
 
 ///|
+/// Annex B H.264 convenience entry for callers outside libavcodec.
+pub fn ff_h2645_packet_split_annexb_h264(
+  buf : Bytes,
+) -> Result[H2645Packet, String] {
+  ff_h2645_packet_split(buf, 4, H264, false)
+}
+
+///|
 /// `ff_h2645_unit_requires_zero_byte` (H.264 §B.1.2 / H.265 §B.2.2): whether
 /// the given NAL type needs an extra zero byte when written as Annex B.
 pub fn ff_h2645_unit_requires_zero_byte(

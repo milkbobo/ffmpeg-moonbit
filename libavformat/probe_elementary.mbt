@@ -9,6 +9,42 @@
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 // ---------------------------------------------------------------------------
+// Raw H.264 (h264dec.c: h264_probe)
+// ---------------------------------------------------------------------------
+
+///|
+/// `h264_probe`: require parameter sets plus an IDR or several ordinary
+/// slices. The score is one above MPEG-PS, matching FFmpeg's raw H.264 demuxer.
+/// Copyright (c) 2008 Michael Niedermayer. LGPL-2.1-or-later.
+/// Modified for MoonBit on 2026-12-04.
+fn probe_h264(pd : ProbeData) -> Int32 {
+  let pkt = match @libavcodec.ff_h2645_packet_split_annexb_h264(pd.buf) {
+    Ok(v) => v
+    Err(_) => return 0
+  }
+  let mut sps = 0
+  let mut pps = 0
+  let mut idr = 0
+  let mut slices = 0
+  for nal in pkt.nals {
+    if nal.nal_type == 7 {
+      sps = sps + 1
+    } else if nal.nal_type == 8 {
+      pps = pps + 1
+    } else if nal.nal_type == 5 {
+      idr = idr + 1
+    } else if nal.nal_type == 1 {
+      slices = slices + 1
+    }
+  }
+  if sps > 0 && pps > 0 && (idr > 0 || slices > 3) {
+    probe_score_extension + 1
+  } else {
+    0
+  }
+}
+
+// ---------------------------------------------------------------------------
 // ADTS AAC (aacdec.c: adts_aac_probe)
 // ---------------------------------------------------------------------------
 

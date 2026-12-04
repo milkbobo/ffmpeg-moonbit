@@ -5,6 +5,9 @@
 /// `matroska_parse_frame`/`matroska_parse_cluster` from FFmpeg 9.0.3
 /// `libavformat/matroskadec.c`.
 ///
+/// Copyright (c) 2003-2008 The FFmpeg Project.
+/// LGPL-2.1-or-later. Modified for MoonBit on 2026-12-04.
+///
 /// Out of scope (later work, per README): BlockAdditions side data
 /// (recognised, parsed into the block record, not attached to packets),
 /// header-removal compression application, RM audio / WebVTT / wavpack /

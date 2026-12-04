@@ -3,7 +3,8 @@
 /// CAVLC/CABAC macroblocks, 4x4/8x8 transforms, intra/inter prediction,
 /// multiple slices sharing one picture and the in-loop deblocking filter.
 ///
-/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2003 Michael Niedermayer.
+/// LGPL-2.1-or-later. Modified for MoonBit on 2026-12-04.
 ///
 /// Scope: 8..14-bit 4:0:0/4:2:0/4:2:2/4:4:4 frame-coded I/P/B pictures,
 /// CAVLC/CABAC, 4x4/8x8, I_PCM, slice-local prediction, weighted prediction,

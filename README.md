@@ -22,7 +22,7 @@
 
 | 格式 | 解码 | 编码 |
 | --- | --- | --- |
-| H.264、HEVC（H.265） | 已实现 I/P/B 帧 | 已实现，可输出 MP4 |
+| H.264、HEVC（H.265） | 已实现 I/P/B 帧；H.264 支持裸 Annex B（`.h264`/`.264`/`.avc`）探测、按访问单元分包和抽帧 | 已实现，可输出 MP4 |
 | AV1 | 已实现关键帧、帧间帧及 film grain 等工具 | 已实现关键帧、帧间帧、多参考帧、per-SB 64x64/32x32 分割与 NEARMV 栈复用，目标码率控制待实现 |
 | VP9 | 已实现 Profile 0–3 | 未实现 |
 | MJPEG、PNG/APNG | 已实现，MJPEG 支持部分格式 | 已实现 8 位 baseline MJPEG，以及 8/16 位 PNG 和全画幅 APNG |
@@ -132,6 +132,16 @@
 IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 的小端封装和 RIFX 的大端封装。
 
 **其他边界**　H.264 SP/SI、硬件加速、完整滤镜图和 DRM 密钥协商均未覆盖。各格式的具体限制和验证样例见[移植记录](doc/PORTING_HISTORY.md)。
+
+### 裸 H.264 Annex B
+
+`probe`、`dump-packets` 和 `extract-frame` 可直接读取 `.h264`、`.264`、`.avc` 等裸 Annex B 流。分包以访问单元为单位，时间戳沿用 FFmpeg 裸视频解复用器的默认 25 fps；码流自带 SPS/PPS 时无需额外 extradata 文件。
+
+```sh
+moon run --target wasm cmd/probe -- input.h264
+moon run --target wasm cmd/dump-packets -- input.h264 --limit 10
+moon run --target wasm cmd/extract-frame -- input.h264 --index 0 --output frame.yuv
+```
 
 ### DFPWM1a 解码和编码
 

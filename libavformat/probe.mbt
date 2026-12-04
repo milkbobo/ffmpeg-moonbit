@@ -4,7 +4,8 @@
 /// `av_match_ext`) plus the `read_probe` callbacks of every demuxer this
 /// port already implements.
 ///
-/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2000, 2001, 2002 Fabrice Bellard.
+/// LGPL-2.1-or-later. Modified for MoonBit on 2026-12-04.
 ///
 /// Design notes:
 /// - FFmpeg walks a table of `AVInputFormat` and keeps the highest `read_probe`
@@ -92,6 +93,7 @@ pub(all) enum FormatId {
   Gdv
   Genh
   Gxf
+  H264
   Hls
   Iss
   Kvag
@@ -217,6 +219,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Gdv => "gdv"
     Genh => "genh"
     Gxf => "gxf"
+    H264 => "h264"
     Hls => "hls"
     Iss => "iss"
     Kvag => "kvag"
@@ -353,6 +356,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Gsm => "gsm"
     Genh => "genh"
     Gxf | Lxf => ""
+    H264 => "h26l,h264,264,avc"
     Hls => "m3u8,m3u"
     Loas => "loas,latm"
     Mca => "mca"
@@ -479,6 +483,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Fwse => ""
     G722 | G7231 | G726 | G726Le | Dfpwm | Aptx | AptxHd => ""
     Gsm => ""
+    H264 => ""
     Hls => "application/vnd.apple.mpegurl"
     Loas => ""
     Matroska => "video/x-matroska"
@@ -808,6 +813,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Genh, probe: probe_genh, },
     { id: Gsm, probe: probe_gsm, },
     { id: Gxf, probe: probe_gxf, },
+    { id: H264, probe: probe_h264, },
     { id: Hls, probe: probe_hls, },
     { id: Loas, probe: probe_loas, },
     { id: Lxf, probe: probe_lxf, },

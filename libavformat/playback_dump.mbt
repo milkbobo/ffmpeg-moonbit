@@ -32,6 +32,7 @@ fn MediaFile::stream_timebase(
         None
       }
     }
+    RawH264(_) => Some((1200000.0, 0.0))
     Mkv(mh) => Some((1.0e9 / mh.time_scale.to_double(), 0.0))
     OggOpus(_) => Some((48000.0, 0.0))
     OggVorbis(demux) => Some((demux.sample_rate.to_double(), 0.0))

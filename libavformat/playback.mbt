@@ -119,6 +119,7 @@ pub struct AudioFrame {
 /// The demuxer behind a `MediaFile`.
 pub(all) enum Source {
   Mov(Mp4Movie, Bytes)
+  RawH264(RawH264Track)
   Mkv(MatroskaHeader)
   OggOpus(OggOpusDemux)
   OggVorbis(OggVorbisDemux)
@@ -297,6 +298,27 @@ pub fn MediaFile::open(
         streams,
         source: Mov(movie, data),
         cursor: Array::make(movie.tracks.length(), 0),
+      }
+    }
+    H264 => {
+      let track = match av_h264_open(data) {
+        Ok(v) => v
+        Err(e) => raise DemuxError(e)
+      }
+      {
+        format_name: format.name(),
+        streams: [{
+          index: 0,
+          media_type: MediaType::Video,
+          codec_id: "h264",
+          sample_rate: 0,
+          channels: 0,
+          width: track.width,
+          height: track.height,
+          extradata: Some(track.extradata),
+        }],
+        source: RawH264(track),
+        cursor: [0],
       }
     }
     Matroska => {
@@ -1806,6 +1828,18 @@ pub fn MediaFile::next_packet(
       })
     }
     ProPinball(bank, data) => bank.next_packet(data, self.cursor)
+    RawH264(track) => {
+      let index = self.cursor[0]
+      guard index < track.packets.length() else { return None }
+      self.cursor[0] = index + 1
+      let p = track.packets[index]
+      Some({
+        stream_index: 0,
+        data: p.data,
+        pts: p.pts,
+        keyframe: p.is_keyframe,
+      })
+    }
     Mkv(mh) => {
       let cur = self.cursor[0]
       if cur >= mh.packets.length() {
@@ -5533,6 +5567,12 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
         Some(movie.duration.to_double() / movie.timescale.to_double())
       } else {
         None
+      }
+    RawH264(track) =>
+      if track.packets.is_empty() {
+        None
+      } else {
+        Some(track.packets.length().to_double() / 25.0)
       }
     Mkv(mh) =>
       if mh.duration > 0.0 && mh.time_scale > 0UL {

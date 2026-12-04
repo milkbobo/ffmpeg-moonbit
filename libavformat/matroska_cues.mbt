@@ -3,7 +3,8 @@
 /// FFmpeg 9.0.3 `libavformat/matroskadec.c` (`matroska_parse_cues`,
 /// `matroska_cuepoint`, `matroska_seek`).
 ///
-/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2003-2008 The FFmpeg Project.
+/// LGPL-2.1-or-later. Modified for MoonBit on 2026-12-04.
 ///
 /// The parser is standalone over an in-memory file: it locates the Segment and
 /// walks level-1 elements until Cues, avoiding the deferred-cue machinery of the

@@ -3,6 +3,9 @@
 /// `libavformat/matroskadec.c` — the `ebml_header[]`/`ebml_syntax[]`
 /// tables and the validation chain at the top of `matroska_read_header`.
 ///
+/// Copyright (c) 2003-2008 The FFmpeg Project.
+/// LGPL-2.1-or-later. Modified for MoonBit on 2026-12-04.
+///
 /// The C's static syntax tables write through `data + offset`; here the
 /// tables are built per parse by a factory whose `sink` closures capture the
 /// `EbmlHeader`, and the defaults of `ebml_parse_nest`'s pre-pass are applied

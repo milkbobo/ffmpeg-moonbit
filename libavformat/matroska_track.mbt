@@ -4,6 +4,9 @@
 /// `matroska_track_video[]`, `matroska_track_audio[]`,
 /// `matroska_track_encodings[]`, `matroska_block_addition_mapping[]`).
 ///
+/// Copyright (c) 2003-2008 The FFmpeg Project.
+/// LGPL-2.1-or-later. Modified for MoonBit on 2026-12-04.
+///
 /// Out of scope (later slices, per README): TrackOperation (3D plane
 /// combining), VideoColour/VideoProjection masters and content encryption —
 /// recognised and skipped. Content encodings are parsed into records but not
