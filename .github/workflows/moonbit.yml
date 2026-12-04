@@ -9,7 +9,7 @@ permissions:
 jobs:
   check-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -42,9 +42,33 @@ jobs:
           grep -Eq 'ok=[0-9]+ bad=0' /tmp/moon-pkg-tests.log
           ! grep -q '^BAD:' /tmp/moon-pkg-tests.log
 
-      - name: MoonBit test (libavcodec batches)
+  libavcodec-tests:
+    name: libavcodec (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [black-box, white-box]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Show MoonBit version
+        run: moon version --all
+
+      - name: Update MoonBit registry
+        run: moon update
+
+      - name: MoonBit test (${{ matrix.suite }})
         run: |
           set -euo pipefail
-          bash scripts/_run_libavcodec_tests.sh /tmp/libavcodec-tests.log || true
-          cat /tmp/libavcodec-tests.log
-          grep -Eq 'failed=0.*bad=0' /tmp/libavcodec-tests.log
+          log="/tmp/libavcodec-${{ matrix.suite }}.log"
+          bash scripts/_run_libavcodec_tests.sh "$log" "${{ matrix.suite }}"
+          grep -Eq 'failed=0.*bad=0' "$log"

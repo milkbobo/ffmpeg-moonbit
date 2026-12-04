@@ -13,6 +13,11 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 
 LOG="${1:-/tmp/libavcodec_batches.log}"
+MODE="${2:-all}"
+case "$MODE" in
+  all|black-box|white-box) ;;
+  *) echo "usage: $0 [logfile] [all|black-box|white-box]" >&2; exit 2 ;;
+esac
 : > "$LOG"
 
 BATCH_FILES=15
@@ -27,6 +32,7 @@ run_batch() {
   local target="$1"; shift
   local files=("$@")
   [ ${#files[@]} -eq 0 ] && return 0
+  printf 'RUN %s n=%s\n' "$target" "${#files[@]}" | tee -a "$LOG"
   local cmd=(moon test --target "$target" --no-render)
   cmd+=("${files[@]}")
   local start end dur out line pass fail rc
@@ -45,12 +51,12 @@ run_batch() {
   local tag="ok"
   if [ "$rc" -ne 0 ]; then
     tag="RC=$rc"; NFAIL=$((NFAIL + 1))
-    printf '%s\n' "$out" | tail -20 >> "$LOG"
+    printf '%s\n' "$out" | tail -20 | tee -a "$LOG" >&2
   else
     NPASS=$((NPASS + 1))
   fi
   printf '[%4ss] %-10s n=%-3s pass=%-4s fail=%-3s %s\n' \
-    "$dur" "$target" "${#files[@]}" "$pass" "$fail" "$tag" >> "$LOG"
+    "$dur" "$target" "${#files[@]}" "$pass" "$fail" "$tag" | tee -a "$LOG"
 }
 
 batch_files() {
@@ -84,16 +90,20 @@ while IFS= read -r f; do enc_wb+=("$f"); done < <(ls libavcodec/*_wbtest.mbt 2>/
 rest_wb=()
 while IFS= read -r f; do rest_wb+=("$f"); done < <(ls libavcodec/*_wbtest.mbt 2>/dev/null | grep -v 'h264_enc')
 
-echo "=== black-box (wasm) ===" | tee -a "$LOG"
-# H.264 encoder tests are RD-heavy (h264_enc_brc_test alone takes ~220s),
-# so they get their own small batches.
-batch_files wasm 5 "${enc_bb[@]}"
-batch_files wasm 15 "${rest_bb[@]}"
+if [ "$MODE" = "all" ] || [ "$MODE" = "black-box" ]; then
+  echo "=== black-box (wasm) ===" | tee -a "$LOG"
+  # H.264 encoder tests are RD-heavy (h264_enc_brc_test alone takes ~220s),
+  # so they get their own small batches.
+  batch_files wasm 5 "${enc_bb[@]}"
+  batch_files wasm 15 "${rest_bb[@]}"
+fi
 
-echo "=== white-box (wasm-gc) ===" | tee -a "$LOG"
-batch_files wasm-gc 5 "${enc_wb[@]}"
-batch_files wasm-gc 15 "${rest_wb[@]}"
+if [ "$MODE" = "all" ] || [ "$MODE" = "white-box" ]; then
+  echo "=== white-box (wasm-gc) ===" | tee -a "$LOG"
+  batch_files wasm-gc 5 "${enc_wb[@]}"
+  batch_files wasm-gc 15 "${rest_wb[@]}"
+fi
 
 echo "=== SUMMARY ===" | tee -a "$LOG"
 echo "libavcodec: passed=$TPASS failed=$TFAIL  batches ok=$NPASS bad=$NFAIL  elapsed=${ELAPSED}s" | tee -a "$LOG"
-exit 0
+[ "$NFAIL" -eq 0 ] && [ "$TFAIL" -eq 0 ]
