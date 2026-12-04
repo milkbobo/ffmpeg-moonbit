@@ -145,13 +145,19 @@ fn vec_gxf_multi() -> Bytes {
 }
 
 ///|
-fn ref_md5_gxf_multi_pcm16() -> String { "32971298ae0a12f50ff5871c33ce908e" }
+fn ref_md5_gxf_multi_pcm16() -> String {
+  "32971298ae0a12f50ff5871c33ce908e"
+}
 
 ///|
-fn ref_md5_gxf_multi_pcm24() -> String { "57e37b9eb866072dea4096c7a5593c85" }
+fn ref_md5_gxf_multi_pcm24() -> String {
+  "57e37b9eb866072dea4096c7a5593c85"
+}
 
 ///|
-fn ref_stream_md5_gxf_multi_ac3() -> String { "95bdbec2a155c67660f71c5793746c51" }
+fn ref_stream_md5_gxf_multi_ac3() -> String {
+  "95bdbec2a155c67660f71c5793746c51"
+}
 
 ///|
 fn vec_lxf_s16() -> Bytes {
@@ -207,7 +213,9 @@ fn vec_lxf_s16() -> Bytes {
 }
 
 ///|
-fn ref_md5_lxf_s16_pcm() -> String { "361efc853641f49a7be5be9ab01d9129" }
+fn ref_md5_lxf_s16_pcm() -> String {
+  "361efc853641f49a7be5be9ab01d9129"
+}
 
 ///|
 fn vec_lxf_s24() -> Bytes {
@@ -247,7 +255,9 @@ fn vec_lxf_s24() -> Bytes {
 }
 
 ///|
-fn ref_md5_lxf_s24_pcm() -> String { "d552a4cc208599d5e9ded98e9a3e255b" }
+fn ref_md5_lxf_s24_pcm() -> String {
+  "d552a4cc208599d5e9ded98e9a3e255b"
+}
 
 ///|
 fn vec_lxf_s32() -> Bytes {
@@ -295,7 +305,9 @@ fn vec_lxf_s32() -> Bytes {
 }
 
 ///|
-fn ref_md5_lxf_s32_pcm() -> String { "d552a4cc208599d5e9ded98e9a3e255b" }
+fn ref_md5_lxf_s32_pcm() -> String {
+  "d552a4cc208599d5e9ded98e9a3e255b"
+}
 
 ///|
 fn vec_genh_psx() -> Bytes {
@@ -322,7 +334,9 @@ fn vec_genh_psx() -> Bytes {
 }
 
 ///|
-fn ref_md5_genh_psx_pcm() -> String { "b796753aeb351367b45f13b75a7ff9f8" }
+fn ref_md5_genh_psx_pcm() -> String {
+  "b796753aeb351367b45f13b75a7ff9f8"
+}
 
 ///|
 fn vec_genh_thp() -> Bytes {
@@ -343,7 +357,9 @@ fn vec_genh_thp() -> Bytes {
 }
 
 ///|
-fn ref_md5_genh_thp_pcm() -> String { "272035e2f4d65d10caf168d1cd9741eb" }
+fn ref_md5_genh_thp_pcm() -> String {
+  "272035e2f4d65d10caf168d1cd9741eb"
+}
 
 ///|
 fn vec_genh_pcm16be() -> Bytes {
@@ -374,7 +390,9 @@ fn vec_genh_pcm16be() -> Bytes {
 }
 
 ///|
-fn ref_md5_genh_pcm16be_pcm() -> String { "2d1927b9b5e8ce0f6c0e91aa82e0367b" }
+fn ref_md5_genh_pcm16be_pcm() -> String {
+  "2d1927b9b5e8ce0f6c0e91aa82e0367b"
+}
 
 ///|
 fn vec_genh_imawav() -> Bytes {
@@ -396,7 +414,9 @@ fn vec_genh_imawav() -> Bytes {
 }
 
 ///|
-fn ref_md5_genh_imawav_pcm() -> String { "77660a6cbdc81c2b433cee61ab349a14" }
+fn ref_md5_genh_imawav_pcm() -> String {
+  "77660a6cbdc81c2b433cee61ab349a14"
+}
 
 ///|
 fn vec_aix_dual() -> Bytes {
@@ -452,10 +472,14 @@ fn vec_aix_dual() -> Bytes {
 }
 
 ///|
-fn ref_md5_aix_dual_st0() -> String { "f4ade3c5aa177288f692416a2712bc5a" }
+fn ref_md5_aix_dual_st0() -> String {
+  "f4ade3c5aa177288f692416a2712bc5a"
+}
 
 ///|
-fn ref_md5_aix_dual_st1() -> String { "ae70e86413cb631f8b83d54d24960eb2" }
+fn ref_md5_aix_dual_st1() -> String {
+  "ae70e86413cb631f8b83d54d24960eb2"
+}
 
 ///|
 fn vec_ads_psx() -> Bytes {
@@ -477,7 +501,9 @@ fn vec_ads_psx() -> Bytes {
 }
 
 ///|
-fn ref_md5_ads_psx_pcm() -> String { "0ba9bb4842f4440806a6988484c355f6" }
+fn ref_md5_ads_psx_pcm() -> String {
+  "0ba9bb4842f4440806a6988484c355f6"
+}
 
 ///|
 fn vec_ads_pcm16() -> Bytes {
@@ -503,7 +529,9 @@ fn vec_ads_pcm16() -> Bytes {
 }
 
 ///|
-fn ref_md5_ads_pcm16_pcm() -> String { "0416c6c6ad77fc2e424ea2c2a16eec45" }
+fn ref_md5_ads_pcm16_pcm() -> String {
+  "0416c6c6ad77fc2e424ea2c2a16eec45"
+}
 
 ///|
 fn vec_vpk_psx() -> Bytes {
@@ -526,7 +554,9 @@ fn vec_vpk_psx() -> Bytes {
 }
 
 ///|
-fn ref_md5_vpk_psx_pcm() -> String { "c1df7a140accfc0d1ca2faeb2c961eef" }
+fn ref_md5_vpk_psx_pcm() -> String {
+  "c1df7a140accfc0d1ca2faeb2c961eef"
+}
 
 ///|
 fn vec_vpk_partial() -> Bytes {
@@ -549,7 +579,9 @@ fn vec_vpk_partial() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_vpk_partial_stream() -> String { "ef16b11cccad28e5ac3c9616b1fad10f" }
+fn ref_stream_md5_vpk_partial_stream() -> String {
+  "ef16b11cccad28e5ac3c9616b1fad10f"
+}
 
 ///|
 fn vec_svag_psx() -> Bytes {
@@ -696,7 +728,9 @@ fn vec_svag_psx() -> Bytes {
 }
 
 ///|
-fn ref_md5_svag_psx_pcm() -> String { "38cb5228f6669ec6de24dbc6ba95ae16" }
+fn ref_md5_svag_psx_pcm() -> String {
+  "38cb5228f6669ec6de24dbc6ba95ae16"
+}
 
 ///|
 fn vec_xvag_be_psx() -> Bytes {
@@ -719,7 +753,9 @@ fn vec_xvag_be_psx() -> Bytes {
 }
 
 ///|
-fn ref_md5_xvag_be_psx_pcm() -> String { "b111128c3d67e24766977b0084a6e92d" }
+fn ref_md5_xvag_be_psx_pcm() -> String {
+  "b111128c3d67e24766977b0084a6e92d"
+}
 
 ///|
 fn vec_xvag_le_mp3() -> Bytes {
@@ -839,4 +875,6 @@ fn vec_xvag_le_mp3() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_xvag_le_mp3_stream() -> String { "0e17d254ac077e5d0e489c09469792e9" }
+fn ref_stream_md5_xvag_le_mp3_stream() -> String {
+  "0e17d254ac077e5d0e489c09469792e9"
+}

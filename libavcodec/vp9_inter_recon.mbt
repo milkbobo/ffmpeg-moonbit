@@ -83,6 +83,113 @@ fn vp9_emulated_edge(
 /// are the sub-pel phases (0..15, 0 = integer).  `filter` is the FilterMode
 /// (0 regular, 1 smooth, 2 sharp, 3 bilinear); `avg` selects the
 /// compound-average variant that blends into the existing destination.
+#cfg(any(target="native", target="wasm"))
+fn Vp9Decoder::mc_kernel(
+  self : Vp9Decoder,
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  w : Int32,
+  h : Int32,
+  fx : Int32,
+  fy : Int32,
+  filter : Int32,
+  avg : Bool,
+) -> Unit {
+  if fx == 0 && fy == 0 {
+    @vp9_mc_v128.vp9_fpel_copy_v128(
+      dst,
+      dst_off,
+      dst_stride,
+      src,
+      src_off,
+      src_stride,
+      w,
+      h,
+      avg~,
+    )
+    return
+  }
+  if filter == 3 {
+    @vp9_mc_v128.vp9_bilinear_v128(
+      dst,
+      dst_off,
+      dst_stride,
+      src,
+      src_off,
+      src_stride,
+      w,
+      h,
+      fx,
+      fy,
+      self.pixel_max,
+      avg~,
+    )
+    return
+  }
+  let ftab = vp9_filter_to_table(filter)
+  let filters = vp9_subpel_filters
+  if fy == 0 {
+    let fb = ftab * 128 + fx * 8
+    let c = Array::makei(8, k => filters[fb + k])
+    @vp9_mc_v128.vp9_8tap_1d_h_v128(
+      dst,
+      dst_off,
+      dst_stride,
+      src,
+      src_off,
+      src_stride,
+      w,
+      h,
+      c,
+      self.pixel_max,
+      avg~,
+    )
+  } else if fx == 0 {
+    let fb = ftab * 128 + fy * 8
+    let c = Array::makei(8, k => filters[fb + k])
+    @vp9_mc_v128.vp9_8tap_1d_v_v128(
+      dst,
+      dst_off,
+      dst_stride,
+      src,
+      src_off,
+      src_stride,
+      w,
+      h,
+      c,
+      self.pixel_max,
+      avg~,
+    )
+  } else {
+    let fb = ftab * 128 + fx * 8
+    let fb2 = ftab * 128 + fy * 8
+    let cx = Array::makei(8, k => filters[fb + k])
+    let cy = Array::makei(8, k => filters[fb2 + k])
+    @vp9_mc_v128.vp9_8tap_1d_hv_v128(
+      dst,
+      dst_off,
+      dst_stride,
+      src,
+      src_off,
+      src_stride,
+      self.mc_tmp,
+      64,
+      w,
+      h,
+      cx,
+      cy,
+      self.pixel_max,
+      avg~,
+    )
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn Vp9Decoder::mc_kernel(
   self : Vp9Decoder,
   dst : FixedArray[Int32],

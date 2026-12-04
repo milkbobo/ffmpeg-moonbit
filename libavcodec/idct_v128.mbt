@@ -404,3 +404,455 @@ pub fn ff_simple_idct_add_v128_12bit(
     idct_store16_clamped(dest, off, @simd.i16x8_add(cur, out[r]), 4095)
   }
 }
+
+///|
+/// Separable 8x8 FDCT + quantization for `mjpeg_encode.mbt` (against
+/// `libavcodec/x86/fdct.c`). Uses `f64x2` paired products while preserving the
+/// exact scalar left-to-right summation order for bit-exact output.
+#cfg(any(target="native", target="wasm"))
+fn jpeg_fdct_1d_row_v128(
+  samples : FixedArray[Double],
+  basis : FixedArray[Double],
+  row : FixedArray[Double],
+  row_off : Int32,
+) -> Unit {
+  let s01 = @simd.f64x2_const(samples[0], samples[1])
+  let s23 = @simd.f64x2_const(samples[2], samples[3])
+  let s45 = @simd.f64x2_const(samples[4], samples[5])
+  let s67 = @simd.f64x2_const(samples[6], samples[7])
+  for u in 0..<8 {
+    let b = u * 8
+    let p01 = @simd.f64x2_mul(s01, @simd.f64x2_const(basis[b], basis[b + 1]))
+    let p23 = @simd.f64x2_mul(
+      s23,
+      @simd.f64x2_const(basis[b + 2], basis[b + 3]),
+    )
+    let p45 = @simd.f64x2_mul(
+      s45,
+      @simd.f64x2_const(basis[b + 4], basis[b + 5]),
+    )
+    let p67 = @simd.f64x2_mul(
+      s67,
+      @simd.f64x2_const(basis[b + 6], basis[b + 7]),
+    )
+    let mut sum = 0.0
+    sum += @simd.f64x2_extract_lane(p01, 0)
+    sum += @simd.f64x2_extract_lane(p01, 1)
+    sum += @simd.f64x2_extract_lane(p23, 0)
+    sum += @simd.f64x2_extract_lane(p23, 1)
+    sum += @simd.f64x2_extract_lane(p45, 0)
+    sum += @simd.f64x2_extract_lane(p45, 1)
+    sum += @simd.f64x2_extract_lane(p67, 0)
+    sum += @simd.f64x2_extract_lane(p67, 1)
+    row[row_off + u] = sum
+  }
+}
+
+///|
+/// Column pass + quantization of the 8x8 MJPEG FDCT block in `f64x2`.
+#cfg(any(target="native", target="wasm"))
+fn jpeg_fdct_col_quant_v128(
+  row : FixedArray[Double],
+  basis : FixedArray[Double],
+  quant : FixedArray[Int32],
+  levels : FixedArray[Int32],
+) -> Unit {
+  for v in 0..<8 {
+    let b = v * 8
+    let b01 = @simd.f64x2_const(basis[b], basis[b + 1])
+    let b23 = @simd.f64x2_const(basis[b + 2], basis[b + 3])
+    let b45 = @simd.f64x2_const(basis[b + 4], basis[b + 5])
+    let b67 = @simd.f64x2_const(basis[b + 6], basis[b + 7])
+    for u in 0..<8 {
+      let p01 = @simd.f64x2_mul(@simd.f64x2_const(row[u], row[8 + u]), b01)
+      let p23 = @simd.f64x2_mul(
+        @simd.f64x2_const(row[16 + u], row[24 + u]),
+        b23,
+      )
+      let p45 = @simd.f64x2_mul(
+        @simd.f64x2_const(row[32 + u], row[40 + u]),
+        b45,
+      )
+      let p67 = @simd.f64x2_mul(
+        @simd.f64x2_const(row[48 + u], row[56 + u]),
+        b67,
+      )
+      let mut sum = 0.0
+      sum += @simd.f64x2_extract_lane(p01, 0)
+      sum += @simd.f64x2_extract_lane(p01, 1)
+      sum += @simd.f64x2_extract_lane(p23, 0)
+      sum += @simd.f64x2_extract_lane(p23, 1)
+      sum += @simd.f64x2_extract_lane(p45, 0)
+      sum += @simd.f64x2_extract_lane(p45, 1)
+      sum += @simd.f64x2_extract_lane(p67, 0)
+      sum += @simd.f64x2_extract_lane(p67, 1)
+      let index = v * 8 + u
+      let scaled = sum / quant[index].to_double()
+      levels[index] = (if scaled < 0.0 {
+          (scaled - 0.5).to_int()
+        } else {
+          (scaled + 0.5).to_int()
+        })
+        .max(-1023)
+        .min(1023)
+    }
+  }
+}
+
+///|
+/// Exact 1-D column butterfly returning 16 `i32x4` vectors:
+/// `res[r]` is row `r` lanes 0..3, `res[8 + r]` is row `r` lanes 4..7,
+/// preserving full 32-bit signed outputs before clamping or `i16` narrowing.
+#cfg(any(target="native", target="wasm"))
+fn idct_1d_col_i32x4(v : Array[V128], cfg : SimpleIdct) -> Array[V128] {
+  let shift = cfg.col_shift
+  let g0 : Array[V128] = []
+  let g1 : Array[V128] = []
+  for k = 0; k < 8; k = k + 1 {
+    g0.push(@simd.i32x4_extend_low_i16x8_s(v[k]))
+    g1.push(@simd.i32x4_extend_high_i16x8_s(v[k]))
+  }
+  let res : Array[V128] = []
+  let col_rnd = @simd.i32x4_splat(
+    ((1 << (shift - 1)) / cfg.w4).reinterpret_as_uint(),
+  )
+  for grp = 0; grp < 2; grp = grp + 1 {
+    let x = if grp == 0 { g0 } else { g1 }
+    let mut a0 = idct_mul(cfg.w4, @simd.i32x4_add(x[0], col_rnd))
+    let mut a1 = a0
+    let mut a2 = a0
+    let mut a3 = a0
+    a0 = @simd.i32x4_add(a0, idct_mul(cfg.w2, x[2]))
+    a1 = @simd.i32x4_add(a1, idct_mul(cfg.w6, x[2]))
+    a2 = @simd.i32x4_add(a2, idct_mul(0 - cfg.w6, x[2]))
+    a3 = @simd.i32x4_add(a3, idct_mul(0 - cfg.w2, x[2]))
+    let mut b0 = @simd.i32x4_add(idct_mul(cfg.w1, x[1]), idct_mul(cfg.w3, x[3]))
+    let mut b1 = @simd.i32x4_add(
+      idct_mul(cfg.w3, x[1]),
+      idct_mul(0 - cfg.w7, x[3]),
+    )
+    let mut b2 = @simd.i32x4_add(
+      idct_mul(cfg.w5, x[1]),
+      idct_mul(0 - cfg.w1, x[3]),
+    )
+    let mut b3 = @simd.i32x4_add(
+      idct_mul(cfg.w7, x[1]),
+      idct_mul(0 - cfg.w5, x[3]),
+    )
+    a0 = @simd.i32x4_add(
+      a0,
+      @simd.i32x4_add(idct_mul(cfg.w4, x[4]), idct_mul(cfg.w6, x[6])),
+    )
+    a1 = @simd.i32x4_add(
+      a1,
+      @simd.i32x4_sub(idct_mul(0 - cfg.w4, x[4]), idct_mul(cfg.w2, x[6])),
+    )
+    a2 = @simd.i32x4_add(
+      a2,
+      @simd.i32x4_add(idct_mul(0 - cfg.w4, x[4]), idct_mul(cfg.w2, x[6])),
+    )
+    a3 = @simd.i32x4_add(
+      a3,
+      @simd.i32x4_sub(idct_mul(cfg.w4, x[4]), idct_mul(cfg.w6, x[6])),
+    )
+    b0 = @simd.i32x4_add(
+      b0,
+      @simd.i32x4_add(idct_mul(cfg.w5, x[5]), idct_mul(cfg.w7, x[7])),
+    )
+    b1 = @simd.i32x4_add(
+      b1,
+      @simd.i32x4_sub(idct_mul(0 - cfg.w1, x[5]), idct_mul(cfg.w5, x[7])),
+    )
+    b2 = @simd.i32x4_add(
+      b2,
+      @simd.i32x4_add(idct_mul(cfg.w7, x[5]), idct_mul(cfg.w3, x[7])),
+    )
+    b3 = @simd.i32x4_add(
+      b3,
+      @simd.i32x4_add(idct_mul(cfg.w3, x[5]), idct_mul(0 - cfg.w1, x[7])),
+    )
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_add(a0, b0), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_add(a1, b1), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_add(a2, b2), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_add(a3, b3), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_sub(a3, b3), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_sub(a2, b2), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_sub(a1, b1), shift))
+    res.push(@simd.i32x4_shr_s(@simd.i32x4_sub(a0, b0), shift))
+  }
+  res
+}
+
+///|
+/// Exact row pass matching `idct.mbt:idct_rows` (including the per-row
+/// `idctRowCondDC` shortcut), returning 8 `i16x8` rows ready for column pass.
+#cfg(any(target="native", target="wasm"))
+fn idct_exact_rows_v128(block : Array[Int32], cfg : SimpleIdct) -> Array[V128] {
+  let rows : Array[V128] = []
+  for r = 0; r < 8; r = r + 1 {
+    let b = r * 8
+    rows.push(
+      @simd.i16x8_const(
+        block[b].to_uint16(),
+        block[b + 1].to_uint16(),
+        block[b + 2].to_uint16(),
+        block[b + 3].to_uint16(),
+        block[b + 4].to_uint16(),
+        block[b + 5].to_uint16(),
+        block[b + 6].to_uint16(),
+        block[b + 7].to_uint16(),
+      ),
+    )
+  }
+  let cols = idct_transpose(rows)
+  let ac_or = @simd.v128_or_(
+    @simd.v128_or_(
+      @simd.v128_or_(cols[1], cols[2]),
+      @simd.v128_or_(cols[3], cols[4]),
+    ),
+    @simd.v128_or_(@simd.v128_or_(cols[5], cols[6]), cols[7]),
+  )
+  let dc_mask = @simd.i16x8_eq(ac_or, @simd.i16x8_splat(0))
+  let dc_val = if cfg.dc_shift >= 0 {
+    @simd.i16x8_shl(cols[0], cfg.dc_shift)
+  } else {
+    let sh = 0 - cfg.dc_shift
+    let rnd = @simd.i32x4_splat((1 << (sh - 1)).reinterpret_as_uint())
+    let lo = @simd.i32x4_shr_s(
+      @simd.i32x4_add(@simd.i32x4_extend_low_i16x8_s(cols[0]), rnd),
+      sh,
+    )
+    let hi = @simd.i32x4_shr_s(
+      @simd.i32x4_add(@simd.i32x4_extend_high_i16x8_s(cols[0]), rnd),
+      sh,
+    )
+    @simd.i16x8_narrow_i32x4_s(idct_i16(lo), idct_i16(hi))
+  }
+  let row_out = idct_1d(cols, cfg, false)
+  let blended : Array[V128] = []
+  for k = 0; k < 8; k = k + 1 {
+    blended.push(@simd.v128_bitselect(dc_val, row_out[k], dc_mask))
+  }
+  idct_transpose(blended)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn idct_store_i32x4_to_arr(dst : Array[Int32], off : Int32, v : V128) -> Unit {
+  dst[off] = @simd.i32x4_extract_lane(v, 0).reinterpret_as_int()
+  dst[off + 1] = @simd.i32x4_extract_lane(v, 1).reinterpret_as_int()
+  dst[off + 2] = @simd.i32x4_extract_lane(v, 2).reinterpret_as_int()
+  dst[off + 3] = @simd.i32x4_extract_lane(v, 3).reinterpret_as_int()
+}
+
+///|
+/// Bit-exact V128 backend for `idct.mbt:simple_idct_put` (8/10/12-bit, used by
+/// `mjpeg_idct_put`).
+#cfg(any(target="native", target="wasm"))
+fn simple_idct_put_arr_v128(
+  dest : Array[Int32],
+  stride : Int32,
+  block : Array[Int32],
+  cfg : SimpleIdct,
+) -> Unit {
+  let after_row = idct_exact_rows_v128(block, cfg)
+  let cols = idct_1d_col_i32x4(after_row, cfg)
+  let zero = @simd.i32x4_splat(0U)
+  let hi = @simd.i32x4_splat(cfg.max_val.reinterpret_as_uint())
+  for r = 0; r < 8; r = r + 1 {
+    let off = r * stride
+    let lo_v = @simd.i32x4_min_s(@simd.i32x4_max_s(cols[r], zero), hi)
+    let hi_v = @simd.i32x4_min_s(@simd.i32x4_max_s(cols[8 + r], zero), hi)
+    idct_store_i32x4_to_arr(dest, off, lo_v)
+    idct_store_i32x4_to_arr(dest, off + 4, hi_v)
+  }
+}
+
+///|
+/// Bit-exact V128 backend for `idct.mbt:simple_idct_add` (8/10/12-bit).
+#cfg(any(target="native", target="wasm"))
+fn simple_idct_add_arr_v128(
+  dest : Array[Int32],
+  stride : Int32,
+  block : Array[Int32],
+  cfg : SimpleIdct,
+) -> Unit {
+  let after_row = idct_exact_rows_v128(block, cfg)
+  let cols = idct_1d_col_i32x4(after_row, cfg)
+  let zero = @simd.i32x4_splat(0U)
+  let hi = @simd.i32x4_splat(cfg.max_val.reinterpret_as_uint())
+  for r = 0; r < 8; r = r + 1 {
+    let off = r * stride
+    let cur_lo = @simd.i32x4_const(
+      dest[off].reinterpret_as_uint(),
+      dest[off + 1].reinterpret_as_uint(),
+      dest[off + 2].reinterpret_as_uint(),
+      dest[off + 3].reinterpret_as_uint(),
+    )
+    let cur_hi = @simd.i32x4_const(
+      dest[off + 4].reinterpret_as_uint(),
+      dest[off + 5].reinterpret_as_uint(),
+      dest[off + 6].reinterpret_as_uint(),
+      dest[off + 7].reinterpret_as_uint(),
+    )
+    let lo_v = @simd.i32x4_min_s(
+      @simd.i32x4_max_s(@simd.i32x4_add(cur_lo, cols[r]), zero),
+      hi,
+    )
+    let hi_v = @simd.i32x4_min_s(
+      @simd.i32x4_max_s(@simd.i32x4_add(cur_hi, cols[8 + r]), zero),
+      hi,
+    )
+    idct_store_i32x4_to_arr(dest, off, lo_v)
+    idct_store_i32x4_to_arr(dest, off + 4, hi_v)
+  }
+}
+
+///|
+/// Bit-exact V128 backend for `idct.mbt:simple_idct` (8/10/12-bit in-place).
+#cfg(any(target="native", target="wasm"))
+fn simple_idct_arr_v128(block : Array[Int32], cfg : SimpleIdct) -> Unit {
+  let after_row = idct_exact_rows_v128(block, cfg)
+  let cols = idct_1d_col_i32x4(after_row, cfg)
+  for r = 0; r < 8; r = r + 1 {
+    let off = r * 8
+    idct_store_i32x4_to_arr(block, off, idct_i16(cols[r]))
+    idct_store_i32x4_to_arr(block, off + 4, idct_i16(cols[8 + r]))
+  }
+}
+
+///|
+/// V128 backend for `ff_put_pixels_clamped_c` / `ff_add_pixels_clamped_c` /
+/// `put_signed_pixels_clamped_c` (against `libavcodec/x86/idctdsp.asm`).
+#cfg(any(target="native", target="wasm"))
+fn put_pixels_clamped_v128(
+  block : Array[Int32],
+  pixels : Array[Int32],
+  line_size : Int32,
+) -> Unit {
+  let zero = @simd.i32x4_splat(0U)
+  let hi = @simd.i32x4_splat(255U)
+  for i = 0; i < 8; i = i + 1 {
+    let b = i * 8
+    let p = i * line_size
+    let lo = @simd.i32x4_const(
+      block[b].reinterpret_as_uint(),
+      block[b + 1].reinterpret_as_uint(),
+      block[b + 2].reinterpret_as_uint(),
+      block[b + 3].reinterpret_as_uint(),
+    )
+    let hi4 = @simd.i32x4_const(
+      block[b + 4].reinterpret_as_uint(),
+      block[b + 5].reinterpret_as_uint(),
+      block[b + 6].reinterpret_as_uint(),
+      block[b + 7].reinterpret_as_uint(),
+    )
+    idct_store_i32x4_to_arr(
+      pixels,
+      p,
+      @simd.i32x4_min_s(@simd.i32x4_max_s(lo, zero), hi),
+    )
+    idct_store_i32x4_to_arr(
+      pixels,
+      p + 4,
+      @simd.i32x4_min_s(@simd.i32x4_max_s(hi4, zero), hi),
+    )
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn add_pixels_clamped_v128(
+  block : Array[Int32],
+  pixels : Array[Int32],
+  line_size : Int32,
+) -> Unit {
+  let zero = @simd.i32x4_splat(0U)
+  let hi = @simd.i32x4_splat(255U)
+  for i = 0; i < 8; i = i + 1 {
+    let b = i * 8
+    let p = i * line_size
+    let lo = @simd.i32x4_add(
+      @simd.i32x4_const(
+        pixels[p].reinterpret_as_uint(),
+        pixels[p + 1].reinterpret_as_uint(),
+        pixels[p + 2].reinterpret_as_uint(),
+        pixels[p + 3].reinterpret_as_uint(),
+      ),
+      @simd.i32x4_const(
+        block[b].reinterpret_as_uint(),
+        block[b + 1].reinterpret_as_uint(),
+        block[b + 2].reinterpret_as_uint(),
+        block[b + 3].reinterpret_as_uint(),
+      ),
+    )
+    let hi4 = @simd.i32x4_add(
+      @simd.i32x4_const(
+        pixels[p + 4].reinterpret_as_uint(),
+        pixels[p + 5].reinterpret_as_uint(),
+        pixels[p + 6].reinterpret_as_uint(),
+        pixels[p + 7].reinterpret_as_uint(),
+      ),
+      @simd.i32x4_const(
+        block[b + 4].reinterpret_as_uint(),
+        block[b + 5].reinterpret_as_uint(),
+        block[b + 6].reinterpret_as_uint(),
+        block[b + 7].reinterpret_as_uint(),
+      ),
+    )
+    idct_store_i32x4_to_arr(
+      pixels,
+      p,
+      @simd.i32x4_min_s(@simd.i32x4_max_s(lo, zero), hi),
+    )
+    idct_store_i32x4_to_arr(
+      pixels,
+      p + 4,
+      @simd.i32x4_min_s(@simd.i32x4_max_s(hi4, zero), hi),
+    )
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn put_signed_pixels_clamped_v128(
+  block : Array[Int32],
+  pixels : Array[Int32],
+  line_size : Int32,
+) -> Unit {
+  let zero = @simd.i32x4_splat(0U)
+  let hi = @simd.i32x4_splat(255U)
+  let bias = @simd.i32x4_splat(128U)
+  for i = 0; i < 8; i = i + 1 {
+    let b = i * 8
+    let p = i * line_size
+    let lo = @simd.i32x4_add(
+      @simd.i32x4_const(
+        block[b].reinterpret_as_uint(),
+        block[b + 1].reinterpret_as_uint(),
+        block[b + 2].reinterpret_as_uint(),
+        block[b + 3].reinterpret_as_uint(),
+      ),
+      bias,
+    )
+    let hi4 = @simd.i32x4_add(
+      @simd.i32x4_const(
+        block[b + 4].reinterpret_as_uint(),
+        block[b + 5].reinterpret_as_uint(),
+        block[b + 6].reinterpret_as_uint(),
+        block[b + 7].reinterpret_as_uint(),
+      ),
+      bias,
+    )
+    idct_store_i32x4_to_arr(
+      pixels,
+      p,
+      @simd.i32x4_min_s(@simd.i32x4_max_s(lo, zero), hi),
+    )
+    idct_store_i32x4_to_arr(
+      pixels,
+      p + 4,
+      @simd.i32x4_min_s(@simd.i32x4_max_s(hi4, zero), hi),
+    )
+  }
+}

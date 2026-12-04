@@ -32,7 +32,10 @@ fn avi_mux_test_wav_pcm(wav : Bytes) -> Bytes {
 }
 
 ///|
-fn avi_mux_test_find_tag(tags : Array[(String, String)], key : String) -> String? {
+fn avi_mux_test_find_tag(
+  tags : Array[(String, String)],
+  key : String,
+) -> String? {
   for kv in tags {
     if kv.0 == key {
       return Some(kv.1)
@@ -45,14 +48,12 @@ fn avi_mux_test_find_tag(tags : Array[(String, String)], key : String) -> String
 test "avi mux PCM roundtrip with LIST INFO tags and idx1" {
   let orig = @libavformat.decode_audio_file(wv_vec_stereo16())
   let orig_pcm = avi_mux_test_wav_pcm(orig.to_wav_s16())
-  let avi_bytes = orig.to_avi_pcm(
-    tags=[
-      ("title", "AVI Mux Stereo"),
-      ("artist", "MoonBit"),
-      ("comment", "PCM16"),
-      ("encoder", "Lavf63"),
-    ],
-  )
+  let avi_bytes = orig.to_avi_pcm(tags=[
+    ("title", "AVI Mux Stereo"),
+    ("artist", "MoonBit"),
+    ("comment", "PCM16"),
+    ("encoder", "Lavf63"),
+  ])
   let (fmt, score) = @libavformat.av_probe_input_format(
     @libavformat.ProbeData::new(avi_bytes),
   )
@@ -125,8 +126,14 @@ test "avi mux compressed AC-3 and multi-track audio" {
   assert_eq(demux.tracks.length(), 2)
   assert_eq(demux.tracks[0].codec, "ac3")
   assert_eq(demux.tracks[1].codec, "pcm_s16le")
-  assert_eq(avi_mux_test_find_tag(demux.tracks[0].tags, "title"), Some("Primary AC3"))
-  assert_eq(avi_mux_test_find_tag(demux.tracks[1].tags, "title"), Some("Backup PCM"))
+  assert_eq(
+    avi_mux_test_find_tag(demux.tracks[0].tags, "title"),
+    Some("Primary AC3"),
+  )
+  assert_eq(
+    avi_mux_test_find_tag(demux.tracks[1].tags, "title"),
+    Some("Backup PCM"),
+  )
   assert_eq(demux.packets.length(), 6)
 
   // Decode first audio track (AC-3) via unified playback pipeline

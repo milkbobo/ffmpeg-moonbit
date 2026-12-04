@@ -120,9 +120,7 @@ fn plain_audio_movie(edts : Array[Byte]) -> Mp4Movie {
     stbl,
     edts,
   )
-  av_mov_open(
-      Bytes::from_array(build_movie(mvhd_box(1000, 1000), trak, false)),
-    ).unwrap()
+  av_mov_open(Bytes::from_array(build_movie(mvhd_box(1000, 1000), trak, false))).unwrap()
 }
 
 ///|

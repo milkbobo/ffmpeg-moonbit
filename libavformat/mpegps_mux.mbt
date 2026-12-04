@@ -27,7 +27,7 @@ pub fn MpegPsStreamConfig::new(
   bits_per_sample~ : Int32 = 16,
   bit_rate~ : Int32 = 0,
 ) -> MpegPsStreamConfig {
-  { codec, sample_rate, channels, bits_per_sample, bit_rate }
+  { codec, sample_rate, channels, bits_per_sample, bit_rate, }
 }
 
 ///|
@@ -47,15 +47,17 @@ fn mps_mux_be32(out : Array[Byte], v : UInt32) -> Unit {
 ///|
 /// Encode a 33-bit 90 kHz timestamp into 5 PES bytes (`put_timestamp` in
 /// `mpegenc.c`).
-fn mps_mux_put_pts(out : Array[Byte], prefix_nibble : Int32, ts : Int64) -> Unit {
+fn mps_mux_put_pts(
+  out : Array[Byte],
+  prefix_nibble : Int32,
+  ts : Int64,
+) -> Unit {
   let u = ts.reinterpret_as_uint64()
-  let b0 = ((prefix_nibble & 0x0F) << 4) |
-    ((((u >> 30) & 7UL).to_int()) << 1) |
-    1
+  let b0 = ((prefix_nibble & 0x0F) << 4) | (((u >> 30) & 7UL).to_int() << 1) | 1
   let b1 = ((u >> 22) & 0xFFUL).to_int()
-  let b2 = ((((u >> 15) & 0x7FUL).to_int()) << 1) | 1
+  let b2 = (((u >> 15) & 0x7FUL).to_int() << 1) | 1
   let b3 = ((u >> 7) & 0xFFUL).to_int()
-  let b4 = (((u & 0x7FUL).to_int()) << 1) | 1
+  let b4 = ((u & 0x7FUL).to_int() << 1) | 1
   out.push(b0.to_byte())
   out.push(b1.to_byte())
   out.push(b2.to_byte())
@@ -74,19 +76,19 @@ fn mps_mux_put_pack_header(
   let s = (if scr < 0L { 0L } else { scr }).reinterpret_as_uint64()
   // 01 | scr[32..30] | 1 | scr[29..28]
   let b0 = 0x40 |
-    ((((s >> 30) & 7UL).to_int()) << 3) |
+    (((s >> 30) & 7UL).to_int() << 3) |
     0x04 |
-    (((s >> 28) & 3UL).to_int())
+    ((s >> 28) & 3UL).to_int()
   // scr[27..20]
   let b1 = ((s >> 20) & 0xFFUL).to_int()
   // scr[19..15] | 1 | scr[14..13]
-  let b2 = ((((s >> 15) & 0x1FUL).to_int()) << 3) |
+  let b2 = (((s >> 15) & 0x1FUL).to_int() << 3) |
     0x04 |
-    (((s >> 13) & 3UL).to_int())
+    ((s >> 13) & 3UL).to_int()
   // scr[12..5]
   let b3 = ((s >> 5) & 0xFFUL).to_int()
   // scr[4..0] | 1 | scr_ext[8..7] (=0)
-  let b4 = (((s & 0x1FUL).to_int()) << 3) | 0x04
+  let b4 = ((s & 0x1FUL).to_int() << 3) | 0x04
   // scr_ext[6..0] (=0) | 1
   let b5 = 0x01
   out.push(b0.to_byte())
@@ -275,7 +277,8 @@ pub fn MpegPsMuxer::new(
         } else {
           cfg.bits_per_sample
         }
-        let hdr = match mps_lpcm_header_bytes(cfg.sample_rate, cfg.channels, bits) {
+        let hdr = match
+          mps_lpcm_header_bytes(cfg.sample_rate, cfg.channels, bits) {
           Ok(h) => h
           Err(e) => return Err(e)
         }
@@ -320,7 +323,11 @@ pub fn MpegPsMuxer::write_packet(
   }
   let st = self.streams[stream_index]
   let subhdr_len = if st.use_private1 {
-    if st.stream_id >= 0xA0 { 7 } else { 4 }
+    if st.stream_id >= 0xA0 {
+      7
+    } else {
+      4
+    }
   } else {
     0
   }

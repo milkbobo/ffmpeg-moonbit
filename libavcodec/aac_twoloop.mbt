@@ -191,6 +191,15 @@ fn aac_two_av_log2(v : Int32) -> Int32 {
 ///|
 /// `abs_pow34_v`, `aacencdsp.c:26`: `out[i] = sqrtf(a * sqrtf(a))` with
 /// `a = fabsf(in[i])`, every step in f32.
+#cfg(any(target="native", target="wasm"))
+fn aac_two_abs_pow34(input : Array[Double], size : Int32) -> Array[Double] {
+  let out : Array[Double] = Array::make(size, 0.0)
+  @aacenc_dsp_v128.aac_abs_pow34_v128(input, size, out)
+  out
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_two_abs_pow34(input : Array[Double], size : Int32) -> Array[Double] {
   let out : Array[Double] = Array::make(size, 0.0)
   for i in 0..<size {
@@ -339,6 +348,25 @@ priv struct AacTwoCost {
 /// `quantize_bands`, `aacencdsp.c:30`:
 /// `(int)min(scaled*Q34 + rounding, maxval)`, negated for negative samples
 /// when the codebook is signed.
+#cfg(any(target="native", target="wasm"))
+fn aac_two_quantize_bands(
+  out : Array[Int32],
+  input : Array[Double],
+  in_off : Int32,
+  scaled : Array[Double],
+  scaled_off : Int32,
+  size : Int32,
+  is_signed : Bool,
+  maxval : Int32,
+  q34 : Double,
+) -> Unit {
+  @aacenc_dsp_v128.aac_quantize_bands_v128(
+    out, input, in_off, scaled, scaled_off, size, is_signed, maxval, q34,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_two_quantize_bands(
   out : Array[Int32],
   input : Array[Double],

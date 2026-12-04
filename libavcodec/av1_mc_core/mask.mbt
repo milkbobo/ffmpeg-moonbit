@@ -4,7 +4,29 @@
 
 ///|
 /// Blend two packed `prep` blocks using a 0..64 mask for the first block.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_mask(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  mask : FixedArray[Int32],
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_mask_v128(a, b, mask, bitdepth)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_mask(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  mask : FixedArray[Int32],
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_mask_scalar(a, b, mask, bitdepth)
+}
+
+///|
+fn av1_mc_mask_scalar(
   a : FixedArray[Int32],
   b : FixedArray[Int32],
   mask : FixedArray[Int32],
@@ -29,7 +51,27 @@ pub fn av1_mc_mask(
 ///|
 /// Blend two packed pixel blocks; `mask` weights the second block (dav1d
 /// `blend_c`, used by OBMC). Both input blocks are already clipped pixels.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_blend_pixels(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  mask : FixedArray[Int32],
+) -> FixedArray[Int32] {
+  av1_mc_blend_pixels_v128(a, b, mask)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_blend_pixels(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  mask : FixedArray[Int32],
+) -> FixedArray[Int32] {
+  av1_mc_blend_pixels_scalar(a, b, mask)
+}
+
+///|
+fn av1_mc_blend_pixels_scalar(
   a : FixedArray[Int32],
   b : FixedArray[Int32],
   mask : FixedArray[Int32],
@@ -46,7 +88,37 @@ pub fn av1_mc_blend_pixels(
 /// Difference-weighted compound prediction. Returns packed pixels and a
 /// subsampled mask. `ss_hor/ss_ver` are (0,0), (1,0), or (1,1); dimensions
 /// must be even where subsampled. `sign` is dav1d's 0/1 rounding adjustment.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_diffwtd_mask(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+  sign : Int32,
+  ss_hor : Int32,
+  ss_ver : Int32,
+  bitdepth : Int32,
+) -> (FixedArray[Int32], FixedArray[Int32]) {
+  av1_mc_diffwtd_mask_v128(a, b, w, h, sign, ss_hor, ss_ver, bitdepth)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_diffwtd_mask(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+  sign : Int32,
+  ss_hor : Int32,
+  ss_ver : Int32,
+  bitdepth : Int32,
+) -> (FixedArray[Int32], FixedArray[Int32]) {
+  av1_mc_diffwtd_mask_scalar(a, b, w, h, sign, ss_hor, ss_ver, bitdepth)
+}
+
+///|
+fn av1_mc_diffwtd_mask_scalar(
   a : FixedArray[Int32],
   b : FixedArray[Int32],
   w : Int32,

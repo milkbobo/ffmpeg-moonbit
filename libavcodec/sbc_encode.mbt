@@ -264,9 +264,7 @@ fn sbc_enc_analyze(
   out : FixedArray[Int32],
   out_base : Int32,
 ) -> Unit {
-  @sbcdsp_v128.sbc_analyze_v128(
-    x, base, consts, subbands, out, out_base,
-  )
+  @sbcdsp_v128.sbc_analyze_v128(x, base, consts, subbands, out, out_base)
 }
 
 ///|

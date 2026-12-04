@@ -307,7 +307,18 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Aix => "aix"
     Alp => ""
     Amr => "amr"
-    Apc | Apm | ArgoAsf | ArgoCvg | Gdv | Iss | Kvag | Mv | Nuv | PpBnk | Sol | Wsvqa => ""
+    Apc
+    | Apm
+    | ArgoAsf
+    | ArgoCvg
+    | Gdv
+    | Iss
+    | Kvag
+    | Mv
+    | Nuv
+    | PpBnk
+    | Sol
+    | Wsvqa => ""
     Ape => "ape,apl,mac"
     Aptx => "aptx"
     AptxHd => "aptxhd"

@@ -161,6 +161,17 @@ fn stristr_from(a : Array[Char], n : Array[Char], start : Int32) -> Int32? {
 ///|
 /// `av_strnstr`: index of the first occurrence of `needle` in `haystack`,
 /// searching only the first `hay_length` characters.
+#cfg(any(target="native", target="wasm"))
+pub fn av_strnstr(
+  haystack : String,
+  needle : String,
+  hay_length : Int32,
+) -> Int32? {
+  av_strnstr_v128(haystack, needle, hay_length)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn av_strnstr(
   haystack : String,
   needle : String,

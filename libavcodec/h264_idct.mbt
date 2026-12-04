@@ -178,6 +178,27 @@ fn h264_add_pixels8_horizontal(
 ///|
 /// `ff_h264_idct_add`: 4x4 inverse transform, add to `dst` and clear the
 /// coefficient block. `block[bo..bo+16]` is in FFmpeg's transposed layout.
+#cfg(any(target="native", target="wasm"))
+fn h264_idct_add(
+  dst : Array[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  block : Array[Int32],
+  bo : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_idct_v128.h264_idct_add_v128(
+    dst,
+    dst_off,
+    stride,
+    block,
+    bo,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_idct_add(
   dst : Array[Int32],
   dst_off : Int32,
@@ -227,6 +248,27 @@ fn h264_idct_add(
 ///|
 /// `ff_h264_idct8_add`: 8x8 inverse transform (High-profile
 /// `transform_8x8_mode`), add to `dst` and clear the 64 coefficients.
+#cfg(any(target="native", target="wasm"))
+fn h264_idct8_add(
+  dst : Array[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  block : Array[Int32],
+  bo : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_idct_v128.h264_idct8_add_v128(
+    dst,
+    dst_off,
+    stride,
+    block,
+    bo,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_idct8_add(
   dst : Array[Int32],
   dst_off : Int32,
@@ -365,6 +407,27 @@ fn h264_idct8_add(
 /// `ff_h264_idct8_dc_add`: 8x8 block with only the DC coefficient. Its
 /// rounding (`+32` then `>>6`) differs from the full transform, so
 /// `ff_h264_idct8_add4`'s shortcut has to be ported explicitly. */
+#cfg(any(target="native", target="wasm"))
+fn h264_idct8_dc_add(
+  dst : Array[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  block : Array[Int32],
+  bo : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_idct_v128.h264_idct8_dc_add_v128(
+    dst,
+    dst_off,
+    stride,
+    block,
+    bo,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_idct8_dc_add(
   dst : Array[Int32],
   dst_off : Int32,
@@ -410,6 +473,27 @@ fn h264_idct8_add4(
 
 ///|
 /// `ff_h264_idct_dc_add`: only the DC coefficient is nonzero. */
+#cfg(any(target="native", target="wasm"))
+fn h264_idct_dc_add(
+  dst : Array[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  block : Array[Int32],
+  bo : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_idct_v128.h264_idct_dc_add_v128(
+    dst,
+    dst_off,
+    stride,
+    block,
+    bo,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_idct_dc_add(
   dst : Array[Int32],
   dst_off : Int32,
@@ -432,6 +516,27 @@ fn h264_idct_dc_add(
 /// `ff_h264_luma_dc_dequant_idct`: inverse 4x4 Hadamard over the 16 luma DC
 /// coefficients, dequantise and scatter into the DC positions of the 16 luma
 /// blocks of `out` (FFmpeg's `sl->mb` layout).
+#cfg(any(target="native", target="wasm"))
+fn h264_luma_dc_dequant_idct(
+  out : Array[Int32],
+  out_off : Int32,
+  input : Array[Int32],
+  in_off : Int32,
+  qmul : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_idct_v128.h264_luma_dc_dequant_idct_v128(
+    out,
+    out_off,
+    input,
+    in_off,
+    qmul,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_luma_dc_dequant_idct(
   out : Array[Int32],
   out_off : Int32,

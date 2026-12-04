@@ -453,13 +453,21 @@ pub fn SpeexDecoder::decode_packet(
 /// `vector_fmul_scalar(dst, dst, scale, len)` of `speexdec`. Native/wasm
 /// run it in `f32x4` (`float_dsp_v128`).
 #cfg(any(target="native", target="wasm"))
-fn speex_scale_output(dst : FixedArray[Float], scale : Float, len : Int32) -> Unit {
+fn speex_scale_output(
+  dst : FixedArray[Float],
+  scale : Float,
+  len : Int32,
+) -> Unit {
   @float_dsp_v128.vector_fmul_scalar_fixed_v128(dst, scale, len)
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
-fn speex_scale_output(dst : FixedArray[Float], scale : Float, len : Int32) -> Unit {
+fn speex_scale_output(
+  dst : FixedArray[Float],
+  scale : Float,
+  len : Int32,
+) -> Unit {
   for k in 0..<len {
     dst[k] = dst[k] * scale
   }

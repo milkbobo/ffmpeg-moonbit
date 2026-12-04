@@ -11,7 +11,29 @@ let av1_mc_obmc_masks : FixedArray[Int32] = [
 /// Blend the left overlap of two packed pixel blocks with dav1d `blend_v_c`.
 /// `w` is the overlap width (2, 4, 8, 16, or 32). The right quarter is copied
 /// unchanged from `dst`.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_obmc_vertical(
+  dst : FixedArray[Int32],
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_obmc_vertical_v128(dst, tmp, w, h)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_obmc_vertical(
+  dst : FixedArray[Int32],
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_obmc_vertical_scalar(dst, tmp, w, h)
+}
+
+///|
+fn av1_mc_obmc_vertical_scalar(
   dst : FixedArray[Int32],
   tmp : FixedArray[Int32],
   w : Int32,
@@ -37,7 +59,29 @@ pub fn av1_mc_obmc_vertical(
 /// Blend the top overlap of two packed pixel blocks with dav1d `blend_h_c`.
 /// `h` is the overlap height (2, 4, 8, 16, or 32). The bottom quarter is
 /// copied unchanged from `dst`.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_obmc_horizontal(
+  dst : FixedArray[Int32],
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_obmc_horizontal_v128(dst, tmp, w, h)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_obmc_horizontal(
+  dst : FixedArray[Int32],
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_obmc_horizontal_scalar(dst, tmp, w, h)
+}
+
+///|
+fn av1_mc_obmc_horizontal_scalar(
   dst : FixedArray[Int32],
   tmp : FixedArray[Int32],
   w : Int32,

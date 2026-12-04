@@ -35,14 +35,12 @@ fn rm_mux_test_make_audio(
 ///|
 test "rm audio muxer AC-3 dnet roundtrip, metadata, and playback decode" {
   let src = rm_mux_test_make_audio(48000, 2, 4608)
-  let rm_bytes = src.to_rm_ac3(
-    tags=[
-      ("title", "RM AC3 Test"),
-      ("author", "MoonBit"),
-      ("copyright", "2026"),
-      ("comment", "RealMedia dnet"),
-    ],
-  )
+  let rm_bytes = src.to_rm_ac3(tags=[
+    ("title", "RM AC3 Test"),
+    ("author", "MoonBit"),
+    ("copyright", "2026"),
+    ("comment", "RealMedia dnet"),
+  ])
 
   // Probe as RealMedia with max score
   let (fmt, score) = @libavformat.av_probe_input_format(
@@ -82,9 +80,7 @@ test "rm audio muxer AC-3 dnet roundtrip, metadata, and playback decode" {
 
 ///|
 test "rm audio muxer validation and error rejection" {
-  assert_true(
-    @libavformat.rm_audio_muxer_new("ac3", 0, 2, 192000) is Err(_),
-  )
+  assert_true(@libavformat.rm_audio_muxer_new("ac3", 0, 2, 192000) is Err(_))
   assert_true(
     @libavformat.rm_audio_muxer_new("ac3", 96000, 2, 192000) is Err(_),
   )

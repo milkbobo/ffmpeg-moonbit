@@ -66,12 +66,12 @@ pub fn av_xwma_probe(buf : Bytes) -> Bool {
 }
 
 ///|
-fn xwma_rl16(buf : Bytes, off : Int) -> Int32 {
+fn xwma_rl16(buf : Bytes, off : Int32) -> Int32 {
   buf[off].to_int() | (buf[off + 1].to_int() << 8)
 }
 
 ///|
-fn xwma_rl32(buf : Bytes, off : Int) -> UInt32 {
+fn xwma_rl32(buf : Bytes, off : Int32) -> UInt32 {
   buf[off].to_int().reinterpret_as_uint() |
   (buf[off + 1].to_int().reinterpret_as_uint() << 8) |
   (buf[off + 2].to_int().reinterpret_as_uint() << 16) |
@@ -81,7 +81,7 @@ fn xwma_rl32(buf : Bytes, off : Int) -> UInt32 {
 ///|
 fn xwma_fourcc_eq(
   buf : Bytes,
-  off : Int,
+  off : Int32,
   a : Byte,
   b : Byte,
   c : Byte,
@@ -265,7 +265,7 @@ pub fn av_xwma_open(data : Bytes) -> Result[XwmaDemux, String] {
     } else {
       0L
     }
-    packets.push({ pos: cur, size: sz, pts })
+    packets.push({ pos: cur, size: sz, pts, })
     cur = cur + sz.to_int64()
     idx = idx + 1
   }

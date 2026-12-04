@@ -154,10 +154,7 @@ fn MediaFile::stream_timebase(
         Some((demux.sample_rate.to_double(), 0.0))
       } else if demux.video_tb_num > 0 && demux.video_tb_den > 0 {
         Some(
-          (
-            demux.video_tb_den.to_double() / demux.video_tb_num.to_double(),
-            0.0,
-          ),
+          (demux.video_tb_den.to_double() / demux.video_tb_num.to_double(), 0.0),
         )
       } else {
         None
@@ -170,7 +167,8 @@ fn MediaFile::stream_timebase(
       }
     Aix(demux) =>
       match demux.streams.get(index) {
-        Some(st) if st.sample_rate > 0 => Some((st.sample_rate.to_double(), 0.0))
+        Some(st) if st.sample_rate > 0 =>
+          Some((st.sample_rate.to_double(), 0.0))
         _ => None
       }
     PsxContainer(demux) =>
@@ -217,8 +215,9 @@ fn MediaFile::stream_timebase(
       }
     Nuv(demux) =>
       match demux.streams.get(index) {
-        Some(st) if st.media_type == Audio && st.codec == "mp3" && st.sample_rate > 0 =>
-          Some((st.sample_rate.to_double(), 0.0))
+        Some(st) if st.media_type == Audio &&
+          st.codec == "mp3" &&
+          st.sample_rate > 0 => Some((st.sample_rate.to_double(), 0.0))
         Some(_) => Some((1000.0, 0.0))
         None => None
       }

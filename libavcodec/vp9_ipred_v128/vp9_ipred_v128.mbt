@@ -39,15 +39,15 @@
 ///|
 /// Mode codes, mirroring `libavcodec/vp9_dsp.mbt`'s `VP9_*_PRED`. */
 #cfg(any(target="native", target="wasm"))
-let vip_dc : Int32 = 0
+let vip_v : Int32 = 0
 
 ///|
 #cfg(any(target="native", target="wasm"))
-let vip_v : Int32 = 1
+let vip_h : Int32 = 1
 
 ///|
 #cfg(any(target="native", target="wasm"))
-let vip_h : Int32 = 2
+let vip_dc : Int32 = 2
 
 ///|
 #cfg(any(target="native", target="wasm"))
@@ -327,13 +327,50 @@ pub fn vp9_intra_pred_v128(
       }
     }
   } else if mode == vip_dl {
-    let v : FixedArray[Int32] = FixedArray::make(n, 0)
-    for i = 0; i < n - 2; i = i + 1 {
-      v[i] = (top[1 + i] + top[2 + i] * 2 + top[3 + i] + 2) >> 2
-    }
-    v[n - 2] = (top[n - 1] + top[n] * 3 + 2) >> 2
-    for j = 0; j < n; j = j + 1 {
-      vip_row_window(p, off + j * stride, v, j, n, top[n], n - 1 - j)
+    if n == 4 {
+      // 4x4 diag_downleft uses top-right neighbors top[5..8] (a0..a7).
+      let t03 = vip_load4(top, 1)
+      let t14 = vip_load4(top, 2)
+      let t25 = vip_load4(top, 3)
+      let t36 = vip_load4(top, 4)
+      let t47 = vip_load4(top, 5)
+      let t58 = @simd.i32x4_const(
+        top[6].reinterpret_as_uint(),
+        top[7].reinterpret_as_uint(),
+        top[8].reinterpret_as_uint(),
+        top[8].reinterpret_as_uint(),
+      )
+      let v2 = @simd.i32x4_splat(2U)
+      let r0 = @simd.i32x4_shr_s(
+        @simd.i32x4_add(@simd.i32x4_add(t03, @simd.i32x4_shl(t14, 1)), @simd.i32x4_add(t25, v2)),
+        2,
+      )
+      let r1 = @simd.i32x4_shr_s(
+        @simd.i32x4_add(@simd.i32x4_add(t14, @simd.i32x4_shl(t25, 1)), @simd.i32x4_add(t36, v2)),
+        2,
+      )
+      let r2 = @simd.i32x4_shr_s(
+        @simd.i32x4_add(@simd.i32x4_add(t25, @simd.i32x4_shl(t36, 1)), @simd.i32x4_add(t47, v2)),
+        2,
+      )
+      let r3_raw = @simd.i32x4_shr_s(
+        @simd.i32x4_add(@simd.i32x4_add(t36, @simd.i32x4_shl(t47, 1)), @simd.i32x4_add(t58, v2)),
+        2,
+      )
+      vip_store4(p, off, r0)
+      vip_store4(p, off + stride, r1)
+      vip_store4(p, off + 2 * stride, r2)
+      vip_store4(p, off + 3 * stride, r3_raw)
+      p[off + 3 * stride + 3] = top[8]
+    } else {
+      let v : FixedArray[Int32] = FixedArray::make(n, 0)
+      for i = 0; i < n - 2; i = i + 1 {
+        v[i] = (top[1 + i] + top[2 + i] * 2 + top[3 + i] + 2) >> 2
+      }
+      v[n - 2] = (top[n - 1] + top[n] * 3 + 2) >> 2
+      for j = 0; j < n; j = j + 1 {
+        vip_row_window(p, off + j * stride, v, j, n, top[n], n - 1 - j)
+      }
     }
   } else if mode == vip_dr {
     let v : FixedArray[Int32] = FixedArray::make(n + n - 1, 0)
@@ -367,17 +404,41 @@ pub fn vp9_intra_pred_v128(
       vip_row_window(p, off + (j * 2 + 1) * stride, vo, n / 2 - 1 - j, n, 0, n)
     }
   } else if mode == vip_vl {
-    let ve : FixedArray[Int32] = FixedArray::make(n - 1, 0)
-    let vo : FixedArray[Int32] = FixedArray::make(n - 1, 0)
-    for i = 0; i < n - 2; i = i + 1 {
-      ve[i] = (top[1 + i] + top[2 + i] + 1) >> 1
-      vo[i] = (top[1 + i] + top[2 + i] * 2 + top[3 + i] + 2) >> 2
-    }
-    ve[n - 2] = (top[n - 1] + top[n] + 1) >> 1
-    vo[n - 2] = (top[n - 1] + top[n] * 3 + 2) >> 2
-    for j = 0; j < n / 2; j = j + 1 {
-      vip_row_window(p, off + j * 2 * stride, ve, j, n, top[n], n - j - 1)
-      vip_row_window(p, off + (j * 2 + 1) * stride, vo, j, n, top[n], n - j - 1)
+    if n == 4 {
+      // 4x4 vert_left uses top-right neighbors top[5..7] (a0..a6).
+      let t03 = vip_load4(top, 1)
+      let t14 = vip_load4(top, 2)
+      let t25 = vip_load4(top, 3)
+      let t36 = vip_load4(top, 4)
+      let v1 = @simd.i32x4_splat(1U)
+      let v2 = @simd.i32x4_splat(2U)
+      let r0 = @simd.i32x4_shr_s(@simd.i32x4_add(@simd.i32x4_add(t03, t14), v1), 1)
+      let r1 = @simd.i32x4_shr_s(
+        @simd.i32x4_add(@simd.i32x4_add(t03, @simd.i32x4_shl(t14, 1)), @simd.i32x4_add(t25, v2)),
+        2,
+      )
+      let r2 = @simd.i32x4_shr_s(@simd.i32x4_add(@simd.i32x4_add(t14, t25), v1), 1)
+      let r3 = @simd.i32x4_shr_s(
+        @simd.i32x4_add(@simd.i32x4_add(t14, @simd.i32x4_shl(t25, 1)), @simd.i32x4_add(t36, v2)),
+        2,
+      )
+      vip_store4(p, off, r0)
+      vip_store4(p, off + stride, r1)
+      vip_store4(p, off + 2 * stride, r2)
+      vip_store4(p, off + 3 * stride, r3)
+    } else {
+      let ve : FixedArray[Int32] = FixedArray::make(n - 1, 0)
+      let vo : FixedArray[Int32] = FixedArray::make(n - 1, 0)
+      for i = 0; i < n - 2; i = i + 1 {
+        ve[i] = (top[1 + i] + top[2 + i] + 1) >> 1
+        vo[i] = (top[1 + i] + top[2 + i] * 2 + top[3 + i] + 2) >> 2
+      }
+      ve[n - 2] = (top[n - 1] + top[n] + 1) >> 1
+      vo[n - 2] = (top[n - 1] + top[n] * 3 + 2) >> 2
+      for j = 0; j < n / 2; j = j + 1 {
+        vip_row_window(p, off + j * 2 * stride, ve, j, n, top[n], n - j - 1)
+        vip_row_window(p, off + (j * 2 + 1) * stride, vo, j, n, top[n], n - j - 1)
+      }
     }
   } else if mode == vip_hd {
     let v : FixedArray[Int32] = FixedArray::make(n * 3 - 2, 0)

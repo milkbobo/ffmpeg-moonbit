@@ -168,7 +168,7 @@ pub fn av_aax_open(data : Bytes) -> Result[AaxDemux, String] {
       offset = col_row_off
       col_row_off += value_size
     }
-    xcols.push({ flag, col_type, name_off: str_off.to_int(), offset })
+    xcols.push({ flag, col_type, name_off: str_off.to_int(), offset, })
   }
 
   let strings_off_i = strings_offset.to_int()
@@ -207,7 +207,9 @@ pub fn av_aax_open(data : Bytes) -> Result[AaxDemux, String] {
       if entry_off < 0 || entry_off + 8 > n {
         return Err("aax: data entry out of bounds")
       }
-      let rel_start = aax_be32(data, entry_off).to_uint64().reinterpret_as_int64()
+      let rel_start = aax_be32(data, entry_off)
+        .to_uint64()
+        .reinterpret_as_int64()
       let seg_size = aax_be32(data, entry_off + 4)
         .to_uint64()
         .reinterpret_as_int64()
@@ -224,7 +226,7 @@ pub fn av_aax_open(data : Bytes) -> Result[AaxDemux, String] {
         seg_end > segments[r - 1].start.to_int64() {
         return Err("aax: overlapping segments")
       }
-      segments[r] = { start: seg_start.to_int(), end: seg_end.to_int() }
+      segments[r] = { start: seg_start.to_int(), end: seg_end.to_int(), }
     }
     found_data = true
   }
@@ -254,8 +256,7 @@ pub fn av_aax_open(data : Bytes) -> Result[AaxDemux, String] {
 
   while cur_seg < nb_segments {
     let seg = segments[cur_seg]
-    let skip = (seg.end - seg.start) -
-      (seg.end - seg.start) / pkt_size * pkt_size
+    let skip = seg.end - seg.start - (seg.end - seg.start) / pkt_size * pkt_size
     let mut new_ed : Bytes? = None
     if cur_pos >= seg.end - skip {
       if cur_seg + 1 == nb_segments {
@@ -284,15 +285,9 @@ pub fn av_aax_open(data : Bytes) -> Result[AaxDemux, String] {
     }
     pts += ((cur_pos - segments[cur_seg].start) / pkt_size).to_int64()
     let payload = Bytes::makei(pkt_size, i => data[cur_pos + i])
-    packets.push({ data: payload, pts, new_extradata: new_ed })
+    packets.push({ data: payload, pts, new_extradata: new_ed, })
     cur_pos += pkt_size
   }
 
-  Ok({
-    sample_rate,
-    channels,
-    extradata,
-    segment_count: nb_segments,
-    packets,
-  })
+  Ok({ sample_rate, channels, extradata, segment_count: nb_segments, packets, })
 }

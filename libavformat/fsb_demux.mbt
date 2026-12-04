@@ -216,7 +216,7 @@ pub fn av_fsb_open(data : Bytes) -> Result[FsbDemux, String] {
         "xma2" => (pkt_data[0].to_int() >> 2) * 512
         _ => 0
       }
-      packets.push({ data: pkt_data, pos: pkt_pos, pts, duration: pkt_dur })
+      packets.push({ data: pkt_data, pos: pkt_pos, pts, duration: pkt_dur, })
       pts += pkt_dur.to_int64()
     }
   }

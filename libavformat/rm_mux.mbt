@@ -175,8 +175,10 @@ pub fn RmAudioMuxer::write_packet(
   if len > self.packet_max_size {
     self.packet_max_size = len
   }
-  let ts_ms = (self.nb_frames.to_int64() * 1000L * self.frame_size.to_int64() /
-    self.sample_rate.to_int64()).to_int()
+  let ts_ms = (self.nb_frames.to_int64() *
+  1000L *
+  self.frame_size.to_int64() /
+  self.sample_rate.to_int64()).to_int()
   rm_mux_put_be16(self.data_packets, 0) // version
   rm_mux_put_be16(self.data_packets, len + 12)
   rm_mux_put_be16(self.data_packets, 0) // stream number
@@ -213,8 +215,10 @@ pub fn RmAudioMuxer::finish(self : RmAudioMuxer) -> Bytes {
   let comm_b = utf8_from_string(self.comment)
 
   let duration_ms = if self.nb_frames > 0 {
-    (self.nb_frames.to_int64() * 1000L * self.frame_size.to_int64() /
-      self.sample_rate.to_int64()).to_int()
+    (self.nb_frames.to_int64() *
+    1000L *
+    self.frame_size.to_int64() /
+    self.sample_rate.to_int64()).to_int()
   } else {
     0
   }
@@ -280,7 +284,11 @@ pub fn RmAudioMuxer::finish(self : RmAudioMuxer) -> Bytes {
   rm_mux_put_be32(out, 0) // preroll
   rm_mux_put_be32(
     out,
-    if self.nb_frames > 0 { duration_ms } else { 3600 * 1000 },
+    if self.nb_frames > 0 {
+      duration_ms
+    } else {
+      3600 * 1000
+    },
   )
   rm_mux_put_str8(out, desc)
   rm_mux_put_str8(out, mime)
@@ -288,8 +296,8 @@ pub fn RmAudioMuxer::finish(self : RmAudioMuxer) -> Bytes {
 
   // 73-byte .ra4 header (`rmenc.c:185-244`)
   let mut coded_frame_size = (self.bit_rate.to_int64() *
-    self.frame_size.to_int64() /
-    (8L * self.sample_rate.to_int64())).to_int()
+  self.frame_size.to_int64() /
+  (8L * self.sample_rate.to_int64())).to_int()
   if coded_frame_size == 557 {
     coded_frame_size -= 1
   }
@@ -367,8 +375,10 @@ pub fn av_rm_mux_ac3(
   } else {
     1536
   }
-  let bit_rate = (frame_bytes.to_int64() * 8L * track.sample_rate.to_int64() /
-    frame_dur.to_int64()).to_int()
+  let bit_rate = (frame_bytes.to_int64() *
+  8L *
+  track.sample_rate.to_int64() /
+  frame_dur.to_int64()).to_int()
   let mux = match
     rm_audio_muxer_new(
       "ac3",

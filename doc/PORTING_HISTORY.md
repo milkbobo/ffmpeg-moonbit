@@ -19953,3 +19953,165 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 同时修复上一轮 `nellymoser.mbt` 接入 SIMD 时 `continue` 误跳过双缓冲切换 `self.current = 1 - self.current` 的回归缺陷。
 
 验证：全部 13 个已接入主包的音频/图像 SIMD 子包 wbtest 全绿（`alacdsp_v128` 1、`vorbisdsp_v128` 1、`opusdsp_v128` 1、`mlpdsp_v128` 1、`pngdsp_v128` 1、`takdsp_v128` 3、`lossless_audiodsp_v128` 3、`ttadsp_v128` 1、`sbcdsp_v128` 1、`lossless_dsp_v128` 10、`float_dsp_v128` 9、`g722_dsp_v128` 3、`wmavoice_tx_simd` 2）；`moon check --target wasm` 0 错误（10 既有警告），`moon check --target wasm-gc` 0 错误；`libavformat` 全包 wasm 回归 **1193/1193** 通过。
+
+## §681 视频三大 SIMD 补齐与 AAC SBR/PS 主路径接入：HEVC SAO / HEVC Deblock / VP9 ITXFM / SBR / PS（2026-12-03）
+
+继续按 FFmpeg 9.0.3 `libavcodec/x86/` 补齐视频核心缺失的 `@simd`（v128）子包，并将既有
+`sbr_dsp_v128` 与 `ps_dsp_v128` 正式接入 `libavcodec` 主路径（`#cfg(any(target="native", target="wasm"))`
+走 SIMD，wasm-gc 等目标保留标量内核）：
+
+新增 3 个视频 SIMD 子包（均含位级对拍 wbtest）：
+
+- `libavcodec/hevc_sao_v128/`：对标 `x86/hevc/sao.asm` / `sao_10bit.asm`，实现 8/10/12-bit 通用
+  `hevc_sao_band_v128`（`i32x4` 查表与限幅）与 `hevc_sao_edge_v128`（4 方向 EO，无分支
+  `lt_s - gt_s` 分类，内部区间 4 像素步进向量化），接入 `hevc_sao.mbt`。
+- `libavcodec/hevc_deblock_v128/`：对标 `x86/hevc/deblock.asm`，实现 8/10/12-bit 通用
+  `hevc_luma_group_v128`（4 条平行线打包进 1 个 `i32x4`，覆盖强滤波 6 像素与弱滤波条件写回）
+  与 `hevc_chroma_group_v128`，接入 `hevc_deblock.mbt`。
+- `libavcodec/vp9_itxfm_v128/`：对标 `x86/vp9itxfm.asm` / `vp9itxfm_16bpp.asm`，实现 DC-only 整块加
+  `vp9_dc_add_v128`、`vp9_iwht4_4x_v128`（`i32x4`）、`vp9_idct4_2x_v128` / `vp9_iadst4_2x_v128` /
+  `vp9_idct8_2x_v128` / `vp9_iadst8_2x_v128`（`i64x2` 保持精确 64 位定点算术）及列加残差
+  `vp9_add_col_v128`，接入 `vp9_dsp.mbt`。
+
+既有子包主路径接入：
+
+- `libavcodec/sbr_dsp_v128/` 全部 8 个内核接入 `aac_sbr_dsp.mbt`。
+- `libavcodec/ps_dsp_v128/` 全部 6 个内核接入 `aac_ps_dsp.mbt`。
+
+验证：5 个本次涉及的 SIMD 子包 wbtest 全绿（`hevc_sao_v128` 1、`hevc_deblock_v128` 1、`vp9_itxfm_v128` 1、`sbr_dsp_v128` 5、`ps_dsp_v128` 5）；`moon check --target wasm` 0 错误（10 既有警告），`moon check --target wasm-gc` 0 错误；`libavformat` 全包 wasm 回归 **1193/1193** 通过（含 HEVC/VP9/HE-AAC 真实流解封装与解码验证）。
+
+## §682 既有 H.264 / HEVC / VP9 / AAC 编码 SIMD 子包全链路接入主路径（2026-12-04）
+
+将早先已实现但仅停留在独立子包验证阶段的 9 个 `*_v128` SIMD 子包正式接入 `libavcodec` 主路径
+（`#cfg(any(target="native", target="wasm"))` 走 SIMD，wasm-gc 等目标保留标量内核）：
+
+- H.264（5 个子包）：`h264_idct_v128`（`h264_idct_add` / `_dc_add` / `_idct8_dc_add`）、
+  `h264_deblock_v128`（`h264_lf_luma/_intra` / `_chroma/_intra`）、`h264_weight_v128`
+  （`h264_weight_rect`）、`h264_pred_v128`（`h264_pred16x16` / `pred8x8`）、
+  `h264_chromamc_v128`（`h264_mc_chroma`）。
+- HEVC：`hevc_itx_v128`（`hevc_idct` / `hevc_idct_dc` / `hevc_add_residual`）。
+- VP9（2 个子包）：`vp9_ipred_v128`（`vp9_intra_pred`，同步修复该既有子包此前 `vip_v/vip_h/vip_dc`
+  与真实协议编号 `0/1/2` 颠倒的隐藏缺陷）与 `vp9_lpf_v128`（`vp9_loop_filter_h/v/mix2`）。
+- AAC 编码：`aacenc_dsp_v128`（`aac_two_abs_pow34` / `aac_two_quantize_bands`）。
+
+验证：9 个新接入的 SIMD 子包 wbtest 37/37 全绿（`h264_idct` 2、`h264_deblock` 6、`h264_weight` 6、
+`h264_pred` 5、`h264_chromamc` 2、`hevc_itx` 4、`vp9_ipred` 3、`vp9_lpf` 4、`aacenc_dsp` 5）；
+`moon check --target wasm` 0 错误（12 警告：10 既有 + 2 个仅被 wbtest 使用的标量 helper），
+`moon check --target wasm-gc` 0 错误；`libavformat` 全包 wasm 回归 **1193/1193** 通过（0 失败）。
+
+## §683 最后 4 个运动补偿/运动估计 SIMD 子包主路径接入：H.264 QPel / HEVC MC / VP9 MC / ME CMP（2026-12-04）
+
+将全仓剩余 4 个未接入主路径的既有视频 SIMD 子包完成适配器编写并接入 `libavcodec` 主路径
+（`#cfg(any(target="native", target="wasm"))` 走 SIMD，wasm-gc 等目标保留标量内核）：
+
+- `h264_qpel_v128` → `h264_mc.mbt`（`h264_mc_luma`）：内区安全块全部 15 个亚像素位置走
+  `h264_qpel_{h,v,hv}_lowpass_v128` 及四分之一像素合并；跨帧界块回退夹紧标量循环。
+- `hevc_mc_v128` → `hevc_mc.mbt`（`hevc_luma_mc_uni`、`hevc_chroma_mc_uni`）：1D 水平/垂直
+  qpel/epel 全位深（8/10/12-bit）与 2D hv（8-bit）走 `hevc_{q,e}pel_{h,v,hv}_raw_v128` +
+  `hevc_qpel_uni_epilogue_v128`；10/12-bit 2D hv 自动回退标量以保持与 `>> norm` 逐位一致。
+- `vp9_mc_v128` → `vp9_inter_recon.mbt`（`Vp9Decoder::mc_kernel`）：整像素拷贝/平均、双线性、
+  8 抽头 1D h/v 与 2D hv 全部分支统一接入。
+- `me_cmp_v128` → `h264_encode.mbt`（`h264_enc_sad4`、`h264_enc_sad8`）：接入 `mec_sad_v128`。
+
+至此，`libavcodec/` 下全部 31 个专用编解码 SIMD 子包（除独立验证用的通用 FFT combine
+积木 `tx_float_v128` 外）均已实现并正式接入主路径。
+
+验证：4 个子包 wbtest 15/15 全绿（`h264_qpel` 5、`hevc_mc` 4、`vp9_mc` 4、`me_cmp` 2）；
+`moon check --target wasm` 0 错误（12 警告，零新增），`moon check --target wasm-gc` 0 错误；
+`libavformat` 全包 wasm 回归 **1193/1193** 通过（0 失败）。
+
+## §684 跨库 SIMD 全盘收尾：libswresample / libavfilter / libavutil 与 libavcodec 边角（2026-12-04）
+
+完成 `libavcodec` 之外其余全部核心库（`libswresample`、`libswscale` 核对确认已接入、`libavfilter`、
+`libavutil`）及 `libavcodec` 剩余两处边角的 FFmpeg 原版 SIMD 补齐与主路径接入：
+
+- `libswresample`：新增 `resample_v128.mbt` + `resample_v128_wbtest.mbt`（对标
+  `libswresample/x86/resample.asm`），以 `f32x4` 实现非线性和双相线性多相重采样 FIR 点积并保持
+  精确累加顺序，接入 `SwrResampler::swr_resample_drain`（`native`/`wasm`/`wasm-gc` 均启用，
+  与既有 `audio_convert_v128` 保持一致）。
+- `libavfilter`：新增 `audio_filters_v128.mbt` + `audio_filters_v128_wbtest.mbt`，对标
+  `libavfilter/x86/af_volume.asm`（`af_apply_gain_v128`、`af_sample_peak_v128`、`af_mix_plane_v128`）
+  与 `libavfilter/x86/f_ebur128.asm`（`af_ebur128_stereo_block_v128`，双声道 K 加权双二阶 IIR
+  与能量平方在 `f64x2` 内锁步推进），接入 `audio_filters.mbt` 与 `audio_loudness.mbt`。
+- `libavutil`：将既有的 `av_adler32_update_v128`、`av_base64_encode_v128`、`av_strnstr_v128`
+  按 `#cfg(any(target="native", target="wasm"))` 接入默认公共入口。
+- `libavcodec` 边角：`hevc_itx_v128` 追加 `hevc_dequant_v128`（对标 `x86/hevc/dequant.asm`，
+  覆盖 8/10/12-bit）并接入 `hevc_transform.mbt`；`aacenc_dsp_v128` 追加
+  `ac3_extract_exponents_fixed_v128`（对标 `x86/ac3dsp.asm`）并接入 `ac3_encode_frame.mbt`。
+- `libswscale` 核对确认：既有 `hscale_v128`、`yuv2plane_v128`、`yuv2rgb_v128` 均已在主缩放与
+  色度转换路径中接入。
+
+验证：`libavutil` **72/72**、`libswresample` **24/24**、`libswscale` **58/58**、
+`libavfilter` **4/4**、`hevc_itx_v128` **5/5**、`aacenc_dsp_v128` **6/6**、`libavformat`
+**1193/1193** 全部通过；`moon check --target wasm` 0 错误（13 警告），`moon check --target wasm-gc`
+0 错误。
+
+## §685 全仓剩余原版 SIMD 缺口补齐：MP3/MPA、DCA/DTS、FLAC、AC-3、Opus PVQ、PNG/MJPEG 编码与 H.264 B 帧加权（2026-12-04）
+
+逐文件比对 FFmpeg 9.0.3 全部 `x86/` SIMD 源码与本仓已移植模块，补齐最后一批遗漏的编解码 SIMD 内核并全链路接入主路径：
+
+- **MP1/MP2/MP3（新建 `libavcodec/mpegaudiodsp_v128`）**：对标 `x86/mpegaudiodsp.c`、`imdct36.asm`、`dct32.asm`，实现 `mpa_apply_window_v128`（32 样本多相合成窗 `i64x2` 双通道共享加载）、`mpa_imdct36_v128`（`j=0,1` 配对蝶形与窗加权 `i64x2`）、`mpa_dct32_v128`（成对 `i64x2` 蝶形与末尾 `i32x4` 加法），接入 `mp3_dsp.mbt`（MP1/MP2/MP3 共用）。
+- **DTS/DCA（新建 `libavcodec/dcadsp_v128`）**：对标 `x86/synth_filter.asm` + `x86/dcadsp.asm`，实现 `dca_synth_filter_window_v128`（32 通道 QMF 合成窗 4 路 `i64x2` 累加）、`dca_lfe_fir_fixed_v128`（64 抽头 LFE FIR `i64x2`）、`dca_decode_hf_v128`（高频 VQ `i32x4` + `clip23`）、`dca_core_dequantize_v128`（`i64x2` 反量化），接入 `dca_synth.mbt`。
+- **AAC / AC-3 / Vorbis 公共重叠窗（`float_dsp_v128`）**：新增 `vector_dmul_window_off_v128`（对标 `libavutil/x86/float_dsp.asm`），接入 `aac_mdct.mbt`、`ac3.mbt`、`vorbis.mbt`。
+- **AC-3 固定点编码器（`aacenc_dsp_v128`）**：新增 `ac3_apply_mdct_window_fixed_v128`（`x86/fixed_dsp.asm`）、`ac3_sum_square_butterfly_int32_v128`（`x86/ac3dsp.asm`）、`ac3_apply_rematrixing_band_v128`（`i32x4`），接入 `ac3_encode_frame.mbt`。
+- **Opus CELT 编码 PVQ 搜索（`opusdsp_v128`）**：新增 `opus_celt_pvq_search_v128`（对标 `x86/celt_pvq_search.asm`，`f32x4` 候选比较 + `i32x4_bitmask` 整块跳过，保留严格标量顺序与平局判定），接入 `opus_enc_bands.mbt`。
+- **FLAC 解码去相关（`lossless_dsp_v128`）**：新增 `flac_decorrelate_stereo_v128`（对标 `x86/flacdsp.asm`，覆盖 indep/LS/RS/MS 四种模式 `i32x4`），接入 `flac_decode.mbt`。
+- **PNG / MJPEG 编码（`pngdsp_v128` & `idct_v128.mbt`）**：新增 `png_enc_filter_row_v128`（对标 `x86/lossless_videoencdsp.asm`，`i8x16_sub` + `i8x16_abs` + `extadd_pairwise` 同步算残差与绝对和打分）接入 `png_encode.mbt`；新增 `jpeg_fdct_1d_row_v128` / `jpeg_fdct_col_quant_v128`（对标 `x86/fdct.c`，`f64x2`）接入 `mjpeg_encode.mbt`。
+- **H.264 B 帧双向加权**：`h264_b_mc.mbt` 接入 `h264_weight_v128`（explicit / implicit / 无权双向加权及单参考显式加权全走 `i32x4`）；核对确认 `vp9_lpf.mbt` 已通过 `vp9_dsp.mbt` 接入 `vp9_lpf_v128`。
+
+验证：`mpegaudiodsp_v128` **2/2**、`dcadsp_v128` **2/2**、`pngdsp_v128` **2/2**、`lossless_dsp_v128` **11/11**、`float_dsp_v128` **10/10**、`aacenc_dsp_v128` **7/7**、`opusdsp_v128` **2/2**、`libavformat` **1193/1193** 全部通过；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。至本节为止，FFmpeg 9.0.3 原版全部已移植编解码/滤镜/工具模块对应的 55 项 `x86/` SIMD 均已全量迁入并接入主路径（仅剩硬件专用指令 `aes.asm`/`crc.asm` 及未移植的旧编解码器）。
+
+## §686 多架构（含 AArch64 NEON）与函数级深度 SIMD 补齐（2026-12-04）
+
+沿 FFmpeg 9.0.3 的 `aarch64/` NEON 及既有模块函数级覆盖度继续深挖，补齐 6 处仍在跑标量的热点内核并全链路接入主路径：
+
+- **HEVC 帧内预测（新建 `libavcodec/hevc_pred_v128`，对标 `aarch64/hevcpred_neon.S`）**：实现 `hevc_pred_planar_v128`、`hevc_pred_dc_v128`、`hevc_pred_angular_v128`（覆盖 4/8/16/32 全尺寸、35 种模式、8/10/12-bit 与亮度边界平滑，`i32x4`），接入 `hevc_intra.mbt`。
+- **H.264 8×8 IDCT 与 4×4 Luma DC Hadamard（扩展 `h264_idct_v128`，对标 `x86/h264_idct.asm`）**：新增 `h264_idct8_add_v128`（4 列/4 行并行 `i32x4`，覆盖 8/10/12-bit）与 `h264_luma_dc_dequant_idct_v128`（4×4 Hadamard + 反量化），接入 `h264_idct.mbt`。
+- **H.264 4×4 帧内预测（扩展 `h264_pred_v128`，对标 `x86/h264_intrapred.asm`）**：新增 `h264_pred4x4_v128`（覆盖 9 种方向模式 + 3 种 DC 变体与 8/10/12-bit，`i32x4`），接入 `h264_pred.mbt`。
+- **运动估计失真度量（扩展 `me_cmp_v128`，对标 `x86/me_cmp.asm`）**：新增任意位深 `Int64` 精度 `mec_sse_i32_v128`（`i64x2`）、`mec_sad_fx_v128`（`i32x4`）、`mec_sad_fx_arr_clamped_v128`（内区行 `i32x4` + 边沿裁切），分别接入 `h264_enc_distortion.mbt`、`av1_enc_me.mbt`、`hevc_enc_inter.mbt`。
+- **AAC SBR / PS 剩余内核（扩展 `sbr_dsp_v128` & `ps_dsp_v128`，对标 `x86/sbrdsp.asm` & `aacpsdsp.asm`）**：新增 `sbr_autocorrelate_v128`、`sbr_hf_gen_v128`、`sbr_hf_apply_noise_v128` 与 `ps_decorrelate_v128`（复数对 `f64x2`），接入 `aac_sbr_dsp.mbt` 与 `aac_ps_dsp.mbt`。
+- **WMA v1/v2 重叠窗（扩展 `float_dsp_v128`，对标 `libavutil/x86/float_dsp.asm`）**：新增 `vector_dmac_off_v128` 与 `vector_dmul_reverse_off_v128`（`f64x2`），接入 `wma_decode.mbt`。
+
+验证：`hevc_pred_v128` **1/1**、`h264_idct_v128` **3/3**、`me_cmp_v128` **3/3**、`float_dsp_v128` **10/10**、`sbr_dsp_v128` **6/6**、`ps_dsp_v128` **6/6**、`h264_pred_v128` **6/6**、`libavformat` **1193/1193** 全部通过；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。
+
+## §687 极细粒度视频 SIMD 收官：H.264 8×16/8×8l、VP9 缩放 MC 与 AV1 CDEF/Wiener（2026-12-04）
+
+完成全仓最后 4 处视频解码 SIMD 迁移并全链路接入主路径：
+
+- **H.264 4:2:2 8×16 色度与 8×8 亮度预测（扩展 `h264_pred_v128`，对标 `x86/h264_intrapred.asm`）**：新增 `h264_pred8x16_v128`（全部 7 种色度模式，2×`i32x4`/行）与 `h264_pred8x8l_v128`（参考边 3-tap 低通平滑 + 全部 12 种方向/DC 模式，2×`i32x4`/行），分别接入 `h264_pred.mbt` 与 `h264_pred8x8l.mbt`。
+- **VP9 缩放参考运动补偿（扩展 `vp9_mc_v128`，对标 `x86/vp9mc.asm`）**：新增 `vp9_scaled_8tap_v128`（水平 `i16x8` + `i32x4_dot_i16x8_s`，垂直 4 像素/步 `i32x4`）与 `vp9_scaled_bilin_v128`（垂直 4 像素/步 `i32x4`），接入 `vp9_inter_scaled.mbt`。
+- **AV1 后处理滤波（新建 `libavcodec/av1_dsp_v128`，对标 dav1d `x86/cdef.asm` & `looprestoration.asm`）**：实现 `av1_cdef_filter_core_v128`（CDEF 主/次方向约束滤波，4 像素/步 `i32x4`，覆盖 8/10/12-bit 全部三种强度分支）与 `av1_lr_wiener_h_v128` / `av1_lr_wiener_v_row_v128`（7-tap 可分离 Wiener 环路恢复，内区与垂直全行 4 像素/步 `i32x4`），分别接入 `av1_cdef.mbt` 与 `av1_lr_filter.mbt`。
+
+验证：`av1_dsp_v128` **2/2**、`h264_pred_v128` **6/6**、`vp9_mc_v128` **4/4**、`libavformat` **1193/1193** 全部通过（含 H.264 High/4:2:2、VP9 官方缩放向量与 AV1 真实流 MD5 全对齐）；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。
+
+## §688 AV1 解码主链路 SIMD（SGR / 帧内预测 / 运动补偿与复合混合）与 MP3 编码子带分析窗（2026-12-04）
+
+沿 dav1d `x86/` SIMD 补齐 AV1 解码主路径剩余高耗算子及 MP3 编码器子带分析滤波，全部按 `#cfg(any(target="native", target="wasm"))` 接入：
+
+- **AV1 SGR 自引导环路恢复（扩展 `av1_dsp_v128`，对标 dav1d `x86/looprestoration.asm`）**：新增 `av1_sgr_box3_row_v_v128`、`av1_sgr_box5_row_v_v128`、`av1_sgr_finish_filter_row1_v128`、`av1_sgr_finish_filter2_v128`、`av1_sgr_weighted_row1_v128`、`av1_sgr_weighted2_v128`（4 像素/步 `i32x4`），接入 `av1_lr_filter.mbt`。
+- **AV1 帧内预测（扩展 `av1_dsp_v128`，对标 dav1d `x86/ipred.asm`）**：新增 `av1_ipred_v_v128`、`av1_ipred_h_v128`、`av1_ipred_paeth_v128`（`i32x4_abs` + `i32x4_le_s` + `v128_bitselect`）、`av1_ipred_smooth_v128`、`av1_ipred_smooth_v_v128`、`av1_ipred_smooth_h_v128`（4 像素/步 `i32x4`），接入 `av1_ipred.mbt`。
+- **AV1 运动补偿与复合混合（`libavcodec/av1_mc_core/mc_v128.mbt`，对标 dav1d `x86/mc.asm`）**：为内部块实现两遍可分离 8-tap `put`/`prep` 滤波（水平入 `(h+7)*w` 暂存 + 垂直 4 像素/步 `i32x4`，消除原 2D 嵌套标量 8× 重复水平滤波）以及 `av1_mc_avg_v128` / `av1_mc_w_avg_v128`（8/10/12-bit），接入 `mc.mbt` 与 `compound.mbt`。
+- **MP3 编码子带分析滤波（扩展 `mpegaudiodsp_v128`）**：新增 `mp3enc_subband_window_filter_v128`（512-tap 分析窗 + 32×64 滤波矩阵，`i64x2` 定点乘移位），接入 `mp3_enc_subband.mbt`。
+
+验证：`av1_mc_core` **1/1**、`av1_dsp_v128` **2/2**、`mpegaudiodsp_v128` **2/2**、`libavformat` **1193/1193** 全部通过（AV1 真实流 MD5 与 MP3 编码全一致）；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。
+
+## §689 AV1 环路去块滤波与逆变换 SIMD 收官（2026-12-04）
+
+沿 dav1d `x86/loopfilter.asm` 与 `x86/itx.asm` 补齐 AV1 解码链路最后两大核心算子，全部以独立文件 `libavcodec/av1_dsp_v128/av1_lf_itx_v128.mbt` 实现并按 `#cfg(any(target="native", target="wasm"))` 接入主路径：
+
+- **AV1 环路去块滤波（对标 dav1d `x86/loopfilter.asm`）**：实现 `av1_lf_filter_v128`（4 线并行 `i32x4` gather/scatter，独立按通道计算 `wd=4/6/8/16` 与 `hev/flat8in/flat8out` 掩码并以 `v128_bitselect` 融合，支持 8/10/12-bit），接入 `libavcodec/av1_lf.mbt:av1_lf_filter`。
+- **AV1 逆变换（对标 dav1d `x86/itx.asm`）**：实现 `av1_itx_dc_add_v128`、`av1_itx_row_shift_clip_v128`、`av1_itx_add_residual_v128`、`av1_inv_wht4x4_add_v128` 以及 4 列并行 `av1_inv_dct4_4col_v128`、`av1_inv_dct8_4col_v128`、`av1_inv_adst4_4col_v128`、`av1_inv_identity_4col_v128`，接入 `libavcodec/av1_itx.mbt`（`av1_inv_txfm_add_wht_wht_4x4`、`av1_itx_dc_add`、`av1_itx_row_shift_clip`、`av1_itx_cols`、`av1_itx_add_residual`）。
+
+验证：`av1_dsp_v128` **4/4**（含 `wd=4/6/8/16` × `8/10/12-bit` 混合分支对拍与 DCT4/WHT4x4 对拍）、`libavformat` **1193/1193** 全部通过；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。至此 FFmpeg 9.0.3 原版（含 `x86/`、`aarch64/` NEON 及上游 dav1d AV1 主解码链路）在已移植范围内全部可迁 SIMD 清零。
+
+## §690 既有 SIMD 内核接入主路径、AV1 宽变换与复合预测、VP9 三处 SIMD 缺陷修复（2026-12-04）
+
+- **Simple-C IDCT 与像素夹取接入（`idct_v128.mbt` → `idct.mbt`，MJPEG 解码受益）**：此前 `ff_simple_idct_*_v128` 系列只面向字节缓冲、无生产调用方。新增 `simple_idct_put_arr_v128` / `simple_idct_add_arr_v128` / `simple_idct_arr_v128`（行遍历保留标量 `idctRowCondDC` DC 快捷路径，列遍历 4 列 `i32x4`，输出完整 32 位后再夹取，与标量位级一致）及 `put/add_pixels_clamped_v128`、`put_signed_pixels_clamped_v128`，`simple_idct_put/add`、`simple_idct`、`ff_put/add_pixels_clamped_c`、`put_signed_pixels_clamped_c` 按 `#cfg` 分流。
+- **AV1 宽逆变换（新建 `libavcodec/av1_dsp_v128/av1_itx_wide_v128.mbt`，对标 dav1d `x86/itx.asm`）**：由标量源码 AST 机械转译生成 DCT16/32/64、ADST8/16 及内部 `tx64` DCT4/8 的 4 列并行 `i32x4` 版本，`av1_itx_cols` 对 `lw=2..4`、`txtps1=1/2` 全部走 SIMD。
+- **AV1 复合预测与全局运动（扩展 `libavcodec/av1_mc_core/mc_v128.mbt`）**：新增 warp 8x8 像素/`prep`、`mask`、`blend`、差分加权 `w_mask`（444/422/420）、OBMC 水平/垂直混合的 `i32x4` 实现，`warp.mbt` / `mask.mbt` / `obmc.mbt` 按 `#cfg` 分流（标量实现保留为 `*_scalar`）。
+- **VP9 三处 SIMD 缺陷修复**（`libavformat` 回归未覆盖，由 `vp9_vectors` / `vp9_realdata_vectors` 真实流 MD5 暴露）：
+  1. `vp9_ipred_v128`：4×4 `diag_downleft` / `vert_left` 实际使用右上邻像素 `top[5..8]`，此前按通用形式只读到 `top[4]`，现补 4×4 专用分支；
+  2. `vp9_lpf_v128`：`m_rest` 掩码未排除已走 `flat8out` 的通道，导致 `flat8out` 结果被 4-tap 分支覆盖；`vlpf_clip_intp2_v` 夹取范围写成 `±2^(bits-1)`（应为 `±2^bits`）；
+  3. `vp9_ipred_v128_wbtest`：参考实现补齐 4×4 的 dl/dr/vr/hd/hu 专用形式（此前只对比通用形式，掩盖了第 1 条缺陷）。
+
+验证：`vp9_vectors` **13/13**、`vp9_realdata_vectors` **4/4**、`vp9_ipred_v128` **3/3**、`av1_vectors` **130/130** 及全部 AV1 向量包（lossy/mc/recon/inter/warp/lf_mask 共 **74/74**）、`av1_mc_core` **1/1**、`av1_dsp_v128` **4/4**、全部 `*_v128` 子包 wbtest、`libavformat` **1193/1193**、`libavutil` **72/72**、`libswresample` **24/24**、`libswscale` **58/58**、`libavfilter` **4/4** 全部通过；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。

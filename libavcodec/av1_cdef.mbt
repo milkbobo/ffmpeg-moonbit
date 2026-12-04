@@ -232,6 +232,57 @@ fn av1_cdef_filter_block(
     0
   }
   let pixel_max = (1 << bpc) - 1
+  av1_cdef_filter_core(
+    tmp, snap, dst, x0, y0, stride, w, h, pri_strength, sec_strength, pri_tap, pri_shift,
+    sec_shift, dir, pixel_max,
+  )
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn av1_cdef_filter_core(
+  tmp : FixedArray[Int32],
+  snap : FixedArray[Int32],
+  dst : FixedArray[Int32],
+  x0 : Int32,
+  y0 : Int32,
+  stride : Int32,
+  w : Int32,
+  h : Int32,
+  pri_strength : Int32,
+  sec_strength : Int32,
+  pri_tap : Int32,
+  pri_shift : Int32,
+  sec_shift : Int32,
+  dir : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_cdef_filter_core_v128(
+    tmp, snap, dst, x0, y0, stride, w, h, pri_strength, sec_strength, pri_tap, pri_shift,
+    sec_shift, dir, pixel_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_cdef_filter_core(
+  tmp : FixedArray[Int32],
+  snap : FixedArray[Int32],
+  dst : FixedArray[Int32],
+  x0 : Int32,
+  y0 : Int32,
+  stride : Int32,
+  w : Int32,
+  h : Int32,
+  pri_strength : Int32,
+  sec_strength : Int32,
+  pri_tap : Int32,
+  pri_shift : Int32,
+  sec_shift : Int32,
+  dir : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  let ts = 12
   let round = (sum : Int32) => (sum - (if sum < 0 { 1 } else { 0 }) + 8) >> 4
   for y in 0..<h {
     for x in 0..<w {

@@ -54,7 +54,72 @@ fn av1_mc_filter_sum(
 ///|
 /// `filter_type`: dav1d `Filter2d` 0..8 (all 8-tap combinations), 9 bilinear.
 /// Output is a packed `w*h` block. The caller supplies a valid source plane.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_put_unscaled(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  src_x : Int32,
+  src_y : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  filter_type : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  if filter_type != 9 &&
+    w >= 4 &&
+    (w & 3) == 0 &&
+    src_x >= 3 &&
+    src_x + w + 4 <= width &&
+    src_y >= 3 &&
+    src_y + h + 4 <= height {
+    let h_filter = if filter_type < 3 {
+      0
+    } else if filter_type < 6 {
+      2
+    } else {
+      1
+    }
+    let v_filter = filter_type % 3
+    let hf = if w > 4 { h_filter } else { 3 + (h_filter & 1) }
+    let vf = if h > 4 { v_filter } else { 3 + (v_filter & 1) }
+    return av1_mc_put_8tap_interior_v128(
+      src, stride, src_x, src_y, w, h, mx, my, hf, vf, bitdepth,
+    )
+  }
+  av1_mc_put_unscaled_scalar(
+    src, stride, width, height, src_x, src_y, w, h, mx, my, filter_type,
+    bitdepth,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_put_unscaled(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  src_x : Int32,
+  src_y : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  filter_type : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_put_unscaled_scalar(
+    src, stride, width, height, src_x, src_y, w, h, mx, my, filter_type,
+    bitdepth,
+  )
+}
+
+///|
+fn av1_mc_put_unscaled_scalar(
   src : FixedArray[Int32],
   stride : Int32,
   width : Int32,

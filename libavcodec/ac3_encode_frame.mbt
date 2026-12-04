@@ -19,17 +19,7 @@ fn Ac3FixedEncoder::apply_mdct(
     let mut in0_off = 0
     let mut off1 = 0
     for blk = 0; blk < self.num_blocks; blk = blk + 1 {
-      // vector_fmul: ws[0..255] = in0[in0_off..] * window (round to 2^31)
-      for i = 0; i < ac3e_block_size; i = i + 1 {
-        let accu = in0[in0_off + i].to_int64() * win[i].to_int64()
-        ws[i] = ((accu + 0x40000000) >> 31).to_int()
-      }
-      // vector_fmul_reverse: ws[256..511] = in1[off..] * window reversed
-      for i = 0; i < ac3e_block_size; i = i + 1 {
-        let accu = cur[off1 + i].to_int64() *
-          win[ac3e_block_size - 1 - i].to_int64()
-        ws[ac3e_block_size + i] = ((accu + 0x40000000) >> 31).to_int()
-      }
+      ac3e_apply_mdct_window(ws, in0, in0_off, cur, off1, win, ac3e_block_size)
       self.mdct.run(self.blocks[blk].mdct_coef[ch + 1], ws)
       // C: input_samples0 = input_samples1 (pre-increment), then += BLOCK_SIZE
       in0 = cur
@@ -403,20 +393,12 @@ fn Ac3FixedEncoder::compute_rematrixing_strategy(
       } else {
         ac3_enc_rematrix_band_tab[bnd + 1]
       }
-      let mut sum0 = 0L
-      let mut sum1 = 0L
-      let mut sum2 = 0L
-      let mut sum3 = 0L
-      for i = start; i < end; i = i + 1 {
-        let lt = self.blocks[blk].mdct_coef[1][i].to_int64()
-        let rt = self.blocks[blk].mdct_coef[2][i].to_int64()
-        let md = lt + rt
-        let sd = lt - rt
-        sum0 += lt * lt
-        sum1 += rt * rt
-        sum2 += md * md
-        sum3 += sd * sd
-      }
+      let (sum0, sum1, sum2, sum3) = ac3e_sum_square_butterfly(
+        self.blocks[blk].mdct_coef[1],
+        self.blocks[blk].mdct_coef[2],
+        start,
+        end,
+      )
       let min23 = if sum2 < sum3 { sum2 } else { sum3 }
       let min01 = if sum0 < sum1 { sum0 } else { sum1 }
       if min23 < min01 {
@@ -458,14 +440,114 @@ fn Ac3FixedEncoder::apply_rematrixing(self : Ac3FixedEncoder) -> Unit {
         } else {
           ac3_enc_rematrix_band_tab[bnd + 1]
         }
-        for i = start; i < end; i = i + 1 {
-          let lt = block.mdct_coef[1][i]
-          let rt = block.mdct_coef[2][i]
-          block.mdct_coef[1][i] = (lt + rt) >> 1
-          block.mdct_coef[2][i] = (lt - rt) >> 1
-        }
+        ac3e_apply_rematrixing_band(
+          block.mdct_coef[1],
+          block.mdct_coef[2],
+          start,
+          end,
+        )
       }
     }
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn ac3e_apply_mdct_window(
+  ws : FixedArray[Int32],
+  in0 : FixedArray[Int32],
+  in0_off : Int32,
+  in1 : FixedArray[Int32],
+  in1_off : Int32,
+  win : FixedArray[Int32],
+  n : Int32,
+) -> Unit {
+  @aacenc_dsp_v128.ac3_apply_mdct_window_fixed_v128(
+    ws, in0, in0_off, in1, in1_off, win, n,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ac3e_apply_mdct_window(
+  ws : FixedArray[Int32],
+  in0 : FixedArray[Int32],
+  in0_off : Int32,
+  in1 : FixedArray[Int32],
+  in1_off : Int32,
+  win : FixedArray[Int32],
+  n : Int32,
+) -> Unit {
+  for i = 0; i < n; i = i + 1 {
+    let accu = in0[in0_off + i].to_int64() * win[i].to_int64()
+    ws[i] = ((accu + 0x40000000) >> 31).to_int()
+  }
+  for i = 0; i < n; i = i + 1 {
+    let accu = in1[in1_off + i].to_int64() * win[n - 1 - i].to_int64()
+    ws[n + i] = ((accu + 0x40000000) >> 31).to_int()
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn ac3e_sum_square_butterfly(
+  c0 : FixedArray[Int32],
+  c1 : FixedArray[Int32],
+  start : Int32,
+  end : Int32,
+) -> (Int64, Int64, Int64, Int64) {
+  @aacenc_dsp_v128.ac3_sum_square_butterfly_int32_v128(c0, c1, start, end)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ac3e_sum_square_butterfly(
+  c0 : FixedArray[Int32],
+  c1 : FixedArray[Int32],
+  start : Int32,
+  end : Int32,
+) -> (Int64, Int64, Int64, Int64) {
+  let mut sum0 = 0L
+  let mut sum1 = 0L
+  let mut sum2 = 0L
+  let mut sum3 = 0L
+  for i = start; i < end; i = i + 1 {
+    let lt = c0[i].to_int64()
+    let rt = c1[i].to_int64()
+    let md = lt + rt
+    let sd = lt - rt
+    sum0 += lt * lt
+    sum1 += rt * rt
+    sum2 += md * md
+    sum3 += sd * sd
+  }
+  (sum0, sum1, sum2, sum3)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn ac3e_apply_rematrixing_band(
+  c0 : FixedArray[Int32],
+  c1 : FixedArray[Int32],
+  start : Int32,
+  end : Int32,
+) -> Unit {
+  @aacenc_dsp_v128.ac3_apply_rematrixing_band_v128(c0, c1, start, end)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ac3e_apply_rematrixing_band(
+  c0 : FixedArray[Int32],
+  c1 : FixedArray[Int32],
+  start : Int32,
+  end : Int32,
+) -> Unit {
+  for i = start; i < end; i = i + 1 {
+    let lt = c0[i]
+    let rt = c1[i]
+    c0[i] = (lt + rt) >> 1
+    c1[i] = (lt - rt) >> 1
   }
 }
 
@@ -479,13 +561,11 @@ fn Ac3FixedEncoder::extract_exponents(self : Ac3FixedEncoder) -> Unit {
   for blk = 0; blk < self.num_blocks; blk = blk + 1 {
     let block = self.blocks[blk]
     for ch = ch_start; ch <= self.channels; ch = ch + 1 {
-      let exp = block.exp[ch]
-      let coef = block.mdct_coef[ch]
-      for i = 0; i < ac3e_max_coefs; i = i + 1 {
-        let v = coef[i]
-        let a = if v < 0 { -v } else { v }
-        exp[i] = if a != 0 { 23 - ac3e_log2(a) } else { 24 }
-      }
+      ac3e_extract_exponents_row(
+        block.exp[ch],
+        block.mdct_coef[ch],
+        ac3e_max_coefs,
+      )
     }
   }
 }
@@ -1135,5 +1215,29 @@ fn ac3e_exponent_min_pair(
     if src[i] < dst[i] {
       dst[i] = src[i]
     }
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn ac3e_extract_exponents_row(
+  exp : FixedArray[Int32],
+  coef : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  @aacenc_dsp_v128.ac3_extract_exponents_fixed_v128(exp, coef, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn ac3e_extract_exponents_row(
+  exp : FixedArray[Int32],
+  coef : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  for i = 0; i < len; i = i + 1 {
+    let v = coef[i]
+    let a = if v < 0 { -v } else { v }
+    exp[i] = if a != 0 { 23 - ac3e_log2(a) } else { 24 }
   }
 }

@@ -263,10 +263,7 @@ fn nut_mux_put_packet(
 ///|
 fn nut_mux_write_mainheader(m : NutMuxer, body : Array[Byte]) -> Unit {
   nut_mux_put_v(body, NUT_MUX_VERSION.to_int64().reinterpret_as_uint64())
-  nut_mux_put_v(
-    body,
-    m.streams.length().to_int64().reinterpret_as_uint64(),
-  )
+  nut_mux_put_v(body, m.streams.length().to_int64().reinterpret_as_uint64())
   nut_mux_put_v(body, NUT_MUX_MAX_DISTANCE.to_int64().reinterpret_as_uint64())
   nut_mux_put_v(body, m.tb_num.length().to_int64().reinterpret_as_uint64())
   for i in 0..<m.tb_num.length() {
@@ -373,11 +370,16 @@ fn nut_mux_write_headers(m : NutMuxer) -> Unit {
 }
 
 ///|
-fn nut_mux_lsb2full(msb_pts_shift : Int32, last_pts : Int64, lsb : Int64) -> Int64 {
+fn nut_mux_lsb2full(
+  msb_pts_shift : Int32,
+  last_pts : Int64,
+  lsb : Int64,
+) -> Int64 {
   let mask = (1L << msb_pts_shift) - 1L
   let delta = 1L << (msb_pts_shift - 1)
-  ((last_pts - delta) & mask.lnot()) + lsb +
-    (if ((last_pts - delta) & mask) > lsb { 1L << msb_pts_shift } else { 0L })
+  ((last_pts - delta) & mask.lnot()) +
+  lsb +
+  (if ((last_pts - delta) & mask) > lsb { 1L << msb_pts_shift } else { 0L })
 }
 
 ///|
@@ -446,7 +448,11 @@ pub fn NutMuxer::new(
       tb_num.push(num)
       tb_den.push(den)
     }
-    let msb_shift = if 1000L * num.to_int64() >= den.to_int64() { 7 } else { 14 }
+    let msb_shift = if 1000L * num.to_int64() >= den.to_int64() {
+      7
+    } else {
+      14
+    }
     let max_d = if den > num { den } else { num }
     let max_pts_distance = (max_d / num).to_int64()
     states.push({
@@ -762,7 +768,13 @@ pub fn DecodedAudio::to_nut_pcm(
         let clamped = if s > 1.0 { 1.0 } else if s < -1.0 { -1.0 } else { s }
         if bits == 16 {
           let v = (clamped * 32767.0).round().to_int()
-          let q = if v > 32767 { 32767 } else if v < -32768 { -32768 } else { v }
+          let q = if v > 32767 {
+            32767
+          } else if v < -32768 {
+            -32768
+          } else {
+            v
+          }
           buf.push((q & 0xFF).to_byte())
           buf.push(((q >> 8) & 0xFF).to_byte())
         } else if bits == 24 {

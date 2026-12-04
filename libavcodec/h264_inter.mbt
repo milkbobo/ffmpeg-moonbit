@@ -312,6 +312,33 @@ fn h264_write_back_part(
 ///|
 /// `weight_h264_pixels*`: in-place explicit weighted prediction over a
 /// rectangle.
+#cfg(any(target="native", target="wasm"))
+fn h264_weight_rect(
+  plane : Array[Int32],
+  off : Int32,
+  stride : Int32,
+  w : Int32,
+  h : Int32,
+  log2_denom : Int32,
+  weight : Int32,
+  offset : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_weight_v128.h264_weight_rect_v128(
+    plane,
+    off,
+    stride,
+    w,
+    h,
+    log2_denom,
+    weight,
+    offset,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_weight_rect(
   plane : Array[Int32],
   off : Int32,

@@ -482,3 +482,35 @@ test "butterflies_fixed_v128 and ac3_exponent_min_pair_v128: bit-exact" {
     assert_eq(e2, e1)
   }
 }
+
+///|
+test "lossless_dsp v128: flac_decorrelate_stereo_v128 matches scalar for all modes" {
+  for n in [0, 1, 3, 4, 7, 16, 33] {
+    let ch0 = Array::makei(n, i => (i * 12345 - 67890) ^ (i << 9))
+    let ch1 = Array::makei(n, i => (i * -9876 + 54321) ^ (i << 7))
+    for mode in 0..<=3 {
+      for shift in [0, 4, 8] {
+        let s1 : Array[Int32] = []
+        let s2 : Array[Int32] = []
+        for i = 0; i < n; i = i + 1 {
+          let a = ch0[i].reinterpret_as_uint()
+          let b = ch1[i].reinterpret_as_uint()
+          let (l, r) = if mode == 1 {
+            (a, a - b)
+          } else if mode == 2 {
+            (a + b, b)
+          } else if mode == 3 {
+            let mid = a - (ch1[i] >> 1).reinterpret_as_uint()
+            (mid + b, mid)
+          } else {
+            (a, b)
+          }
+          s1.push((l << shift).reinterpret_as_int())
+          s1.push((r << shift).reinterpret_as_int())
+        }
+        flac_decorrelate_stereo_v128(ch0, ch1, s2, n, mode, shift)
+        assert_eq(s2, s1)
+      }
+    }
+  }
+}

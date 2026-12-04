@@ -377,3 +377,63 @@ fn hevc_scale_s(v : Int32, add : Int32, shift : Int32) -> Int32 {
     x
   }
 }
+
+///|
+/// `hevc_dequant` (ITU-T H.265 8.6.3, against `x86/hevc/dequant.asm`):
+/// bit-depth aware shift `15 - bd - log2_size` across `4^(log2_size)` coeffs
+/// in `i32x4`.
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_dequant_v128(
+  coeffs : Array[Int32],
+  log2_size : Int32,
+  bd : Int32,
+) -> Result[Unit, String] {
+  if log2_size < 2 || log2_size > 5 {
+    return Err("hevc: invalid transform size")
+  }
+  let shift = 15 - bd - log2_size
+  let size = (1 << log2_size) * (1 << log2_size)
+  if bd <= 9 || shift > 0 {
+    let offset = 1 << (shift - 1)
+    let voff = @simd.i32x4_splat(offset.reinterpret_as_uint())
+    let mut i = 0
+    while i + 4 <= size {
+      let c = @simd.i32x4_const(
+        coeffs[i].reinterpret_as_uint(),
+        coeffs[i + 1].reinterpret_as_uint(),
+        coeffs[i + 2].reinterpret_as_uint(),
+        coeffs[i + 3].reinterpret_as_uint(),
+      )
+      let r = @simd.i32x4_shr_s(
+        @simd.i32x4_shl(@simd.i32x4_shr_s(@simd.i32x4_add(c, voff), shift), 16),
+        16,
+      )
+      coeffs[i] = @simd.i32x4_extract_lane(r, 0).reinterpret_as_int()
+      coeffs[i + 1] = @simd.i32x4_extract_lane(r, 1).reinterpret_as_int()
+      coeffs[i + 2] = @simd.i32x4_extract_lane(r, 2).reinterpret_as_int()
+      coeffs[i + 3] = @simd.i32x4_extract_lane(r, 3).reinterpret_as_int()
+      i = i + 4
+    }
+  } else if bd > 10 && shift < 0 {
+    let lsh = 0 - shift
+    let mut i = 0
+    while i + 4 <= size {
+      let c = @simd.i32x4_const(
+        coeffs[i].reinterpret_as_uint(),
+        coeffs[i + 1].reinterpret_as_uint(),
+        coeffs[i + 2].reinterpret_as_uint(),
+        coeffs[i + 3].reinterpret_as_uint(),
+      )
+      let r = @simd.i32x4_shr_s(
+        @simd.i32x4_shl(@simd.i32x4_shl(c, lsh), 16),
+        16,
+      )
+      coeffs[i] = @simd.i32x4_extract_lane(r, 0).reinterpret_as_int()
+      coeffs[i + 1] = @simd.i32x4_extract_lane(r, 1).reinterpret_as_int()
+      coeffs[i + 2] = @simd.i32x4_extract_lane(r, 2).reinterpret_as_int()
+      coeffs[i + 3] = @simd.i32x4_extract_lane(r, 3).reinterpret_as_int()
+      i = i + 4
+    }
+  }
+  Ok(())
+}

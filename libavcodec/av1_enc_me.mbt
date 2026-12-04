@@ -434,9 +434,35 @@ fn av1_enc_kernel_sad_block(
     0,
     8,
   )
+  av1_enc_sad_block_fx(src, y0 * src_stride + x0, src_stride, pred, size)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn av1_enc_sad_block_fx(
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  pred : FixedArray[Int32],
+  size : Int32,
+) -> Int64 {
+  @me_cmp_v128.mec_sad_fx_v128(
+    src, src_off, src_stride, pred, 0, size, size, size,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_enc_sad_block_fx(
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  pred : FixedArray[Int32],
+  size : Int32,
+) -> Int64 {
   let mut sad : Int64 = 0L
   for y in 0..<size {
-    let srow = (y0 + y) * src_stride + x0
+    let srow = src_off + y * src_stride
     for x in 0..<size {
       let d = src[srow + x] - pred[y * size + x]
       sad = sad + (if d < 0 { -d.to_int64() } else { d.to_int64() })

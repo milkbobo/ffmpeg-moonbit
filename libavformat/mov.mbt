@@ -2193,9 +2193,7 @@ fn parse_trun(
       // Explicit zero sizes are bounded by the trun payload. A zero default
       // size that every sample inherits is rejected before the sample index
       // is touched (`mov_read_trun`, FFmpeg 9.0.3).
-      if entries != 0 &&
-        st.frag.size == 0U &&
-        (flags & trun_sample_size) == 0U {
+      if entries != 0 && st.frag.size == 0U && (flags & trun_sample_size) == 0U {
         raise InvalidData("trun inherits a zero sample size")
       }
       // Bound the entry count to what the atom can still hold.
@@ -3081,8 +3079,7 @@ fn get_edit_list_entry(
   // that leaves no room for the duration. The media time is a composition
   // time and may legitimately be negative; an empty edit (-1) keeps its
   // duration (`get_edit_list_entry`, FFmpeg 9.0.3).
-  if duration < 0L ||
-    media_time > 9223372036854775807L - duration {
+  if duration < 0L || media_time > 9223372036854775807L - duration {
     duration = 0L
   }
   Some((media_time, duration))
@@ -3240,8 +3237,7 @@ fn mov_fix_index(st : MovState, track : Mp4Track) -> Unit {
     // -1 (FFmpeg 9.0.3).
     if edit_list_media_time == -1 {
       if found_non_empty_edit == false {
-        empty_edits_sum_duration = empty_edits_sum_duration +
-          edit_list_duration
+        empty_edits_sum_duration = empty_edits_sum_duration + edit_list_duration
       }
       continue
     }
@@ -3261,7 +3257,10 @@ fn mov_fix_index(st : MovState, track : Mp4Track) -> Unit {
     // earlier to cover decoder delay.
     let mut search_timestamp = edit_list_media_time
     if media_is_audio(track.media_type) {
-      let back = @libavutil.av_sat_sub64(search_timestamp, track.timescale.to_int64())
+      let back = @libavutil.av_sat_sub64(
+        search_timestamp,
+        track.timescale.to_int64(),
+      )
       search_timestamp = if back > e_old[0].dts { back } else { e_old[0].dts }
     }
     let found = match

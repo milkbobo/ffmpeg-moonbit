@@ -6,7 +6,72 @@
 ///|
 /// Prepare one reference block for compound prediction. Parameters and filter
 /// types have the same meaning as `av1_mc_put_unscaled`.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_prep_unscaled(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  src_x : Int32,
+  src_y : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  filter_type : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  if filter_type != 9 &&
+    w >= 4 &&
+    (w & 3) == 0 &&
+    src_x >= 3 &&
+    src_x + w + 4 <= width &&
+    src_y >= 3 &&
+    src_y + h + 4 <= height {
+    let h_filter = if filter_type < 3 {
+      0
+    } else if filter_type < 6 {
+      2
+    } else {
+      1
+    }
+    let v_filter = filter_type % 3
+    let hf = if w > 4 { h_filter } else { 3 + (h_filter & 1) }
+    let vf = if h > 4 { v_filter } else { 3 + (v_filter & 1) }
+    return av1_mc_prep_8tap_interior_v128(
+      src, stride, src_x, src_y, w, h, mx, my, hf, vf, bitdepth,
+    )
+  }
+  av1_mc_prep_unscaled_scalar(
+    src, stride, width, height, src_x, src_y, w, h, mx, my, filter_type,
+    bitdepth,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_prep_unscaled(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  src_x : Int32,
+  src_y : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  filter_type : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_prep_unscaled_scalar(
+    src, stride, width, height, src_x, src_y, w, h, mx, my, filter_type,
+    bitdepth,
+  )
+}
+
+///|
+fn av1_mc_prep_unscaled_scalar(
   src : FixedArray[Int32],
   stride : Int32,
   width : Int32,
@@ -105,7 +170,27 @@ pub fn av1_mc_prep_unscaled(
 
 ///|
 /// Equal-weight compound average of two packed `prep` blocks.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_avg(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_avg_v128(a, b, bitdepth)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_avg(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_avg_scalar(a, b, bitdepth)
+}
+
+///|
+fn av1_mc_avg_scalar(
   a : FixedArray[Int32],
   b : FixedArray[Int32],
   bitdepth : Int32,
@@ -123,7 +208,29 @@ pub fn av1_mc_avg(
 
 ///|
 /// Distance-weighted compound average; `weight` is 0..16 for the first block.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_w_avg(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  weight : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_w_avg_v128(a, b, weight, bitdepth)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_w_avg(
+  a : FixedArray[Int32],
+  b : FixedArray[Int32],
+  weight : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_w_avg_scalar(a, b, weight, bitdepth)
+}
+
+///|
+fn av1_mc_w_avg_scalar(
   a : FixedArray[Int32],
   b : FixedArray[Int32],
   weight : Int32,

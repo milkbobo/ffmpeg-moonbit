@@ -43,12 +43,12 @@ fn hevc_deblock_test_run(
   let pic = hevc_picture_new(w, h, cw, ch)
   for y in 0..<h {
     for x in 0..<w {
-      pic.y[y * w + x] = if (((x >> 3) + (y >> 3)) % 2) == 0 { 60 } else { 180 }
+      pic.y[y * w + x] = if ((x >> 3) + (y >> 3)) % 2 == 0 { 60 } else { 180 }
     }
   }
   for cy in 0..<ch {
     for cx in 0..<cw {
-      let v = if (((cx >> 2) + (cy >> 2)) % 2) == 0 { 40 } else { 100 }
+      let v = if ((cx >> 2) + (cy >> 2)) % 2 == 0 { 40 } else { 100 }
       pic.cb[cy * cw + cx] = v
       pic.cr[cy * cw + cx] = v + 2
     }
@@ -100,12 +100,16 @@ test "hevc deblock: a vertical chroma edge takes its own CTB's tc offset" {
   // neighbours change. Horizontal edges exist in the left half only, so
   // after the luma pass the stale offset is the left CTB's.
   let a = hevc_deblock_test_run(
-    sps, pps, [6, -6, 6, -6],
+    sps,
+    pps,
+    [6, -6, 6, -6],
     vertical_x=32,
     horizontal_x_end=32,
   )
   let b = hevc_deblock_test_run(
-    sps, pps, [-2, -6, -2, -6],
+    sps,
+    pps,
+    [-2, -6, -2, -6],
     vertical_x=32,
     horizontal_x_end=32,
   )
@@ -136,11 +140,15 @@ test "hevc deblock: horizontal chroma groups take their own CTB's tc offset" {
   // Horizontal edges across the whole width. With every CTB at -6 the
   // result is the reference for what the top-right CTB owns.
   let mixed = hevc_deblock_test_run(
-    sps, pps, [6, -6, 6, -6],
+    sps,
+    pps,
+    [6, -6, 6, -6],
     horizontal_x_end=64,
   )
   let uniform = hevc_deblock_test_run(
-    sps, pps, [-6, -6, -6, -6],
+    sps,
+    pps,
+    [-6, -6, -6, -6],
     horizontal_x_end=64,
   )
   // Chroma columns 16 to 31 are the groups filtered by the top-right CTB at

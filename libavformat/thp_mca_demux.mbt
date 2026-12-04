@@ -231,7 +231,7 @@ pub fn av_thp_open(data : Bytes) -> Result[ThpDemux, String] {
     cur_framesz = next_framesz
   }
 
-  Ok({ version, fps, streams, packets })
+  Ok({ version, fps, streams, packets, })
 }
 
 // ---------------------------------------------------------------------------

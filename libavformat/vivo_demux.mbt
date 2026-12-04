@@ -227,7 +227,8 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
     }
 
     // Audio: merge with the previous packet when sequence and parity match.
-    if seq == old_seq && ((typ - 1) >> 1) == ((old_type - 1) >> 1) &&
+    if seq == old_seq &&
+      (typ - 1) >> 1 == (old_type - 1) >> 1 &&
       pending_size > 0 {
       pending_size = pending_size + size
     } else {
@@ -246,7 +247,11 @@ pub fn av_vivo_open(data : Bytes) -> Result[VivoDemux, String] {
     version,
     sample_rate: rate,
     track: {
-      codec: if siren { "siren" } else { "g723_1" },
+      codec: if siren {
+        "siren"
+      } else {
+        "g723_1"
+      },
       profile: "",
       sample_rate: rate,
       channels: 1,

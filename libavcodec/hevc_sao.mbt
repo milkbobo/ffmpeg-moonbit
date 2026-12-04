@@ -150,6 +150,7 @@ pub fn hevc_sao_parse(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_sao_cmp(a : Int32, b : Int32) -> Int32 {
   if a > b {
     1
@@ -171,6 +172,7 @@ fn hevc_sao_copy_plane(src : Array[Int32]) -> Array[Int32] {
 
 ///|
 /// `av_clip_pixel`: clip to the coded bit depth (255 for 8-bit). */
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_sao_clip(v : Int32, bd : Int32) -> Int32 {
   let max = (1 << bd) - 1
   if v < 0 {
@@ -213,7 +215,6 @@ pub fn hevc_sao_apply(
   let y_stride = pic.width
   let c_stride = pic.plane_stride(1)
   let ctb_size = 1 << sps.log2_ctb_size
-  let edge_idx : FixedArray[Int32] = [1, 2, 0, 3, 4]
   let pos : FixedArray[Int32] = [
     -1, 0, 1, 0, 0, -1, 0, 1, -1, -1, 1, 1, 1, -1, -1, 1,
   ]
@@ -263,13 +264,9 @@ pub fn hevc_sao_apply(
         }
         // C: shift = BIT_DEPTH - 5 (3 for 8-bit)
         let band_shift = bd - 5
-        for y in 0..<height {
-          for x in 0..<width {
-            let idx = (y0 + y) * stride + x0 + x
-            let v = src[idx]
-            dst[idx] = hevc_sao_clip(v + table[(v >> band_shift) & 31], bd)
-          }
-        }
+        hevc_sao_band_filter(
+          dst, src, stride, x0, y0, width, height, table, band_shift, bd,
+        )
       } else if sao_type == hevc_sao_edge {
         let eo = sao.eo_class[ctb * 3 + c_idx]
         let o0 = eo * 4
@@ -278,35 +275,24 @@ pub fn hevc_sao_apply(
         let dx1 = pos[o0 + 2]
         let dy1 = pos[o0 + 3]
         let off = c_idx * 5
-        for y in 0..<height {
-          for x in 0..<width {
-            let px = x0 + x
-            let pyi = y0 + y
-            let idx = pyi * stride + px
-            let v = src[idx]
-            let nx0 = px + dx0
-            let ny0 = pyi + dy0
-            let n0 = if nx0 < 0 || nx0 >= pw || ny0 < 0 || ny0 >= ph {
-              v
-            } else {
-              src[ny0 * stride + nx0]
-            }
-            let nx1 = px + dx1
-            let ny1 = pyi + dy1
-            let n1 = if nx1 < 0 || nx1 >= pw || ny1 < 0 || ny1 >= ph {
-              v
-            } else {
-              src[ny1 * stride + nx1]
-            }
-            let d0 = hevc_sao_cmp(v, n0)
-            let d1 = hevc_sao_cmp(v, n1)
-            let oi = edge_idx[2 + d0 + d1]
-            dst[idx] = hevc_sao_clip(
-              v + sao.offset_val[ctb * 15 + off + oi],
-              bd,
-            )
-          }
-        }
+        hevc_sao_edge_filter(
+          dst,
+          src,
+          stride,
+          pw,
+          ph,
+          x0,
+          y0,
+          width,
+          height,
+          dx0,
+          dy0,
+          dx1,
+          dy1,
+          sao.offset_val,
+          ctb * 15 + off,
+          bd,
+        )
         hevc_sao_restore_edges(
           dst,
           src,
@@ -544,5 +530,145 @@ fn hevc_sao_restore_edges(
   if diag_ll && eo == 3 {
     let idx = (y0 + h - 1) * stride + x0
     dst[idx] = src[idx]
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn hevc_sao_band_filter(
+  dst : Array[Int32],
+  src : Array[Int32],
+  stride : Int32,
+  x0 : Int32,
+  y0 : Int32,
+  width : Int32,
+  height : Int32,
+  table : Array[Int32],
+  band_shift : Int32,
+  bd : Int32,
+) -> Unit {
+  @hevc_sao_v128.hevc_sao_band_v128(
+    dst,
+    src,
+    stride,
+    x0,
+    y0,
+    width,
+    height,
+    table,
+    band_shift,
+    (1 << bd) - 1,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn hevc_sao_band_filter(
+  dst : Array[Int32],
+  src : Array[Int32],
+  stride : Int32,
+  x0 : Int32,
+  y0 : Int32,
+  width : Int32,
+  height : Int32,
+  table : Array[Int32],
+  band_shift : Int32,
+  bd : Int32,
+) -> Unit {
+  for y in 0..<height {
+    for x in 0..<width {
+      let idx = (y0 + y) * stride + x0 + x
+      let v = src[idx]
+      dst[idx] = hevc_sao_clip(v + table[(v >> band_shift) & 31], bd)
+    }
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn hevc_sao_edge_filter(
+  dst : Array[Int32],
+  src : Array[Int32],
+  stride : Int32,
+  pw : Int32,
+  ph : Int32,
+  x0 : Int32,
+  y0 : Int32,
+  width : Int32,
+  height : Int32,
+  dx0 : Int32,
+  dy0 : Int32,
+  dx1 : Int32,
+  dy1 : Int32,
+  offset_val : Array[Int32],
+  off_base : Int32,
+  bd : Int32,
+) -> Unit {
+  @hevc_sao_v128.hevc_sao_edge_v128(
+    dst,
+    src,
+    stride,
+    pw,
+    ph,
+    x0,
+    y0,
+    width,
+    height,
+    dx0,
+    dy0,
+    dx1,
+    dy1,
+    offset_val,
+    off_base,
+    (1 << bd) - 1,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn hevc_sao_edge_filter(
+  dst : Array[Int32],
+  src : Array[Int32],
+  stride : Int32,
+  pw : Int32,
+  ph : Int32,
+  x0 : Int32,
+  y0 : Int32,
+  width : Int32,
+  height : Int32,
+  dx0 : Int32,
+  dy0 : Int32,
+  dx1 : Int32,
+  dy1 : Int32,
+  offset_val : Array[Int32],
+  off_base : Int32,
+  bd : Int32,
+) -> Unit {
+  let edge_idx : FixedArray[Int32] = [1, 2, 0, 3, 4]
+  for y in 0..<height {
+    for x in 0..<width {
+      let px = x0 + x
+      let pyi = y0 + y
+      let idx = pyi * stride + px
+      let v = src[idx]
+      let nx0 = px + dx0
+      let ny0 = pyi + dy0
+      let n0 = if nx0 < 0 || nx0 >= pw || ny0 < 0 || ny0 >= ph {
+        v
+      } else {
+        src[ny0 * stride + nx0]
+      }
+      let nx1 = px + dx1
+      let ny1 = pyi + dy1
+      let n1 = if nx1 < 0 || nx1 >= pw || ny1 < 0 || ny1 >= ph {
+        v
+      } else {
+        src[ny1 * stride + nx1]
+      }
+      let d0 = hevc_sao_cmp(v, n0)
+      let d1 = hevc_sao_cmp(v, n1)
+      let oi = edge_idx[2 + d0 + d1]
+      dst[idx] = hevc_sao_clip(v + offset_val[off_base + oi], bd)
+    }
   }
 }

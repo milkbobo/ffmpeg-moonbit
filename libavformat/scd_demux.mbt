@@ -51,7 +51,9 @@ fn scd_read_offset_table(
   count : Int32,
 ) -> Result[Array[Int32], String] {
   let n = data.length()
-  if offset < 0 || count < 0 || offset.to_int64() + count.to_int64() * 4L > n.to_int64() {
+  if offset < 0 ||
+    count < 0 ||
+    offset.to_int64() + count.to_int64() * 4L > n.to_int64() {
     return Err("scd: offset table out of bounds")
   }
   let entries : Array[Int32] = Array(capacity=count)
@@ -232,5 +234,5 @@ pub fn av_scd_open(data : Bytes) -> Result[ScdDemux, String] {
     }
   }
 
-  Ok({ version, tracks, packets })
+  Ok({ version, tracks, packets, })
 }

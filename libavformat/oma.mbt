@@ -187,17 +187,19 @@ fn oma_read_ea3_tags(data : Bytes, tag_len : Int32) -> Array[(String, String)] {
 }
 
 ///|
-fn oma_be16(buf : Bytes, off : Int) -> Int32 {
+fn oma_be16(buf : Bytes, off : Int32) -> Int32 {
   (buf[off].to_int() << 8) | buf[off + 1].to_int()
 }
 
 ///|
-fn oma_be24(buf : Bytes, off : Int) -> Int32 {
-  (buf[off].to_int() << 16) | (buf[off + 1].to_int() << 8) | buf[off + 2].to_int()
+fn oma_be24(buf : Bytes, off : Int32) -> Int32 {
+  (buf[off].to_int() << 16) |
+  (buf[off + 1].to_int() << 8) |
+  buf[off + 2].to_int()
 }
 
 ///|
-fn oma_be32(buf : Bytes, off : Int) -> UInt32 {
+fn oma_be32(buf : Bytes, off : Int32) -> UInt32 {
   (buf[off].to_int().reinterpret_as_uint() << 24) |
   (buf[off + 1].to_int().reinterpret_as_uint() << 16) |
   (buf[off + 2].to_int().reinterpret_as_uint() << 8) |
@@ -297,7 +299,7 @@ pub fn av_oma_open(data : Bytes) -> Result[OmaDemux, String] {
       let mut pts = 0L
       while cur < n {
         let sz = if n - cur < block_align { n - cur } else { block_align }
-        packets.push({ pos: cur.to_int64(), size: sz, pts, duration: 1024L })
+        packets.push({ pos: cur.to_int64(), size: sz, pts, duration: 1024L, })
         cur = cur + sz
         pts = pts + 1024L
       }
@@ -320,7 +322,7 @@ pub fn av_oma_open(data : Bytes) -> Result[OmaDemux, String] {
       let mut pts = 0L
       while cur < n {
         let sz = if n - cur < block_align { n - cur } else { block_align }
-        packets.push({ pos: cur.to_int64(), size: sz, pts, duration: 2048L })
+        packets.push({ pos: cur.to_int64(), size: sz, pts, duration: 2048L, })
         cur = cur + sz
         pts = pts + 2048L
       }
@@ -349,7 +351,12 @@ pub fn av_oma_open(data : Bytes) -> Result[OmaDemux, String] {
           let mut cur = content_start
           while cur < n {
             let sz = if n - cur < block_align { n - cur } else { block_align }
-            packets.push({ pos: cur.to_int64(), size: sz, pts: 0L, duration: 0L })
+            packets.push({
+              pos: cur.to_int64(),
+              size: sz,
+              pts: 0L,
+              duration: 0L,
+            })
             cur = cur + sz
           }
         }
@@ -381,7 +388,12 @@ pub fn av_oma_open(data : Bytes) -> Result[OmaDemux, String] {
           let mut cur = content_start
           while cur < n {
             let sz = if n - cur < block_align { n - cur } else { block_align }
-            packets.push({ pos: cur.to_int64(), size: sz, pts: 0L, duration: 0L })
+            packets.push({
+              pos: cur.to_int64(),
+              size: sz,
+              pts: 0L,
+              duration: 0L,
+            })
             cur = cur + sz
           }
         }
@@ -399,7 +411,7 @@ pub fn av_oma_open(data : Bytes) -> Result[OmaDemux, String] {
       while cur < n {
         let sz = if n - cur < block_align { n - cur } else { block_align }
         let dur = (sz / 4).to_int64()
-        packets.push({ pos: cur.to_int64(), size: sz, pts, duration: dur })
+        packets.push({ pos: cur.to_int64(), size: sz, pts, duration: dur, })
         cur = cur + sz
         pts = pts + dur
       }
@@ -454,7 +466,10 @@ pub fn av_oma_open(data : Bytes) -> Result[OmaDemux, String] {
 }
 
 ///|
-fn oma_write_ea3_id3v23(out : Array[Byte], tags : Array[(String, String)]) -> Unit {
+fn oma_write_ea3_id3v23(
+  out : Array[Byte],
+  tags : Array[(String, String)],
+) -> Unit {
   let frames : Array[Byte] = []
   for kv in tags {
     let (k, v) = kv
@@ -553,9 +568,17 @@ pub fn av_oma_mux(
         return Err("oma_mux: invalid ATRAC3 block_align")
       }
       let jsflag = if extradata.length() == 14 {
-        if extradata[6] != b'\x00' { 1 } else { 0 }
+        if extradata[6] != b'\x00' {
+          1
+        } else {
+          0
+        }
       } else if extradata.length() == 10 {
-        if extradata[8] == b'\x12' { 1 } else { 0 }
+        if extradata[8] == b'\x12' {
+          1
+        } else {
+          0
+        }
       } else if extradata.is_empty() {
         0
       } else {
@@ -628,7 +651,9 @@ pub fn DecodedAudio::to_oma_lpcm(
   tags~ : Array[(String, String)] = [],
 ) -> Bytes raise MediaError {
   if self.sample_rate != 44100 || self.channels != 2 {
-    raise MediaError::DemuxError("to_oma_lpcm: OMA LPCM requires 44100 Hz stereo")
+    raise MediaError::DemuxError(
+      "to_oma_lpcm: OMA LPCM requires 44100 Hz stereo",
+    )
   }
   let n = if self.samples.is_empty() { 0 } else { self.samples[0].length() }
   let pcm : Array[Byte] = []

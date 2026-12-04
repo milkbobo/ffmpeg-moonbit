@@ -1104,7 +1104,12 @@ pub fn MediaFile::open(
           extradata: Some(demux.extradata),
         },
       ]
-      { format_name: format.name(), streams, source: Wv(demux, data), cursor: [0], }
+      {
+        format_name: format.name(),
+        streams,
+        source: Wv(demux, data),
+        cursor: [0],
+      }
     }
     Nut => {
       let demux = match av_nut_open(data) {
@@ -1134,11 +1139,17 @@ pub fn MediaFile::open(
           },
         })
       }
-      { format_name: format.name(), streams, source: Nut(demux, data), cursor: [0], }
+      {
+        format_name: format.name(),
+        streams,
+        source: Nut(demux, data),
+        cursor: [0],
+      }
     }
     Mlp | TrueHd => {
       let is_thd = format is TrueHd
-      let demux = match (if is_thd { av_truehd_open(data) } else { av_mlp_open(data) }) {
+      let demux = match
+        (if is_thd { av_truehd_open(data) } else { av_mlp_open(data) }) {
         Ok(d) => d
         Err(e) => raise DemuxError(e)
       }
@@ -1202,7 +1213,7 @@ pub fn MediaFile::open(
           },
         },
       ]
-      { format_name: "xwma", streams, source: Xwma(demux, data), cursor: [0] }
+      { format_name: "xwma", streams, source: Xwma(demux, data), cursor: [0], }
     }
     Oma => {
       let demux = match av_oma_open(data) {
@@ -1242,11 +1253,15 @@ pub fn MediaFile::open(
           extradata,
         },
       ]
-      { format_name: "oma", streams, source: Oma(demux, data), cursor: [0] }
+      { format_name: "oma", streams, source: Oma(demux, data), cursor: [0], }
     }
     Brstm | Bfstm => {
       let demux = match
-        (if format is Bfstm { av_bfstm_open(data) } else { av_brstm_open(data) }) {
+        (if format is Bfstm {
+          av_bfstm_open(data)
+        } else {
+          av_brstm_open(data)
+        }) {
         Ok(d) => d
         Err(e) => raise DemuxError(e)
       }
@@ -1290,7 +1305,7 @@ pub fn MediaFile::open(
           },
         },
       ]
-      { format_name: "fsb", streams, source: Fsb(demux), cursor: [0] }
+      { format_name: "fsb", streams, source: Fsb(demux), cursor: [0], }
     }
     Msf => {
       let demux = match av_msf_open(data) {
@@ -1313,7 +1328,7 @@ pub fn MediaFile::open(
           },
         },
       ]
-      { format_name: "msf", streams, source: Msf(demux), cursor: [0] }
+      { format_name: "msf", streams, source: Msf(demux), cursor: [0], }
     }
     Vag => {
       let demux = match av_vag_open(data) {
@@ -1332,7 +1347,7 @@ pub fn MediaFile::open(
           extradata: None,
         },
       ]
-      { format_name: "vag", streams, source: Vag(demux), cursor: [0] }
+      { format_name: "vag", streams, source: Vag(demux), cursor: [0], }
     }
     Dtshd => {
       let demux = match av_dtshd_open(data) {
@@ -1351,7 +1366,12 @@ pub fn MediaFile::open(
           extradata: None,
         },
       ]
-      { format_name: "dtshd", streams, source: Dtshd(demux, data), cursor: [0] }
+      {
+        format_name: "dtshd",
+        streams,
+        source: Dtshd(demux, data),
+        cursor: [0],
+      }
     }
     Swf => {
       let demux = match av_swf_open(data) {
@@ -1370,7 +1390,7 @@ pub fn MediaFile::open(
           extradata: None,
         },
       ]
-      { format_name: "swf", streams, source: Swf(demux), cursor: [0] }
+      { format_name: "swf", streams, source: Swf(demux), cursor: [0], }
     }
     Sds => {
       let demux = match av_sds_open(data) {
@@ -1389,7 +1409,7 @@ pub fn MediaFile::open(
           extradata: None,
         },
       ]
-      { format_name: "sds", streams, source: Sds(demux), cursor: [0] }
+      { format_name: "sds", streams, source: Sds(demux), cursor: [0], }
     }
     Gxf => {
       let demux = match av_gxf_open(data) {
@@ -1406,7 +1426,7 @@ pub fn MediaFile::open(
         height: 0,
         extradata: None,
       })
-      { format_name: "gxf", streams, source: Gxf(demux), cursor: [0] }
+      { format_name: "gxf", streams, source: Gxf(demux), cursor: [0], }
     }
     Lxf => {
       let demux = match av_lxf_open(data) {
@@ -1435,7 +1455,7 @@ pub fn MediaFile::open(
           extradata: None,
         },
       ]
-      { format_name: "lxf", streams, source: Lxf(demux), cursor: [0] }
+      { format_name: "lxf", streams, source: Lxf(demux), cursor: [0], }
     }
     Genh => {
       let demux = match av_genh_open(data) {
@@ -1458,7 +1478,7 @@ pub fn MediaFile::open(
           },
         },
       ]
-      { format_name: "genh", streams, source: Genh(demux), cursor: [0] }
+      { format_name: "genh", streams, source: Genh(demux), cursor: [0], }
     }
     Aix => {
       let demux = match av_aix_open(data) {
@@ -1475,7 +1495,7 @@ pub fn MediaFile::open(
         height: 0,
         extradata: Some(st.extradata),
       })
-      { format_name: "aix", streams, source: Aix(demux), cursor: [0] }
+      { format_name: "aix", streams, source: Aix(demux), cursor: [0], }
     }
     Ads | Vpk | Svag | Xvag => {
       let res = match format {
@@ -1524,7 +1544,7 @@ pub fn MediaFile::open(
           extradata: Some(demux.extradata),
         },
       ]
-      { format_name: "aax", streams, source: Aax(demux), cursor: [0] }
+      { format_name: "aax", streams, source: Aax(demux), cursor: [0], }
     }
     Scd => {
       let demux = match av_scd_open(data) {
@@ -1541,7 +1561,7 @@ pub fn MediaFile::open(
         height: 0,
         extradata: None,
       })
-      { format_name: "scd", streams, source: Scd(demux), cursor: [0] }
+      { format_name: "scd", streams, source: Scd(demux), cursor: [0], }
     }
     Thp => {
       let demux = match av_thp_open(data) {
@@ -1558,7 +1578,7 @@ pub fn MediaFile::open(
         height: st.height,
         extradata: None,
       })
-      { format_name: "thp", streams, source: Thp(demux), cursor: [0] }
+      { format_name: "thp", streams, source: Thp(demux), cursor: [0], }
     }
     Mca | RedSpark => {
       let res = match format {
@@ -1634,7 +1654,7 @@ pub fn MediaFile::open(
           extradata: None,
         },
       ]
-      { format_name: "aa", streams, source: Aa(demux), cursor: [0] }
+      { format_name: "aa", streams, source: Aa(demux), cursor: [0], }
     }
     Nuv => {
       let demux = match av_nuv_open(data) {
@@ -1651,7 +1671,7 @@ pub fn MediaFile::open(
         height: st.height,
         extradata: None,
       })
-      { format_name: "nuv", streams, source: Nuv(demux), cursor: [0] }
+      { format_name: "nuv", streams, source: Nuv(demux), cursor: [0], }
     }
     Mv => {
       let demux = match av_mv_open(data) {
@@ -1668,7 +1688,7 @@ pub fn MediaFile::open(
         height: st.height,
         extradata: None,
       })
-      { format_name: "mv", streams, source: Mv(demux), cursor: [0] }
+      { format_name: "mv", streams, source: Mv(demux), cursor: [0], }
     }
     Wsvqa => {
       let demux = match av_wsvqa_open(data) {
@@ -1689,7 +1709,7 @@ pub fn MediaFile::open(
           Some(st.extradata)
         },
       })
-      { format_name: "wsvqa", streams, source: WsVqa(demux), cursor: [0] }
+      { format_name: "wsvqa", streams, source: WsVqa(demux), cursor: [0], }
     }
     Siff => {
       let demux = match av_siff_open(data) {
@@ -1706,7 +1726,7 @@ pub fn MediaFile::open(
         height: st.height,
         extradata: None,
       })
-      { format_name: "siff", streams, source: Siff(demux), cursor: [0] }
+      { format_name: "siff", streams, source: Siff(demux), cursor: [0], }
     }
     Dcstr | Musx | ArgoCvg => {
       let res = match format {
@@ -1896,7 +1916,7 @@ pub fn MediaFile::next_packet(
         Ok(b) => b
         Err(e) => raise DemuxError(e)
       }
-      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true, })
     }
     Nut(demux, data) => {
       while self.cursor[0] < demux.packets.length() {
@@ -1939,7 +1959,7 @@ pub fn MediaFile::next_packet(
         return None
       }
       self.cursor[0] = 1
-      Some({ stream_index: 0, data, pts: 0L, keyframe: true })
+      Some({ stream_index: 0, data, pts: 0L, keyframe: true, })
     }
     Xwma(demux, data) => {
       let index = self.cursor[0]
@@ -1949,7 +1969,7 @@ pub fn MediaFile::next_packet(
         Ok(b) => b
         Err(e) => raise DemuxError(e)
       }
-      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true, })
     }
     Oma(demux, data) => {
       let index = self.cursor[0]
@@ -1959,31 +1979,31 @@ pub fn MediaFile::next_packet(
         Ok(b) => b
         Err(e) => raise DemuxError(e)
       }
-      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: payload, pts: p.pts, keyframe: true, })
     }
     Brstm(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Fsb(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Msf(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Vag(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Dtshd(demux, data) => {
       let index = self.cursor[0]
@@ -2001,13 +2021,13 @@ pub fn MediaFile::next_packet(
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Sds(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Gxf(demux) => {
       let index = self.cursor[0]
@@ -2035,7 +2055,7 @@ pub fn MediaFile::next_packet(
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Aix(demux) => {
       let index = self.cursor[0]
@@ -2052,13 +2072,13 @@ pub fn MediaFile::next_packet(
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Aax(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Scd(demux) => {
       let index = self.cursor[0]
@@ -2086,19 +2106,19 @@ pub fn MediaFile::next_packet(
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     SimpleAudio(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Aa(demux) => {
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     Nuv(demux) => {
       let index = self.cursor[0]
@@ -2148,7 +2168,7 @@ pub fn MediaFile::next_packet(
       let index = self.cursor[0]
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
-      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true })
+      Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
     }
     AiffAudio(demux, data) => {
       let index = self.cursor[0]
@@ -3880,8 +3900,14 @@ fn playback_g7231_frames(
     }
     match pcm {
       Some(samples) =>
-        frames.push(playback_adpcm_frame(samples, channels, rate,
-          pts + frame_index.to_int64() * 240L))
+        frames.push(
+          playback_adpcm_frame(
+            samples,
+            channels,
+            rate,
+            pts + frame_index.to_int64() * 240L,
+          ),
+        )
       None => break
     }
     frame_index += 1
@@ -4716,13 +4742,22 @@ pub fn AudioDecoder::decode(
         Err(e) => raise DecodeError(e)
       }
       let count = out.samples.length() / out.channels
-      let (center, scale) = if out.bits == 8 { (128, 128.0) } else { (0, 32768.0) }
+      let (center, scale) = if out.bits == 8 {
+        (128, 128.0)
+      } else {
+        (0, 32768.0)
+      }
       let samples = Array::makei(out.channels, ch => {
         Array::makei(count, i => {
           (out.samples[i * out.channels + ch] - center).to_double() / scale
         })
       })
-      Some({ samples, nb_samples: count, sample_rate: out.sample_rate, pts: Some(pkt.pts) })
+      Some({
+        samples,
+        nb_samples: count,
+        sample_rate: out.sample_rate,
+        pts: Some(pkt.pts),
+      })
     }
     Qoa => {
       let (header, pcm) = match @libavcodec.decode_qoa_frame(pkt.data) {
@@ -5141,7 +5176,8 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
     RawMlp(demux, _) =>
       if demux.sample_rate > 0 && demux.access_unit_samples > 0 {
         Some(
-          (demux.packets.length().to_int64() * demux.access_unit_samples.to_int64()).to_double() /
+          (demux.packets.length().to_int64() *
+          demux.access_unit_samples.to_int64()).to_double() /
           demux.sample_rate.to_double(),
         )
       } else {

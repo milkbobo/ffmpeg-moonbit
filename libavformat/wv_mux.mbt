@@ -127,7 +127,7 @@ pub fn WvMuxer::new(tags~ : Array[(String, String)] = []) -> WvMuxer {
   for kv in tags {
     copy.push(kv)
   }
-  { buf: [], tags: copy, total_samples: 0L }
+  { buf: [], tags: copy, total_samples: 0L, }
 }
 
 ///|

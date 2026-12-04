@@ -1,3 +1,11 @@
 import {
   "moonbitlang/core/math",
+  "moonbitlang/core/simd",
 }
+
+warnings = "-alert_experimental"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+  targets: { "audio_filters_v128_wbtest.mbt": [ "native", "wasm" ] },
+)

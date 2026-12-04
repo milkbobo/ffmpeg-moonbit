@@ -67,19 +67,9 @@ fn png_enc_filter(
     let mut best = 0x7fffffff
     // None, Sub, Up. Use the smallest sum of absolute signed residuals.
     for filter in 0..<=2 {
-      let mut score = 0
-      for x in 0..<rowbytes {
-        let predictor = if filter == 1 && x >= bpp {
-          pixels[row + x - bpp].to_int()
-        } else if filter == 2 && y > 0 {
-          pixels[row + x - rowbytes].to_int()
-        } else {
-          0
-        }
-        let residual = (pixels[row + x].to_int() - predictor) & 255
-        scratch[x] = residual.to_byte()
-        score += residual.min(256 - residual)
-      }
+      let score = png_enc_filter_row(
+        pixels, row, rowbytes, bpp, y, filter, scratch,
+      )
       if score < best {
         best = score
         result[dest] = filter.to_byte()
@@ -90,6 +80,49 @@ fn png_enc_filter(
     }
   }
   Bytes::from_array(result)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn png_enc_filter_row(
+  pixels : Bytes,
+  row : Int32,
+  rowbytes : Int32,
+  bpp : Int32,
+  y : Int32,
+  filter : Int32,
+  scratch : Array[Byte],
+) -> Int32 {
+  @pngdsp_v128.png_enc_filter_row_v128(
+    pixels, row, rowbytes, bpp, y, filter, scratch,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn png_enc_filter_row(
+  pixels : Bytes,
+  row : Int32,
+  rowbytes : Int32,
+  bpp : Int32,
+  y : Int32,
+  filter : Int32,
+  scratch : Array[Byte],
+) -> Int32 {
+  let mut score = 0
+  for x in 0..<rowbytes {
+    let predictor = if filter == 1 && x >= bpp {
+      pixels[row + x - bpp].to_int()
+    } else if filter == 2 && y > 0 {
+      pixels[row + x - rowbytes].to_int()
+    } else {
+      0
+    }
+    let residual = (pixels[row + x].to_int() - predictor) & 255
+    scratch[x] = residual.to_byte()
+    score += residual.min(256 - residual)
+  }
+  score
 }
 
 ///|

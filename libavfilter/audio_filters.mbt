@@ -58,16 +58,11 @@ pub fn audio_mix(
     secondary.all(plane => plane.length() == b_length) else {
     return Err("mix requires equal plane lengths within each input")
   }
-  let length = a_length.max(b_length)
   Ok(
     Array::makei(channels, fn(channel) {
       let a = primary[channel.min(primary.length() - 1)]
       let b = secondary[channel.min(secondary.length() - 1)]
-      Array::makei(length, fn(index) {
-        let dry = if index < a_length { a[index] } else { 0.0 }
-        let wet = if index < b_length { b[index] } else { 0.0 }
-        dry + wet * weight
-      })
+      af_mix_plane(a, b, weight)
     }),
   )
 }
@@ -108,9 +103,7 @@ pub fn audio_fade(
 pub fn audio_sample_peak(samples : Array[Array[Double]]) -> Double {
   let mut peak = 0.0
   for plane in samples {
-    for sample in plane {
-      peak = peak.max(sample.abs())
-    }
+    peak = peak.max(af_plane_peak(plane))
   }
   peak
 }
@@ -127,10 +120,57 @@ pub fn audio_apply_gain(
   let applied = if peak > 0.0 { gain.min(ceiling / peak) } else { gain }
   if applied != 1.0 {
     for plane in samples {
-      for i in 0..<plane.length() {
-        plane[i] *= applied
-      }
+      af_plane_gain(plane, applied)
     }
   }
   applied
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn af_mix_plane(a : Array[Double], b : Array[Double], weight : Double) -> Array[Double] {
+  af_mix_plane_v128(a, b, weight)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn af_mix_plane(a : Array[Double], b : Array[Double], weight : Double) -> Array[Double] {
+  let a_length = a.length()
+  let b_length = b.length()
+  let length = a_length.max(b_length)
+  Array::makei(length, fn(index) {
+    let dry = if index < a_length { a[index] } else { 0.0 }
+    let wet = if index < b_length { b[index] } else { 0.0 }
+    dry + wet * weight
+  })
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn af_plane_peak(plane : Array[Double]) -> Double {
+  af_sample_peak_v128(plane)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn af_plane_peak(plane : Array[Double]) -> Double {
+  let mut peak = 0.0
+  for sample in plane {
+    peak = peak.max(sample.abs())
+  }
+  peak
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn af_plane_gain(plane : Array[Double], gain : Double) -> Unit {
+  af_apply_gain_v128(plane, gain)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn af_plane_gain(plane : Array[Double], gain : Double) -> Unit {
+  for i in 0..<plane.length() {
+    plane[i] *= gain
+  }
 }

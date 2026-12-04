@@ -255,7 +255,7 @@ pub fn FlacMuxer::add_picture(
     return Err("flac_mux: invalid picture type")
   }
   let bit = 1U << pic.picture_type
-  if ((self.attached_types & bit) & 6U) != 0U {
+  if (self.attached_types & bit & 6U) != 0U {
     return Err("flac_mux: duplicate file icon picture attachment")
   }
   if pic.picture_type == 1 &&

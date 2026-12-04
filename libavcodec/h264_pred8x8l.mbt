@@ -9,6 +9,33 @@
 ///|
 /// `pred8x8l`. `top`/`left` describe the samples directly above and to the
 /// left of the block; `topright` the eight samples above-right.
+#cfg(any(target="native", target="wasm"))
+fn h264_pred8x8l(
+  plane : Array[Int32],
+  base : Int32,
+  stride : Int32,
+  mode : Int32,
+  top : Bool,
+  left : Bool,
+  topright : Bool,
+  topleft~ : Bool = top && left,
+  bit_depth~ : Int32 = 8,
+) -> Result[Unit, String] {
+  @h264_pred_v128.h264_pred8x8l_v128(
+    plane,
+    base,
+    stride,
+    mode,
+    top,
+    left,
+    topright,
+    topleft~,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_pred8x8l(
   plane : Array[Int32],
   base : Int32,

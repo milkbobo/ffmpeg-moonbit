@@ -234,3 +234,72 @@ pub fn ps_stereo_interpolate_ipdopd_v128(
     r[(r_off + n) * 2 + 1] = r_im
   }
 }
+
+///|
+/// `ps_decorrelate_c` (`libavcodec/x86/aacpsdsp.asm`): 3-link complex allpass
+/// decorrelator with complex pairs packed in `f64x2`, bit-exact against
+/// `libavcodec/aac_ps_dsp.mbt:ps_decorrelate`.
+#cfg(any(target="native", target="wasm"))
+pub fn ps_decorrelate_v128(
+  out : Array[Double],
+  out_off : Int32,
+  delay : Array[Double],
+  delay_row : Int32,
+  ap : Array[Double],
+  ap_row : Int32,
+  phi_re : Double,
+  phi_im : Double,
+  q_fract : Array[Double],
+  q_fract_off : Int32,
+  gain : Array[Double],
+  gain_off : Int32,
+  g_decay_slope : Double,
+  len : Int32,
+) -> Unit {
+  let ag0 = @simd.f64x2_splat(0.65143905753106 * g_decay_slope)
+  let ag1 = @simd.f64x2_splat(0.56471812200776 * g_decay_slope)
+  let ag2 = @simd.f64x2_splat(0.48954165955695 * g_decay_slope)
+  let agv = [ag0, ag1, ag2]
+  let phi_r = @simd.f64x2_splat(phi_re)
+  let phi_i = @simd.f64x2_const(-phi_im, phi_im)
+  let fr_r = [
+    @simd.f64x2_splat(q_fract[q_fract_off]),
+    @simd.f64x2_splat(q_fract[q_fract_off + 2]),
+    @simd.f64x2_splat(q_fract[q_fract_off + 4]),
+  ]
+  let fr_i = [
+    @simd.f64x2_const(-q_fract[q_fract_off + 1], q_fract[q_fract_off + 1]),
+    @simd.f64x2_const(-q_fract[q_fract_off + 3], q_fract[q_fract_off + 3]),
+    @simd.f64x2_const(-q_fract[q_fract_off + 5], q_fract[q_fract_off + 5]),
+  ]
+  let d0 = (delay_row * 46 + 12) * 2
+  for n in 0..<len {
+    let di = d0 + n * 2
+    let d_re = delay[di]
+    let d_im = delay[di + 1]
+    let mut inv = @simd.f64x2_add(
+      @simd.f64x2_mul(@simd.f64x2_const(d_re, d_im), phi_r),
+      @simd.f64x2_mul(@simd.f64x2_const(d_im, d_re), phi_i),
+    )
+    for m in 0..<3 {
+      let a = @simd.f64x2_mul(agv[m], inv)
+      let ld_row = (ap_row * 3 + m) * 37 * 2
+      let ld = ld_row + (n + 2 - m) * 2
+      let ld_re = ap[ld]
+      let ld_im = ap[ld + 1]
+      let apd = inv
+      let c = @simd.f64x2_add(
+        @simd.f64x2_mul(@simd.f64x2_const(ld_re, ld_im), fr_r[m]),
+        @simd.f64x2_mul(@simd.f64x2_const(ld_im, ld_re), fr_i[m]),
+      )
+      inv = @simd.f64x2_sub(c, a)
+      let w = ld_row + (n + 5) * 2
+      let wr = @simd.f64x2_add(apd, @simd.f64x2_mul(agv[m], inv))
+      ap[w] = @simd.f64x2_extract_lane(wr, 0)
+      ap[w + 1] = @simd.f64x2_extract_lane(wr, 1)
+    }
+    let gv = @simd.f64x2_mul(@simd.f64x2_splat(gain[gain_off + n]), inv)
+    out[(out_off + n) * 2] = @simd.f64x2_extract_lane(gv, 0)
+    out[(out_off + n) * 2 + 1] = @simd.f64x2_extract_lane(gv, 1)
+  }
+}

@@ -39,7 +39,12 @@ fn swf_le16(b : Bytes, i : Int32) -> Int32 {
 }
 
 ///|
-fn swf_get_bits_be(buf : Bytes, start_byte : Int32, bit_pos : Int32, n : Int32) -> UInt32 {
+fn swf_get_bits_be(
+  buf : Bytes,
+  start_byte : Int32,
+  bit_pos : Int32,
+  n : Int32,
+) -> UInt32 {
   let mut v = 0U
   for i = 0; i < n; i = i + 1 {
     let bp = bit_pos + i
@@ -88,7 +93,9 @@ pub fn av_swf_probe(buf : Bytes) -> Int32 {
 }
 
 ///|
-fn swf_parse_audio_flags(info : Int32) -> Result[(String, Int32, Int32), String] {
+fn swf_parse_audio_flags(
+  info : Int32,
+) -> Result[(String, Int32, Int32), String] {
   let channels = 1 + (info & 1)
   let sample_size_16 = (info >> 1) & 1
   let sr_code = (info >> 2) & 3
@@ -306,7 +313,7 @@ pub fn av_swf_open(data : Bytes) -> Result[SwfDemux, String] {
       }
       _ =>
         if !joined.is_empty() {
-          out.push({ data: joined, pos: 0L, pts: 0L, duration: 0 })
+          out.push({ data: joined, pos: 0L, pts: 0L, duration: 0, })
         }
     }
     out

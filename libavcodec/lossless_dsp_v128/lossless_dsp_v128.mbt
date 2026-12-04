@@ -519,3 +519,68 @@ pub fn ac3_exponent_min_pair_v128(
     i = i + 1
   }
 }
+
+///|
+/// `flac_decorrelate_indep/ls/rs/ms` (`libavcodec/flacdsp.c`, against
+/// `libavcodec/x86/flacdsp.asm` SSE2/AVX). Interleaves stereo frames into
+/// `samples` with left-shift `shift` (`bps < 32`), 4 stereo frames/step in
+/// `i32x4`.
+#cfg(any(target="native", target="wasm"))
+pub fn flac_decorrelate_stereo_v128(
+  ch0 : Array[Int32],
+  ch1 : Array[Int32],
+  samples : Array[Int32],
+  blocksize : Int32,
+  ch_mode : Int32,
+  shift : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 4 <= blocksize {
+    let va = @simd.i32x4_const(
+      ch0[i].reinterpret_as_uint(),
+      ch0[i + 1].reinterpret_as_uint(),
+      ch0[i + 2].reinterpret_as_uint(),
+      ch0[i + 3].reinterpret_as_uint(),
+    )
+    let vb = @simd.i32x4_const(
+      ch1[i].reinterpret_as_uint(),
+      ch1[i + 1].reinterpret_as_uint(),
+      ch1[i + 2].reinterpret_as_uint(),
+      ch1[i + 3].reinterpret_as_uint(),
+    )
+    let (vl0, vr0) = if ch_mode == 1 {
+      (va, @simd.i32x4_sub(va, vb))
+    } else if ch_mode == 2 {
+      (@simd.i32x4_add(va, vb), vb)
+    } else if ch_mode == 3 {
+      let mid = @simd.i32x4_sub(va, @simd.i32x4_shr_s(vb, 1))
+      (@simd.i32x4_add(mid, vb), mid)
+    } else {
+      (va, vb)
+    }
+    let vl = @simd.i32x4_shl(vl0, shift)
+    let vr = @simd.i32x4_shl(vr0, shift)
+    for k = 0; k < 4; k = k + 1 {
+      samples.push(@simd.i32x4_extract_lane(vl, k).reinterpret_as_int())
+      samples.push(@simd.i32x4_extract_lane(vr, k).reinterpret_as_int())
+    }
+    i = i + 4
+  }
+  while i < blocksize {
+    let a = ch0[i].reinterpret_as_uint()
+    let b = ch1[i].reinterpret_as_uint()
+    let (l, r) = if ch_mode == 1 {
+      (a, a - b)
+    } else if ch_mode == 2 {
+      (a + b, b)
+    } else if ch_mode == 3 {
+      let mid = a - (ch1[i] >> 1).reinterpret_as_uint()
+      (mid + b, mid)
+    } else {
+      (a, b)
+    }
+    samples.push((l << shift).reinterpret_as_int())
+    samples.push((r << shift).reinterpret_as_int())
+    i = i + 1
+  }
+}

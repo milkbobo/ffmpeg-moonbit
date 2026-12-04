@@ -23,7 +23,10 @@ fn b8_s16le_bytes(samples : Array[Array[Double]], channels : Int32) -> Bytes {
 }
 
 ///|
-fn b8_s16le_trunc_bytes(samples : Array[Array[Double]], channels : Int32) -> Bytes {
+fn b8_s16le_trunc_bytes(
+  samples : Array[Array[Double]],
+  channels : Int32,
+) -> Bytes {
   let n = samples[0].length()
   let out : Array[Byte] = Array(capacity=n * channels * 2)
   for i = 0; i < n; i = i + 1 {

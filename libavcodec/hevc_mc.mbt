@@ -192,6 +192,21 @@ fn hevc_luma_mc_uni(
   let norm = bd - 8
   let shift = 14 - bd
   let offset = 1 << (shift - 1)
+  if (mx != 0 || my != 0) &&
+    hevc_luma_uni_simd(
+      buf,
+      base,
+      dst,
+      y0 * dst_stride + x0,
+      dst_stride,
+      mx,
+      my,
+      bw,
+      bh,
+      bd,
+    ) {
+    return
+  }
   if mx == 0 && my == 0 {
     for j in 0..<bh {
       for i in 0..<bw {
@@ -661,6 +676,21 @@ fn hevc_chroma_mc_uni(
   let norm = bd - 8
   let shift = 14 - bd
   let offset = 1 << (shift - 1)
+  if (mx != 0 || my != 0) &&
+    hevc_chroma_uni_simd(
+      buf,
+      base,
+      dst,
+      y0 * dst_stride + x0,
+      dst_stride,
+      mx,
+      my,
+      bw,
+      bh,
+      bd,
+    ) {
+    return
+  }
   if mx == 0 && my == 0 {
     for j in 0..<bh {
       for i in 0..<bw {
@@ -1107,4 +1137,188 @@ fn hevc_chroma_mc_bi_w(
       dst[(y0 + j) * dst_stride + x0 + i] = hevc_mc_clip(v, bd)
     }
   }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn hevc_luma_uni_simd(
+  buf : FixedArray[Int32],
+  base : Int32,
+  dst : Array[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  mx : Int32,
+  my : Int32,
+  bw : Int32,
+  bh : Int32,
+  bd : Int32,
+) -> Bool {
+  if mx != 0 && my != 0 && bd != 8 {
+    return false
+  }
+  let raw : FixedArray[Int32] = FixedArray::make(bw * bh, 0)
+  if my == 0 {
+    @hevc_mc_v128.hevc_qpel_h_raw_v128(
+      raw,
+      0,
+      bw,
+      buf,
+      base,
+      hevc_mc_luma_stride,
+      bw,
+      bh,
+      hevc_qpel_filters[mx],
+    )
+  } else if mx == 0 {
+    @hevc_mc_v128.hevc_qpel_v_raw_v128(
+      raw,
+      0,
+      bw,
+      buf,
+      base,
+      hevc_mc_luma_stride,
+      bw,
+      bh,
+      hevc_qpel_filters[my],
+    )
+  } else {
+    @hevc_mc_v128.hevc_qpel_hv_raw_v128(
+      raw,
+      0,
+      bw,
+      buf,
+      3,
+      hevc_mc_luma_stride,
+      bw,
+      bh,
+      hevc_qpel_filters[mx],
+      hevc_qpel_filters[my],
+    )
+    for k in 0..<(bw * bh) {
+      raw[k] = raw[k] >> 6
+    }
+  }
+  @hevc_mc_v128.hevc_qpel_uni_epilogue_v128(
+    dst, dst_off, dst_stride, raw, 0, bw, bw, bh, bd,
+  )
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn hevc_luma_uni_simd(
+  buf : FixedArray[Int32],
+  base : Int32,
+  dst : Array[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  mx : Int32,
+  my : Int32,
+  bw : Int32,
+  bh : Int32,
+  bd : Int32,
+) -> Bool {
+  ignore(buf)
+  ignore(base)
+  ignore(dst)
+  ignore(dst_off)
+  ignore(dst_stride)
+  ignore(mx)
+  ignore(my)
+  ignore(bw)
+  ignore(bh)
+  ignore(bd)
+  false
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn hevc_chroma_uni_simd(
+  buf : FixedArray[Int32],
+  base : Int32,
+  dst : Array[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  mx : Int32,
+  my : Int32,
+  bw : Int32,
+  bh : Int32,
+  bd : Int32,
+) -> Bool {
+  if mx != 0 && my != 0 && bd != 8 {
+    return false
+  }
+  let raw : FixedArray[Int32] = FixedArray::make(bw * bh, 0)
+  if my == 0 {
+    @hevc_mc_v128.hevc_epel_h_raw_v128(
+      raw,
+      0,
+      bw,
+      buf,
+      base,
+      hevc_mc_chroma_stride,
+      bw,
+      bh,
+      hevc_epel_filters[mx],
+    )
+  } else if mx == 0 {
+    @hevc_mc_v128.hevc_epel_v_raw_v128(
+      raw,
+      0,
+      bw,
+      buf,
+      base,
+      hevc_mc_chroma_stride,
+      bw,
+      bh,
+      hevc_epel_filters[my],
+    )
+  } else {
+    @hevc_mc_v128.hevc_epel_hv_raw_v128(
+      raw,
+      0,
+      bw,
+      buf,
+      1,
+      hevc_mc_chroma_stride,
+      bw,
+      bh,
+      hevc_epel_filters[mx],
+      hevc_epel_filters[my],
+    )
+    for k in 0..<(bw * bh) {
+      raw[k] = raw[k] >> 6
+    }
+  }
+  @hevc_mc_v128.hevc_qpel_uni_epilogue_v128(
+    dst, dst_off, dst_stride, raw, 0, bw, bw, bh, bd,
+  )
+  true
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn hevc_chroma_uni_simd(
+  buf : FixedArray[Int32],
+  base : Int32,
+  dst : Array[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  mx : Int32,
+  my : Int32,
+  bw : Int32,
+  bh : Int32,
+  bd : Int32,
+) -> Bool {
+  ignore(buf)
+  ignore(base)
+  ignore(dst)
+  ignore(dst_off)
+  ignore(dst_stride)
+  ignore(mx)
+  ignore(my)
+  ignore(bw)
+  ignore(bh)
+  ignore(bd)
+  false
 }

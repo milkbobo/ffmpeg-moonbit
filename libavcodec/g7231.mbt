@@ -22,64 +22,64 @@
 ///     path for the short tail.
 
 ///|
-let g7231_subframes : Int = 4
+let g7231_subframes : Int32 = 4
 
 ///|
-let g7231_subframe_len : Int = 60
+let g7231_subframe_len : Int32 = 60
 
 ///|
-let g7231_frame_len : Int = 240
+let g7231_frame_len : Int32 = 240
 
 ///|
-let g7231_lpc_order : Int = 10
+let g7231_lpc_order : Int32 = 10
 
 ///|
-let g7231_pitch_min : Int = 18
+let g7231_pitch_min : Int32 = 18
 
 ///|
-let g7231_pitch_max : Int = 145
+let g7231_pitch_max : Int32 = 145
 
 ///|
-let g7231_pitch_order : Int = 5
+let g7231_pitch_order : Int32 = 5
 
 ///|
-let g7231_grid_size : Int = 2
+let g7231_grid_size : Int32 = 2
 
 ///|
-let g7231_pulse_max : Int = 6
+let g7231_pulse_max : Int32 = 6
 
 ///|
-let g7231_gain_levels : Int = 24
+let g7231_gain_levels : Int32 = 24
 
 ///|
-let g7231_cng_random_seed : Int = 12345
+let g7231_cng_random_seed : Int32 = 12345
 
 ///|
 /// Frame types. */
-let g7231_active : Int = 0
+let g7231_active : Int32 = 0
 
 ///|
-let g7231_sid : Int = 1
+let g7231_sid : Int32 = 1
 
 ///|
-let g7231_untransmitted : Int = 2
+let g7231_untransmitted : Int32 = 2
 
 ///|
 /// Rates. */
-let g7231_rate_6300 : Int = 0
+let g7231_rate_6300 : Int32 = 0
 
 ///|
-let g7231_rate_5300 : Int = 1
+let g7231_rate_5300 : Int32 = 1
 
 ///|
 /// Wrap to the signed 16-bit range (an `int16_t` store). */
-fn g7231_i16(v : Int) -> Int {
-  (v << 16) >> 16
+fn g7231_i16(v : Int32) -> Int32 {
+  v << 16 >> 16
 }
 
 ///|
 /// `av_clipl_int32`. */
-fn g7231_clipl32(a : Int64) -> Int {
+fn g7231_clipl32(a : Int64) -> Int32 {
   if a < -2147483648L {
     -2147483648
   } else if a > 2147483647L {
@@ -91,19 +91,19 @@ fn g7231_clipl32(a : Int64) -> Int {
 
 ///|
 /// `av_sat_add32`. */
-fn g7231_sat_add32(a : Int, b : Int) -> Int {
+fn g7231_sat_add32(a : Int32, b : Int32) -> Int32 {
   g7231_clipl32(a.to_int64() + b.to_int64())
 }
 
 ///|
 /// `av_sat_dadd32`: `sat(a + sat(2 * b))`. */
-fn g7231_sat_dadd32(a : Int, b : Int) -> Int {
+fn g7231_sat_dadd32(a : Int32, b : Int32) -> Int32 {
   g7231_sat_add32(a, g7231_sat_add32(b, b))
 }
 
 ///|
 /// `av_clip_int16`. */
-fn g7231_clip_int16(a : Int) -> Int {
+fn g7231_clip_int16(a : Int32) -> Int32 {
   if a < -32768 {
     -32768
   } else if a > 32767 {
@@ -115,10 +115,10 @@ fn g7231_clip_int16(a : Int) -> Int {
 
 ///|
 /// `av_clip_uintp2` (p is 5 in this decoder). */
-fn g7231_clip_uintp2(a : Int, p : Int) -> Int {
+fn g7231_clip_uintp2(a : Int32, p : Int32) -> Int32 {
   if a < 0 {
     0
-  } else if a >= (1 << p) {
+  } else if a >= 1 << p {
     (1 << p) - 1
   } else {
     a
@@ -127,7 +127,7 @@ fn g7231_clip_uintp2(a : Int, p : Int) -> Int {
 
 ///|
 /// `av_clip`. */
-fn g7231_clip(a : Int, amin : Int, amax : Int) -> Int {
+fn g7231_clip(a : Int32, amin : Int32, amax : Int32) -> Int32 {
   if a < amin {
     amin
   } else if a > amax {
@@ -138,7 +138,7 @@ fn g7231_clip(a : Int, amin : Int, amax : Int) -> Int {
 }
 
 ///|
-fn g7231_max2(a : Int, b : Int) -> Int {
+fn g7231_max2(a : Int32, b : Int32) -> Int32 {
   if a > b {
     a
   } else {
@@ -147,7 +147,7 @@ fn g7231_max2(a : Int, b : Int) -> Int {
 }
 
 ///|
-fn g7231_min2(a : Int, b : Int) -> Int {
+fn g7231_min2(a : Int32, b : Int32) -> Int32 {
   if a < b {
     a
   } else {
@@ -157,7 +157,7 @@ fn g7231_min2(a : Int, b : Int) -> Int {
 
 ///|
 /// `av_log2` (0 for 0): floor log2 of the unsigned bit pattern. */
-fn g7231_log2(v : Int) -> Int {
+fn g7231_log2(v : Int32) -> Int32 {
   let mut n = 0
   let mut x = v.reinterpret_as_uint()
   while x > 255U {
@@ -186,13 +186,13 @@ fn g7231_log2(v : Int) -> Int {
 
 ///|
 /// `av_log2_16bit` (0 for 0). */
-fn g7231_log2_16bit(v : Int) -> Int {
+fn g7231_log2_16bit(v : Int32) -> Int32 {
   g7231_log2(v & 0xFFFF)
 }
 
 ///|
 /// `FASTDIV(a, b)` via the `ff_inverse` table. */
-fn g7231_fastdiv(a : Int, b : Int) -> Int {
+fn g7231_fastdiv(a : Int32, b : Int32) -> Int32 {
   ((a.to_int64() * g7231_inverse[b].to_int64()) >> 32).to_int()
 }
 
@@ -201,7 +201,7 @@ fn g7231_fastdiv(a : Int, b : Int) -> Int {
 /// a table approximation with a one-step correction — it is *not* always
 /// floor sqrt, and the decoder's bit-exactness depends on its quirks. All
 /// shifts are logical, like the C's unsigned arithmetic. */
-fn g7231_sqrt(a : Int) -> Int {
+fn g7231_sqrt(a : Int32) -> Int32 {
   let au = a.reinterpret_as_uint()
   let b : UInt32 = if au < 255U {
     ((g7231_sqrt_tab[a + 1] - 1) >> 4).reinterpret_as_uint()
@@ -215,8 +215,7 @@ fn g7231_sqrt(a : Int) -> Int {
     let s = g7231_log2_16bit((au >> 16).reinterpret_as_int()) >> 1
     let c = au >> (s + 2)
     let b0 = g7231_sqrt_tab[(c >> (s + 8)).reinterpret_as_int()]
-    (g7231_fastdiv(c.reinterpret_as_int(), b0) +
-    b0 * (1 << s)).reinterpret_as_uint()
+    (g7231_fastdiv(c.reinterpret_as_int(), b0) + b0 * (1 << s)).reinterpret_as_uint()
   }
   let bi = b.reinterpret_as_int()
   bi - (if au < (bi * bi).reinterpret_as_uint() { 1 } else { 0 })
@@ -224,19 +223,18 @@ fn g7231_sqrt(a : Int) -> Int {
 
 ///|
 /// Bit-exact `sqrt(val / 2)`. */
-fn g7231_square_root(val : Int) -> Int {
-  (g7231_sqrt((val.reinterpret_as_uint() << 1).reinterpret_as_int()) >> 1) &
-  -2
+fn g7231_square_root(val : Int32) -> Int32 {
+  (g7231_sqrt((val.reinterpret_as_uint() << 1).reinterpret_as_int()) >> 1) & -2
 }
 
 ///|
 /// `ff_dot_product` (celp_math.c): 64-bit accumulation. */
 fn g7231_dot64(
   a : Array[Int32],
-  a_off : Int,
+  a_off : Int32,
   b : Array[Int32],
-  b_off : Int,
-  length : Int,
+  b_off : Int32,
+  length : Int32,
 ) -> Int64 {
   let mut sum : Int64 = 0L
   for i in 0..<length {
@@ -250,19 +248,19 @@ fn g7231_dot64(
 /// `av_sat_add32(sum, sum)`. */
 fn g7231_dot(
   a : Array[Int32],
-  a_off : Int,
+  a_off : Int32,
   b : Array[Int32],
-  b_off : Int,
-  length : Int,
-) -> Int {
+  b_off : Int32,
+  length : Int32,
+) -> Int32 {
   let sum = g7231_dot64(a, a_off, b, b_off, length).to_int()
   g7231_sat_add32(sum, sum)
 }
 
 ///|
 /// `MULL2`: bit-exact `2ab / 2^16`. */
-fn g7231_mull2(a : Int, b : Int) -> Int {
-  ((a >> 16) * b * 2) + (((a & 0xFFFF) * b) >> 15)
+fn g7231_mull2(a : Int32, b : Int32) -> Int32 {
+  (a >> 16) * b * 2 + (((a & 0xFFFF) * b) >> 15)
 }
 
 ///|
@@ -271,17 +269,17 @@ fn g7231_mull2(a : Int, b : Int) -> Int {
 /// C reads into zero-padded buffers. */
 priv struct G7231Bits {
   data : Bytes
-  size_bits : Int
-  mut pos : Int
+  size_bits : Int32
+  mut pos : Int32
 }
 
 ///|
 fn G7231Bits::new(data : Bytes) -> G7231Bits {
-  { data, size_bits: data.length() * 8, pos: 0 }
+  { data, size_bits: data.length() * 8, pos: 0, }
 }
 
 ///|
-fn G7231Bits::bit_at(self : G7231Bits, bitpos : Int) -> Int {
+fn G7231Bits::bit_at(self : G7231Bits, bitpos : Int32) -> Int32 {
   if bitpos < 0 || bitpos >= self.size_bits {
     return 0
   }
@@ -289,7 +287,7 @@ fn G7231Bits::bit_at(self : G7231Bits, bitpos : Int) -> Int {
 }
 
 ///|
-fn G7231Bits::read(self : G7231Bits, n : Int) -> Int {
+fn G7231Bits::read(self : G7231Bits, n : Int32) -> Int32 {
   let mut v = 0
   for i = 0; i < n; i = i + 1 {
     v = v | (self.bit_at(self.pos + i) << i)
@@ -299,25 +297,25 @@ fn G7231Bits::read(self : G7231Bits, n : Int) -> Int {
 }
 
 ///|
-fn G7231Bits::read1(self : G7231Bits) -> Int {
+fn G7231Bits::read1(self : G7231Bits) -> Int32 {
   self.read(1)
 }
 
 ///|
-fn G7231Bits::skip(self : G7231Bits, n : Int) -> Unit {
+fn G7231Bits::skip(self : G7231Bits, n : Int32) -> Unit {
   self.pos += n
 }
 
 ///|
 /// One decoded subframe (`G723_1_Subframe`). */
 priv struct G7231Subframe {
-  mut ad_cb_lag : Int
-  mut ad_cb_gain : Int
-  mut dirac_train : Int
-  mut pulse_sign : Int
-  mut grid_index : Int
-  mut amp_index : Int
-  mut pulse_pos : Int
+  mut ad_cb_lag : Int32
+  mut ad_cb_gain : Int32
+  mut dirac_train : Int32
+  mut pulse_sign : Int32
+  mut grid_index : Int32
+  mut amp_index : Int32
+  mut pulse_pos : Int32
 }
 
 ///|
@@ -336,14 +334,14 @@ fn G7231Subframe::make() -> G7231Subframe {
 ///|
 /// Pitch postfilter parameters (`PPFParam`). */
 priv struct G7231Ppf {
-  mut index : Int
-  mut opt_gain : Int
-  mut sc_gain : Int
+  mut index : Int32
+  mut opt_gain : Int32
+  mut sc_gain : Int32
 }
 
 ///|
 fn G7231Ppf::make() -> G7231Ppf {
-  { index: 0, opt_gain: 0, sc_gain: 0x7FFF }
+  { index: 0, opt_gain: 0, sc_gain: 0x7FFF, }
 }
 
 ///|
@@ -352,18 +350,18 @@ fn G7231Ppf::make() -> G7231Ppf {
 /// `excitation[PITCH_MAX + FRAME_LEN + 4]`, and `get_residual` for lags
 /// above 143 reads `excitation[-4..-1]` — the tail of the previous frame's
 /// history. One array replicates that layout. */
-let g7231_exc_base : Int = g7231_pitch_max
+let g7231_exc_base : Int32 = g7231_pitch_max
 
 ///|
 /// Per-channel state (`G723_1_ChannelContext`, decoder fields only). */
 struct G7231Channel {
   subframe : Array[G7231Subframe]
-  mut cur_frame_type : Int
-  mut past_frame_type : Int
-  mut cur_rate : Int
+  mut cur_frame_type : Int32
+  mut past_frame_type : Int32
+  mut cur_rate : Int32
   lsp_index : Array[Int32]
   pitch_lag : Array[Int32]
-  mut erased_frames : Int
+  mut erased_frames : Int32
   prev_lsp : Array[Int32]
   sid_lsp : Array[Int32]
   /// `exc_buf[0..145)` is the previous frame's excitation history
@@ -372,14 +370,14 @@ struct G7231Channel {
   synth_mem : Array[Int32]
   fir_mem : Array[Int32]
   iir_mem : Array[Int32]
-  mut random_seed : Int
-  mut cng_random_seed : Int
-  mut interp_index : Int
-  mut interp_gain : Int
-  mut sid_gain : Int
-  mut cur_gain : Int
-  mut reflection_coef : Int
-  mut pf_gain : Int
+  mut random_seed : Int32
+  mut cng_random_seed : Int32
+  mut interp_index : Int32
+  mut interp_gain : Int32
+  mut sid_gain : Int32
+  mut cur_gain : Int32
+  mut reflection_coef : Int32
+  mut pf_gain : Int32
   audio : Array[Int32]
 }
 
@@ -540,8 +538,8 @@ fn g7231_unpack_bitstream(p : G7231Channel, buf : Bytes) -> Bool {
 fn g7231_get_residual(
   residual : Array[Int32],
   prev_excitation : Array[Int32],
-  prev_off : Int,
-  lag : Int,
+  prev_off : Int32,
+  lag : Int32,
 ) -> Unit {
   let mut offset = prev_off + g7231_pitch_max - g7231_pitch_order / 2 - lag
   residual[0] = prev_excitation[offset]
@@ -554,7 +552,7 @@ fn g7231_get_residual(
 
 ///|
 /// `ff_g723_1_gen_dirac_train`. */
-fn g7231_gen_dirac_train(buf : Array[Int32], pitch_lag : Int) -> Unit {
+fn g7231_gen_dirac_train(buf : Array[Int32], pitch_lag : Int32) -> Unit {
   let vector = Array::make(g7231_subframe_len, 0)
   for i in 0..<g7231_subframe_len {
     vector[i] = buf[i]
@@ -571,12 +569,12 @@ fn g7231_gen_dirac_train(buf : Array[Int32], pitch_lag : Int) -> Unit {
 /// same buffer with equal offsets, as in `generate_noise`. */
 fn g7231_gen_acb_excitation(
   vector : Array[Int32],
-  vector_off : Int,
+  vector_off : Int32,
   prev_excitation : Array[Int32],
-  prev_off : Int,
-  pitch_lag : Int,
+  prev_off : Int32,
+  pitch_lag : Int32,
   subfrm : G7231Subframe,
-  cur_rate : Int,
+  cur_rate : Int32,
 ) -> Unit {
   let residual = Array::make(g7231_subframe_len + g7231_pitch_order - 1, 0)
   let lag = pitch_lag + subfrm.ad_cb_lag - 1
@@ -595,15 +593,16 @@ fn g7231_gen_acb_excitation(
   for i in 0..<g7231_subframe_len {
     let sum = g7231_dot64(residual, i, cb, 0, g7231_pitch_order)
     vector[vector_off + i] = g7231_sat_dadd32(
-      1 << 15,
-      g7231_sat_add32(sum.to_int(), sum.to_int()),
-    ) >> 16
+        1 << 15,
+        g7231_sat_add32(sum.to_int(), sum.to_int()),
+      ) >>
+      16
   }
 }
 
 ///|
 /// `lsp2lpc` (g723_1.c). */
-fn g7231_lsp2lpc(lpc : Array[Int32], lpc_off : Int) -> Unit {
+fn g7231_lsp2lpc(lpc : Array[Int32], lpc_off : Int32) -> Unit {
   let f1 = Array::make(g7231_lpc_order / 2 + 1, 0)
   let f2 = Array::make(g7231_lpc_order / 2 + 1, 0)
   for j in 0..<g7231_lpc_order {
@@ -622,8 +621,7 @@ fn g7231_lsp2lpc(lpc : Array[Int32], lpc_off : Int) -> Unit {
   f2[2] = lpc[lpc_off + 1] * lpc[lpc_off + 3] + (2 << 28)
   for i in 2..<(g7231_lpc_order / 2) {
     f1[i + 1] = g7231_clipl32(
-      f1[i - 1].to_int64() +
-      g7231_mull2(f1[i], lpc[lpc_off + 2 * i]).to_int64(),
+      f1[i - 1].to_int64() + g7231_mull2(f1[i], lpc[lpc_off + 2 * i]).to_int64(),
     )
     f2[i + 1] = g7231_clipl32(
       f2[i - 1].to_int64() +
@@ -645,10 +643,11 @@ fn g7231_lsp2lpc(lpc : Array[Int32], lpc_off : Int) -> Unit {
   for i in 0..<(g7231_lpc_order / 2) {
     let ff1 = f1[i + 1].to_int64() + f1[i].to_int64()
     let ff2 = f2[i + 1].to_int64() - f2[i].to_int64()
-    lpc[lpc_off + i] = g7231_clipl32(((ff1 + ff2) * 8 + (1 << 15))) >> 16
+    lpc[lpc_off + i] = g7231_clipl32((ff1 + ff2) * 8 + (1 << 15)) >> 16
     lpc[lpc_off + g7231_lpc_order - i - 1] = g7231_clipl32(
-      ((ff1 - ff2) * 8 + (1 << 15)),
-    ) >> 16
+        (ff1 - ff2) * 8 + (1 << 15),
+      ) >>
+      16
   }
 }
 
@@ -656,22 +655,21 @@ fn g7231_lsp2lpc(lpc : Array[Int32], lpc_off : Int) -> Unit {
 /// `ff_acelp_weighted_vector_sum`. */
 fn g7231_weighted_vector_sum(
   out : Array[Int32],
-  out_off : Int,
+  out_off : Int32,
   a : Array[Int32],
-  a_off : Int,
+  a_off : Int32,
   b : Array[Int32],
-  b_off : Int,
-  weight_coeff_a : Int,
-  weight_coeff_b : Int,
-  rounder : Int,
-  shift : Int,
-  length : Int,
+  b_off : Int32,
+  weight_coeff_a : Int32,
+  weight_coeff_b : Int32,
+  rounder : Int32,
+  shift : Int32,
+  length : Int32,
 ) -> Unit {
   for i in 0..<length {
     out[out_off + i] = g7231_clip_int16(
-      (a[a_off + i] * weight_coeff_a +
-      b[b_off + i] * weight_coeff_b +
-      rounder) >> shift,
+      (a[a_off + i] * weight_coeff_a + b[b_off + i] * weight_coeff_b + rounder) >>
+      shift,
     )
   }
 }
@@ -797,9 +795,9 @@ fn g7231_inverse_quant(
 fn g7231_gen_fcb_excitation(
   vector : Array[Int32],
   subfrm : G7231Subframe,
-  cur_rate : Int,
-  pitch_lag : Int,
-  index : Int,
+  cur_rate : Int32,
+  pitch_lag : Int32,
+  index : Int32,
 ) -> Unit {
   for i in 0..<g7231_subframe_len {
     vector[i] = 0
@@ -841,7 +839,8 @@ fn g7231_gen_fcb_excitation(
       cb_pos = cb_pos >> 3
       cb_sign = cb_sign >> 1
     }
-    let lag = g7231_pitch_contrib[subfrm.ad_cb_gain << 1] + pitch_lag +
+    let lag = g7231_pitch_contrib[subfrm.ad_cb_gain << 1] +
+      pitch_lag +
       subfrm.ad_cb_lag -
       1
     let beta = g7231_pitch_contrib[(subfrm.ad_cb_gain << 1) + 1]
@@ -857,11 +856,11 @@ fn g7231_gen_fcb_excitation(
 /// `ff_g723_1_scale_vector` over `length` values starting at `vector_off`. */
 fn g7231_scale_vector(
   dst : Array[Int32],
-  dst_off : Int,
+  dst_off : Int32,
   vector : Array[Int32],
-  vector_off : Int,
-  length : Int,
-) -> Int {
+  vector_off : Int32,
+  length : Int32,
+) -> Int32 {
   let mut max = 0
   for i in 0..<length {
     let v = vector[vector_off + i]
@@ -877,7 +876,7 @@ fn g7231_scale_vector(
 
 ///|
 /// `ff_g723_1_normalize_bits`. */
-fn g7231_normalize_bits(num : Int, width : Int) -> Int {
+fn g7231_normalize_bits(num : Int32, width : Int32) -> Int32 {
   width - g7231_log2(num) - 1
 }
 
@@ -886,13 +885,13 @@ fn g7231_normalize_bits(num : Int, width : Int) -> Int {
 /// computation; the dot products run over `buf[buf_off ..]`. */
 fn g7231_autocorr_max(
   buf : Array[Int32],
-  buf_off : Int,
-  ccr_max : Ref[Int],
-  offset : Int,
-  pitch_lag_in : Int,
-  length : Int,
-  dir : Int,
-) -> Int {
+  buf_off : Int32,
+  ccr_max : Ref[Int32],
+  offset : Int32,
+  pitch_lag_in : Int32,
+  length : Int32,
+  dir : Int32,
+) -> Int32 {
   let pitch_lag = g7231_min2(g7231_pitch_max - 3, pitch_lag_in)
   let limit = if dir > 0 {
     g7231_min2(
@@ -917,11 +916,11 @@ fn g7231_autocorr_max(
 /// `comp_ppf_gains`. */
 fn g7231_comp_ppf_gains(
   ppf : G7231Ppf,
-  lag : Int,
-  cur_rate : Int,
-  tgt_eng : Int,
-  ccr : Int,
-  res_eng : Int,
+  lag : Int32,
+  cur_rate : Int32,
+  tgt_eng : Int32,
+  ccr : Int32,
+  res_eng : Int32,
 ) -> Unit {
   ppf.index = lag
   let mut temp1 = (tgt_eng * res_eng) >> 1
@@ -930,8 +929,8 @@ fn g7231_comp_ppf_gains(
     if ccr >= res_eng {
       ppf.opt_gain = g7231_ppf_gain_weight[cur_rate]
     } else {
-      ppf.opt_gain = (((ccr << 15) / res_eng) *
-        g7231_ppf_gain_weight[cur_rate]) >> 15
+      ppf.opt_gain = ((ccr << 15) / res_eng * g7231_ppf_gain_weight[cur_rate]) >>
+        15
     }
     temp1 = (tgt_eng << 15) + ((ccr * ppf.opt_gain) << 1)
     let temp2b = ((ppf.opt_gain * ppf.opt_gain) >> 15) * res_eng
@@ -953,15 +952,15 @@ fn g7231_comp_ppf_gains(
 /// `comp_ppf_coeff`. */
 fn g7231_comp_ppf_coeff(
   p : G7231Channel,
-  offset : Int,
-  pitch_lag : Int,
+  offset : Int32,
+  pitch_lag : Int32,
   ppf : G7231Ppf,
-  cur_rate : Int,
+  cur_rate : Int32,
 ) -> Unit {
   let energy = Array::make(5, 0)
   let buf_off = g7231_lpc_order + offset
-  let fwd_max : Ref[Int] = Ref(0)
-  let back_max : Ref[Int] = Ref(0)
+  let fwd_max : Ref[Int32] = Ref(0)
+  let back_max : Ref[Int32] = Ref(0)
   let fwd_lag = g7231_autocorr_max(
     p.audio,
     buf_off,
@@ -988,13 +987,7 @@ fn g7231_comp_ppf_coeff(
   if back_lag == 0 && fwd_lag == 0 {
     return
   }
-  energy[0] = g7231_dot(
-    p.audio,
-    buf_off,
-    p.audio,
-    buf_off,
-    g7231_subframe_len,
-  )
+  energy[0] = g7231_dot(p.audio, buf_off, p.audio, buf_off, g7231_subframe_len)
   if fwd_lag != 0 {
     energy[2] = g7231_dot(
       p.audio,
@@ -1019,7 +1012,7 @@ fn g7231_comp_ppf_coeff(
   }
   let scale = g7231_normalize_bits(temp1, 31)
   for i in 0..<5 {
-    energy[i] = (energy[i] << scale) >> 16
+    energy[i] = energy[i] << scale >> 16
   }
   if fwd_lag != 0 && back_lag == 0 {
     g7231_comp_ppf_gains(
@@ -1068,10 +1061,10 @@ fn g7231_comp_ppf_coeff(
 /// `comp_interp_index`. */
 fn g7231_comp_interp_index(
   p : G7231Channel,
-  pitch_lag : Int,
-  exc_eng : Ref[Int],
-  scale : Ref[Int],
-) -> Int {
+  pitch_lag : Int32,
+  exc_eng : Ref[Int32],
+  scale : Ref[Int32],
+) -> Int32 {
   let offset = g7231_pitch_max + 2 * g7231_subframe_len
   let buf_off = g7231_lpc_order
   scale.val = g7231_scale_vector(
@@ -1081,7 +1074,7 @@ fn g7231_comp_interp_index(
     g7231_exc_base,
     g7231_frame_len + g7231_pitch_max,
   )
-  let ccr_max : Ref[Int] = Ref(0)
+  let ccr_max : Ref[Int32] = Ref(0)
   let index = g7231_autocorr_max(
     p.audio,
     buf_off + offset,
@@ -1124,9 +1117,9 @@ fn g7231_comp_interp_index(
 /// `cnt` the count, both in units. */
 fn g7231_memcpy_backptr(
   out : Array[Int32],
-  dst_off : Int,
-  back : Int,
-  cnt : Int,
+  dst_off : Int32,
+  back : Int32,
+  cnt : Int32,
 ) -> Unit {
   if back <= 0 || cnt <= 0 {
     return
@@ -1190,10 +1183,10 @@ fn g7231_memcpy_backptr(
 fn g7231_residual_interp(
   buf : Array[Int32],
   out : Array[Int32],
-  out_off : Int,
-  lag : Int,
-  gain : Int,
-  rseed : Ref[Int],
+  out_off : Int32,
+  lag : Int32,
+  gain : Int32,
+  rseed : Ref[Int32],
 ) -> Unit {
   if lag != 0 {
     let vector_off = g7231_exc_base + g7231_pitch_max
@@ -1216,15 +1209,15 @@ fn g7231_residual_interp(
 /// `ff_celp_lp_synthesis_filter` (stop_on_overflow always 0 here). */
 fn g7231_lp_synthesis_filter(
   out : Array[Int32],
-  out_off : Int,
+  out_off : Int32,
   filter_coeffs : Array[Int32],
-  filter_off : Int,
+  filter_off : Int32,
   input : Array[Int32],
-  in_off : Int,
-  buffer_length : Int,
-  filter_length : Int,
-  shift : Int,
-  rounder : Int,
+  in_off : Int32,
+  buffer_length : Int32,
+  filter_length : Int32,
+  shift : Int32,
+  rounder : Int32,
 ) -> Unit {
   for n2 in 0..<buffer_length {
     let mut sum = rounder
@@ -1241,8 +1234,8 @@ fn g7231_lp_synthesis_filter(
 fn g7231_gain_scale(
   p : G7231Channel,
   buf : Array[Int32],
-  buf_off : Int,
-  energy : Int,
+  buf_off : Int32,
+  energy : Int32,
 ) -> Unit {
   let mut num = energy
   let mut denom = 0
@@ -1253,11 +1246,11 @@ fn g7231_gain_scale(
   let gain = if num != 0 && denom != 0 {
     let bits1 = g7231_normalize_bits(num, 31)
     let bits2 = g7231_normalize_bits(denom, 31)
-    num = (num << bits1) >> 1
+    num = num << bits1 >> 1
     denom = denom << bits2
     let bits2c = g7231_clip_uintp2(5 + bits1 - bits2, 5)
     let g = (num >> 1) / (denom >> 16)
-    g7231_square_root((g << 16) >> bits2c)
+    g7231_square_root(g << 16 >> bits2c)
   } else {
     1 << 12
   }
@@ -1273,29 +1266,27 @@ fn g7231_gain_scale(
 /// `iir_filter` with `width` 0 or 1 (the decoder only uses 1). */
 fn g7231_iir_filter(
   fir_coef : Array[Int32],
-  fir_off : Int,
+  fir_off : Int32,
   iir_coef : Array[Int32],
-  iir_off : Int,
+  iir_off : Int32,
   src : Array[Int32],
-  src_off : Int,
+  src_off : Int32,
   dest : Array[Int32],
-  dest_off : Int,
-  width : Int,
+  dest_off : Int32,
+  width : Int32,
 ) -> Unit {
-  let res_shift = 16 & ((-width) ^ -1)
+  let res_shift = 16 & (-width ^ -1)
   let in_shift = 16 - res_shift
   for m2 in 0..<g7231_subframe_len {
     let mut filter : Int64 = 0L
     for n in 1..<=g7231_lpc_order {
       filter -= (fir_coef[fir_off + n - 1] * src[src_off + m2 - n] -
-      iir_coef[iir_off + n - 1] *
-      (dest[dest_off + m2 - n] >> in_shift)).to_int64()
+      iir_coef[iir_off + n - 1] * (dest[dest_off + m2 - n] >> in_shift)).to_int64()
     }
     dest[dest_off + m2] = g7231_clipl32(
-      (src[src_off + m2] * 65536).to_int64() +
-      filter * 8 +
-      (1 << 15),
-    ) >> res_shift
+        (src[src_off + m2] * 65536).to_int64() + filter * 8 + (1 << 15),
+      ) >>
+      res_shift
   }
 }
 
@@ -1306,7 +1297,7 @@ fn g7231_formant_postfilter(
   p : G7231Channel,
   lpc : Array[Int32],
   out : Array[Int32],
-  out_off : Int,
+  out_off : Int32,
 ) -> Unit {
   let filter_coef = Array::make(2 * g7231_lpc_order, 0)
   let filter_signal = Array::make(g7231_lpc_order + g7231_frame_len, 0)
@@ -1320,10 +1311,13 @@ fn g7231_formant_postfilter(
   for j in 0..<g7231_subframes {
     let i = g7231_lpc_order + j * g7231_subframe_len
     for k in 0..<g7231_lpc_order {
-      filter_coef[k] = (-lpc[lpc_off + k] * g7231_postfilter_tbl[k] +
-      (1 << 14)) >> 15
-      filter_coef[g7231_lpc_order + k] = (-lpc[lpc_off + k] *
-      g7231_postfilter_tbl[g7231_lpc_order + k] + (1 << 14)) >> 15
+      filter_coef[k] = (-lpc[lpc_off + k] * g7231_postfilter_tbl[k] + (1 << 14)) >>
+        15
+      filter_coef[g7231_lpc_order + k] = (
+          -lpc[lpc_off + k] * g7231_postfilter_tbl[g7231_lpc_order + k] +
+          (1 << 14)
+        ) >>
+        15
     }
     g7231_iir_filter(
       filter_coef,
@@ -1362,24 +1356,19 @@ fn g7231_formant_postfilter(
       dst_off + 1,
       g7231_subframe_len - 1,
     )
-    let auto_corr1 = g7231_dot(
-      out,
-      dst_off,
-      out,
-      dst_off,
-      g7231_subframe_len,
-    )
+    let auto_corr1 = g7231_dot(out, dst_off, out, dst_off, g7231_subframe_len)
     let mut temp = auto_corr1 >> 16
     if temp != 0 {
       temp = (auto_corr0 >> 2) / temp
     }
     p.reflection_coef = (3 * p.reflection_coef + temp + 2) >> 2
-    let temp2 = ((-p.reflection_coef) >> 1) & -4
+    let temp2 = (-p.reflection_coef >> 1) & -4
     for j in 0..<g7231_subframe_len {
       out[dst_off + j] = g7231_sat_dadd32(
-        filter_signal[signal_off + j],
-        (filter_signal[signal_off + j - 1] >> 16) * temp2,
-      ) >> 16
+          filter_signal[signal_off + j],
+          (filter_signal[signal_off + j - 1] >> 16) * temp2,
+        ) >>
+        16
     }
     let temp3 = 2 * scale + 4
     let energy = if temp3 < 0 {
@@ -1396,7 +1385,7 @@ fn g7231_formant_postfilter(
 
 ///|
 /// `sid_gain_to_lsp_index`. */
-fn g7231_sid_gain_to_lsp_index(gain : Int) -> Int {
+fn g7231_sid_gain_to_lsp_index(gain : Int32) -> Int32 {
   if gain < 0x10 {
     gain << 6
   } else if gain < 0x20 {
@@ -1408,21 +1397,20 @@ fn g7231_sid_gain_to_lsp_index(gain : Int) -> Int {
 
 ///|
 /// `cng_rand`: mutates the channel's CNG seed. */
-fn g7231_cng_rand(p : G7231Channel, base : Int) -> Int {
+fn g7231_cng_rand(p : G7231Channel, base : Int32) -> Int32 {
   p.cng_random_seed = (p.cng_random_seed * 521 + 259) & 0xFFFF
   ((p.cng_random_seed & 0x7FFF) * base) >> 15
 }
 
 ///|
 /// `estimate_sid_gain`. */
-fn g7231_estimate_sid_gain(p : G7231Channel) -> Int {
+fn g7231_estimate_sid_gain(p : G7231Channel) -> Int32 {
   let mut shift = 16 - p.cur_gain * 2
-  let t : Int = if shift > 0 {
+  let t : Int32 = if shift > 0 {
     if p.sid_gain == 0 {
       0
     } else if shift >= 31 ||
-      ((p.sid_gain.reinterpret_as_uint() << shift).reinterpret_as_int() >>
-      shift) !=
+      (p.sid_gain.reinterpret_as_uint() << shift).reinterpret_as_int() >> shift !=
       p.sid_gain {
       if p.sid_gain < 0 {
         -2147483648
@@ -1551,7 +1539,7 @@ fn g7231_generate_noise(p : G7231Channel) -> Unit {
       t = t | (if v < 0 { -v } else { v })
     }
     t = g7231_min2(t, 0x7FFF)
-    let shift : Int = if t == 0 {
+    let shift : Int32 = if t == 0 {
       0
     } else {
       let s = -10 + g7231_log2(t)
@@ -1577,7 +1565,7 @@ fn g7231_generate_noise(p : G7231Channel) -> Unit {
     }
     let mut b0 = 0
     for j in 0..<11 {
-      b0 += tmp[pos[(i / 2) * 11 + j]] * signs[(i / 2) * 11 + j]
+      b0 += tmp[pos[i / 2 * 11 + j]] * signs[i / 2 * 11 + j]
     }
     b0 = ((b0.to_int64() * 2 * 2979L + (1 << 29)) >> 30).to_int()
     let mut c = p.cur_gain * ((p.cur_gain * g7231_subframe_len) >> 5)
@@ -1595,8 +1583,7 @@ fn g7231_generate_noise(p : G7231Channel) -> Unit {
       let delta_sqrt = g7231_square_root(delta)
       let xa = delta_sqrt - b0
       let t3 = delta_sqrt + b0
-      if (if t3 < 0 { -t3 } else { t3 }) <
-        (if xa < 0 { -xa } else { xa }) {
+      if (if t3 < 0 { -t3 } else { t3 }) < (if xa < 0 { -xa } else { xa }) {
         -t3
       } else {
         xa
@@ -1611,7 +1598,7 @@ fn g7231_generate_noise(p : G7231Channel) -> Unit {
     }
     x = g7231_clip(x, -10000, 10000)
     for j in 0..<11 {
-      let idx2 = (i / 2) * 11 + j
+      let idx2 = i / 2 * 11 + j
       p.audio[vector_off + pos[idx2]] = g7231_clip_int16(
         p.audio[vector_off + pos[idx2]] + ((x * signs[idx2]) >> 15),
       )
@@ -1653,11 +1640,11 @@ pub fn G7231Decoder::decode_packet(
     let lpc = Array::make(g7231_subframes * g7231_lpc_order, 0)
     let mut bad_frame = false
     if not(
-      g7231_unpack_bitstream(
-        p,
-        data[stride * ch:stride * ch + stride].to_owned(),
-      ),
-    ) {
+        g7231_unpack_bitstream(
+          p,
+          data[stride * ch:stride * ch + stride].to_owned(),
+        ),
+      ) {
       bad_frame = true
       if p.past_frame_type == g7231_active {
         p.cur_frame_type = g7231_active
@@ -1689,9 +1676,10 @@ pub fn G7231Decoder::decode_packet(
       }
       if p.erased_frames == 0 {
         let vector_ptr = g7231_pitch_max
-        p.interp_gain = g7231_fixed_cb_gain[
-          (p.subframe[2].amp_index + p.subframe[3].amp_index) >> 1
-        ]
+        p.interp_gain = g7231_fixed_cb_gain[(
+            p.subframe[2].amp_index + p.subframe[3].amp_index
+          ) >>
+          1]
         for i in 0..<g7231_subframes {
           let voff = vector_ptr + g7231_subframe_len * i
           // The C's local `vector[SUBFRAME_LEN]` can be written past its end
@@ -1719,16 +1707,14 @@ pub fn G7231Decoder::decode_packet(
             p.cur_rate,
           )
           for k in 0..<g7231_subframe_len {
-            let v = g7231_clip_int16(
-              p.exc_buf[g7231_exc_base + voff + k] * 2,
-            )
+            let v = g7231_clip_int16(p.exc_buf[g7231_exc_base + voff + k] * 2)
             p.exc_buf[g7231_exc_base + voff + k] = g7231_clip_int16(
               v + acb_vector[k],
             )
           }
         }
-        let exc_eng : Ref[Int] = Ref(0)
-        let scale_eng : Ref[Int] = Ref(0)
+        let exc_eng : Ref[Int32] = Ref(0)
+        let scale_eng : Ref[Int32] = Ref(0)
         p.interp_index = g7231_comp_interp_index(
           p,
           p.pitch_lag[1],
@@ -1745,13 +1731,7 @@ pub fn G7231Decoder::decode_packet(
           let ppf = ppfs
           let mut i = g7231_pitch_max
           for j in 0..<g7231_subframes {
-            g7231_comp_ppf_coeff(
-              p,
-              i,
-              p.pitch_lag[j >> 1],
-              ppf[j],
-              p.cur_rate,
-            )
+            g7231_comp_ppf_coeff(p, i, p.pitch_lag[j >> 1], ppf[j], p.cur_rate)
             i += g7231_subframe_len
           }
           for i2 in 0..<g7231_subframes {
@@ -1795,7 +1775,7 @@ pub fn G7231Decoder::decode_packet(
           }
         } else {
           let buf_off = g7231_lpc_order
-          let seed : Ref[Int] = Ref(p.random_seed)
+          let seed : Ref[Int32] = Ref(p.random_seed)
           g7231_residual_interp(
             p.exc_buf,
             p.audio,
@@ -1806,9 +1786,9 @@ pub fn G7231Decoder::decode_packet(
           )
           p.random_seed = seed.val
           for k in 0..<g7231_pitch_max {
-            p.exc_buf[k] = p.audio[
-              buf_off + (g7231_frame_len - g7231_pitch_max) + k
-            ]
+            p.exc_buf[k] = p.audio[buf_off +
+              (g7231_frame_len - g7231_pitch_max) +
+              k]
           }
         }
       }

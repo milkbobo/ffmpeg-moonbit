@@ -280,3 +280,88 @@ test "sbr dsp v128: no kernel writes outside its documented range" {
     assert_eq(z2[i], orig[i])
   }
 }
+
+///|
+test "sbr dsp v128: autocorrelate, hf_gen, hf_apply_noise bit-exact" {
+  let xl = sr_gen(0x53425201U, 120)
+  let phi1 = Array::make(12, 0.0)
+  let phi2 = Array::make(12, 0.0)
+  let x_off = 6
+  let x0r = xl[x_off]
+  let x0i = xl[x_off + 1]
+  let mut r2 = x0r * xl[x_off + 4] + x0i * xl[x_off + 5]
+  let mut i2 = x0r * xl[x_off + 5] - x0i * xl[x_off + 4]
+  let mut r1 = 0.0
+  let mut i1 = 0.0
+  let mut r0 = 0.0
+  for i in 1..<38 {
+    let ir = xl[x_off + 2 * i]
+    let ii = xl[x_off + 2 * i + 1]
+    let a1r = xl[x_off + 2 * (i + 1)]
+    let a1i = xl[x_off + 2 * (i + 1) + 1]
+    let a2r = xl[x_off + 2 * (i + 2)]
+    let a2i = xl[x_off + 2 * (i + 2) + 1]
+    r0 = r0 + ir * ir + ii * ii
+    r1 = r1 + ir * a1r + ii * a1i
+    i1 = i1 + ir * a1i - ii * a1r
+    r2 = r2 + ir * a2r + ii * a2i
+    i2 = i2 + ir * a2i - ii * a2r
+  }
+  let x38r = xl[x_off + 76]
+  let x38i = xl[x_off + 77]
+  let x39r = xl[x_off + 78]
+  let x39i = xl[x_off + 79]
+  phi1[2] = r2
+  phi1[3] = i2
+  phi1[10] = r0 + x0r * x0r + x0i * x0i
+  phi1[4] = r0 + x38r * x38r + x38i * x38i
+  phi1[6] = r1 + x0r * xl[x_off + 2] + x0i * xl[x_off + 3]
+  phi1[7] = i1 + x0r * xl[x_off + 3] - x0i * xl[x_off + 2]
+  phi1[0] = r1 + x38r * x39r + x38i * x39i
+  phi1[1] = i1 + x38r * x39i - x38i * x39r
+  sbr_autocorrelate_v128(xl, x_off, phi2)
+  assert_true(sr_same(phi1, phi2))
+
+  // hf_gen
+  let xh1 = Array::make(120, 0.0)
+  let xh2 = Array::make(120, 0.0)
+  let a0 = sr_gen(0xA0U, 8)
+  let a1 = sr_gen(0xA1U, 8)
+  let bw = 0.75
+  let c0 = a1[2] * bw * bw
+  let c1 = a1[3] * bw * bw
+  let c2 = a0[4] * bw
+  let c3 = a0[5] * bw
+  for i in 2..<38 {
+    let base = 4 + 2 * i
+    let l0 = x_off + 2 * (i - 2)
+    let l1 = x_off + 2 * (i - 1)
+    let l2 = x_off + 2 * i
+    xh1[base] = xl[l0] * c0 - xl[l0 + 1] * c1 + xl[l1] * c2 - xl[l1 + 1] * c3 + xl[l2]
+    xh1[base + 1] = xl[l0 + 1] * c0 + xl[l0] * c1 + xl[l1 + 1] * c2 + xl[l1] * c3 + xl[l2 + 1]
+  }
+  sbr_hf_gen_v128(xh2, 4, xl, x_off, a0, 4, a1, 2, bw, 2, 38)
+  assert_true(sr_same(xh1, xh2))
+
+  // hf_apply_noise
+  let nt : Array[(Double, Double)] = Array::makei(512, i => (i.to_double() * 0.01, -i.to_double() * 0.02))
+  let y1 = sr_gen(0x79U, 80)
+  let y2 = sr_copy(y1)
+  let sm = Array::makei(40, i => if i % 3 == 0 { 0.5 } else { 0.0 })
+  let qf = sr_gen(0x71U, 40)
+  let mut ns = 17
+  let mut ps1 = -1.0
+  for m in 0..<32 {
+    ns = (ns + 1) & 0x1ff
+    if sm[2 + m] != 0.0 {
+      y1[4 + 2 * m] = y1[4 + 2 * m] + sm[2 + m] * 1.0
+      y1[4 + 2 * m + 1] = y1[4 + 2 * m + 1] + sm[2 + m] * ps1
+    } else {
+      y1[4 + 2 * m] = y1[4 + 2 * m] + qf[1 + m] * nt[ns].0
+      y1[4 + 2 * m + 1] = y1[4 + 2 * m + 1] + qf[1 + m] * nt[ns].1
+    }
+    ps1 = -ps1
+  }
+  sbr_hf_apply_noise_v128(y2, 4, sm, 2, qf, 1, nt, 17, 1.0, -1.0, 32)
+  assert_true(sr_same(y1, y2))
+}

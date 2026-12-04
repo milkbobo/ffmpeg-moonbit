@@ -150,7 +150,32 @@ fn h264_check_intra_pred_mode(
 }
 
 ///|
-/// `pred4x4`: nine modes plus the DC edge variants, 8-bit. */
+/// `pred4x4`: nine modes plus the DC edge variants, 8/10/12-bit. */
+#cfg(any(target="native", target="wasm"))
+fn h264_pred4x4(
+  dst : Array[Int32],
+  off : Int32,
+  stride : Int32,
+  mode : Int32,
+  top : Bool,
+  left : Bool,
+  topright : Bool,
+  bit_depth~ : Int32 = 8,
+) -> Result[Unit, String] {
+  @h264_pred_v128.h264_pred4x4_v128(
+    dst,
+    off,
+    stride,
+    mode,
+    top,
+    left,
+    topright,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_pred4x4(
   dst : Array[Int32],
   off : Int32,
@@ -400,6 +425,29 @@ fn h264_pred4x4(
 
 ///|
 /// `pred16x16_*`: 16x16 luma prediction (modes 0..3 plus DC edge variants). */
+#cfg(any(target="native", target="wasm"))
+fn h264_pred16x16(
+  dst : Array[Int32],
+  off : Int32,
+  stride : Int32,
+  mode : Int32,
+  top : Bool,
+  left : Bool,
+  bit_depth~ : Int32 = 8,
+) -> Result[Unit, String] {
+  @h264_pred_v128.h264_pred16x16_v128(
+    dst,
+    off,
+    stride,
+    mode,
+    top,
+    left,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_pred16x16(
   dst : Array[Int32],
   off : Int32,
@@ -511,6 +559,29 @@ fn h264_pred16x16(
 
 ///|
 /// `pred8x8_*`: 8x8 chroma prediction for 4:2:0. */
+#cfg(any(target="native", target="wasm"))
+fn h264_pred8x8(
+  dst : Array[Int32],
+  off : Int32,
+  stride : Int32,
+  mode : Int32,
+  top : Bool,
+  left : Bool,
+  bit_depth~ : Int32 = 8,
+) -> Result[Unit, String] {
+  @h264_pred_v128.h264_pred8x8_v128(
+    dst,
+    off,
+    stride,
+    mode,
+    top,
+    left,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_pred8x8(
   dst : Array[Int32],
   off : Int32,
@@ -636,6 +707,29 @@ fn h264_pred8x8(
 ///|
 /// `pred8x16_*`: 8x16 chroma prediction for 4:2:2 (`h264pred_template.c`).
 /// The mode indices are the same `h264_pred8_*` codes as the 8x8 set. */
+#cfg(any(target="native", target="wasm"))
+fn h264_pred8x16(
+  dst : Array[Int32],
+  off : Int32,
+  stride : Int32,
+  mode : Int32,
+  top : Bool,
+  left : Bool,
+  bit_depth~ : Int32 = 8,
+) -> Result[Unit, String] {
+  @h264_pred_v128.h264_pred8x16_v128(
+    dst,
+    off,
+    stride,
+    mode,
+    top,
+    left,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_pred8x16(
   dst : Array[Int32],
   off : Int32,

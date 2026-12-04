@@ -218,6 +218,19 @@ fn AacPs::hybrid2_re(
 ///|
 /// `ps_hybrid_analysis_ileave_c`: QMF bands `i_start..63` pass through to
 /// hybrid bands `base + i` of `Lbuf`.
+#cfg(any(target="native", target="wasm"))
+fn AacPs::hybrid_analysis_ileave(
+  self : AacPs,
+  x : Array[Double],
+  base : Int32,
+  i_start : Int32,
+  len : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_hybrid_analysis_ileave_v128(self.lbuf, x, base, i_start, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn AacPs::hybrid_analysis_ileave(
   self : AacPs,
   x : Array[Double],
@@ -274,6 +287,22 @@ fn AacPs::hybrid_analysis(
 ///|
 /// `ps_hybrid_synthesis_deint_c`: hybrid bands `base + i` (i from
 /// `i_start`) fold back into QMF bands `i` of channel block `ch_off`.
+#cfg(any(target="native", target="wasm"))
+fn ps_hybrid_synthesis_deint(
+  x : Array[Double],
+  ch_off : Int32,
+  buf : Array[Double],
+  base : Int32,
+  i_start : Int32,
+  len : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_hybrid_synthesis_deint_v128(
+    x, ch_off, buf, base, i_start, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ps_hybrid_synthesis_deint(
   x : Array[Double],
   ch_off : Int32,
@@ -353,6 +382,19 @@ fn ps_hybrid_synthesis(
 
 ///|
 /// `ps_add_squares_c`: accumulate `re^2 + im^2` into a power row.
+#cfg(any(target="native", target="wasm"))
+fn ps_add_squares(
+  dst : Array[Double],
+  dst_off : Int32,
+  buf : Array[Double],
+  off : Int32,
+  n : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_add_squares_v128(dst, dst_off, buf, off, n)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ps_add_squares(
   dst : Array[Double],
   dst_off : Int32,
@@ -371,6 +413,23 @@ fn ps_add_squares(
 
 ///|
 /// `ps_mul_pair_single_c`.
+#cfg(any(target="native", target="wasm"))
+fn ps_mul_pair_single(
+  dst : Array[Double],
+  dst_off : Int32,
+  delay : Array[Double],
+  src_off : Int32,
+  gain : Array[Double],
+  gain_off : Int32,
+  n : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_mul_pair_single_v128(
+    dst, dst_off, delay, src_off, gain, gain_off, n,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ps_mul_pair_single(
   dst : Array[Double],
   dst_off : Int32,
@@ -389,6 +448,30 @@ fn ps_mul_pair_single(
 
 ///|
 /// `ps_decorrelate_c` for one hybrid band.
+#cfg(any(target="native", target="wasm"))
+fn ps_decorrelate(
+  out : Array[Double],
+  out_off : Int32,
+  delay : Array[Double],
+  delay_row : Int32,
+  ap : Array[Double],
+  ap_row : Int32,
+  phi_re : Double,
+  phi_im : Double,
+  q_fract_off : Int32,
+  gain : Array[Double],
+  gain_off : Int32,
+  g_decay_slope : Double,
+  len : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_decorrelate_v128(
+    out, out_off, delay, delay_row, ap, ap_row, phi_re, phi_im, ps_q_fract_allpass,
+    q_fract_off, gain, gain_off, g_decay_slope, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ps_decorrelate(
   out : Array[Double],
   out_off : Int32,
@@ -833,6 +916,21 @@ fn ps_remap(
 
 ///|
 /// `ps_stereo_interpolate_c` (baseline: real mixing only).
+#cfg(any(target="native", target="wasm"))
+fn ps_stereo_interpolate(
+  l : Array[Double],
+  l_off : Int32,
+  r : Array[Double],
+  r_off : Int32,
+  h : Array[Double],
+  h_step : Array[Double],
+  len : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_stereo_interpolate_v128(l, l_off, r, r_off, h, h_step, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ps_stereo_interpolate(
   l : Array[Double],
   l_off : Int32,
@@ -868,6 +966,23 @@ fn ps_stereo_interpolate(
 
 ///|
 /// `ps_stereo_interpolate_ipdopd_c`.
+#cfg(any(target="native", target="wasm"))
+fn ps_stereo_interpolate_ipdopd(
+  l : Array[Double],
+  l_off : Int32,
+  r : Array[Double],
+  r_off : Int32,
+  h : Array[Double],
+  h_step : Array[Double],
+  len : Int32,
+) -> Unit {
+  @ps_dsp_v128.ps_stereo_interpolate_ipdopd_v128(
+    l, l_off, r, r_off, h, h_step, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ps_stereo_interpolate_ipdopd(
   l : Array[Double],
   l_off : Int32,

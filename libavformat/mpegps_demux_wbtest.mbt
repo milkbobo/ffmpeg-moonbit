@@ -38,29 +38,23 @@ test "MPEG-PS probe, stream IDs, PES offsets and 90 kHz PTS match FFmpeg 9.0.3" 
   assert_eq(lpcm16.streams[0].id, 0xA0)
   assert_eq(lpcm16.streams[0].codec, "pcm_dvd")
   assert_eq(lpcm16.packets.length(), 12)
-  assert_eq(
-    lpcm16.packets[:4].map(p => (p.pos, p.size, p.pts)),
-    [
-      (29L, 1995, 45000L),
-      (2062L, 2015, 45941L),
-      (4110L, 2015, 46883L),
-      (6158L, 2015, 47824L),
-    ],
-  )
+  assert_eq(lpcm16.packets[:4].map(p => (p.pos, p.size, p.pts)), [
+    (29L, 1995, 45000L),
+    (2062L, 2015, 45941L),
+    (4110L, 2015, 46883L),
+    (6158L, 2015, 47824L),
+  ])
 
   let lpcm24 = av_mpegps_open(mpegps_wb_fixture(mpegps_demux_lpcm24())).unwrap()
   assert_eq(lpcm24.streams[0].id, 0xA0)
   assert_eq(lpcm24.streams[0].codec, "pcm_dvd")
   assert_eq(lpcm24.packets.length(), 18)
-  assert_eq(
-    lpcm24.packets[:4].map(p => (p.pos, p.size, p.pts)),
-    [
-      (29L, 1995, 45000L),
-      (2062L, 2013, 45630L),
-      (4110L, 2013, 46260L),
-      (6158L, 2013, 46890L),
-    ],
-  )
+  assert_eq(lpcm24.packets[:4].map(p => (p.pos, p.size, p.pts)), [
+    (29L, 1995, 45000L),
+    (2062L, 2013, 45630L),
+    (4110L, 2013, 46260L),
+    (6158L, 2013, 46890L),
+  ])
 
   let ac3 = av_mpegps_open(mpegps_wb_fixture(mpegps_demux_ac3())).unwrap()
   assert_eq(ac3.streams[0].id, 0x80)
@@ -168,22 +162,19 @@ test "MPEG-PS parses PSM stream types and 20-bit DVD LPCM split across packets" 
   // stream 0xC0 as PCM A-law (0x90) followed by one MPEG-1 PES packet.
   let ps : Array[Byte] = [
     // Pack header (MPEG-2)
-    b'\x00', b'\x00', b'\x01', b'\xBA',
-    b'\x44', b'\x00', b'\x04', b'\x00', b'\x04', b'\x01',
-    b'\x00', b'\x00', b'\x03', b'\xF8',
+    b'\x00', b'\x00', b'\x01', b'\xBA', b'\x44', b'\x00', b'\x04', b'\x00', b'\x04',
+    b'\x01', b'\x00', b'\x00', b'\x03', b'\xF8',
     // Program Stream Map (0x1bc): psm_length = 14 (2 + 2 + 2 + 4 + 4)
-    b'\x00', b'\x00', b'\x01', b'\xBC',
-    b'\x00', b'\x0E', // psm_length
-    b'\xE1', b'\xFF', // current_next / version / reserved
-    b'\x00', b'\x00', // ps_info_length = 0
-    b'\x00', b'\x04', // es_map_length = 4
-    b'\x90', b'\xC0', b'\x00', b'\x00', // type=0x90 (alaw), es_id=0xC0, info=0
-    b'\x00', b'\x00', b'\x00', b'\x00', // crc32
+     b'\x00', b'\x00', b'\x01', b'\xBC', b'\x00', b'\x0E', // psm_length
+     b'\xE1', b'\xFF', // current_next / version / reserved
+     b'\x00', b'\x00', // ps_info_length = 0
+     b'\x00', b'\x04', // es_map_length = 4
+     b'\x90', b'\xC0', b'\x00', b'\x00', // type=0x90 (alaw), es_id=0xC0, info=0
+     b'\x00', b'\x00', b'\x00', b'\x00', // crc32
     // MPEG-1 PES (0x1c0) with 0x0F marker and 4 A-law bytes
-    b'\x00', b'\x00', b'\x01', b'\xC0',
-    b'\x00', b'\x05', // len = 5
-    b'\x0F', // MPEG-1 no-PTS marker
-    b'\xD5', b'\xD5', b'\xD5', b'\xD5',
+     b'\x00', b'\x00', b'\x01', b'\xC0', b'\x00', b'\x05', // len = 5
+     b'\x0F', // MPEG-1 no-PTS marker
+     b'\xD5', b'\xD5', b'\xD5', b'\xD5',
   ]
   let demux = av_mpegps_open(Bytes::from_array(ps)).unwrap()
   assert_eq(demux.streams.length(), 1)
@@ -199,11 +190,11 @@ test "MPEG-PS parses PSM stream types and 20-bit DVD LPCM split across packets" 
   let dec20 = @libavcodec.PcmDvdDecoder::new()
   let pkt1 = Bytes::from_array([
     b'\x00', b'\x41', b'\x80', // 3-byte DVD LPCM header
-    b'\x12', b'\x34', b'\x56', b'\x78', b'\x9A', b'\xBC', // first 6 of 10 bytes
+     b'\x12', b'\x34', b'\x56', b'\x78', b'\x9A', b'\xBC', // first 6 of 10 bytes
   ])
   let pkt2 = Bytes::from_array([
     b'\x01', b'\x41', b'\x80', // frame number increments, same config
-    b'\xDE', b'\xF0', b'\xA5', b'\x5A', // remaining 4 bytes of the 10-byte group
+     b'\xDE', b'\xF0', b'\xA5', b'\x5A', // remaining 4 bytes of the 10-byte group
   ])
   let (_, _, _, pcm1) = dec20.decode_packet(pkt1).unwrap()
   assert_eq(pcm1.length(), 0)

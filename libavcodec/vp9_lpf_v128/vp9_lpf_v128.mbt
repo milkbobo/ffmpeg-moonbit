@@ -49,11 +49,11 @@
 /// outputs are asserted in `vp9_lpf_v128_wbtest.mbt`.
 
 ///|
-/// `av_clip_intp2` lane-wise: clamp to `[-2^(bits-1), 2^(bits-1)-1]`. */
+/// `av_clip_intp2` lane-wise: clamp to `[-2^bits, 2^bits-1]`. */
 #cfg(any(target="native", target="wasm"))
 fn vlpf_clip_intp2_v(v : V128, bits : Int32) -> V128 {
-  let hi = @simd.i32x4_splat(((1 << (bits - 1)) - 1).reinterpret_as_uint())
-  let lo = @simd.i32x4_splat((0 - (1 << (bits - 1))).reinterpret_as_uint())
+  let hi = @simd.i32x4_splat(((1 << bits) - 1).reinterpret_as_uint())
+  let lo = @simd.i32x4_splat((0 - (1 << bits)).reinterpret_as_uint())
   @simd.i32x4_min_s(@simd.i32x4_max_s(v, lo), hi)
 }
 
@@ -257,7 +257,7 @@ pub fn vp9_loop_filter_strip4_v128(
     fm,
     @simd.v128_and_(flat8in, @simd.v128_not(m_out)),
   )
-  let m_rest = @simd.v128_and_(fm, @simd.v128_not(m_in))
+  let m_rest = @simd.v128_and_(fm, @simd.v128_not(@simd.v128_or_(m_in, m_out)))
   let hev = @simd.v128_or_(vlpf_abs_gt(p1, p0, hv), vlpf_abs_gt(q1, q0, hv))
   let m_hev = @simd.v128_and_(m_rest, hev)
   let m_nev = @simd.v128_and_(m_rest, @simd.v128_not(hev))

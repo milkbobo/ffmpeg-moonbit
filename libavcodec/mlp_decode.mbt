@@ -1655,9 +1655,9 @@ fn mlp_rematrix_channel(
   index2 : Int32,
 ) -> Unit {
   @mlpdsp_v128.mlp_rematrix_channel_v128(
-    sample_buffer, matrix_coeff, coeff_base, noise_buffer, bypassed_lsbs,
-    blockpos, maxchan, mlp_max_channels, dest_ch, mat, mask, noise_shift,
-    au_mask, init_index, index2,
+    sample_buffer, matrix_coeff, coeff_base, noise_buffer, bypassed_lsbs, blockpos,
+    maxchan, mlp_max_channels, dest_ch, mat, mask, noise_shift, au_mask, init_index,
+    index2,
   )
 }
 

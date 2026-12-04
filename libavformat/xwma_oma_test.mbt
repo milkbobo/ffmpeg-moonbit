@@ -187,13 +187,10 @@ test "oma demux, decode, and mux roundtrip against FFmpeg 9.0.3 (MP3, AAC, LPCM)
   assert_eq(dec_mp3.samples[0].length(), 6912)
   // Remux OMA MP3 payload and compare byte-for-byte with reference
   let mp3_payload = mp3_oma[d_mp3.content_start.to_int():].to_owned()
-  let remux_mp3 = @libavformat.av_oma_mux(
-    "mp3",
-    44100,
-    2,
-    mp3_payload,
-    tags=[("title", "OMA MP3 Ref"), ("artist", "FFmpeg")],
-  ).unwrap()
+  let remux_mp3 = @libavformat.av_oma_mux("mp3", 44100, 2, mp3_payload, tags=[
+    ("title", "OMA MP3 Ref"),
+    ("artist", "FFmpeg"),
+  ]).unwrap()
   assert_eq(remux_mp3.length(), mp3_oma.length())
   assert_eq(xwma_oma_test_md5_hex(remux_mp3), xwma_oma_test_md5_hex(mp3_oma))
 

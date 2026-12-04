@@ -77,14 +77,7 @@ pub fn integrated_loudness(
   let mut total = 0.0
   let absolute_gate = @math.pow(10.0, (-70.0 + 0.691) / 10.0)
   for block in 0..<(length / step) {
-    let mut energy = 0.0
-    for c in 0..<samples.length() {
-      let (shelf, highpass) = filters[c]
-      for i in (block * step)..<((block + 1) * step) {
-        let filtered = highpass.step(shelf.step(samples[c][i]))
-        energy += filtered * filtered
-      }
-    }
+    let energy = loudness_block_energy(samples, filters, block * step, (block + 1) * step)
     recent[block % 4] = energy
     if block >= 3 {
       let mean = (recent[0] + recent[1] + recent[2] + recent[3]) /
@@ -106,4 +99,56 @@ pub fn integrated_loudness(
     }
   }
   Some(energy_lufs(gated_total / count.to_double()))
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn loudness_block_energy(
+  samples : Array[Array[Double]],
+  filters : Array[(LoudnessFilter, LoudnessFilter)],
+  start : Int32,
+  end : Int32,
+) -> Double {
+  if samples.length() == 2 {
+    let (sl, hl) = filters[0]
+    let (sr, hr) = filters[1]
+    let (e, sz1l, sz2l, hz1l, hz2l, sz1r, sz2r, hz1r, hz2r) = af_ebur128_stereo_block_v128(
+      samples[0], samples[1], start, end,
+      sl.b0, sl.b1, sl.b2, sl.a1, sl.a2,
+      hl.b0, hl.b1, hl.b2, hl.a1, hl.a2,
+      sl.z1, sl.z2, hl.z1, hl.z2, sr.z1, sr.z2, hr.z1, hr.z2,
+    )
+    sl.z1 = sz1l; sl.z2 = sz2l; hl.z1 = hz1l; hl.z2 = hz2l
+    sr.z1 = sz1r; sr.z2 = sz2r; hr.z1 = hz1r; hr.z2 = hz2r
+    e
+  } else {
+    let mut energy = 0.0
+    for c in 0..<samples.length() {
+      let (shelf, highpass) = filters[c]
+      for i in start..<end {
+        let filtered = highpass.step(shelf.step(samples[c][i]))
+        energy += filtered * filtered
+      }
+    }
+    energy
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn loudness_block_energy(
+  samples : Array[Array[Double]],
+  filters : Array[(LoudnessFilter, LoudnessFilter)],
+  start : Int32,
+  end : Int32,
+) -> Double {
+  let mut energy = 0.0
+  for c in 0..<samples.length() {
+    let (shelf, highpass) = filters[c]
+    for i in start..<end {
+      let filtered = highpass.step(shelf.step(samples[c][i]))
+      energy += filtered * filtered
+    }
+  }
+  energy
 }

@@ -131,10 +131,7 @@ test "flac muxer roundtrip with Vorbis comments, PICTURE cover, SEEKTABLE, and P
 
   // Verify Vorbis comments roundtrip (with FFmpeg key normalization)
   let tags = @libavformat.flac_read_tags(flac_bytes).unwrap()
-  assert_eq(
-    flac_mux_test_find_tag(tags, "title"),
-    Some("FLAC Container Test"),
-  )
+  assert_eq(flac_mux_test_find_tag(tags, "title"), Some("FLAC Container Test"))
   assert_eq(flac_mux_test_find_tag(tags, "artist"), Some("MoonBit"))
   assert_eq(flac_mux_test_find_tag(tags, "album_artist"), Some("Various"))
   assert_eq(flac_mux_test_find_tag(tags, "track"), Some("2"))
@@ -171,10 +168,7 @@ test "flac muxer streaminfo update, channel mask tag, raw mode, and validation" 
   let demux = @libavformat.av_flac_open(base_flac).unwrap()
 
   // Custom channel mask emits WAVEFORMATEXTENSIBLE_CHANNEL_MASK
-  let mux = @libavformat.flac_muxer_new(
-    demux.streaminfo,
-    channel_mask=0x10U,
-  ).unwrap()
+  let mux = @libavformat.flac_muxer_new(demux.streaminfo, channel_mask=0x10U).unwrap()
   for f in demux.frames {
     let start = f.pos.to_int()
     mux.write_packet(base_flac[start:start + f.size].to_owned()).unwrap()

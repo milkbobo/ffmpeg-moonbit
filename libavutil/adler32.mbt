@@ -22,6 +22,13 @@ fn adler_do1(s1 : UInt64, s2 : UInt64, b : Byte) -> (UInt64, UInt64) {
 ///|
 /// `av_adler32_update`: Adler-32 checksum of `buf[0..len)`, continuing from
 /// `adler`. Pass `1` as the initial value for a fresh checksum.
+#cfg(any(target="native", target="wasm"))
+pub fn av_adler32_update(adler : UInt32, buf : Bytes, len : Int32) -> UInt32 {
+  av_adler32_update_v128(adler, buf, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn av_adler32_update(adler : UInt32, buf : Bytes, len : Int32) -> UInt32 {
   let mut s1 : UInt64 = (adler & 0xFFFF).to_uint64()
   let mut s2 : UInt64 = (adler >> 16).to_uint64()

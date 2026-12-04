@@ -300,7 +300,7 @@ fn WmaLosslessDecoder::revert_cdlms(
       let sign = wmall_sign(residue)
       let dot = self.cdlms_dot(cdlms, aligned, sign)
       let pred = ((1 << cdlms.scaling >> 1).reinterpret_as_uint() +
-        dot.reinterpret_as_uint()).reinterpret_as_int()
+      dot.reinterpret_as_uint()).reinterpret_as_int()
       let input = residue.reinterpret_as_uint() +
         (pred >> cdlms.scaling).reinterpret_as_uint()
       let input = input.reinterpret_as_int()
@@ -704,13 +704,23 @@ fn WmaLosslessDecoder::cdlms_dot(
   let recent = cdlms.recent
   if self.bits_per_sample == 16 {
     @lossless_audiodsp_v128.wmall_sp_and_madd_i16_v128(
-      cdlms.coefs, cdlms.lms_prevvalues, cdlms.lms_updates, recent, recent,
-      aligned, sign,
+      cdlms.coefs,
+      cdlms.lms_prevvalues,
+      cdlms.lms_updates,
+      recent,
+      recent,
+      aligned,
+      sign,
     )
   } else {
     @lossless_audiodsp_v128.wmall_sp_and_madd_i32_v128(
-      cdlms.coefs, cdlms.lms_prevvalues, cdlms.lms_updates, recent, recent,
-      aligned, sign,
+      cdlms.coefs,
+      cdlms.lms_prevvalues,
+      cdlms.lms_updates,
+      recent,
+      recent,
+      aligned,
+      sign,
     )
   }
 }

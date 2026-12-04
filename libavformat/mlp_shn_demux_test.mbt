@@ -90,7 +90,7 @@ fn ShnTestBitWriter::signed(
 ///|
 fn ShnTestBitWriter::uvar(self : ShnTestBitWriter, value : Int32) -> Unit {
   let mut k = 0
-  while (value >> k) > 0 {
+  while value >> k > 0 {
     k = k + 1
   }
   self.rice(2, k)
@@ -100,18 +100,16 @@ fn ShnTestBitWriter::uvar(self : ShnTestBitWriter, value : Int32) -> Unit {
 ///|
 fn build_test_shorten_v2() -> Bytes {
   let wav_hdr : Array[Byte] = [
-    b'R', b'I', b'F', b'F', b'\x2C', b'\x00', b'\x00', b'\x00',
-    b'W', b'A', b'V', b'E',
-    b'f', b'm', b't', b' ', b'\x10', b'\x00', b'\x00', b'\x00',
-    b'\x01', b'\x00', // PCM
-    b'\x01', b'\x00', // mono
-    b'\x22', b'\x56', b'\x00', b'\x00', // 22050 Hz
-    b'\x44', b'\xAC', b'\x00', b'\x00', // byte rate
-    b'\x02', b'\x00', // block align
-    b'\x10', b'\x00', // 16-bit
-    b'd', b'a', b't', b'a', b'\x08', b'\x00', b'\x00', b'\x00',
+    b'R', b'I', b'F', b'F', b'\x2C', b'\x00', b'\x00', b'\x00', b'W', b'A', b'V',
+    b'E', b'f', b'm', b't', b' ', b'\x10', b'\x00', b'\x00', b'\x00', b'\x01', b'\x00', // PCM
+     b'\x01', b'\x00', // mono
+     b'\x22', b'\x56', b'\x00', b'\x00', // 22050 Hz
+     b'\x44', b'\xAC', b'\x00', b'\x00', // byte rate
+     b'\x02', b'\x00', // block align
+     b'\x10', b'\x00', // 16-bit
+     b'd', b'a', b't', b'a', b'\x08', b'\x00', b'\x00', b'\x00',
   ]
-  let w : ShnTestBitWriter = { bytes: [], bit_pos: 0 }
+  let w : ShnTestBitWriter = { bytes: [], bit_pos: 0, }
   w.put(32, 0x616a6b67) // ajkg
   w.put(8, 2) // version 2
   w.uvar(5) // TYPE_S16LH

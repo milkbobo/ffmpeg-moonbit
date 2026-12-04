@@ -264,7 +264,6 @@ test "dash muxer: multi-period SegmentTemplate" {
   assert_eq(r1.segments[1].number, 4L)
 }
 
-
 ///|
 /// 9.0.3: attribute values are XML-escaped when written into the MPD.
 test "dash muxer: lang attributes are XML-escaped" {

@@ -467,8 +467,8 @@ fn flac_lpc_residual(
 ) -> Array[Int32]? {
   let res : Array[Int32] = Array::make(n, 0)
   if @lossless_dsp_v128.flac_enc_lpc_residual_v128(
-    samples, n, order, coefs, shift, res,
-  ) {
+      samples, n, order, coefs, shift, res,
+    ) {
     Some(res)
   } else {
     None

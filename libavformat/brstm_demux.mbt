@@ -72,10 +72,7 @@ pub fn av_brstm_probe(buf : Bytes) -> Int32 {
   if buf.length() < 6 {
     return 0
   }
-  if buf[0] == b'R' &&
-    buf[1] == b'S' &&
-    buf[2] == b'T' &&
-    buf[3] == b'M' {
+  if buf[0] == b'R' && buf[1] == b'S' && buf[2] == b'T' && buf[3] == b'M' {
     let bom = brstm_le16(buf, 4)
     if bom == 0xFFFEU || bom == 0xFEFFU {
       return probe_score_max / 3 * 2
@@ -153,9 +150,9 @@ fn brstm_open_internal(
     let mut info_offset = 0L
     let mut i = 0
     while cur + 4 <= len &&
-      cur < hdr_size &&
-      !(start != 0L && info_offset != 0L) &&
-      i < section_count {
+          cur < hdr_size &&
+          !(start != 0L && info_offset != 0L) &&
+          i < section_count {
       let flag = brstm_u16(data, cur, le)
       cur += 4 // flag (2) + padding (2)
       match flag {
@@ -467,11 +464,7 @@ fn brstm_open_internal(
         }
         dpos += size + skip
       }
-      packets.push({
-        data: Bytes::from_array(out),
-        pts,
-        duration: samples,
-      })
+      packets.push({ data: Bytes::from_array(out), pts, duration: samples, })
     } else {
       // Planar PCM block: channels * size contiguous bytes, skipping per-channel
       // padding if last_block_used_bytes < last_block_size.
@@ -497,18 +490,18 @@ fn brstm_open_internal(
           }
           dpos += size + skip
         }
-        packets.push({
-          data: Bytes::from_array(out),
-          pts,
-          duration: samples,
-        })
+        packets.push({ data: Bytes::from_array(out), pts, duration: samples, })
       }
     }
     pts += samples.to_int64()
   }
 
   Ok({
-    format_name: if bfstm { "bfstm" } else { "brstm" },
+    format_name: if bfstm {
+      "bfstm"
+    } else {
+      "brstm"
+    },
     codec,
     sample_rate,
     channels,

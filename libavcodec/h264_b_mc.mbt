@@ -241,57 +241,217 @@ fn h264_b_compensate(ctx : H264DecCtx, index : Int32) -> Result[Unit, String] {
         } else {
           ctx.pwt.luma_weight_l1[r1]
         }
-        let o0 = (if r0 < 0 || !explicit {
-            0
-          } else if chroma {
-            ctx.pwt.chroma_offset_l0[r0][plane - 1]
-          } else {
-            ctx.pwt.luma_offset_l0[r0]
-          }) <<
-          (ctx.bit_depth - 8)
-        let o1 = (if r1 < 0 || !explicit {
-            0
-          } else if chroma {
-            ctx.pwt.chroma_offset_l1[r1][plane - 1]
-          } else {
-            ctx.pwt.luma_offset_l1[r1]
-          }) <<
-          (ctx.bit_depth - 8)
-        for y in 0..<bh {
-          for x in 0..<bw {
-            let av = if r0 >= 0 { a[plane][y * local_stride + x] } else { 0 }
-            let bv = if r1 >= 0 { b[plane][y * local_stride + x] } else { 0 }
-            let value = if r0 >= 0 && r1 >= 0 {
-              if explicit {
-                ((av * w0 + bv * w1 + (1 << denom)) >> (denom + 1)) +
-                ((o0 + o1 + 1) >> 1)
-              } else if implicit {
-                (implicit0 * av + (64 - implicit0) * bv + 32) >> 6
-              } else {
-                (av + bv + 1) >> 1
-              }
-            } else {
-              let v = if r0 >= 0 { av } else { bv }
-              let w = if r0 >= 0 { w0 } else { w1 }
-              let o = if r0 >= 0 { o0 } else { o1 }
-              if explicit {
-                (
-                  (v * w + (if denom > 0 { 1 << (denom - 1) } else { 0 })) >>
-                  denom
-                ) +
-                o
-              } else {
-                v
-              }
-            }
-            target[start + y * stride + x] = h264_clip8(
-              value,
-              bit_depth=ctx.bit_depth,
-            )
-          }
+        let o0_raw = if r0 < 0 || !explicit {
+          0
+        } else if chroma {
+          ctx.pwt.chroma_offset_l0[r0][plane - 1]
+        } else {
+          ctx.pwt.luma_offset_l0[r0]
         }
+        let o1_raw = if r1 < 0 || !explicit {
+          0
+        } else if chroma {
+          ctx.pwt.chroma_offset_l1[r1][plane - 1]
+        } else {
+          ctx.pwt.luma_offset_l1[r1]
+        }
+        let o0 = o0_raw << (ctx.bit_depth - 8)
+        let o1 = o1_raw << (ctx.bit_depth - 8)
+        h264_b_combine_block(
+          target,
+          start,
+          stride,
+          if r0 >= 0 {
+            a[plane]
+          } else {
+            []
+          },
+          if r1 >= 0 {
+            b[plane]
+          } else {
+            []
+          },
+          local_stride,
+          bw,
+          bh,
+          r0 >= 0,
+          r1 >= 0,
+          explicit,
+          implicit,
+          implicit0,
+          denom,
+          w0,
+          w1,
+          o0_raw,
+          o1_raw,
+          o0,
+          o1,
+          ctx.bit_depth,
+        )
       }
     }
   }
   Ok(())
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn h264_b_combine_block(
+  target : Array[Int32],
+  start : Int32,
+  stride : Int32,
+  ap : Array[Int32],
+  bp : Array[Int32],
+  local_stride : Int32,
+  bw : Int32,
+  bh : Int32,
+  has0 : Bool,
+  has1 : Bool,
+  explicit : Bool,
+  implicit : Bool,
+  implicit0 : Int32,
+  denom : Int32,
+  w0 : Int32,
+  w1 : Int32,
+  o0_raw : Int32,
+  o1_raw : Int32,
+  o0 : Int32,
+  o1 : Int32,
+  bit_depth : Int32,
+) -> Unit {
+  if has0 && has1 {
+    if explicit {
+      for y in 0..<bh {
+        for x in 0..<bw {
+          target[start + y * stride + x] = ap[y * local_stride + x]
+        }
+      }
+      @h264_weight_v128.h264_biweight_rect_v128(
+        target,
+        start,
+        bp,
+        0,
+        local_stride,
+        stride,
+        bw,
+        bh,
+        denom,
+        w0,
+        w1,
+        o0_raw + o1_raw,
+        bit_depth~,
+      )
+    } else if implicit {
+      @h264_weight_v128.h264_implicit_biweight_v128(
+        target,
+        start,
+        ap,
+        0,
+        bp,
+        0,
+        local_stride,
+        stride,
+        bw,
+        bh,
+        implicit0,
+        bit_depth~,
+      )
+    } else {
+      @h264_weight_v128.h264_implicit_biweight_v128(
+        target,
+        start,
+        ap,
+        0,
+        bp,
+        0,
+        local_stride,
+        stride,
+        bw,
+        bh,
+        32,
+        bit_depth~,
+      )
+    }
+  } else {
+    let src = if has0 { ap } else { bp }
+    let w = if has0 { w0 } else { w1 }
+    let o_raw = if has0 { o0_raw } else { o1_raw }
+    let _ = o0
+    let _ = o1
+    for y in 0..<bh {
+      for x in 0..<bw {
+        target[start + y * stride + x] = h264_clip8(
+          src[y * local_stride + x],
+          bit_depth~,
+        )
+      }
+    }
+    if explicit {
+      @h264_weight_v128.h264_weight_rect_v128(
+        target,
+        start,
+        stride,
+        bw,
+        bh,
+        denom,
+        w,
+        o_raw,
+        bit_depth~,
+      )
+    }
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn h264_b_combine_block(
+  target : Array[Int32],
+  start : Int32,
+  stride : Int32,
+  ap : Array[Int32],
+  bp : Array[Int32],
+  local_stride : Int32,
+  bw : Int32,
+  bh : Int32,
+  has0 : Bool,
+  has1 : Bool,
+  explicit : Bool,
+  implicit : Bool,
+  implicit0 : Int32,
+  denom : Int32,
+  w0 : Int32,
+  w1 : Int32,
+  _o0_raw : Int32,
+  _o1_raw : Int32,
+  o0 : Int32,
+  o1 : Int32,
+  bit_depth : Int32,
+) -> Unit {
+  for y in 0..<bh {
+    for x in 0..<bw {
+      let av = if has0 { ap[y * local_stride + x] } else { 0 }
+      let bv = if has1 { bp[y * local_stride + x] } else { 0 }
+      let value = if has0 && has1 {
+        if explicit {
+          ((av * w0 + bv * w1 + (1 << denom)) >> (denom + 1)) +
+          ((o0 + o1 + 1) >> 1)
+        } else if implicit {
+          (implicit0 * av + (64 - implicit0) * bv + 32) >> 6
+        } else {
+          (av + bv + 1) >> 1
+        }
+      } else {
+        let v = if has0 { av } else { bv }
+        let w = if has0 { w0 } else { w1 }
+        let o = if has0 { o0 } else { o1 }
+        if explicit {
+          ((v * w + (if denom > 0 { 1 << (denom - 1) } else { 0 })) >> denom) +
+          o
+        } else {
+          v
+        }
+      }
+      target[start + y * stride + x] = h264_clip8(value, bit_depth~)
+    }
+  }
 }

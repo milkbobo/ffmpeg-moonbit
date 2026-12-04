@@ -53,10 +53,10 @@ fn nut_mux_test_make_wav_audio(
 test "nut mux PCM S16LE and S24LE roundtrip with metadata and multi-syncpoint" {
   // 10000 stereo samples = 40000 bytes (> 32768 max_distance -> multiple syncpoints)
   let audio = nut_mux_test_make_wav_audio(48000, 2, 10000)
-  let nut_s16 = audio.to_nut_pcm(
-    bits=16,
-    tags=[("title", "NUT PCM Test"), ("artist", "MoonBit")],
-  )
+  let nut_s16 = audio.to_nut_pcm(bits=16, tags=[
+    ("title", "NUT PCM Test"),
+    ("artist", "MoonBit"),
+  ])
   assert_true(@libavformat.av_nut_probe(nut_s16))
   let (fmt, score) = @libavformat.av_probe_input_format(
     @libavformat.ProbeData::new(nut_s16),
@@ -130,10 +130,9 @@ test "nut mux multi-stream FLAC + AC-3 roundtrip and error handling" {
   let ac3_track = @libavformat.av_ac3_open(raw_ac3).unwrap()
   let ac3_cfg = @libavformat.NutAudioStreamConfig::new("ac3", rate, 1)
 
-  let muxer = @libavformat.NutMuxer::new(
-    [flac_cfg, ac3_cfg],
-    tags=[("title", "Dual Track NUT")],
-  ).unwrap()
+  let muxer = @libavformat.NutMuxer::new([flac_cfg, ac3_cfg], tags=[
+    ("title", "Dual Track NUT"),
+  ]).unwrap()
   for p in flac_orig.packets {
     if p.size > 0 {
       let pkt = flac_orig.packet_data(flac_nut, p).unwrap()
@@ -186,9 +185,9 @@ test "nut mux multi-stream FLAC + AC-3 roundtrip and error handling" {
   // Error checks
   assert_true(@libavformat.NutMuxer::new([]) is Err(_))
   assert_true(
-    @libavformat.NutMuxer::new(
-      [@libavformat.NutAudioStreamConfig::new("unknown_xyz", 48000, 2)],
-    )
+    @libavformat.NutMuxer::new([
+      @libavformat.NutAudioStreamConfig::new("unknown_xyz", 48000, 2),
+    ])
     is Err(_),
   )
 }

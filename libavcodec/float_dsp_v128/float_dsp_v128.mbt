@@ -754,3 +754,98 @@ pub fn vector_fmul_reverse_to_double_v128(
     i = i + 1
   }
 }
+
+///|
+/// `vector_fmul_window` on `Double` slices with arbitrary offsets
+/// (`aac_mdct.mbt`, `ac3.mbt`, `vorbis.mbt`, against `libavutil/x86/float_dsp.asm`):
+///   `dst[dst_off + k] = s0 * wj - s1 * wi`
+///   `dst[dst_off + 2*len - 1 - k] = s0 * wi + s1 * wj`
+/// where `s0 = src0[s0_off + k]`, `s1 = src1[s1_off + len - 1 - k]`,
+/// `wi = win[k]`, `wj = win[2*len - 1 - k]`.
+#cfg(any(target="native", target="wasm"))
+pub fn vector_dmul_window_off_v128(
+  dst : Array[Double],
+  dst_off : Int32,
+  src0 : Array[Double],
+  s0_off : Int32,
+  src1 : Array[Double],
+  s1_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  let mut k = 0
+  while k + 2 <= len {
+    let s0 = fdv_load2_f64(src0, s0_off + k)
+    let r = len - 1 - k
+    let s1 = @simd.f64x2_const(src1[s1_off + r], src1[s1_off + r - 1])
+    let wi = fdv_load2_f64(win, k)
+    let wj = @simd.f64x2_const(win[len + r], win[len + r - 1])
+    let lo = @simd.f64x2_sub(@simd.f64x2_mul(s0, wj), @simd.f64x2_mul(s1, wi))
+    let hi = @simd.f64x2_add(@simd.f64x2_mul(s0, wi), @simd.f64x2_mul(s1, wj))
+    fdv_store2_f64(dst, dst_off + k, lo)
+    dst[dst_off + len + r] = @simd.f64x2_extract_lane(hi, 0)
+    dst[dst_off + len + r - 1] = @simd.f64x2_extract_lane(hi, 1)
+    k = k + 2
+  }
+  while k < len {
+    let r = len - 1 - k
+    let s0 = src0[s0_off + k]
+    let s1 = src1[s1_off + r]
+    let wi = win[k]
+    let wj = win[len + r]
+    dst[dst_off + k] = s0 * wj - s1 * wi
+    dst[dst_off + len + r] = s0 * wi + s1 * wj
+    k = k + 1
+  }
+}
+
+///|
+/// `vector_dmac` with offsets (`wma_decode.mbt:window`):
+/// `dst[dst_off + i] += src[s_off + i] * win[i]`, 2 doubles/step in `f64x2`.
+#cfg(any(target="native", target="wasm"))
+pub fn vector_dmac_off_v128(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 2 <= len {
+    let cur = fdv_load2_f64(dst, dst_off + i)
+    let prod = @simd.f64x2_mul(fdv_load2_f64(src, s_off + i), fdv_load2_f64(win, i))
+    fdv_store2_f64(dst, dst_off + i, @simd.f64x2_add(cur, prod))
+    i = i + 2
+  }
+  while i < len {
+    dst[dst_off + i] = dst[dst_off + i] + src[s_off + i] * win[i]
+    i = i + 1
+  }
+}
+
+///|
+/// `vector_dmul_reverse` with offsets (`wma_decode.mbt:window`):
+/// `dst[dst_off + i] = src[s_off + i] * win[len - 1 - i]`, 2 doubles/step.
+#cfg(any(target="native", target="wasm"))
+pub fn vector_dmul_reverse_off_v128(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 2 <= len {
+    let r = len - 1 - i
+    let a = fdv_load2_f64(src, s_off + i)
+    let b = @simd.f64x2_const(win[r], win[r - 1])
+    fdv_store2_f64(dst, dst_off + i, @simd.f64x2_mul(a, b))
+    i = i + 2
+  }
+  while i < len {
+    dst[dst_off + i] = src[s_off + i] * win[len - 1 - i]
+    i = i + 1
+  }
+}

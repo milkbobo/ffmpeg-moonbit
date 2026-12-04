@@ -127,7 +127,7 @@ fn mpegps_check_pes(buf : Bytes, start : Int32) -> Bool {
   let p6 = mpegps_u8(buf, start + 6)
   let pes2 = (p3 & 0xC0) == 0x80 &&
     (p4 & 0xC0) != 0x40 &&
-    ((p4 & 0xC0) == 0x00 || ((p4 & 0xC0) >> 2) == (p6 & 0xF0))
+    ((p4 & 0xC0) == 0x00 || (p4 & 0xC0) >> 2 == (p6 & 0xF0))
   let mut p = start + 3
   while p < end && buf[p].to_int() == 0xFF {
     p = p + 1
@@ -747,7 +747,7 @@ pub fn av_mpegps_open(data : Bytes) -> Result[MpegPsDemux, String] {
   if streams.is_empty() {
     return Err("mpegps: no elementary streams found")
   }
-  Ok({ streams, packets })
+  Ok({ streams, packets, })
 }
 
 ///|
@@ -1035,6 +1035,5 @@ fn mpegps_playback_open(
       }
     }
   }
-  { format_name, streams, source: MpegPs(demux, merged), cursor: [0] }
+  { format_name, streams, source: MpegPs(demux, merged), cursor: [0], }
 }
-

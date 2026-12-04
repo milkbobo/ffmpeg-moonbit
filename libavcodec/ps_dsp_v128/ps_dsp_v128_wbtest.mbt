@@ -304,3 +304,46 @@ test "ps dsp v128: the stepping order really differs from a naive rewrite" {
   let rre = r[1 * 2]
   assert_true(l2[1 * 2] == (1.0 + 0.5) * lre + (3.0 + 0.5) * rre)
 }
+
+///|
+test "ps dsp v128: ps_decorrelate bit-exact" {
+  let len = 32
+  let delay = pr_gen(0xDECA01U, 2 * 46 * 2)
+  let ap1 = pr_gen(0xDECA02U, 2 * 3 * 37 * 2)
+  let ap2 = pr_copy(ap1)
+  let qf = pr_gen(0xDECA03U, 12)
+  let gain = pr_gen(0xDECA04U, 40)
+  let out1 = Array::make(80, 0.0)
+  let out2 = Array::make(80, 0.0)
+  let phi_re = 0.6
+  let phi_im = -0.8
+  let g_decay = 0.75
+  let ag = [0.65143905753106 * g_decay, 0.56471812200776 * g_decay, 0.48954165955695 * g_decay]
+  let d0 = (1 * 46 + 12) * 2
+  for n in 0..<len {
+    let mut in_re = delay[d0 + n * 2] * phi_re - delay[d0 + n * 2 + 1] * phi_im
+    let mut in_im = delay[d0 + n * 2] * phi_im + delay[d0 + n * 2 + 1] * phi_re
+    for m in 0..<3 {
+      let a_re = ag[m] * in_re
+      let a_im = ag[m] * in_im
+      let ld_row = (1 * 3 + m) * 37 * 2
+      let ld = ld_row + (n + 2 - m) * 2
+      let ld_re = ap1[ld]
+      let ld_im = ap1[ld + 1]
+      let fr_re = qf[2 + m * 2]
+      let fr_im = qf[2 + m * 2 + 1]
+      let apd_re = in_re
+      let apd_im = in_im
+      in_re = ld_re * fr_re - ld_im * fr_im - a_re
+      in_im = ld_re * fr_im + ld_im * fr_re - a_im
+      let w = ld_row + (n + 5) * 2
+      ap1[w] = apd_re + ag[m] * in_re
+      ap1[w + 1] = apd_im + ag[m] * in_im
+    }
+    out1[(3 + n) * 2] = gain[2 + n] * in_re
+    out1[(3 + n) * 2 + 1] = gain[2 + n] * in_im
+  }
+  ps_decorrelate_v128(out2, 3, delay, 1, ap2, 1, phi_re, phi_im, qf, 2, gain, 2, g_decay, len)
+  assert_true(pr_same(out1, out2))
+  assert_true(pr_same(ap1, ap2))
+}

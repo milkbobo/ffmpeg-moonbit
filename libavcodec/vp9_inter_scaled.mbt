@@ -31,6 +31,48 @@ fn vp9_clip_i32(v : Int32, lo : Int32, hi : Int32) -> Int32 {
 /// `filter` the FilterMode (0 regular, 1 smooth, 2 sharp).  The horizontal
 /// pass runs into a 64-wide scratch (clipped pixels, like the C's
 /// `av_clip_pixel` inside `FILTER_8TAP`); the vertical pass filters that.
+#cfg(any(target="native", target="wasm"))
+fn Vp9Decoder::mc_scaled_8tap(
+  self : Vp9Decoder,
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  dx : Int32,
+  dy : Int32,
+  filter : Int32,
+  avg : Bool,
+) -> Unit {
+  let fb = vp9_filter_to_table(filter) * 128
+  @vp9_mc_v128.vp9_scaled_8tap_v128(
+    dst,
+    dst_off,
+    dst_stride,
+    src,
+    src_off,
+    src_stride,
+    self.mc_scaled_tmp,
+    vp9_subpel_filters,
+    fb,
+    w,
+    h,
+    mx,
+    my,
+    dx,
+    dy,
+    self.pixel_max,
+    avg,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn Vp9Decoder::mc_scaled_8tap(
   self : Vp9Decoder,
   dst : FixedArray[Int32],
@@ -117,6 +159,43 @@ fn Vp9Decoder::mc_scaled_8tap(
 
 ///|
 /// `do_scaled_bilin_c`: two-pass scaled bilinear interpolation.
+#cfg(any(target="native", target="wasm"))
+fn Vp9Decoder::mc_scaled_bilin(
+  self : Vp9Decoder,
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  dx : Int32,
+  dy : Int32,
+  avg : Bool,
+) -> Unit {
+  @vp9_mc_v128.vp9_scaled_bilin_v128(
+    dst,
+    dst_off,
+    dst_stride,
+    src,
+    src_off,
+    src_stride,
+    self.mc_scaled_tmp,
+    w,
+    h,
+    mx,
+    my,
+    dx,
+    dy,
+    avg,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn Vp9Decoder::mc_scaled_bilin(
   self : Vp9Decoder,
   dst : FixedArray[Int32],

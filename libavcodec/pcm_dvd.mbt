@@ -26,7 +26,7 @@ pub fn parse_pcm_dvd_header(data : Bytes) -> Result[PcmDvdHeader, String] {
   }
   let sample_rate = pcm_dvd_frequencies[(h1 >> 4) & 3]
   let channels = 1 + (h1 & 7)
-  Ok({ sample_rate, channels, bits })
+  Ok({ sample_rate, channels, bits, })
 }
 
 ///|

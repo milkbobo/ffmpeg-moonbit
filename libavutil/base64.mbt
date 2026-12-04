@@ -45,6 +45,13 @@ fn ascii_to_string(buf : FixedArray[Byte], len : Int32) -> String {
 
 ///|
 /// `av_base64_encode`: encode binary data as a base64 string. */
+#cfg(any(target="native", target="wasm"))
+pub fn av_base64_encode(input : Bytes) -> String {
+  av_base64_encode_v128(input)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn av_base64_encode(input : Bytes) -> String {
   let n = input.length()
   let out : FixedArray[Byte] = FixedArray::make(av_base64_size(n), b'=')

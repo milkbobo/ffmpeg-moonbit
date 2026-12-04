@@ -100,6 +100,19 @@ fn opus_enc_alg_quant(
 ///|
 /// offset variants of the helpers above (the band operates on a slice of the
 /// coefficient arrays).
+#cfg(any(target="native", target="wasm"))
+fn opus_enc_pvq_search2(
+  x : Array[Float],
+  x_off : Int32,
+  y : Array[Int32],
+  k0 : Int32,
+  n : Int32,
+) -> Float {
+  @opusdsp_v128.opus_celt_pvq_search_v128(x, x_off, y, k0, n)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn opus_enc_pvq_search2(
   x : Array[Float],
   x_off : Int32,

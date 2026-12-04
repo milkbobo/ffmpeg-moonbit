@@ -159,7 +159,9 @@ fn nelly_find_best(
 /// `encode_block`: turn the buffered 384 samples into one 64-byte block.
 /// 9.0.3 rejects inputs that produce non-finite band energies and exponent
 /// indices whose power scale runs off the table.
-fn NellymoserEncoder::encode_block(self : NellymoserEncoder) -> Result[Bytes, String] {
+fn NellymoserEncoder::encode_block(
+  self : NellymoserEncoder,
+) -> Result[Bytes, String] {
   self.apply_mdct()
   let zero = Float::from_int(0)
   let writer : NellyBits = { bytes: Array::make(64, b'\x00'), pos: 0, }
@@ -290,7 +292,9 @@ pub fn NellymoserEncoder::encode(
 ///|
 /// Finish the stream with a block of silence, as FFmpeg's null frame does.
 /// Returns `None` if a short final frame already ended it.
-pub fn NellymoserEncoder::flush(self : NellymoserEncoder) -> Result[Bytes, String]? {
+pub fn NellymoserEncoder::flush(
+  self : NellymoserEncoder,
+) -> Result[Bytes, String]? {
   if self.last_frame {
     return None
   }
@@ -333,11 +337,10 @@ pub fn encode_nellymoser(
   let mut pos = 0
   while pos + 256 <= samples.length() {
     match encoder.encode(samples[pos:pos + 256]) {
-      Some(Ok(block)) => {
+      Some(Ok(block)) =>
         for byte in block {
           out.push(byte)
         }
-      }
       Some(Err(e)) => return Err(e)
       None => ()
     }
@@ -345,21 +348,19 @@ pub fn encode_nellymoser(
   }
   if pos < samples.length() {
     match encoder.encode(samples[pos:]) {
-      Some(Ok(block)) => {
+      Some(Ok(block)) =>
         for byte in block {
           out.push(byte)
         }
-      }
       Some(Err(e)) => return Err(e)
       None => ()
     }
   }
   match encoder.flush() {
-    Some(Ok(block)) => {
+    Some(Ok(block)) =>
       for byte in block {
         out.push(byte)
       }
-    }
     Some(Err(e)) => return Err(e)
     None => ()
   }
@@ -378,7 +379,13 @@ fn nelly_enc_window(
 ) -> Unit {
   @float_dsp_v128.vector_fmul_to_double_v128(in_buff, 0, buf, off, sine, 0, 128)
   @float_dsp_v128.vector_fmul_reverse_to_double_v128(
-    in_buff, 128, buf, off + 128, sine, 0, 128,
+    in_buff,
+    128,
+    buf,
+    off + 128,
+    sine,
+    0,
+    128,
   )
 }
 

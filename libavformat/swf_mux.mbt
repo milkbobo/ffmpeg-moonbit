@@ -33,7 +33,11 @@ fn swf_mux_max_nbits(cur : Int32, val : Int32) -> Int32 {
     n += 1
     v = v >> 1
   }
-  if n > cur { n } else { cur }
+  if n > cur {
+    n
+  } else {
+    cur
+  }
 }
 
 ///|
@@ -54,7 +58,7 @@ fn swf_mux_put_rect(
   let mut bit_cnt = 0
   let push_bits = fn(val : Int32, n : Int32) -> Unit {
     for i = n - 1; i >= 0; i = i - 1 {
-      bit_buf = (bit_buf << 1) | (((val >> i) & 1).reinterpret_as_uint())
+      bit_buf = (bit_buf << 1) | ((val >> i) & 1).reinterpret_as_uint()
       bit_cnt += 1
       if bit_cnt == 8 {
         out.push((bit_buf & 0xffU).to_byte())
@@ -75,9 +79,7 @@ fn swf_mux_put_rect(
 
 ///|
 fn swf_mux_mp3_frame_samples(pkt : Bytes) -> Int32 {
-  if pkt.length() >= 4 &&
-    pkt[0] == b'\xff' &&
-    (pkt[1].to_int() & 0xe0) == 0xe0 {
+  if pkt.length() >= 4 && pkt[0] == b'\xff' && (pkt[1].to_int() & 0xe0) == 0xe0 {
     let ver = (pkt[1].to_int() >> 3) & 3
     let layer = (pkt[1].to_int() >> 1) & 3
     if layer == 3 {

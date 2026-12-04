@@ -58,7 +58,7 @@ fn wsd_bcd2uint(bcd : Int32) -> Int32 {
 
 ///|
 fn wsd_two_digits(v : Int32) -> String {
-  let d1 = (v / 10) % 10
+  let d1 = v / 10 % 10
   let d0 = v % 10
   let sb = StringBuilder()
   sb.write_char((0x30 + d1).unsafe_to_char())

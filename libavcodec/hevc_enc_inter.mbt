@@ -75,6 +75,35 @@ fn hevc_enc_clamp_i(v : Int32, n : Int32) -> Int32 {
 /// displaced by `mv` (quarter-pel units; this search passes multiples of
 /// four). Out-of-picture samples replicate the border, matching the MC
 /// kernel's edge emulation. */
+#cfg(any(target="native", target="wasm"))
+fn hevc_enc_sad_mv(
+  src : FixedArray[Int32],
+  src_stride : Int32,
+  refp : Array[Int32],
+  ref_stride : Int32,
+  rh : Int32,
+  x0 : Int32,
+  y0 : Int32,
+  size : Int32,
+  mvx : Int32,
+  mvy : Int32,
+) -> Int64 {
+  @me_cmp_v128.mec_sad_fx_arr_clamped_v128(
+    src,
+    src_stride,
+    refp,
+    ref_stride,
+    rh,
+    x0,
+    y0,
+    size,
+    mvx >> 2,
+    mvy >> 2,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_enc_sad_mv(
   src : FixedArray[Int32],
   src_stride : Int32,

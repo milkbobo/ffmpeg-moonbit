@@ -456,6 +456,23 @@ fn av1_dc_gen(
 
 ///|
 /// `ipred_v_c`.
+#cfg(any(target="native", target="wasm"))
+fn av1_ipred_v(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  edge_buf : FixedArray[Int32],
+  topleft : Int32,
+  width : Int32,
+  height : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_ipred_v_v128(
+    dst, dst_off, stride, edge_buf, topleft, width, height,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_ipred_v(
   dst : FixedArray[Int32],
   dst_off : Int32,
@@ -474,6 +491,23 @@ fn av1_ipred_v(
 
 ///|
 /// `ipred_h_c`.
+#cfg(any(target="native", target="wasm"))
+fn av1_ipred_h(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  edge_buf : FixedArray[Int32],
+  topleft : Int32,
+  width : Int32,
+  height : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_ipred_h_v128(
+    dst, dst_off, stride, edge_buf, topleft, width, height,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_ipred_h(
   dst : FixedArray[Int32],
   dst_off : Int32,
@@ -493,6 +527,23 @@ fn av1_ipred_h(
 
 ///|
 /// `ipred_paeth_c`.
+#cfg(any(target="native", target="wasm"))
+fn av1_ipred_paeth(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  edge_buf : FixedArray[Int32],
+  topleft : Int32,
+  width : Int32,
+  height : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_ipred_paeth_v128(
+    dst, dst_off, stride, edge_buf, topleft, width, height,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_ipred_paeth(
   dst : FixedArray[Int32],
   dst_off : Int32,
@@ -524,6 +575,23 @@ fn av1_ipred_paeth(
 
 ///|
 /// `ipred_smooth_c`.
+#cfg(any(target="native", target="wasm"))
+fn av1_ipred_smooth(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  edge_buf : FixedArray[Int32],
+  topleft : Int32,
+  width : Int32,
+  height : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_ipred_smooth_v128(
+    dst, dst_off, stride, edge_buf, topleft, av1_sm_weights, width, height,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_ipred_smooth(
   dst : FixedArray[Int32],
   dst_off : Int32,
@@ -550,6 +618,23 @@ fn av1_ipred_smooth(
 
 ///|
 /// `ipred_smooth_v_c`.
+#cfg(any(target="native", target="wasm"))
+fn av1_ipred_smooth_v(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  edge_buf : FixedArray[Int32],
+  topleft : Int32,
+  width : Int32,
+  height : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_ipred_smooth_v_v128(
+    dst, dst_off, stride, edge_buf, topleft, av1_sm_weights, width, height,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_ipred_smooth_v(
   dst : FixedArray[Int32],
   dst_off : Int32,
@@ -571,6 +656,23 @@ fn av1_ipred_smooth_v(
 
 ///|
 /// `ipred_smooth_h_c`.
+#cfg(any(target="native", target="wasm"))
+fn av1_ipred_smooth_h(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  stride : Int32,
+  edge_buf : FixedArray[Int32],
+  topleft : Int32,
+  width : Int32,
+  height : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_ipred_smooth_h_v128(
+    dst, dst_off, stride, edge_buf, topleft, av1_sm_weights, width, height,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_ipred_smooth_h(
   dst : FixedArray[Int32],
   dst_off : Int32,

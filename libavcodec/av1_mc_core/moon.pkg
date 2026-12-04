@@ -1,2 +1,14 @@
 // AV1 motion-compensation kernels live separately so large filter tables do
 // not inflate the main libavcodec Wasm test module's initialization function.
+
+import {
+  "moonbitlang/core/simd" @simd,
+}
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+  targets: {
+    "mc_v128_wbtest.mbt": [ "native", "wasm" ],
+  },
+  warnings: "-alert_experimental",
+)

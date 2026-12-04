@@ -7,7 +7,7 @@
 
 ///|
 /// `frame_size[4]` from `g723_1.c`'s demuxer.
-fn g7231_frame_bytes(mode : Int) -> Int {
+fn g7231_frame_bytes(mode : Int32) -> Int32 {
   match mode {
     0 => 24
     1 => 20

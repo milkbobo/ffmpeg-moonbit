@@ -62,7 +62,7 @@ fn mp4_fs_patch_offsets(
   let mut off = start
   while off + 8 <= end {
     let size = mp4_fs_u32(buf, off).reinterpret_as_int()
-    if size < 8 || off + size > end {
+    if size < 8 || size > end - off {
       return Err("EINVAL: invalid MP4 box size")
     }
     let tag = mp4_fs_tag(buf, off + 4)
@@ -71,7 +71,7 @@ fn mp4_fs_patch_offsets(
         return Err("EINVAL: invalid stco box")
       }
       let count = mp4_fs_u32(buf, off + 12).reinterpret_as_int()
-      if 16 + 4 * count > size {
+      if count < 0 || 16L + 4L * count.to_int64() > size.to_int64() {
         return Err("EINVAL: invalid stco entry count")
       }
       for i = 0; i < count; i = i + 1 {
@@ -88,7 +88,7 @@ fn mp4_fs_patch_offsets(
         return Err("EINVAL: invalid co64 box")
       }
       let count = mp4_fs_u32(buf, off + 12).reinterpret_as_int()
-      if 16 + 8 * count > size {
+      if count < 0 || 16L + 8L * count.to_int64() > size.to_int64() {
         return Err("EINVAL: invalid co64 entry count")
       }
       for i = 0; i < count; i = i + 1 {
@@ -122,7 +122,7 @@ pub fn mp4_faststart(data : Bytes) -> Result[Bytes, String] {
     (data[off + 1].to_uint() << 16) |
     (data[off + 2].to_uint() << 8) |
     data[off + 3].to_uint()).reinterpret_as_int()
-    if size < 8 || off + size > len {
+    if size < 8 || size > len - off {
       return Err("EINVAL: invalid MP4 box size")
     }
     boxes.push((mp4_fs_tag_bytes(data, off + 4), off, size))

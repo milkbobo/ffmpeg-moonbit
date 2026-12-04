@@ -4,6 +4,7 @@
 /// (libavutil/mathematics.c / mathematics.h and their unit tests).
 test "av_gcd" {
   assert_eq(av_gcd(693, 609), 21)
+  assert_eq(av_gcd(0, 0), 0)
   assert_eq(av_gcd(0, 5), 5)
   assert_eq(av_gcd(5, 0), 5)
   assert_eq(av_gcd(17, 5), 1)
@@ -46,9 +47,44 @@ test "av_rescale_rnd large operands use the split multiply" {
 }
 
 ///|
+test "av_rescale_rnd PASS_MINMAX preserves the Int64 extrema" {
+  assert_eq(
+    av_rescale_rnd(int64_min, 1, 2, av_round_up | av_round_pass_minmax),
+    int64_min,
+  )
+  assert_eq(
+    av_rescale_rnd(int64_max, 1, 2, av_round_up | av_round_pass_minmax),
+    int64_max,
+  )
+  assert_eq(av_rescale_rnd(3, 1, 2, av_round_up | av_round_pass_minmax), 2)
+}
+
+///|
 test "av_rescale_q" {
   assert_eq(av_rescale_q(1000, av_make_q(1, 1000), av_make_q(1, 1)), 1)
   assert_eq(av_rescale_q(1, av_make_q(1, 25), av_make_q(1, 1000)), 40)
+  assert_eq(
+    av_rescale_q(48000, av_make_q(1, 48000), av_make_q(1, 44100)),
+    44100,
+  )
+}
+
+///|
+test "av_compare_ts handles equal timestamps and different time bases" {
+  assert_eq(av_compare_ts(1, av_make_q(1, 1), 1, av_make_q(1, 1)), 0)
+  assert_eq(av_compare_ts(1, av_make_q(1, 1), 2, av_make_q(1, 1)), -1)
+  assert_eq(av_compare_ts(2, av_make_q(1, 1), 1, av_make_q(1, 1)), 1)
+  assert_eq(av_compare_ts(1, av_make_q(1, 1000), 1, av_make_q(1, 90000)), 1)
+  assert_eq(av_compare_ts(1, av_make_q(1, 90000), 1, av_make_q(1, 1000)), -1)
+  assert_eq(
+    av_compare_ts(
+      int64_max / 2,
+      av_make_q(1, 1),
+      int64_max / 3,
+      av_make_q(1, 1),
+    ),
+    1,
+  )
 }
 
 ///|
@@ -85,6 +121,15 @@ test "av_add_stable reproduces FFmpeg's AAC-in-TS timestamp walk" {
   assert_eq(av_add_stable(tb, 7L, av_make_q(1, 180000), 1L), 7L)
 }
 
+///|
+test "av_add_stable does not accumulate rounding error over long runs" {
+  let tb = av_make_q(1, 48000)
+  let mut ts = 0L
+  for _ in 0..<10000 {
+    ts = av_add_stable(tb, ts, tb, 1024L)
+  }
+  assert_eq(ts, 10240000L)
+}
 
 ///|
 /// `av_sat_sub64` saturates at the Int64 bounds instead of wrapping.

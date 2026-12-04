@@ -13,6 +13,7 @@
 
 ///|
 /// `FFABS`. */
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_abs(v : Int32) -> Int32 {
   if v < 0 {
     -v
@@ -47,48 +48,63 @@ fn vp9_dst_set(
 ///|
 /// Intra mode numbers (`enum IntraPredMode`): the base ten modes 0..9 plus
 /// the availability-derived variants 10..14. */
+#cfg(not(any(target="native", target="wasm")))
 const VP9_VERT_PRED : Int32 = 0
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_HOR_PRED : Int32 = 1
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_DC_PRED : Int32 = 2
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_DIAG_DOWN_LEFT_PRED : Int32 = 3
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_DIAG_DOWN_RIGHT_PRED : Int32 = 4
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_VERT_RIGHT_PRED : Int32 = 5
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_HOR_DOWN_PRED : Int32 = 6
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_VERT_LEFT_PRED : Int32 = 7
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_HOR_UP_PRED : Int32 = 8
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_TM_VP8_PRED : Int32 = 9
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_LEFT_DC_PRED : Int32 = 10
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_TOP_DC_PRED : Int32 = 11
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_DC_128_PRED : Int32 = 12
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 const VP9_DC_127_PRED : Int32 = 13
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_vert(
   n : Int32,
   p : FixedArray[Int32],
@@ -104,6 +120,7 @@ fn vp9_pred_vert(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_hor(
   n : Int32,
   p : FixedArray[Int32],
@@ -120,6 +137,7 @@ fn vp9_pred_hor(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_dc(
   n : Int32,
   p : FixedArray[Int32],
@@ -142,6 +160,7 @@ fn vp9_pred_dc(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_dc_left(
   n : Int32,
   p : FixedArray[Int32],
@@ -163,6 +182,7 @@ fn vp9_pred_dc_left(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_dc_top(
   n : Int32,
   p : FixedArray[Int32],
@@ -184,6 +204,7 @@ fn vp9_pred_dc_top(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_dc_const(
   val : Int32,
   n : Int32,
@@ -200,6 +221,7 @@ fn vp9_pred_dc_const(
 
 ///|
 /// `def_diag_downleft(size)`; the 4x4 form is separate in the C. */
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_diag_downleft(
   n : Int32,
   p : FixedArray[Int32],
@@ -223,6 +245,7 @@ fn vp9_pred_diag_downleft(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_diag_downleft_4x4(
   p : FixedArray[Int32],
   off : Int32,
@@ -262,6 +285,7 @@ fn vp9_pred_diag_downleft_4x4(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_diag_downright(
   n : Int32,
   p : FixedArray[Int32],
@@ -286,6 +310,7 @@ fn vp9_pred_diag_downright(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_diag_downright_4x4(
   p : FixedArray[Int32],
   off : Int32,
@@ -326,6 +351,7 @@ fn vp9_pred_diag_downright_4x4(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_vert_right(
   n : Int32,
   p : FixedArray[Int32],
@@ -357,6 +383,7 @@ fn vp9_pred_vert_right(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_vert_right_4x4(
   p : FixedArray[Int32],
   off : Int32,
@@ -397,6 +424,7 @@ fn vp9_pred_vert_right_4x4(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_hor_down(
   n : Int32,
   p : FixedArray[Int32],
@@ -423,6 +451,7 @@ fn vp9_pred_hor_down(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_hor_down_4x4(
   p : FixedArray[Int32],
   off : Int32,
@@ -463,6 +492,7 @@ fn vp9_pred_hor_down_4x4(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_vert_left(
   n : Int32,
   p : FixedArray[Int32],
@@ -491,6 +521,7 @@ fn vp9_pred_vert_left(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_vert_left_4x4(
   p : FixedArray[Int32],
   off : Int32,
@@ -531,6 +562,7 @@ fn vp9_pred_vert_left_4x4(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_hor_up(
   n : Int32,
   p : FixedArray[Int32],
@@ -622,6 +654,7 @@ fn vp9_iwht4_1d(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_loop_filter_core(
   p : FixedArray[Int32],
   off : Int32,
@@ -1042,12 +1075,7 @@ fn vp9_itxfm_add(
     let shift = if tx_kind == 3 { 6 } else { tx_kind + 4 }
     block[boff] = 0
     let add = ((t + (1L << (shift - 1))) >> shift).to_int()
-    for i in 0..<(4 << tx_kind) {
-      for j in 0..<(4 << tx_kind) {
-        let o = off + j * stride + i
-        p[o] = vp9_clip_pixel(p[o] + add, pixel_max)
-      }
-    }
+    vp9_dc_add_block(p, off, stride, 4 << tx_kind, add, pixel_max)
     return
   }
   let sz = match tx_kind {
@@ -1065,33 +1093,40 @@ fn vp9_itxfm_add(
   let out : FixedArray[Int32] = FixedArray::make(sz, 0)
   let use_adst_a = (txtp & 1) != 0 && tx_kind < 3
   let use_adst_b = txtp >> 1 != 0 && tx_kind < 3
-  for i in 0..<sz {
-    match tx_kind {
-      4 => vp9_iwht4_1d(block, boff + i, sz, tmp, i * sz, 0)
-      0 =>
-        if use_adst_a {
-          vp9_iadst4_1d(block, boff + i, sz, tmp, i * sz)
-        } else {
-          vp9_idct4_1d(block, boff + i, sz, tmp, i * sz)
-        }
-      1 =>
-        if use_adst_a {
-          vp9_iadst8_1d(block, boff + i, sz, tmp, i * sz)
-        } else {
-          vp9_idct8_1d(block, boff + i, sz, tmp, i * sz)
-        }
-      2 =>
-        if use_adst_a {
-          vp9_iadst16_1d(block, boff + i, sz, tmp, i * sz)
-        } else {
-          vp9_idct16_1d(block, boff + i, sz, tmp, i * sz)
-        }
-      _ => vp9_idct32_1d(block, boff + i, sz, tmp, i * sz)
+  if !vp9_itxfm_pass1_simd(tx_kind, use_adst_a, block, boff, sz, tmp) {
+    for i in 0..<sz {
+      match tx_kind {
+        4 => vp9_iwht4_1d(block, boff + i, sz, tmp, i * sz, 0)
+        0 =>
+          if use_adst_a {
+            vp9_iadst4_1d(block, boff + i, sz, tmp, i * sz)
+          } else {
+            vp9_idct4_1d(block, boff + i, sz, tmp, i * sz)
+          }
+        1 =>
+          if use_adst_a {
+            vp9_iadst8_1d(block, boff + i, sz, tmp, i * sz)
+          } else {
+            vp9_idct8_1d(block, boff + i, sz, tmp, i * sz)
+          }
+        2 =>
+          if use_adst_a {
+            vp9_iadst16_1d(block, boff + i, sz, tmp, i * sz)
+          } else {
+            vp9_idct16_1d(block, boff + i, sz, tmp, i * sz)
+          }
+        _ => vp9_idct32_1d(block, boff + i, sz, tmp, i * sz)
+      }
     }
   }
   for i in 0..<(sz * sz) {
     tmp[i] = trunc(tmp[i])
     block[boff + i] = 0
+  }
+  if vp9_itxfm_pass2_simd(
+      tx_kind, use_adst_b, tmp, sz, bits, bpp, p, off, stride, pixel_max,
+    ) {
+    return
   }
   for i in 0..<sz {
     if tx_kind == 4 {
@@ -1110,22 +1145,30 @@ fn vp9_itxfm_add(
         _ => vp9_idct32_1d(tmp, i, sz, out, 0)
       }
     }
-    for j in 0..<sz {
-      out[j] = trunc(out[j])
-    }
-    for j in 0..<sz {
-      let add = if bits > 0 {
-        (out[j] + (1 << (bits - 1))) >> bits
-      } else {
-        out[j]
-      }
-      let o = off + i + j * stride
-      p[o] = vp9_clip_pixel(p[o] + add, pixel_max)
-    }
+    vp9_add_col_block(p, off, stride, i, out, sz, bits, bpp, pixel_max)
   }
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_loop_filter_h(
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  e : Int32,
+  i : Int32,
+  h : Int32,
+  wd : Int32,
+  bpp : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @vp9_lpf_v128.vp9_loop_filter_h_v128(
+    p, off, stride, e, i, h, wd, bpp, pixel_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_loop_filter_h(
   p : FixedArray[Int32],
   off : Int32,
@@ -1141,6 +1184,25 @@ fn vp9_loop_filter_h(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_loop_filter_v(
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  e : Int32,
+  i : Int32,
+  h : Int32,
+  wd : Int32,
+  bpp : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @vp9_lpf_v128.vp9_loop_filter_v_v128(
+    p, off, stride, e, i, h, wd, bpp, pixel_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_loop_filter_v(
   p : FixedArray[Int32],
   off : Int32,
@@ -1177,6 +1239,27 @@ fn vp9_loop_filter_16(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_loop_filter_mix2(
+  dir : Int32,
+  wd1 : Int32,
+  wd2 : Int32,
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  e : Int32,
+  i : Int32,
+  h : Int32,
+  bpp : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @vp9_lpf_v128.vp9_loop_filter_mix2_v128(
+    dir, wd1, wd2, p, off, stride, e, i, h, bpp, pixel_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_loop_filter_mix2(
   dir : Int32,
   wd1 : Int32,
@@ -1734,6 +1817,7 @@ fn vp9_idct32_1d(
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_pred_tm(
   n : Int32,
   p : FixedArray[Int32],
@@ -1753,6 +1837,33 @@ fn vp9_pred_tm(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_intra_pred(
+  tx : Int32,
+  mode : Int32,
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  left : FixedArray[Int32],
+  top : FixedArray[Int32],
+  pixel_mid : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @vp9_ipred_v128.vp9_intra_pred_v128(
+    4 << tx,
+    mode,
+    p,
+    off,
+    stride,
+    left,
+    top,
+    pixel_mid,
+    pixel_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn vp9_intra_pred(
   tx : Int32,
   mode : Int32,
@@ -1814,4 +1925,288 @@ fn vp9_intra_pred(
       vp9_pred_dc_const(pixel_mid - 1, n, p, off, stride)
     _ => vp9_pred_dc_const(pixel_mid + 1, n, p, off, stride)
   }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_dc_add_block(
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  sz : Int32,
+  add : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @vp9_itxfm_v128.vp9_dc_add_v128(p, off, stride, sz, add, pixel_max)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn vp9_dc_add_block(
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  sz : Int32,
+  add : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  for i in 0..<sz {
+    for j in 0..<sz {
+      let o = off + j * stride + i
+      p[o] = vp9_clip_pixel(p[o] + add, pixel_max)
+    }
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_add_col_block(
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  col : Int32,
+  out : FixedArray[Int32],
+  sz : Int32,
+  bits : Int32,
+  bpp : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  @vp9_itxfm_v128.vp9_add_col_v128(
+    p, off, stride, col, out, sz, bits, bpp, pixel_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn vp9_add_col_block(
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  col : Int32,
+  out : FixedArray[Int32],
+  sz : Int32,
+  bits : Int32,
+  bpp : Int32,
+  pixel_max : Int32,
+) -> Unit {
+  for j in 0..<sz {
+    let v = if bpp == 8 { vp9_i16(out[j]) } else { out[j] }
+    let add = if bits > 0 { (v + (1 << (bits - 1))) >> bits } else { v }
+    let o = off + col + j * stride
+    p[o] = vp9_clip_pixel(p[o] + add, pixel_max)
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_itxfm_pass1_simd(
+  tx_kind : Int32,
+  use_adst : Bool,
+  block : FixedArray[Int32],
+  boff : Int32,
+  sz : Int32,
+  tmp : FixedArray[Int32],
+) -> Bool {
+  if tx_kind == 4 {
+    @vp9_itxfm_v128.vp9_iwht4_4x_v128(block, boff, tmp, 0)
+    true
+  } else if tx_kind == 0 {
+    if use_adst {
+      @vp9_itxfm_v128.vp9_iadst4_2x_v128(block, boff, boff + 1, sz, tmp, 0, 4)
+      @vp9_itxfm_v128.vp9_iadst4_2x_v128(
+        block,
+        boff + 2,
+        boff + 3,
+        sz,
+        tmp,
+        8,
+        12,
+      )
+    } else {
+      @vp9_itxfm_v128.vp9_idct4_2x_v128(block, boff, boff + 1, sz, tmp, 0, 4)
+      @vp9_itxfm_v128.vp9_idct4_2x_v128(
+        block,
+        boff + 2,
+        boff + 3,
+        sz,
+        tmp,
+        8,
+        12,
+      )
+    }
+    true
+  } else if tx_kind == 1 {
+    let mut i = 0
+    while i < 8 {
+      if use_adst {
+        @vp9_itxfm_v128.vp9_iadst8_2x_v128(
+          block,
+          boff + i,
+          boff + i + 1,
+          sz,
+          tmp,
+          i * 8,
+          (i + 1) * 8,
+        )
+      } else {
+        @vp9_itxfm_v128.vp9_idct8_2x_v128(
+          block,
+          boff + i,
+          boff + i + 1,
+          sz,
+          tmp,
+          i * 8,
+          (i + 1) * 8,
+        )
+      }
+      i = i + 2
+    }
+    true
+  } else {
+    false
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn vp9_itxfm_pass1_simd(
+  tx_kind : Int32,
+  use_adst : Bool,
+  block : FixedArray[Int32],
+  boff : Int32,
+  sz : Int32,
+  tmp : FixedArray[Int32],
+) -> Bool {
+  ignore(tx_kind)
+  ignore(use_adst)
+  ignore(block)
+  ignore(boff)
+  ignore(sz)
+  ignore(tmp)
+  false
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn vp9_itxfm_pass2_simd(
+  tx_kind : Int32,
+  use_adst : Bool,
+  tmp : FixedArray[Int32],
+  sz : Int32,
+  bits : Int32,
+  bpp : Int32,
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  pixel_max : Int32,
+) -> Bool {
+  if tx_kind == 4 {
+    let out4 : FixedArray[Int32] = FixedArray::make(16, 0)
+    @vp9_itxfm_v128.vp9_iwht4_4x_v128(tmp, 0, out4, 1)
+    let col : FixedArray[Int32] = FixedArray::make(4, 0)
+    for i in 0..<4 {
+      for j in 0..<4 {
+        col[j] = out4[i * 4 + j]
+      }
+      @vp9_itxfm_v128.vp9_add_col_v128(
+        p, off, stride, i, col, 4, bits, bpp, pixel_max,
+      )
+    }
+    true
+  } else if tx_kind == 0 {
+    let out2 : FixedArray[Int32] = FixedArray::make(8, 0)
+    let col : FixedArray[Int32] = FixedArray::make(4, 0)
+    let mut i = 0
+    while i < 4 {
+      if use_adst {
+        @vp9_itxfm_v128.vp9_iadst4_2x_v128(tmp, i, i + 1, sz, out2, 0, 4)
+      } else {
+        @vp9_itxfm_v128.vp9_idct4_2x_v128(tmp, i, i + 1, sz, out2, 0, 4)
+      }
+      for j in 0..<4 {
+        col[j] = out2[j]
+      }
+      @vp9_itxfm_v128.vp9_add_col_v128(
+        p, off, stride, i, col, 4, bits, bpp, pixel_max,
+      )
+      for j in 0..<4 {
+        col[j] = out2[4 + j]
+      }
+      @vp9_itxfm_v128.vp9_add_col_v128(
+        p,
+        off,
+        stride,
+        i + 1,
+        col,
+        4,
+        bits,
+        bpp,
+        pixel_max,
+      )
+      i = i + 2
+    }
+    true
+  } else if tx_kind == 1 {
+    let out2 : FixedArray[Int32] = FixedArray::make(16, 0)
+    let col : FixedArray[Int32] = FixedArray::make(8, 0)
+    let mut i = 0
+    while i < 8 {
+      if use_adst {
+        @vp9_itxfm_v128.vp9_iadst8_2x_v128(tmp, i, i + 1, sz, out2, 0, 8)
+      } else {
+        @vp9_itxfm_v128.vp9_idct8_2x_v128(tmp, i, i + 1, sz, out2, 0, 8)
+      }
+      for j in 0..<8 {
+        col[j] = out2[j]
+      }
+      @vp9_itxfm_v128.vp9_add_col_v128(
+        p, off, stride, i, col, 8, bits, bpp, pixel_max,
+      )
+      for j in 0..<8 {
+        col[j] = out2[8 + j]
+      }
+      @vp9_itxfm_v128.vp9_add_col_v128(
+        p,
+        off,
+        stride,
+        i + 1,
+        col,
+        8,
+        bits,
+        bpp,
+        pixel_max,
+      )
+      i = i + 2
+    }
+    true
+  } else {
+    false
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn vp9_itxfm_pass2_simd(
+  tx_kind : Int32,
+  use_adst : Bool,
+  tmp : FixedArray[Int32],
+  sz : Int32,
+  bits : Int32,
+  bpp : Int32,
+  p : FixedArray[Int32],
+  off : Int32,
+  stride : Int32,
+  pixel_max : Int32,
+) -> Bool {
+  ignore(tx_kind)
+  ignore(use_adst)
+  ignore(tmp)
+  ignore(sz)
+  ignore(bits)
+  ignore(bpp)
+  ignore(p)
+  ignore(off)
+  ignore(stride)
+  ignore(pixel_max)
+  false
 }

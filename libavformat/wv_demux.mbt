@@ -95,24 +95,22 @@ pub struct WvDemux {
 }
 
 ///|
-fn wv_u8(data : Bytes, pos : Int) -> UInt32 {
+fn wv_u8(data : Bytes, pos : Int32) -> UInt32 {
   data[pos].to_int().reinterpret_as_uint()
 }
 
 ///|
-fn wv_le16(data : Bytes, pos : Int) -> UInt32 {
+fn wv_le16(data : Bytes, pos : Int32) -> UInt32 {
   wv_u8(data, pos) | (wv_u8(data, pos + 1) << 8)
 }
 
 ///|
-fn wv_le24(data : Bytes, pos : Int) -> UInt32 {
-  wv_u8(data, pos) |
-  (wv_u8(data, pos + 1) << 8) |
-  (wv_u8(data, pos + 2) << 16)
+fn wv_le24(data : Bytes, pos : Int32) -> UInt32 {
+  wv_u8(data, pos) | (wv_u8(data, pos + 1) << 8) | (wv_u8(data, pos + 2) << 16)
 }
 
 ///|
-fn wv_le32(data : Bytes, pos : Int) -> UInt32 {
+fn wv_le32(data : Bytes, pos : Int32) -> UInt32 {
   wv_u8(data, pos) |
   (wv_u8(data, pos + 1) << 8) |
   (wv_u8(data, pos + 2) << 16) |
@@ -120,7 +118,7 @@ fn wv_le32(data : Bytes, pos : Int) -> UInt32 {
 }
 
 ///|
-fn wv_bytes_to_ascii(data : Bytes, start : Int, len : Int) -> String {
+fn wv_bytes_to_ascii(data : Bytes, start : Int32, len : Int32) -> String {
   let sb = StringBuilder()
   for i in 0..<len {
     sb.write_char(data[start + i].to_int().unsafe_to_char())
@@ -129,7 +127,7 @@ fn wv_bytes_to_ascii(data : Bytes, start : Int, len : Int) -> String {
 }
 
 ///|
-fn wv_bytes_to_utf8(data : Bytes, start : Int, len : Int) -> String {
+fn wv_bytes_to_utf8(data : Bytes, start : Int32, len : Int32) -> String {
   let sb = StringBuilder()
   let mut i = 0
   while i < len {
@@ -162,9 +160,7 @@ fn wv_bytes_to_utf8(data : Bytes, start : Int, len : Int) -> String {
       let b1 = data[start + i + 1].to_int()
       let b2 = data[start + i + 2].to_int()
       let b3 = data[start + i + 3].to_int()
-      if (b1 & 0xC0) == 0x80 &&
-        (b2 & 0xC0) == 0x80 &&
-        (b3 & 0xC0) == 0x80 {
+      if (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80 {
         let cp = ((b0 & 0x07) << 18) |
           ((b1 & 0x3F) << 12) |
           ((b2 & 0x3F) << 6) |
@@ -228,7 +224,10 @@ pub fn av_wv_probe(buf : Bytes) -> Bool {
   }
   let size = wv_le32(buf, 4)
   let version = wv_le16(buf, 8)
-  size >= 24U && size <= WV_BLOCK_LIMIT && version >= 0x402U && version <= 0x410U
+  size >= 24U &&
+  size <= WV_BLOCK_LIMIT &&
+  version >= 0x402U &&
+  version <= 0x410U
 }
 
 ///|
@@ -334,8 +333,8 @@ priv struct WvSubblockParams {
 ///|
 fn wv_scan_subblocks(
   data : Bytes,
-  start : Int,
-  blocksize : Int,
+  start : Int32,
+  blocksize : Int32,
   init_rate : Int32,
   init_rate_x : UInt32,
   init_chan : Int32,
@@ -415,11 +414,10 @@ fn wv_scan_subblocks(
       pos = pos + 1
     }
   }
-  if rate == -1 ||
-    rate.to_int64() * rate_x.to_int64() >= 2147483647L {
+  if rate == -1 || rate.to_int64() * rate_x.to_int64() >= 2147483647L {
     return Err("wv: cannot determine custom sampling rate")
   }
-  Ok({ rate, rate_x, chan, chmask })
+  Ok({ rate, rate_x, chan, chmask, })
 }
 
 ///|

@@ -260,6 +260,22 @@ let ac3_window : Array[Double] = aac_kbd_window(5.0, 256)
 ///|
 /// `vector_fmul_window(dst, src0, src1, win, len)`: the overlap-add helper
 /// shared with AAC (`aac_fmul_window`), writing `2*len` samples at `dstoff`.
+#cfg(any(target="native", target="wasm"))
+fn ac3_fmul_window(
+  dst : Array[Double],
+  dstoff : Int32,
+  src0 : Array[Double],
+  src1 : Array[Double],
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmul_window_off_v128(
+    dst, dstoff, src0, 0, src1, 0, win, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn ac3_fmul_window(
   dst : Array[Double],
   dstoff : Int32,

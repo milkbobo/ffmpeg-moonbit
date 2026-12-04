@@ -1169,7 +1169,6 @@ test "mov: saiz/saio stream-level auxiliary info builds the encryption samples" 
   assert_eq(e1.iv[0], 0xB2)
 }
 
-
 ///|
 /// QuickTime AudioSampleEntry version 2 with a 64-bit IEEE sample rate. */
 fn xaudio_entry_v2(codec : String, rate_bits : UInt64) -> Array[Byte] {
@@ -1202,11 +1201,12 @@ fn xaudio_entry_v2(codec : String, rate_bits : UInt64) -> Array[Byte] {
 ///|
 /// 9.0.3: stsd v2 rates that are NaN, negative or beyond INT_MAX are rejected.
 test "mov: stsd v2 rejects unrepresentable sample rates" {
-  for rate_bits in [
-    0x7FF8000000000000UL, // NaN
-    0xC014000000000000UL, // -5.0
-    0x42021C0000000000UL, // 8e9, beyond INT_MAX
-  ] {
+  for
+    rate_bits in [
+      0x7FF8000000000000UL, // NaN
+       0xC014000000000000UL, // -5.0
+       0x42021C0000000000UL, // 8e9, beyond INT_MAX
+    ] {
     let stbl = xstbl([
       xstsd([xaudio_entry_v2("mp4a", rate_bits)]),
       xstts([(10, 1024)]),
@@ -1214,7 +1214,10 @@ test "mov: stsd v2 rejects unrepresentable sample rates" {
       xstsz_const(100, 10),
       xstco([2000]),
     ])
-    let trak = xtrak([xtkhd(1), xmdia([xmdhd(44100, 10240), xhdlr("soun"), stbl])])
+    let trak = xtrak([
+      xtkhd(1),
+      xmdia([xmdhd(44100, 10240), xhdlr("soun"), stbl]),
+    ])
     let bytes = xbuild([xmoov([xmvhd(44100, 10240), trak]), xmdat([])])
     assert_true(av_mov_open(bytes) is Err(_))
   }

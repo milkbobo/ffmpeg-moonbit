@@ -73,6 +73,35 @@ fn av1_lr_iclip(v : Int32, lo : Int32, hi : Int32) -> Int32 {
 ///|
 /// `wiener_filter_h` (generic padding loop; identical results to dav1d's
 /// width-specialised loops).
+#cfg(any(target="native", target="wasm"))
+fn av1_lr_wiener_h(
+  hor : FixedArray[Int32],
+  dst_row : Int32,
+  left : FixedArray[Int32]?,
+  left_off : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  fh : FixedArray[Int32],
+  w : Int32,
+  edges : Int32,
+  bd : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_lr_wiener_h_v128(
+    hor,
+    dst_row * av1_rest_unit_stride,
+    left,
+    left_off,
+    src,
+    src_off,
+    fh,
+    w,
+    edges,
+    bd,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_lr_wiener_h(
   hor : FixedArray[Int32],
   dst_row : Int32,
@@ -122,13 +151,32 @@ fn av1_lr_wiener_h(
 }
 
 ///|
-/// `wiener_filter_v`: one output row from the six stored horizontal rows
-/// (`ptrs[5]` is duplicated as the 7th tap), then shift the window.
-fn av1_lr_wiener_v(
+#cfg(any(target="native", target="wasm"))
+fn av1_lr_wiener_v_row(
   plane : FixedArray[Int32],
   p_off : Int32,
   hor : FixedArray[Int32],
   ptrs : FixedArray[Int32],
+  row6 : FixedArray[Int32],
+  row6_off : Int32,
+  fv : FixedArray[Int32],
+  w : Int32,
+  bd : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_lr_wiener_v_row_v128(
+    plane, p_off, hor, ptrs, row6, row6_off, fv, w, bd,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_lr_wiener_v_row(
+  plane : FixedArray[Int32],
+  p_off : Int32,
+  hor : FixedArray[Int32],
+  ptrs : FixedArray[Int32],
+  row6 : FixedArray[Int32],
+  row6_off : Int32,
   fv : FixedArray[Int32],
   w : Int32,
   bd : Int32,
@@ -141,12 +189,37 @@ fn av1_lr_wiener_v(
     for k in 0..<6 {
       sum = sum + hor[ptrs[k] * av1_rest_unit_stride + i] * fv[k]
     }
-    sum = sum + hor[ptrs[5] * av1_rest_unit_stride + i] * fv[6]
+    sum = sum + row6[row6_off + i] * fv[6]
     plane[p_off + i] = av1_lr_clip_pixel(
       (sum + rounding_off_v) >> round_bits_v,
       bd,
     )
   }
+}
+
+///|
+/// `wiener_filter_v`: one output row from the six stored horizontal rows
+/// (`ptrs[5]` is duplicated as the 7th tap), then shift the window.
+fn av1_lr_wiener_v(
+  plane : FixedArray[Int32],
+  p_off : Int32,
+  hor : FixedArray[Int32],
+  ptrs : FixedArray[Int32],
+  fv : FixedArray[Int32],
+  w : Int32,
+  bd : Int32,
+) -> Unit {
+  av1_lr_wiener_v_row(
+    plane,
+    p_off,
+    hor,
+    ptrs,
+    hor,
+    ptrs[5] * av1_rest_unit_stride,
+    fv,
+    w,
+    bd,
+  )
   for i in 0..<5 {
     ptrs[i] = ptrs[i + 1]
   }
@@ -172,20 +245,7 @@ fn av1_lr_wiener_hv(
 ) -> Unit {
   let tmp = FixedArray::make(av1_rest_unit_stride, 0)
   av1_lr_wiener_h(tmp, 0, left, left_off, src, src_off, fh, w, edges, bd)
-  let round_bits_v = if bd == 12 { 9 } else { 11 }
-  let rounding_off_v = 1 << (round_bits_v - 1)
-  let round_offset = 1 << (bd + round_bits_v - 1)
-  for i in 0..<w {
-    let mut sum = -round_offset
-    for k in 0..<6 {
-      sum = sum + hor[ptrs[k] * av1_rest_unit_stride + i] * fv[k]
-    }
-    sum = sum + tmp[i] * fv[6]
-    plane[p_off + i] = av1_lr_clip_pixel(
-      (sum + rounding_off_v) >> round_bits_v,
-      bd,
-    )
-  }
+  av1_lr_wiener_v_row(plane, p_off, hor, ptrs, tmp, 0, fv, w, bd)
   for i in 0..<w {
     hor[ptrs[6] * av1_rest_unit_stride + i] = tmp[i]
   }
@@ -542,6 +602,25 @@ fn av1_sgr_calc_row_ab(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn av1_sgr_box3_row_v(
+  sq : FixedArray[Int32],
+  sqp : FixedArray[Int32],
+  sq_out : FixedArray[Int32],
+  sq_out_row : Int32,
+  sum : FixedArray[Int32],
+  smp : FixedArray[Int32],
+  sum_out : FixedArray[Int32],
+  sum_out_row : Int32,
+  w : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_sgr_box3_row_v_v128(
+    sq, sqp, sq_out, sq_out_row, sum, smp, sum_out, sum_out_row, w,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_sgr_box3_row_v(
   sq : FixedArray[Int32],
   sqp : FixedArray[Int32],
@@ -566,6 +645,25 @@ fn av1_sgr_box3_row_v(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn av1_sgr_box5_row_v(
+  sq : FixedArray[Int32],
+  sqp : FixedArray[Int32],
+  sq_out : FixedArray[Int32],
+  sq_out_row : Int32,
+  sum : FixedArray[Int32],
+  smp : FixedArray[Int32],
+  sum_out : FixedArray[Int32],
+  sum_out_row : Int32,
+  w : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_sgr_box5_row_v_v128(
+    sq, sqp, sq_out, sq_out_row, sum, smp, sum_out, sum_out_row, w,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_sgr_box5_row_v(
   sq : FixedArray[Int32],
   sqp : FixedArray[Int32],
@@ -668,6 +766,26 @@ fn av1_sgr_box3_hv(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn av1_sgr_finish_filter_row1(
+  tmp : FixedArray[Int32],
+  tmp_off : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  aa : FixedArray[Int32],
+  a_p : FixedArray[Int32],
+  bb : FixedArray[Int32],
+  b_p : FixedArray[Int32],
+  p_base : Int32,
+  w : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_sgr_finish_filter_row1_v128(
+    tmp, tmp_off, src, src_off, aa, a_p, bb, b_p, p_base, w,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_sgr_finish_filter_row1(
   tmp : FixedArray[Int32],
   tmp_off : Int32,
@@ -712,6 +830,27 @@ fn av1_sgr_finish_filter_row1(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn av1_sgr_finish_filter2(
+  tmp : FixedArray[Int32],
+  tmp_off : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  aa : FixedArray[Int32],
+  a_p : FixedArray[Int32],
+  bb : FixedArray[Int32],
+  b_p : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_sgr_finish_filter2_v128(
+    tmp, tmp_off, src, src_off, src_stride, aa, a_p, bb, b_p, w, h,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_sgr_finish_filter2(
   tmp : FixedArray[Int32],
   tmp_off : Int32,
@@ -749,6 +888,21 @@ fn av1_sgr_finish_filter2(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn av1_sgr_weighted_row1(
+  plane : FixedArray[Int32],
+  p_off : Int32,
+  t1 : FixedArray[Int32],
+  t1_off : Int32,
+  w : Int32,
+  w1 : Int32,
+  bd : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_sgr_weighted_row1_v128(plane, p_off, t1, t1_off, w, w1, bd)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_sgr_weighted_row1(
   plane : FixedArray[Int32],
   p_off : Int32,
@@ -768,6 +922,28 @@ fn av1_sgr_weighted_row1(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn av1_sgr_weighted2(
+  plane : FixedArray[Int32],
+  p_off : Int32,
+  stride : Int32,
+  t1 : FixedArray[Int32],
+  t1_off : Int32,
+  t2 : FixedArray[Int32],
+  t2_off : Int32,
+  w : Int32,
+  h : Int32,
+  w0 : Int32,
+  w1 : Int32,
+  bd : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_sgr_weighted2_v128(
+    plane, p_off, stride, t1, t1_off, t2, t2_off, w, h, w0, w1, bd,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_sgr_weighted2(
   plane : FixedArray[Int32],
   p_off : Int32,

@@ -191,7 +191,9 @@ test "fsb3 and fsb4 demux and FFmpeg 9.0.3 exact PCM MD5 verification" {
 
   // Error rejection (unsupported FSB5 & bad magic)
   assert_true(
-    @libavformat.av_fsb_open(b"FSB5\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+    @libavformat.av_fsb_open(
+      b"FSB5\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
+    )
     is Err(_),
   )
   assert_true(@libavformat.av_fsb_open(b"NOPE") is Err(_))

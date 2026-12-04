@@ -228,6 +228,35 @@ let dca_quant_vlc_base : FixedArray[Int32] = {
 ///|
 /// `ff_dca_core_dequantize`: scale subband samples by step size and factor,
 /// optionally accumulating residuals. */
+#cfg(any(target="native", target="wasm"))
+fn dca_core_dequantize(
+  output : FixedArray[Int32],
+  out_off : Int32,
+  input : FixedArray[Int32],
+  step_size : Int32,
+  scale : Int32,
+  residual : Bool,
+  len : Int32,
+) -> Unit {
+  let mut step_scale : Int64 = step_size.to_int64() * scale.to_int64()
+  let mut shift = 0
+  if step_scale > 1 << 23 {
+    shift = dca_log2((step_scale >> 23).to_int()) + 1
+    step_scale = step_scale >> shift
+  }
+  @dcadsp_v128.dca_core_dequantize_v128(
+    output,
+    out_off,
+    input,
+    step_scale,
+    22 - shift,
+    residual,
+    len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn dca_core_dequantize(
   output : FixedArray[Int32],
   out_off : Int32,
@@ -273,6 +302,25 @@ fn dca_log2(v : Int32) -> Int32 {
 
 ///|
 /// `decode_hf_c`: high-frequency VQ subbands. */
+#cfg(any(target="native", target="wasm"))
+fn dca_decode_hf(
+  dst : Array[FixedArray[Int32]],
+  vq_index : FixedArray[Int32],
+  scale_factors : FixedArray[Int32],
+  sf_off : Int32, // per-band [band][0] index (band*2)
+  sb_start : Int32,
+  sb_end : Int32,
+  ofs : Int32,
+  len : Int32,
+) -> Unit {
+  @dcadsp_v128.dca_decode_hf_v128(
+    dst, dca_high_freq_vq, vq_index, scale_factors, sf_off, sb_start, sb_end, dca_adpcm_coeffs,
+    ofs, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn dca_decode_hf(
   dst : Array[FixedArray[Int32]],
   vq_index : FixedArray[Int32],
@@ -318,6 +366,21 @@ fn dca_decode_joint(
 
 ///|
 /// `lfe_fir_fixed_c`: interpolate the decimated LFE channel (LFF=0). */
+#cfg(any(target="native", target="wasm"))
+fn dca_lfe_fir_fixed(
+  pcm : FixedArray[Int32],
+  pcm_off : Int32,
+  lfe_samples : FixedArray[Int32],
+  lfe_off : Int32, // index of the current sample; taps read [-k]
+  npcmblocks : Int32,
+) -> Unit {
+  @dcadsp_v128.dca_lfe_fir_fixed_v128(
+    pcm, pcm_off, lfe_samples, lfe_off, dca_lfe_fir_64_fixed, npcmblocks,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn dca_lfe_fir_fixed(
   pcm : FixedArray[Int32],
   pcm_off : Int32,
@@ -634,6 +697,25 @@ fn dca_abs32(v : Int32) -> Int32 {
 /// `synth_filter_fixed` (32-band): one subband sample column in, 32 PCM
 /// samples out. `hist1` is the 1024-entry per-channel FIR ring, `hist2` the
 /// 32-entry accumulation history, both persisting across frames. */
+#cfg(any(target="native", target="wasm"))
+fn dca_synth_filter_fixed_32(
+  hist1 : FixedArray[Int32],
+  offset : Int32,
+  hist2 : FixedArray[Int32],
+  window : FixedArray[Int32],
+  out : FixedArray[Int32],
+  out_off : Int32,
+  input : FixedArray[Int32],
+) -> Int32 {
+  dca_imdct_half_32(hist1, offset, input, 0)
+  @dcadsp_v128.dca_synth_filter_window_v128(
+    hist1, offset, hist2, window, out, out_off,
+  )
+  (offset - 32) & 511
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn dca_synth_filter_fixed_32(
   hist1 : FixedArray[Int32],
   offset : Int32,

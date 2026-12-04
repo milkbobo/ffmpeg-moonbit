@@ -609,3 +609,35 @@ test "float_dsp v128: fixed fmul_scalar and f32-to-f64 fmul/reverse bit-exact" {
     assert_eq(d2, w2)
   }
 }
+
+///|
+test "float_dsp v128: vector_dmul_window_off bit-exact across lengths" {
+  let mut s : UInt32 = 0xAA33CC11U
+  for len in [0, 1, 2, 3, 64, 128] {
+    let s0 = Array::make(len + 5, 0.0)
+    let s1 = Array::make(len + 5, 0.0)
+    let win = Array::make(2 * len, 0.0)
+    for i = 0; i < len + 5; i = i + 1 {
+      s = fr_next(s)
+      s0[i] = fr_val(s)
+      s = fr_next(s)
+      s1[i] = fr_val(s)
+    }
+    for i = 0; i < 2 * len; i = i + 1 {
+      s = fr_next(s)
+      win[i] = fr_val(s)
+    }
+    let out1 = Array::make(2 * len + 6, 0.0)
+    let out2 = Array::make(2 * len + 6, 0.0)
+    for k = 0; k < len; k = k + 1 {
+      let a = s0[2 + k]
+      let b = s1[3 + len - 1 - k]
+      let wi = win[k]
+      let wj = win[2 * len - 1 - k]
+      out1[4 + k] = a * wj - b * wi
+      out1[4 + 2 * len - 1 - k] = a * wi + b * wj
+    }
+    vector_dmul_window_off_v128(out2, 4, s0, 2, s1, 3, win, len)
+    assert_eq(out2, out1)
+  }
+}

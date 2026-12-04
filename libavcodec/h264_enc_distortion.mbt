@@ -1,5 +1,19 @@
 ///|
 /// Sum squared sample errors without truncating high-depth macroblock costs.
+#cfg(any(target="native", target="wasm"))
+fn h264_enc_plane_ssd(
+  src : Array[Int32],
+  rec : Array[Int32],
+  base : Int32,
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+) -> Int64 {
+  @me_cmp_v128.mec_sse_i32_v128(src, rec, base, stride, width, height)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_enc_plane_ssd(
   src : Array[Int32],
   rec : Array[Int32],

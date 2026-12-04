@@ -112,7 +112,7 @@ pub fn av_dcstr_open(data : Bytes) -> Result[ConsoleAudioDemux, String] {
   while pos < n {
     let avail = n - pos
     let sz = if avail < block_align { avail } else { block_align }
-    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts })
+    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts, })
     if codec_id == 16U {
       pts += (sz / (2 * channels)).to_int64()
     } else {
@@ -212,29 +212,27 @@ pub fn av_musx_open(data : Bytes) -> Result[ConsoleAudioDemux, String] {
     } else {
       return Err("musx: unsupported v10 platform tag")
     }
-  } else {
     // version 4, 5, 6
-    if ca_match(data, 16, "GC__") {
-      codec = "adpcm_ima_dat4"
-      channels = 2
-      block_align = 0x20 * channels
-      sample_rate = 32000
-      offset = ca_be32(data, 40).reinterpret_as_int()
-    } else if ca_match(data, 16, "PS2_") {
-      codec = "adpcm_psx"
-      channels = 2
-      block_align = 0x80 * channels
-      sample_rate = 32000
-      offset = ca_le32(data, 40).reinterpret_as_int()
-    } else if ca_match(data, 16, "XB__") {
-      codec = "adpcm_ima_dat4"
-      channels = 2
-      block_align = 0x20 * channels
-      sample_rate = 44100
-      offset = ca_le32(data, 40).reinterpret_as_int()
-    } else {
-      return Err("musx: unsupported legacy platform tag")
-    }
+  } else if ca_match(data, 16, "GC__") {
+    codec = "adpcm_ima_dat4"
+    channels = 2
+    block_align = 0x20 * channels
+    sample_rate = 32000
+    offset = ca_be32(data, 40).reinterpret_as_int()
+  } else if ca_match(data, 16, "PS2_") {
+    codec = "adpcm_psx"
+    channels = 2
+    block_align = 0x80 * channels
+    sample_rate = 32000
+    offset = ca_le32(data, 40).reinterpret_as_int()
+  } else if ca_match(data, 16, "XB__") {
+    codec = "adpcm_ima_dat4"
+    channels = 2
+    block_align = 0x20 * channels
+    sample_rate = 44100
+    offset = ca_le32(data, 40).reinterpret_as_int()
+  } else {
+    return Err("musx: unsupported legacy platform tag")
   }
 
   if channels <= 0 ||
@@ -252,7 +250,7 @@ pub fn av_musx_open(data : Bytes) -> Result[ConsoleAudioDemux, String] {
   while pos < n {
     let avail = n - pos
     let sz = if avail < block_align { avail } else { block_align }
-    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts })
+    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts, })
     if codec == "adpcm_psx" {
       pts += (sz / (16 * channels) * 28).to_int64()
     } else {

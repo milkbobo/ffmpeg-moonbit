@@ -211,11 +211,10 @@ test "wv mux remuxes FFmpeg 9.0.3 bit-exact and roundtrips DecodedAudio" {
 
   // Roundtrip DecodedAudio::to_wv (16-bit + APEv2 tags)
   let decoded = @libavformat.decode_audio_file(orig)
-  let written = decoded.to_wv(
-    bits=16,
-    block_samples=2048,
-    tags=[("title", "Roundtrip"), ("artist", "MoonBit")],
-  )
+  let written = decoded.to_wv(bits=16, block_samples=2048, tags=[
+    ("title", "Roundtrip"),
+    ("artist", "MoonBit"),
+  ])
   let re = @libavformat.av_wv_open(written).unwrap()
   assert_eq(re.sample_rate, 44100)
   assert_eq(re.channels, 2)

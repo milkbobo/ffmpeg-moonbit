@@ -77,7 +77,7 @@ pub fn av_svs_open(data : Bytes) -> Result[SimpleAudioDemux, String] {
   while pos < n {
     let avail = n - pos
     let sz = if avail < chunk { avail } else { chunk }
-    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts })
+    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts, })
     pts += (sz / 32 * 28).to_int64()
     pos += sz
   }
@@ -147,7 +147,7 @@ pub fn av_boa_open(data : Bytes) -> Result[SimpleAudioDemux, String] {
   while pos < n {
     let avail = n - pos
     let sz = if avail < block_align { avail } else { block_align }
-    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts })
+    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts, })
     pts += samples_per_block
     pos += sz
   }
@@ -225,7 +225,7 @@ pub fn av_sdx_open(data : Bytes) -> Result[SimpleAudioDemux, String] {
     let rem = n - pos
     let mut sz = if rem < chunk { rem } else { chunk }
     sz = sz / block_align * block_align
-    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts })
+    packets.push({ data: Bytes::makei(sz, i => data[pos + i]), pts, })
     pts += (sz / block_align).to_int64()
     pos += sz
   }

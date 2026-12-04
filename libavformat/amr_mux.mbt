@@ -41,7 +41,10 @@ fn amr_mux_wb_frame_size(mode : Int32) -> Int32 {
 }
 
 ///|
-fn amr_mux_validate_frame(frame : Bytes, wideband : Bool) -> Result[Unit, String] {
+fn amr_mux_validate_frame(
+  frame : Bytes,
+  wideband : Bool,
+) -> Result[Unit, String] {
   if frame.is_empty() {
     return Err("amr mux: empty frame")
   }
@@ -73,7 +76,7 @@ pub fn AmrMuxer::new(wideband~ : Bool = false) -> AmrMuxer {
   for b in magic {
     buf.push(b)
   }
-  { wideband, buf }
+  { wideband, buf, }
 }
 
 ///|

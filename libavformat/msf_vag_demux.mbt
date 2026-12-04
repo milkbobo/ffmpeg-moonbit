@@ -207,11 +207,7 @@ pub fn av_vag_open(data : Bytes) -> Result[VagDemux, String] {
   let version = pb_be32(data, 4)
   let channels = 1 + (if version == 0x00000004U { 1 } else { 0 })
   let raw_dur = pb_be32(data, 12).to_int64()
-  let mut duration = if channels > 1 {
-    raw_dur
-  } else {
-    raw_dur / 16L * 28L
-  }
+  let mut duration = if channels > 1 { raw_dur } else { raw_dur / 16L * 28L }
   let sample_rate = pb_be32(data, 16).reinterpret_as_int()
   if sample_rate <= 0 {
     return Err("vag: invalid sample rate")

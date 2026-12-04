@@ -37,7 +37,11 @@ fn ra288_backward_filter(
   move_size : Int32,
 ) -> Unit {
   let order = lpc.length()
-  let work = ra288_window_history(history, window, order + input_length + nonrecursive_length)
+  let work = ra288_window_history(
+    history,
+    window,
+    order + input_length + nonrecursive_length,
+  )
   let correlation = Array::make(order + 1, 0.0)
   for lag = 0; lag <= order; lag = lag + 1 {
     let tail = order + input_length
@@ -185,14 +189,20 @@ fn ra288_window_history(
 ///|
 /// `vector_fmul(lpc, lpc, tab, order)` in place.
 #cfg(any(target="native", target="wasm"))
-fn ra288_apply_bandwidth(lpc : Array[Double], bandwidth : FixedArray[Double]) -> Unit {
+fn ra288_apply_bandwidth(
+  lpc : Array[Double],
+  bandwidth : FixedArray[Double],
+) -> Unit {
   let n = lpc.length()
   @float_dsp_v128.vector_dmul_off_v128(lpc, 0, lpc, 0, bandwidth, 0, n)
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
-fn ra288_apply_bandwidth(lpc : Array[Double], bandwidth : FixedArray[Double]) -> Unit {
+fn ra288_apply_bandwidth(
+  lpc : Array[Double],
+  bandwidth : FixedArray[Double],
+) -> Unit {
   for i = 0; i < lpc.length(); i = i + 1 {
     lpc[i] *= bandwidth[i]
   }

@@ -898,8 +898,8 @@ fn flac_decode_frames(
     if gb.bits_left() < 0 {
       return Err("flac: truncated audio frame")
     }
-    for i = 0; i < frame.blocksize; i = i + 1 {
-      if frame.bps == 32 {
+    if frame.bps == 32 {
+      for i = 0; i < frame.blocksize; i = i + 1 {
         let side = match side64 {
           Some(v) => v
           None => return Err("flac: missing 33-bit side channel buffer")
@@ -916,22 +916,16 @@ fn flac_decode_frames(
         }
         samples.push(l)
         samples.push(r)
-      } else {
-        let a = decoded0[i].reinterpret_as_uint()
-        let b = decoded1[i].reinterpret_as_uint()
-        let (l, r) = if frame.ch_mode == 1 {
-          (a, a - b)
-        } else if frame.ch_mode == 2 {
-          (a + b, b)
-        } else if frame.ch_mode == 3 {
-          let mid = a - (decoded1[i] >> 1).reinterpret_as_uint()
-          (mid + b, mid)
-        } else {
-          (a, b)
-        }
-        samples.push((l << shift).reinterpret_as_int())
-        samples.push((r << shift).reinterpret_as_int())
       }
+    } else {
+      flac_decorrelate_stereo(
+        decoded0,
+        decoded1,
+        samples,
+        frame.blocksize,
+        frame.ch_mode,
+        shift,
+      )
     }
     decoded_total = decoded_total + frame.blocksize.to_int64()
   }
@@ -941,6 +935,49 @@ fn flac_decode_frames(
     bits: stream_bps,
     samples,
   })
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn flac_decorrelate_stereo(
+  ch0 : Array[Int32],
+  ch1 : Array[Int32],
+  samples : Array[Int32],
+  blocksize : Int32,
+  ch_mode : Int32,
+  shift : Int32,
+) -> Unit {
+  @lossless_dsp_v128.flac_decorrelate_stereo_v128(
+    ch0, ch1, samples, blocksize, ch_mode, shift,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn flac_decorrelate_stereo(
+  ch0 : Array[Int32],
+  ch1 : Array[Int32],
+  samples : Array[Int32],
+  blocksize : Int32,
+  ch_mode : Int32,
+  shift : Int32,
+) -> Unit {
+  for i = 0; i < blocksize; i = i + 1 {
+    let a = ch0[i].reinterpret_as_uint()
+    let b = ch1[i].reinterpret_as_uint()
+    let (l, r) = if ch_mode == 1 {
+      (a, a - b)
+    } else if ch_mode == 2 {
+      (a + b, b)
+    } else if ch_mode == 3 {
+      let mid = a - (ch1[i] >> 1).reinterpret_as_uint()
+      (mid + b, mid)
+    } else {
+      (a, b)
+    }
+    samples.push((l << shift).reinterpret_as_int())
+    samples.push((r << shift).reinterpret_as_int())
+  }
 }
 
 ///|

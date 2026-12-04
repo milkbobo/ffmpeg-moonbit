@@ -173,6 +173,7 @@ fn hevc_scale(v : Int32, add : Int32, shift : Int32) -> Int32 {
 
 ///|
 /// `TR_4`: the IDCT's 4-point butterfly (64/83/36). */
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_tr4(
   dst : Array[Int32],
   dst_off : Int32,
@@ -234,6 +235,7 @@ fn hevc_tr4_luma(
 ///|
 /// Generic `TR_H` for H = 4/8/16/32: odd-part matrix rows are
 /// `transform[(32/H)*j][i]`, the even part recurses into `TR_{H/2}`. */
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_tr(
   h : Int32,
   dst : Array[Int32],
@@ -282,6 +284,18 @@ fn hevc_tr(
 
 ///|
 /// `idct_NxN`: full 2-D inverse transform with the C's per-column limits. */
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_idct(
+  coeffs : Array[Int32],
+  log2_size : Int32,
+  col_limit : Int32,
+  bd : Int32,
+) -> Result[Unit, String] {
+  @hevc_itx_v128.hevc_idct_v128(coeffs, log2_size, col_limit, bd)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_idct(
   coeffs : Array[Int32],
   log2_size : Int32,
@@ -324,6 +338,17 @@ pub fn hevc_idct(
 
 ///|
 /// `idct_NxN_dc`: DC-only inverse transform. */
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_idct_dc(
+  coeffs : Array[Int32],
+  log2_size : Int32,
+  bd : Int32,
+) -> Result[Unit, String] {
+  @hevc_itx_v128.hevc_idct_dc_v128(coeffs, log2_size, bd)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_idct_dc(
   coeffs : Array[Int32],
   log2_size : Int32,
@@ -360,6 +385,17 @@ pub fn hevc_transform_4x4_luma(coeffs : Array[Int32], bd : Int32) -> Unit {
 /// `15 - BIT_DEPTH - log2_size`; it right-shifts (with rounding) when
 /// positive, is the identity when zero, and left-shifts (reinterpreting the
 /// int16 bit pattern as unsigned, as the C does) for 12-bit large blocks. */
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_dequant(
+  coeffs : Array[Int32],
+  log2_size : Int32,
+  bd : Int32,
+) -> Result[Unit, String] {
+  @hevc_itx_v128.hevc_dequant_v128(coeffs, log2_size, bd)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_dequant(
   coeffs : Array[Int32],
   log2_size : Int32,
@@ -389,6 +425,19 @@ pub fn hevc_dequant(
 ///|
 /// `add_residualNxN`: clip-add the transformed residual onto pixels
 /// (`av_clip_pixel` clips to the coded bit depth). */
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_add_residual(
+  dst : Array[Int32],
+  res : Array[Int32],
+  stride : Int32,
+  size : Int32,
+  bd : Int32,
+) -> Unit {
+  @hevc_itx_v128.hevc_add_residual_v128(dst, res, stride, size, bd)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_add_residual(
   dst : Array[Int32],
   res : Array[Int32],

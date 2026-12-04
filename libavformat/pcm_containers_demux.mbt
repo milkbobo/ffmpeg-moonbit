@@ -155,7 +155,16 @@ pub fn av_pvf_open(data : Bytes) -> Result[RawAudioTrack, String] {
     _ => return Err("pvf: unsupported bit depth")
   }
   let data_start = nl + 1
-  Ok(raw_pcm_track(data.length(), data_start, codec, sample_rate, channels, width))
+  Ok(
+    raw_pcm_track(
+      data.length(),
+      data_start,
+      codec,
+      sample_rate,
+      channels,
+      width,
+    ),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -259,11 +268,5 @@ pub fn av_sds_open(data : Bytes) -> Result[SdsDemux, String] {
     pos += 127
   }
 
-  Ok({
-    bit_depth,
-    sample_rate,
-    channels: 1,
-    duration: pts,
-    packets,
-  })
+  Ok({ bit_depth, sample_rate, channels: 1, duration: pts, packets, })
 }

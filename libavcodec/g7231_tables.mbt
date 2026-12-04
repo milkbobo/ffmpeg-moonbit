@@ -263,9 +263,7 @@ let g7231_adaptive_cb_gain170 : FixedArray[Int32] = g7231_unpack_i16(
 )
 
 ///|
-let g7231_ppf_gain_weight : FixedArray[Int32] = g7231_unpack_i16(
-  b"ABgAIA==",
-)
+let g7231_ppf_gain_weight : FixedArray[Int32] = g7231_unpack_i16(b"ABgAIA==")
 
 ///|
 let g7231_pitch_contrib : FixedArray[Int32] = g7231_unpack_i16(
@@ -338,9 +336,7 @@ let g7231_cng_filt : FixedArray[Int32] = g7231_unpack_i32(
 )
 
 ///|
-let g7231_cng_bseg : FixedArray[Int32] = g7231_unpack_i32(
-  b"AAgAAABIAABBhwMA",
-)
+let g7231_cng_bseg : FixedArray[Int32] = g7231_unpack_i32(b"AAgAAABIAABBhwMA")
 
 ///|
 let g7231_frame_size : FixedArray[Int32] = g7231_unpack_i32(
@@ -351,4 +347,3 @@ let g7231_frame_size : FixedArray[Int32] = g7231_unpack_i32(
 let g7231_pulses : FixedArray[Int32] = g7231_unpack_i32(
   b"BgAAAAUAAAAGAAAABQAAAA==",
 )
-

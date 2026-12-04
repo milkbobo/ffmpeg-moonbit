@@ -302,4 +302,3 @@ fn thd_vec_stereo() -> Bytes {
     b"\x5A\x98\xDB\xB0\xDF\x1B\xA0\x00\x71\xE1",
   ])
 }
-

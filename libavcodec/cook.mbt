@@ -1533,14 +1533,22 @@ pub fn CookDecoder::decode_packet(
 /// `vector_clipf(out, full + n, n, -1, 1)` through the SIMD port
 /// (`float_dsp_v128`); returns `true` when it ran.
 #cfg(any(target="native", target="wasm"))
-fn cook_saturate_simd(out : FixedArray[Double], full : FixedArray[Double], n : Int32) -> Bool {
+fn cook_saturate_simd(
+  out : FixedArray[Double],
+  full : FixedArray[Double],
+  n : Int32,
+) -> Bool {
   @float_dsp_v128.vector_clip_double_v128(out, 0, full, n, n, -1.0, 1.0)
   true
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
-fn cook_saturate_simd(out : FixedArray[Double], full : FixedArray[Double], n : Int32) -> Bool {
+fn cook_saturate_simd(
+  out : FixedArray[Double],
+  full : FixedArray[Double],
+  n : Int32,
+) -> Bool {
   ignore(out)
   ignore(full)
   ignore(n)

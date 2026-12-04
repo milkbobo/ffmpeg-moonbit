@@ -9,7 +9,6 @@ fn wsd_vec_bcat(parts : Array[Bytes]) -> Bytes {
   Bytes::from_array(buf)
 }
 
-
 ///|
 /// FFmpeg 9.0.3 verified WSD v1.1 stereo DSD64 (2.8224 MHz, 512 stereo frames + tags)
 fn wsd_vec_stereo_dsd64() -> Bytes {

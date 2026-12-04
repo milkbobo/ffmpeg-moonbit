@@ -42,6 +42,7 @@ fn hevc_clip_i(v : Int32, lo : Int32, hi : Int32) -> Int32 {
 }
 
 ///|
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_abs_i(v : Int32) -> Int32 {
   if v < 0 {
     -v
@@ -93,6 +94,21 @@ fn hevc_chroma_tc(
 
 ///|
 /// One four-sample luma line group. */
+#cfg(any(target="native", target="wasm"))
+fn hevc_luma_group(
+  plane : Array[Int32],
+  base : Int32,
+  xp : Int32,
+  yp : Int32,
+  beta : Int32,
+  tc : Int32,
+  max : Int32,
+) -> Unit {
+  @hevc_deblock_v128.hevc_luma_group_v128(plane, base, xp, yp, beta, tc, max)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn hevc_luma_group(
   plane : Array[Int32],
   base : Int32,
@@ -304,20 +320,24 @@ fn hevc_deblock_chroma(
     let tc = if j == 0 { tc0 } else { tc1 }
     let group = base + j * 4 * yp
     if tc > 0 && group < plane.length() {
-      for d in 0..<4 {
-        let b = group + d * yp
-        let p1 = plane[b - 2 * xp]
-        let p0 = plane[b - xp]
-        let q0 = plane[b]
-        let q1 = plane[b + xp]
-        let delta0 = hevc_clip_i(((q0 - p0) * 4 + p1 - q1 + 4) >> 3, -tc, tc)
-        if !(if j == 0 { no_p0 } else { no_p1 }) {
-          plane[b - xp] = hevc_clip_i(p0 + delta0, 0, max)
-        }
-        if !(if j == 0 { no_q0 } else { no_q1 }) {
-          plane[b] = hevc_clip_i(q0 - delta0, 0, max)
-        }
-      }
+      hevc_chroma_group(
+        plane,
+        group,
+        xp,
+        yp,
+        tc,
+        max,
+        if j == 0 {
+          no_p0
+        } else {
+          no_p1
+        },
+        if j == 0 {
+          no_q0
+        } else {
+          no_q1
+        },
+      )
     }
   }
 }
@@ -588,6 +608,51 @@ pub fn hevc_deblock_picture(
         }
         y = y + 8 * v
       }
+    }
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn hevc_chroma_group(
+  plane : Array[Int32],
+  group : Int32,
+  xp : Int32,
+  yp : Int32,
+  tc : Int32,
+  max : Int32,
+  no_p : Bool,
+  no_q : Bool,
+) -> Unit {
+  @hevc_deblock_v128.hevc_chroma_group_v128(
+    plane, group, xp, yp, tc, max, no_p, no_q,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn hevc_chroma_group(
+  plane : Array[Int32],
+  group : Int32,
+  xp : Int32,
+  yp : Int32,
+  tc : Int32,
+  max : Int32,
+  no_p : Bool,
+  no_q : Bool,
+) -> Unit {
+  for d in 0..<4 {
+    let b = group + d * yp
+    let p1 = plane[b - 2 * xp]
+    let p0 = plane[b - xp]
+    let q0 = plane[b]
+    let q1 = plane[b + xp]
+    let delta0 = hevc_clip_i(((q0 - p0) * 4 + p1 - q1 + 4) >> 3, -tc, tc)
+    if !no_p {
+      plane[b - xp] = hevc_clip_i(p0 + delta0, 0, max)
+    }
+    if !no_q {
+      plane[b] = hevc_clip_i(q0 - delta0, 0, max)
     }
   }
 }

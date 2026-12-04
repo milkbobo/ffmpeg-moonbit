@@ -520,6 +520,25 @@ fn imdct12(out : Array[Int32], src : Array[Int32], in_off : Int32) -> Unit {
 
 ///|
 /// `imdct36` from mpegaudiodsp_template.c. */
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn imdct36(
+  out : Array[Int32],
+  out_off : Int32,
+  buf : Array[Int32],
+  buf_off : Int32,
+  src : Array[Int32],
+  in_off : Int32,
+  win : Array[Int32],
+) -> Unit {
+  @mpegaudiodsp_v128.mpa_imdct36_v128(
+    out, out_off, buf, buf_off, src, in_off, win,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn imdct36(
   out : Array[Int32],
   out_off : Int32,
@@ -683,6 +702,19 @@ fn bf2(v : Array[Int32], a : Int32, b : Int32, c : Int32, d : Int32) -> Unit {
 
 ///|
 /// `ff_dct32_fixed`: DCT of 32 subband samples. */
+#cfg(any(target="native", target="wasm"))
+pub fn dct32(
+  out : Array[Int32],
+  out_off : Int32,
+  tab : Array[Int32],
+  tab_off : Int32,
+) -> Unit {
+  @mpegaudiodsp_v128.mpa_dct32_v128(out, out_off, tab, tab_off)
+}
+
+///|
+/// `ff_dct32_fixed`: DCT of 32 subband samples. */
+#cfg(not(any(target="native", target="wasm")))
 pub fn dct32(
   out : Array[Int32],
   out_off : Int32,
@@ -854,6 +886,24 @@ let dct32_consts : Array[Int32] = [
 
 ///|
 /// `ff_mpadsp_apply_window_fixed` (32 output samples at `incr` stride). */
+#cfg(any(target="native", target="wasm"))
+pub fn apply_window(
+  synth_buf : Array[Int32],
+  offset : Int32,
+  window : Array[Int32],
+  dither : Int32,
+  samples : Array[Int32],
+  sample_base : Int32,
+  incr : Int32,
+) -> Int32 {
+  @mpegaudiodsp_v128.mpa_apply_window_v128(
+    synth_buf, offset, window, dither, samples, sample_base, incr,
+  )
+}
+
+///|
+/// `ff_mpadsp_apply_window_fixed` (32 output samples at `incr` stride). */
+#cfg(not(any(target="native", target="wasm")))
 pub fn apply_window(
   synth_buf : Array[Int32],
   offset : Int32,

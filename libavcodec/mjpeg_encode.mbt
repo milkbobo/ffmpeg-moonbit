@@ -130,6 +130,27 @@ fn JpegEncodePlane::pixel(
 }
 
 ///|
+#cfg(any(target="native", target="wasm"))
+fn jpeg_enc_block(
+  plane : JpegEncodePlane,
+  x : Int32,
+  y : Int32,
+  quant : FixedArray[Int32],
+  samples : FixedArray[Double],
+  row : FixedArray[Double],
+  levels : FixedArray[Int32],
+) -> Unit {
+  for yy in 0..<8 {
+    for xx in 0..<8 {
+      samples[xx] = plane.pixel(x + xx, y + yy)
+    }
+    jpeg_fdct_1d_row_v128(samples, jpeg_enc_basis, row, yy * 8)
+  }
+  jpeg_fdct_col_quant_v128(row, jpeg_enc_basis, quant, levels)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn jpeg_enc_block(
   plane : JpegEncodePlane,
   x : Int32,

@@ -240,3 +240,146 @@ pub fn sbr_hf_g_filt_v128(
     m = m + 1
   }
 }
+
+///|
+/// `sbr_autocorrelate` (`libavcodec/x86/sbrdsp.asm`): computes the 3x2 complex
+/// autocorrelation matrix `phi` from 40 complex pairs in `x_low` using `f64x2`
+/// complex products while preserving the exact scalar addition order.
+#cfg(any(target="native", target="wasm"))
+pub fn sbr_autocorrelate_v128(
+  x_low : Array[Double],
+  x_off : Int32,
+  phi : Array[Double],
+) -> Unit {
+  let x0r = x_low[x_off]
+  let x0i = x_low[x_off + 1]
+  let mut real_sum2 = x0r * x_low[x_off + 4] + x0i * x_low[x_off + 5]
+  let mut imag_sum2 = x0r * x_low[x_off + 5] - x0i * x_low[x_off + 4]
+  let mut real_sum1 = 0.0
+  let mut imag_sum1 = 0.0
+  let mut real_sum0 = 0.0
+  for i in 1..<38 {
+    let vi = sbrv_load2(x_low, x_off + 2 * i)
+    let v1 = sbrv_load2(x_low, x_off + 2 * (i + 1))
+    let v2 = sbrv_load2(x_low, x_off + 2 * (i + 2))
+    let p0 = @simd.f64x2_mul(vi, vi)
+    let p1r = @simd.f64x2_mul(vi, v1)
+    let p1i = @simd.f64x2_mul(
+      vi,
+      @simd.f64x2_const(x_low[x_off + 2 * (i + 1) + 1], x_low[x_off + 2 * (i + 1)]),
+    )
+    let p2r = @simd.f64x2_mul(vi, v2)
+    let p2i = @simd.f64x2_mul(
+      vi,
+      @simd.f64x2_const(x_low[x_off + 2 * (i + 2) + 1], x_low[x_off + 2 * (i + 2)]),
+    )
+    real_sum0 = real_sum0 +
+      @simd.f64x2_extract_lane(p0, 0) +
+      @simd.f64x2_extract_lane(p0, 1)
+    real_sum1 = real_sum1 +
+      @simd.f64x2_extract_lane(p1r, 0) +
+      @simd.f64x2_extract_lane(p1r, 1)
+    imag_sum1 = imag_sum1 +
+      @simd.f64x2_extract_lane(p1i, 0) -
+      @simd.f64x2_extract_lane(p1i, 1)
+    real_sum2 = real_sum2 +
+      @simd.f64x2_extract_lane(p2r, 0) +
+      @simd.f64x2_extract_lane(p2r, 1)
+    imag_sum2 = imag_sum2 +
+      @simd.f64x2_extract_lane(p2i, 0) -
+      @simd.f64x2_extract_lane(p2i, 1)
+  }
+  let x38r = x_low[x_off + 76]
+  let x38i = x_low[x_off + 77]
+  let x39r = x_low[x_off + 78]
+  let x39i = x_low[x_off + 79]
+  phi[2] = real_sum2
+  phi[3] = imag_sum2
+  phi[10] = real_sum0 + x0r * x0r + x0i * x0i
+  phi[4] = real_sum0 + x38r * x38r + x38i * x38i
+  phi[6] = real_sum1 + x0r * x_low[x_off + 2] + x0i * x_low[x_off + 3]
+  phi[7] = imag_sum1 + x0r * x_low[x_off + 3] - x0i * x_low[x_off + 2]
+  phi[0] = real_sum1 + x38r * x39r + x38i * x39i
+  phi[1] = imag_sum1 + x38r * x39i - x38i * x39r
+}
+
+///|
+/// `sbr_hf_gen_c` (`libavcodec/x86/sbrdsp.asm`): complex 2nd-order LPC HF
+/// synthesis row in `f64x2`, bit-exact against `aac_sbr_hf_gen_c`.
+#cfg(any(target="native", target="wasm"))
+pub fn sbr_hf_gen_v128(
+  x_high : Array[Double],
+  xh_off : Int32,
+  x_low : Array[Double],
+  xl_off : Int32,
+  alpha0 : Array[Double],
+  a0 : Int32,
+  alpha1 : Array[Double],
+  a1 : Int32,
+  bw : Double,
+  start : Int32,
+  end_ : Int32,
+) -> Unit {
+  let a10 = alpha1[a1] * bw * bw
+  let a11 = alpha1[a1 + 1] * bw * bw
+  let a00 = alpha0[a0] * bw
+  let a01 = alpha0[a0 + 1] * bw
+  let va0 = @simd.f64x2_splat(a10)
+  let va1 = @simd.f64x2_const(-a11, a11)
+  let va2 = @simd.f64x2_splat(a00)
+  let va3 = @simd.f64x2_const(-a01, a01)
+  for i in start..<end_ {
+    let l0 = xl_off + 2 * (i - 2)
+    let l1 = xl_off + 2 * (i - 1)
+    let l2 = xl_off + 2 * i
+    let v0 = sbrv_load2(x_low, l0)
+    let v0s = @simd.f64x2_const(x_low[l0 + 1], x_low[l0])
+    let v1 = sbrv_load2(x_low, l1)
+    let v1s = @simd.f64x2_const(x_low[l1 + 1], x_low[l1])
+    let v2 = sbrv_load2(x_low, l2)
+    let t0 = @simd.f64x2_add(@simd.f64x2_mul(v0, va0), @simd.f64x2_mul(v0s, va1))
+    let t1 = @simd.f64x2_add(t0, @simd.f64x2_mul(v1, va2))
+    let t2 = @simd.f64x2_add(t1, @simd.f64x2_mul(v1s, va3))
+    sbrv_store2(x_high, xh_off + 2 * i, @simd.f64x2_add(t2, v2))
+  }
+}
+
+///|
+/// `sbr_hf_apply_noise` (`libavcodec/x86/sbrdsp.asm`): adds tonal sine or
+/// filtered complex noise pair in `f64x2`, bit-exact against scalar.
+#cfg(any(target="native", target="wasm"))
+pub fn sbr_hf_apply_noise_v128(
+  y : Array[Double],
+  y_off : Int32,
+  s_m : Array[Double],
+  sm_off : Int32,
+  q_filt : Array[Double],
+  qf_off : Int32,
+  noise_table : Array[(Double, Double)],
+  noise_in : Int32,
+  phi_sign0 : Double,
+  phi_sign1_in : Double,
+  m_max : Int32,
+) -> Unit {
+  let mut noise = noise_in
+  let mut phi_sign1 = phi_sign1_in
+  for m in 0..<m_max {
+    let vy = sbrv_load2(y, y_off + 2 * m)
+    noise = (noise + 1) & 0x1ff
+    let sm = s_m[sm_off + m]
+    let add = if sm != 0.0 {
+      @simd.f64x2_mul(
+        @simd.f64x2_splat(sm),
+        @simd.f64x2_const(phi_sign0, phi_sign1),
+      )
+    } else {
+      let nt = noise_table[noise]
+      @simd.f64x2_mul(
+        @simd.f64x2_splat(q_filt[qf_off + m]),
+        @simd.f64x2_const(nt.0, nt.1),
+      )
+    }
+    sbrv_store2(y, y_off + 2 * m, @simd.f64x2_add(vy, add))
+    phi_sign1 = -phi_sign1
+  }
+}

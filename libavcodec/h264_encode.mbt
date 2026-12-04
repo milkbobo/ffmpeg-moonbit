@@ -1016,6 +1016,18 @@ fn H264IntraEncoder::chroma_sad(
 ///|
 /// SAD between source and reconstruction over a 4x4 block of the luma
 /// plane at (off, ystride). */
+#cfg(any(target="native", target="wasm"))
+fn h264_enc_sad4(
+  src : Array[Int32],
+  rec : Array[Int32],
+  off : Int32,
+  stride : Int32,
+) -> Int32 {
+  @me_cmp_v128.mec_sad_v128(src, rec, off, stride, 4, 4)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_enc_sad4(
   src : Array[Int32],
   rec : Array[Int32],
@@ -1035,6 +1047,18 @@ fn h264_enc_sad4(
 ///|
 /// SAD between source and reconstruction over an 8x8 block of a plane at
 /// (off, stride). */
+#cfg(any(target="native", target="wasm"))
+fn h264_enc_sad8(
+  src : Array[Int32],
+  rec : Array[Int32],
+  off : Int32,
+  stride : Int32,
+) -> Int32 {
+  @me_cmp_v128.mec_sad_v128(src, rec, off, stride, 8, 8)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_enc_sad8(
   src : Array[Int32],
   rec : Array[Int32],

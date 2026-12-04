@@ -143,7 +143,9 @@ fn vec_dtshd_stereo() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_dtshd_stereo() -> String { "ae787be838fb46af7b91e1ad798d82dc" }
+fn ref_stream_md5_dtshd_stereo() -> String {
+  "ae787be838fb46af7b91e1ad798d82dc"
+}
 
 ///|
 fn vec_swf_fws_mp3() -> Bytes {
@@ -287,7 +289,9 @@ fn vec_swf_fws_mp3() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_swf_fws_mp3() -> String { "5d1f9810701e926ab05d2ea9018471c5" }
+fn ref_stream_md5_swf_fws_mp3() -> String {
+  "5d1f9810701e926ab05d2ea9018471c5"
+}
 
 ///|
 fn vec_swf_cws_pcm16() -> Bytes {
@@ -316,7 +320,9 @@ fn vec_swf_cws_pcm16() -> Bytes {
 }
 
 ///|
-fn ref_md5_swf_cws_pcm16() -> String { "1cb0d8a14da77bbbc5e1ae86462f2456" }
+fn ref_md5_swf_cws_pcm16() -> String {
+  "1cb0d8a14da77bbbc5e1ae86462f2456"
+}
 
 ///|
 fn vec_swf_definesound_pcm8() -> Bytes {
@@ -334,7 +340,9 @@ fn vec_swf_definesound_pcm8() -> Bytes {
 }
 
 ///|
-fn ref_md5_swf_definesound_pcm8() -> String { "d93dcae67cf0fdd0dd8c77917d80a8f8" }
+fn ref_md5_swf_definesound_pcm8() -> String {
+  "d93dcae67cf0fdd0dd8c77917d80a8f8"
+}
 
 ///|
 fn vec_swf_definesound_adpcm() -> Bytes {
@@ -472,7 +480,9 @@ fn vec_swf_definesound_adpcm() -> Bytes {
 }
 
 ///|
-fn ref_md5_swf_definesound_adpcm() -> String { "abb1b0af86a9facf09bd0eabb27e0bb5" }
+fn ref_md5_swf_definesound_adpcm() -> String {
+  "abb1b0af86a9facf09bd0eabb27e0bb5"
+}
 
 ///|
 fn vec_epaf_le_s16() -> Bytes {
@@ -619,7 +629,9 @@ fn vec_epaf_le_s16() -> Bytes {
 }
 
 ///|
-fn ref_md5_epaf_le_s16() -> String { "1e8b4be9ef023bac4fbe5c0704fccd30" }
+fn ref_md5_epaf_le_s16() -> String {
+  "1e8b4be9ef023bac4fbe5c0704fccd30"
+}
 
 ///|
 fn vec_epaf_be_s16() -> Bytes {
@@ -762,7 +774,9 @@ fn vec_epaf_be_s16() -> Bytes {
 }
 
 ///|
-fn ref_md5_epaf_be_s16() -> String { "7e6168ac0960f084aff59bff27278ca6" }
+fn ref_md5_epaf_be_s16() -> String {
+  "7e6168ac0960f084aff59bff27278ca6"
+}
 
 ///|
 fn vec_epaf_s8() -> Bytes {
@@ -901,7 +915,9 @@ fn vec_epaf_s8() -> Bytes {
 }
 
 ///|
-fn ref_md5_epaf_s8() -> String { "10d3081823e73eca7c84e610ad31b8da" }
+fn ref_md5_epaf_s8() -> String {
+  "10d3081823e73eca7c84e610ad31b8da"
+}
 
 ///|
 fn vec_pvf_s16be() -> Bytes {
@@ -921,7 +937,9 @@ fn vec_pvf_s16be() -> Bytes {
 }
 
 ///|
-fn ref_md5_pvf_s16be() -> String { "748824f90137b98570617b632b5f4643" }
+fn ref_md5_pvf_s16be() -> String {
+  "748824f90137b98570617b632b5f4643"
+}
 
 ///|
 fn vec_pvf_s32be() -> Bytes {
@@ -941,7 +959,9 @@ fn vec_pvf_s32be() -> Bytes {
 }
 
 ///|
-fn ref_md5_pvf_s32be() -> String { "d522d51e6ce5750e678d5bb0abaad809" }
+fn ref_md5_pvf_s32be() -> String {
+  "d522d51e6ce5750e678d5bb0abaad809"
+}
 
 ///|
 fn vec_sds_12bit() -> Bytes {
@@ -966,7 +986,9 @@ fn vec_sds_12bit() -> Bytes {
 }
 
 ///|
-fn ref_md5_sds_12bit() -> String { "64e35a4820ecda41e667ca7ce089d7e3" }
+fn ref_md5_sds_12bit() -> String {
+  "64e35a4820ecda41e667ca7ce089d7e3"
+}
 
 ///|
 fn vec_sds_16bit() -> Bytes {
@@ -991,7 +1013,9 @@ fn vec_sds_16bit() -> Bytes {
 }
 
 ///|
-fn ref_md5_sds_16bit() -> String { "e157778dd3c0dbcc0c0ad58dae4a9412" }
+fn ref_md5_sds_16bit() -> String {
+  "e157778dd3c0dbcc0c0ad58dae4a9412"
+}
 
 ///|
 fn vec_sds_24bit() -> Bytes {
@@ -1016,4 +1040,6 @@ fn vec_sds_24bit() -> Bytes {
 }
 
 ///|
-fn ref_md5_sds_24bit() -> String { "db5a161826293215439f16ade544c8cf" }
+fn ref_md5_sds_24bit() -> String {
+  "db5a161826293215439f16ade544c8cf"
+}

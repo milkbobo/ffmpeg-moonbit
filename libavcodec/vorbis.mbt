@@ -1293,6 +1293,24 @@ fn vorbis_imdct(coef : Array[Double], n : Int32) -> Array[Double] {
 ///|
 /// `vector_fmul_window` from `float_dsp.c` (the pointers in the C are
 /// advanced by `len`, so the loop pairs `src0[i]` with `src1[len-1-i]`).
+#cfg(any(target="native", target="wasm"))
+fn vorbis_fmul_window(
+  dst : Array[Double],
+  dstoff : Int32,
+  src0 : Array[Double],
+  s0off : Int32,
+  src1 : Array[Double],
+  s1off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmul_window_off_v128(
+    dst, dstoff, src0, s0off, src1, s1off, win, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn vorbis_fmul_window(
   dst : Array[Double],
   dstoff : Int32,

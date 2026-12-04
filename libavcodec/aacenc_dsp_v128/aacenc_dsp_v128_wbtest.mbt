@@ -258,3 +258,71 @@ test "ac3 dsp v128: extract_exponents matches the bit scan" {
   assert_eq(cb[1], 0)
   assert_eq(cb[6], 24)
 }
+
+///|
+test "aacenc_dsp v128: ac3_extract_exponents_fixed bit-exact" {
+  let coef : FixedArray[Int32] = FixedArray::make(256, 0)
+  let mut s = 0xAC3EU
+  for i = 0; i < 256; i = i + 1 {
+    s = s * 1664525U + 1013904223U
+    coef[i] = if i % 11 == 0 { 0 } else { s.reinterpret_as_int() >> 8 }
+  }
+  let want : FixedArray[Int32] = FixedArray::make(256, 0)
+  let got : FixedArray[Int32] = FixedArray::make(256, 0)
+  for i = 0; i < 256; i = i + 1 {
+    let a = if coef[i] < 0 { -coef[i] } else { coef[i] }
+    want[i] = if a != 0 { 23 - (31 - a.clz()) } else { 24 }
+  }
+  ac3_extract_exponents_fixed_v128(got, coef, 256)
+  assert_eq(got, want)
+}
+
+///|
+test "aacenc_dsp v128: ac3 window, sum_square_butterfly, rematrixing bit-exact" {
+  let n = 256
+  let in0 : FixedArray[Int32] = FixedArray::makei(n + 5, i => (i * 19381 - 123456) << 4)
+  let in1 : FixedArray[Int32] = FixedArray::makei(n + 5, i => (i * -17123 + 98765) << 4)
+  let win : FixedArray[Int32] = FixedArray::makei(n, i => (i * 8388607) / n)
+  let w1 : FixedArray[Int32] = FixedArray::make(2 * n, 0)
+  let w2 : FixedArray[Int32] = FixedArray::make(2 * n, 0)
+  for i = 0; i < n; i = i + 1 {
+    w1[i] = ((in0[2 + i].to_int64() * win[i].to_int64() + 0x40000000L) >> 31).to_int()
+    w1[n + i] = ((in1[3 + i].to_int64() * win[n - 1 - i].to_int64() + 0x40000000L) >> 31).to_int()
+  }
+  ac3_apply_mdct_window_fixed_v128(w2, in0, 2, in1, 3, win, n)
+  assert_eq(w2, w1)
+
+  // sum_square_butterfly_int32 + rematrixing
+  let c0 : FixedArray[Int32] = FixedArray::makei(64, i => (i * 4093 - 91000))
+  let c1 : FixedArray[Int32] = FixedArray::makei(64, i => (i * -3517 + 77000))
+  let mut s0 = 0L
+  let mut s1 = 0L
+  let mut s2 = 0L
+  let mut s3 = 0L
+  for i = 13; i < 60; i = i + 1 {
+    let lt = c0[i].to_int64()
+    let rt = c1[i].to_int64()
+    let md = lt + rt
+    let sd = lt - rt
+    s0 += lt * lt
+    s1 += rt * rt
+    s2 += md * md
+    s3 += sd * sd
+  }
+  let (g0, g1, g2, g3) = ac3_sum_square_butterfly_int32_v128(c0, c1, 13, 60)
+  assert_eq((g0, g1, g2, g3), (s0, s1, s2, s3))
+
+  let r0a : FixedArray[Int32] = FixedArray::makei(64, i => c0[i])
+  let r1a : FixedArray[Int32] = FixedArray::makei(64, i => c1[i])
+  let r0b : FixedArray[Int32] = FixedArray::makei(64, i => c0[i])
+  let r1b : FixedArray[Int32] = FixedArray::makei(64, i => c1[i])
+  for i = 13; i < 60; i = i + 1 {
+    let lt = r0a[i]
+    let rt = r1a[i]
+    r0a[i] = (lt + rt) >> 1
+    r1a[i] = (lt - rt) >> 1
+  }
+  ac3_apply_rematrixing_band_v128(r0b, r1b, 13, 60)
+  assert_eq(r0b, r0a)
+  assert_eq(r1b, r1a)
+}

@@ -783,6 +783,19 @@ fn av1_inv_wht4_1d(c : FixedArray[Int32], base : Int32, stride : Int32) -> Unit 
 
 ///|
 /// `inv_txfm_add_wht_wht_4x4_c`: lossless inverse transform + add.
+#cfg(any(target="native", target="wasm"))
+fn av1_inv_txfm_add_wht_wht_4x4(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  coeff : FixedArray[Int32],
+  bd_max : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_inv_wht4x4_add_v128(dst, dst_off, dst_stride, coeff, bd_max)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_inv_txfm_add_wht_wht_4x4(
   dst : FixedArray[Int32],
   dst_off : Int32,
@@ -854,12 +867,7 @@ fn av1_inv_txfm_add(
     dc = (dc * 181 + 128) >> 8
     dc = (dc + rnd) >> shift
     dc = (dc * 181 + 128 + 2048) >> 12
-    for y in 0..<h {
-      for x in 0..<w {
-        let p = dst_off + y * dst_stride + x
-        dst[p] = av1_clip_px(dst[p] + dc, bd_max)
-      }
-    }
+    av1_itx_dc_add(dst, dst_off, dst_stride, w, h, dc, bd_max)
     return
   }
   let txtps0 = av1_tx1d_types[txtp * 2].to_int()
@@ -903,12 +911,192 @@ fn av1_inv_txfm_add(
   for i in 0..<(sw * sh) {
     coeff[i] = 0
   }
-  for i in 0..<(w * sh) {
-    tmp[i] = clip_i((tmp[i] + rnd) >> shift, col_clip_min, col_clip_max)
+  av1_itx_row_shift_clip(tmp, w * sh, rnd, shift, col_clip_min, col_clip_max)
+  av1_itx_cols(lh, txtps1, tmp, w, col_clip_min, col_clip_max)
+  av1_itx_add_residual(dst, dst_off, dst_stride, tmp, w, h, bd_max)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn av1_itx_dc_add(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  w : Int32,
+  h : Int32,
+  dc : Int32,
+  bd_max : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_itx_dc_add_v128(dst, dst_off, dst_stride, w, h, dc, bd_max)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_itx_dc_add(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  w : Int32,
+  h : Int32,
+  dc : Int32,
+  bd_max : Int32,
+) -> Unit {
+  for y in 0..<h {
+    for x in 0..<w {
+      let p = dst_off + y * dst_stride + x
+      dst[p] = av1_clip_px(dst[p] + dc, bd_max)
+    }
   }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn av1_itx_row_shift_clip(
+  tmp : FixedArray[Int32],
+  n : Int32,
+  rnd : Int32,
+  shift : Int32,
+  clip_min : Int32,
+  clip_max : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_itx_row_shift_clip_v128(
+    tmp, n, rnd, shift, clip_min, clip_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_itx_row_shift_clip(
+  tmp : FixedArray[Int32],
+  n : Int32,
+  rnd : Int32,
+  shift : Int32,
+  clip_min : Int32,
+  clip_max : Int32,
+) -> Unit {
+  for i in 0..<n {
+    tmp[i] = clip_i((tmp[i] + rnd) >> shift, clip_min, clip_max)
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn av1_itx_cols(
+  lh : Int32,
+  txtps1 : Int32,
+  tmp : FixedArray[Int32],
+  w : Int32,
+  clip_min : Int32,
+  clip_max : Int32,
+) -> Unit {
+  if txtps1 == 0 {
+    let mut x = 0
+    if lh == 0 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_dct4_4col_v128(tmp, x, w, clip_min, clip_max)
+        x += 4
+      }
+    } else if lh == 1 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_dct8_4col_v128(tmp, x, w, clip_min, clip_max)
+        x += 4
+      }
+    } else if lh == 2 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_dct16_4col_v128(tmp, x, w, clip_min, clip_max)
+        x += 4
+      }
+    } else if lh == 3 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_dct32_4col_v128(tmp, x, w, clip_min, clip_max)
+        x += 4
+      }
+    } else if lh == 4 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_dct64_4col_v128(tmp, x, w, clip_min, clip_max)
+        x += 4
+      }
+    }
+  } else if txtps1 == 1 || txtps1 == 2 {
+    let flip = txtps1 == 2
+    let mut x = 0
+    if lh == 0 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_adst4_4col_v128(
+          tmp, x, w, clip_min, clip_max, flip,
+        )
+        x += 4
+      }
+    } else if lh == 1 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_adst8_4col_v128(
+          tmp, x, w, clip_min, clip_max, flip,
+        )
+        x += 4
+      }
+    } else if lh == 2 {
+      while x + 4 <= w {
+        @av1_dsp_v128.av1_inv_adst16_4col_v128(
+          tmp, x, w, clip_min, clip_max, flip,
+        )
+        x += 4
+      }
+    }
+  } else if txtps1 == 3 {
+    let mut x = 0
+    while x + 4 <= w {
+      @av1_dsp_v128.av1_inv_identity_4col_v128(tmp, x, w, lh)
+      x += 4
+    }
+  } else {
+    for x in 0..<w {
+      av1_itx_1d(lh, txtps1, tmp, x, w, clip_min, clip_max)
+    }
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_itx_cols(
+  lh : Int32,
+  txtps1 : Int32,
+  tmp : FixedArray[Int32],
+  w : Int32,
+  clip_min : Int32,
+  clip_max : Int32,
+) -> Unit {
   for x in 0..<w {
-    av1_itx_1d(lh, txtps1, tmp, x, w, col_clip_min, col_clip_max)
+    av1_itx_1d(lh, txtps1, tmp, x, w, clip_min, clip_max)
   }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn av1_itx_add_residual(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+  bd_max : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_itx_add_residual_v128(
+    dst, dst_off, dst_stride, tmp, w, h, bd_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn av1_itx_add_residual(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+  bd_max : Int32,
+) -> Unit {
   let mut i = 0
   for y in 0..<h {
     for x in 0..<w {

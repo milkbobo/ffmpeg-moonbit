@@ -99,10 +99,10 @@ test "AVI probe, headers, tags and packets match FFmpeg 9.0.3 ffprobe" {
   let ima = av_avi_open(avi_wb_fixture(avi_demux_ima())).unwrap()
   assert_eq(ima.tracks.length(), 1)
   assert_eq(ima.tracks[0].codec, "adpcm_ima_wav")
-  assert_eq(
-    ima.packets.map(p => (p.pos, p.size, p.dts)),
-    [(5632L, 1024, 0L), (6664L, 1024, 1L)],
-  )
+  assert_eq(ima.packets.map(p => (p.pos, p.size, p.dts)), [
+    (5632L, 1024, 0L),
+    (6664L, 1024, 1L),
+  ])
 
   let mp2 = av_avi_open(avi_wb_fixture(avi_demux_mp2())).unwrap()
   assert_eq(mp2.tracks[0].codec, "mp2")
@@ -120,10 +120,11 @@ test "AVI probe, headers, tags and packets match FFmpeg 9.0.3 ffprobe" {
   let wma = av_avi_open(avi_wb_fixture(avi_demux_wma2())).unwrap()
   assert_eq(wma.tracks[0].codec, "wmav2")
   assert_eq(wma.packets.length(), 3)
-  assert_eq(
-    wma.packets.map(p => (p.pos, p.size, p.dts)),
-    [(5640L, 371, 0L), (6020L, 371, 1L), (6400L, 371, 2L)],
-  )
+  assert_eq(wma.packets.map(p => (p.pos, p.size, p.dts)), [
+    (5640L, 371, 0L),
+    (6020L, 371, 1L),
+    (6400L, 371, 2L),
+  ])
 
   let mp3 = av_avi_open(avi_wb_fixture(avi_demux_mp3())).unwrap()
   assert_eq(mp3.tracks[0].codec, "mp3")
@@ -321,8 +322,12 @@ test "AVI handles non-interleaved flag, OpenDML indx, and multi-frame chunks" {
     avi_wb_chunk("indx", indx),
   )
   let hdrl = avi_wb_list("hdrl", avi_wb_chunk("avih", avih) + strl)
-  let pcm1 : Array[Byte] = [b'\x01', b'\x00', b'\x02', b'\x00', b'\x03', b'\x00', b'\x04', b'\x00']
-  let pcm2 : Array[Byte] = [b'\x05', b'\x00', b'\x06', b'\x00', b'\x07', b'\x00', b'\x08', b'\x00']
+  let pcm1 : Array[Byte] = [
+    b'\x01', b'\x00', b'\x02', b'\x00', b'\x03', b'\x00', b'\x04', b'\x00',
+  ]
+  let pcm2 : Array[Byte] = [
+    b'\x05', b'\x00', b'\x06', b'\x00', b'\x07', b'\x00', b'\x08', b'\x00',
+  ]
   let movi = avi_wb_list(
     "movi",
     avi_wb_chunk("00wb", pcm1) + avi_wb_chunk("00wb", pcm2),

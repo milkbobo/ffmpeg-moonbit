@@ -133,7 +133,14 @@ fn WmaProDecoder::inverse_channel_transform(self : WmaProDecoder) -> Unit {
           let ch = self.chgroup[i].channel_data[k]
           let base = self.channel[ch].coeffs
           let row = self.channel[ch].out
-          wmapro_fmul_scalar(row, base + start, row, base + start, gain, end - start)
+          wmapro_fmul_scalar(
+            row,
+            base + start,
+            row,
+            base + start,
+            gain,
+            end - start,
+          )
         }
       }
     }
@@ -367,7 +374,14 @@ fn WmaProDecoder::decode_subframe(
           self.channel[c].scale_factor_step
         let quant = @math.pow(10.0, exp.to_double() / 20.0)
         let start = self.sfb_offsets[self.table_idx][b]
-        wmapro_fmul_scalar(self.tmp, start, self.channel[c].out, base + start, quant, end - start)
+        wmapro_fmul_scalar(
+          self.tmp,
+          start,
+          self.channel[c].out,
+          base + start,
+          quant,
+          end - start,
+        )
       }
 
       // apply imdct (imdct_half == DCTIV with reverse)

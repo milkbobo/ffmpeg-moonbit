@@ -80,7 +80,11 @@ fn nm_parse_int(s : String) -> Int32 {
     acc = acc * 10 + (c - '0'.to_int())
     i += 1
   }
-  if neg { -acc } else { acc }
+  if neg {
+    -acc
+  } else {
+    acc
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -244,7 +248,7 @@ pub fn av_nuv_open(data : Bytes) -> Result[NuvDemux, String] {
   }
 
   if v_id >= 0 {
-    streams[v_id] = { ..streams[v_id], codec: video_codec }
+    streams[v_id] = { ..streams[v_id], codec: video_codec, }
   }
   if a_id >= 0 {
     streams[a_id] = {
@@ -327,7 +331,7 @@ pub fn av_nuv_open(data : Bytes) -> Result[NuvDemux, String] {
     }
   }
 
-  Ok({ is_mythtv, streams, packets })
+  Ok({ is_mythtv, streams, packets, })
 }
 
 // ---------------------------------------------------------------------------
@@ -527,7 +531,7 @@ pub fn av_mv_open(data : Bytes) -> Result[MvDemux, String] {
         })
       }
     }
-    Ok({ version: 2, streams, metadata, packets })
+    Ok({ version: 2, streams, metadata, packets, })
   } else if version == 0 && nm_be16(data, 6) == 3U {
     let mut pos = 12
     let (gvars, next_pos) = match mv_read_var_table(data, pos) {
@@ -680,7 +684,7 @@ pub fn av_mv_open(data : Bytes) -> Result[MvDemux, String] {
       }
     }
 
-    Ok({ version: 3, streams, metadata, packets })
+    Ok({ version: 3, streams, metadata, packets, })
   } else {
     Err("mv: unsupported version")
   }

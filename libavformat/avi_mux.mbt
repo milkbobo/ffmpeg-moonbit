@@ -65,7 +65,7 @@ fn avi_mux_u32le(out : Array[Byte], v : UInt32) -> Unit {
 }
 
 ///|
-fn avi_mux_patch_u32le(out : Array[Byte], pos : Int, v : UInt32) -> Unit {
+fn avi_mux_patch_u32le(out : Array[Byte], pos : Int32, v : UInt32) -> Unit {
   out[pos] = (v & 0xFFU).to_byte()
   out[pos + 1] = ((v >> 8) & 0xFFU).to_byte()
   out[pos + 2] = ((v >> 16) & 0xFFU).to_byte()
@@ -102,7 +102,7 @@ fn avi_mux_utf8(out : Array[Byte], s : String) -> Unit {
 }
 
 ///|
-fn avi_mux_start_chunk(out : Array[Byte], fourcc : String) -> Int {
+fn avi_mux_start_chunk(out : Array[Byte], fourcc : String) -> Int32 {
   avi_mux_fourcc(out, fourcc)
   let size_pos = out.length()
   avi_mux_u32le(out, 0U)
@@ -110,7 +110,7 @@ fn avi_mux_start_chunk(out : Array[Byte], fourcc : String) -> Int {
 }
 
 ///|
-fn avi_mux_end_chunk(out : Array[Byte], size_pos : Int) -> Unit {
+fn avi_mux_end_chunk(out : Array[Byte], size_pos : Int32) -> Unit {
   let payload_len = out.length() - (size_pos + 4)
   avi_mux_patch_u32le(out, size_pos, payload_len.reinterpret_as_uint())
   if (payload_len & 1) != 0 {
@@ -180,7 +180,11 @@ fn avi_mux_gcd(a : Int64, b : Int64) -> Int64 {
     x = y
     y = t
   }
-  if x == 0L { 1L } else { x }
+  if x == 0L {
+    1L
+  } else {
+    x
+  }
 }
 
 ///|
@@ -198,18 +202,13 @@ fn avi_mux_info_fourcc(key : String) -> String? {
     "track" | "iprt" | "itrk" => Some("IPRT")
     "subject" | "isbj" => Some("ISBJ")
     "language" | "ilng" => Some("ILNG")
-    _ =>
-      if key.length() == 4 && key[0] == 'I' {
-        Some(key)
-      } else {
-        None
-      }
+    _ => if key.length() == 4 && key[0] == 'I' { Some(key) } else { None }
   }
 }
 
 ///|
 fn avi_mux_stream_fourcc(index : Int32) -> String {
-  let d0 = (48 + (index / 10) % 10).unsafe_to_char()
+  let d0 = (48 + index / 10 % 10).unsafe_to_char()
   let d1 = (48 + index % 10).unsafe_to_char()
   let sb = StringBuilder()
   sb.write_char(d0)
@@ -221,8 +220,8 @@ fn avi_mux_stream_fourcc(index : Int32) -> String {
 ///|
 priv struct AviMuxStreamState {
   au_ssize : Int32
-  strh_len_pos : Int
-  strh_bufsize_pos : Int
+  strh_len_pos : Int32
+  strh_bufsize_pos : Int32
   mut packet_count : Int32
   mut audio_bytes : Int64
   mut max_packet_size : Int32
@@ -240,9 +239,9 @@ priv struct AviMuxIdxEntry {
 /// Streaming AVI audio container muxer (`avienc.c`).
 pub struct AviMuxer {
   priv buf : Array[Byte]
-  priv riff_size_pos : Int
-  priv movi_size_pos : Int
-  priv movi_fourcc_pos : Int
+  priv riff_size_pos : Int32
+  priv movi_size_pos : Int32
+  priv movi_fourcc_pos : Int32
   priv streams : Array[AviMuxStreamState]
   priv idx1 : Array[AviMuxIdxEntry]
 }
@@ -306,7 +305,11 @@ pub fn AviMuxer::new(
       (1L, cfg.sample_rate.to_int64())
     } else {
       let s = if align > 0 { align.to_int64() * 8L } else { 8L }
-      let r = if br > 0 { br.to_int64() } else { 8L * cfg.sample_rate.to_int64() }
+      let r = if br > 0 {
+        br.to_int64()
+      } else {
+        8L * cfg.sample_rate.to_int64()
+      }
       (s, r)
     }
     let g = avi_mux_gcd(raw_scale, raw_rate)
@@ -329,7 +332,10 @@ pub fn AviMuxer::new(
   // avih (56 bytes)
   let avih_size_pos = avi_mux_start_chunk(buf, "avih")
   avi_mux_u32le(buf, 0U) // dwMicroSecPerFrame (audio-only)
-  let max_bps = (total_bitrate / 8L).min(2147483647L).to_int().reinterpret_as_uint()
+  let max_bps = (total_bitrate / 8L)
+    .min(2147483647L)
+    .to_int()
+    .reinterpret_as_uint()
   avi_mux_u32le(buf, max_bps) // dwMaxBytesPerSec
   avi_mux_u32le(buf, 0U) // dwPaddingGranularity
   // AVIF_HASINDEX (0x10) | AVIF_ISINTERLEAVED (0x100) | AVIF_TRUSTCKTYPE (0x800)
@@ -396,7 +402,9 @@ pub fn AviMuxer::new(
       avi_mux_u16le(buf, 1U) // wID = MPEGLAYER3_ID_MPEG
       avi_mux_u32le(buf, 2U) // fdwFlags = MPEGLAYER3_FLAG_PADDING_OFF
       let mp3_blk = if cfg.frame_size > 0 && cfg.sample_rate > 0 {
-        (br.to_int64() * cfg.frame_size.to_int64() / (8L * cfg.sample_rate.to_int64())).to_int()
+        (br.to_int64() *
+        cfg.frame_size.to_int64() /
+        (8L * cfg.sample_rate.to_int64())).to_int()
       } else {
         1152
       }
@@ -459,14 +467,7 @@ pub fn AviMuxer::new(
   let movi_fourcc_pos = buf.length()
   avi_mux_fourcc(buf, "movi")
 
-  Ok({
-    buf,
-    riff_size_pos,
-    movi_size_pos,
-    movi_fourcc_pos,
-    streams,
-    idx1: [],
-  })
+  Ok({ buf, riff_size_pos, movi_size_pos, movi_fourcc_pos, streams, idx1: [], })
 }
 
 ///|

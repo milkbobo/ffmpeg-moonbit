@@ -527,7 +527,6 @@ test "Nellymoser FLV export reproduces FFmpeg's packets and tag timestamps" {
   assert_eq(error, "Nellymoser requires 8000, 11025, 16000, 22050 or 44100 Hz")
 }
 
-
 ///|
 /// 9.0.3: non-finite input fails the block instead of emitting garbage.
 test "nellymoser: NaN and infinite input is rejected" {

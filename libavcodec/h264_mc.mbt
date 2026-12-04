@@ -54,6 +54,12 @@ fn h264_mc_luma(
   sbase~ : Int32 = 0,
   bit_depth~ : Int32 = 8,
 ) -> Unit {
+  if h264_mc_luma_simd(
+      dst, dstoff, dstride, src, src_x, src_y, sstride, w, h, subx, suby, pic_w,
+      pic_h, sbase, bit_depth,
+    ) {
+    return
+  }
   fn px(x : Int32, y : Int32) -> Int32 {
     src[sbase + h264_mc_clamp(y, pic_h) * sstride + h264_mc_clamp(x, pic_w)]
   }
@@ -142,6 +148,45 @@ fn h264_mc_luma(
 /// 4:2:0 uses the same `>> 3` / `& 7`; 4:2:2 keeps the luma grid, so the
 /// full-pel offset is `my >> 2` and the quarter-pel fraction doubles into
 /// the eighth-pel phase (`((unsigned)my << 1) & 7` in the C).
+#cfg(any(target="native", target="wasm"))
+fn h264_mc_chroma(
+  dst : Array[Int32],
+  dstoff : Int32,
+  dstride : Int32,
+  src : Array[Int32],
+  src_x : Int32,
+  src_y : Int32,
+  mx : Int32,
+  my : Int32,
+  sstride : Int32,
+  w : Int32,
+  h : Int32,
+  pic_w : Int32,
+  pic_h : Int32,
+  sbase~ : Int32 = 0,
+  vshift~ : Int32 = 1,
+) -> Unit {
+  @h264_chromamc_v128.h264_mc_chroma_v128(
+    dst,
+    dstoff,
+    dstride,
+    src,
+    src_x,
+    src_y,
+    mx,
+    my,
+    sstride,
+    w,
+    h,
+    pic_w,
+    pic_h,
+    sbase~,
+    vshift~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_mc_chroma(
   dst : Array[Int32],
   dstoff : Int32,
@@ -208,4 +253,262 @@ fn h264_sub_partitions(
   } else {
     [(x, y, 4, 4), (x + 4, y, 4, 4), (x, y + 4, 4, 4), (x + 4, y + 4, 4, 4)]
   }
+}
+
+///|
+/// Interior-region H.264 half-pel/qpel dispatch through `h264_qpel_v128`.
+/// Border-overlapping blocks fall back to the clamped scalar loop.
+#cfg(any(target="native", target="wasm"))
+fn h264_mc_luma_simd(
+  dst : Array[Int32],
+  dstoff : Int32,
+  dstride : Int32,
+  src : Array[Int32],
+  src_x : Int32,
+  src_y : Int32,
+  sstride : Int32,
+  w : Int32,
+  h : Int32,
+  subx : Int32,
+  suby : Int32,
+  pic_w : Int32,
+  pic_h : Int32,
+  sbase : Int32,
+  bit_depth : Int32,
+) -> Bool {
+  if subx == 0 && suby == 0 {
+    return false
+  }
+  let need_h = subx != 0
+  let need_v = suby != 0
+  let x_lo = if need_h { src_x - 2 } else { src_x }
+  let x_hi = if need_h { src_x + w + 3 } else { src_x + w }
+  let y_lo = if need_v { src_y - 2 } else { src_y }
+  let y_hi = if need_v { src_y + h + 3 } else { src_y + h }
+  if x_lo < 0 || x_hi > pic_w || y_lo < 0 || y_hi > pic_h {
+    return false
+  }
+  let soff = sbase + src_y * sstride + src_x
+  if subx == 2 && suby == 0 {
+    @h264_qpel_v128.h264_qpel_h_lowpass_v128(
+      dst,
+      dstoff,
+      dstride,
+      src,
+      soff,
+      sstride,
+      w,
+      h,
+      bit_depth~,
+    )
+    true
+  } else if subx == 0 && suby == 2 {
+    @h264_qpel_v128.h264_qpel_v_lowpass_v128(
+      dst,
+      dstoff,
+      dstride,
+      src,
+      soff,
+      sstride,
+      w,
+      h,
+      bit_depth~,
+    )
+    true
+  } else if subx == 2 && suby == 2 {
+    @h264_qpel_v128.h264_qpel_hv_lowpass_v128(
+      dst,
+      dstoff,
+      dstride,
+      src,
+      soff - 2 * sstride,
+      sstride,
+      w,
+      h,
+      bit_depth~,
+    )
+    true
+  } else {
+    // Quarter-pel positions: need extra +1 col/row if subx==3 or suby==3
+    if (subx == 3 && src_x + w + 4 > pic_w) ||
+      (suby == 3 && src_y + h + 4 > pic_h) {
+      return false
+    }
+    let a : Array[Int32] = Array::make(w * h, 0)
+    let b : Array[Int32] = Array::make(w * h, 0)
+    if subx == 0 {
+      // (0,1): avg(full(0,0), v(0,0)); (0,3): avg(v(0,0), full(0,1))
+      @h264_qpel_v128.h264_qpel_v_lowpass_v128(
+        a,
+        0,
+        w,
+        src,
+        soff,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      let foff = if suby == 1 { soff } else { soff + sstride }
+      for r = 0; r < h; r = r + 1 {
+        for c = 0; c < w; c = c + 1 {
+          dst[dstoff + r * dstride + c] = (
+              a[r * w + c] + src[foff + r * sstride + c] + 1
+            ) >>
+            1
+        }
+      }
+    } else if suby == 0 {
+      // (1,0): avg(full(0,0), h(0,0)); (3,0): avg(h(0,0), full(1,0))
+      @h264_qpel_v128.h264_qpel_h_lowpass_v128(
+        a,
+        0,
+        w,
+        src,
+        soff,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      let foff = if subx == 1 { soff } else { soff + 1 }
+      for r = 0; r < h; r = r + 1 {
+        for c = 0; c < w; c = c + 1 {
+          dst[dstoff + r * dstride + c] = (
+              a[r * w + c] + src[foff + r * sstride + c] + 1
+            ) >>
+            1
+        }
+      }
+    } else if subx == 2 {
+      // (2,1): avg(h(0,0), hv(0,0)); (2,3): avg(h(0,1), hv(0,0))
+      let hoff = if suby == 1 { soff } else { soff + sstride }
+      @h264_qpel_v128.h264_qpel_h_lowpass_v128(
+        a,
+        0,
+        w,
+        src,
+        hoff,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      @h264_qpel_v128.h264_qpel_hv_lowpass_v128(
+        b,
+        0,
+        w,
+        src,
+        soff - 2 * sstride,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      for r = 0; r < h; r = r + 1 {
+        for c = 0; c < w; c = c + 1 {
+          dst[dstoff + r * dstride + c] = (a[r * w + c] + b[r * w + c] + 1) >> 1
+        }
+      }
+    } else if suby == 2 {
+      // (1,2): avg(v(0,0), hv(0,0)); (3,2): avg(v(1,0), hv(0,0))
+      let voff = if subx == 1 { soff } else { soff + 1 }
+      @h264_qpel_v128.h264_qpel_v_lowpass_v128(
+        a,
+        0,
+        w,
+        src,
+        voff,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      @h264_qpel_v128.h264_qpel_hv_lowpass_v128(
+        b,
+        0,
+        w,
+        src,
+        soff - 2 * sstride,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      for r = 0; r < h; r = r + 1 {
+        for c = 0; c < w; c = c + 1 {
+          dst[dstoff + r * dstride + c] = (a[r * w + c] + b[r * w + c] + 1) >> 1
+        }
+      }
+    } else {
+      // Diagonal quarter-pel: (1,1), (1,3), (3,1), (3,3) -> avg(h(0, dy), v(dx, 0))
+      let hoff = if suby == 1 { soff } else { soff + sstride }
+      let voff = if subx == 1 { soff } else { soff + 1 }
+      @h264_qpel_v128.h264_qpel_h_lowpass_v128(
+        a,
+        0,
+        w,
+        src,
+        hoff,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      @h264_qpel_v128.h264_qpel_v_lowpass_v128(
+        b,
+        0,
+        w,
+        src,
+        voff,
+        sstride,
+        w,
+        h,
+        bit_depth~,
+      )
+      for r = 0; r < h; r = r + 1 {
+        for c = 0; c < w; c = c + 1 {
+          dst[dstoff + r * dstride + c] = (a[r * w + c] + b[r * w + c] + 1) >> 1
+        }
+      }
+    }
+    true
+  }
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn h264_mc_luma_simd(
+  dst : Array[Int32],
+  dstoff : Int32,
+  dstride : Int32,
+  src : Array[Int32],
+  src_x : Int32,
+  src_y : Int32,
+  sstride : Int32,
+  w : Int32,
+  h : Int32,
+  subx : Int32,
+  suby : Int32,
+  pic_w : Int32,
+  pic_h : Int32,
+  sbase : Int32,
+  bit_depth : Int32,
+) -> Bool {
+  ignore(dst)
+  ignore(dstoff)
+  ignore(dstride)
+  ignore(src)
+  ignore(src_x)
+  ignore(src_y)
+  ignore(sstride)
+  ignore(w)
+  ignore(h)
+  ignore(subx)
+  ignore(suby)
+  ignore(pic_w)
+  ignore(pic_h)
+  ignore(sbase)
+  ignore(bit_depth)
+  false
 }

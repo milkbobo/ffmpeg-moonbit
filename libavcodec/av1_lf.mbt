@@ -753,6 +753,25 @@ fn av1_lf_clip_pixel(v : Int32, bpc : Int32) -> Int32 {
 
 ///|
 /// `loop_filter` from loopfilter_tmpl.c over 4 lines.
+#cfg(any(target="native", target="wasm"))
+fn av1_lf_filter(
+  dst : FixedArray[Int32],
+  off : Int32,
+  stridea : Int32,
+  strideb : Int32,
+  wd : Int32,
+  bpc : Int32,
+  e_in : Int32,
+  i_in : Int32,
+  h_in : Int32,
+) -> Unit {
+  @av1_dsp_v128.av1_lf_filter_v128(
+    dst, off, stridea, strideb, wd, bpc, e_in, i_in, h_in,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn av1_lf_filter(
   dst : FixedArray[Int32],
   off : Int32,

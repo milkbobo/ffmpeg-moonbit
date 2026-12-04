@@ -46,9 +46,46 @@ fn Mp3Encoder::window_filter_subband(
     p += stride
   }
   self.in_pos[ch] = p
-  // 512-tap window: eight 64-sample segments
-  let y = self.sb_y
-  let enwindow = mp3enc_enwindow
+  // 512-tap window + 32x64 matrix
+  mp3enc_subband_window_filter(
+    x,
+    off,
+    mp3enc_enwindow,
+    self.sb_y,
+    mp3enc_subband_fl,
+    out,
+    out_off,
+  )
+  self.subband_off[ch] = (off + 480) & (mp3enc_han_size - 1)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn mp3enc_subband_window_filter(
+  x : Array[Int32],
+  off : Int32,
+  enwindow : Array[Int32],
+  y : Array[Int32],
+  fl : Array[Int32],
+  out : Array[Int32],
+  out_off : Int32,
+) -> Unit {
+  @mpegaudiodsp_v128.mp3enc_subband_window_filter_v128(
+    x, off, enwindow, y, fl, out, out_off,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn mp3enc_subband_window_filter(
+  x : Array[Int32],
+  off : Int32,
+  enwindow : Array[Int32],
+  y : Array[Int32],
+  fl : Array[Int32],
+  out : Array[Int32],
+  out_off : Int32,
+) -> Unit {
   for i in 0..<64 {
     let o = (off + i) & (mp3enc_han_size - 1)
     let mut acc : Int32 = mp3enc_mul(x[o], enwindow[i])
@@ -61,9 +98,6 @@ fn Mp3Encoder::window_filter_subband(
     acc += mp3enc_mul(x[(o + 448) & (mp3enc_han_size - 1)], enwindow[i + 448])
     y[i] = acc
   }
-  self.subband_off[ch] = (off + 480) & (mp3enc_han_size - 1)
-  // filter with the 32x64 matrix (dot product per subband)
-  let fl = mp3enc_subband_fl
   for i in 0..<mp3enc_sblimit {
     let base = i * 64
     let mut acc : Int32 = mp3enc_mul(fl[base + 63], y[63])

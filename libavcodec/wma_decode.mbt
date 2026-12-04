@@ -196,17 +196,13 @@ fn WmaDecoder::window(self : WmaDecoder, ch : Int32, out_off : Int32) -> Unit {
   if self.block_len_bits <= self.prev_block_len_bits {
     let bsize = self.frame_len_bits - self.block_len_bits
     let win = self.windows[bsize]
-    for i = 0; i < blen; i = i + 1 {
-      frame_out[out + i] = frame_out[out + i] + src[i] * win[i]
-    }
+    wma_dmac_off(frame_out, out, src, 0, win, blen)
   } else {
     let block_len = 1 << self.prev_block_len_bits
     let n = (blen - block_len) / 2
     let bsize = self.frame_len_bits - self.prev_block_len_bits
     let win = self.windows[bsize]
-    for i = 0; i < block_len; i = i + 1 {
-      frame_out[out + n + i] = frame_out[out + n + i] + src[n + i] * win[i]
-    }
+    wma_dmac_off(frame_out, out + n, src, n, win, block_len)
     for i = 0; i < n; i = i + 1 {
       frame_out[out + n + block_len + i] = src[n + block_len + i]
     }
@@ -216,9 +212,7 @@ fn WmaDecoder::window(self : WmaDecoder, ch : Int32, out_off : Int32) -> Unit {
   if self.block_len_bits <= self.next_block_len_bits {
     let bsize = self.frame_len_bits - self.block_len_bits
     let win = self.windows[bsize]
-    for i = 0; i < blen; i = i + 1 {
-      frame_out[out + i] = src[src_off + i] * win[blen - 1 - i]
-    }
+    wma_dmul_reverse_off(frame_out, out, src, src_off, win, blen)
   } else {
     let block_len = 1 << self.next_block_len_bits
     let n = (blen - block_len) / 2
@@ -227,12 +221,68 @@ fn WmaDecoder::window(self : WmaDecoder, ch : Int32, out_off : Int32) -> Unit {
     for i = 0; i < n; i = i + 1 {
       frame_out[out + i] = src[src_off + i]
     }
-    for i = 0; i < block_len; i = i + 1 {
-      frame_out[out + n + i] = src[src_off + n + i] * win[block_len - 1 - i]
-    }
+    wma_dmul_reverse_off(frame_out, out + n, src, src_off + n, win, block_len)
     for i = 0; i < n; i = i + 1 {
       frame_out[out + n + block_len + i] = 0.0
     }
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn wma_dmac_off(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmac_off_v128(dst, dst_off, src, s_off, win, len)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn wma_dmac_off(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  for i = 0; i < len; i = i + 1 {
+    dst[dst_off + i] = dst[dst_off + i] + src[s_off + i] * win[i]
+  }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn wma_dmul_reverse_off(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmul_reverse_off_v128(
+    dst, dst_off, src, s_off, win, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn wma_dmul_reverse_off(
+  dst : Array[Double],
+  dst_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  for i = 0; i < len; i = i + 1 {
+    dst[dst_off + i] = src[s_off + i] * win[len - 1 - i]
   }
 }
 

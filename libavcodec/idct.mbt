@@ -325,6 +325,18 @@ fn idct_rows(block : Array[Int32], cfg : SimpleIdct) -> Unit {
 ///|
 /// `ff_simple_idct_*_put`: transform `block` in place, then write the clipped
 /// 8x8 result into `dest` (row stride `stride`, no `dest += line_size` cast).
+#cfg(any(target="native", target="wasm"))
+pub fn simple_idct_put(
+  dest : Array[Int32],
+  stride : Int32,
+  block : Array[Int32],
+  cfg : SimpleIdct,
+) -> Unit {
+  simple_idct_put_arr_v128(dest, stride, block, cfg)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn simple_idct_put(
   dest : Array[Int32],
   stride : Int32,
@@ -344,6 +356,18 @@ pub fn simple_idct_put(
 
 ///|
 /// `ff_simple_idct_*_add`: same as put but adds onto the existing pixels. */
+#cfg(any(target="native", target="wasm"))
+pub fn simple_idct_add(
+  dest : Array[Int32],
+  stride : Int32,
+  block : Array[Int32],
+  cfg : SimpleIdct,
+) -> Unit {
+  simple_idct_add_arr_v128(dest, stride, block, cfg)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn simple_idct_add(
   dest : Array[Int32],
   stride : Int32,
@@ -363,6 +387,13 @@ pub fn simple_idct_add(
 
 ///|
 /// `ff_simple_idct*`: in-place 8x8 transform, results stored back as int16. */
+#cfg(any(target="native", target="wasm"))
+pub fn simple_idct(block : Array[Int32], cfg : SimpleIdct) -> Unit {
+  simple_idct_arr_v128(block, cfg)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn simple_idct(block : Array[Int32], cfg : SimpleIdct) -> Unit {
   idct_rows(block, cfg)
   for i = 0; i < 8; i = i + 1 {
@@ -457,6 +488,17 @@ pub fn ff_simple_idct_add_int16_12bit(
 
 ///|
 /// `ff_put_pixels_clamped_c`: clip and store an 8x8 block (no add). */
+#cfg(any(target="native", target="wasm"))
+pub fn ff_put_pixels_clamped_c(
+  block : Array[Int32],
+  pixels : Array[Int32],
+  line_size : Int32,
+) -> Unit {
+  put_pixels_clamped_v128(block, pixels, line_size)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn ff_put_pixels_clamped_c(
   block : Array[Int32],
   pixels : Array[Int32],
@@ -471,6 +513,17 @@ pub fn ff_put_pixels_clamped_c(
 
 ///|
 /// `ff_add_pixels_clamped_c`: clip and add an 8x8 block onto the pixels. */
+#cfg(any(target="native", target="wasm"))
+pub fn ff_add_pixels_clamped_c(
+  block : Array[Int32],
+  pixels : Array[Int32],
+  line_size : Int32,
+) -> Unit {
+  add_pixels_clamped_v128(block, pixels, line_size)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn ff_add_pixels_clamped_c(
   block : Array[Int32],
   pixels : Array[Int32],
@@ -487,6 +540,17 @@ pub fn ff_add_pixels_clamped_c(
 
 ///|
 /// `put_signed_pixels_clamped_c`: store a signed block with +128 bias. */
+#cfg(any(target="native", target="wasm"))
+pub fn put_signed_pixels_clamped_c(
+  block : Array[Int32],
+  pixels : Array[Int32],
+  line_size : Int32,
+) -> Unit {
+  put_signed_pixels_clamped_v128(block, pixels, line_size)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn put_signed_pixels_clamped_c(
   block : Array[Int32],
   pixels : Array[Int32],

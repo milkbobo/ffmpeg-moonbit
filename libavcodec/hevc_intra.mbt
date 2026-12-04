@@ -44,6 +44,19 @@ fn hevc_clip_pixel(v : Int32, bd : Int32) -> Int32 {
 ///|
 /// `pred_planar`: `top[size]`/`left[size]` are the above-right / below-left
 /// extension samples. */
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_pred_planar(
+  dst : Array[Int32],
+  stride : Int32,
+  size : Int32,
+  top : Array[Int32],
+  left : Array[Int32],
+) -> Unit {
+  @hevc_pred_v128.hevc_pred_planar_v128(dst, stride, size, top, left)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_pred_planar(
   dst : Array[Int32],
   stride : Int32,
@@ -72,6 +85,20 @@ pub fn hevc_pred_planar(
 
 ///|
 /// `pred_dc`; `c_idx == 0 && size < 32` enables the corner/edge smoothing. */
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_pred_dc(
+  dst : Array[Int32],
+  stride : Int32,
+  size : Int32,
+  top : Array[Int32],
+  left : Array[Int32],
+  c_idx : Int32,
+) -> Unit {
+  @hevc_pred_v128.hevc_pred_dc_v128(dst, stride, size, top, left, c_idx)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_pred_dc(
   dst : Array[Int32],
   stride : Int32,
@@ -107,6 +134,24 @@ pub fn hevc_pred_dc(
 
 ///|
 /// `pred_angular` for modes 2..34. `top`/`left` use the corner-at-0 layout.
+#cfg(any(target="native", target="wasm"))
+pub fn hevc_pred_angular(
+  dst : Array[Int32],
+  stride : Int32,
+  size : Int32,
+  top : Array[Int32],
+  left : Array[Int32],
+  c_idx : Int32,
+  mode : Int32,
+  bd : Int32,
+) -> Unit {
+  @hevc_pred_v128.hevc_pred_angular_v128(
+    dst, stride, size, top, left, c_idx, mode, bd,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 pub fn hevc_pred_angular(
   dst : Array[Int32],
   stride : Int32,

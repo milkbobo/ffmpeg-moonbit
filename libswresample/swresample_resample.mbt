@@ -450,28 +450,11 @@ fn SwrResampler::swr_resample_drain(
     for ch in 0..<out.length() {
       let h = self.hist[ch]
       if use_linear {
-        let mut val : Float = 0.0
-        let mut v2 : Float = 0.0
-        for i in 0..<fl {
-          val = val + h[sample_index + i] * bank[base + i]
-          v2 = v2 + h[sample_index + i] * bank[base + i + alloc]
-        }
-        let diff = (v2 - val).to_double() * self.inv_src_incr * frac.to_double()
-        val = Float::from_double(val.to_double() + diff)
-        out[ch][j] = val
+        let (val0, v2) = swr_resample_dot_linear(h, sample_index, bank, base, alloc, fl)
+        let diff = (v2 - val0).to_double() * self.inv_src_incr * frac.to_double()
+        out[ch][j] = Float::from_double(val0.to_double() + diff)
       } else {
-        let mut val : Float = 0.0
-        let mut val2 : Float = 0.0
-        let mut i = 0
-        while i + 1 < fl {
-          val = val + h[sample_index + i] * bank[base + i]
-          val2 = val2 + h[sample_index + i + 1] * bank[base + i + 1]
-          i = i + 2
-        }
-        if i < fl {
-          val = val + h[sample_index + i] * bank[base + i]
-        }
-        out[ch][j] = val + val2
+        out[ch][j] = swr_resample_dot(h, sample_index, bank, base, fl)
       }
     }
     frac = frac + self.dst_incr_mod
@@ -507,4 +490,71 @@ fn SwrResampler::swr_resample_drain(
 /// `av_clip_int16(lrintf(..))`.
 pub fn swr_f32_to_s16(y : Float) -> Int32 {
   swr_clip_int16(swr_lrintf((y * (32768.0 : Float)).to_double()))
+}
+
+///|
+#cfg(any(target="native", target="wasm", target="wasm-gc"))
+fn swr_resample_dot(
+  h : Array[Float],
+  h_off : Int32,
+  bank : FixedArray[Float],
+  b_off : Int32,
+  fl : Int32,
+) -> Float {
+  swr_resample_dot_v128(h, h_off, bank, b_off, fl)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm", target="wasm-gc")))
+fn swr_resample_dot(
+  h : Array[Float],
+  h_off : Int32,
+  bank : FixedArray[Float],
+  b_off : Int32,
+  fl : Int32,
+) -> Float {
+  let mut val : Float = 0.0
+  let mut val2 : Float = 0.0
+  let mut i = 0
+  while i + 1 < fl {
+    val = val + h[h_off + i] * bank[b_off + i]
+    val2 = val2 + h[h_off + i + 1] * bank[b_off + i + 1]
+    i = i + 2
+  }
+  if i < fl {
+    val = val + h[h_off + i] * bank[b_off + i]
+  }
+  val + val2
+}
+
+///|
+#cfg(any(target="native", target="wasm", target="wasm-gc"))
+fn swr_resample_dot_linear(
+  h : Array[Float],
+  h_off : Int32,
+  bank : FixedArray[Float],
+  b_off : Int32,
+  alloc : Int32,
+  fl : Int32,
+) -> (Float, Float) {
+  swr_resample_dot_linear_v128(h, h_off, bank, b_off, alloc, fl)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm", target="wasm-gc")))
+fn swr_resample_dot_linear(
+  h : Array[Float],
+  h_off : Int32,
+  bank : FixedArray[Float],
+  b_off : Int32,
+  alloc : Int32,
+  fl : Int32,
+) -> (Float, Float) {
+  let mut val : Float = 0.0
+  let mut v2 : Float = 0.0
+  for i in 0..<fl {
+    val = val + h[h_off + i] * bank[b_off + i]
+    v2 = v2 + h[h_off + i] * bank[b_off + alloc + i]
+  }
+  (val, v2)
 }

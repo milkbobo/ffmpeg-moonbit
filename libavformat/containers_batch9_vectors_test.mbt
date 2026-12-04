@@ -79,7 +79,9 @@ fn vec_aa_mp3() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_aa_mp3_mp3() -> String { "677700265a3efeff0aafb720cc86a1aa" }
+fn ref_stream_md5_aa_mp3_mp3() -> String {
+  "677700265a3efeff0aafb720cc86a1aa"
+}
 
 ///|
 fn vec_aa_sipr() -> Bytes {
@@ -106,7 +108,9 @@ fn vec_aa_sipr() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_aa_sipr_sipr() -> String { "4a1bddc971c41a530bba87b5c53d273a" }
+fn ref_stream_md5_aa_sipr_sipr() -> String {
+  "4a1bddc971c41a530bba87b5c53d273a"
+}
 
 ///|
 fn vec_nuv_pcm() -> Bytes {
@@ -135,7 +139,9 @@ fn vec_nuv_pcm() -> Bytes {
 }
 
 ///|
-fn ref_md5_nuv_pcm_pcm() -> String { "13f182e5afdf00d630ae51f0fb3bbcc0" }
+fn ref_md5_nuv_pcm_pcm() -> String {
+  "13f182e5afdf00d630ae51f0fb3bbcc0"
+}
 
 ///|
 fn vec_nuv_mp3() -> Bytes {
@@ -285,7 +291,9 @@ fn vec_nuv_mp3() -> Bytes {
 }
 
 ///|
-fn ref_stream_md5_nuv_mp3_mp3() -> String { "64f5f0a87f57ec4a77bd812c056e64d1" }
+fn ref_stream_md5_nuv_mp3_mp3() -> String {
+  "64f5f0a87f57ec4a77bd812c056e64d1"
+}
 
 ///|
 fn vec_mv_v2() -> Bytes {
@@ -350,7 +358,9 @@ fn vec_mv_v2() -> Bytes {
 }
 
 ///|
-fn ref_md5_mv_v2_pcm() -> String { "0416c6c6ad77fc2e424ea2c2a16eec45" }
+fn ref_md5_mv_v2_pcm() -> String {
+  "0416c6c6ad77fc2e424ea2c2a16eec45"
+}
 
 ///|
 fn vec_mv_v3() -> Bytes {
@@ -381,7 +391,9 @@ fn vec_mv_v3() -> Bytes {
 }
 
 ///|
-fn ref_md5_mv_v3_pcm() -> String { "956b8cd1006d4f427e4b7fd15eb0293e" }
+fn ref_md5_mv_v3_pcm() -> String {
+  "956b8cd1006d4f427e4b7fd15eb0293e"
+}
 
 ///|
 fn vec_wsvqa_snd0() -> Bytes {
@@ -403,7 +415,9 @@ fn vec_wsvqa_snd0() -> Bytes {
 }
 
 ///|
-fn ref_md5_wsvqa_snd0_pcm() -> String { "7e6168ac0960f084aff59bff27278ca6" }
+fn ref_md5_wsvqa_snd0_pcm() -> String {
+  "7e6168ac0960f084aff59bff27278ca6"
+}
 
 ///|
 fn vec_wsvqa_snd1() -> Bytes {
@@ -420,7 +434,9 @@ fn vec_wsvqa_snd1() -> Bytes {
 }
 
 ///|
-fn ref_md5_wsvqa_snd1_pcm() -> String { "9ee07710417c0f36d29f16978730c734" }
+fn ref_md5_wsvqa_snd1_pcm() -> String {
+  "9ee07710417c0f36d29f16978730c734"
+}
 
 ///|
 fn vec_wsvqa_snd2() -> Bytes {
@@ -438,7 +454,9 @@ fn vec_wsvqa_snd2() -> Bytes {
 }
 
 ///|
-fn ref_md5_wsvqa_snd2_pcm() -> String { "f06e55495bb77b50ecd9622a181dfb0a" }
+fn ref_md5_wsvqa_snd2_pcm() -> String {
+  "f06e55495bb77b50ecd9622a181dfb0a"
+}
 
 ///|
 fn vec_siff_soun() -> Bytes {
@@ -452,7 +470,9 @@ fn vec_siff_soun() -> Bytes {
 }
 
 ///|
-fn ref_md5_siff_soun_pcm() -> String { "0be159cd27bc244a10eb885ac671de3b" }
+fn ref_md5_siff_soun_pcm() -> String {
+  "0be159cd27bc244a10eb885ac671de3b"
+}
 
 ///|
 fn vec_siff_vbv1() -> Bytes {
@@ -469,7 +489,9 @@ fn vec_siff_vbv1() -> Bytes {
 }
 
 ///|
-fn ref_md5_siff_vbv1_pcm() -> String { "c5b80e86bab1ba652b532e3325c92b70" }
+fn ref_md5_siff_vbv1_pcm() -> String {
+  "c5b80e86bab1ba652b532e3325c92b70"
+}
 
 ///|
 fn vec_dcstr_pcm() -> Bytes {
@@ -620,7 +642,9 @@ fn vec_dcstr_pcm() -> Bytes {
 }
 
 ///|
-fn ref_md5_dcstr_pcm_pcm() -> String { "becbf71695ed55a5d9064e07e713e535" }
+fn ref_md5_dcstr_pcm_pcm() -> String {
+  "becbf71695ed55a5d9064e07e713e535"
+}
 
 ///|
 fn vec_musx_ps2() -> Bytes {
@@ -771,7 +795,9 @@ fn vec_musx_ps2() -> Bytes {
 }
 
 ///|
-fn ref_md5_musx_ps2_pcm() -> String { "428a74ea4fee49ba158313b40cba4622" }
+fn ref_md5_musx_ps2_pcm() -> String {
+  "428a74ea4fee49ba158313b40cba4622"
+}
 
 ///|
 fn vec_argo_cvg() -> Bytes {
@@ -785,4 +811,6 @@ fn vec_argo_cvg() -> Bytes {
 }
 
 ///|
-fn ref_md5_argo_cvg_pcm() -> String { "d457c5922dcb608da28a1f232f701c28" }
+fn ref_md5_argo_cvg_pcm() -> String {
+  "d457c5922dcb608da28a1f232f701c28"
+}

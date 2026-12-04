@@ -114,7 +114,8 @@ pub fn av_aix_open(data : Bytes) -> Result[AixDemux, String] {
       return Err("aix: missing initial AIXP extradata chunk")
     }
     let size_u = aix_be32(data, pos + 4)
-    if size_u <= 8U || pos.to_uint64() + 8UL + size_u.to_uint64() > n.to_uint64() {
+    if size_u <= 8U ||
+      pos.to_uint64() + 8UL + size_u.to_uint64() > n.to_uint64() {
       return Err("aix: invalid extradata chunk size")
     }
     let ed_len = (size_u - 8U).reinterpret_as_int()
@@ -185,9 +186,9 @@ pub fn av_aix_open(data : Bytes) -> Result[AixDemux, String] {
     }
     let payload = Bytes::makei(pay_len, j => data[pay_start + j])
     let pts = stream_pts[idx]
-    packets.push({ stream_index: idx, data: payload, pts, duration: dur })
+    packets.push({ stream_index: idx, data: payload, pts, duration: dur, })
     stream_pts[idx] = pts + dur
   }
 
-  Ok({ streams, packets })
+  Ok({ streams, packets, })
 }

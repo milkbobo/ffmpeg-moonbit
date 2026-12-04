@@ -166,6 +166,24 @@ let aac_long_stop : Int32 = 3
 /// `2*len` entries — `dst[k] = src0[k]*win[2len-1-k] - src1[len-1-k]*win[k]`
 /// for `k < len` and `dst[len+j] = src0[len-1-j]*win[len-1-j] +
 /// src1[j]*win[len+j]` for the second half.
+#cfg(any(target="native", target="wasm"))
+fn aac_fmul_window(
+  dst : Array[Double],
+  dstoff : Int32,
+  src0 : Array[Double],
+  src0off : Int32,
+  src1 : Array[Double],
+  s1off : Int32,
+  win : Array[Double],
+  len : Int32,
+) -> Unit {
+  @float_dsp_v128.vector_dmul_window_off_v128(
+    dst, dstoff, src0, src0off, src1, s1off, win, len,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_fmul_window(
   dst : Array[Double],
   dstoff : Int32,

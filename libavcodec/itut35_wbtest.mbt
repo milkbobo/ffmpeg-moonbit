@@ -518,7 +518,6 @@ test "itut35: parse_payload fills the T.35 meta slots" {
   assert_eq(meta.aom_film_grain.enable, 0)
 }
 
-
 ///|
 /// 9.0.3: a luma scaling point whose x repeats the previous point is
 /// rejected; strictly increasing x is still accepted.
@@ -563,7 +562,7 @@ test "itut35: AOM film grain duplicate y scaling points are rejected" {
   // delta 0: x repeats -> rejected
   assert_true(
     parse_aom_film_grain_sets(new_aom_fgs1_params(), bits_pack_be(build(0)))
-      is Err(_),
+    is Err(_),
   )
   // delta 1: strictly increasing x -> accepted
   let s = new_aom_fgs1_params()

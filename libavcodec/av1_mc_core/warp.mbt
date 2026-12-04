@@ -65,7 +65,45 @@ fn av1_mc_warp_mid_rows(
 
 ///|
 /// Warp-affine predicted 8x8 pixel block.
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_warp_affine_8x8(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  ox : Int32,
+  oy : Int32,
+  abcd : FixedArray[Int32],
+  mx : Int32,
+  my : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_warp_affine_8x8_v128(
+    src, stride, width, height, ox, oy, abcd, mx, my, bitdepth,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_warp_affine_8x8(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  ox : Int32,
+  oy : Int32,
+  abcd : FixedArray[Int32],
+  mx : Int32,
+  my : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_warp_affine_8x8_scalar(
+    src, stride, width, height, ox, oy, abcd, mx, my, bitdepth,
+  )
+}
+
+///|
+fn av1_mc_warp_affine_8x8_scalar(
   src : FixedArray[Int32],
   stride : Int32,
   width : Int32,
@@ -104,7 +142,45 @@ pub fn av1_mc_warp_affine_8x8(
 ///|
 /// Warp-affine 8x8 `prep` block: biased intermediate samples for compound
 /// prediction (dav1d `warp_affine_8x8t_c`).
+#cfg(any(target="native", target="wasm"))
 pub fn av1_mc_warp_affine_8x8t(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  ox : Int32,
+  oy : Int32,
+  abcd : FixedArray[Int32],
+  mx : Int32,
+  my : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_warp_affine_8x8t_v128(
+    src, stride, width, height, ox, oy, abcd, mx, my, bitdepth,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+pub fn av1_mc_warp_affine_8x8t(
+  src : FixedArray[Int32],
+  stride : Int32,
+  width : Int32,
+  height : Int32,
+  ox : Int32,
+  oy : Int32,
+  abcd : FixedArray[Int32],
+  mx : Int32,
+  my : Int32,
+  bitdepth : Int32,
+) -> FixedArray[Int32] {
+  av1_mc_warp_affine_8x8t_scalar(
+    src, stride, width, height, ox, oy, abcd, mx, my, bitdepth,
+  )
+}
+
+///|
+fn av1_mc_warp_affine_8x8t_scalar(
   src : FixedArray[Int32],
   stride : Int32,
   width : Int32,

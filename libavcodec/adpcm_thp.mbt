@@ -158,8 +158,10 @@ pub fn ThpAdpcmDecoder::decode_planar(
           (packed >> 4) & 0x0f
         }
         let nibble = if code < 8 { code } else { code - 16 }
-        let pred = (state.sample1.to_int64() * factor1 +
-          state.sample2.to_int64() * factor2) >>
+        let pred = (
+            state.sample1.to_int64() * factor1 +
+            state.sample2.to_int64() * factor2
+          ) >>
           11
         let sample = adpcm_clip_int16(pred.to_int() + (nibble << exp))
         state.sample2 = state.sample1

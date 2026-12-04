@@ -225,8 +225,8 @@ pub fn av_matroska_parse_cues(data : Bytes) -> Result[MkvCues, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  if hsize < 0L {
-    return Err("mkv: EBML header size unknown")
+  if hsize < 0L || (pos + hlen + hslen).to_int64() + hsize > n.to_int64() {
+    return Err("mkv: invalid EBML header size")
   }
   pos = pos + hlen + hslen + hsize.to_int()
   // Segment.
@@ -266,9 +266,14 @@ pub fn av_matroska_parse_cues(data : Bytes) -> Result[MkvCues, String] {
     if size < 0L {
       return Err("mkv: unknown-size level-1 element not supported")
     }
+    let end64 = body.to_int64() + size
     if id == 0x1C53BB6BL {
       let cues : Array[MkvCue] = []
-      let end = body + size.to_int()
+      let end = if end64 > segment_end.to_int64() {
+        segment_end
+      } else {
+        end64.to_int()
+      }
       let mut q = body
       while q < end {
         let (cid, cil) = match cue_id(data, q) {
@@ -293,7 +298,10 @@ pub fn av_matroska_parse_cues(data : Bytes) -> Result[MkvCues, String] {
       }
       return Ok({ segment_data_start: segment_start.to_int64(), cues, })
     }
-    p = body + size.to_int()
+    if end64 > segment_end.to_int64() {
+      return Err("mkv: truncated Segment element")
+    }
+    p = end64.to_int()
   }
   Err("mkv: no Cues element")
 }

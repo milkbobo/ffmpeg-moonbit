@@ -226,7 +226,11 @@ pub fn av_wsvqa_open(data : Bytes) -> Result[WsVqaDemux, String] {
       pos += csize + skip_byte
     } else if is_vqfr {
       let payload = if vqfl_pos >= 0 && vqfl_size > 0 {
-        let pad_vqfl = if (vqfl_size & 1) == 1 { vqfl_size + 1 } else { vqfl_size }
+        let pad_vqfl = if (vqfl_size & 1) == 1 {
+          vqfl_size + 1
+        } else {
+          vqfl_size
+        }
         let combined : Array[Byte] = Array(capacity=csize + pad_vqfl)
         for i = 0; i < csize; i = i + 1 {
           combined.push(data[pos + i])
@@ -240,12 +244,7 @@ pub fn av_wsvqa_open(data : Bytes) -> Result[WsVqaDemux, String] {
       } else {
         Bytes::makei(csize, i => data[pos + i])
       }
-      packets.push({
-        stream_index: 0,
-        data: payload,
-        pts: v_pts,
-        duration: 1L,
-      })
+      packets.push({ stream_index: 0, data: payload, pts: v_pts, duration: 1L, })
       v_pts += 1L
       pos += csize + skip_byte
     } else {
@@ -253,7 +252,7 @@ pub fn av_wsvqa_open(data : Bytes) -> Result[WsVqaDemux, String] {
     }
   }
 
-  Ok({ version, fps, streams, packets })
+  Ok({ version, fps, streams, packets, })
 }
 
 // ---------------------------------------------------------------------------
@@ -293,8 +292,10 @@ pub fn av_siff_probe(data : Bytes) -> Int32 {
     return 0
   }
   if ws_match4(data, 0, b'S', b'I', b'F', b'F') &&
-    (ws_match4(data, 8, b'S', b'O', b'U', b'N') ||
-      ws_match4(data, 8, b'V', b'B', b'V', b'1')) {
+    (
+      ws_match4(data, 8, b'S', b'O', b'U', b'N') ||
+      ws_match4(data, 8, b'V', b'B', b'V', b'1')
+    ) {
     probe_score_max
   } else {
     0
@@ -348,7 +349,7 @@ pub fn av_siff_open(data : Bytes) -> Result[SiffDemux, String] {
       pts += sz.to_int64()
       pos += sz
     }
-    Ok({ is_sound_only: true, streams, packets })
+    Ok({ is_sound_only: true, streams, packets, })
   } else {
     // VBV1 video + optional audio
     if n < 60 ||
@@ -453,6 +454,6 @@ pub fn av_siff_open(data : Bytes) -> Result[SiffDemux, String] {
       pos += vsize
     }
 
-    Ok({ is_sound_only: false, streams, packets })
+    Ok({ is_sound_only: false, streams, packets, })
   }
 }

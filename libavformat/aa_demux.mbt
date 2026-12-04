@@ -310,7 +310,7 @@ pub fn av_aa_open(
     }
     let start_ms = cum_bytes * 8000L / bit_rate.to_int64()
     let end_ms = (cum_bytes + ch_size.to_int64()) * 8000L / bit_rate.to_int64()
-    chapters.push({ index: ch_idx, start_ms, end_ms })
+    chapters.push({ index: ch_idx, start_ms, end_ms, })
     ch_idx += 1
     cum_bytes += ch_size.to_int64()
 
@@ -358,10 +358,7 @@ pub fn av_aa_open(
           } else {
             104
           }
-          packets.push({
-            data: Bytes::makei(sz, i => decrypted[off + i]),
-            pts,
-          })
+          packets.push({ data: Bytes::makei(sz, i => decrypted[off + i]), pts, })
           off += sz
           pts += 1L
         }

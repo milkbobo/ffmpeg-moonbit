@@ -68,6 +68,33 @@ fn h264_deblock_abs(v : Int32) -> Int32 {
 /// `h264_loop_filter_luma`: `tc0 < 0` skips the whole group (bS == 0).
 /// `along` is the C `inner_iters` (4 for the 16-sample luma edge, 2 for the
 /// 8-sample chroma edge).
+#cfg(any(target="native", target="wasm"))
+fn h264_lf_luma(
+  data : Array[Int32],
+  start : Int32,
+  xstep : Int32,
+  ystep : Int32,
+  along : Int32,
+  alpha : Int32,
+  beta : Int32,
+  tc0 : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_deblock_v128.h264_lf_luma_v128(
+    data,
+    start,
+    xstep,
+    ystep,
+    along,
+    alpha,
+    beta,
+    tc0,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_lf_luma(
   data : Array[Int32],
   start : Int32,
@@ -139,6 +166,31 @@ fn h264_lf_luma(
 
 ///|
 /// `h264_loop_filter_luma_intra`: the bS == 4 (strong) intra edge filter. */
+#cfg(any(target="native", target="wasm"))
+fn h264_lf_luma_intra(
+  data : Array[Int32],
+  start : Int32,
+  xstep : Int32,
+  ystep : Int32,
+  along : Int32,
+  alpha : Int32,
+  beta : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_deblock_v128.h264_lf_luma_intra_v128(
+    data,
+    start,
+    xstep,
+    ystep,
+    along,
+    alpha,
+    beta,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_lf_luma_intra(
   data : Array[Int32],
   start : Int32,
@@ -191,6 +243,33 @@ fn h264_lf_luma_intra(
 ///|
 /// `h264_loop_filter_chroma`: `tc` is already `tc0_table[index][bS] + 1`, and a
 /// non-positive value skips the group (`tc0_table` uses -1 for bS == 0).
+#cfg(any(target="native", target="wasm"))
+fn h264_lf_chroma(
+  data : Array[Int32],
+  start : Int32,
+  xstep : Int32,
+  ystep : Int32,
+  along : Int32,
+  alpha : Int32,
+  beta : Int32,
+  tc : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_deblock_v128.h264_lf_chroma_v128(
+    data,
+    start,
+    xstep,
+    ystep,
+    along,
+    alpha,
+    beta,
+    tc,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_lf_chroma(
   data : Array[Int32],
   start : Int32,
@@ -231,6 +310,31 @@ fn h264_lf_chroma(
 
 ///|
 /// `h264_loop_filter_chroma_intra`: the bS == 4 chroma edge filter. */
+#cfg(any(target="native", target="wasm"))
+fn h264_lf_chroma_intra(
+  data : Array[Int32],
+  start : Int32,
+  xstep : Int32,
+  ystep : Int32,
+  along : Int32,
+  alpha : Int32,
+  beta : Int32,
+  bit_depth~ : Int32 = 8,
+) -> Unit {
+  @h264_deblock_v128.h264_lf_chroma_intra_v128(
+    data,
+    start,
+    xstep,
+    ystep,
+    along,
+    alpha,
+    beta,
+    bit_depth~,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn h264_lf_chroma_intra(
   data : Array[Int32],
   start : Int32,

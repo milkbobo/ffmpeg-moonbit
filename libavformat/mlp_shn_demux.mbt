@@ -48,13 +48,13 @@ pub fn MlpDemux::packet_data(
 }
 
 ///|
-fn mlp_be16(buf : Bytes, pos : Int) -> UInt32 {
+fn mlp_be16(buf : Bytes, pos : Int32) -> UInt32 {
   (buf[pos].to_int().reinterpret_as_uint() << 8) |
   buf[pos + 1].to_int().reinterpret_as_uint()
 }
 
 ///|
-fn mlp_be32(buf : Bytes, pos : Int) -> UInt32 {
+fn mlp_be32(buf : Bytes, pos : Int32) -> UInt32 {
   (buf[pos].to_int().reinterpret_as_uint() << 24) |
   (buf[pos + 1].to_int().reinterpret_as_uint() << 16) |
   (buf[pos + 2].to_int().reinterpret_as_uint() << 8) |
@@ -276,8 +276,8 @@ pub struct ShortenDemux {
 ///|
 priv struct ShnBitReader {
   data : Bytes
-  mut bit_pos : Int
-  total_bits : Int
+  mut bit_pos : Int32
+  total_bits : Int32
 }
 
 ///|

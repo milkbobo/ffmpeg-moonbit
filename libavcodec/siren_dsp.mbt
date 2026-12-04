@@ -22,8 +22,12 @@ fn SirenDecoder::synthesize(self : SirenDecoder) -> Array[Double] {
   }
   let samples = Array::make(siren_frame_size, 0.0)
   if siren_window_simd(
-    samples, self.imdct_prev, self.imdct_out, self.window, half,
-  ) {
+      samples,
+      self.imdct_prev,
+      self.imdct_out,
+      self.window,
+      half,
+    ) {
     return samples
   }
   for k in 0..<half {

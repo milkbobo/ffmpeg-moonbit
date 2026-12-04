@@ -19,5 +19,11 @@ fn playback_decode_wavpack_packet(
     Err(e) => raise DecodeError(e)
   }
   let scale = if out.bits <= 16 { 32768.0 } else { 2147483648.0 }
-  playback_integer_audio_frame(out.samples, out.channels, out.sample_rate, scale, pts)
+  playback_integer_audio_frame(
+    out.samples,
+    out.channels,
+    out.sample_rate,
+    scale,
+    pts,
+  )
 }

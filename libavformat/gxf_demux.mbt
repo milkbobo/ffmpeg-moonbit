@@ -70,7 +70,7 @@ fn gxf_pad2(n : Int32) -> String {
 
 ///|
 fn gxf_format_timecode(timecode : UInt32, fields_per_frame : Int32) -> String? {
-  if (timecode >> 31) != 0U {
+  if timecode >> 31 != 0U {
     return None
   }
   let field = (timecode & 0xffU).reinterpret_as_int()
@@ -138,7 +138,7 @@ fn gxf_parse_packet_header(data : Bytes, pos : Int32) -> (Int32, Int32)? {
   }
   let pkt_type = data[pos + 5].to_int()
   let raw_len = gxf_be32(data, pos + 6)
-  if (raw_len >> 24) != 0U || raw_len < 16U {
+  if raw_len >> 24 != 0U || raw_len < 16U {
     return None
   }
   if gxf_be32(data, pos + 10) != 0U ||
@@ -464,7 +464,7 @@ pub fn av_gxf_open(data : Bytes) -> Result[GxfDemux, String] {
           }
           if pay_len > 0 && pay_start + pay_len <= pkt_end {
             let payload = Bytes::makei(pay_len, i => data[pay_start + i])
-            packets.push({ stream_index: sidx, data: payload, pts: field_nr })
+            packets.push({ stream_index: sidx, data: payload, pts: field_nr, })
           }
         }
         None => ()

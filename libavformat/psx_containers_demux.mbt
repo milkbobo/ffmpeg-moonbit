@@ -73,7 +73,7 @@ fn psxc_slice_packets(
     let avail = n - pos
     let sz = if avail < block_align { avail } else { block_align }
     let payload = Bytes::makei(sz, i => data[pos + i])
-    packets.push({ data: payload, pts })
+    packets.push({ data: payload, pts, })
     let step : Int64 = if is_pcm16 {
       (sz / (2 * channels)).to_int64()
     } else {
@@ -184,9 +184,9 @@ pub fn av_vpk_open(data : Bytes) -> Result[PsxContainerDemux, String] {
   }
   let block_count = (duration + samples_per_block - 1L) / samples_per_block
   let last_block_size = ((duration - (block_count - 1L) * samples_per_block) *
-    16L /
-    28L *
-    channels.to_int64()).to_int()
+  16L /
+  28L *
+  channels.to_int64()).to_int()
   if last_block_size < 0 || last_block_size > block_align {
     return Err("vpk: invalid last_block_size")
   }
@@ -203,7 +203,7 @@ pub fn av_vpk_open(data : Bytes) -> Result[PsxContainerDemux, String] {
       let avail = n - pos
       let sz = if avail < block_align { avail } else { block_align }
       let payload = Bytes::makei(sz, i => data[pos + i])
-      packets.push({ data: payload, pts })
+      packets.push({ data: payload, pts, })
       pts += (sz / (16 * channels) * 28).to_int64()
       pos += sz
     } else if last_block_size > 0 {
@@ -222,7 +222,7 @@ pub fn av_vpk_open(data : Bytes) -> Result[PsxContainerDemux, String] {
         pos += per_ch_size + per_ch_skip
       }
       if !truncated && !out.is_empty() {
-        packets.push({ data: Bytes::from_array(out), pts })
+        packets.push({ data: Bytes::from_array(out), pts, })
       }
     }
   }
@@ -322,10 +322,12 @@ pub fn av_xvag_open(data : Bytes) -> Result[PsxContainerDemux, String] {
     psxc_le32(data, 40)
   }).reinterpret_as_int()
   let duration = (if big_endian {
-    psxc_be32(data, 48)
-  } else {
-    psxc_le32(data, 48)
-  }).to_uint64().reinterpret_as_int64()
+      psxc_be32(data, 48)
+    } else {
+      psxc_le32(data, 48)
+    })
+    .to_uint64()
+    .reinterpret_as_int64()
   let sample_rate = (if big_endian {
     psxc_be32(data, 60)
   } else {
@@ -351,7 +353,7 @@ pub fn av_xvag_open(data : Bytes) -> Result[PsxContainerDemux, String] {
         for f in track.frames {
           let start = f.pos.to_int()
           let pkt_bytes = Bytes::makei(f.size, i => raw[start + i])
-          packets.push({ data: pkt_bytes, pts: f.pts })
+          packets.push({ data: pkt_bytes, pts: f.pts, })
         }
       Err(_) => {
         let mut pos = 0
@@ -362,10 +364,7 @@ pub fn av_xvag_open(data : Bytes) -> Result[PsxContainerDemux, String] {
           } else {
             0x1000
           }
-          packets.push({
-            data: Bytes::makei(sz, i => raw[pos + i]),
-            pts,
-          })
+          packets.push({ data: Bytes::makei(sz, i => raw[pos + i]), pts, })
           pts += 1L
           pos += sz
         }

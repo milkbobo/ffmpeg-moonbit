@@ -297,7 +297,7 @@ fn avi_add_index_entry(
   size : Int32,
   keyframe : Bool,
 ) -> Unit {
-  let entry : AviIndexEntry = { pos, timestamp, size, keyframe }
+  let entry : AviIndexEntry = { pos, timestamp, size, keyframe, }
   let n = entries.length()
   if n == 0 || entries[n - 1].timestamp < timestamp {
     entries.push(entry)
@@ -390,7 +390,12 @@ fn avi_get_stream_idx(d0 : Int32, d1 : Int32) -> Int32 {
 }
 
 ///|
-fn avi_rescale_to_us(ts : Int64, scale : UInt32, rate : UInt32, div : Int32) -> Int64 {
+fn avi_rescale_to_us(
+  ts : Int64,
+  scale : UInt32,
+  rate : UInt32,
+  div : Int32,
+) -> Int64 {
   let d = if div > 1 { div.to_int64() } else { 1L }
   let num = scale.to_uint64().reinterpret_as_int64()
   let den = rate.to_uint64().reinterpret_as_int64()
@@ -432,7 +437,7 @@ fn avi_read_odml_index(ctx : AviCtx, frame_num : Int64) -> Result[Unit, String] 
   }
   if ctx.fsize > 0L && base >= ctx.fsize {
     let lo = base & 0xFFFFFFFFL
-    if (base >> 32) == lo && lo < ctx.fsize && ctx.fsize <= 0xFFFFFFFFL {
+    if base >> 32 == lo && lo < ctx.fsize && ctx.fsize <= 0xFFFFFFFFL {
       base = lo
     } else {
       return Err("avi: invalid odml base offset")
@@ -545,7 +550,7 @@ fn avi_sync(ctx : AviCtx, exit_early : Bool) -> Bool {
         break
       }
       let mut n = avi_get_stream_idx(d[0], d[1])
-      if (((i - ctx.last_pkt_pos) & 1L) == 0L) &&
+      if ((i - ctx.last_pkt_pos) & 1L) == 0L &&
         avi_get_stream_idx(d[1], d[2]) < nb_streams {
         i = i + 1L
         continue
@@ -579,9 +584,9 @@ fn avi_sync(ctx : AviCtx, exit_early : Bool) -> Bool {
           ctx.pos = ctx.pos + size
           restart = true
           break
-        } else if ((ast.prefix_count < 5 || sync + 9L > i) &&
-            d[2] < 128 &&
-            d[3] < 128) ||
+        } else if (
+            (ast.prefix_count < 5 || sync + 9L > i) && d[2] < 128 && d[3] < 128
+          ) ||
           d[2] * 256 + d[3] == ast.prefix {
           if exit_early {
             return true
@@ -685,7 +690,7 @@ fn avi_read_idx1(ctx : AviCtx, size : Int64) -> Bool {
     for ast in ctx.streams {
       if !ast.index_entries.is_empty() {
         let e = ast.index_entries[0]
-        ast.index_entries[0] = { ..e, keyframe: true }
+        ast.index_entries[0] = { ..e, keyframe: true, }
       }
     }
   }
@@ -756,7 +761,11 @@ fn avi_check_stream_max_drift(ctx : AviCtx) -> Bool {
       }
       if idx[i] < n {
         let e = ast.index_entries[idx[i]]
-        let div = if ast.sample_size > 1 { ast.sample_size.to_int64() } else { 1L }
+        let div = if ast.sample_size > 1 {
+          ast.sample_size.to_int64()
+        } else {
+          1L
+        }
         let dts = avi_rescale_to_us(e.timestamp / div, ast.scale, ast.rate, 1)
         if dts < min_dts {
           min_dts = dts
@@ -773,7 +782,11 @@ fn avi_check_stream_max_drift(ctx : AviCtx) -> Bool {
       let ast = ctx.streams[i]
       if idx[i] > 0 && min_dts != half_max {
         let e = ast.index_entries[idx[i] - 1]
-        let div = if ast.sample_size > 1 { ast.sample_size.to_int64() } else { 1L }
+        let div = if ast.sample_size > 1 {
+          ast.sample_size.to_int64()
+        } else {
+          1L
+        }
         let dts = avi_rescale_to_us(e.timestamp / div, ast.scale, ast.rate, 1)
         let delta = dts - min_dts
         if dts > max_dts {
@@ -811,7 +824,8 @@ fn avi_guess_ni_flag(ctx : AviCtx) -> Bool {
       let d0 = avi_u8(ctx.data, pos)
       let d1 = avi_u8(ctx.data, pos + 1L)
       let size = avi_le32_i64(ctx.data, pos + 4L)
-      if avi_get_stream_idx(d0, d1) == i && pos + size > ast.index_entries[1].pos {
+      if avi_get_stream_idx(d0, d1) == i &&
+        pos + size > ast.index_entries[1].pos {
         last_start = max64
       }
       if avi_get_stream_idx(d0, d1) == i &&
@@ -849,7 +863,11 @@ fn avi_clean_index(ctx : AviCtx) -> Unit {
     let mut j = 0L
     while j < size {
       let rem = size - j
-      let chunk = if rem < max_chunk.to_int64() { rem.to_int() } else { max_chunk }
+      let chunk = if rem < max_chunk.to_int64() {
+        rem.to_int()
+      } else {
+        max_chunk
+      }
       avi_add_index_entry(ast.index_entries, pos + j, ts + j, chunk, true)
       j = j + max_chunk.to_int64()
     }
@@ -1265,15 +1283,21 @@ pub fn av_avi_open(data : Bytes) -> Result[AviDemux, String] {
           ast.dshow_block_align <= 4 {
           ast.dshow_block_align = 0
         }
-        if (ast.codec == "aac" &&
-          ast.dshow_block_align == 1024 &&
-          ast.sample_size == 1024) ||
-          (ast.codec == "aac" &&
-          ast.dshow_block_align == 4096 &&
-          ast.sample_size == 4096) ||
-          (ast.codec == "mp3" &&
-          ast.dshow_block_align == 1152 &&
-          ast.sample_size == 1152) {
+        if (
+            ast.codec == "aac" &&
+            ast.dshow_block_align == 1024 &&
+            ast.sample_size == 1024
+          ) ||
+          (
+            ast.codec == "aac" &&
+            ast.dshow_block_align == 4096 &&
+            ast.sample_size == 4096
+          ) ||
+          (
+            ast.codec == "mp3" &&
+            ast.dshow_block_align == 1152 &&
+            ast.sample_size == 1152
+          ) {
           ast.sample_size = 0
         }
       } else if codec_type == Subtitle {
@@ -1565,7 +1589,7 @@ fn avi_playback_open(
       }
     }
   }
-  { format_name, streams, source: Avi(demux, merged), cursor: [0] }
+  { format_name, streams, source: Avi(demux, merged), cursor: [0], }
 }
 
 ///|
@@ -1588,7 +1612,7 @@ fn avi_open_audio_decoder(
         Ok(v) => v
         Err(e) => raise DecodeError(e)
       }
-      { dec: G726(dec), channels: 1, sample_rate: info.sample_rate }
+      { dec: G726(dec), channels: 1, sample_rate: info.sample_rate, }
     }
     "gsm_ms" if wf.block_align != 65 =>
       raise UnsupportedCodec(
@@ -1603,19 +1627,24 @@ fn avi_open_audio_decoder(
           bits_per_coded_sample=wf.bits_per_sample,
         ) {
         Ok(dec) =>
-          { dec: Adpcm(dec), channels: info.channels, sample_rate: info.sample_rate }
+          {
+            dec: Adpcm(dec),
+            channels: info.channels,
+            sample_rate: info.sample_rate,
+          }
         Err(e) => raise DecodeError(e)
       }
     "wmav1" | "wmav2" => {
       let version = if info.codec_id == "wmav1" { 1 } else { 2 }
       let offset = if version == 1 { 2 } else { 4 }
       let flags2 = if wf.extradata.length() >= offset + 2 {
-        wf.extradata[offset].to_int() |
-        (wf.extradata[offset + 1].to_int() << 8)
+        wf.extradata[offset].to_int() | (wf.extradata[offset + 1].to_int() << 8)
       } else {
         0
       }
-      let flags2 = if version == 2 && wf.extradata.length() >= 8 && flags2 == 0xD {
+      let flags2 = if version == 2 &&
+        wf.extradata.length() >= 8 &&
+        flags2 == 0xD {
         flags2 & -5
       } else {
         flags2
@@ -1682,13 +1711,8 @@ fn avi_open_audio_decoder(
         Ok(dec) => dec
         Err(e) => raise DecodeError(e)
       }
-      {
-        dec: WmaVoice(dec, Ref([])),
-        channels: 1,
-        sample_rate: wf.sample_rate,
-      }
+      { dec: WmaVoice(dec, Ref([])), channels: 1, sample_rate: wf.sample_rate, }
     }
     _ => AudioDecoder::open(info)
   }
 }
-

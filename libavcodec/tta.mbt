@@ -157,7 +157,14 @@ fn tta_filter_process(
   encode~ : Bool = false,
 ) -> Int32 {
   let (out, error) = @ttadsp_v128.tta_filter_process_v128(
-    f.qm, f.dx, f.dl, f.error, input, shift, round, encode,
+    f.qm,
+    f.dx,
+    f.dl,
+    f.error,
+    input,
+    shift,
+    round,
+    encode,
   )
   f.error = error
   out

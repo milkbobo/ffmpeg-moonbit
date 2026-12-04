@@ -46,6 +46,13 @@ fn aac_sbr_imdct64(
 
 ///|
 /// `sbr_sum64x5_c`: z[k] = sum of z[k + 64n], n in 0..5, k < 64.
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_sum64x5(z : Array[Double]) -> Unit {
+  @sbr_dsp_v128.sbr_sum64x5_v128(z)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_sum64x5(z : Array[Double]) -> Unit {
   for k in 0..<64 {
     z[k] = z[k] + z[k + 64] + z[k + 128] + z[k + 192] + z[k + 256]
@@ -55,6 +62,13 @@ fn aac_sbr_sum64x5(z : Array[Double]) -> Unit {
 ///|
 /// `sbr_qmf_pre_shuffle_c`: packs the 64 folded values at z[0..63] into the
 /// 64-float (32 interleaved pair) IMDCT input at z[64..127].
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_qmf_pre_shuffle(z : Array[Double]) -> Unit {
+  @sbr_dsp_v128.sbr_qmf_pre_shuffle_v128(z)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_qmf_pre_shuffle(z : Array[Double]) -> Unit {
   z[64] = z[0]
   z[65] = z[1]
@@ -72,6 +86,17 @@ fn aac_sbr_qmf_pre_shuffle(z : Array[Double]) -> Unit {
 
 ///|
 /// `sbr_qmf_post_shuffle_c`: w_buf[32][2] from the 64 IMDCT outputs z[0..63].
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_qmf_post_shuffle(
+  w : Array[Double],
+  w_off : Int32,
+  z : Array[Double],
+) -> Unit {
+  @sbr_dsp_v128.sbr_qmf_post_shuffle_v128(w, w_off, z)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_qmf_post_shuffle(
   w : Array[Double],
   w_off : Int32,
@@ -89,6 +114,13 @@ fn aac_sbr_qmf_post_shuffle(
 
 ///|
 /// `sbr_neg_odd_64_c`: negate entries 1, 3, 5, ... of a 64-array.
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_neg_odd_64(x : Array[Double], off : Int32) -> Unit {
+  @sbr_dsp_v128.sbr_neg_odd_64_v128(x, off)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_neg_odd_64(x : Array[Double], off : Int32) -> Unit {
   let mut i = 1
   while i < 64 {
@@ -100,6 +132,18 @@ fn aac_sbr_neg_odd_64(x : Array[Double], off : Int32) -> Unit {
 
 ///|
 /// `sbr_qmf_deint_neg_c` (downsampled synthesis).
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_qmf_deint_neg(
+  v : Array[Double],
+  v_off : Int32,
+  src : Array[Double],
+  s_off : Int32,
+) -> Unit {
+  @sbr_dsp_v128.sbr_qmf_deint_neg_v128(v, v_off, src, s_off)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_qmf_deint_neg(
   v : Array[Double],
   v_off : Int32,
@@ -114,6 +158,20 @@ fn aac_sbr_qmf_deint_neg(
 
 ///|
 /// `sbr_qmf_deint_bfly_c` (synthesis).
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_qmf_deint_bfly(
+  v : Array[Double],
+  v_off : Int32,
+  src0 : Array[Double],
+  s0 : Int32,
+  src1 : Array[Double],
+  s1 : Int32,
+) -> Unit {
+  @sbr_dsp_v128.sbr_qmf_deint_bfly_v128(v, v_off, src0, s0, src1, s1)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_qmf_deint_bfly(
   v : Array[Double],
   v_off : Int32,
@@ -130,6 +188,13 @@ fn aac_sbr_qmf_deint_bfly(
 
 ///|
 /// `sbr_sum_square_c` over an interleaved [n][2] run.
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_sum_square(x : Array[Double], off : Int32, n : Int32) -> Double {
+  @sbr_dsp_v128.sbr_sum_square_v128(x, off, n)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_sum_square(x : Array[Double], off : Int32, n : Int32) -> Double {
   let mut sum0 = 0.0
   let mut sum1 = 0.0
@@ -146,6 +211,17 @@ fn aac_sbr_sum_square(x : Array[Double], off : Int32, n : Int32) -> Double {
 
 ///|
 /// `sbr_autocorrelate_c` (faster variant, exact transcription).
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_autocorrelate(
+  x_low : Array[Double],
+  x_off : Int32,
+  phi : Array[Double],
+) -> Unit {
+  @sbr_dsp_v128.sbr_autocorrelate_v128(x_low, x_off, phi)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_autocorrelate(
   x_low : Array[Double],
   x_off : Int32,
@@ -198,6 +274,27 @@ fn aac_sbr_autocorrelate(
 
 ///|
 /// `sbr_hf_gen_c` kernel: one HF band row.
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_hf_gen_c(
+  x_high : Array[Double],
+  xh_off : Int32,
+  x_low : Array[Double],
+  xl_off : Int32,
+  alpha0 : Array[Double],
+  a0 : Int32,
+  alpha1 : Array[Double],
+  a1 : Int32,
+  bw : Double,
+  start : Int32,
+  end_ : Int32,
+) -> Unit {
+  @sbr_dsp_v128.sbr_hf_gen_v128(
+    x_high, xh_off, x_low, xl_off, alpha0, a0, alpha1, a1, bw, start, end_,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_hf_gen_c(
   x_high : Array[Double],
   xh_off : Int32,
@@ -236,6 +333,22 @@ fn aac_sbr_hf_gen_c(
 
 ///|
 /// `sbr_hf_g_filt_c`.
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_hf_g_filt(
+  y : Array[Double],
+  y_off : Int32,
+  x_high : Array[Double],
+  row_off : Int32,
+  g_filt : Array[Double],
+  g_off : Int32,
+  m_max : Int32,
+  ixh : Int32,
+) -> Unit {
+  @sbr_dsp_v128.sbr_hf_g_filt_v128(y, y_off, x_high, row_off, g_filt, g_off, m_max, ixh)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_hf_g_filt(
   y : Array[Double],
   y_off : Int32,
@@ -257,6 +370,27 @@ fn aac_sbr_hf_g_filt(
 
 ///|
 /// `sbr_hf_apply_noise` shared kernel (`phi_sign1` flips per band).
+#cfg(any(target="native", target="wasm"))
+fn aac_sbr_hf_apply_noise(
+  y : Array[Double],
+  y_off : Int32,
+  s_m : Array[Double],
+  sm_off : Int32,
+  q_filt : Array[Double],
+  qf_off : Int32,
+  noise_in : Int32,
+  phi_sign0 : Double,
+  phi_sign1_in : Double,
+  m_max : Int32,
+) -> Unit {
+  @sbr_dsp_v128.sbr_hf_apply_noise_v128(
+    y, y_off, s_m, sm_off, q_filt, qf_off, aac_sbr_noise_table, noise_in,
+    phi_sign0, phi_sign1_in, m_max,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
 fn aac_sbr_hf_apply_noise(
   y : Array[Double],
   y_off : Int32,

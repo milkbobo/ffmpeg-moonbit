@@ -88,7 +88,7 @@ pub fn av_dtshd_open(data : Bytes) -> Result[DtshdDemux, String] {
     if chunk_size < 4UL {
       return Err("dtshd: chunk size too small")
     }
-    if chunk_size > (1UL << 61) {
+    if chunk_size > 1UL << 61 {
       return Err("dtshd: chunk size too big")
     }
     let size64 = chunk_size.reinterpret_as_int64()

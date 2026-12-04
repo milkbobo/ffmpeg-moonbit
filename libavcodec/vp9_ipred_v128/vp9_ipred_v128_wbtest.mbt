@@ -13,13 +13,13 @@
 /// that those two scalar forms agree.
 
 ///|
-let ir_dc : Int32 = 0
+let ir_v : Int32 = 0
 
 ///|
-let ir_v : Int32 = 1
+let ir_h : Int32 = 1
 
 ///|
-let ir_h : Int32 = 2
+let ir_dc : Int32 = 2
 
 ///|
 let ir_dl : Int32 = 3
@@ -156,6 +156,26 @@ fn ir_intra_pred(
         p[off + x + y * stride] = ir_clip(top[1 + x] + l_m_tl, pixel_max)
       }
     }
+  } else if mode == ir_dl && n == 4 {
+    // `def_diag_downleft_4x4`: uses top-right neighbours top[5..8]
+    let a0 = top[1]
+    let a1 = top[2]
+    let a2 = top[3]
+    let a3 = top[4]
+    let a4 = top[5]
+    let a5 = top[6]
+    let a6 = top[7]
+    let a7 = top[8]
+    let q2 = (a : Int32, b : Int32, c : Int32) => (a + b * 2 + c + 2) >> 2
+    let r = (y : Int32, v : FixedArray[Int32]) => {
+      for x in 0..<4 {
+        p[off + x + y * stride] = v[x]
+      }
+    }
+    r(0, [q2(a0, a1, a2), q2(a1, a2, a3), q2(a2, a3, a4), q2(a3, a4, a5)])
+    r(1, [q2(a1, a2, a3), q2(a2, a3, a4), q2(a3, a4, a5), q2(a4, a5, a6)])
+    r(2, [q2(a2, a3, a4), q2(a3, a4, a5), q2(a4, a5, a6), q2(a5, a6, a7)])
+    r(3, [q2(a3, a4, a5), q2(a4, a5, a6), q2(a5, a6, a7), a7])
   } else if mode == ir_dl {
     let v : FixedArray[Int32] = FixedArray::make(n, 0)
     for i in 0..<(n - 2) {
@@ -170,6 +190,30 @@ fn ir_intra_pred(
         p[off + i + j * stride] = top[n]
       }
     }
+  } else if mode == ir_dr && n == 4 {
+    // `def_diag_downright_4x4`
+    let tl = top[0]
+    let a0 = top[1]
+    let a1 = top[2]
+    let a2 = top[3]
+    let a3 = top[4]
+    let l0 = left[3]
+    let l1 = left[2]
+    let l2 = left[1]
+    let l3 = left[0]
+    let q2 = (a : Int32, b : Int32, c : Int32) => (a + b * 2 + c + 2) >> 2
+    let c00 = q2(l0, tl, a0)
+    let c01 = q2(tl, l0, l1)
+    let c10 = q2(tl, a0, a1)
+    let r = (y : Int32, v : FixedArray[Int32]) => {
+      for x in 0..<4 {
+        p[off + x + y * stride] = v[x]
+      }
+    }
+    r(0, [c00, c10, q2(a0, a1, a2), q2(a1, a2, a3)])
+    r(1, [c01, c00, c10, q2(a0, a1, a2)])
+    r(2, [q2(l0, l1, l2), c01, c00, c10])
+    r(3, [q2(l1, l2, l3), q2(l0, l1, l2), c01, c00])
   } else if mode == ir_dr {
     let v : FixedArray[Int32] = FixedArray::make(n + n - 1, 0)
     for i in 0..<(n - 2) {
@@ -184,6 +228,33 @@ fn ir_intra_pred(
         p[off + i + j * stride] = v[n - 1 - j + i]
       }
     }
+  } else if mode == ir_vr && n == 4 {
+    // `def_vert_right_4x4`
+    let tl = top[0]
+    let a0 = top[1]
+    let a1 = top[2]
+    let a2 = top[3]
+    let a3 = top[4]
+    let l0 = left[3]
+    let l1 = left[2]
+    let l2 = left[1]
+    let e = (a : Int32, b : Int32) => (a + b + 1) >> 1
+    let q2 = (a : Int32, b : Int32, c : Int32) => (a + b * 2 + c + 2) >> 2
+    let v00 = e(tl, a0)
+    let v01 = q2(l0, tl, a0)
+    let v10 = e(a0, a1)
+    let v11 = q2(tl, a0, a1)
+    let v20 = e(a1, a2)
+    let v21 = q2(a0, a1, a2)
+    let r = (y : Int32, v : FixedArray[Int32]) => {
+      for x in 0..<4 {
+        p[off + x + y * stride] = v[x]
+      }
+    }
+    r(0, [v00, v10, v20, e(a2, a3)])
+    r(1, [v01, v11, v21, q2(a1, a2, a3)])
+    r(2, [q2(tl, l0, l1), v00, v10, v20])
+    r(3, [q2(l0, l1, l2), v01, v11, v21])
   } else if mode == ir_vr {
     let ve : FixedArray[Int32] = FixedArray::make(n + n / 2 - 1, 0)
     let vo : FixedArray[Int32] = FixedArray::make(n + n / 2 - 1, 0)
@@ -205,6 +276,26 @@ fn ir_intra_pred(
         p[off + i + (j * 2 + 1) * stride] = vo[n / 2 - 1 - j + i]
       }
     }
+  } else if mode == ir_vl && n == 4 {
+    // `def_vert_left_4x4`: uses top-right neighbours top[5..7]
+    let a0 = top[1]
+    let a1 = top[2]
+    let a2 = top[3]
+    let a3 = top[4]
+    let a4 = top[5]
+    let a5 = top[6]
+    let a6 = top[7]
+    let e = (a : Int32, b : Int32) => (a + b + 1) >> 1
+    let q2 = (a : Int32, b : Int32, c : Int32) => (a + b * 2 + c + 2) >> 2
+    let r = (y : Int32, v : FixedArray[Int32]) => {
+      for x in 0..<4 {
+        p[off + x + y * stride] = v[x]
+      }
+    }
+    r(0, [e(a0, a1), e(a1, a2), e(a2, a3), e(a3, a4)])
+    r(1, [q2(a0, a1, a2), q2(a1, a2, a3), q2(a2, a3, a4), q2(a3, a4, a5)])
+    r(2, [e(a1, a2), e(a2, a3), e(a3, a4), e(a4, a5)])
+    r(3, [q2(a1, a2, a3), q2(a2, a3, a4), q2(a3, a4, a5), q2(a4, a5, a6)])
   } else if mode == ir_vl {
     let ve : FixedArray[Int32] = FixedArray::make(n - 1, 0)
     let vo : FixedArray[Int32] = FixedArray::make(n - 1, 0)
@@ -224,6 +315,33 @@ fn ir_intra_pred(
         p[off + i + (j * 2 + 1) * stride] = top[n]
       }
     }
+  } else if mode == ir_hd && n == 4 {
+    // `def_hor_down_4x4`
+    let l0 = left[3]
+    let l1 = left[2]
+    let l2 = left[1]
+    let l3 = left[0]
+    let tl = top[0]
+    let a0 = top[1]
+    let a1 = top[2]
+    let a2 = top[3]
+    let e = (a : Int32, b : Int32) => (a + b + 1) >> 1
+    let q2 = (a : Int32, b : Int32, c : Int32) => (a + b * 2 + c + 2) >> 2
+    let v00 = e(tl, l0)
+    let v10 = q2(a0, tl, l0)
+    let v01 = e(l0, l1)
+    let v11 = q2(tl, l0, l1)
+    let v02 = e(l1, l2)
+    let v12 = q2(l0, l1, l2)
+    let r = (y : Int32, v : FixedArray[Int32]) => {
+      for x in 0..<4 {
+        p[off + x + y * stride] = v[x]
+      }
+    }
+    r(0, [v00, v10, q2(tl, a0, a1), q2(a0, a1, a2)])
+    r(1, [v01, v11, v00, v10])
+    r(2, [v02, v12, v01, v11])
+    r(3, [e(l2, l3), q2(l1, l2, l3), v02, v12])
   } else if mode == ir_hd {
     let v : FixedArray[Int32] = FixedArray::make(n * 3 - 2, 0)
     for i in 0..<(n - 2) {
@@ -240,6 +358,27 @@ fn ir_intra_pred(
         p[off + i + j * stride] = v[n * 2 - 2 - j * 2 + i]
       }
     }
+  } else if mode == ir_hu && n == 4 {
+    // `def_hor_up_4x4`
+    let l0 = left[0]
+    let l1 = left[1]
+    let l2 = left[2]
+    let l3 = left[3]
+    let e = (a : Int32, b : Int32) => (a + b + 1) >> 1
+    let v00 = e(l0, l1)
+    let v01 = e(l1, l2)
+    let v02 = e(l2, l3)
+    let v11 = (l1 + l2 * 2 + l3 + 2) >> 2
+    let v12 = (l2 + l3 * 3 + 2) >> 2
+    let r = (y : Int32, v : FixedArray[Int32]) => {
+      for x in 0..<4 {
+        p[off + x + y * stride] = v[x]
+      }
+    }
+    r(0, [v00, (l0 + l1 * 2 + l2 + 2) >> 2, v01, v11])
+    r(1, [v01, v11, v02, v12])
+    r(2, [v02, v12, l3, l3])
+    r(3, [l3, l3, l3, l3])
   } else if mode == ir_hu {
     let v : FixedArray[Int32] = FixedArray::make(n * 2 - 2, 0)
     for i in 0..<(n - 2) {

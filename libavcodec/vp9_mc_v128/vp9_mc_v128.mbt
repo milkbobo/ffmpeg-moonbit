@@ -551,3 +551,210 @@ pub fn vp9_fpel_copy_v128(
     }
   }
 }
+
+///|
+/// `do_scaled_8tap_c` (`libavcodec/x86/vp9mc.asm` scaled MC):
+/// horizontal pass uses `i16x8` + `i32x4_dot_i16x8_s` per output pixel, and
+/// vertical pass runs 4 pixels/step in `i32x4`. Bit-exact against
+/// `libavcodec/vp9_inter_scaled.mbt:mc_scaled_8tap`.
+#cfg(any(target="native", target="wasm"))
+pub fn vp9_scaled_8tap_v128(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  tmp : FixedArray[Int32],
+  filters : Array[Int32],
+  fb : Int32,
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  dx : Int32,
+  dy : Int32,
+  pixel_max : Int32,
+  avg : Bool,
+) -> Unit {
+  let tmp_h = (((h - 1) * dy + my) >> 4) + 8
+  let mut so = src_off - 3 * src_stride
+  let mut to = 0
+  for _ in 0..<tmp_h {
+    let mut imx = mx
+    let mut ioff = 0
+    for x in 0..<w {
+      let f = fb + imx * 8
+      let p = so + ioff
+      let vf = @simd.i16x8_const(
+        filters[f].reinterpret_as_uint().to_uint16(),
+        filters[f + 1].reinterpret_as_uint().to_uint16(),
+        filters[f + 2].reinterpret_as_uint().to_uint16(),
+        filters[f + 3].reinterpret_as_uint().to_uint16(),
+        filters[f + 4].reinterpret_as_uint().to_uint16(),
+        filters[f + 5].reinterpret_as_uint().to_uint16(),
+        filters[f + 6].reinterpret_as_uint().to_uint16(),
+        filters[f + 7].reinterpret_as_uint().to_uint16(),
+      )
+      let vs = @simd.i16x8_const(
+        src[p - 3].reinterpret_as_uint().to_uint16(),
+        src[p - 2].reinterpret_as_uint().to_uint16(),
+        src[p - 1].reinterpret_as_uint().to_uint16(),
+        src[p].reinterpret_as_uint().to_uint16(),
+        src[p + 1].reinterpret_as_uint().to_uint16(),
+        src[p + 2].reinterpret_as_uint().to_uint16(),
+        src[p + 3].reinterpret_as_uint().to_uint16(),
+        src[p + 4].reinterpret_as_uint().to_uint16(),
+      )
+      let d = @simd.i32x4_dot_i16x8_s(vf, vs)
+      let sum = @simd.i32x4_extract_lane(d, 0).reinterpret_as_int() +
+        @simd.i32x4_extract_lane(d, 1).reinterpret_as_int() +
+        @simd.i32x4_extract_lane(d, 2).reinterpret_as_int() +
+        @simd.i32x4_extract_lane(d, 3).reinterpret_as_int()
+      let v = (sum + 64) >> 7
+      tmp[to + x] = if v < 0 {
+        0
+      } else if v > pixel_max {
+        pixel_max
+      } else {
+        v
+      }
+      imx += dx
+      ioff += imx >> 4
+      imx = imx & 15
+    }
+    to += 64
+    so += src_stride
+  }
+  // Vertical pass: 4 pixels/step in i32x4
+  let mut vmy = my
+  let mut vto = 3 * 64
+  let mut do_ = dst_off
+  for _ in 0..<h {
+    let f = fb + vmy * 8
+    let fy : Array[Int32] = [
+      filters[f],
+      filters[f + 1],
+      filters[f + 2],
+      filters[f + 3],
+      filters[f + 4],
+      filters[f + 5],
+      filters[f + 6],
+      filters[f + 7],
+    ]
+    let mut x = 0
+    while x + 4 <= w {
+      let r = vto + x
+      let taps : Array[V128] = [
+        vmc_load4(tmp, r - 3 * 64),
+        vmc_load4(tmp, r - 2 * 64),
+        vmc_load4(tmp, r - 64),
+        vmc_load4(tmp, r),
+        vmc_load4(tmp, r + 64),
+        vmc_load4(tmp, r + 2 * 64),
+        vmc_load4(tmp, r + 3 * 64),
+        vmc_load4(tmp, r + 4 * 64),
+      ]
+      let v = vmc_clip(vmc_dot8(taps, fy), pixel_max)
+      let merged = if avg {
+        vmc_merge(vmc_load4(dst, do_ + x), v, true)
+      } else {
+        v
+      }
+      vmc_store4(dst, do_ + x, merged)
+      x += 4
+    }
+    while x < w {
+      let r = vto + x
+      let sum = fy[0] * tmp[r - 3 * 64] +
+        fy[1] * tmp[r - 2 * 64] +
+        fy[2] * tmp[r - 64] +
+        fy[3] * tmp[r] +
+        fy[4] * tmp[r + 64] +
+        fy[5] * tmp[r + 2 * 64] +
+        fy[6] * tmp[r + 3 * 64] +
+        fy[7] * tmp[r + 4 * 64]
+      let fv = (sum + 64) >> 7
+      let v = if fv < 0 { 0 } else if fv > pixel_max { pixel_max } else { fv }
+      dst[do_ + x] = if avg { (dst[do_ + x] + v + 1) >> 1 } else { v }
+      x += 1
+    }
+    vmy += dy
+    vto += (vmy >> 4) * 64
+    vmy = vmy & 15
+    do_ += dst_stride
+  }
+}
+
+///|
+/// `do_scaled_bilin_c`: scaled bilinear MC with 4-wide `i32x4` vertical pass.
+#cfg(any(target="native", target="wasm"))
+pub fn vp9_scaled_bilin_v128(
+  dst : FixedArray[Int32],
+  dst_off : Int32,
+  dst_stride : Int32,
+  src : FixedArray[Int32],
+  src_off : Int32,
+  src_stride : Int32,
+  tmp : FixedArray[Int32],
+  w : Int32,
+  h : Int32,
+  mx : Int32,
+  my : Int32,
+  dx : Int32,
+  dy : Int32,
+  avg : Bool,
+) -> Unit {
+  let tmp_h = (((h - 1) * dy + my) >> 4) + 2
+  let mut so = src_off
+  let mut to = 0
+  for _ in 0..<tmp_h {
+    let mut imx = mx
+    let mut ioff = 0
+    for x in 0..<w {
+      tmp[to + x] = src[so + ioff] +
+        ((imx * (src[so + ioff + 1] - src[so + ioff]) + 8) >> 4)
+      imx += dx
+      ioff += imx >> 4
+      imx = imx & 15
+    }
+    to += 64
+    so += src_stride
+  }
+  let eight = @simd.i32x4_splat(8U)
+  let mut vmy = my
+  let mut vto = 0
+  let mut do_ = dst_off
+  for _ in 0..<h {
+    let vmy_v = @simd.i32x4_splat(vmy.reinterpret_as_uint())
+    let mut x = 0
+    while x + 4 <= w {
+      let a = vmc_load4(tmp, vto + x)
+      let b = vmc_load4(tmp, vto + x + 64)
+      let v = @simd.i32x4_add(
+        a,
+        @simd.i32x4_shr_s(
+          @simd.i32x4_add(@simd.i32x4_mul(vmy_v, @simd.i32x4_sub(b, a)), eight),
+          4,
+        ),
+      )
+      let merged = if avg {
+        vmc_merge(vmc_load4(dst, do_ + x), v, true)
+      } else {
+        v
+      }
+      vmc_store4(dst, do_ + x, merged)
+      x += 4
+    }
+    while x < w {
+      let v = tmp[vto + x] +
+        ((vmy * (tmp[vto + x + 64] - tmp[vto + x]) + 8) >> 4)
+      dst[do_ + x] = if avg { (dst[do_ + x] + v + 1) >> 1 } else { v }
+      x += 1
+    }
+    vmy += dy
+    vto += (vmy >> 4) * 64
+    vmy = vmy & 15
+    do_ += dst_stride
+  }
+}

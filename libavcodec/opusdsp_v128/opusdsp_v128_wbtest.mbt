@@ -54,3 +54,57 @@ test "opusdsp v128: postfilter and overlap bit-exact with scalar" {
   opus_celt_overlap_v128(buf_b, 32, win)
   assert_eq(buf_b, buf_a)
 }
+
+///|
+test "opusdsp v128: celt_pvq_search bit-exact across band sizes and pulse counts" {
+  for n in [2, 3, 4, 6, 8, 12, 16, 24, 35] {
+    let x = opr_gen(0x50565100U + n.reinterpret_as_uint(), n + 5)
+    for k0 in [1, 3, 7, 15, 32] {
+      let y1 = Array::make(n, 0)
+      let y2 = Array::make(n, 0)
+      // Scalar reference verbatim from opus_enc_pvq_search2
+      let mut k = k0
+      let mut res : Float = 0.0
+      for i in 0..<n {
+        res += x[2 + i].abs()
+      }
+      let scale : Float = Float::from_int(k) / (res + 1.1920928955078125e-7)
+      let mut y_norm = 0
+      let mut xy_norm : Float = 0.0
+      for i in 0..<n {
+        y1[i] = opv_rintf(scale * x[2 + i])
+        y_norm += y1[i] * y1[i]
+        xy_norm += Float::from_int(y1[i]) * x[2 + i]
+        k -= y1[i].abs()
+      }
+      while k != 0 {
+        let mut max_idx = 0
+        let phase = if k > 0 { 1 } else { -1 }
+        let mut max_num : Float = 0.0
+        let mut max_den : Float = 1.0
+        y_norm += 1
+        for i in 0..<n {
+          let ca = 1 ^ ((if y1[i] == 0 { 1 } else { 0 }) & (if phase < 0 { 1 } else { 0 }))
+          let y_new = y_norm + 2 * phase * y1[i].abs()
+          let mut xy_new : Float = xy_norm + Float::from_int(phase) * x[2 + i].abs()
+          xy_new = xy_new * xy_new
+          if ca != 0 && max_den * xy_new > Float::from_int(y_new) * max_num {
+            max_den = Float::from_int(y_new)
+            max_num = xy_new
+            max_idx = i
+          }
+        }
+        k -= phase
+        let sign = if x[2 + max_idx] > 0.0 { 1 } else if x[2 + max_idx] < 0.0 { -1 } else { 0 }
+        let effective = phase * sign
+        xy_norm += Float::from_int(effective) * x[2 + max_idx]
+        y_norm += 2 * effective * y1[max_idx]
+        y1[max_idx] += effective
+      }
+      let ref_norm = Float::from_int(y_norm)
+      let simd_norm = opus_celt_pvq_search_v128(x, 2, y2, k0, n)
+      assert_eq(simd_norm.reinterpret_as_uint(), ref_norm.reinterpret_as_uint())
+      assert_eq(y2, y1)
+    }
+  }
+}

@@ -177,7 +177,7 @@ pub fn av_nut_probe(buf : Bytes) -> Bool {
 ///|
 priv struct NutReader {
   data : Bytes
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
@@ -253,7 +253,7 @@ fn NutReader::read_s(self : NutReader) -> Int64 {
 }
 
 ///|
-fn nut_utf8_string(data : Bytes, start : Int, len : Int) -> String {
+fn nut_utf8_string(data : Bytes, start : Int32, len : Int32) -> String {
   let sb = StringBuilder()
   let mut i = 0
   while i < len {
@@ -319,14 +319,14 @@ fn NutReader::read_fourcc(self : NutReader) -> Result[UInt32, String] {
 }
 
 ///|
-fn nut_find_any_startcode(data : Bytes, start : Int) -> (UInt64, Int) {
+fn nut_find_any_startcode(data : Bytes, start : Int32) -> (UInt64, Int32) {
   let n = data.length()
   let mut pos = if start < 0 { 0 } else { start }
   let mut state = 0UL
   while pos < n {
     state = (state << 8) | data[pos].to_int().to_int64().reinterpret_as_uint64()
     pos = pos + 1
-    if (state >> 56) != 0x4EUL {
+    if state >> 56 != 0x4EUL {
       continue
     }
     if state == NUT_MAIN_STARTCODE ||
@@ -341,7 +341,7 @@ fn nut_find_any_startcode(data : Bytes, start : Int) -> (UInt64, Int) {
 }
 
 ///|
-fn nut_find_startcode(data : Bytes, target : UInt64, start : Int) -> Int {
+fn nut_find_startcode(data : Bytes, target : UInt64, start : Int32) -> Int32 {
   let mut cur = start
   while cur < data.length() {
     let (sc, after) = nut_find_any_startcode(data, cur)
@@ -378,7 +378,7 @@ fn nut_get_packet_header(
   r : NutReader,
   startcode : UInt64,
   verify_body_crc : Bool,
-) -> Result[(Int, Int), String] {
+) -> Result[(Int32, Int32), String] {
   let fp_start = r.pos
   let size = r.read_varlen().to_int()
   if size < 4 {
@@ -401,10 +401,7 @@ fn nut_get_packet_header(
     return Err("nut: packet extends past EOF")
   }
   if verify_body_crc {
-    let crc = ff_crc04C11DB7_update(
-      0U,
-      r.data[body_start:body_end].to_owned(),
-    )
+    let crc = ff_crc04C11DB7_update(0U, r.data[body_start:body_end].to_owned())
     if crc != 0U {
       return Err("nut: packet body checksum mismatch")
     }
@@ -586,7 +583,11 @@ fn nut_gcd(a : Int64, b : Int64) -> Int64 {
     x = y
     y = t
   }
-  if x == 0L { 1L } else { x }
+  if x == 0L {
+    1L
+  } else {
+    x
+  }
 }
 
 ///|
@@ -602,7 +603,7 @@ fn nut_lsb2full(last_pts : Int64, msb_pts_shift : Int32, lsb : Int64) -> Int64 {
 }
 
 ///|
-fn nut_skip_sm_data(r : NutReader, maxpos : Int) -> Result[Unit, String] {
+fn nut_skip_sm_data(r : NutReader, maxpos : Int32) -> Result[Unit, String] {
   let count = r.read_varlen().to_int()
   for _ in 0..<count {
     if r.pos >= maxpos {
@@ -724,7 +725,7 @@ pub fn av_nut_open(data : Bytes) -> Result[NutDemux, String] {
   if main_pos < 0 {
     return Err("nut: no main startcode found")
   }
-  let r : NutReader = { data, pos: main_pos + 8 }
+  let r : NutReader = { data, pos: main_pos + 8, }
   let (_, main_end) = match nut_get_packet_header(r, NUT_MAIN_STARTCODE, true) {
     Ok(v) => v
     Err(e) => return Err(e)

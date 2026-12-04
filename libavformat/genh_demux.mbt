@@ -179,10 +179,7 @@ pub fn av_genh_open(data : Bytes) -> Result[GenhDemux, String] {
           out[ch * 8 + i * 2 + 1] = b1
         }
       }
-      packets.push({
-        data: Bytes::makei(pkt_size, k => out[k]),
-        pts,
-      })
+      packets.push({ data: Bytes::makei(pkt_size, k => out[k]), pts, })
       pts += 14L
     }
   } else {
@@ -190,10 +187,10 @@ pub fn av_genh_open(data : Bytes) -> Result[GenhDemux, String] {
       let avail = n - pos
       let sz = if avail < block_align { avail } else { block_align }
       let payload = Bytes::makei(sz, i => data[pos + i])
-      packets.push({ data: payload, pts })
+      packets.push({ data: payload, pts, })
       let step : Int64 = match codec {
         "adpcm_psx" => (sz / (16 * channels) * 28).to_int64()
-        "adpcm_thp" => (sz.to_int64() * 14L) / (8 * channels).to_int64()
+        "adpcm_thp" => sz.to_int64() * 14L / (8 * channels).to_int64()
         "pcm_s16le_planar" | "pcm_s16be_planar" | "pcm_s16le" | "pcm_s16be" =>
           (sz / (2 * channels)).to_int64()
         "pcm_s8_planar" | "pcm_s8" | "pcm_u8" => (sz / channels).to_int64()

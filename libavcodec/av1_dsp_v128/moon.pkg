@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/core/simd",
+}
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+  targets: {
+    "av1_dsp_v128_wbtest.mbt": [ "native", "wasm" ],
+    "av1_lf_itx_v128_wbtest.mbt": [ "native", "wasm" ],
+  },
+  warnings: "-alert_experimental",
+)
