@@ -1,8 +1,14 @@
 ///|
-/// MoonBit port of the FFmpeg 9.0.3 AVI audio muxer (`libavformat/avienc.c`,
+/// MoonBit port of the FFmpeg 9.0.3 AVI muxer (`libavformat/avienc.c`,
 /// `libavformat/riffenc.c`): writes RIFF AVI with `hdrl` (`avih` + `strl`
 /// `strh`/`strf` WAVEFORMATEX + optional `strn`), `LIST INFO` metadata,
 /// `LIST movi` audio chunks (`00wb`, `01wb`, ...), and `idx1` index.
+///
+/// With `AviMuxer::new(.., video=..)` one video stream is written first
+/// (`vids` + BITMAPINFOHEADER, chunks `00dc`). Unlike `avienc.c`, the
+/// OpenDML master index, the `JUNK` padding and `vprp` chunks are not
+/// written, so the output is not byte-identical to FFmpeg's; FFmpeg reads it
+/// back with identical frames and samples.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -48,6 +54,47 @@ pub fn AviAudioStreamConfig::new(
     extradata,
     title,
   }
+}
+
+///|
+/// Configuration of the optional video stream written by `AviMuxer` (stream 0).
+/// H.264 packets are Annex B and MJPEG packets are JPEG pictures, both
+/// written as stored.
+pub struct AviVideoStreamConfig {
+  /// FourCC stored in `strh`/`strf`, e.g. `avi_mux_tag("H264")` or `"MJPG"`.
+  codec_tag : UInt32
+  width : Int32
+  height : Int32
+  /// Bits per pixel written to the bitmap header; 24 unless set.
+  bits_per_sample : Int32
+  /// Average frame rate, stored as the stream's rate/scale.
+  frame_rate_num : Int32
+  frame_rate_den : Int32
+  /// Bits per second counted into the header's data rate.
+  bit_rate : Int32
+}
+
+///|
+/// Build an `AviVideoStreamConfig`.
+pub fn AviVideoStreamConfig::new(
+  codec_tag : UInt32,
+  width : Int32,
+  height : Int32,
+  frame_rate~ : (Int32, Int32) = (25, 1),
+  bits_per_sample~ : Int32 = 24,
+  bit_rate~ : Int32 = 0,
+) -> AviVideoStreamConfig {
+  { codec_tag, width, height, bits_per_sample, frame_rate_num: frame_rate.0, frame_rate_den: frame_rate.1, bit_rate }
+}
+
+///|
+/// FourCC of a stream tag given as four characters, in the little-endian
+/// order RIFF chunks store it in.
+pub fn avi_mux_tag(tag : String) -> UInt32 {
+  (tag[3].to_uint() << 24) |
+  (tag[2].to_uint() << 16) |
+  (tag[1].to_uint() << 8) |
+  tag[0].to_uint()
 }
 
 ///|
@@ -207,19 +254,20 @@ fn avi_mux_info_fourcc(key : String) -> String? {
 }
 
 ///|
-fn avi_mux_stream_fourcc(index : Int32) -> String {
+fn avi_mux_stream_fourcc(index : Int32, is_video : Bool) -> String {
   let d0 = (48 + index / 10 % 10).unsafe_to_char()
   let d1 = (48 + index % 10).unsafe_to_char()
   let sb = StringBuilder()
   sb.write_char(d0)
   sb.write_char(d1)
-  sb.write_string("wb")
+  sb.write_string(if is_video { "dc" } else { "wb" })
   sb.to_string()
 }
 
 ///|
 priv struct AviMuxStreamState {
   au_ssize : Int32
+  is_video : Bool
   strh_len_pos : Int32
   strh_bufsize_pos : Int32
   mut packet_count : Int32
@@ -244,17 +292,33 @@ pub struct AviMuxer {
   priv movi_fourcc_pos : Int32
   priv streams : Array[AviMuxStreamState]
   priv idx1 : Array[AviMuxIdxEntry]
+  priv frames_hdr_all_pos : Int32
 }
 
 ///|
 /// Create an AVI muxer for one or more audio streams (`avi_write_header`).
+/// With `video`, a video stream is written first as stream 0 and the audio
+/// streams follow at indices 1.. .
 pub fn AviMuxer::new(
   configs : Array[AviAudioStreamConfig],
   tags~ : Array[(String, String)] = [],
+  video~ : AviVideoStreamConfig? = None,
 ) -> Result[AviMuxer, String] {
   if configs.is_empty() || configs.length() > 99 {
     return Err("avi mux: expected 1..99 audio streams")
   }
+  if video is Some(v) &&
+    (v.width <= 0 ||
+    v.height <= 0 ||
+    v.height > 65535 ||
+    v.width > 65535 ||
+    v.frame_rate_num <= 0 ||
+    v.frame_rate_den <= 0 ||
+    v.codec_tag == 0U) {
+    return Err("avi mux: invalid video stream")
+  }
+  let audio_count = configs.length()
+  let stream_count = audio_count + (if video is Some(_) { 1 } else { 0 })
   let buf : Array[Byte] = []
   let riff_size_pos = avi_mux_start_chunk(buf, "RIFF")
   avi_mux_fourcc(buf, "AVI ")
@@ -331,8 +395,16 @@ pub fn AviMuxer::new(
 
   // avih (56 bytes)
   let avih_size_pos = avi_mux_start_chunk(buf, "avih")
-  avi_mux_u32le(buf, 0U) // dwMicroSecPerFrame (audio-only)
-  let max_bps = (total_bitrate / 8L)
+  let usec_per_frame = match video {
+    Some(v) => 1000000L * v.frame_rate_num.to_int64() / v.frame_rate_den.to_int64()
+    None => 0L
+  }
+  avi_mux_u32le(buf, usec_per_frame.to_int().reinterpret_as_uint()) // dwMicroSecPerFrame
+  let video_bitrate = match video {
+    Some(v) => v.bit_rate.to_int64()
+    None => 0L
+  }
+  let max_bps = ((total_bitrate + video_bitrate) / 8L)
     .min(2147483647L)
     .to_int()
     .reinterpret_as_uint()
@@ -340,19 +412,79 @@ pub fn AviMuxer::new(
   avi_mux_u32le(buf, 0U) // dwPaddingGranularity
   // AVIF_HASINDEX (0x10) | AVIF_ISINTERLEAVED (0x100) | AVIF_TRUSTCKTYPE (0x800)
   avi_mux_u32le(buf, 0x00000910U)
-  avi_mux_u32le(buf, 0U) // dwTotalFrames (0 for audio-only, matches avienc.c)
+  let frames_hdr_all_pos = buf.length()
+  avi_mux_u32le(buf, 0U) // dwTotalFrames (patched in finish)
   avi_mux_u32le(buf, 0U) // dwInitialFrames
-  avi_mux_u32le(buf, configs.length().reinterpret_as_uint()) // dwStreams
+  avi_mux_u32le(buf, stream_count.reinterpret_as_uint()) // dwStreams
   avi_mux_u32le(buf, 1048576U) // dwSuggestedBufferSize
-  avi_mux_u32le(buf, 0U) // dwWidth
-  avi_mux_u32le(buf, 0U) // dwHeight
+  match video {
+    Some(v) => {
+      avi_mux_u32le(buf, v.width.reinterpret_as_uint()) // dwWidth
+      avi_mux_u32le(buf, v.height.reinterpret_as_uint()) // dwHeight
+    }
+    None => {
+      avi_mux_u32le(buf, 0U) // dwWidth
+      avi_mux_u32le(buf, 0U) // dwHeight
+    }
+  }
   for _ in 0..<4 {
     avi_mux_u32le(buf, 0U) // dwReserved[4]
   }
   avi_mux_end_chunk(buf, avih_size_pos)
 
-  // LIST strl per stream
+  // LIST strl per stream: the video stream first, then the audio streams.
   let streams : Array[AviMuxStreamState] = []
+  if video is Some(v) {
+    let strl_size_pos = avi_mux_start_chunk(buf, "LIST")
+    avi_mux_fourcc(buf, "strl")
+    let strh_size_pos = avi_mux_start_chunk(buf, "strh")
+    avi_mux_fourcc(buf, "vids")
+    avi_mux_u32le(buf, v.codec_tag) // fccHandler
+    avi_mux_u32le(buf, 0U) // dwFlags
+    avi_mux_u16le(buf, 0U) // wPriority
+    avi_mux_u16le(buf, 0U) // wLanguage
+    avi_mux_u32le(buf, 0U) // dwInitialFrames
+    avi_mux_u32le(buf, v.frame_rate_num.reinterpret_as_uint()) // dwScale
+    avi_mux_u32le(buf, v.frame_rate_den.reinterpret_as_uint()) // dwRate
+    avi_mux_u32le(buf, 0U) // dwStart
+    let strh_len_pos = buf.length()
+    avi_mux_u32le(buf, 0U) // dwLength (patched in finish)
+    let strh_bufsize_pos = buf.length()
+    avi_mux_u32le(buf, 1048576U) // dwSuggestedBufferSize (patched in finish)
+    avi_mux_u32le(buf, 0xFFFFFFFFU) // dwQuality = -1
+    avi_mux_u32le(buf, 0U) // dwSampleSize
+    avi_mux_u32le(buf, 0U) // rcFrame left/top
+    avi_mux_u16le(buf, v.width.reinterpret_as_uint()) // rcFrame right
+    avi_mux_u16le(buf, v.height.reinterpret_as_uint()) // rcFrame bottom
+    avi_mux_end_chunk(buf, strh_size_pos)
+
+    // strf (BITMAPINFOHEADER)
+    let bits = if v.bits_per_sample > 0 { v.bits_per_sample } else { 24 }
+    let strf_size_pos = avi_mux_start_chunk(buf, "strf")
+    avi_mux_u32le(buf, 40U) // biSize
+    avi_mux_u32le(buf, v.width.reinterpret_as_uint()) // biWidth
+    avi_mux_u32le(buf, v.height.reinterpret_as_uint()) // biHeight
+    avi_mux_u16le(buf, 1U) // biPlanes
+    avi_mux_u16le(buf, bits.reinterpret_as_uint()) // biBitCount
+    avi_mux_u32le(buf, v.codec_tag) // biCompression
+    let image_bytes = (v.width.to_int64() * v.height.to_int64() * bits.to_int64() + 7L) / 8L
+    avi_mux_u32le(buf, image_bytes.to_int().reinterpret_as_uint()) // biSizeImage
+    avi_mux_u32le(buf, 0U) // biXPelsPerMeter
+    avi_mux_u32le(buf, 0U) // biYPelsPerMeter
+    avi_mux_u32le(buf, 0U) // biClrUsed
+    avi_mux_u32le(buf, 0U) // biClrImportant
+    avi_mux_end_chunk(buf, strf_size_pos)
+    avi_mux_end_chunk(buf, strl_size_pos)
+    streams.push({
+      au_ssize: 0,
+      is_video: true,
+      strh_len_pos,
+      strh_bufsize_pos,
+      packet_count: 0,
+      audio_bytes: 0L,
+      max_packet_size: 0,
+    })
+  }
   for i in 0..<configs.length() {
     let cfg = configs[i]
     let wtag = tags_resolved[i]
@@ -430,6 +562,7 @@ pub fn AviMuxer::new(
     avi_mux_end_chunk(buf, strl_size_pos)
     streams.push({
       au_ssize: align,
+      is_video: false,
       strh_len_pos,
       strh_bufsize_pos,
       packet_count: 0,
@@ -467,11 +600,20 @@ pub fn AviMuxer::new(
   let movi_fourcc_pos = buf.length()
   avi_mux_fourcc(buf, "movi")
 
-  Ok({ buf, riff_size_pos, movi_size_pos, movi_fourcc_pos, streams, idx1: [], })
+  Ok({
+    buf,
+    riff_size_pos,
+    movi_size_pos,
+    movi_fourcc_pos,
+    streams,
+    idx1: [],
+    frames_hdr_all_pos,
+  })
 }
 
 ///|
-/// Write one audio packet into `LIST movi` (`avi_write_packet_internal`).
+/// Write one packet into `LIST movi` (`avi_write_packet_internal`). With a
+/// video stream, index 0 is video and the audio streams start at 1.
 pub fn AviMuxer::write_packet(
   self : AviMuxer,
   stream_index : Int32,
@@ -496,7 +638,10 @@ pub fn AviMuxer::write_packet(
   if size > st.max_packet_size {
     st.max_packet_size = size
   }
-  avi_mux_fourcc(self.buf, avi_mux_stream_fourcc(stream_index))
+  avi_mux_fourcc(
+    self.buf,
+    avi_mux_stream_fourcc(stream_index, st.is_video),
+  )
   avi_mux_u32le(self.buf, size.reinterpret_as_uint())
   for b in data {
     self.buf.push(b)
@@ -516,7 +661,10 @@ pub fn AviMuxer::finish(self : AviMuxer) -> Bytes {
   // idx1
   let idx1_size_pos = avi_mux_start_chunk(self.buf, "idx1")
   for entry in self.idx1 {
-    avi_mux_fourcc(self.buf, avi_mux_stream_fourcc(entry.stream_index))
+    avi_mux_fourcc(
+      self.buf,
+      avi_mux_stream_fourcc(entry.stream_index, self.streams[entry.stream_index].is_video),
+    )
     avi_mux_u32le(self.buf, entry.flags)
     avi_mux_u32le(self.buf, entry.rel_pos)
     avi_mux_u32le(self.buf, entry.size)
@@ -524,6 +672,7 @@ pub fn AviMuxer::finish(self : AviMuxer) -> Bytes {
   avi_mux_end_chunk(self.buf, idx1_size_pos)
 
   // Patch strh.dwLength and strh.dwSuggestedBufferSize
+  let mut total_frames = 0
   for st in self.streams {
     let length_val = if st.au_ssize == 0 {
       st.packet_count.reinterpret_as_uint()
@@ -535,6 +684,17 @@ pub fn AviMuxer::finish(self : AviMuxer) -> Bytes {
       self.buf,
       st.strh_bufsize_pos,
       st.max_packet_size.reinterpret_as_uint(),
+    )
+    if st.is_video {
+      total_frames = total_frames.max(st.packet_count)
+    }
+  }
+  // avih.dwTotalFrames is the video frame count (`avi_write_counters`).
+  if self.streams[0].is_video {
+    avi_mux_patch_u32le(
+      self.buf,
+      self.frames_hdr_all_pos,
+      total_frames.reinterpret_as_uint(),
     )
   }
 

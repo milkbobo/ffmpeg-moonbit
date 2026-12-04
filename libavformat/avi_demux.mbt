@@ -1518,6 +1518,29 @@ fn avi_playback_open(
     framed[track.index] = out
   }
 
+  // H.264 in AVI is Annex B without a `strd` record, like a raw stream: the
+  // decoder is seeded with the first access unit, which carries SPS/PPS.
+  let annexb_seed : Map[Int32, Bytes] = Map([])
+  for track in demux.tracks {
+    if track.stream_type == Video &&
+      track.codec == "h264" &&
+      track.extradata.is_empty() {
+      for pkt in demux.packets {
+        if pkt.stream_index == track.index && pkt.size > 4 {
+          let payload = match demux.packet_data(data, pkt) {
+            Ok(b) => b
+            Err(e) => raise DemuxError(e)
+          }
+          let annexb = payload[0] == 0 && payload[1] == 0 &&
+            (payload[2] == 1 || (payload[2] == 0 && payload[3] == 1))
+          if annexb {
+            annexb_seed[track.index] = payload
+          }
+          break
+        }
+      }
+    }
+  }
   let streams : Array[StreamInfo] = []
   for track in demux.tracks {
     let mt = match track.stream_type {
@@ -1525,7 +1548,10 @@ fn avi_playback_open(
       Audio => MediaType::Audio
       _ => MediaType::Subtitle
     }
-    let (sr, ch, extra) = match extra_override.get(track.index) {
+    let (sr, ch, extra) = match annexb_seed.get(track.index) {
+      Some(seed) => (0, 0, Some(seed))
+      None =>
+      match extra_override.get(track.index) {
       Some((asc, r, c)) => (r, c, Some(asc))
       None =>
         match track.audio {
@@ -1550,6 +1576,7 @@ fn avi_playback_open(
               },
             )
         }
+    }
     }
     streams.push({
       index: track.index,
