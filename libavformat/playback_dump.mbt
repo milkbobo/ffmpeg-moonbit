@@ -38,7 +38,8 @@ fn MediaFile::stream_timebase(
     OggVorbis(demux) => Some((demux.sample_rate.to_double(), 0.0))
     OggFlac(demux) => Some((demux.sample_rate.to_double(), 0.0))
     OggSpeex(demux) => Some((demux.rate.to_double(), 0.0))
-    AsfAudio(_) | FlvAudio(_, _) | SmjpegAudio(_, _, _) => Some((1000.0, 0.0))
+    AsfAudio(_) | FlvAudio(_, _) | Flv(_) | SmjpegAudio(_, _, _) =>
+      Some((1000.0, 0.0))
     MpegPs(_, _) => Some((90000.0, 0.0))
     Avi(demux, _) => {
       guard demux.tracks.get(index) is Some(track) &&
@@ -139,6 +140,7 @@ fn MediaFile::stream_timebase(
       } else {
         None
       }
+    Mxf(_) => Some((25.0, 0.0))
     Gxf(demux) =>
       if demux.time_base_num > 0 && demux.time_base_den > 0 {
         Some(

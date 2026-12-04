@@ -131,6 +131,7 @@ pub(all) enum Source {
   AuAudio(AuDemux, Bytes)
   CafAudio(CafDemux, Bytes)
   FlvAudio(FlvAudioDemux, Bytes)
+  Flv(FlvFile)
   SmjpegAudio(RawAudioTrack, Bytes, Int64)
   RawDts(DtsTrack, Bytes)
   RawSpdif(SpdifTrack, Bytes)
@@ -166,6 +167,7 @@ pub(all) enum Source {
   Swf(SwfDemux)
   Sds(SdsDemux)
   Gxf(GxfDemux)
+  Mxf(MxfDemux, Bytes)
   Lxf(LxfDemux)
   Genh(GenhDemux)
   Aix(AixDemux)
@@ -450,6 +452,35 @@ pub fn MediaFile::open(
       }
     }
     Flv => {
+      // A file with a supported video track keeps its packets in file order.
+      if av_flv_open(data) is Ok(file) {
+        let video = file.video.unwrap()
+        let streams : Array[StreamInfo] = [
+          {
+            index: 0,
+            media_type: MediaType::Video,
+            codec_id: video.codec,
+            sample_rate: 0,
+            channels: 0,
+            width: video.width,
+            height: video.height,
+            extradata: Some(video.extradata),
+          },
+        ]
+        if file.audio is Some(audio) {
+          streams.push({
+            index: 1,
+            media_type: MediaType::Audio,
+            codec_id: audio.codec,
+            sample_rate: audio.sample_rate,
+            channels: audio.channels,
+            width: 0,
+            height: 0,
+            extradata: audio.extradata,
+          })
+        }
+        return { format_name: format.name(), streams, source: Flv(file), cursor: [0] }
+      }
       let demux = match av_flv_audio_open(data) {
         Ok(v) => v
         Err(e) => raise DemuxError(e)
@@ -1433,6 +1464,28 @@ pub fn MediaFile::open(
       ]
       { format_name: "sds", streams, source: Sds(demux), cursor: [0], }
     }
+    Mxf => {
+      let demux = match av_mxf_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      // The Program has no codec-private configuration: the first Annex B
+      // picture carries the parameter sets, as in MPEG-TS.
+      let streams = demux.streams.map(st => StreamInfo::{
+        index: st.index,
+        media_type: st.media_type,
+        codec_id: st.codec,
+        sample_rate: st.sample_rate,
+        channels: st.channels,
+        width: st.width,
+        height: st.height,
+        extradata: match mxf_first_packet(demux, data, st.index) {
+          Some(payload) if st.codec == "h264" || st.codec == "hevc" => Some(payload)
+          _ => None
+        },
+      })
+      { format_name: "mxf", streams, source: Mxf(demux, data), cursor: [0] }
+    }
     Gxf => {
       let demux = match av_gxf_open(data) {
         Ok(d) => d
@@ -1840,6 +1893,17 @@ pub fn MediaFile::next_packet(
         keyframe: p.is_keyframe,
       })
     }
+    Flv(file) => {
+      let index = self.cursor[0]
+      guard file.packets.get(index) is Some(packet) else { return None }
+      self.cursor[0] = index + 1
+      Some({
+        stream_index: packet.stream,
+        data: packet.data,
+        pts: packet.pts,
+        keyframe: packet.keyframe,
+      })
+    }
     Mkv(mh) => {
       let cur = self.cursor[0]
       if cur >= mh.packets.length() {
@@ -2062,6 +2126,21 @@ pub fn MediaFile::next_packet(
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
       Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
+    }
+    Mxf(demux, data) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      let payload = match demux.packet_data(data, p) {
+        Ok(b) => b
+        Err(e) => raise DemuxError(e)
+      }
+      Some({
+        stream_index: p.stream_index,
+        data: payload,
+        pts: p.pts,
+        keyframe: p.keyframe,
+      })
     }
     Gxf(demux) => {
       let index = self.cursor[0]
@@ -5278,6 +5357,7 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
       } else {
         None
       }
+    Mxf(demux, _) => Some(demux.duration_seconds())
     Gxf(demux) => {
       let mut max_dur = 0L
       for st in demux.streams {
@@ -5468,6 +5548,7 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
         None
       }
     FlvAudio(demux, _) => Some(demux.duration)
+    Flv(file) => Some(file.duration)
     SmjpegAudio(track, _, duration_ms) =>
       Some(
         if duration_ms > 0L {
@@ -5869,7 +5950,7 @@ pub fn decode_audio_file(
     OggOpus(demux) => demux.channel_mask
     OggFlac(demux) if demux.channels > 2 =>
       flac_default_channel_mask(demux.channels)
-    Mov(_, _) | Mkv(_) | FlvAudio(_, _) if dec.dec is Flac(_) &&
+    Mov(_, _) | Mkv(_) | FlvAudio(_, _) | Flv(_) if dec.dec is Flac(_) &&
       dec.channels > 2 &&
       dec.channels <= 8 => flac_default_channel_mask(dec.channels)
     CafAudio(demux, _) if demux.format.channels > 2 => demux.channel_mask
@@ -5990,6 +6071,10 @@ pub fn decode_audio_file(
     RawMpegAudio(_, _, head, _) => head
     OggOpus(demux) => demux.pre_skip
     FlvAudio(demux, _) => demux.priming
+    Flv(file) => match file.audio {
+      Some(audio) => audio.priming
+      None => 0
+    }
     CafAudio(demux, _) => demux.priming
     _ => 0
   }
@@ -6363,6 +6448,19 @@ pub fn VideoDecoder::height(self : VideoDecoder) -> Int32 {
 /// This mirrors FFmpeg's `hevc_parse_extradata` path: Matroska samples
 /// never repeat the parameter sets in band, so the decoder session must be
 /// seeded with them or the first slice fails with "missing PPS".
+///|
+/// True when the HEVC extradata starts with a 3- or 4-byte Annex B start
+/// code instead of an hvcC configuration record.
+fn hevc_is_annexb(extradata : Bytes) -> Bool {
+  let n = extradata.length()
+  (n > 3 && extradata[0] == b'\x00' && extradata[1] == b'\x00' &&
+  extradata[2] == b'\x01') ||
+  (n > 4 && extradata[0] == b'\x00' && extradata[1] == b'\x00' &&
+  extradata[2] == b'\x00' &&
+  extradata[3] == b'\x01')
+}
+
+///|
 fn hevc_hvcc_paramsets(extradata : Bytes, nal_length_size : Int32) -> Bytes? {
   if extradata.length() < 23 || extradata[0].to_int() != 1 {
     return None
@@ -6448,10 +6546,16 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
         width: info.width,
         height: info.height,
         // Seed the batch with the hvcC parameter sets so the first slice
-        // finds its VPS/SPS/PPS (Matroska never carries them in band).
+        // finds its VPS/SPS/PPS (Matroska never carries them in band). NUT
+        // stores Annex B extradata instead, which seeds the same way.
         pending: match hevc_hvcc_paramsets(extradata, nal_length_size) {
           Some(seed) => [seed]
-          None => []
+          None =>
+            if hevc_is_annexb(extradata) {
+              [extradata]
+            } else {
+              []
+            }
         },
       }
     }

@@ -94,6 +94,7 @@ pub(all) enum FormatId {
   Genh
   Gxf
   H264
+  Mxf
   Hls
   Iss
   Kvag
@@ -220,6 +221,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Genh => "genh"
     Gxf => "gxf"
     H264 => "h264"
+    Mxf => "mxf"
     Hls => "hls"
     Iss => "iss"
     Kvag => "kvag"
@@ -357,6 +359,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Genh => "genh"
     Gxf | Lxf => ""
     H264 => "h26l,h264,264,avc"
+    Mxf => "mxf"
     Hls => "m3u8,m3u"
     Loas => "loas,latm"
     Mca => "mca"
@@ -452,6 +455,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     | Genh
     | Gxf
     | Lxf
+    | Mxf
     | Mca
     | Msf
     | Musx
@@ -813,6 +817,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Genh, probe: probe_genh, },
     { id: Gsm, probe: probe_gsm, },
     { id: Gxf, probe: probe_gxf, },
+    { id: Mxf, probe: pd => av_mxf_probe(pd.buf) },
     { id: H264, probe: probe_h264, },
     { id: Hls, probe: probe_hls, },
     { id: Loas, probe: probe_loas, },
