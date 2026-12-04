@@ -127,6 +127,46 @@ fn lr_lpc16(
 }
 
 ///|
+/// Verbatim `flac_wasted_32_c`.
+fn lr_wasted32(decoded : Array[Int32], wasted : Int32, len : Int32) -> Unit {
+  for i = 0; i < len; i = i + 1 {
+    decoded[i] = (decoded[i].reinterpret_as_uint() << wasted).reinterpret_as_int()
+  }
+}
+
+///|
+/// Verbatim `flac_wasted_33_c`.
+fn lr_wasted33(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  wasted : Int32,
+  len : Int32,
+) -> Unit {
+  for i = 0; i < len; i = i + 1 {
+    decoded[i] = residual[i].to_int64() << wasted
+  }
+}
+
+///|
+/// Verbatim `flac_lpc_33_c`.
+fn lr_lpc33(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  coeffs : Array[Int32],
+  pred_order : Int32,
+  qlevel : Int32,
+  blocksize : Int32,
+) -> Unit {
+  for i = pred_order; i < blocksize; i = i + 1 {
+    let mut sum = 0L
+    for j = 0; j < pred_order; j = j + 1 {
+      sum = sum + coeffs[j].to_int64() * decoded[i - pred_order + j]
+    }
+    decoded[i] = residual[i].to_int64() + (sum >> qlevel)
+  }
+}
+
+///|
 /// Verbatim `float_to_fixed24`: `lrintf(src * (1 << 24))`, i.e. the
 /// f32 product rounded to nearest-even. (The C applies no int24 clamp here;
 /// the caller guarantees the range, and the SIMD kernel keeps a clamp only
@@ -306,6 +346,128 @@ test "lossless dsp v128: FLAC lpc32 and lpc16 reconstruction" {
       }
     }
   }
+}
+
+///|
+test "lossless dsp v128: FLAC wasted32/wasted33 bit-exact" {
+  let vals : Array[Int32] = [
+    0, 1, -1, 2147483647, -2147483648, 305419896, -19088743, 7, -7, 123456789,
+  ]
+  for wasted in [0, 1, 3, 31] {
+    for len in [0, 1, 2, 3, 4, 5, 7, 8, 9, 17] {
+      let src = Array::makei(len, i => vals[i % vals.length()])
+      let a = lr_copy(src)
+      let b = lr_copy(src)
+      lr_wasted32(a, wasted, len)
+      flac_wasted32_v128(b, wasted, len)
+      assert_eq(b, a)
+
+      let wide_a : Array[Int64] = Array::make(len, 0L)
+      let wide_b : Array[Int64] = Array::make(len, 0L)
+      lr_wasted33(wide_a, src, wasted, len)
+      flac_wasted33_v128(wide_b, src, wasted, len)
+      assert_eq(wide_b, wide_a)
+    }
+  }
+}
+
+///|
+test "lossless dsp v128: FLAC wasted32/wasted33 independent C golden" {
+  let src : Array[Int32] = [
+    0, 1, -1, 2147483647, -2147483648, 305419896, -19088743, 7, -7, 123456789,
+  ]
+  let want32 : Array[Int32] = [
+    0, 8, -8, -8, 0, -1851608128, -152709944, 56, -56, 987654312,
+  ]
+  let got32 = lr_copy(src)
+  flac_wasted32_v128(got32, 3, src.length())
+  assert_eq(got32, want32)
+
+  let want33 : Array[Int64] = [
+    0L, 8L, -8L, 17179869176L, -17179869184L, 2443359168L, -152709944L, 56L, -56L,
+    987654312L,
+  ]
+  let got33 : Array[Int64] = Array::make(src.length(), 0L)
+  flac_wasted33_v128(got33, src, 3, src.length())
+  assert_eq(got33, want33)
+}
+
+///|
+fn lr_gen64(seed : UInt32, n : Int32) -> Array[Int64] {
+  let out : Array[Int64] = Array::make(n, 0L)
+  let mut s = seed
+  for i = 0; i < n; i = i + 1 {
+    s = s * 1664525U + 1013904223U
+    let lo = s & 0xFFFFU
+    s = s * 1664525U + 1013904223U
+    let hi = s & 0xFFFFU
+    let mag = lo.to_uint64() | (hi.to_uint64() << 16)
+    out[i] = if (s & 0x80000000U) != 0U {
+      mag.reinterpret_as_int64() - 4294967296L
+    } else {
+      mag.reinterpret_as_int64()
+    }
+  }
+  out
+}
+
+///|
+fn lr_copy64(a : Array[Int64]) -> Array[Int64] {
+  Array::makei(a.length(), i => a[i])
+}
+
+///|
+test "lossless dsp v128: FLAC lpc33 bit-exact across orders and tails" {
+  for pred_order in [0, 1, 2, 3, 4, 5, 8, 16, 31, 32] {
+    for qlevel in [0, 1, 9, 15, 31] {
+      for blocksize in [pred_order, pred_order + 1, 64, 257] {
+        let seed = 0x1234ABCDU +
+          pred_order.reinterpret_as_uint() * 97U +
+          qlevel.reinterpret_as_uint() * 7U +
+          blocksize.reinterpret_as_uint()
+        let decoded = lr_gen64(seed, blocksize)
+        let residual = lr_gen(seed + 11U, blocksize, 1000000)
+        let coeffs = lr_gen(seed + 29U, pred_order, 32767)
+        let a = lr_copy64(decoded)
+        let b = lr_copy64(decoded)
+        lr_lpc33(a, residual, coeffs, pred_order, qlevel, blocksize)
+        flac_lpc33_v128(b, residual, coeffs, pred_order, qlevel, blocksize)
+        assert_eq(b, a)
+      }
+    }
+  }
+}
+
+///|
+test "lossless dsp v128: FLAC lpc33 independent C golden and int64 wrap" {
+  let decoded : Array[Int64] = [
+    -4294967295L, 2147483647L, -2147483648L, 1234567890L, -987654321L, 42L, -42L,
+    2147483646L, -2147483647L,
+  ]
+  let residual : Array[Int32] = [
+    0, 0, 0, 17, -19, 2147483647, -2147483648, 305419896, -19088743,
+  ]
+  let coeffs : Array[Int32] = [
+    32767, -32768, 12345, -23456, 777, -888, 999, -1111, 2222, -3333,
+  ]
+  let want : Array[Int64] = [
+    -4294967295L, 2147483647L, -2147483648L, 1234567890L, -987654321L, -519997154967L,
+    -441396093443L, 22912561264416L, 42597438987477L,
+  ]
+  let got = lr_copy64(decoded)
+  flac_lpc33_v128(got, residual, coeffs, 5, 9, decoded.length())
+  assert_eq(got, want)
+
+  let extreme : Array[Int64] = [
+    -4294967296L, 4294967295L, -4294967296L, 4294967295L,
+  ]
+  let ext_residual : Array[Int32] = [1, -1, 2147483647, -2147483648]
+  let ext_coeffs : Array[Int32] = [2147483647, -2147483648]
+  let a = lr_copy64(extreme)
+  let b = lr_copy64(extreme)
+  lr_lpc33(a, ext_residual, ext_coeffs, 2, 0, extreme.length())
+  flac_lpc33_v128(b, ext_residual, ext_coeffs, 2, 0, extreme.length())
+  assert_eq(b, a)
 }
 
 ///|

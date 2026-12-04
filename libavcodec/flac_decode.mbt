@@ -436,6 +436,91 @@ fn flac_decode_subframe_fixed_33(
 }
 
 ///|
+/// `flac_lpc_33_c` predictor reconstruction.
+#cfg(any(target="native", target="wasm"))
+fn flac_lpc33_predict(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  coeffs : Array[Int32],
+  pred_order : Int32,
+  qlevel : Int32,
+  blocksize : Int32,
+) -> Unit {
+  @lossless_dsp_v128.flac_lpc33_v128(
+    decoded, residual, coeffs, pred_order, qlevel, blocksize,
+  )
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn flac_lpc33_predict(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  coeffs : Array[Int32],
+  pred_order : Int32,
+  qlevel : Int32,
+  blocksize : Int32,
+) -> Unit {
+  let mut i = pred_order
+  while i < blocksize {
+    let mut sum : Int64 = 0L
+    for j in 0..<pred_order {
+      sum = sum + coeffs[j].to_int64() * decoded[i - pred_order + j]
+    }
+    decoded[i] = residual[i].to_int64() + (sum >> qlevel)
+    i = i + 1
+  }
+}
+
+///|
+/// `flac_wasted_32_c`: restore wasted bits in the 32-bit residual buffer.
+#cfg(any(target="native", target="wasm"))
+fn flac_wasted32_predict(
+  decoded : Array[Int32],
+  wasted : Int32,
+  blocksize : Int32,
+) -> Unit {
+  @lossless_dsp_v128.flac_wasted32_v128(decoded, wasted, blocksize)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn flac_wasted32_predict(
+  decoded : Array[Int32],
+  wasted : Int32,
+  blocksize : Int32,
+) -> Unit {
+  for i = 0; i < blocksize; i = i + 1 {
+    decoded[i] = (decoded[i].reinterpret_as_uint() << wasted).reinterpret_as_int()
+  }
+}
+
+///|
+/// `flac_wasted_33_c`: sign-extend 32-bit residuals into the wide buffer.
+#cfg(any(target="native", target="wasm"))
+fn flac_wasted33_predict(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  wasted : Int32,
+  blocksize : Int32,
+) -> Unit {
+  @lossless_dsp_v128.flac_wasted33_v128(decoded, residual, wasted, blocksize)
+}
+
+///|
+#cfg(not(any(target="native", target="wasm")))
+fn flac_wasted33_predict(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  wasted : Int32,
+  blocksize : Int32,
+) -> Unit {
+  for i = 0; i < blocksize; i = i + 1 {
+    decoded[i] = residual[i].to_int64() << wasted
+  }
+}
+
+///|
 /// `decode_subframe_lpc_33bps` (FFmpeg `flac_lpc_33_c`).
 fn flac_decode_subframe_lpc_33(
   gb : BitReader,
@@ -463,13 +548,7 @@ fn flac_decode_subframe_lpc_33(
     Ok(_) => ()
     Err(e) => return Err(e)
   }
-  for i = pred_order; i < blocksize; i = i + 1 {
-    let mut sum : Int64 = 0L
-    for j = 0; j < pred_order; j = j + 1 {
-      sum = sum + coeffs[j].to_int64() * decoded[i - pred_order + j]
-    }
-    decoded[i] = residual[i].to_int64() + (sum >> qlevel)
-  }
+  flac_lpc33_predict(decoded, residual, coeffs, pred_order, qlevel, blocksize)
   Ok(())
 }
 
@@ -544,18 +623,13 @@ fn flac_decode_subframe(
     return Err("flac: invalid subframe type")
   }
   match wide {
-    Some(out) =>
-      for i = 0; i < blocksize; i = i + 1 {
-        out[i] = decoded[i].to_int64() << wasted
-      }
+    Some(out) => flac_wasted33_predict(out, decoded, wasted, blocksize)
     None =>
       if wasted > 0 {
         if wasted >= 32 {
           return Err("flac: excessive wasted bits")
         }
-        for i = 0; i < blocksize; i = i + 1 {
-          decoded[i] = (decoded[i].reinterpret_as_uint() << wasted).reinterpret_as_int()
-        }
+        flac_wasted32_predict(decoded, wasted, blocksize)
       }
   }
   Ok(())

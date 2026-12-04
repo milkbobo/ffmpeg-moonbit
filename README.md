@@ -2,6 +2,8 @@
 
 用 MoonBit 移植 FFmpeg 9.0.3 的常用媒体处理功能，面向 WebAssembly。可以读取媒体信息、解码音视频、转码和封装文件。
 
+当前上游对标基线为 `D:\project\FFmpeg`（官方 `n9.0.3`）。历史章节中的 `D:\project\FFmpeg-n9.0.2` 路径保留为当时记录，不再作为现行迁移依据。
+
 需要 MoonBit 1.0 及以上工具链。SIMD 实现使用 `moonbitlang/core/simd`，各包在 `moon.pkg` 中通过 `"allow-experimental-packages"` 显式声明依赖。
 
 开发与验证所用的版本组合：

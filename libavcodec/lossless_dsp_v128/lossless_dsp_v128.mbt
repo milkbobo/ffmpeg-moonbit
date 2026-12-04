@@ -229,6 +229,91 @@ pub fn flac_lpc32_v128(
 }
 
 ///|
+/// FLAC `wasted32`: left-shift decoded 32-bit residuals by `wasted` bits.
+#cfg(any(target="native", target="wasm"))
+pub fn flac_wasted32_v128(
+  decoded : Array[Int32],
+  wasted : Int32,
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 4 <= len {
+    ldv_store4(decoded, i, @simd.i32x4_shl(ldv_load4(decoded, i), wasted))
+    i = i + 4
+  }
+  while i < len {
+    decoded[i] = decoded[i] << wasted
+    i = i + 1
+  }
+}
+
+///|
+/// FLAC `wasted33`: sign-extend 32-bit residuals and left-shift into 64-bit
+/// decoded samples. The C performs the shift in `uint64_t`, so wrapping
+/// `Int64` shift semantics are intentional.
+#cfg(any(target="native", target="wasm"))
+pub fn flac_wasted33_v128(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  wasted : Int32,
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 2 <= len {
+    let r = @simd.i32x4_const(
+      residual[i].reinterpret_as_uint(),
+      residual[i + 1].reinterpret_as_uint(),
+      0U,
+      0U,
+    )
+    let lo = @simd.i64x2_shl(@simd.i64x2_extend_low_i32x4_s(r), wasted)
+    decoded[i] = @simd.i64x2_extract_lane(lo, 0).reinterpret_as_int64()
+    decoded[i + 1] = @simd.i64x2_extract_lane(lo, 1).reinterpret_as_int64()
+    i = i + 2
+  }
+  while i < len {
+    decoded[i] = residual[i].to_int64() << wasted
+    i = i + 1
+  }
+}
+
+///|
+/// FLAC 33-bit LPC reconstruction. The dot product is accumulated in
+/// `i64x2` pairs; the C's mixed signed/unsigned arithmetic has the same
+/// two's-complement wrapping bits.
+#cfg(any(target="native", target="wasm"))
+pub fn flac_lpc33_v128(
+  decoded : Array[Int64],
+  residual : Array[Int32],
+  coeffs : Array[Int32],
+  pred_order : Int32,
+  qlevel : Int32,
+  blocksize : Int32,
+) -> Unit {
+  let mut i = pred_order
+  while i < blocksize {
+    let mut acc = @simd.i64x2_splat(0UL)
+    let mut j = 0
+    while j + 2 <= pred_order {
+      let p = @simd.i64x2_const(
+        (coeffs[j].to_int64() * decoded[i - pred_order + j]).reinterpret_as_uint64(),
+        (coeffs[j + 1].to_int64() * decoded[i - pred_order + j + 1]).reinterpret_as_uint64(),
+      )
+      acc = @simd.i64x2_add(acc, p)
+      j = j + 2
+    }
+    let mut sum : Int64 = @simd.i64x2_extract_lane(acc, 0).reinterpret_as_int64() +
+      @simd.i64x2_extract_lane(acc, 1).reinterpret_as_int64()
+    while j < pred_order {
+      sum = sum + coeffs[j].to_int64() * decoded[i - pred_order + j]
+      j = j + 1
+    }
+    decoded[i] = residual[i].to_int64() + (sum >> qlevel)
+    i = i + 1
+  }
+}
+
+///|
 /// FLAC `lpc16` reconstruction: the C accumulates in a wrapping `int`
 /// (`int s0`), so the per-term order is observable when the sum wraps.
 /// The accumulation is kept exactly scalar and only the outer loop is
