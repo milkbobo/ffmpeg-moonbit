@@ -154,6 +154,71 @@ test "chroma mc v128: equality across phases, geometry and clamping" {
 }
 
 ///|
+test "chroma mc v128: preserves 10/12-bit samples" {
+  let pic_w : Int32 = 24
+  let pic_h : Int32 = 20
+  let sstride : Int32 = pic_w
+  let dstride : Int32 = 16
+  let dst_n = dstride * 12
+  for max in [1023, 4095] {
+    let src = hc_gen_px(0x31415926U, pic_w * pic_h, max)
+    for vshift in [1, 0] {
+      for (mx, my) in [(9, 17), (15, 31)] {
+        for (w, h) in [(4, 4), (8, 8)] {
+          for (sx, sy) in [(10, 8), (pic_w - 2, pic_h - 2), (-3, -2)] {
+            let d1 = hc_gen_px(0xDEADBEEFU, dst_n, max)
+            let d2 = Array::make(dst_n, 0)
+            for i in 0..<dst_n {
+              d2[i] = d1[i]
+            }
+            hc_mc_chroma(
+              d1,
+              3 * dstride + 2,
+              dstride,
+              src,
+              sx,
+              sy,
+              mx,
+              my,
+              sstride,
+              w,
+              h,
+              pic_w,
+              pic_h,
+              0,
+              vshift,
+            )
+            h264_mc_chroma_v128(
+              d2,
+              3 * dstride + 2,
+              dstride,
+              src,
+              sx,
+              sy,
+              mx,
+              my,
+              sstride,
+              w,
+              h,
+              pic_w,
+              pic_h,
+              sbase=0,
+              vshift~,
+            )
+            for r in 0..<h {
+              for c in 0..<w {
+                let p = 3 * dstride + 2 + r * dstride + c
+                assert_eq(d2[p], d1[p])
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
 test "chroma mc v128: zero phase is a pure copy" {
   let pic_w : Int32 = 16
   let pic_h : Int32 = 12

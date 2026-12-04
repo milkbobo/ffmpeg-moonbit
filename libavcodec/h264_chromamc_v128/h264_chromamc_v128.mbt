@@ -9,13 +9,11 @@
 ///
 ///   out = (A·(8−dx)(8−dy) + B·dx(8−dy) + C·(8−dx)dy + D·dx·dy + 32) >> 6
 ///
-/// runs lane-wise over eight output pixels: two consecutive loads per
-/// staged row (offset by one pixel) widen to `i32x4` and multiply by
-/// the four precomputed weight splats (the asm's punpcklbw + pmaddwd
-/// pairs). The scalar port reads its taps through edge-replicating
+/// runs lane-wise over output pixels: two consecutive `i32x4` loads per
+/// staged row (offset by one pixel) multiply by the four precomputed
+/// weight splats. The scalar port reads its taps through edge-replicating
 /// clamps; each source row (and its +1 neighbour) is staged once into
-/// a packed byte scratch through the same clamps, which keeps the
-/// vector loads contiguous without changing a single tap value.
+/// `Int32` scratch through the same clamps, preserving 10/12-bit samples.
 ///
 /// Gated to `native`/`wasm`; other targets keep the scalar kernel.
 /// Equal outputs are asserted in `h264_chromamc_v128_wbtest.mbt`
@@ -32,6 +30,17 @@ fn hcm_clamp(v : Int32, limit : Int32) -> Int32 {
   } else {
     v
   }
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn hcm_load4(buf : FixedArray[Int32], at : Int32) -> V128 {
+  @simd.i32x4_const(
+    buf[at].reinterpret_as_uint(),
+    buf[at + 1].reinterpret_as_uint(),
+    buf[at + 2].reinterpret_as_uint(),
+    buf[at + 3].reinterpret_as_uint(),
+  )
 }
 
 ///|
@@ -69,9 +78,9 @@ pub fn h264_mc_chroma_v128(
   let sw_cb = @simd.i32x4_splat(wcb.reinterpret_as_uint())
   let sw_db = @simd.i32x4_splat(wdb.reinterpret_as_uint())
   let rnd = @simd.i32x4_splat(32)
-  // staged rows: w+1 taps, padded so 16-byte loads stay in bounds
-  let ra : FixedArray[Byte] = FixedArray::make(w + 1 + 16, b'\x00')
-  let rb : FixedArray[Byte] = FixedArray::make(w + 1 + 16, b'\x00')
+  // Staged rows keep full-depth samples for 10/12-bit chroma MC.
+  let ra : FixedArray[Int32] = FixedArray::make(w + 1, 0)
+  let rb : FixedArray[Int32] = FixedArray::make(w + 1, 0)
   let fx0 = src_x + (mx >> 3)
   for row = 0; row < h; row = row + 1 {
     let y0 = hcm_clamp(fy + row, pic_h)
@@ -80,24 +89,15 @@ pub fn h264_mc_chroma_v128(
     let r1 = sbase + y1 * sstride
     for col = 0; col <= w; col = col + 1 {
       let xc = hcm_clamp(fx0 + col, pic_w)
-      ra[col] = src[r0 + xc].to_byte()
-      rb[col] = src[r1 + xc].to_byte()
+      ra[col] = src[r0 + xc]
+      rb[col] = src[r1 + xc]
     }
     let mut col = 0
     while col + 4 <= w {
-      // widen the two load offsets of each staged row
-      let a = @simd.i32x4_extend_low_i16x8_u(
-        @simd.i16x8_extend_low_i8x16_u(@simd.v128_load(ra, col)),
-      )
-      let b = @simd.i32x4_extend_low_i16x8_u(
-        @simd.i16x8_extend_low_i8x16_u(@simd.v128_load(ra, col + 1)),
-      )
-      let c = @simd.i32x4_extend_low_i16x8_u(
-        @simd.i16x8_extend_low_i8x16_u(@simd.v128_load(rb, col)),
-      )
-      let d = @simd.i32x4_extend_low_i16x8_u(
-        @simd.i16x8_extend_low_i8x16_u(@simd.v128_load(rb, col + 1)),
-      )
+      let a = hcm_load4(ra, col)
+      let b = hcm_load4(ra, col + 1)
+      let c = hcm_load4(rb, col)
+      let d = hcm_load4(rb, col + 1)
       let acc = @simd.i32x4_add(
         @simd.i32x4_add(@simd.i32x4_mul(a, sw_ab), @simd.i32x4_mul(b, sw_bb)),
         @simd.i32x4_add(@simd.i32x4_mul(c, sw_cb), @simd.i32x4_mul(d, sw_db)),
@@ -112,10 +112,10 @@ pub fn h264_mc_chroma_v128(
     }
     // scalar tail (w % 4)
     while col < w {
-      let a = ra[col].to_int()
-      let b = ra[col + 1].to_int()
-      let c = rb[col].to_int()
-      let d = rb[col + 1].to_int()
+      let a = ra[col]
+      let b = ra[col + 1]
+      let c = rb[col]
+      let d = rb[col + 1]
       dst[dstoff + row * dstride + col] = (
           a * wab + b * wbb + c * wcb + d * wdb + 32
         ) >>

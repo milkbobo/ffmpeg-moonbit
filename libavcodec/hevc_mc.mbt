@@ -1279,7 +1279,7 @@ fn hevc_chroma_uni_simd(
       0,
       bw,
       buf,
-      1,
+      base,
       hevc_mc_chroma_stride,
       bw,
       bh,

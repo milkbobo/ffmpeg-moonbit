@@ -7,11 +7,10 @@
 /// The scalar port keeps these as per-encoder helpers
 /// (`h264_enc_sad4`/`h264_enc_sad8` and the SSD/SAD loops of
 /// `h264_encode_p`/`av1_enc_me`); the SIMD kernels here work on the
-/// same `Array[Int32]`/`FixedArray[Int32]` pixel planes (values in the
-/// 8-bit domain, 0..255), packing the compared window into the flat
-/// byte layout `@v128` loads consume — the `get_pixels`/`diff_pixels`
-/// role of pixblockdsp folded into `mec_pack_window`/
-/// `mec_pack_plane_u8_fx`.
+/// same `Array[Int32]`/`FixedArray[Int32]` pixel planes. Window SAD keeps
+/// samples in `i32x4` so 10/12-bit inputs are not truncated; the packed
+/// byte helpers remain for kernels that explicitly operate on 8-bit
+/// planes.
 ///
 /// Per 16 bytes the byte-wise |a−b| is the classic two-way saturating
 /// subtraction `or_(sub_sat_u(a,b), sub_sat_u(b,a))` (one side is
@@ -156,11 +155,35 @@ pub fn mec_sad_v128(
   w : Int32,
   h : Int32,
 ) -> Int32 {
-  mec_sad_packed_v128(
-    mec_pack_window(src, off, stride, w, h),
-    mec_pack_window(rec, off, stride, w, h),
-    w * h,
-  )
+  let mut sum = 0
+  for row in 0..<h {
+    let base = off + row * stride
+    let mut col = 0
+    let mut acc = @simd.i32x4_splat(0U)
+    while col + 4 <= w {
+      let a = @simd.i32x4_const(
+        src[base + col].reinterpret_as_uint(),
+        src[base + col + 1].reinterpret_as_uint(),
+        src[base + col + 2].reinterpret_as_uint(),
+        src[base + col + 3].reinterpret_as_uint(),
+      )
+      let b = @simd.i32x4_const(
+        rec[base + col].reinterpret_as_uint(),
+        rec[base + col + 1].reinterpret_as_uint(),
+        rec[base + col + 2].reinterpret_as_uint(),
+        rec[base + col + 3].reinterpret_as_uint(),
+      )
+      acc = @simd.i32x4_add(acc, @simd.i32x4_abs(@simd.i32x4_sub(a, b)))
+      col = col + 4
+    }
+    sum += mec_red4(acc)
+    while col < w {
+      let d = src[base + col] - rec[base + col]
+      sum += if d < 0 { -d } else { d }
+      col = col + 1
+    }
+  }
+  sum
 }
 
 ///|

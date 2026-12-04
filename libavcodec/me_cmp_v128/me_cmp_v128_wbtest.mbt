@@ -118,7 +118,7 @@ test "me_cmp v128: flat packed kernels and boundaries" {
 ///|
 test "me_cmp v128: arbitrary-depth SSE, FixedArray SAD, clamped SAD bit-exact" {
   let stride = 20
-  let s_arr = Array::makei(stride * 16, i => (i * 73) % 1024)
+  let s_arr = Array::makei(stride * 16, i => i * 73 % 1024)
   let r_arr = Array::makei(stride * 16, i => (i * 41 + 19) % 1024)
   let mut ref_sse = 0L
   for row = 0; row < 12; row = row + 1 {
@@ -128,7 +128,19 @@ test "me_cmp v128: arbitrary-depth SSE, FixedArray SAD, clamped SAD bit-exact" {
       ref_sse += d * d
     }
   }
-  assert_eq(mec_sse_i32_v128(s_arr, r_arr, 2 * stride + 3, stride, 13, 12), ref_sse)
+  assert_eq(
+    mec_sse_i32_v128(s_arr, r_arr, 2 * stride + 3, stride, 13, 12),
+    ref_sse,
+  )
+
+  for max in [255, 1023, 4095] {
+    let src = Array::makei(stride * 16, i => i * 73 % (max + 1))
+    let rec = Array::makei(stride * 16, i => (i * 41 + 19) % (max + 1))
+    assert_eq(
+      mec_sad_v128(src, rec, 2 * stride + 3, stride, 13, 12),
+      mec_ref(src, rec, 2 * stride + 3, stride, 13, 12, false),
+    )
+  }
 
   let fx1 : FixedArray[Int32] = FixedArray::makei(stride * 16, i => s_arr[i])
   let fx2 : FixedArray[Int32] = FixedArray::makei(stride * 16, i => r_arr[i])
@@ -139,7 +151,10 @@ test "me_cmp v128: arbitrary-depth SSE, FixedArray SAD, clamped SAD bit-exact" {
       ref_sad += (if d < 0 { -d } else { d }).to_int64()
     }
   }
-  assert_eq(mec_sad_fx_v128(fx1, 2 * stride + 3, stride, fx2, 0, 11, 11, 8), ref_sad)
+  assert_eq(
+    mec_sad_fx_v128(fx1, 2 * stride + 3, stride, fx2, 0, 11, 11, 8),
+    ref_sad,
+  )
 
   for (dx, dy) in [(-4, -3), (0, 0), (6, 4), (15, 10)] {
     let mut want = 0L
@@ -152,7 +167,9 @@ test "me_cmp v128: arbitrary-depth SSE, FixedArray SAD, clamped SAD bit-exact" {
       }
     }
     assert_eq(
-      mec_sad_fx_arr_clamped_v128(fx1, stride, r_arr, stride, 16, 3, 2, 8, dx, dy),
+      mec_sad_fx_arr_clamped_v128(
+        fx1, stride, r_arr, stride, 16, 3, 2, 8, dx, dy,
+      ),
       want,
     )
   }

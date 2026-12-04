@@ -95,3 +95,40 @@ test "hevc pb: PCM-capable SPS still permits ordinary coded blocks" {
   // seven gray frames; enabling PCM does not require every CU to use it.
   hevc_check_stream(hevc_pb_neg_pcm_b64, hevc_pb_refs[0])
 }
+
+///|
+test "hevc chroma mc: hv SIMD starts at the padded block origin" {
+  let ref_plane : Array[Int32] = Array::make(16, 0)
+  for y in 0..<4 {
+    for x in 0..<4 {
+      ref_plane[y * 4 + x] = (y * 4 + x) * 17
+    }
+  }
+  let got : Array[Int32] = Array::make(16, -1)
+  hevc_chroma_mc_uni(ref_plane, 4, 4, 4, got, 4, 0, 0, 1, 1, 4, 4, 8, 1, 1)
+
+  let buf : FixedArray[Int32] = FixedArray::make(
+    hevc_mc_chroma_stride * hevc_mc_chroma_stride,
+    0,
+  )
+  hevc_fill_edge(
+    buf, hevc_mc_chroma_stride, ref_plane, 4, 4, 4, 0, 0, 1, 1, 2, 2, 4, 4,
+  )
+  let fh = hevc_epel_filters[1]
+  let fv = hevc_epel_filters[1]
+  let tmp : FixedArray[Int32] = FixedArray::make(4 * 7, 0)
+  for j in 0..<7 {
+    for i in 0..<4 {
+      tmp[j * 4 + i] = hevc_epel_h(buf, 1 + j * hevc_mc_chroma_stride + i, fh)
+    }
+  }
+  for j in 0..<4 {
+    for i in 0..<4 {
+      let expected = hevc_mc_clip(
+        ((hevc_epel_v(tmp, 4 + j * 4 + i, 4, fv) >> 6) + 32) >> 6,
+        8,
+      )
+      assert_eq(got[j * 4 + i], expected)
+    }
+  }
+}
