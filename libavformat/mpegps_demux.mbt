@@ -744,6 +744,32 @@ pub fn av_mpegps_open(data : Bytes) -> Result[MpegPsDemux, String] {
     }
   }
 
+  // Without a Program Stream Map the video type is unknown: identify H.264
+  // and HEVC from the first PES payloads, as FFmpeg's stream probing does.
+  for i, st in streams {
+    if (st.id < 0x1E0 || st.id > 0x1EF) ||
+      ctx.psm_es_type[st.id & 0xFF] != 0 {
+      continue
+    }
+    let es : Array[Byte] = []
+    for pkt in packets {
+      if pkt.stream_index == st.index && es.length() < 2048 {
+        for v in data[pkt.payload_pos.to_int():(pkt.payload_pos + pkt.size.to_int64()).to_int()] {
+          es.push(v)
+        }
+      }
+    }
+    if es.is_empty() {
+      continue
+    }
+    let pd = ProbeData::new(Bytes::from_array(es))
+    if probe_h264(pd) > 0 {
+      streams[i] = { ..st, codec: "h264" }
+    } else if probe_hevc(pd) > 0 {
+      streams[i] = { ..st, codec: "hevc" }
+    }
+  }
+
   if streams.is_empty() {
     return Err("mpegps: no elementary streams found")
   }
@@ -792,10 +818,86 @@ fn mpegps_slice_mlp_frames(
 }
 
 ///|
+/// Raw ranges (`start code + NAL`) of an Annex B stream.
+fn mpegps_annexb_ranges(es : Bytes) -> Array[(Int32, Int32)] {
+  let ranges : Array[(Int32, Int32)] = []
+  let mut start = -1
+  let mut i = 0
+  while i + 2 < es.length() {
+    if es[i] == b'\x00' && es[i + 1] == b'\x00' && es[i + 2] == b'\x01' {
+      // Leading zero bytes belong to this start code, not to the previous NAL.
+      let mut s = i
+      while s > 0 && es[s - 1] == b'\x00' {
+        s = s - 1
+      }
+      if start >= 0 {
+        ranges.push((start, s))
+      }
+      start = s
+      i = i + 2
+    }
+    i = i + 1
+  }
+  if start >= 0 {
+    ranges.push((start, es.length()))
+  }
+  ranges
+}
+
+///|
+/// Split an Annex B HEVC stream into `(byte offset, data, keyframe)` access
+/// units, taking the grouping from `ff_hevc_split_access_units` and the
+/// bytes from the raw NAL ranges.
+fn mpegps_hevc_units(
+  es : Bytes,
+) -> Result[Array[(Int64, Bytes, Bool)], String] {
+  let aus = match @libavcodec.ff_hevc_split_access_units(es, false, 0) {
+    Ok(v) => v
+    Err(e) => return Err("mpegps: " + e)
+  }
+  let ranges = mpegps_annexb_ranges(es)
+  let out : Array[(Int64, Bytes, Bool)] = []
+  for au in aus {
+    let last = au.first_nal + au.nal_count - 1
+    guard last < ranges.length() else {
+      return Err("mpegps: HEVC access unit past end of stream")
+    }
+    let start = ranges[au.first_nal].0
+    out.push((start.to_int64(), es[start:ranges[last].1].to_owned(), au.is_keyframe))
+  }
+  Ok(out)
+}
+
+///|
+/// Stamp access units with the timestamp of the PES packet they start in.
+fn mpegps_stamp_units(
+  units : Array[(Int64, Bytes, Bool)],
+  pes_marks : Array[(Int32, Int64)],
+  stream_index : Int32,
+) -> Array[(Int64, MediaPacket)] {
+  let out : Array[(Int64, MediaPacket)] = []
+  let mut pi = 0
+  let mut cur_pts = 0L
+  for unit in units {
+    let (pos, bytes, keyframe) = unit
+    while pi + 1 < pes_marks.length() && pes_marks[pi + 1].0.to_int64() <= pos {
+      pi = pi + 1
+    }
+    let ts = pes_marks[pi].1
+    if ts != av_nopts_value {
+      cur_pts = ts
+    }
+    out.push((pos, { stream_index, data: bytes, pts: cur_pts, keyframe }))
+  }
+  out
+}
+
+///|
 /// Build playback `MediaFile` for an MPEG-PS container: audio elementary
 /// streams carried in PES packets (`mp1`/`mp2`/`mp3`/`ac3`/`eac3`/`dts`/
 /// `aac`/`mlp`/`truehd`) are re-framed to single access units with 90 kHz
-/// timestamps, while `pcm_dvd` / G.711 keep their PES packets directly.
+/// timestamps, while `pcm_dvd` / G.711 keep their PES packets directly. H.264
+/// and HEVC are reassembled and split into access units.
 fn mpegps_playback_open(
   data : Bytes,
   format_name : String,
@@ -806,9 +908,65 @@ fn mpegps_playback_open(
   }
   let streams : Array[StreamInfo] = []
   let framed : Map[Int32, Array[MediaPacket]] = Map([])
+  // Video access units (byte offset in the elementary stream + packet), the
+  // PES byte marks they are stamped from and the next unit to emit per stream.
+  let framed_video : Map[Int32, Array[(Int64, MediaPacket)]] = Map([])
+  let video_marks : Map[Int32, Array[(Int32, Int64)]] = Map([])
+  // Per video stream: the PES packet being visited and the next unit to emit.
+  let video_cursor : Map[Int32, Int32] = Map([])
+  let video_unit : Map[Int32, Int32] = Map([])
 
   for st in demux.streams {
     if st.media_type != MediaType::Audio {
+      let mut extradata : Bytes? = None
+      if st.media_type == MediaType::Video &&
+        (st.codec == "h264" || st.codec == "hevc") {
+        // The Program Stream packetises video at pack boundaries, not per
+        // picture, and carries no avcC/hvcC: reassemble the elementary stream,
+        // split it into access units (as FFmpeg's full-stream parser does)
+        // and hand the first PES (an IDR with the parameter set NALs in
+        // front) to the decoder as Annex B extradata, the path MPEG-TS takes.
+        let es_bytes : Array[Byte] = []
+        let pes_marks : Array[(Int32, Int64)] = []
+        for pkt in demux.packets {
+          if pkt.stream_index == st.index && pkt.size > 0 {
+            let payload = match demux.packet_data(data, pkt) {
+              Ok(b) => b
+              Err(e) => raise DemuxError(e)
+            }
+            if extradata is None {
+              extradata = Some(payload)
+            }
+            let ts = if pkt.pts != av_nopts_value { pkt.pts } else { pkt.dts }
+            pes_marks.push((es_bytes.length(), ts))
+            for b in payload {
+              es_bytes.push(b)
+            }
+          }
+        }
+        if !es_bytes.is_empty() {
+          let es = Bytes::from_array(es_bytes)
+          let units : Array[(Int64, Bytes, Bool)] = match st.codec {
+            "h264" =>
+              match @libavcodec.ff_h264_split_access_units(es) {
+                Ok(list) => list.map(au => (au.pos, au.data, au.is_keyframe))
+                Err(e) => raise DemuxError("mpegps: " + e)
+              }
+            _ =>
+              match mpegps_hevc_units(es) {
+                Ok(list) => list
+                Err(e) => raise DemuxError(e)
+              }
+          }
+          let stamped = mpegps_stamp_units(units, pes_marks, st.index)
+          if !stamped.is_empty() {
+            framed_video[st.index] = stamped
+            video_marks[st.index] = pes_marks
+            video_cursor[st.index] = 0
+            video_unit[st.index] = 0
+          }
+        }
+      }
       streams.push({
         index: st.index,
         media_type: st.media_type,
@@ -817,7 +975,7 @@ fn mpegps_playback_open(
         channels: 0,
         width: 0,
         height: 0,
-        extradata: None,
+        extradata,
       })
       continue
     }
@@ -1012,6 +1170,28 @@ fn mpegps_playback_open(
   let merged : Array[MediaPacket] = []
   let emitted : Map[Int32, Bool] = Map([])
   for pkt in demux.packets {
+    if framed_video.get(pkt.stream_index) is Some(list) {
+      // Emit the access units that start inside this PES packet.
+      let s = pkt.stream_index
+      let marks = video_marks.get(s).unwrap()
+      let pes = video_cursor.get(s).unwrap()
+      let unit = video_unit.get(s).unwrap()
+      // The last PES of a stream takes every remaining unit.
+      let limit = if pes + 1 < marks.length() {
+        marks[pes + 1].0.to_int64()
+      } else {
+        -0x7fffffffffffffffL
+      }
+      video_cursor[s] = pes + 1
+      let mut next = unit
+      while next < list.length() &&
+        (limit == -0x7fffffffffffffffL || list[next].0 < limit) {
+        merged.push(list[next].1)
+        next = next + 1
+      }
+      video_unit[s] = next
+      continue
+    }
     match framed.get(pkt.stream_index) {
       Some(list) =>
         if !(emitted.get(pkt.stream_index) is Some(true)) {

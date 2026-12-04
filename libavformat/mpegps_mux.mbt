@@ -8,6 +8,23 @@
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
+/// Configuration for the optional video stream written by `MpegPsMuxer`.
+pub struct MpegPsVideoConfig {
+  codec : String
+  bit_rate : Int32
+}
+
+///|
+/// Create an `MpegPsVideoConfig`. Supported codecs: `"mpeg1video"`,
+/// `"mpeg2video"`, `"h264"`, `"hevc"`.
+pub fn MpegPsVideoConfig::new(
+  codec : String,
+  bit_rate~ : Int32 = 0,
+) -> MpegPsVideoConfig {
+  { codec, bit_rate, }
+}
+
+///|
 /// Configuration for one audio stream written by `MpegPsMuxer`.
 pub struct MpegPsStreamConfig {
   codec : String
@@ -112,6 +129,7 @@ priv struct MpsMuxStream {
   use_private1 : Bool
   lpcm_header : Bytes
   max_buffer_size : Int32
+  is_video : Bool
   mut packet_number : Int32
 }
 
@@ -145,18 +163,26 @@ fn mps_mux_put_system_header(
   out.push(((mr >> 7) & 0xFFU).to_byte())
   out.push((((mr & 0x7FU) << 1) | 1U).to_byte())
   // audio_bound (6) | fixed_flag (0) | CSPS_flag (0)
-  let audio_bound = streams.length().min(32)
+  let mut audio_bound = 0
+  for st in streams {
+    if !st.is_video {
+      audio_bound = audio_bound + 1
+    }
+  }
+  audio_bound = audio_bound.min(32)
   out.push(((audio_bound & 0x3F) << 2).to_byte())
-  // system_audio_lock (0) | system_video_lock (0) | marker (1) | video_bound (0)
-  out.push(b'\x20')
+  // system_audio_lock (0) | system_video_lock (0) | marker (1) | video_bound
+  out.push((0x20 | (streams.length() - audio_bound).min(32)).to_byte())
   // packet_rate_restriction_flag (1) | reserved (0x7F)
   out.push(b'\xFF')
   for entry in bound_ids {
     let (id, buf_sz) = entry
     out.push((id & 0xFF).to_byte())
-    // 11 | P-STD_buffer_bound_scale (0 for audio) | size/128 (13 bits)
-    let sz_units = (buf_sz / 128).min(8191)
-    let w = 0xC000U | sz_units.reinterpret_as_uint()
+    // 11 | P-STD_buffer_bound_scale (1 for video: size/1024, else 0) | size
+    let (scale, unit) = if id >= 0xE0 { (0x2000, 1024) } else { (0, 128) }
+    let sz_units = (buf_sz / unit).min(8191)
+    let w = 0xC000U | scale.reinterpret_as_uint() |
+      sz_units.reinterpret_as_uint()
     mps_mux_be16(out, w)
   }
 }
@@ -193,7 +219,7 @@ fn mps_lpcm_header_bytes(
 }
 
 ///|
-/// Streaming MPEG-2 Program Stream / VOB audio muxer (`mpegenc.c`).
+/// Streaming MPEG-2 Program Stream / VOB muxer (`mpegenc.c`).
 pub struct MpegPsMuxer {
   priv buf : Array[Byte]
   priv streams : Array[MpsMuxStream]
@@ -202,11 +228,13 @@ pub struct MpegPsMuxer {
 }
 
 ///|
-/// Create an MPEG-2 Program Stream / VOB audio muxer.
+/// Create an MPEG-2 Program Stream / VOB muxer. With `video` the video
+/// stream is stream 0 (`0xE0`) and the audio streams follow as 1...
 pub fn MpegPsMuxer::new(
   configs : Array[MpegPsStreamConfig],
+  video~ : MpegPsVideoConfig? = None,
 ) -> Result[MpegPsMuxer, String] {
-  if configs.is_empty() || configs.length() > 32 {
+  if configs.length() > 32 || (configs.is_empty() && video is None) {
     return Err("mpegps mux: expected 1..32 audio streams")
   }
   let streams : Array[MpsMuxStream] = []
@@ -238,6 +266,7 @@ pub fn MpegPsMuxer::new(
           use_private1: false,
           lpcm_header: b"",
           max_buffer_size: 4096,
+          is_video: false,
           packet_number: 0,
         })
         mpa_id = mpa_id + 1
@@ -251,6 +280,7 @@ pub fn MpegPsMuxer::new(
           use_private1: true,
           lpcm_header: b"",
           max_buffer_size: 4096,
+          is_video: false,
           packet_number: 0,
         })
         ac3_id = ac3_id + 1
@@ -264,6 +294,7 @@ pub fn MpegPsMuxer::new(
           use_private1: true,
           lpcm_header: b"",
           max_buffer_size: 4096,
+          is_video: false,
           packet_number: 0,
         })
         dts_id = dts_id + 1
@@ -287,12 +318,30 @@ pub fn MpegPsMuxer::new(
           use_private1: true,
           lpcm_header: hdr,
           max_buffer_size: 4096,
+          is_video: false,
           packet_number: 0,
         })
         lpcm_id = lpcm_id + 1
       }
       _ => return Err("mpegps mux: unsupported audio codec '\{cfg.codec}'")
     }
+  }
+  if video is Some(cfg) {
+    match cfg.codec {
+      "mpeg1video" | "mpeg2video" | "h264" | "hevc" => ()
+      _ => return Err("mpegps mux: unsupported video codec '\{cfg.codec}'")
+    }
+    // Default P-STD video buffer size of `mpegenc.c`; H.264 takes the
+    // dedicated stream id `H264_ID`.
+    streams.insert(0, {
+      stream_id: if cfg.codec == "h264" { 0x1E2 } else { 0x1E0 },
+      use_private1: false,
+      lpcm_header: b"",
+      max_buffer_size: 230 * 1024,
+      is_video: true,
+      packet_number: 0,
+    })
+    total_bitrate = total_bitrate + cfg.bit_rate.to_int64()
   }
   // mux_rate in units of 50 bytes/sec (400 bits/sec), with +5% overhead
   let rate_units = ((total_bitrate * 105L / 100L + 399L) / 400L)
@@ -307,13 +356,15 @@ pub fn MpegPsMuxer::new(
 }
 
 ///|
-/// Write one audio packet into an MPEG-2 Program Stream pack + PES packet.
-/// `pts` is in 90 kHz ticks (pass `< 0` to omit PTS).
+/// Write one packet into an MPEG-2 Program Stream pack + PES packet.
+/// `pts` and `dts` are in 90 kHz ticks (pass `< 0` to omit). A `dts` that
+/// differs from `pts` writes both timestamps.
 pub fn MpegPsMuxer::write_packet(
   self : MpegPsMuxer,
   stream_index : Int32,
   data : Bytes,
   pts~ : Int64 = -1L,
+  dts~ : Int64 = -1L,
 ) -> Result[Unit, String] {
   if stream_index < 0 || stream_index >= self.streams.length() {
     return Err("mpegps mux: invalid stream index")
@@ -337,6 +388,8 @@ pub fn MpegPsMuxer::write_packet(
     let chunk_len = (data.length() - offset).min(max_payload)
     let is_first_chunk = offset == 0
     let pkt_pts = if is_first_chunk && pts >= 0L { pts } else { -1L }
+    let pkt_dts = if is_first_chunk && dts >= 0L { dts } else { -1L }
+    let both = pkt_pts >= 0L && pkt_dts >= 0L && pkt_dts != pkt_pts
     let scr = if pkt_pts >= 0L { pkt_pts } else { 0L }
     mps_mux_put_pack_header(self.buf, scr, self.mux_rate)
     if self.pack_count == 0 {
@@ -350,9 +403,11 @@ pub fn MpegPsMuxer::write_packet(
     let has_pts = pkt_pts >= 0L
     let has_pstd = st.packet_number == 0
     let pes_flags = (if has_pts { 0x80 } else { 0 }) |
+      (if both { 0x40 } else { 0 }) |
       (if has_pstd { 0x01 } else { 0 })
     // +1 for the mandatory 0xFF stuffing byte matching mpegenc.c line 921
     let opt_hdr_len = (if has_pts { 5 } else { 0 }) +
+      (if both { 5 } else { 0 }) +
       (if has_pstd { 3 } else { 0 }) +
       1
     let pes_len = 3 + opt_hdr_len + subhdr_len + chunk_len
@@ -362,11 +417,19 @@ pub fn MpegPsMuxer::write_packet(
     self.buf.push(pes_flags.to_byte())
     self.buf.push(opt_hdr_len.to_byte())
     if has_pts {
-      mps_mux_put_pts(self.buf, 0x02, pkt_pts)
+      mps_mux_put_pts(self.buf, if both { 0x03 } else { 0x02 }, pkt_pts)
+    }
+    if both {
+      mps_mux_put_pts(self.buf, 0x01, pkt_dts)
     }
     if has_pstd {
       self.buf.push(b'\x10')
-      let pstd = 0x4000U | (st.max_buffer_size / 128).reinterpret_as_uint()
+      // P-STD_buffer_scale is 1 for video (size in 1024-byte units)
+      let pstd = if st.is_video {
+        0x6000U | (st.max_buffer_size / 1024).reinterpret_as_uint()
+      } else {
+        0x4000U | (st.max_buffer_size / 128).reinterpret_as_uint()
+      }
       mps_mux_be16(self.buf, pstd)
     }
     self.buf.push(b'\xFF')
