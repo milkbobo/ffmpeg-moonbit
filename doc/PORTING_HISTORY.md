@@ -20117,3 +20117,104 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   3. `vp9_ipred_v128_wbtest`：参考实现补齐 4×4 的 dl/dr/vr/hd/hu 专用形式（此前只对比通用形式，掩盖了第 1 条缺陷）。
 
 验证：`vp9_vectors` **13/13**、`vp9_realdata_vectors` **4/4**、`vp9_ipred_v128` **3/3**、`av1_vectors` **130/130** 及全部 AV1 向量包（lossy/mc/recon/inter/warp/lf_mask 共 **74/74**）、`av1_mc_core` **1/1**、`av1_dsp_v128` **4/4**、全部 `*_v128` 子包 wbtest、`libavformat` **1193/1193**、`libavutil` **72/72**、`libswresample` **24/24**、`libswscale` **58/58**、`libavfilter` **4/4** 全部通过；`moon check --target wasm` 与 `moon check --target wasm-gc` 均 **0 错误**。
+
+## §691 FLV 视频轨：音视频解复用、H.264/HEVC + AAC 封装与播放管线接入（2026-12-04）
+
+对标 FFmpeg 9.0.3 `libavformat/flvdec.c` / `flvenc.c`。此前 FLV 只有音频：`av_flv_audio_open` 会跳过视频标签，也没有视频封装。本轮补齐常用视频容器里这个最明显的缺口。
+
+- **音视频解复用（新建 `libavformat/flv_av.mbt`）**：`av_flv_open` 返回 `FlvFile`（一条视频轨 + 可选一条音频轨 + `onMetaData` 文本标签 + 按文件顺序交织的 `FlvPacket`）。视频包保持文件里的「4 字节长度前缀」布局，与 9.0.3 解复用器的输出一致，交给 `VideoDecoder` 时配 `extradata`（avcC / hvcC / av1C / vpcC）。支持传统 H.264（codec id 7）、旧式 HEVC（id 12）与 Enhanced FLV 的 `avc1` / `hvc1` / `av01` / `vp09`；合成时间偏移按有符号 24 位读取。`onMetaData` 用 AMF0 解析，取 duration / width / height / framerate / videodatarate，其余键按 FFmpeg 的文本形态保留。
+  - **不做的部分**（与 FFmpeg 的偏差）：Sorenson H.263 / VP6 / Screen 等无解码器的视频编码返回 `Err("flv: unsupported video codec")`；多轨（Multitrack）与 ModEx 标签报错；`keyframes` 索引不解析（整文件在内存，不需要寻址）。
+- **音视频封装（新建 `libavformat/flv_av_mux.mbt`、`flv_amf_mux.mbt`）**：`flv_av_muxer_new` + `write_video` / `write_audio` / `finish`。一条 H.264 或 HEVC 视频轨 + 可选 AAC-LC 音轨，写 `onMetaData`（duration / width / height / videodatarate / framerate / videocodecid / audiodatarate / audiosamplerate / audiosamplesize / stereo / audiocodecid / 自定义标签 / filesize）、序列头、H.264 结束标签，收尾回填 duration 与 filesize。HEVC 的 `colorInfo` 标签与 FFmpeg 一样在首个视频包前写，但只写空的 `colorConfig`（不携带 HDR / 色彩描述）。`flv_annexb_to_avcc` 移植 `ff_nal_parse_units_buf`，供 Annex B 输入转换。
+  - 时长语义：FFmpeg 的 `flv->duration` 是「相对首包 DTS 的 pts + 包时长」的最大值，这里照做。
+- **播放管线**：`Source` 新增 `Flv(FlvFile)`。`MediaFile::open` 打开 FLV 时先试 `av_flv_open`，成功即提供视频（index 0）与音频（index 1）两条流；失败则回落到原有的纯音频路径，所以纯音频 FLV 行为不变。
+
+验证（`libavformat/flv_av_wbtest.mbt`，9/9；参考数据在 `flv_av_realdata_wbtest.mbt`，由 `scratch/flv_ref/gen_flv_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成的文件提取）：
+
+- **逐包解复用**：三个 FFmpeg 文件（libx264 baseline 无 B 帧 + 单声道 AAC；libx264 带 B 帧 + 立体声 AAC；libx265 Enhanced FLV 带 B 帧 + AAC）的 118 个包，stream / pts / dts / size / 关键帧标记与 `ffprobe -show_packets` 全部一致；duration、width / height、framerate 25/1、videodatarate 100000、`encoder=Lavf63.1.102` 标签一致。
+- **封装逐字节**：把解复用出的同一批包交给 `FlvAvMuxer`，三个文件的输出与 FFmpeg 原文件逐字节相同（H.264 两个文件另经 FFmpeg 自身 `-c copy` 重封装确认是稳定的）。
+  - 踩坑记录：① 传统 AVC 序列头里也有 3 字节合成时间，要先跳过再取 avcC；② `colorInfo` 不是写在文件头，而是首个视频包之前；③ `filesize` 要先转成 Double 再编码；④ 末包时长不能用 ffprobe 的值（ffprobe 给整帧 23 ms，编码器给的是余下采样数换算的 12 / 3 ms）。
+- **播放端到端**：经 `MediaFile::open` → `VideoDecoder` 解码。H.264 两个文件逐帧 MD5 与 `ffmpeg -vf format=yuv420p -f framemd5` 一致（无 B 帧文件按显示顺序逐帧相等；带 B 帧文件像素 MD5 多重集相等，解码器收尾 flush 的出帧顺序与显示顺序不同，属解码器既有行为）；音频经 `decode_audio_file` 的样本数与 FFmpeg 一致（23552 / 32768）。
+  - **已知差异（解码器侧，不在本轮范围）**：x265 ultrafast 的 HEVC 文件，本项目 HEVC 解码器的像素 MD5 与 FFmpeg 不同。已用 FFmpeg 自己导出的 Annex B 裸流直接喂 `ff_hevc_decode_frames_ex` 复现出同样的 10 帧 MD5，排除了容器层；FLV 用例因此只断言 10 帧、160×120 与音频样本数。
+- **其他**：`flv_annexb_to_avcc` 三组向量（4 字节 / 3 字节起始码、尾随零裁剪、无起始码返回空）；负例（把序列头 codec id 改成 2 → 具体错误串）；封装器拒绝乱序 DTS 与非法参数。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1171/1171** 全部通过（含原有 `flv_audio_playback_wbtest`、`flv_enhanced_playback_wbtest`、`flv_audio_mux_wbtest`、`flv_adpcm_mux_wbtest`）；`moon check --no-render` 0 error，新增与改动文件 0 warning。
+
+## §692 AVI 视频轨：H.264 Annex B 播放接入与 `AviMuxer` 视频流（2026-12-04）
+
+继 §691（FLV）之后补常用容器的下一个视频缺口。侦察结论：`avi_demux.mbt` 早已解析视频轨和视频包，`avi_playback_open` 也把视频流列进了 `MediaFile`；真正的缺口是 ① H.264 在 AVI 里是不带 `strd` 配置头的 Annex B 流，`VideoDecoder::open` 强制要求 extradata，直接报 `h264 without extradata`；② `AviMuxer` 只写音频。
+
+- **播放接入（`libavformat/avi_demux.mbt`，`avi_playback_open`）**：视频轨是 `h264` 且容器没给 extradata 时，照裸 H.264 路径（`av_h264_open`）的做法，把该轨第一个以起始码开头的包当作 extradata 交给解码器（首个访问单元带 SPS/PPS）。MJPEG 的 AVI 在此之前就已经能播，未改动。
+- **封装（`libavformat/avi_mux.mbt`）**：`AviMuxer::new(configs, tags~, video~)` 新增可选参数 `video : AviVideoStreamConfig`。有视频时视频是第 0 条流，音频顺延为 1..。写 `avih` 的 dwMicroSecPerFrame / dwWidth / dwHeight / dwTotalFrames（收尾回填为视频包数，`avi_write_counters`）、`strh`（`vids`，fccHandler 取 codec_tag，scale/rate 取帧率）、`strf`（40 字节 BITMAPINFOHEADER，`ff_put_bmp_header`）、`00dc` 数据块和 `idx1`。新增 `AviVideoStreamConfig` 与 `avi_mux_tag`（FourCC 字符串转小端整数）。不传 `video` 时输出与此前完全一致。
+  - **与 FFmpeg 的偏差**：`avienc.c` 还会写 OpenDML 主索引（`indx`）、JUNK 填充和 `vprp`，这里不写（既有音频封装器同样没写），所以输出与 FFmpeg 不逐字节相同。
+
+验证（`libavformat/avi_av_wbtest.mbt`，5/5；参考数据在 `avi_av_realdata_wbtest.mbt`，由 `scratch/avi_ref/gen_avi_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成的文件提取）：
+
+- 参考文件三个：MJPEG + pcm_u8、libx264 baseline（无 B 帧）+ pcm_u8、libx264 带 B 帧 + MP3。
+- **解复用**：视频包的大小、关键帧标记、顺序与 `ffprobe -show_packets` 一致（AVI 没有显示时间戳，ffprobe 的 pts 是 N/A，表里只比 dts）。
+- **播放**：经 `MediaFile::open` → `VideoDecoder`，三个文件逐帧 MD5 与 `ffmpeg -vf format=yuv420p -f framemd5` 一致（MJPEG 与无 B 帧文件按顺序逐帧相等；带 B 帧文件按多重集比较，原因同 §691）；`decode_audio_file` 的样本数与 FFmpeg 一致（2000 / 2000 / 14976）。
+- **封装**：把参考文件的包交给 `AviMuxer`（MJPEG 与 H.264 各一例），用本项目解复用器回读，流表（类型、FourCC、宽高、scale/rate、帧数）、数据块内容与索引均与源一致，回读后解码帧数不变。另把封装结果导出交给参考环境的 FFmpeg 解码：视频逐帧 MD5 与音频 MD5 都和原文件相同（`ffprobe` 也正确读出两条流）。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1176/1176**；`moon check --no-render` 0 error，改动文件无新增 warning；原有 `avi_demux_wbtest`（3）、`avi_mux_test`（2）全绿。
+
+## §693 MPEG-PS/VOB 视频轨：访问单元切分、流探测修复与 `MpegPsMuxer` 视频流（2026-12-04）
+
+继 §691（FLV）、§692（AVI）之后补 MPEG-PS 的视频缺口。侦察发现三个问题，前两个在既有代码里：
+
+- **视频 PES 不是按帧切的**：`mpegenc` 一类封装器按 2048 字节 pack 边界切视频流，一个 PES 可能是「一张图 + 下一张图的 SEI」，也可能只有半张图。原实现把 PES 原样交给解码器，会丢帧（参考文件 5 张图只解出 4 张）。
+- **没有 Program Stream Map 时视频编码一律记成 `mpeg2video`**：FFmpeg 靠 `request_probe` 对裸流探测判定，本项目没有这一步，H.264 流拿不到解码器。
+- **裸 H.264 探测是简化版**（`fed9c68` 引入）：漏了 FFmpeg `h264_probe` 的 `res` 判定（统计「像起始码但不是 NAL」的个数，超过参数集与 IDR 数就判否），结果凡 H.264 封进 MPEG-PS 的文件都被误判成裸 H.264（51 分压过 MPEG-PS 的 26 分）。
+
+改动：
+
+- **探测（`libavformat/probe_elementary.mbt`）**：`probe_h264` 按 `h264dec.c: h264_probe` 完整移植（forbidden/ref_idc 检查、`res` 计数、按 `pps_id`/`sps_id` 关联切片与参数集）；新增 `probe_hevc`（`hevcdec.c: hevc_probe`，VPS+SPS+PPS+IRAP）。
+- **解复用（`libavformat/mpegps_demux.mbt`）**：`av_mpegps_open` 对无 PSM 类型的 `0x1E0–0x1EF` 视频流，取前 2048 字节 PES 负载做上述探测，命中则改记 `h264`/`hevc`。`mpegps_playback_open` 把视频 PES 重组成裸流，用 `ff_h264_split_access_units` / `ff_hevc_split_access_units` 切成访问单元，时间戳取访问单元起始所在 PES 的 PTS（无 PTS 用 DTS），关键帧取访问单元自带标记；首个 PES 当 Annex B extradata 交给解码器（同 MPEG-TS）。访问单元在所属 PES 处发出，保持与音频的交错。
+  - **与 FFmpeg 的偏差**：ffprobe 的 H.264 解析器把 SEI NAL 单独成包（无 PTS），本项目不做这一刀，所以包表不与 ffprobe 逐行相同；解码侧等价。
+- **封装（`libavformat/mpegps_mux.mbt`）**：`MpegPsMuxer::new(configs, video~)` 新增可选参数 `video : MpegPsVideoConfig`（`codec`、`bit_rate`），视频为第 0 条流，`h264` 用流号 `0x1E2`（`H264_ID`），其余（`mpeg1video`/`mpeg2video`/`hevc`）用 `0x1E0`；系统头写 video_bound 与视频流的 P-STD 缓冲（scale 1，230 KB），`write_packet` 新增 `dts~`，与 PTS 不同时写双时间戳。允许只有视频、没有音频。不传 `video` 时输出与此前完全一致。
+  - **与 FFmpeg 的偏差**：`mpegenc.c` 有预复用缓冲、按 pack 定长填充与 padding 包；这里仍是每个 PES 前一个 pack 头的流式写法，输出不与 FFmpeg 逐字节相同。
+
+验证（`libavformat/mpegps_av_wbtest.mbt`，7/7；参考数据在 `mpegps_av_realdata_wbtest.mbt`，由 `scratch/mpegps_ref/gen_mpegps_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成的文件提取）：
+
+- 参考文件三个：libx264 baseline（无 B 帧）+ MP2（`.mpg`）、libx264 带 B 帧 + AC-3（`.vob`）、libx265 + MP2（`.mpg`）。
+- **播放**：经 `MediaFile::open` → `VideoDecoder`，两个 H.264 文件逐帧 MD5（带 B 帧按多重集）与 `ffmpeg -vf format=yuv420p -f framemd5` 一致；视频访问单元逐字节等于 FFmpeg 流拷贝裸流的前缀，个数等于帧数；音频包大小与 ffprobe 一致，`decode_audio_file` 样本数与 FFmpeg 一致。探测结果均为 `mpeg`（修复前 `h264_mp2.mpg` 被判成裸 `h264` 并报 `EINVAL`）。
+- **HEVC**：只核对包与帧数。本项目 HEVC 解码器对这条 x265 ultrafast 流输出 160×128（未裁切 conformance window）且像素不同，与 §691 经 FLV 看到的差异同源，在解码器侧，未修。
+- **封装**：三个文件的 PES 交给 `MpegPsMuxer` 后用本项目解复用器回读，每个包的负载、PTS、DTS 与源一致（含 B 帧的 PTS≠DTS），系统头的 audio_bound/video_bound 与流缓冲项正确。另把封装结果交给参考环境的 FFmpeg 解码：三个文件逐帧 MD5 与音频 MD5 都与原文件相同。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` 全绿；`moon check --no-render` 0 error，改动文件无新增 warning。
+
+## §694 NUT 视频轨：fourcc 映射、HEVC Annex B extradata 与 `NutMuxer` 视频流（2026-12-05）
+
+继 §691–§693 之后补 NUT 的视频缺口。本片原计划做 GXF，但 FFmpeg 自己的 GXF 封装器既不支持 H.264，也不接受常规 MJPEG 输入，拿不到权威参考，改做 NUT。
+
+侦察结论：`nut_demux.mbt` 早已解析视频流头（宽高、extradata）并列出视频包，`MediaFile::open` 的 NUT 分支也把视频流接进去了；真正的缺口是 ① 视频流的编码名一律写成 `"video"`（fourcc 没映射），解码器拿不到 `h264`/`hevc`；② NUT 存的是 Annex B 形式的 HEVC extradata，`VideoDecoder::open` 只认 hvcC，不把它当参数集种子，收尾时报 `hevc: missing PPS`；③ `NutMuxer` 只写音频。
+
+- **解复用（`libavformat/nut_demux.mbt`）**：新增 `nut_video_codec_from_tag`，先查 `ff_nut_video_tags`（HEVC、VP9），再回落 RIFF 位图标签（`avi_video_codec_name`，H.264/MJPEG 等），对应 `nut.c` 里 `ff_codec_get_id` 的查表顺序。
+- **播放（`libavformat/playback.mbt`，`VideoDecoder::open` 的 `hevc` 分支）****：hvcC 取不到参数集、而 extradata 以 3 或 4 字节起始码开头（`hevc_is_annexb`）时，直接把 extradata 当种子喂给批量解码器。hvcC 路径不变。
+- **封装（`libavformat/nut_mux.mbt`）**：`NutMuxer::new(streams, tags~, video~)` 新增可选参数 `video : NutVideoStreamConfig`（`codec`、`width`、`height`、`time_base_num/den`、`extradata`），视频为第 0 条流，音频顺延为 1..。流头按 NUT 规范写 `stream_class = 0` 与宽高、SAR、色彩空间字段；fourcc 为 `H264`/`HEVC`/`MJPG`/`VP90`。允许只有视频、没有音频。不传 `video` 时输出与此前完全一致。
+  - **与 FFmpeg 的偏差**：流头的 `decode_delay` 固定写 0（`nutenc.c` 写 `video_delay`，带 B 帧时非零），SAR 与色彩空间写未指定。
+
+验证（`libavformat/nut_av_wbtest.mbt`，7/7；参考数据在 `nut_av_realdata_wbtest.mbt`，由 `scratch/nut_ref/gen_nut_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成的文件提取）：
+
+- 参考文件三个：libx264 baseline（无 B 帧）+ pcm_s16le、libx264 带 B 帧 + FLAC、libx265 + pcm_s16le。
+- **播放**：经 `MediaFile::open` → `VideoDecoder`，两个 H.264 文件逐帧 MD5 与 `ffmpeg -vf format=yuv420p -f framemd5` 一致（无 B 帧按顺序，带 B 帧按多重集）；每个包的流号、PTS、大小与 `ffprobe -show_packets` 一致（源文件末尾的 0 字节包被 `MediaFile` 跳过，比对时同样剔除）；`decode_audio_file` 的样本数与 FFmpeg 一致（12000 / 22050 / 12000）。
+- **HEVC**：只核对包与帧数，原因同 §693（本项目 HEVC 解码器对这条 x265 流的输出与 FFmpeg 不同）。
+- **封装**：三个文件的包交给 `NutMuxer`（视频时基取源文件的 1/51200）后用本项目解复用器回读，流表（编码、fourcc、宽高、extradata）与每个包的负载、PTS、关键帧标记均与源一致，回读后解码帧数不变。另把封装结果交给参考环境的 FFmpeg 解码：三个文件逐帧 MD5、音频 MD5 与流时长都和原文件相同。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1190/1190**；`moon check --no-render` 0 error，改动文件无新增 warning；`nut_mux_test`、`nut_demux_test`、`nut_vectors_test`（默认目标）全绿。
+- 踩坑：单行源码列数上限 65535，内嵌 base64 超 45 KB 文件需按行拆成多个字节串字面量，续行要以 `+` 结尾（行首 `+` 会被当成新的顶层定义）。
+
+## §695 MXF（OP1a）解复用：最小可用子集，H.264 视频接入播放（2026-12-05）
+
+继 §691–§694 之后，现有解码器能播而容器还没做的常用格式只剩 MXF。FFmpeg 的 `mxfdec.c` 有 4377 行，本片只移植 OP1a 文件播放所需的最小子集，并先在 FFmpeg 生成的真实文件上收敛。
+
+- **KLV 遍历（`libavformat/mxf_demux.mbt`，新建）**：按 UL 前缀识别分区包、元数据集合与通用容器本质元素，BER 长度支持 1～4 字节。文件一次性读入并索引所有本质元素。
+- **元数据链**：Preface → ContentStorage →（按 InstanceUID）素材包 → 轨道 → Sequence → SourceClip →（按 UMID 前 16 字节）源包 → 源轨道 → 描述符。描述符取 CDCI（图像）与 WaveAudio（声音）两类，多重描述符按 `LinkedTrackID` 归到各轨。编码名按 FFmpeg 的顺序查三张表：`essence_codec_ul`（`ff_mxf_codec_uls`）→ `codec_ul` → `essence_container_ul`（图像/声音容器 UL 表），都查不到的视频流再用 `probe_h264`/`probe_hevc` 探测（对应 FFmpeg 的 `request_probe`）。
+- **时间戳**：不解析索引表（`IndexTableSegment`），按 FFmpeg 无索引时的算法——视频以编辑单元计数（时基取轨道的 `TrackEditRate`），PCM 音频以采样数计数（时基 `1/sample_rate`）。
+- **关键帧**：同样因为没有索引表，Annex B 的 H.264/HEVC 按包内第一个 VCL NAL 的类型判定（IDR/IRAP 为关键帧），其余编码一律记为关键帧。
+- **播放接入**：`MediaFile::open` 新增 `Mxf` 分支，首个本质元素当 Annex B extradata 交给解码器（同 MPEG-TS/AVI）。`probe.mbt` 注册 `Mxf`（扩展名 `mxf`），`av_mxf_probe` 按 `mxf_probe` 移植，允许跳过 Run-In 序列。
+- **与 FFmpeg 的偏差（未做的部分）**：不解析索引表，因此不支持依赖索引的seek；不处理加密本质、OPAtom、时间码轨、数据轨、多描述符以外的私有标签；`ff_mxf_codec_uls` 只收录了本项目能叫出名字的编码；容器头声明的 `StoredHeight`（对齐到 16，如 128）原样保留，FFmpeg 的 `codecpar` 同样如此，画面真实高度（120）由解码器从 SPS 取得。**没有写 MXF 封装器**。
+- **时长**：`mxfenc` 不写 `ContainerDuration`，所以时长从各流最后一个包推算（末包 PTS + 该包时长），与 `ffprobe` 的做法一致。
+
+验证（`libavformat/mxf_wbtest.mbt`，3/3；参考数据在 `mxf_realdata_wbtest.mbt`，由 `scratch/mxf_ref/gen_mxf_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成的文件提取）：
+
+- 参考文件两个：libx264 baseline（无 B 帧）+ pcm_s16le、libx264 带 B 帧 + pcm_s16le。FFmpeg 的 MXF 封装器不接受 libx265 与常规 MJPEG 输入，所以没有 HEVC 参考。
+- **解复用**：流表（编码、宽高、时基、采样率、声道、位深）与 `ffprobe` 一致；每个包的流号、PTS、大小、关键帧标记与 `ffprobe -show_packets` 逐行一致。
+- **播放**：经 `MediaFile::open` → `VideoDecoder`，逐帧 MD5 与 `ffmpeg -vf format=yuv420p -f framemd5` 一致（无 B 帧按顺序，带 B 帧按多重集）；`decode_audio_file` 样本数与 FFmpeg 一致（9600 / 19200）；时长 0.2 / 0.4 秒。
+- **负例**：只留头部分区时报 `mxf: no content storage found`；非 KLV 数据探测为 0。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1193/1193**；`moon check --no-render` 0 error，改动文件无新增 warning。
+- 踩坑：MXF 的集合键是 13 字节前缀，类别在**字节 14**（先凭印象错写成 13、15，改用调试测试把实际键字节打出来才定下来）；包的轨道批次是 `0x4403`，`0x4701` 是包的描述符引用（单个 16 字节，不是批次）；ContentStorage 通过 **InstanceUID** 引用包，SourceClip 通过 **UMID** 引用源包；轨道的编辑速率在 `0x4B01`（`TrackEditRate`），不在 Sequence 的 `0x1501`；FFmpeg 判断 PCM 的条件是 `channels * bits_per_sample < 8`（位数），不是字节数。
