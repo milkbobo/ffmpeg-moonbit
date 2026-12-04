@@ -52,8 +52,42 @@ pub fn NutAudioStreamConfig::new(
 }
 
 ///|
+/// Configuration for the optional video stream written into a NUT container.
+/// Supported codecs: `"h264"`, `"hevc"`, `"mjpeg"`, `"vp9"`.
+pub struct NutVideoStreamConfig {
+  codec : String
+  codec_tag : UInt32
+  width : Int32
+  height : Int32
+  time_base_num : Int32
+  time_base_den : Int32
+  extradata : Bytes
+}
+
+///|
+/// Build a NUT video stream configuration (`time_base = 1 / 25` and an
+/// automatic codec tag lookup by default).
+pub fn NutVideoStreamConfig::new(
+  codec : String,
+  width : Int32,
+  height : Int32,
+  codec_tag~ : UInt32 = 0U,
+  time_base_num~ : Int32 = 0,
+  time_base_den~ : Int32 = 0,
+  extradata~ : Bytes = b"",
+) -> NutVideoStreamConfig {
+  { codec, codec_tag, width, height, time_base_num, time_base_den, extradata }
+}
+
+///|
 priv struct NutMuxStreamState {
-  config : NutAudioStreamConfig
+  is_video : Bool
+  width : Int32
+  height : Int32
+  sample_rate : Int32
+  channels : Int32
+  extradata : Bytes
+  tags : Array[(String, String)]
   codec_tag : UInt32
   tb_index : Int32
   tb_num : Int32
@@ -124,6 +158,19 @@ fn nut_mux_audio_tag_from_codec(codec : String) -> UInt32 {
     "vorbis" => 0x566FU
     "speex" => 0xA109U
     "flac" => 0xF1ACU
+    _ => 0U
+  }
+}
+
+///|
+/// Video codec name → NUT fourcc (`ff_nut_video_tags` and the RIFF bitmap
+/// tags, the order `ff_codec_get_id` searches them in `nut.c`).
+fn nut_mux_video_tag_from_codec(codec : String) -> UInt32 {
+  match codec {
+    "hevc" => nut_mktag(72, 69, 86, 67)
+    "vp9" => nut_mktag(86, 80, 57, 48)
+    "h264" => nut_mktag(72, 50, 54, 52)
+    "mjpeg" => nut_mktag(77, 74, 80, 71)
     _ => 0U
   }
 }
@@ -307,7 +354,8 @@ fn nut_mux_write_streamheader(
   body : Array[Byte],
 ) -> Unit {
   nut_mux_put_v(body, stream_id.to_int64().reinterpret_as_uint64())
-  nut_mux_put_v(body, 1UL) // stream_class = audio
+  // stream_class: 0 = video, 1 = audio
+  nut_mux_put_v(body, if st.is_video { 0UL } else { 1UL })
   nut_mux_put_v(body, 4UL) // fourcc length = 4
   nut_mux_put_u32_le(body, st.codec_tag)
   nut_mux_put_v(body, st.tb_index.to_int64().reinterpret_as_uint64())
@@ -317,13 +365,22 @@ fn nut_mux_write_streamheader(
   body.push(b'\x00') // stream_flags
   nut_mux_put_v(
     body,
-    st.config.extradata.length().to_int64().reinterpret_as_uint64(),
+    st.extradata.length().to_int64().reinterpret_as_uint64(),
   )
-  nut_mux_put_bytes(body, st.config.extradata)
-  // Audio-specific parameters: samplerate_num, samplerate_den, channel_count
-  nut_mux_put_v(body, st.config.sample_rate.to_int64().reinterpret_as_uint64())
-  nut_mux_put_v(body, 1UL)
-  nut_mux_put_v(body, st.config.channels.to_int64().reinterpret_as_uint64())
+  nut_mux_put_bytes(body, st.extradata)
+  if st.is_video {
+    // Video-specific parameters: width, height, sar_num, sar_den, csp
+    nut_mux_put_v(body, st.width.to_int64().reinterpret_as_uint64())
+    nut_mux_put_v(body, st.height.to_int64().reinterpret_as_uint64())
+    nut_mux_put_v(body, 0UL) // sar_num (unspecified)
+    nut_mux_put_v(body, 0UL) // sar_den (unspecified)
+    nut_mux_put_v(body, 0UL) // colorspace_type (unspecified)
+  } else {
+    // Audio-specific parameters: samplerate_num, samplerate_den, channel_count
+    nut_mux_put_v(body, st.sample_rate.to_int64().reinterpret_as_uint64())
+    nut_mux_put_v(body, 1UL)
+    nut_mux_put_v(body, st.channels.to_int64().reinterpret_as_uint64())
+  }
 }
 
 ///|
@@ -359,9 +416,9 @@ fn nut_mux_write_headers(m : NutMuxer) -> Unit {
   nut_mux_write_info(0, m.tags, gb)
   nut_mux_put_packet(m.out, NUT_INFO_STARTCODE, gb)
   for i in 0..<m.streams.length() {
-    if !m.streams[i].config.tags.is_empty() {
+    if !m.streams[i].tags.is_empty() {
       let ib : Array[Byte] = []
-      nut_mux_write_info(i + 1, m.streams[i].config.tags, ib)
+      nut_mux_write_info(i + 1, m.streams[i].tags, ib)
       nut_mux_put_packet(m.out, NUT_INFO_STARTCODE, ib)
     }
   }
@@ -403,17 +460,57 @@ fn nut_mux_compare_ts(
 }
 
 ///|
-/// Create a new NUT container muxer for one or more audio streams.
+/// Create a new NUT container muxer. With `video` the video stream is stream
+/// 0 and the audio streams follow as 1...
 pub fn NutMuxer::new(
   streams : Array[NutAudioStreamConfig],
   tags~ : Array[(String, String)] = [],
+  video~ : NutVideoStreamConfig? = None,
 ) -> Result[NutMuxer, String] {
-  if streams.is_empty() {
+  if streams.is_empty() && video is None {
     return Err("nut_mux: at least one stream is required")
   }
   let tb_num : Array[Int32] = []
   let tb_den : Array[Int32] = []
   let states : Array[NutMuxStreamState] = []
+  if video is Some(v) {
+    let tag = if v.codec_tag != 0U {
+      v.codec_tag
+    } else {
+      nut_mux_video_tag_from_codec(v.codec)
+    }
+    if tag == 0U {
+      return Err("nut_mux: unsupported codec '" + v.codec + "'")
+    }
+    if v.width <= 0 || v.height <= 0 {
+      return Err("nut_mux: invalid width or height")
+    }
+    let raw_num = if v.time_base_num > 0 { v.time_base_num } else { 1 }
+    let raw_den = if v.time_base_den > 0 { v.time_base_den } else { 25 }
+    let g = nut_gcd(raw_num.to_int64(), raw_den.to_int64()).to_int()
+    let num = raw_num / g
+    let den = raw_den / g
+    tb_num.push(num)
+    tb_den.push(den)
+    states.push({
+      is_video: true,
+      width: v.width,
+      height: v.height,
+      sample_rate: 0,
+      channels: 0,
+      extradata: v.extradata,
+      tags: [],
+      codec_tag: tag,
+      tb_index: 0,
+      tb_num: num,
+      tb_den: den,
+      msb_pts_shift: 14,
+      max_pts_distance: (den / num).to_int64(),
+      last_pts: 0L,
+      last_flags: 0,
+      keyframe_pts: [-1L],
+    })
+  }
   for i in 0..<streams.length() {
     let cfg = streams[i]
     if cfg.sample_rate <= 0 || cfg.channels <= 0 {
@@ -456,7 +553,13 @@ pub fn NutMuxer::new(
     let max_d = if den > num { den } else { num }
     let max_pts_distance = (max_d / num).to_int64()
     states.push({
-      config: cfg,
+      is_video: false,
+      width: 0,
+      height: 0,
+      sample_rate: cfg.sample_rate,
+      channels: cfg.channels,
+      extradata: cfg.extradata,
+      tags: cfg.tags,
       codec_tag: tag,
       tb_index: tb_idx,
       tb_num: num,
@@ -526,9 +629,11 @@ fn nut_mux_emit_syncpoint(
 }
 
 ///|
-/// Write one audio packet to the NUT container.
+/// Write one packet (audio or video) to the NUT container. Video packets
+/// carry the same fields as in the source container (Annex B for H.264 and
+/// HEVC), and `is_keyframe` must mark the IDR/IRAP pictures.
 /// `pts` must be non-negative in the target stream's time base (`1 / sample_rate`
-/// by default).
+/// for audio, `time_base` for video by default).
 pub fn NutMuxer::write_packet(
   self : NutMuxer,
   stream_index : Int32,

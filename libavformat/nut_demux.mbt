@@ -418,6 +418,20 @@ fn nut_mktag(a : Int32, b : Int32, c : Int32, d : Int32) -> UInt32 {
 }
 
 ///|
+/// Video fourcc → codec name: `ff_nut_video_tags` first, then the RIFF
+/// bitmap tags (`avi_video_codec_name`), as `ff_codec_get_id` is applied to
+/// them in `nut.c`.
+fn nut_video_codec_from_tag(tag : UInt32) -> String {
+  if tag == nut_mktag(72, 69, 86, 67) {
+    return "hevc"
+  }
+  if tag == nut_mktag(86, 80, 57, 48) {
+    return "vp9"
+  }
+  avi_video_codec_name(tag)
+}
+
+///|
 fn nut_audio_codec_from_tag(tag : UInt32) -> String {
   // 1. ff_nut_audio_tags
   if tag == nut_mktag(32, 68, 70, 80) {
@@ -900,7 +914,7 @@ pub fn av_nut_open(data : Bytes) -> Result[NutDemux, String] {
     st.codec_tag = tag
     if sclass == 0 {
       st.stream_class = Video
-      st.codec = "video"
+      st.codec = nut_video_codec_from_tag(tag)
     } else if sclass == 1 {
       st.stream_class = Audio
       st.codec = nut_audio_codec_from_tag(tag)
