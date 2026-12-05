@@ -3,8 +3,11 @@
 /// package: rewrite `ftyp`+`mdat`+`moov` as `ftyp`+`moov`+`mdat`, shifting
 /// every `stco`/`co64` chunk offset by the moved `moov` size.
 ///
-/// Scope: files with exactly those three top-level boxes (all MP4 writers
-/// here emit that layout). Fragmented files are rejected.
+/// Same result as FFmpeg's second pass: the `moov` goes right after `ftyp`
+/// (or at the head of the file), and every other top-level box keeps its
+/// order (`free`, one or more `mdat`, trailing boxes). Fragmented files, files
+/// with several `moov` boxes, and files whose `moov` already precedes every
+/// `mdat` are rejected.
 
 ///|
 fn mp4_fs_u32(buf : Array[Byte], off : Int32) -> UInt32 {
@@ -128,32 +131,55 @@ pub fn mp4_faststart(data : Bytes) -> Result[Bytes, String] {
     boxes.push((mp4_fs_tag_bytes(data, off + 4), off, size))
     off = off + size
   }
-  if off != len ||
-    boxes.length() != 3 ||
-    boxes[0].0 != "ftyp" ||
-    boxes[1].0 != "mdat" ||
-    boxes[2].0 != "moov" {
+  if off != len {
+    return Err("EINVAL: invalid MP4 box size")
+  }
+  // where the moov goes: after the leading ftyp, else at the head
+  let insert = if boxes.length() > 0 && boxes[0].0 == "ftyp" {
+    boxes[0].2
+  } else {
+    0
+  }
+  let mut moov = -1
+  let mut first_mdat = -1
+  for i, box in boxes {
+    let tag = box.0
+    if tag == "moov" || tag == "moof" {
+      if moov >= 0 {
+        return Err("EINVAL: mp4_faststart expects a single moov box")
+      }
+      moov = i
+    } else if tag == "mdat" && first_mdat < 0 {
+      first_mdat = i
+    }
+  }
+  if moov < 0 || first_mdat < 0 || moov < first_mdat {
     return Err("EINVAL: mp4_faststart expects ftyp+mdat+moov")
   }
-  let moov_start = boxes[2].1
-  let moov_size = boxes[2].2
-  let moov : Array[Byte] = []
+  let moov_start = boxes[moov].1
+  let moov_size = boxes[moov].2
+  let moved : Array[Byte] = []
   for i = 0; i < moov_size; i = i + 1 {
-    moov.push(data[moov_start + i])
+    moved.push(data[moov_start + i])
   }
-  match mp4_fs_patch_offsets(moov, 8, moov_size, moov_size.to_int64()) {
+  match mp4_fs_patch_offsets(moved, 8, moov_size, moov_size.to_int64()) {
     Ok(_) => ()
     Err(e) => return Err(e)
   }
   let out : Array[Byte] = []
-  for i = 0; i < boxes[0].2; i = i + 1 {
+  for i = 0; i < insert; i = i + 1 {
     out.push(data[i])
   }
-  for b in moov {
+  for b in moved {
     out.push(b)
   }
-  for i = boxes[1].1; i < boxes[1].1 + boxes[1].2; i = i + 1 {
-    out.push(data[i])
+  for i, box in boxes {
+    if i != moov && box.1 >= insert {
+      let start = box.1
+      for j = 0; j < box.2; j = j + 1 {
+        out.push(data[start + j])
+      }
+    }
   }
   Ok(Bytes::from_array(out))
 }

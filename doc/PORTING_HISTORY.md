@@ -20285,3 +20285,22 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - 取期望条目时不能用 `find("mp4v")`，会命中文件里更早的同名字节串，要按 `stsd` 盒子解析；截掉 `btrt` 之后要同步改写盒子头部的长度。
   - FFmpeg 的视频 sample entry 里 `compressorname` 固定占 32 字节。
   - `Int64` 没有 `reinterpret_as_uint`，先钳到 `Int` 范围再 `to_int().reinterpret_as_uint()`。
+## §699 MP4 faststart 补强：通用顶层布局（2026-12-05）
+
+`mp4_faststart` 原先只认 `ftyp`+`mdat`+`moov` 恰好三个顶层盒子，本仓库写入器的输出能处理，但 FFmpeg 自己写的普通 MP4（`ftyp`+`free`+`mdat`+`moov`）会被拒绝。本片改成与 FFmpeg 第二遍相同的规则。
+
+- **规则**：`moov` 挪到首个 `ftyp` 之后（没有 `ftyp` 就放文件开头），其余顶层盒子保持原顺序跟在后面；`moov` 内的 `stco`/`co64` 偏移统一加 `moov` 的大小。FFmpeg 不加填充，那个 `free` 就是原文件里 `ftyp` 后面的那一个。
+- **拒绝的情况**：分片文件（出现 `moof`）、多个 `moov`、`moov` 已经在所有 `mdat` 之前、盒子长度越界。
+- **没做的部分**：只支持整文件在内存里改写，不做 FFmpeg 那种流式搬移；分片 MP4 的 faststart（`hybrid_fragmented`）不涉及。
+
+验证（`libavformat/mp4_faststart_realdata_wbtest.mbt` 3/3；参考数据由 `scratch/mp4_fs_ref/gen.sh` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成，`diff.py` 核对两个 `moov` 只在块偏移上不同、差值等于 `moov` 大小）：
+
+- **逐字节**：FFmpeg 的普通文件（H.264 单轨 4530 字节、H.264 + AAC 双轨 18610 字节）经 `mp4_faststart` 改写后，与同一输入加 `-movflags +faststart` 的输出逐字节相同。
+- **布局**：尾部加一个 `free` 后仍是最后一个盒子；去掉 `ftyp` 后 `moov` 在文件开头、`mdat` 偏移 822；已是 faststart 的文件和带 `moof` 的文件返回错误。
+- 既有测试 `mp4_faststart_wbtest.mbt`（本仓库 H.264 写入器输出改写后解复用、解码到参考帧）继续通过。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1215/1215**；`moon check --no-render` 0 error，改动文件无新增 warning。
+- 踩坑：
+  - 生成器的输出路径少算了一级，测试文件写进了 `FFmpeg-n9.0.2/libavformat`（C 源码目录），已用 `zcode-trash` 移走。
+  - `moon test` 一次只能带一个文件路径，多个 `-f` 也不行，逐个跑。
+  - `av_base64_decode` 的入参是 `Bytes`，数据表要用 `b"..."` 而不是 `String`。
+  - 用到 `fail`/`unwrap`/`assert_eq` 的测试辅助函数要标 `raise`，否则报错落在调用处的类型不匹配上，不容易看出根因。
