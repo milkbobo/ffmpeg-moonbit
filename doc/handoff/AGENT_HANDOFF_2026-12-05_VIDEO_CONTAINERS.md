@@ -131,3 +131,8 @@
 - **参考数据**：`scratch/bmp_ref/gen.sh`（需要同时挂载 `scratch/gif_ref` 到 `/in`，pal8 的图从那里的 PNG 转来）；`gen_test.py` 生成测试文件，生成后要把 `av_bmp_decode` / `av_bmp_encode` 改成 `@libavcodec.` 前缀。
 - **这一片的坑**：本仓库的 `Int` 是 32 位，读 32 位小端值要按 `Int64`；FFmpeg 的 pal8 调色板透明度固定 255；Python 模板含字节转义要用原样字符串。
 
+2026-12-05 夜补记（§749 PNM）：尧哥睡前让代理自选一片，选了 PNM（PGM/PPM/PBM/PAM/PGMYUV）编解码器。实现在 `libavcodec/pnm.mbt`，测试 `libavformat/pnm_realdata_wbtest.mbt`、`pnm_playback_wbtest.mbt`，参考数据 `scratch/pnm_ref/`（`gen.sh` + `gen_test.py`，`wire.py` 是接入脚本）。**本轮改动未提交**，回归 `libavformat` 1306/1306。接手人先看 `PORTING_HISTORY.md` §749。没做的：PFM/PHM 浮点格式；PAM 不能从 `MediaFile::open` 打开（FFmpeg 的探测同样不认）。
+
+2026-12-06 凌晨补记（§750 TIFF）：尧哥睡前再次让代理自选一片，选了 TIFF 解码器。实现在 `libavcodec/tiff.mbt`、`tiff_strip.mbt`、`tiff_frame.mbt`，测试 `libavformat/tiff_realdata_wbtest.mbt`、`tiff_playback_wbtest.mbt`，参考数据 `scratch/tiff_ref/`（`gen.sh` 在 docker 里跑，`mk.py` 在本机生成手写文件，`gen_test.py` 生成测试，`wire.py` 是接入脚本）。对拍 155 个文件与 FFmpeg 9.0.3 一致。**本轮改动未提交**，回归 `libavformat` 1313/1313。接手人先看 `PORTING_HISTORY.md` §750。没做的：瓦片、传真、LZMA、内嵌 JPEG、Bayer、浮点、DNG。下一片候选：WebP 解码、JPEG 2000、TIFF 编码器。
+
+2026-12-06 凌晨再补（§751 TIFF 编码器）：尧哥睡前第三次让代理自选一片，选了 TIFF 编码器加一个 zlib 压缩器。实现在 `libavcodec/tiff_enc.mbt`、`tiff_enc_lzw.mbt`、`deflate.mbt`，测试 `libavformat/tiff_encode_wbtest.mbt`，参考数据 `scratch/tiff_ref/enc2/`（`gen_enc.sh`、`gen_test_enc.py`）。153 个文件与 FFmpeg 9.0.3 逐字节一致。**本轮改动未提交**，回归 `libavformat` 1319/1319。接手人先看 `PORTING_HISTORY.md` §751。至此 PNM（§749）、TIFF 解码（§750）、TIFF 编码（§751）三片都未提交。下一片候选：WebP 解码、JPEG 2000、PNG 编码器。

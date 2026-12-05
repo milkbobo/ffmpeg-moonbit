@@ -20718,3 +20718,62 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
 - 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
 - 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+## §749 PNM（PGM/PPM/PBM/PAM/PGMYUV）编解码器（2026-12-05 夜）
+
+- **解码器**（`libavcodec/pnm.mbt`，`av_pnm_decode`，`pnm.c` 与 `pnmdec.c` 的移植）：P1～P7，二进制和 ASCII 两种写法；头里的注释、CR LF 行尾；P7 的键可以任意顺序，认 `TUPLTYPE` 和旧写法 `TUPLETYPE`。像素格式与 FFmpeg 相同：`monowhite`（位从高位起打包）、`monoblack`、`gray8`、`gray16`、`gray8a`、`ya16`、`rgb24`、`rgb48`、`rgba`、`rgba64`；`yuv=true` 时按 `pgmyuv` 解成 `yuv420p`、`yuv420p9`、`yuv420p10`、`yuv420p16`。16 位的样本在结果里是小端（与 FFmpeg 的帧一致），文件里是大端。maxval 不是满量程时按 FFmpeg 的公式放大；maxval 非法时只按 255 处理（FFmpeg 只告警）。
+- **编码器**（`av_pnm_encode`，`pnmenc.c`）：`monowhite`（P4）、`gray8`/`gray16`（P5）、`rgb24`/`rgb48`（P6）、`yuv420p`/`yuv420p16`（PGMYUV 的 P5）。
+- **播放接入**：`probe.mbt` 的 `pnm_pipe`（`pnm_probe` 在 `image2.mbt`），`MediaFile::open` 按 `P` 后面的数字给出 `pbm`/`pgm`/`ppm`/`pam`，`VideoDecoder` 把画面当作不带压缩的 `Raw` 帧。
+- 没有做的部分：PFM、PHM（浮点格式，平面浮点帧，播放管线目前没有对应的帧类型）；PAM 文件不能从 `MediaFile::open` 打开——它的头以关键字开头，FFmpeg 的 `pnm_probe` 同样不给分（FFmpeg 里也要 `-f image2` 指定），只能调 `av_pnm_decode`。
+- 测试放在 `libavformat` 下（`pnm_realdata_wbtest.mbt`、`pnm_playback_wbtest.mbt`），原因同 §719（`libavcodec` 下命令行过长）。
+
+验证（`pnm_realdata_wbtest.mbt` 3/3、`pnm_playback_wbtest.mbt` 1/1；参考数据由 `scratch/pnm_ref/gen.sh` 生成）：
+
+- **解码**：FFmpeg 写的 13 个文件（16x12 的 testsrc2 每种像素格式各一个，另加 4x2 的 PBM 和 6x4 的 PGMYUV）和 12 个手写文件（ASCII、注释、CR LF、maxval 为 15/100/200/1000/1023、maxval 非法、P7 的黑白与 RGB），共 25 个，解码结果的 MD5 与 `framemd5` 一致。
+- **编码**：9 个原始帧交给编码器，与 FFmpeg 写的文件逐字节相同。
+- **播放**：PGM、PPM、PBM 三个文件经 `MediaFile::open` 与 `VideoDecoder` 解码；`pnm_probe` 的得分与拒绝。
+- 回归：`libavformat` **1306/1306**；`moon check --no-render` 0 error。
+- 踩坑：
+  - FFmpeg 开头先用一次 `pnm_get` 读走魔数（`P6` 这个 token），漏掉会让宽高读错位。
+  - PGMYUV 的帧是平面式的：文件里 U、V 逐行交替，帧里是整块 U 再整块 V，解码和编码两端都要换序。
+  - 本仓库的 `String::to_bytes()` 给的是 UTF-16 码元，`libavcodec` 也没有导入 `@encoding/utf8`：头部的数字直接按字节写。
+  - `image2pipe` 给 ASCII 的 P7 拆包不完整（FFmpeg 解复用器自身的行为），手写文件的参考值要用普通 `image2` 取。
+  - 手写文件的头字节数要数准：`P6\n4 2\n1000\n` 是 12 字节不是 11，少一个字节 FFmpeg 直接报错。
+## §750 TIFF 解码器（2026-12-06 凌晨）
+
+- **解码器**（`libavcodec/tiff.mbt`、`tiff_strip.mbt`、`tiff_frame.mbt`，`av_tiff_decode`，`tiff.c` 条带部分的移植，附 `lzw.c` 的 LZW 解码）：条带式 TIFF，大小端都认。压缩：未压缩、PackBits、LZW、Deflate（8 与 32946 两种编号）。像素格式与 FFmpeg 相同：`monoblack`（行按位打包）、`pal8`（1/2/4/8 位样本，带调色板；没有调色板时给灰度默认调色板）、`gray8`、`gray12`、`gray16`、`ya8`、`ya16`、`rgb24`、`rgb48`、`rgb0`、`rgba`、`rgba64`、`gbrp`、`gbrap`、`gbrp16`、`gbrap16`，以及 `yuv444p`、`yuv422p`、`yuv411p`、`yuv440p`、`yuv420p`、`yuv410p`（PhotometricInterpretation 6，按 YCbCrSubSampling 选）。文件是大端时结果像素格式名带 `be`，16 位样本保持文件里的字节序，与 FFmpeg 的帧一致。另支持：水平差分预测（predictor 2）、WhiteIsZero 反相、CMYK/CMYKA 转 RGB、FillOrder 2（位序颠倒）、平面式存储（三个以上平面时输出顺序为 G、B、R）、多带、缩略图的 SubIFD。
+- **播放接入**：`probe.mbt` 的 `tiff_pipe`（`av_tiff_probe` 在 `image2.mbt`，得分为 `probe_score_extension + 1`），`MediaFile::open` 给出 `tiff` 流，`VideoDecoder` 把画面当作不带压缩的 `Raw` 帧。
+- 没有做的部分：瓦片（TileWidth/TileLength/TileOffsets/TileByteCounts）、传真（CCITT RLE、G3、G4）、LZMA、内嵌 JPEG、Bayer（CFA）、浮点样本与浮点预测器（predictor 3）、DNG。遇到这些一律返回错误。GeoTIFF 键和 EXIF、ICC 这类元数据标签只跳过，不输出。单帧超过 128 MiB 也拒绝。一条带出错时与 FFmpeg 相同：该平面到此为止，前面的行保留，整帧照常输出。
+- 测试放在 `libavformat` 下（`tiff_realdata_wbtest.mbt`、`tiff_playback_wbtest.mbt`），原因同 §719。
+
+验证（`tiff_realdata_wbtest.mbt` 6/6、`tiff_playback_wbtest.mbt` 1/1；参考数据由 `scratch/tiff_ref/gen.sh`（docker）和 `mk.py`（本机）生成）：
+
+- **FFmpeg 编码器写的 88 个文件**：17 种像素格式 × 4 种压缩（16x12），另加 5 种像素格式 × 4 种压缩的 64x48 文件（两条带，末带短）。解码结果的 MD5 与 `framemd5` 一致。
+- **手写的 67 个文件**：FFmpeg 编码器造不出来的情形——大端、1/2/4 位调色板、WhiteIsZero、12 位灰度、FillOrder 2、六种 YCbCr 子采样（含奇数宽）、CMYK 与 CMYKA（8 位、16 位大端）、平面式 GBRP/GBRAP/GBRP16、水平差分预测（8 位与 16 位、大小端）、多带、不带 StripByteCounts 的单带、RowsPerStrip 为 0、缩略图的 SubIFD、各种元数据标签与乱序的 StripByteCounts。MD5 一致；调色板内容单独核对。
+- **拒绝的 15 个文件**：8 个两边都拒绝（瓦片、3 位样本、没有图像数据、标签乱序、不是 TIFF、奇数高度配 2 倍垂直子采样）；7 个 FFmpeg 能解而本实现拒绝（G3、G4、LZMA、内嵌 JPEG、DNG、Bayer、浮点），属于上面列的未做功能。
+- **播放**：6 个文件经 `MediaFile::open` 与 `VideoDecoder` 解码；探测得分与拒绝。
+- 回归：`libavformat` **1313/1313**；`moon check --no-render` 0 error。
+- 踩坑：
+  - FFmpeg 给 `pal8` 帧算 `framemd5` 时把 1024 字节调色板也算在内，测试要把调色板接在像素后面再算。
+  - `ff_tis_ifd` 只认 EXIF、GPS、Interop 三种指针标签，SubIFDs（0x14A）的值在条目里内联，当成指针读会取到子目录的头两个字节。
+  - 12 位灰度的解包要把样本截到 12 位，否则上一个样本的高位会漏进来（本片对拍抓到的真 bug）。
+  - FFmpeg 的 TIFF LZW 解码器在表项数到 511 时升码长，比常见写法晚一个码；自己写编码器造数据时要照这个来，否则造出的文件对不上。
+  - 奇数高度配 2 倍垂直子采样的 YCbCr 文件没有合法的 RowsPerStrip（FFmpeg 也解不了），不能拿来当正向用例。
+  - RowsPerStrip 为 0 的含义是"整幅图一条带"，不是非法值。
+## §751 TIFF 编码器与 zlib 压缩器（2026-12-06 凌晨）
+
+- **编码器**（`libavcodec/tiff_enc.mbt`、`tiff_enc_lzw.mbt`，`av_tiff_encode`，`tiffenc.c` 的移植，附 `lzwenc.c` 的 LZW 编码器与 `rle.c` 的 PackBits）：小端 TIFF，像素格式与 FFmpeg 的编码器相同——`rgb24`、`rgb48`、`rgba`、`rgba64`、`gray8`、`gray8a`、`gray16`、`ya16`、`monoblack`、`monowhite`、`pal8`（要给 1024 字节的 BGRA 调色板）、`yuv444p`、`yuv422p`、`yuv440p`、`yuv420p`、`yuv410p`、`yuv411p`；另认 FFmpeg 的 `-le` 写法（`rgb48le`、`gray16le`、`ya16le`、`rgba64le`、`gray`、`monob`、`monow`）。压缩：未压缩、PackBits、LZW、Deflate。条带划分与 FFmpeg 相同：Deflate 和 LZW 整幅一条带，其余按约 8 KiB 一带。可选参数：`dpi`（默认 72，写进两个分辨率标签）、`software`（写进 Software 标签，默认不写）。
+- **zlib 压缩器**（`libavcodec/deflate.mbt`，`av_zlib_compress`，新写，不对应某个 FFmpeg 文件）：整块用定长哈夫曼码，三字节前缀的哈希链找匹配。输出是合法的 zlib 流，但**与 zlib 库的输出不逐字节相同**，所以 Deflate 压缩的 TIFF 只验证"解回来像素一致"。
+- 没有做的部分：预测器（FFmpeg 的编码器也没有）、大端、`YCbCrPositioning` 标签（要色度采样位置为左上时才写，播放管线里没有这个信息）。
+
+验证（`tiff_encode_wbtest.mbt` 6/6；参考数据由 `scratch/tiff_ref/gen_enc.sh` 在 docker 里生成，`gen_test_enc.py` 生成测试）：
+
+- **逐字节一致**：17 种像素格式 × {未压缩、PackBits、LZW} × 三种尺寸（16x12、64x48 多带、17x9 奇数尺寸），共 153 个文件，与 FFmpeg 编码器（加 `-bitexact`）写出的文件逐字节相同。FFmpeg 的参考文件是按 FFmpeg 像素格式名生成的，`-le` 系列与我的命名一一对应。
+- **软件标签与分辨率**：带 `Lavc63.1.102` 软件标签的两个文件、300 dpi 的一个文件，逐字节相同。
+- **Deflate**：17 个文件编码后用自己的解码器解回，像素一致（`monowhite` 解回是反相后的 `monoblack`，只验证能解）。
+- **zlib 压缩器**：四种数据 × 三档搜索深度，压回去再解出来与原数据相同；另有全同字节的 5000 字节（匹配重叠自身起点）与空输入。
+- 回归：`libavformat` **1319/1319**；`moon check --no-render` 0 error。
+- 踩坑：
+  - `testsrc2` 会把奇数尺寸取整，要奇数尺寸的帧得先生成 18x10 再 `crop=17:9`。
+  - FFmpeg 的 pal8 原始帧（`-f rawvideo`）末尾自带 1024 字节调色板，取像素时要截开。
+  - 每带重新初始化 LZW 状态时，"已输出字节数"要设成当前缓冲区长度而不是 0，否则文件头的 8 字节被重复计入条带字节数（对拍抓到的真 bug）。
+  - MoonBit 里 `not x && y` 解析不了，要写 `!x && y`。

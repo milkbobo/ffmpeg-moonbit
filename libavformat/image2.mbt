@@ -369,3 +369,37 @@ pub fn av_bmp_probe(data : Bytes) -> Int32 {
   }
   0
 }
+
+///|
+/// `pnm_probe` of the PBM, PGM, PPM and PAM pipe demuxers: a `P1` to `P7`
+/// magic whose line ends after `\r`s and is followed by a comment or a digit.
+pub fn av_pnm_probe(data : Bytes) -> Int32 {
+  if data.length() >= 4 &&
+    data[0] == b'P' &&
+    data[1] >= b'1' &&
+    data[1] <= b'7' {
+    let mut at = 2
+    while at < data.length() && data[at] == b'\r' {
+      at = at + 1
+    }
+    if at + 1 < data.length() &&
+      data[at] == b'\n' &&
+      (data[at + 1] == b'#' ||
+      (data[at + 1] >= b'0' && data[at + 1] <= b'9')) {
+      return probe_score_extension + 2
+    }
+  }
+  0
+}
+
+///|
+/// `tiff_probe` of the TIFF pipe demuxer: the `II`/`MM` magic with the
+/// version 42 next to it.
+pub fn av_tiff_probe(data : Bytes) -> Int32 {
+  if data.length() >= 4 &&
+    ((data[0] == b'I' && data[1] == b'I' && data[2] == 0x2A && data[3] == 0) ||
+      (data[0] == b'M' && data[1] == b'M' && data[2] == 0 && data[3] == 0x2A)) {
+    return probe_score_extension + 1
+  }
+  0
+}

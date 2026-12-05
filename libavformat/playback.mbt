@@ -1171,6 +1171,52 @@ pub fn MediaFile::open(
       }
     }
     Png => playback_open_png(data, format.name())
+    Pnm => {
+      // the size comes from decoding the picture, the codec is its type
+      let image = match @libavcodec.av_pnm_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let codec = match data[1] {
+        b'1' | b'4' => "pbm"
+        b'2' | b'5' => "pgm"
+        b'3' | b'6' => "ppm"
+        _ => "pam"
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: codec,
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Tiff => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_tiff_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "tiff",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
     Bmp => {
       // the size comes from decoding the picture
       let image = match @libavcodec.av_bmp_decode(data) {
@@ -6858,6 +6904,8 @@ pub(all) enum VideoDec {
   Raw(RawPixFmt)
   Gif(GifDecoder)
   Bmp
+  Pnm
+  Tiff
 }
 
 ///|
@@ -7038,6 +7086,9 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
       { dec: Raw(fmt), width: info.width, height: info.height, pending: [] }
     }
     "bmp" => { dec: Bmp, width: info.width, height: info.height, pending: [] }
+    "pgm" | "ppm" | "pbm" | "pam" =>
+      { dec: Pnm, width: info.width, height: info.height, pending: [] }
+    "tiff" => { dec: Tiff, width: info.width, height: info.height, pending: [] }
     "gif" =>
       { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
     other => raise UnsupportedCodec(other)
@@ -7076,6 +7127,44 @@ pub fn VideoDecoder::decode(
           data: pkt.data,
         }),
       }]
+    Pnm =>
+      // the planes of the picture as an uncompressed frame
+      match @libavcodec.av_pnm_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: image.bit_depth,
+              log2_chroma_w: 1,
+              log2_chroma_h: 1,
+              has_chroma: image.pix_fmt.has_prefix("yuv"),
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
+    Tiff =>
+      // the planes of the picture as an uncompressed frame
+      match @libavcodec.av_tiff_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: image.bit_depth,
+              log2_chroma_w: tiff_log2_chroma(image.pix_fmt).0,
+              log2_chroma_h: tiff_log2_chroma(image.pix_fmt).1,
+              has_chroma: image.pix_fmt.has_prefix("yuv"),
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
     Bmp =>
       match @libavcodec.av_bmp_decode(pkt.data) {
         Ok(image) => [{ data: Bmp(image), }]
@@ -7391,4 +7480,17 @@ pub fn MediaFile::open_raw_video(
     den,
     "rawvideo",
   )
+}
+
+///|
+/// The chroma site of the TIFF YCbCr layouts.
+fn tiff_log2_chroma(pix_fmt : String) -> (Int, Int) {
+  match pix_fmt {
+    "yuv422p" => (1, 0)
+    "yuv411p" => (2, 0)
+    "yuv440p" => (0, 1)
+    "yuv420p" => (1, 1)
+    "yuv410p" => (2, 2)
+    _ => (0, 0)
+  }
 }
