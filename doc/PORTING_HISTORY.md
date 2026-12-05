@@ -20237,3 +20237,27 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **负例**：数据对象 GUID 被破坏时报 `asf: missing data object or packet size`。
 - 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1199/1199**；`moon check --no-render` 0 error，改动文件无新增 warning。
 - 踩坑：extradata 的截取终点先写成 `wav + sizeX - 40`，少了 51 字节的头偏移，结果取成空串、解码器报 `EINVAL`，改成 `wav + 51 + sizeX - 40`；视频 GUID 判定一度把音频流一并拒绝（流数 1 != 2），改为“视频/JFIF/音频三者之一才继续”；`asf_parse_one_packet` 新增参数后，旧测试传的空扩展表要按流号做越界保护。
+## §697 MXF 补全：OP1a 封装器与索引表解析（2026-12-05）
+
+继 §695 的解复用器之后补上两块：`libavformat/mxfenc.c` 的 OP1a 单文件封装，和解复用器一直没读的 `IndexTableSegment`。
+
+- **封装器（`libavformat/mxf_mux.mbt`，新建）**：`MxfMuxer::new(video, audio?)` 收一条 H.264（Annex B，一包一个访问单元）和可选的 48 kHz 16/24 位 PCM；`write_packet(stream_index, data)`、`finish()`。布局照 `mxf_write_packet`：头分区（primer pack + 元数据集合）、每个 GOP 开一个体分区（最多 250 个编辑单元）并紧跟索引表段、每个视频帧一个编辑单元（系统项、画面、音频块，按 512 字节 KAG 对齐）、页脚分区带最后一段索引表和随机索引包。
+- **只做 `-bitexact` 模式**：标识里写 FFmpeg 的固定名称和零版本号，UMID 与日期全零。这样输出可复现，验收标准可以定成逐字节一致。
+- **从 C 源码提取的表**：primer pack 的 129 个本地标签（`mxf_mux_tags.mbt`，由 `scratch/mxf_mux_ref/gen_tags.py` 解析 `mxfenc.c` 与 `mxf.h` 生成，不手抄）；H.264 的 11 行 Long-GoP 编码 UL 和 19 行内容包速率表按源码移植，AVC-Intra 的定长帧行没有移植。
+- **H.264 帧分析**（`mxf_parse_h264_frame`）：首个 SPS 给出 profile、level、隔行标志、显示宽高比和编码 UL（用项目自己的 SPS 解析器）；每帧按 NAL 类型算索引标志（SPS `0x40`、PPS `0x80`、IDR `0x04`、P `0x26`、B `0x33`）。
+- **索引表解析（`mxf_demux.mbt`）**：`mxf_parse_index_segment` 读编辑速率、起始位置、时长和条目数组；`mxf_compute_index` 按 `mxf_compute_index_tables` 拼接各段、条目数与时长不符时整表丢弃，并按 `mxf_compute_ptses_fake_index` 把时间偏移桶排成 PTS。视频包的 PTS 改由索引给出（FFmpeg 自己写的文件时间偏移为 0，结果与原实现相同）。新增 `MxfDemux::index` 和 `seek_offset(stream_index, pts)`：返回目标时间之前最近一个 I 帧所在编辑单元的字节偏移。
+- **没有做的部分**：非 bitexact 的随机 UMID 与版本串；元数据（包名、用户注释、reel name）；MPEG-2、DNxHD、ProRes、DV、JPEG 2000、FFV1 本质；D-10 与 OPAtom；时间码轨与数据轨；`MediaFile` 层面没有 seek 接口，`seek_offset` 只提供入口。
+
+验证（`libavformat/mxf_mux_wbtest.mbt` 6/6，`mxf_wbtest.mbt` 新增 3 个，共 12/12；参考数据在 `mxf_mux_realdata_wbtest.mbt`，由 `scratch/mxf_mux_ref/gen.sh` + `gen_mux_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成）：
+
+- **逐字节一致**：把参考文件的包按顺序喂给封装器，输出与 FFmpeg `-bitexact` 的文件完全相同。五个文件：H.264 基线 + pcm_s16le、H.264 High 含 B 帧 + pcm_s16le、H.264 基线 + pcm_s24le、纯视频、276 帧黑场（第 275 帧开第二个体分区，索引跨两段）。
+- **索引表**：条目的编辑单元号、画面标志（`C4 26 33 33 26 33 C4 26 33 33`）、递增偏移与参考一致；每个条目的偏移落在对应视频包所在的编辑单元内；`seek_offset` 的四个目标；时间偏移桶排结果与 C 注释的例子一致；条目数与时长不符时索引为空。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1208/1208**；`moon check --no-render` 0 error，改动文件无新增 warning。
+- 踩坑：
+  - **`moon fmt` 会重排全仓库**：随手一跑改了 90 多个无关文件，已用 `git checkout` 逐个还原后重新应用改动。以后不要对整个模块跑 `moon fmt`。
+  - 头分区在 `new` 时先占位、`finish` 时重写；占位时编码 UL 还未知，少了 16 字节会让后面的 KAG 对齐全错，占位要先填一个 16 字节的 UL。
+  - 索引表段里 `IndexEntryArray` 与 `DeltaEntryArray` 的元素长度分别是 15 和 6，不是引用数组的 16。
+  - 分区的 `indexByteCount` 是「段长 + 20」之后再算 KAG 填充。
+  - 源包的轨道实例号接着素材包继续编号（不是从 0 重数），描述符紧跟在各自轨道的 SourceClip 之后，不是全部轨道之后。
+  - 纯视频文件只有一个本质容器，`DESCRIPTOR_COUNT` 是 1，不写多重描述符。
+  - x264 在 160×120 的测试图上一帧 B 帧都不出，要 320×240 并加 `b-adapt=0` 才有。

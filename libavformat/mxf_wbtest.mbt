@@ -120,3 +120,78 @@ test "mxf: truncated and foreign files are rejected" {
     is Err("mxf: no content storage found"),
   )
 }
+
+///|
+test "mxf: the index table gives edit-unit offsets, picture flags and seek targets" {
+  let data = mxf_mux_ref_bytes(mxf_mux_ref_h264beb)
+  let demux = av_mxf_open(data).unwrap()
+  assert_eq(demux.index_rate_num, 25)
+  assert_eq(demux.index_rate_den, 1)
+  assert_eq(demux.index.length(), 10)
+  // I P B B P B I P B B (GOP 6, 2 B-frames), as FFmpeg indexed it.
+  for i, expected in [0xC4, 0x26, 0x33, 0x33, 0x26, 0x33, 0xC4, 0x26, 0x33, 0x33] {
+    assert_eq(demux.index[i].edit_unit, i.to_int64())
+    assert_eq(demux.index[i].flags, expected, msg="flags \{i}")
+    if i > 0 {
+      assert_true(demux.index[i].stream_offset > demux.index[i - 1].stream_offset)
+    }
+  }
+  // An entry's offset is the system item of its edit unit; the picture
+  // element follows inside the unit.
+  let mut unit = 0
+  for p in demux.packets {
+    if p.stream_index == 0 {
+      let entry = demux.index[unit]
+      assert_true(p.pos > entry.stream_offset)
+      if unit + 1 < demux.index.length() {
+        assert_true(p.pos < demux.index[unit + 1].stream_offset)
+      }
+      assert_eq(p.pts, entry.edit_unit)
+      unit += 1
+    }
+  }
+  assert_eq(unit, 10)
+  // Seek: the last I frame at or before the target.
+  assert_eq(demux.seek_offset(0, 0), demux.index[0].stream_offset)
+  assert_eq(demux.seek_offset(0, 5), demux.index[0].stream_offset)
+  assert_eq(demux.seek_offset(0, 9), demux.index[6].stream_offset)
+  // The audio stream is not indexed.
+  assert_eq(demux.seek_offset(1, 9), -1L)
+}
+
+///|
+test "mxf: index segments concatenate across body partitions" {
+  let demux = av_mxf_open(mxf_mux_ref_bytes(mxf_mux_ref_h264be_long)).unwrap()
+  assert_eq(demux.index.length(), 276)
+  assert_eq(demux.index[250].flags, 0xC4)
+  assert_eq(demux.index[275].flags, 0xC4)
+  assert_eq(demux.seek_offset(0, 274), demux.index[250].stream_offset)
+  assert_eq(demux.seek_offset(0, 1000000), demux.index[275].stream_offset)
+}
+
+///|
+test "mxf: temporal offsets reorder presentation times; a bad segment drops the index" {
+  // The example of `mxf_compute_ptses_fake_index`.
+  let entries : Array[(Int32, Int32, Int64)] = [
+    (0, 0, 0L),
+    (1, 0x33, 1L),
+    (1, 0x33, 2L),
+    (-2, 0x33, 3L),
+    (1, 0x33, 4L),
+    (1, 0x33, 5L),
+    (-2, 0x33, 6L),
+  ]
+  let good : Array[MxfIndexSegment] = [
+    { start: 0L, duration: 7L, rate_num: 25, rate_den: 1, entries },
+  ]
+  let index : Array[MxfIndexEntry] = []
+  let (num, den, ptses) = mxf_compute_index(good, index)
+  assert_eq((num, den), (25, 1))
+  assert_eq(ptses, [0L, 3L, 1L, 2L, 6L, 4L, 5L])
+  assert_eq(index.length(), 7)
+  // Entry count and duration disagree: FFmpeg ignores the IndexSID.
+  let bad : Array[MxfIndexSegment] = [
+    { start: 0L, duration: 5L, rate_num: 25, rate_den: 1, entries: [(0, 0, 0L)] },
+  ]
+  assert_eq(mxf_compute_index(bad, []).2.length(), 0)
+}

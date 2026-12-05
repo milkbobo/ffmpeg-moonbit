@@ -3,9 +3,10 @@
 /// `mxf.c`), reduced to what OP1a files need for playback: KLV walking,
 /// the Preface → ContentStorage → SourcePackage → Track → Sequence →
 /// SourceClip metadata chain, CDCI / WaveAudio descriptors and the Generic
-/// Container essence elements. Index tables are not parsed: without them the
-/// timestamps are the edit-unit and sample counts FFmpeg derives as well.
-/// Encrypted essence, OPAtom, timecode and data tracks are not supported.
+/// Container essence elements, and the index table segments: they give the
+/// video pictures their reordered presentation times and the offset to
+/// resume from when seeking. Encrypted essence, OPAtom, timecode and data
+/// tracks are not supported.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -41,10 +42,38 @@ pub struct MxfPacket {
 }
 
 ///|
-/// An opened MXF file with its stream table and essence elements.
+/// One entry of the index table (`mxf_read_index_entry_array`).
+pub struct MxfIndexEntry {
+  /// Edit unit the entry describes, counted from the first segment.
+  edit_unit : Int64
+  temporal_offset : Int32
+  /// Picture flags: `0x80` random access, `0x30` B picture, `0x20` P picture.
+  flags : Int32
+  /// Byte offset of the edit unit (its system item) in the file.
+  stream_offset : Int64
+}
+
+///|
+/// An opened MXF file with its stream table, essence elements and index.
 pub struct MxfDemux {
   streams : Array[MxfStream]
   packets : Array[MxfPacket]
+  /// The index entries of all segments, in edit-unit order (empty when the
+  /// file has no usable index table).
+  index : Array[MxfIndexEntry]
+  index_rate_num : Int32
+  index_rate_den : Int32
+}
+
+///|
+/// One index table segment (`MXFIndexTableSegment`).
+priv struct MxfIndexSegment {
+  mut start : Int64
+  mut duration : Int64
+  mut rate_num : Int32
+  mut rate_den : Int32
+  /// (temporal offset, flags, stream offset) of each edit unit.
+  entries : Array[(Int32, Int32, Int64)]
 }
 
 ///|
@@ -164,6 +193,9 @@ fn mxf_be32(data : Bytes, pos : Int32) -> Int32 {
   (data[pos + 2].to_int() << 8) |
   data[pos + 3].to_int()
 }
+
+///|
+let mxf_index_segment_key : Bytes = b"\x06\x0e\x2b\x34\x02\x53\x01\x01\x0d\x01\x02\x01\x01\x10\x01\x00"
 
 ///|
 fn mxf_has_prefix(data : Bytes, pos : Int32, prefix : Bytes) -> Bool {
@@ -367,6 +399,131 @@ fn mxf_parse_set(body : Bytes) -> MxfSet {
 fn mxf_be64(v : Bytes) -> Int64 {
   (mxf_be32(v, 0).to_int64() << 32) |
   (mxf_be32(v, 4).to_int64() & 0xFFFFFFFFL)
+}
+
+///|
+/// `mxf_read_index_table_segment`: the edit rate, start position, duration
+/// and entry array of one segment.
+fn mxf_parse_index_segment(body : Bytes) -> MxfIndexSegment {
+  let segment : MxfIndexSegment = {
+    start: 0L,
+    duration: 0L,
+    rate_num: 0,
+    rate_den: 0,
+    entries: [],
+  }
+  let mut pos = 0
+  while pos + 4 <= body.length() {
+    let tag = mxf_be32(body, pos) >> 16
+    let size = mxf_be32(body, pos) & 0xFFFF
+    let value = pos + 4
+    if value + size > body.length() {
+      break
+    }
+    if tag == 0x3F0B && size >= 8 {
+      segment.rate_num = mxf_be32(body, value)
+      segment.rate_den = mxf_be32(body, value + 4)
+    } else if tag == 0x3F0C && size >= 8 {
+      segment.start = mxf_be64(body[value:value + 8].to_owned())
+    } else if tag == 0x3F0D && size >= 8 {
+      segment.duration = mxf_be64(body[value:value + 8].to_owned())
+    } else if tag == 0x3F0A && size >= 8 && segment.entries.is_empty() {
+      let count = mxf_be32(body, value)
+      let length = mxf_be32(body, value + 4)
+      if length >= 11 && count.to_int64() * length.to_int64() <= (size - 8).to_int64() {
+        let mut q = value + 8
+        for _i = 0; _i < count; _i = _i + 1 {
+          let raw = body[q].to_int()
+          let temporal = if raw >= 128 { raw - 256 } else { raw }
+          segment.entries.push((
+            temporal,
+            body[q + 2].to_int(),
+            mxf_be64(body[q + 3:q + 11].to_owned()),
+          ))
+          q = q + length
+        }
+      }
+    }
+    pos = value + size
+  }
+  segment
+}
+
+///|
+/// `mxf_compute_index_tables` + `mxf_compute_ptses_fake_index`: the entries
+/// of all segments by edit unit, and for each edit unit the picture that is
+/// presented then (`av_nopts_value` for a gap).  The index is dropped when
+/// an entry count does not match its segment's duration.
+fn mxf_compute_index(
+  segments : Array[MxfIndexSegment],
+  index : Array[MxfIndexEntry],
+) -> (Int32, Int32, Array[Int64]) {
+  segments.sort_by(fn(a, b) { a.start.compare(b.start) })
+  let mut count = 0L
+  for segment in segments {
+    let n = segment.entries.length().to_int64()
+    if n == 0L ||
+      (n != segment.duration &&
+        n != segment.duration + 1L &&
+        n != segment.duration * 2L + 1L) {
+      return (0, 0, [])
+    }
+    count = count + segment.duration
+  }
+  if count <= 0L || segments[0].rate_num <= 0 || segments[0].rate_den <= 0 {
+    return (0, 0, [])
+  }
+  let ptses : Array[Int64] = Array::make(count.to_int(), av_nopts_value)
+  let mut x = 0L
+  for segment in segments {
+    let n = segment.entries.length().to_int64()
+    // The last entry of an "n + 1" segment holds the container size.
+    let used = if n == segment.duration + 1L || n == segment.duration * 2L + 1L {
+      n - 1L
+    } else {
+      n
+    }
+    for j = 0L; j < used; j = j + 1L {
+      let (temporal, flags, offset) = segment.entries[j.to_int()]
+      index.push({ edit_unit: x, temporal_offset: temporal, flags, stream_offset: offset })
+      // Bucket sort: entry j is presented at edit unit j + TemporalOffset.
+      let at = x + temporal.to_int64()
+      if x < count && at >= 0L && at < count {
+        ptses[at.to_int()] = x
+      }
+      x = x + 1L
+    }
+    x = x + (segment.duration - used)
+  }
+  (segments[0].rate_num, segments[0].rate_den, ptses)
+}
+
+///|
+/// Offset to resume reading from when seeking video `stream_index` to
+/// `target` (in the stream time base): the edit unit of the last I frame
+/// (`!(flags & 0x30)`, the `AVINDEX_KEYFRAME` rule) at or before it.  `-1`
+/// without an index or before the first entry.
+pub fn MxfDemux::seek_offset(
+  self : MxfDemux,
+  stream_index : Int32,
+  target : Int64,
+) -> Int64 {
+  if stream_index < 0 ||
+    stream_index >= self.streams.length() ||
+    self.streams[stream_index].time_base_den != self.index_rate_num ||
+    self.streams[stream_index].time_base_num != self.index_rate_den {
+    return -1L
+  }
+  let mut found = -1L
+  for entry in self.index {
+    if entry.edit_unit > target {
+      break
+    }
+    if (entry.flags & 0x30) == 0 {
+      found = entry.stream_offset
+    }
+  }
+  found
 }
 
 ///|
@@ -576,10 +733,9 @@ pub fn av_mxf_probe(buf : Bytes) -> Int32 {
 }
 
 ///|
-/// Key frame flag of an essence element. MXF only knows it from the index
-/// table, which this port does not read, so Annex B H.264/HEVC pictures are
-/// classified by their first VCL NAL unit and everything else counts as a
-/// key frame.
+/// Key frame flag of an essence element. Like FFmpeg's parser, Annex B
+/// H.264/HEVC pictures are classified by their first VCL NAL unit and
+/// everything else counts as a key frame.
 fn mxf_is_keyframe(data : Bytes, codec : String) -> Bool {
   if codec != "h264" && codec != "hevc" {
     return true
@@ -625,6 +781,7 @@ pub fn av_mxf_open(data : Bytes) -> Result[MxfDemux, String] {
   let sets : Array[MxfSet] = []
   // (track number, payload offset, payload length)
   let elements : Array[(Int32, Int64, Int32)] = []
+  let segments : Array[MxfIndexSegment] = []
   let n = data.length()
   let mut pos = 0
   while pos + 16 <= n {
@@ -642,13 +799,15 @@ pub fn av_mxf_open(data : Bytes) -> Result[MxfDemux, String] {
       let parsed = mxf_parse_set(data[body:body + length].to_owned())
       parsed.kind = key[14].to_int()
       sets.push(parsed)
+    } else if mxf_has_prefix(data, pos, mxf_index_segment_key) {
+      segments.push(mxf_parse_index_segment(data[body:body + length].to_owned()))
     } else if mxf_has_prefix(data, pos, mxf_essence_key) &&
       (key[12].to_int() & 0xF0) == 0x10 {
       elements.push((mxf_be32(key, 12), body.to_int64(), length))
     }
     pos = body + length
   }
-  mxf_resolve(sets, elements, data)
+  mxf_resolve(sets, elements, segments, data)
 }
 
 ///|
@@ -657,6 +816,7 @@ pub fn av_mxf_open(data : Bytes) -> Result[MxfDemux, String] {
 fn mxf_resolve(
   sets : Array[MxfSet],
   elements : Array[(Int32, Int64, Int32)],
+  segments : Array[MxfIndexSegment],
   data : Bytes,
 ) -> Result[MxfDemux, String] {
   let streams : Array[MxfStream] = []
@@ -791,6 +951,8 @@ fn mxf_resolve(
   let packets : Array[MxfPacket] = []
   // Timestamps are counted per stream while walking the file.
   let counts : Array[Int64] = Array::make(streams.length(), 0L)
+  let index : Array[MxfIndexEntry] = []
+  let (index_rate_num, index_rate_den, index_pts) = mxf_compute_index(segments, index)
   for element in elements {
     let (number, offset, length) = element
     let mut stream_index = -1
@@ -808,6 +970,13 @@ fn mxf_resolve(
     if stream.media_type == Video || frames[stream_index] > 0 {
       pts = counts[stream_index]
     }
+    // `mxf_set_pts`: the index table gives the video its presentation times.
+    if stream.media_type == Video &&
+      counts[stream_index] < index_pts.length().to_int64() &&
+      stream.time_base_den == index_rate_num &&
+      stream.time_base_num == index_rate_den {
+      pts = index_pts[counts[stream_index].to_int()]
+    }
     let mut keyframe = true
     let end = (offset + length.to_int64()).to_int()
     if end <= data.length() {
@@ -821,7 +990,7 @@ fn mxf_resolve(
     }
     packets.push({ stream_index, pos: offset, size: length, pts, keyframe })
   }
-  Ok({ streams, packets })
+  Ok({ streams, packets, index, index_rate_num, index_rate_den })
 }
 
 ///|
