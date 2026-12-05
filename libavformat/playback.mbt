@@ -979,13 +979,17 @@ pub fn MediaFile::open(
       }
       let streams = demux.tracks.mapi((index, track) => StreamInfo::{
         index,
-        media_type: Audio,
+        media_type: if track.is_audio { Audio } else { Video },
         codec_id: track.codec,
         sample_rate: track.sample_rate,
         channels: track.channels,
-        width: 0,
-        height: 0,
-        extradata: Some(track.extradata),
+        width: track.width,
+        height: track.height,
+        extradata: if track.extradata.is_empty() {
+          None
+        } else {
+          Some(track.extradata)
+        },
       })
       {
         format_name: format.name(),
@@ -5255,7 +5259,13 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
 /// carries no duration.
 pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
   match self.source {
-    StillImage(_) | AsfAudio(_) | MpegPs(_, _) => None
+    StillImage(_) | MpegPs(_, _) => None
+    AsfAudio(demux) =>
+      if demux.play_duration > 0L {
+        Some(demux.play_duration.to_double() / 1000.0)
+      } else {
+        None
+      }
     Avi(demux, _) => {
       let mut best = 0.0
       for track in demux.tracks {

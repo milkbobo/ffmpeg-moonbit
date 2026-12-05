@@ -1,13 +1,16 @@
 ///|
-/// Minimal ASF (Advanced Systems Format) demuxer for audio-only files,
+/// Minimal ASF (Advanced Systems Format) demuxer,
 /// following FFmpeg 9.0.3 `libavformat/asfdec_f.c` / `asf.h`.
 ///
 /// Scope: File Properties, audio Stream Properties (WAVEFORMATEX; WMA v1/v2
-/// and WMA Pro codec ids) and Data Object packets with standard error
-/// correction.
+/// and WMA Pro codec ids), video Stream Properties (BITMAPINFOHEADER) and
+/// Data Object packets with standard error correction.
+///
 /// Payload fragments are assembled per stream into media objects; WMA
-/// bit-reservoir multi-subpayload packets are supported.  Video, extended
-/// stream properties, DRM and payload-extension systems are skipped/ignored.
+/// bit-reservoir multi-subpayload packets are supported.  Extended stream
+/// properties are read for the audio track they embed and for the payload
+/// extension systems, whose data is skipped inside replicated data (only
+/// the PTS extension `0x2A` is interpreted).  DRM is ignored.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -31,6 +34,16 @@ let asf_guid_data_header : Bytes = b"\x36\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x0
 let asf_guid_audio_stream : Bytes = b"\x40\x9E\x69\xF8\x4D\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
 
 ///|
+
+///|
+let asf_guid_video_stream : Bytes = b"\xC0\xEF\x19\xBC\x4D\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
+
+///|
+/// JPEG with the JFIF marker (Stream Properties type GUID); the picture
+/// data itself is MJPEG.
+let asf_guid_jfif_media : Bytes = b"\xB0\x1F\xE1\x00\x54\xB6\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
+
+///|
 /// Extended Stream Properties Object.
 let asf_guid_ext_stream_header : Bytes = b"\x40\xA4\xD0\xD2\x07\xE3\xD2\x11\x97\xF0\x00\xA0\xC9\x5E\xA8\x50"
 
@@ -39,18 +52,25 @@ let asf_guid_ext_stream_header : Bytes = b"\x40\xA4\xD0\xD2\x07\xE3\xD2\x11\x97\
 // ---------------------------------------------------------------------------
 
 ///|
-/// One audio stream from the ASF Stream Properties object.
+/// One stream from the ASF Stream Properties object.
 pub struct AsfTrack {
   /// ASF stream number (low 7 bits of the flags field).
   stream_number : Int32
-  /// "wmav1", "wmav2" or "wmapro" (other codecs are not stored).
+  /// False for a video stream, whose width/height are set.
+  is_audio : Bool
+  /// Audio: "wmav1", "wmav2", "wmapro", "wmalossless" or "wmavoice".
+  /// Video: the RIFF tag name ("h264", "mjpeg", ...).
   codec : String
+  /// Video only: the BMP tag, audio codec format tag otherwise.
+  codec_tag : UInt32
+  width : Int32
+  height : Int32
   sample_rate : Int32
   channels : Int32
   bit_rate : Int32
   block_align : Int32
   bits_per_sample : Int32
-  /// WAVEFORMATEX codec private bytes.
+  /// WAVEFORMATEX or BITMAPINFOHEADER private bytes.
   extradata : Bytes
 }
 
@@ -69,6 +89,9 @@ pub struct AsfPacket {
 pub struct AsfDemux {
   packet_size : Int32
   preroll : Int32
+  /// Play duration in milliseconds (100 ns units minus the preroll), 0 for
+  /// a live stream.
+  play_duration : Int64
   tracks : Array[AsfTrack]
   packets : Array[AsfPacket]
 }
@@ -97,12 +120,36 @@ fn asf_guid_at(data : Bytes, off : Int32) -> Bytes {
   data[off:off + 16].to_owned()
 }
 
+///|
+fn asf_guid_is(data : Bytes, off : Int32, guid : Bytes) -> Bool {
+  let mut same = true
+  for i = 0; i < 16; i = i + 1 {
+    if data[off + i] != guid[i] {
+      same = false
+    }
+  }
+  same
+}
+
 // ---------------------------------------------------------------------------
 // stream properties
 // ---------------------------------------------------------------------------
 
 ///|
-/// `ff_get_wav_header` + the audio part of `asf_read_stream_properties`.
+/// `ff_codec_bmp_tags` lookups keep their tag as codec name, in lower
+/// case as the FFmpeg codec id.
+fn asf_video_codec_name(tag : UInt32) -> String {
+  let name = avi_video_codec_name(tag)
+  if name == avi_fourcc_str(tag) {
+    name.to_lower()
+  } else {
+    name
+  }
+}
+
+///|
+/// `asf_read_stream_properties`: the video part, else the audio part
+/// (`ff_get_wav_header`).
 fn asf_parse_stream_properties(
   data : Bytes,
   body : Int32,
@@ -111,13 +158,51 @@ fn asf_parse_stream_properties(
   if size < 16 + 16 + 8 + 8 + 2 + 4 {
     return None
   }
-  if asf_guid_at(data, body) != asf_guid_audio_stream {
-    return None
-  }
   let type_specific_size = asf_u32(data, body + 16 + 16 + 8).to_int()
   let flags = asf_u16(data, body + 16 + 16 + 8 + 8)
   let stream_number = flags & 0x7F
   let wav = body + 16 + 16 + 8 + 8 + 2 + 4
+  let jfif = asf_guid_is(data, body, asf_guid_jfif_media)
+  let video = jfif || asf_guid_is(data, body, asf_guid_video_stream)
+  if !video && !asf_guid_is(data, body, asf_guid_audio_stream) {
+    return None
+  }
+  if video && size >= 54 + 51 {
+    if wav + 51 > body + size {
+      return None
+    }
+    // BITMAPINFOHEADER preceded by width, height and a size field.
+    let size_x = asf_u32(data, wav + 11).to_int()
+    let tag = asf_u32(data, wav + 27).to_int().reinterpret_as_uint()
+    let extra = if size_x > 40 &&
+      body.to_int64() + size.to_int64() >=
+      wav.to_int64() + 51 + size_x.to_int64() - 40 {
+      data[wav + 51:wav + 51 + size_x - 40].to_owned()
+    } else {
+      b""
+    }
+    return Some({
+      stream_number,
+      is_audio: false,
+      codec: if jfif {
+        "mjpeg"
+      } else {
+        asf_video_codec_name(tag)
+      },
+      codec_tag: tag,
+      width: asf_u32(data, wav + 15).to_int(),
+      height: asf_u32(data, wav + 19).to_int(),
+      sample_rate: 0,
+      channels: 0,
+      bit_rate: 0,
+      block_align: 0,
+      bits_per_sample: 0,
+      extradata: extra,
+    })
+  }
+  if !asf_guid_is(data, body, asf_guid_audio_stream) {
+    return None
+  }
   if type_specific_size < 16 || wav + type_specific_size > body + size {
     return None
   }
@@ -150,7 +235,11 @@ fn asf_parse_stream_properties(
   }
   Some({
     stream_number,
+    is_audio: true,
     codec,
+    codec_tag: format_tag.reinterpret_as_uint(),
+    width: 0,
+    height: 0,
     sample_rate,
     channels,
     bit_rate: avg_bytes * 8,
@@ -169,11 +258,13 @@ fn asf_parse_ext_stream_properties(
   data : Bytes,
   body : Int32,
   size : Int32,
+  payload_exts : Array[Array[(Int32, Int32)]],
 ) -> AsfTrack? {
   if size < 8 + 8 + 4 + 28 + 2 + 2 + 8 + 2 + 2 {
     return None
   }
   let mut pos = body + 8 + 8 + 4 + 28 + 2 + 2 + 8
+  let stream_number = asf_u16(data, body + 8 + 8 + 4 + 28) & 0x7F
   let names = asf_u16(data, pos)
   let extensions = asf_u16(data, pos + 2)
   pos += 4
@@ -184,11 +275,16 @@ fn asf_parse_ext_stream_properties(
     let len = asf_u16(data, pos + 2)
     pos += 4 + len
   }
-  for _i in 0..<extensions {
+  for ext_i in 0..<extensions {
     if pos + 22 > body + size {
       return None
     }
     let len = asf_u32(data, pos + 18).to_int()
+    if ext_i < 8 && stream_number < payload_exts.length() {
+      payload_exts[stream_number].push(
+        (data[pos].to_int(), asf_u16(data, pos + 16)),
+      )
+    }
     pos += 22 + len
   }
   if pos + 24 > body + size || asf_guid_at(data, pos) != asf_guid_stream_header {
@@ -269,6 +365,7 @@ fn asf_parse_one_packet(
   pending_pts : Array[Int64],
   pending_key : Array[Bool],
   pending_filled : Array[Array[Bool]],
+  payload_exts : Array[Array[(Int32, Int32)]],
 ) -> Result[Unit, String] {
   let limit = (start + packet_size).min(data_end).min(data.length())
   let pos : Ref[Int32] = { val: start, }
@@ -392,7 +489,38 @@ fn asf_parse_one_packet(
       }
       obj_size = asf_u32(data, pos.val).to_int()
       obj_ts = asf_u32(data, pos.val + 4).to_int()
-      pos.val = pos.val + replic_size
+      // Payload extension systems follow the media object length and
+      // timestamp; only the PTS extension (`asf_read_frame_header`) is read.
+      let rep_end = pos.val + replic_size
+      let exts = if stream_number < payload_exts.length() {
+        payload_exts[stream_number]
+      } else {
+        []
+      }
+      pos.val = pos.val + 8
+      for i = 0; i < exts.length(); i = i + 1 {
+        let (ext_type, fixed_size) = exts[i]
+        let mut ext_size = fixed_size
+        if fixed_size == 0xFFFF {
+          if pos.val + 2 > rep_end {
+            break
+          }
+          ext_size = asf_u16(data, pos.val)
+          pos.val = pos.val + 2
+        }
+        let pay_end = pos.val + ext_size
+        if pay_end > rep_end {
+          break
+        }
+        if ext_type == 0x2A && ext_size >= 24 {
+          let ts0 = asf_u64(data, pos.val + 8)
+          if ts0 != -1L {
+            obj_ts = (ts0 / 10000L).to_int()
+          }
+        }
+        pos.val = pay_end
+      }
+      pos.val = rep_end
     } else if replic_size == 1 {
       if pos.val >= packet_end {
         return Err("asf: truncated multi-payload header")
@@ -444,7 +572,7 @@ fn asf_parse_one_packet(
             stream_index,
             data: sub,
             pts: (multi_time_start.val - preroll).to_int64(),
-            is_keyframe: key_frame,
+            is_keyframe: true,
           })
         }
         multi_time_start.val = multi_time_start.val + multi_time_delta.val
@@ -509,7 +637,8 @@ fn asf_parse_one_packet(
           stream_index,
           data: Bytes::from_array(target),
           pts: pending_pts[stream_index],
-          is_keyframe: pending_key[stream_index],
+          is_keyframe: pending_key[stream_index] ||
+          tracks[stream_index].is_audio,
         })
         pending[stream_index] = None
         pending_filled[stream_index] = []
@@ -519,7 +648,8 @@ fn asf_parse_one_packet(
           stream_index,
           data: Bytes::from_array(target[:pending_off[stream_index]]),
           pts: pending_pts[stream_index],
-          is_keyframe: pending_key[stream_index],
+          is_keyframe: pending_key[stream_index] ||
+          tracks[stream_index].is_audio,
         })
         pending[stream_index] = None
         pending_filled[stream_index] = []
@@ -551,8 +681,11 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
   let num_objects = asf_u32(data, 24).to_int()
   let mut packet_size = 0
   let mut preroll = 0
+  let mut play_duration = 0L
   let tracks : Array[AsfTrack] = []
   let packets : Array[AsfPacket] = []
+  // Payload extension systems by ASF stream number (`ASFContext.streams`).
+  let payload_exts : Array[Array[(Int32, Int32)]] = Array::makei(128, _ => [])
   let mut data_start = -1
   let mut data_size : Int64 = 0
   let mut pos = 30
@@ -573,6 +706,10 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
         let min_pkt = asf_u32(data, body + 68).to_int()
         let max_pkt = asf_u32(data, body + 72).to_int()
         packet_size = if max_pkt > 0 { max_pkt } else { min_pkt }
+        // Play duration in 100 ns units, unless the broadcast flag is set.
+        if (asf_u32(data, body + 64) & 1L) == 0L {
+          play_duration = asf_u64(data, body + 40) / 10000L - preroll.to_int64()
+        }
       }
     } else if guid == asf_guid_stream_header {
       match asf_parse_stream_properties(data, body, body_size) {
@@ -582,7 +719,8 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
     } else if guid == asf_guid_ext_stream_header {
       // `asf_read_ext_stream_properties`: the stream properties object of
       // an extended stream follows the names and payload extensions.
-      match asf_parse_ext_stream_properties(data, body, body_size) {
+      match
+        asf_parse_ext_stream_properties(data, body, body_size, payload_exts) {
         Some(track) => tracks.push(track)
         None => ()
       }
@@ -613,7 +751,7 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
     return Err("asf: missing data object or packet size")
   }
   if tracks.length() == 0 {
-    return Err("asf: no supported audio stream")
+    return Err("asf: no supported stream")
   }
   let packets_start = data_start + 50
   let packets_end = if data_start.to_int64() + data_size >
@@ -635,12 +773,12 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
     match
       asf_parse_one_packet(
         data, pos, packet_size, packets_end, preroll, tracks, packets, pending, pending_size,
-        pending_off, pending_pts, pending_key, pending_filled,
+        pending_off, pending_pts, pending_key, pending_filled, payload_exts,
       ) {
       Ok(_) => ()
       Err(_) => ()
     }
     pos = pos + packet_size
   }
-  Ok({ packet_size, preroll, tracks, packets, })
+  Ok({ packet_size, preroll, play_duration, tracks, packets, })
 }

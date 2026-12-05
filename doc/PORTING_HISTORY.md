@@ -20218,3 +20218,22 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **负例**：只留头部分区时报 `mxf: no content storage found`；非 KLV 数据探测为 0。
 - 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1193/1193**；`moon check --no-render` 0 error，改动文件无新增 warning。
 - 踩坑：MXF 的集合键是 13 字节前缀，类别在**字节 14**（先凭印象错写成 13、15，改用调试测试把实际键字节打出来才定下来）；包的轨道批次是 `0x4403`，`0x4701` 是包的描述符引用（单个 16 字节，不是批次）；ContentStorage 通过 **InstanceUID** 引用包，SourceClip 通过 **UMID** 引用源包；轨道的编辑速率在 `0x4B01`（`TrackEditRate`），不在 Sequence 的 `0x1501`；FFmpeg 判断 PCM 的条件是 `channels * bits_per_sample < 8`（位数），不是字节数。
+## §696 ASF/WMV 视频轨：视频流属性、负载扩展系统与播放接入（2026-12-05）
+
+继 §691–§695 之后，ASF 解复用器原本只收音频流，带视频的 WMV 被当作“只有一条音轨”的文件。本片把视频流接进来，并先在 FFmpeg 生成的真实文件上收敛。
+
+- **视频流属性（`libavformat/asf.mbt`，`asf_parse_stream_properties`）**：类型 GUID 为视频流或 JFIF 时按 `asf_read_stream_properties` 的视频分支读宽、高、标签和 `BITMAPINFOHEADER` 之后的 extradata；JFIF 类型直接记为 MJPEG。编码名先查 RIFF 标签表（`avi_video_codec_name`），查不到的标签按 FFmpeg 的习惯记为小写四字符码（如 `wmv2`）。`AsfTrack` 增加 `is_audio`、`codec_tag`、`width`、`height`。
+- **extradata**：FFmpeg 的 ASF 封装器带 `AVFMT_GLOBALHEADER`，把 Annex B 的 SPS/PPS 放在 `BITMAPINFOHEADER`（`sizeX` 字节）的尾部，长度是 `sizeX - 40`，起点在流属性正文偏移 105。
+- **负载扩展系统**：扩展流属性对象里按流号记录每个系统的类型字节和长度（`payload_exts`，最多 8 个）；复制数据长度 ≥ 8 时，跳过对象长度和时间戳之后的扩展数据，只解释 PTS 扩展（类型 `0x2A`，取 100 ns 单位的 `ts0 / 10000`）。FFmpeg 生成的文件不带扩展系统，这条路径没有参考样本。
+- **关键帧**：同 FFmpeg，音频包一律记为关键帧（`asf_parse_packet` 里对音频流强制 `AV_PKT_FLAG_KEY`）。
+- **时长**：`AsfDemux.play_duration` 存播放时长（毫秒，扣除预滚；直播标志置位时为 0），`MediaFile::duration_seconds` 据此返回，等于 `ffprobe` 的流时长。
+- **播放接入**：`MediaFile::open` 的 `Asf` 分支按 `is_audio` 填媒体类型、宽高与 extradata；`next_packet`、时间基（1/1000）和音频解码沿用原有代码。没有写 ASF 视频封装。
+
+验证（`libavformat/asf_av_wbtest.mbt`，6/6；参考数据在 `asf_av_realdata_wbtest.mbt`，由 `scratch/asf_ref/gen_asf_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成的文件提取）：
+
+- 参考文件五个：H.264（无 B 帧）+ WMA v2、H.264（带 B 帧）+ WMA v2、WMV2 + WMA v2、MJPEG + WMA v2、纯视频 H.264。
+- **解复用**：流表（编码、标签、宽高、音轨编码、时长）与 `ffprobe` 一致；全部包的流号、DTS、大小、关键帧标记与 `ffprobe -show_packets` 一致。ffprobe 输出的视频包比文件顺序晚一个包（解析器的一帧延迟），所以比较前两边都按（流号，时间）排序。
+- **播放**：H.264（两个文件）与 MJPEG 经 `VideoDecoder` 解码，逐帧 MD5 与 `ffmpeg -vf format=yuv420p -f framemd5` 一致（按多重集）；WMA v2 音频可解码。WMV2 没有解码器，只核对包。
+- **负例**：数据对象 GUID 被破坏时报 `asf: missing data object or packet size`。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1199/1199**；`moon check --no-render` 0 error，改动文件无新增 warning。
+- 踩坑：extradata 的截取终点先写成 `wav + sizeX - 40`，少了 51 字节的头偏移，结果取成空串、解码器报 `EINVAL`，改成 `wav + 51 + sizeX - 40`；视频 GUID 判定一度把音频流一并拒绝（流数 1 != 2），改为“视频/JFIF/音频三者之一才继续”；`asf_parse_one_packet` 新增参数后，旧测试传的空扩展表要按流号做越界保护。

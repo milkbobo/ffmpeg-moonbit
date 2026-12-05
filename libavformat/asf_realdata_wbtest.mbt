@@ -152,7 +152,7 @@ test "ASF demuxer: preserves out-of-order fragments and zero-fills gaps" {
     let packet = asf_test_fragment_packet(offset, payload)
     let result = asf_parse_one_packet(
       packet, 0, 64, 64, 0, tracks, packets, pending, pending_size, pending_off,
-      pending_pts, pending_key, pending_filled,
+      pending_pts, pending_key, pending_filled, [[]],
     )
     if result is Err(error) {
       fail("fragment \{offset}: \{error}")
@@ -196,6 +196,7 @@ test "ASF demuxer: truncated variable-width fields return errors" {
         pending_pts,
         pending_key,
         pending_filled,
+        [[]],
       ),
     )
   }
