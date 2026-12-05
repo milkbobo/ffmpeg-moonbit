@@ -40,6 +40,7 @@ pub struct DashTimelineAdaptation {
   height : Int32
   sample_rate : Int32
   lang : String
+  content_protection : String
 }
 
 ///|
@@ -58,6 +59,7 @@ pub fn DashTimelineAdaptation::new(
   height~ : Int32 = 0,
   sample_rate~ : Int32 = 0,
   lang~ : String = "",
+  content_protection~ : String = "",
 ) -> DashTimelineAdaptation {
   {
     content_type,
@@ -74,6 +76,7 @@ pub fn DashTimelineAdaptation::new(
     height,
     sample_rate,
     lang,
+    content_protection,
   }
 }
 
@@ -105,30 +108,11 @@ pub fn dash_write_timeline_mpd(
       sb.write_string(" lang=\"" + a.lang + "\"")
     }
     sb.write_string(">\n")
-    sb.write_string(
-      "      <SegmentTemplate timescale=\"\{a.timescale}\" startNumber=\"\{a.start_number}\"\n",
-    )
-    sb.write_string("        ")
-    // Self-contained WebVTT segments have no initialization.
-    if a.initialization != "" {
-      sb.write_string("initialization=\"" + a.initialization + "\" ")
-    }
-    sb.write_string("media=\"" + a.media_template + "\">\n")
-    sb.write_string("        <SegmentTimeline>\n")
-    for seg in a.segments {
-      sb.write_string("          <S")
-      if seg.start >= 0L {
-        sb.write_string(" t=\"\{seg.start}\"")
-      }
-      sb.write_string(" d=\"\{seg.duration}\"")
-      if seg.repeat != 0L {
-        sb.write_string(" r=\"\{seg.repeat}\"")
-      }
-      sb.write_string(" />\n")
-    }
-    sb.write_string("        </SegmentTimeline>\n")
-    sb.write_string("      </SegmentTemplate>\n")
     sb.write_string("      <Representation id=\"" + a.id + "\"")
+    sb.write_string(" mimeType=\"" + a.mime_type + "\"")
+    if a.codecs != "" {
+      sb.write_string(" codecs=\"" + a.codecs + "\"")
+    }
     if a.bandwidth > 0L {
       sb.write_string(" bandwidth=\"\{a.bandwidth}\"")
     }
@@ -138,7 +122,36 @@ pub fn dash_write_timeline_mpd(
     if a.sample_rate > 0 {
       sb.write_string(" audioSamplingRate=\"\{a.sample_rate}\"")
     }
-    sb.write_string(" />\n")
+    sb.write_string(">\n")
+    if a.content_protection != "" {
+      sb.write_string(
+        "        <ContentProtection schemeIdUri=\"urn:mpeg:dash:mp4protection:2011\" value=\"\{a.content_protection}\" />\n",
+      )
+    }
+    sb.write_string(
+      "        <SegmentTemplate timescale=\"\{a.timescale}\" startNumber=\"\{a.start_number}\"\n",
+    )
+    sb.write_string("          ")
+    // Self-contained WebVTT segments have no initialization.
+    if a.initialization != "" {
+      sb.write_string("initialization=\"" + a.initialization + "\" ")
+    }
+    sb.write_string("media=\"" + a.media_template + "\">\n")
+    sb.write_string("          <SegmentTimeline>\n")
+    for seg in a.segments {
+      sb.write_string("            <S")
+      if seg.start >= 0L {
+        sb.write_string(" t=\"\{seg.start}\"")
+      }
+      sb.write_string(" d=\"\{seg.duration}\"")
+      if seg.repeat != 0L {
+        sb.write_string(" r=\"\{seg.repeat}\"")
+      }
+      sb.write_string(" />\n")
+    }
+    sb.write_string("          </SegmentTimeline>\n")
+    sb.write_string("        </SegmentTemplate>\n")
+    sb.write_string("      </Representation>\n")
     sb.write_string("    </AdaptationSet>\n")
   }
   sb.write_string("  </Period>\n")

@@ -19,7 +19,7 @@ fn mp4_metadata_atom(key : String) -> String {
     "\u{00A9}alb"
   } else if key == "date" {
     "\u{00A9}day"
-  } else if key == "encoding_tool" {
+  } else if key == "encoding_tool" || key == "encoder" {
     "\u{00A9}too"
   } else if key == "comment" {
     "\u{00A9}cmt"

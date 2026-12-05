@@ -904,6 +904,8 @@ fn parse_box(
     parse_trun(st, r, size)
   } else if kind == "trex" {
     parse_trex(st, r)
+  } else if kind == "frma" {
+    parse_frma(st, r)
   } else if kind == "schm" {
     parse_schm(st, r)
   } else if kind == "tenc" {
@@ -2318,6 +2320,17 @@ fn parse_trun(
 // ---------------------------------------------------------------------------
 // Encryption (cenc / sinf / schm / tenc / senc)
 // ---------------------------------------------------------------------------
+
+///|
+/// `mov_read_frma`: restore the original sample-entry format inside `encv` or
+/// `enca`, so codec identification sees `avc1`/`mp4a`/etc. rather than the
+/// encrypted wrapper fourcc.
+fn parse_frma(st : MovState, r : AvioContext) -> Unit {
+  if !st.in_trak {
+    return
+  }
+  st.cur.codec = r.avio_rl32_tag()
+}
 
 ///|
 /// `mov_read_schm`: the protection scheme fourcc. */

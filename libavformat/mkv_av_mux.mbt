@@ -1,6 +1,6 @@
 ///|
-/// Minimal Matroska writer with one H.264 video track, one AAC audio track and
-/// an optional `S_TEXT/UTF8` subtitle track. Packets are interleaved by
+/// Minimal Matroska writer with one H.264 or HEVC video track, one AAC audio
+/// track and an optional `S_TEXT/UTF8` subtitle track. Packets are interleaved by
 /// millisecond timestamp in a single Cluster (16-bit relative timecodes, so all
 /// timestamps must stay below 32768 ms).
 ///
@@ -20,6 +20,7 @@ pub struct MkvAvMuxer {
   width : Int32
   height : Int32
   avcc : Bytes
+  video_codec_id : String
   sample_rate : Int32
   channels : Int32
   /// Audio CodecID ("A_AAC", "A_AC3", "A_EAC3") and optional CodecPrivate.
@@ -56,10 +57,21 @@ pub fn mkv_av_muxer_new(
   audio_language~ : String = "und",
   subtitle_language~ : String = "und",
   subtitle_forced~ : Bool = false,
+  /// Video codec: "h264" (default) or "hevc".
+  video_codec~ : String = "h264",
 ) -> Result[MkvAvMuxer, String] {
+  let video_codec_id = if video_codec == "hevc" {
+    "V_MPEGH/ISO/HEVC"
+  } else if video_codec == "h264" {
+    "V_MPEG4/ISO/AVC"
+  } else {
+    ""
+  }
+  let min_config = if video_codec == "hevc" { 23 } else { 7 }
   if width <= 0 ||
     height <= 0 ||
-    avcc.length() < 7 ||
+    video_codec_id == "" ||
+    avcc.length() < min_config ||
     sample_rate <= 0 ||
     channels < 1 ||
     channels > 7 ||
@@ -71,6 +83,7 @@ pub fn mkv_av_muxer_new(
     width,
     height,
     avcc,
+    video_codec_id,
     sample_rate,
     channels,
     audio_codec_id: audio_codec,
@@ -393,7 +406,7 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
   webm_uint_elem(vtrack, 0x73C5, 2, 1UL)
   webm_uint_elem(vtrack, 0x83, 1, 1UL)
   webm_string_elem(vtrack, 0x22B59C, 3, self.video_language)
-  webm_string_elem(vtrack, 0x86, 1, "V_MPEG4/ISO/AVC")
+  webm_string_elem(vtrack, 0x86, 1, self.video_codec_id)
   let avcc_body : Array[Byte] = []
   for b in self.avcc {
     avcc_body.push(b)
@@ -426,8 +439,10 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
   }
   let private = if self.audio_private.length() > 0 {
     self.audio_private
-  } else {
+  } else if self.audio_codec_id == "A_AAC" {
     mkv_av_aac_private(self)
+  } else {
+    b""
   }
   if private.length() > 0 {
     let private_body : Array[Byte] = []

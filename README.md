@@ -149,16 +149,43 @@ MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP
 
 ### ASF 重封装与按时间 seek
 
-`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS 和 Matroska：ASF 支持 H.264/MJPEG + WMA，TS/MKV 当前支持 H.264 + AAC。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧。
+`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS/MKV 支持 H.264/HEVC + AAC/AC-3/E-AC-3，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧。
 
 ```sh
 moon run --target wasm cmd/remux -- input.mkv --output output.mkv
 moon run --target wasm cmd/remux -- input.ts --output output.ts
+moon run --target wasm cmd/remux -- input.mp4 --output output.mp4
 moon run --target wasm cmd/remux-asf -- input.wmv --output output.wmv
 moon run --target wasm cmd/dump-packets -- input.mkv --seek 0.5 --stream 0 --limit 1
 moon run --target wasm cmd/extract-frame -- input.ts --seek 0.5 --index 0 --format yuv --output frame.yuv
 moon run --target wasm cmd/decode-audio -- input.mkv --seek 1.0 --output tail.wav
 ```
+
+### HLS 写入
+
+`write-hls` 把 H.264/HEVC+AAC/Opus/AC-3/E-AC-3 MP4 打包为 HLS VOD 目录：MPEG-TS 分片支持 AAC、AC-3 或 E-AC-3，fMP4 分片支持 AAC、Opus、AC-3 或 E-AC-3。分片从视频关键帧开始，按 `--segment-time` 目标时长切分；fMP4 会生成 `init.mp4` 和 version 7 播放列表，HEVC 使用 `hvc1` init，Opus 使用 `dOps` 并保留 pre-skip，AC-3/E-AC-3 使用 `dac3`/`dec3` 和 priming edit list，TS 的 HEVC/AC-3/E-AC-3 PMT stream type 分别为 `0x24`/`0x81`/`0x87`。
+
+```sh
+moon run --target wasm cmd/write-hls -- input.mp4 --output-dir hls-ts --format ts --segment-time 2
+moon run --target wasm cmd/write-hls -- input.mp4 --output-dir hls-fmp4 --format fmp4 --segment-time 2
+moon run --target wasm cmd/write-hls -- input.mp4 --output-dir hls-aes --format fmp4 --key-file key.bin --iv 000102030405060708090a0b0c0d0e0f
+```
+
+`--key-file` 必须是 16 字节 AES-128 密钥，输出目录会包含播放列表引用的 `key.bin`（可用 `--key-uri` 改名）。TS 未指定 `--iv` 时按 `--media-sequence` 生成逐分片 IV；fMP4 的 init 与 media 必须共用显式 IV，因此未指定时会使用 sequence 0 的固定 IV 并写入 `EXT-X-KEY`。用 FFmpeg 验证本地密钥时需加 `-allowed_extensions ALL`。
+
+当前只支持单 H.264/HEVC 视频和单音频，不做字幕或多音轨；TS 接受 AAC/AC-3/E-AC-3，fMP4 接受 AAC/Opus/AC-3/E-AC-3。AAC priming 与末帧填充按源样本保留，Opus pre-skip 写入 `dOps`，AC-3/E-AC-3 priming 写入 `elst`；音视频 DTS 在公共时间基归一化后再分别换算，避免混合 timescale 造成整体偏移。
+
+### DASH 写入
+
+`write-dash` 把 H.264/HEVC+AAC/Opus/AC-3/E-AC-3 MP4 打包为静态 DASH VOD 目录，生成 `manifest.mpd`、视频/音频 init segment 和带 `sidx` 的 fMP4 分片。分片从视频关键帧开始，MPD 使用 `SegmentTimeline`；AAC 启动延迟按完整帧修剪，Opus 保留全部样本并在 `dOps` 中写入 pre-skip，AC-3/E-AC-3 使用 `dac3`/`dec3` init 和 priming edit list，同时保留原始负 DTS。可选 CENC AES-CTR 加密会写入 `encv`/`enca`、`sinf`/`tenc`、`pssh`、`senc`/`saiz`/`saio` 和 MPD `ContentProtection`。
+
+```sh
+moon run --target wasm cmd/write-dash -- input.mp4 --output-dir dash --segment-time 2
+moon run --target wasm cmd/write-dash -- input.mp4 --output-dir dash-cenc --segment-time 2 \
+  --key-file key.bin --kid 101112131415161718191a1b1c1d1e1f
+```
+
+`--key-file` 必须是 16 字节 AES-128 密钥，`--kid` 必须是 16 字节十六进制 KID，两者需同时提供。当前只支持单视频和单 AAC/Opus/AC-3/E-AC-3 音频，不做 DRM 许可证协商、字幕、多音轨或直播；HEVC 的 MPD codecs 标签使用通用 `hvc1.1.6.L93.B0`。
 
 IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 的小端封装和 RIFX 的大端封装。
 

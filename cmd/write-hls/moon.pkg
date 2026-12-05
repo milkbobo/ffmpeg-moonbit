@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "moonbitlang/core/string",
+  "milkbobo/ffmpeg-moonbit/libavformat" @avf,
+}
+
+pkgtype(kind: "executable")

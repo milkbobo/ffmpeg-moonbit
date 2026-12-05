@@ -3,13 +3,14 @@
 ///
 ///   moon run cmd/remux -- input --output output [--format FORMAT]
 ///
-/// ASF supports H.264/MJPEG + WMA; MPEG-TS and Matroska currently support
-/// H.264 + AAC. The output container is inferred from the extension unless
-/// `--format` is supplied.
+/// ASF supports H.264/MJPEG + WMA; MPEG-TS and Matroska support
+/// H.264/HEVC + AAC/AC-3/E-AC-3; MP4 supports H.264/HEVC +
+/// AAC/Opus/MP3/AC-3/E-AC-3. The output container is inferred from the
+/// extension unless `--format` is supplied.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska]")
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4]")
     return
   }
   let mut input = ""
@@ -39,6 +40,8 @@ fn main raise {
       "mpegts"
     } else if lower.has_suffix(".mkv") || lower.has_suffix(".webm") {
       "matroska"
+    } else if lower.has_suffix(".mp4") || lower.has_suffix(".m4v") {
+      "mp4"
     } else {
       fail("remux: cannot infer output format; use --format")
     }

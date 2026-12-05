@@ -20495,3 +20495,226 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - FFmpeg 的 pal8 调色板项透明度固定是 255，不是文件里的保留字节；`rawvideo` 输出的 pal8 调色板字节序是 R、G、B、A。
   - libavfilter 会把 5x3 取整成 4x2；4x2 的 monob 帧 `framemd5` 只取每行的一位字节，不对打包后的位做校验。
   - Python 模板里含字节转义的字面量要用原样字符串（raw string），否则转义被吃掉，测试里出现真的控制字符。
+
+## §720 通用 remux 扩展 MP4：H.264/HEVC + AAC（2026-12-05）
+
+- **API 与 CLI**：新增 `libavformat/mp4_remux.mbt`，提供 `av_mp4_remux_h264_aac`、`av_mp4_remux_hevc_aac` 与自动分派 `av_mp4_remux`；`av_remux_to` 接入 `mp4`/`m4v`，`cmd/remux` 支持 `.mp4`/`.m4v` 扩展名推断。
+- **支持矩阵**：一条 H.264 或 HEVC 视频加一条 AAC 音频。拒绝加密轨、字幕轨、多视频/多音频、空轨和不支持的编码。
+- **时间与 priming**：视频换算到 90 kHz，保留每个 sample 的 `duration`、`keyframe` 与 `pts-dts`；`ctts` 与 B 帧 edit list 由 `Mp4AvMuxer` 写入。音频保留 sample duration、AudioSpecificConfig 与 `skip_samples`。输出时间轴归零到首个可显示帧。
+- **元数据**：保留文件级 iTunes 字符串标签与 Nero 章节；流级标签不保留。修复 `encoder` 标签写入：读取端把 `©too` 映射为 `encoder`，写入端此前只认 `encoding_tool`，导致重封装丢标签。
+- **ftyp**：`Mp4AvMuxer` 按视频编码写兼容品牌，HEVC 使用 `hvc1`，不再无条件写 `avc1`。
+- **回归**：`remux_wbtest.mbt` **6/6**，覆盖 H.264/HEVC 样本、B 帧 CTS/DTS、关键帧、AAC priming、文件标签、品牌与错误路径。
+- **真实对拍**：Docker 生成 2 秒、64×48、10 fps、B 帧 H.264/HEVC + 48 kHz AAC MP4；CLI 重封装后 FFmpeg `framemd5`（含时间戳）逐行完全一致，MoonBit `probe` 正确识别两条流。
+- **参考环境注意**：镜像名虽为 `ffmpeg-903-ref:n9.0.3`，当前容器内 `ffmpeg -version` 实际报告 **9.0.2**；上游迁移基线仍是 `D:\project\FFmpeg` 的 9.0.3。
+
+## §721 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1271/1271** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍在测试命令生成阶段报 `CreateProcessW: 文件名或扩展名太长`，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §722 MPEG-TS / Matroska remux 扩展 HEVC（2026-12-05）
+
+- **支持矩阵**：`av_mpegts_remux` 与 `av_matroska_remux` 自动识别 H.264/HEVC + AAC；新增 `av_mpegts_remux_hevc_aac`、`av_matroska_remux_hevc_aac`。`cmd/remux` 的 TS/MKV 输出无需额外参数。
+- **TS**：HEVC 使用 PMT stream type `0x24`，PES payload、PTS/DTS 与关键帧原样重写；AAC 继续从 ADTS 提取访问单元。
+- **MKV**：`MkvAvMuxer` 新增 `video_codec`，按 H.264/HEVC 写 `V_MPEG4/ISO/AVC` 或 `V_MPEGH/ISO/HEVC` CodecID；保留 CodecPrivate、AAC CodecDelay、文件标签和章节。
+- **B 帧时长修复**：Matroska packet 按解码顺序排列时 PTS 非单调，原 `remux_mkv_duration` 用相邻 PTS 差可能得到负数。现在非正差值回退到轨道 `DefaultDuration`，H.264/HEVC 都受益。
+- **回归**：`remux_wbtest.mbt` **8/8**，覆盖 TS PTS/DTS、MKV coded packet/关键帧/元数据与自动分派。
+- **真实对拍**：Docker 生成 2 秒、64×48、10 fps、B 帧 HEVC + 48 kHz AAC 的 TS/MKV；CLI 重封装后 FFmpeg `framemd5`（含时间戳）逐行完全一致。
+
+## §723 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1273/1273** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §724 HLS 写入 API 与 CLI（2026-12-05）
+
+- **API**：新增 `libavformat/hls_write.mbt`，提供 `av_hls_write_ts`、`av_hls_write_fmp4` 与 `av_hls_write`，返回包含播放列表、分片和 fMP4 init 的 `HlsPackage`。
+- **CLI**：新增 `cmd/write-hls`：`write-hls <input.mp4> --output-dir <dir> [--format ts|fmp4] [--segment-time SECONDS] [--playlist-name NAME]`。
+- **支持矩阵**：单 H.264 视频 + 单 AAC 音频的 MP4 输入；TS 分片使用 PMT 0x1B/0x0F，fMP4 使用 `fmp4_av_init_segment`/`fmp4_av_media_segment` 与 `EXT-X-MAP`。拒绝 HEVC、加密轨、字幕、多音轨和非法分片时长。
+- **切段**：从视频关键帧开始，按目标时长切分；B 帧场景要求切点位于上一段最大呈现时间之后，避免段间 PTS 重叠。音频 PTS 先换算到视频时基再分配。
+- **AAC**：保留源访问单元、AudioSpecificConfig 与 priming/末帧填充，不做额外修剪；TS 由 `TsMuxer` 包装 ADTS。
+- **回归**：`hls_write_wbtest.mbt` **3/3**，覆盖 TS 样本计数、fMP4 init/map 与样本/CTS 保留、HEVC 与非法参数拒绝。
+- **真实对拍**：2 秒、64×48、10 fps、B 帧 H.264+AAC MP4 生成 TS/fMP4 HLS；FFmpeg 均可跨分片解码，20 帧视频哈希序列与源完全一致。音频因 AAC priming/末帧填充与源 MP4 edit list 口径不同，不要求逐帧哈希相同。
+
+## §725 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1276/1276** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §726 DASH 写入 API 与 CLI（2026-12-05）
+
+- **API 与 CLI**：新增 `libavformat/dash_write.mbt` 和 `cmd/write-dash`，提供 `av_dash_write`，生成静态 MPD、视频/音频 init segment 与 fMP4 分片。
+- **支持矩阵**：MP4 输入，单 H.264 或 HEVC 视频 + 单 AAC 音频；视频/音频使用独立 Representation 与 `SegmentTimeline`。拒绝加密轨、字幕、多音轨和非法分片时长。
+- **切段与 priming**：复用关键帧切段；AAC 按 `skip_samples` 丢弃完整启动帧，部分帧 priming 暂不支持。MPD 展示时长优先采用源 movie duration。
+- **互操作修复**：`SegmentTemplate` 移入 `Representation`；fMP4 分片按 `styp`、`sidx`、`moof`/`mdat` 顺序输出，`sidx` 引用范围只覆盖 `moof`+`mdat`。`fmp4_traf` 写默认 sample duration/size/flags，均匀时长不在 `trun` 重复。
+- **回归**：`dash_write_wbtest.mbt` **3/3**，覆盖 H.264 样本/CTS、HEVC init/codec 和非法输入。
+- **真实对拍**：H.264/HEVC+AAC DASH 均可被 FFmpeg 解码；视频哈希序列与 FFmpeg 9.0.2 生成的 DASH 参考完全一致（包括参考输出自身的末帧重复行为）。
+
+## §727 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1279/1279** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §728 HLS 写入支持 HEVC（2026-12-05）
+
+- **输入支持**：`av_hls_write_ts`、`av_hls_write_fmp4` 与 `av_hls_write` 现接受单 H.264/HEVC 视频 + 单 AAC 音频的 MP4。
+- **TS**：解析 hvcC 的 VPS/SPS/PPS 与长度前缀访问单元，转换为 Annex B；HEVC 使用 PMT stream type `0x24`，每个 TS 分片自带参数集。
+- **fMP4**：`fmp4_av_init_segment` 新增 `video_codec` 参数，HEVC 写 `hvc1`/hvcC 视频轨并复用现有 AAC 轨与媒体分片。
+- **回归**：`hls_write_wbtest.mbt` **6/6**，新增 hvcC→Annex B、HEVC TS 流类型/包数、HEVC fMP4 hvc1/样本/CTS 检查。
+- **真实对拍**：2 秒 B 帧 HEVC+AAC MP4 生成 TS/fMP4 HLS，FFmpeg 均可跨分片解码，20 帧视频哈希序列与源完全一致。
+
+## §729 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1282/1282** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §730 HLS 写入接入 AES-128 加密（2026-12-05）
+
+- **API**：`av_hls_write_ts`、`av_hls_write_fmp4` 与 `av_hls_write` 新增可选 `key`、`key_uri`、`iv`、`media_sequence` 参数；密钥为 16 字节 AES-128，播放列表输出 `EXT-X-KEY`。
+- **TS**：未指定 IV 时按 `media_sequence + segment_index` 生成逐分片 IV；指定 IV 时所有分片共用该 IV。
+- **fMP4**：init 与 media 必须共用显式 IV；未指定时使用 sequence 0 的固定 IV，并把 `EXT-X-KEY` 写在 `EXT-X-MAP` 前，确保初始化分段可解密。
+- **CLI**：`write-hls` 新增 `--key-file`、`--key-uri`、`--iv`、`--media-sequence`；密钥文件内容不会打印。
+- **回归**：`hls_write_wbtest.mbt` **9/9**，覆盖 TS 序号 IV、fMP4 init/media 固定 IV、非法密钥/IV/URI/序号。
+- **真实对拍**：H.264+AAC 生成 AES-128 TS/fMP4 HLS，FFmpeg 加 `-allowed_extensions ALL` 后可跨分片解密解码，20 帧视频哈希与源一致。
+
+## §731 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1285/1285** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §732 MP4 remux 扩展 Opus 与 MP3（2026-12-05）
+
+- **支持矩阵**：通用 `av_mp4_remux` 现接受单 H.264/HEVC 视频 + 单 AAC/Opus/MP3 音频；`av_mp4_remux_h264_aac` 与 `av_mp4_remux_hevc_aac` 仍保持 AAC-only 语义。
+- **参数保留**：按源音频 codec 传给 `Mp4AvMuxer`；AAC 继续传 AudioSpecificConfig，Opus 保留 dOps/pre-skip，MP3 保留样本时长与时间戳。
+- **回归**：`remux_wbtest.mbt` **10/10**，新增 H.264+Opus/MP3 样本、dOps/pre-skip 和 AAC wrapper 拒绝检查。
+- **真实对拍**：H.264/HEVC + Opus/MP3 MP4 经 CLI 重封装后，FFmpeg `framemd5`（含时间戳）逐行完全一致。
+
+## §733 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1287/1287** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §734 HLS fMP4 写入支持 Opus（2026-12-05）
+
+- **API**：`fmp4_av_init_segment` 新增 `audio_codec` 与 `audio_priming`，可写 AAC 或 Opus 音轨；Opus 使用 48 kHz 媒体时基和 `dOps` pre-skip。
+- **HLS**：`av_hls_write_fmp4` 接受 H.264/HEVC + AAC/Opus；`av_hls_write_ts` 与其他 TS 路径继续要求 AAC，并明确拒绝 Opus。
+- **回归**：`hls_write_wbtest.mbt` **11/11**，新增 Opus fMP4 dOps/pre-skip、样本与时长保留、TS 拒绝检查。
+- **真实对拍**：H.264+Opus MP4 生成 fMP4 HLS，FFmpeg 解码成功；20 帧视频和 101 帧音频哈希序列与源一致。音频时间戳因 Opus pre-skip 口径不同，不要求逐行 `framemd5` 相同。
+
+## §735 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1289/1289** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §736 DASH 写入支持 Opus 与 signed DTS（2026-12-05）
+
+- **支持矩阵**：`av_dash_write` 现接受单 H.264/HEVC 视频 + 单 AAC/Opus 音频；Opus 使用独立 `Opus`/`dOps` init，MPD codec 为 `opus`。
+- **时间轴**：保留源 `tfdt` DTS，包括 H.264 重排和 Opus pre-skip 的负值；MPD/`sidx` 使用从 0 开始的展示时间轴。Opus 首个音频段时长扣除 pre-skip，后续段保持原始样本时长。
+- **兼容性**：新增内部 signed-DTS fMP4 writer；公开 `fmp4_media_segment` 仍拒绝负 `base_decode_time`，现有调用方行为不变。AAC 继续按完整 priming 帧修剪。
+- **回归**：`dash_write_wbtest.mbt` **5/5**，新增 Opus dOps/pre-skip、负 DTS、MPD timeline、样本/时长保留及非 48 kHz 拒绝检查。
+- **真实对拍**：H.264+Opus MP4 生成 DASH，FFmpeg 解码成功；前 101 帧音频哈希序列与源一致，21 帧视频哈希与 FFmpeg DASH 参考一致。FFmpeg DASH demuxer 在参考和本实现中都会重复读取最后一个音频分片，未宣称完整 `framemd5` 逐行相同。
+
+## §737 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1291/1291** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §738 DASH 写入支持 AC-3/E-AC-3（2026-12-05）
+
+- **支持矩阵**：`av_dash_write` 现接受单 H.264/HEVC 视频 + 单 AC-3/E-AC-3 音频，MPD codec 分别为 `ac-3`/`ec-3`。
+- **初始化**：复用 `fmp4_ac3_init_segment`/`fmp4_eac3_init_segment`，从首个编码帧构造 `dac3`/`dec3`；新增可选 `priming`，在 init 中写 `elst` media time。
+- **时间轴**：AC-3/E-AC-3 要求媒体时基等于采样率；保留全部样本和原始负 DTS，首个 MPD 音频段时长扣除 priming，后续段保持原始样本时长。
+- **回归**：`dash_write_wbtest.mbt` **6/6**、`fmp4_ac3_realdata_wbtest.mbt` **2/2**，覆盖 MPD codec、init、样本/时长/DTS、priming edit list 和非法 priming。
+- **真实对拍**：H.264+AC-3/E-AC-3 MP4 生成 DASH，FFmpeg 解码成功；前 63 帧音频和 21 帧视频均与 FFmpeg DASH 参考一致。FFmpeg 参考同样会重复读取最后音频分片，未宣称完整 `framemd5` 逐行相同。
+
+## §739 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1293/1293** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §740 MP4 remux 扩展 AC-3/E-AC-3（2026-12-05）
+
+- **支持矩阵**：`av_mp4_remux` 现接受单 H.264/HEVC 视频 + 单 AAC/Opus/MP3/AC-3/E-AC-3 音频；AAC 专用 wrapper 继续保持 AAC-only 语义。
+- **参数保留**：AC-3/E-AC-3 从首个编码帧重建 `dac3`/`dec3` sample entry，保留全部样本、采样时长、priming edit list、文件级标签和章节；要求音频时基等于采样率。
+- **封装器**：`mp4_av_muxer_new` 的 `audio_codec` 新增 `ac3`/`eac3`，显式 `audio_entry` 可与 `aac_priming` 共同使用。
+- **回归**：`remux_wbtest.mbt` **11/11**，覆盖 H.264/HEVC + AC-3/E-AC-3、priming、样本/时长、标签、章节和 AAC wrapper 拒绝。
+- **真实对拍**：真实 H.264/HEVC + AC-3/E-AC-3 MP4 经 CLI 重封装后，四组 FFmpeg `framemd5`（含时间戳）逐行完全一致。
+
+## §741 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1294/1294** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §742 TS/MKV remux 扩展 AC-3/E-AC-3（2026-12-05）
+
+- **支持矩阵**：`av_mpegts_remux` 与 `av_matroska_remux` 现接受单 H.264/HEVC 视频 + 单 AAC/AC-3/E-AC-3 音频；AAC 专用 wrapper 继续保持 AAC-only 语义。
+- **TS**：音频 PMT stream type 分别使用 `0x0F`、`0x81`、`0x87`；AAC 继续拆分 ADTS 访问单元，AC-3/E-AC-3 原样写入编码帧并保留 PTS/DTS。
+- **Matroska**：使用 `A_AAC`/`A_AC3`/`A_EAC3`；保留 CodecDelay、标签、章节和末音频包 DiscardPadding。修复非 AAC 音轨误写 AAC CodecPrivate 的问题。
+- **回归**：`remux_wbtest.mbt` **13/13**，覆盖 H.264/HEVC + AC-3/E-AC-3 的 TS/MKV 流类型、样本、时间戳、标签、章节、discard padding 和 AAC wrapper 拒绝。
+- **真实对拍**：真实 H.264/HEVC + AC-3/E-AC-3 TS/MKV 经 CLI 重封装后，四组 TS 与四组 MKV 的 FFmpeg `framemd5`（含时间戳）均逐行完全一致。
+
+## §743 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1296/1296** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §744 HLS MPEG-TS 写入支持 AC-3/E-AC-3（2026-12-05）
+
+- **支持矩阵**：`av_hls_write_ts` 现接受单 H.264/HEVC 视频 + 单 AAC/AC-3/E-AC-3 音频；fMP4 继续只接受 AAC/Opus，并明确拒绝 AC-3/E-AC-3。
+- **TS**：音频 PMT stream type 分别使用 `0x0F`、`0x81`、`0x87`；AAC 继续启用 ADTS，AC-3/E-AC-3 原样写入编码帧并保留 PTS。
+- **时间轴**：修复混合 timescale 的 DTS 归一化。先在公共时间基比较音视频最早 DTS，再分别换算回各轨时基，避免原始单位直接相减导致整体偏移和末尾重复帧。
+- **回归**：`hls_write_wbtest.mbt` **13/13**，覆盖 H.264/HEVC + AC-3/E-AC-3 的 TS 流类型、样本、fMP4 拒绝及混合 timescale 时间轴。
+- **真实对拍**：真实 H.264/HEVC + AC-3/E-AC-3 MP4 生成 HLS TS，FFmpeg 解码成功；四组 `framemd5`（含时间戳）与 FFmpeg HLS 参考逐行完全一致。
+
+## §745 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1298/1298** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。
+
+## §746 HLS fMP4 写入支持 AC-3/E-AC-3（2026-12-05）
+
+- **支持矩阵**：`av_hls_write_fmp4` 现接受单 H.264/HEVC 视频 + 单 AAC/Opus/AC-3/E-AC-3 音频；TS 继续接受 AAC/AC-3/E-AC-3。
+- **初始化**：`fmp4_av_init_segment` 新增显式 `audio_entry`，AC-3/E-AC-3 使用 `dac3`/`dec3`，并将 priming 写入 `elst`。
+- **回归**：`hls_write_wbtest.mbt` **15/15**，覆盖 H.264/HEVC + AC-3/E-AC-3 fMP4 init、priming、样本/时长，以及 AES-128 组合。
+- **真实对拍**：真实 H.264/HEVC + AC-3/E-AC-3 MP4 生成 HLS fMP4，FFmpeg 解码成功；四组 `framemd5`（含时间戳）与 FFmpeg HLS 参考逐行完全一致。
+
+## §747 DASH 写入支持 CENC AES-CTR（2026-12-05）
+
+- **API/CLI**：`av_dash_write` 新增可选 `key`/`kid`，`write-dash` 新增 `--key-file`/`--kid`；密钥与 KID 必须同时提供且均为 16 字节。
+- **CENC**：新增 `fmp4_cenc.mbt`，实现全样本 AES-CTR 加密、`encv`/`enca` + `sinf`/`frma`/`schm`/`tenc`、最小 `pssh`、每分片 `senc`/`saiz`/`saio`，MPD 输出 `ContentProtection`。
+- **兼容性**：视频与音频使用独立 IV 命名空间和全局样本序号，避免跨轨/跨分片复用 IV；保留已有 AAC/Opus/AC-3/E-AC-3 时间轴和 signed DTS 行为。
+- **回归**：`dash_write_wbtest.mbt` **8/8**，覆盖 AAC/Opus/AC-3/E-AC-3 CENC 解密回源、保护元数据和非法密钥。
+- **真实对拍**：真实 H.264/HEVC + AAC/Opus/AC-3/E-AC-3 五组 CENC DASH 经 FFmpeg `-cenc_decryption_key` 解密后，`framemd5`（含时间戳）与同参数明文 DASH 逐行完全一致。
+
+## §748 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1302/1302** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 仍受 Windows 命令行长度限制，未进入执行。
+- 本轮改动未提交；未执行 commit、push 或其他 Git 状态变更。

@@ -114,6 +114,7 @@ fn fmp4_trak(
   width : Int32,
   height : Int32,
   language : Int32,
+  priming~ : Int32 = 0,
 ) -> Array[Byte] {
   let tkhd_body : Array[Byte] = []
   mp4_u32(tkhd_body, 0U)
@@ -177,7 +178,17 @@ fn fmp4_trak(
     mp4_cat([media_header, fmp4_dinf(), fmp4_stbl(entry)]),
   )
   let mdia = mp4_box("mdia", mp4_cat([mdhd, hdlr, minf]))
-  mp4_box("trak", mp4_cat([tkhd, mdia]))
+  let children : Array[Array[Byte]] = [tkhd]
+  if priming > 0 {
+    let body : Array[Byte] = []
+    mp4_u32(body, 1U) // entry_count
+    mp4_u32(body, 0U) // fragment duration is unknown in the init segment
+    mp4_u32(body, priming.reinterpret_as_uint()) // media_time
+    mp4_u32(body, 0x00010000U) // media_rate 1.0
+    children.push(mp4_box("edts", mp4_full_box("elst", 0, 0, body)))
+  }
+  children.push(mdia)
+  mp4_box("trak", mp4_cat(children))
 }
 
 ///|
@@ -201,16 +212,36 @@ fn fmp4_init_segment(
   width : Int32,
   height : Int32,
   language : Int32,
-) -> Bytes {
-  let moov = mp4_box(
-    "moov",
-    mp4_cat([
-      fmp4_mvhd(timescale, track_id + 1),
-      fmp4_trak(track_id, timescale, handler, entry, width, height, language),
-      mp4_box("mvex", fmp4_trex(track_id)),
-    ]),
-  )
-  Bytes::from_array(mp4_cat([fmp4_ftyp(), moov]))
+  priming~ : Int32 = 0,
+  cenc_kid~ : Bytes? = None,
+) -> Result[Bytes, String] {
+  let entry = match cenc_kid {
+    Some(kid) =>
+      match fmp4_cenc_entry(entry, kid, handler == "vide") {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+    None => entry
+  }
+  let children : Array[Array[Byte]] = [
+    fmp4_mvhd(timescale, track_id + 1),
+    fmp4_trak(
+      track_id,
+      timescale,
+      handler,
+      entry,
+      width,
+      height,
+      language,
+      priming~,
+    ),
+    mp4_box("mvex", fmp4_trex(track_id)),
+  ]
+  if cenc_kid is Some(_) {
+    children.push(fmp4_cenc_pssh())
+  }
+  let moov = mp4_box("moov", mp4_cat(children))
+  Ok(Bytes::from_array(mp4_cat([fmp4_ftyp(), moov])))
 }
 
 ///|
@@ -222,6 +253,7 @@ pub fn fmp4_h264_init_segment(
   avcc : Bytes,
   track_id~ : Int32 = 1,
   language~ : String = "und",
+  cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
   if width <= 0 ||
     height <= 0 ||
@@ -230,16 +262,15 @@ pub fn fmp4_h264_init_segment(
     avcc.length() < 7 {
     return Err("EINVAL: invalid H.264 fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      timescale,
-      "vide",
-      mp4_h264_entry(width, height, avcc),
-      width,
-      height,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    timescale,
+    "vide",
+    mp4_h264_entry(width, height, avcc),
+    width,
+    height,
+    mp4_language_code(language),
+    cenc_kid~,
   )
 }
 
@@ -251,6 +282,7 @@ pub fn fmp4_aac_init_segment(
   channels : Int32,
   track_id~ : Int32 = 1,
   language~ : String = "und",
+  cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
   if sample_rate <= 0 || channels < 1 || channels > 7 || track_id <= 0 {
     return Err("EINVAL: invalid AAC fMP4 stream parameters")
@@ -264,16 +296,15 @@ pub fn fmp4_aac_init_segment(
   if !rate_ok {
     return Err("EINVAL: unsupported AAC sample rate")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      sample_rate,
-      "soun",
-      mp4_aac_entry(sample_rate, channels),
-      0,
-      0,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    sample_rate,
+    "soun",
+    mp4_aac_entry(sample_rate, channels),
+    0,
+    0,
+    mp4_language_code(language),
+    cenc_kid~,
   )
 }
 
@@ -286,6 +317,7 @@ pub fn fmp4_hevc_init_segment(
   hvcc : Bytes,
   track_id~ : Int32 = 1,
   language~ : String = "und",
+  cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
   if width <= 0 ||
     height <= 0 ||
@@ -294,16 +326,15 @@ pub fn fmp4_hevc_init_segment(
     hvcc.length() < 4 {
     return Err("EINVAL: invalid HEVC fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      timescale,
-      "vide",
-      mp4_hevc_entry(width, height, hvcc),
-      width,
-      height,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    timescale,
+    "vide",
+    mp4_hevc_entry(width, height, hvcc),
+    width,
+    height,
+    mp4_language_code(language),
+    cenc_kid~,
   )
 }
 
@@ -324,16 +355,14 @@ pub fn fmp4_av1_init_segment(
     av1c.length() < 4 {
     return Err("EINVAL: invalid AV1 fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      timescale,
-      "vide",
-      mp4_av1_entry(width, height, av1c),
-      width,
-      height,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    timescale,
+    "vide",
+    mp4_av1_entry(width, height, av1c),
+    width,
+    height,
+    mp4_language_code(language),
   )
 }
 
@@ -354,16 +383,14 @@ pub fn fmp4_vp9_init_segment(
     vpcc.length() < 4 {
     return Err("EINVAL: invalid VP9 fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      timescale,
-      "vide",
-      mp4_vp9_entry(width, height, vpcc),
-      width,
-      height,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    timescale,
+    "vide",
+    mp4_vp9_entry(width, height, vpcc),
+    width,
+    height,
+    mp4_language_code(language),
   )
 }
 
@@ -377,6 +404,7 @@ pub fn fmp4_opus_init_segment(
   timescale : Int32,
   track_id~ : Int32 = 1,
   language~ : String = "und",
+  cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
   if channels < 1 ||
     channels > 2 ||
@@ -386,24 +414,25 @@ pub fn fmp4_opus_init_segment(
     track_id <= 0 {
     return Err("EINVAL: invalid Opus fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      timescale,
-      "soun",
-      mp4_opus_entry(channels, pre_skip, input_sample_rate),
-      0,
-      0,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    timescale,
+    "soun",
+    mp4_opus_entry(channels, pre_skip, input_sample_rate),
+    0,
+    0,
+    mp4_language_code(language),
+    cenc_kid~,
   )
 }
 
 ///|
-/// Initialization segment carrying one H.264 and one AAC track in the same
-/// `moov` (progressive A/V fMP4 or a DASH Representation with muxed A/V).
-/// The video track keeps `video_timescale`; the audio timescale is the AAC
-/// sample rate, as in the single-track writer.
+/// Initialization segment carrying one H.264 or HEVC video track and one AAC,
+/// Opus, AC-3 or E-AC-3 track in the same `moov` (progressive A/V fMP4 or a
+/// muxed DASH Representation). The video track keeps `video_timescale`; the
+/// audio timescale is the media sample rate. Opus uses a fixed 48 kHz timescale
+/// and stores `audio_priming` as the `dOps` pre-skip value. AC-3/E-AC-3 require
+/// an explicit `audio_entry` and store `audio_priming` as an `elst` media time.
 pub fn fmp4_av_init_segment(
   width : Int32,
   height : Int32,
@@ -415,27 +444,67 @@ pub fn fmp4_av_init_segment(
   audio_track_id~ : Int32 = 2,
   video_language~ : String = "und",
   audio_language~ : String = "und",
+  video_codec~ : String = "h264",
+  audio_codec~ : String = "aac",
+  audio_priming~ : Int32 = 0,
+  audio_entry~ : Array[Byte]? = None,
 ) -> Result[Bytes, String] {
+  let min_config = if video_codec == "hevc" { 23 } else { 7 }
   if width <= 0 ||
     height <= 0 ||
     video_timescale <= 0 ||
     video_track_id <= 0 ||
     audio_track_id <= 0 ||
     video_track_id == audio_track_id ||
-    avcc.length() < 7 {
+    avcc.length() < min_config ||
+    (video_codec != "h264" && video_codec != "hevc") {
     return Err("EINVAL: invalid A/V fMP4 stream parameters")
   }
-  if sample_rate <= 0 || channels < 1 || channels > 7 {
+  if sample_rate <= 0 ||
+    channels < 1 ||
+    channels > 7 ||
+    audio_priming < 0 ||
+    (
+      audio_codec != "aac" &&
+      audio_codec != "opus" &&
+      audio_codec != "ac3" &&
+      audio_codec != "eac3"
+    ) {
     return Err("EINVAL: invalid A/V fMP4 stream parameters")
   }
-  let mut rate_ok = false
-  for rate in mp4_mux_rates() {
-    if rate == sample_rate {
-      rate_ok = true
+  if (audio_codec == "ac3" || audio_codec == "eac3") && audio_entry is None {
+    return Err("EINVAL: AC-3/E-AC-3 fMP4 requires an explicit audio entry")
+  }
+  if audio_entry is Some(entry) && entry.length() == 0 {
+    return Err("EINVAL: invalid A/V fMP4 stream parameters")
+  }
+  if audio_codec == "opus" && (sample_rate != 48000 || channels > 2) {
+    return Err("EINVAL: invalid Opus fMP4 stream parameters")
+  }
+  if audio_codec == "aac" {
+    let mut rate_ok = false
+    for rate in mp4_mux_rates() {
+      if rate == sample_rate {
+        rate_ok = true
+      }
+    }
+    if !rate_ok {
+      return Err("EINVAL: unsupported AAC sample rate")
     }
   }
-  if !rate_ok {
-    return Err("EINVAL: unsupported AAC sample rate")
+  let video_entry = if video_codec == "hevc" {
+    mp4_hevc_entry(width, height, avcc)
+  } else {
+    mp4_h264_entry(width, height, avcc)
+  }
+  let audio_entry = match audio_entry {
+    Some(entry) => entry
+    None =>
+      if audio_codec == "opus" {
+        mp4_opus_entry(channels, audio_priming, sample_rate)
+      } else {
+        mp4_aac_entry(sample_rate, channels)
+      }
   }
   let next_track_id = if video_track_id > audio_track_id {
     video_track_id + 1
@@ -450,7 +519,7 @@ pub fn fmp4_av_init_segment(
         video_track_id,
         video_timescale,
         "vide",
-        mp4_h264_entry(width, height, avcc),
+        video_entry,
         width,
         height,
         mp4_language_code(video_language),
@@ -459,10 +528,15 @@ pub fn fmp4_av_init_segment(
         audio_track_id,
         sample_rate,
         "soun",
-        mp4_aac_entry(sample_rate, channels),
+        audio_entry,
         0,
         0,
         mp4_language_code(audio_language),
+        priming=if audio_codec == "ac3" || audio_codec == "eac3" {
+          audio_priming
+        } else {
+          0
+        },
       ),
       mp4_box(
         "mvex",
@@ -478,7 +552,7 @@ fn fmp4_styp() -> Array[Byte] {
   let body : Array[Byte] = []
   mp4_tag(body, "msdh")
   mp4_u32(body, 0U)
-  for brand in ["msdh", "msix", "cmfs"] {
+  for brand in ["msdh", "msix"] {
     mp4_tag(body, brand)
   }
   mp4_box("styp", body)
@@ -500,10 +574,14 @@ fn fmp4_traf(
   base_decode_time : Int64,
   samples : Array[Fmp4Sample],
   data_offset : UInt32,
+  extra~ : Array[Array[Byte]] = [],
 ) -> Array[Byte] {
   let tfhd_body : Array[Byte] = []
   mp4_u32(tfhd_body, track_id.reinterpret_as_uint())
-  let tfhd = mp4_full_box("tfhd", 0, 0x020000, tfhd_body)
+  mp4_u32(tfhd_body, samples[0].duration.reinterpret_as_uint())
+  mp4_u32(tfhd_body, samples[0].data.length().reinterpret_as_uint())
+  mp4_u32(tfhd_body, 0x01010000U)
+  let tfhd = mp4_full_box("tfhd", 0, 0x020038, tfhd_body)
 
   let tfdt_body : Array[Byte] = []
   fmp4_u64(tfdt_body, base_decode_time)
@@ -519,20 +597,32 @@ fn fmp4_traf(
       cts_version = 1
     }
   }
+  let mut uniform_duration = true
+  for sample in samples {
+    if sample.duration != samples[0].duration {
+      uniform_duration = false
+    }
+  }
   let trun_body : Array[Byte] = []
   mp4_u32(trun_body, samples.length().reinterpret_as_uint())
   mp4_u32(trun_body, data_offset)
   for sample in samples {
-    mp4_u32(trun_body, sample.duration.reinterpret_as_uint())
+    if !uniform_duration {
+      mp4_u32(trun_body, sample.duration.reinterpret_as_uint())
+    }
     mp4_u32(trun_body, sample.data.length().reinterpret_as_uint())
     mp4_u32(trun_body, if sample.keyframe { 0x02000000U } else { 0x01010000U })
     if has_cts {
       mp4_u32(trun_body, sample.cts.reinterpret_as_uint())
     }
   }
-  let trun_flags = if has_cts { 0x0F01 } else { 0x0701 }
+  let trun_flags = 0x0601 |
+    (if has_cts { 0x0800 } else { 0 }) |
+    (if uniform_duration { 0 } else { 0x0100 })
   let trun = mp4_full_box("trun", cts_version, trun_flags, trun_body)
-  mp4_box("traf", mp4_cat([tfhd, tfdt, trun]))
+  let children : Array[Array[Byte]] = [tfhd, tfdt, trun]
+  children.append(extra)
+  mp4_box("traf", mp4_cat(children))
 }
 
 ///|
@@ -549,57 +639,66 @@ fn fmp4_payload(samples : Array[Fmp4Sample]) -> Array[Byte] {
 ///|
 /// Initialization segment for an AC-3 track (`ac-3`/`dac3`).  `first_frame`
 /// supplies the sample rate, channel count and `dac3` fields; media samples
-/// are whole AC-3 frames with 1536-sample durations.
+/// are whole AC-3 frames with 1536-sample durations. `priming` is stored as an
+/// `elst` media time for fragmented input.
 pub fn fmp4_ac3_init_segment(
   first_frame : Bytes,
   track_id~ : Int32 = 1,
   language~ : String = "und",
+  priming~ : Int32 = 0,
+  cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
   let hdr = match @libavcodec.ac3_parse_header(first_frame) {
     Ok(h) => h
     Err(e) => return Err("EINVAL: \{e}")
   }
-  if hdr.bitstream_id > 10 || track_id <= 0 {
+  if hdr.bitstream_id > 10 || track_id <= 0 || priming < 0 {
     return Err("EINVAL: invalid AC-3 fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      hdr.sample_rate,
-      "soun",
-      mp4_ac3_entry(hdr),
-      0,
-      0,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    hdr.sample_rate,
+    "soun",
+    mp4_ac3_entry(hdr),
+    0,
+    0,
+    mp4_language_code(language),
+    priming~,
+    cenc_kid~,
   )
 }
 
 ///|
 /// Initialization segment for an E-AC-3 track (`ec-3`/`dec3`).  Media
-/// samples are independent E-AC-3 frames (one substream).
+/// samples are independent E-AC-3 frames (one substream). `priming` is stored
+/// as an `elst` media time for fragmented input.
 pub fn fmp4_eac3_init_segment(
   first_frame : Bytes,
   track_id~ : Int32 = 1,
   language~ : String = "und",
+  priming~ : Int32 = 0,
+  cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
   let hdr = match @libavcodec.ac3_parse_header(first_frame) {
     Ok(h) => h
     Err(e) => return Err("EINVAL: \{e}")
   }
-  if hdr.bitstream_id <= 10 || hdr.frame_type == 1 || track_id <= 0 {
+  if hdr.bitstream_id <= 10 ||
+    hdr.frame_type == 1 ||
+    track_id <= 0 ||
+    priming < 0 {
     return Err("EINVAL: invalid E-AC-3 fMP4 stream parameters")
   }
-  Ok(
-    fmp4_init_segment(
-      track_id,
-      hdr.sample_rate,
-      "soun",
-      mp4_eac3_entry(hdr),
-      0,
-      0,
-      mp4_language_code(language),
-    ),
+  fmp4_init_segment(
+    track_id,
+    hdr.sample_rate,
+    "soun",
+    mp4_eac3_entry(hdr),
+    0,
+    0,
+    mp4_language_code(language),
+    priming~,
+    cenc_kid~,
   )
 }
 
@@ -613,7 +712,37 @@ pub fn fmp4_media_segment(
   base_decode_time : Int64,
   samples : Array[Fmp4Sample],
 ) -> Result[Bytes, String] {
-  if track_id <= 0 || sequence_number < 0 || base_decode_time < 0L {
+  fmp4_media_segment_impl(
+    track_id, sequence_number, base_decode_time, samples, false,
+  )
+}
+
+///|
+/// Signed-DTS variant used by DASH for tracks whose first decode timestamp is
+/// negative (H.264 reorder or Opus pre-skip). The public wrapper keeps its
+/// historical non-negative validation.
+fn fmp4_media_segment_signed(
+  track_id : Int32,
+  sequence_number : Int32,
+  base_decode_time : Int64,
+  samples : Array[Fmp4Sample],
+) -> Result[Bytes, String] {
+  fmp4_media_segment_impl(
+    track_id, sequence_number, base_decode_time, samples, true,
+  )
+}
+
+///|
+fn fmp4_media_segment_impl(
+  track_id : Int32,
+  sequence_number : Int32,
+  base_decode_time : Int64,
+  samples : Array[Fmp4Sample],
+  allow_negative : Bool,
+) -> Result[Bytes, String] {
+  if track_id <= 0 ||
+    sequence_number < 0 ||
+    (!allow_negative && base_decode_time < 0L) {
     return Err("EINVAL: invalid fMP4 media segment parameters")
   }
   if samples.length() == 0 {

@@ -90,3 +90,26 @@ test "fMP4 muxer: AC-3 and E-AC-3 segments round-trip" {
     assert_eq(bytese[start:end].to_owned(), eac3_frames[i])
   }
 }
+
+///|
+test "fMP4 muxer: AC-3 and E-AC-3 init carry priming edit lists" {
+  let ac3_frames = fmp4_cont_split(
+    @libavutil.av_base64_decode(fmp4_ac3_b64, 100000).unwrap(),
+  )
+  let eac3_frames = fmp4_cont_split(
+    @libavutil.av_base64_decode(fmp4_eac3_b64, 100000).unwrap(),
+  )
+  let ac3 = av_mov_open(
+    fmp4_ac3_init_segment(ac3_frames[0], priming=256).unwrap(),
+  ).unwrap()
+  let eac3 = av_mov_open(
+    fmp4_eac3_init_segment(eac3_frames[0], priming=256).unwrap(),
+  ).unwrap()
+  for movie in [ac3, eac3] {
+    assert_eq(movie.tracks[0].elst.length(), 1)
+    assert_eq(movie.tracks[0].elst[0].duration, 0L)
+    assert_eq(movie.tracks[0].elst[0].time, 256L)
+  }
+  assert_true(fmp4_ac3_init_segment(ac3_frames[0], priming=-1) is Err(_))
+  assert_true(fmp4_eac3_init_segment(eac3_frames[0], priming=-1) is Err(_))
+}
