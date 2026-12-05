@@ -11,7 +11,8 @@ pub struct Mp4AvMuxer {
   width : Int32
   height : Int32
   avcc : Bytes
-  /// "h264" (avc1), "hevc" (hvc1), "av1" (av01) or "vp9" (vp09).
+  /// "h264" (avc1), "hevc" (hvc1), "av1" (av01), "vp9" (vp09) or "mjpeg"
+  /// (mp4v, complete JPEGs).
   video_codec : String
   video_packets : Array[Bytes]
   video_durations : Array[Int32]
@@ -20,7 +21,7 @@ pub struct Mp4AvMuxer {
   video_cts : Array[Int32]
   sample_rate : Int32
   channels : Int32
-  /// Audio codec: "aac" (esds) or "opus" (dOps).
+  /// Audio codec: "aac", "mp3" (both esds) or "opus" (dOps).
   audio_codec : String
   /// Encoder delay/pre-skip in media samples, expressed as an audio `elst`.
   aac_priming : Int32
@@ -50,9 +51,10 @@ pub fn mp4_av_muxer_new(
   audio_entry~ : Array[Byte]? = None,
   /// Preserve the source AAC AudioSpecificConfig when copying compressed packets.
   aac_config~ : Bytes? = None,
-  /// Audio codec when `audio_entry` is None: "aac" or "opus".
+  /// Audio codec when `audio_entry` is None: "aac", "mp3" or "opus".
   audio_codec~ : String = "aac",
-  /// Video sample entry: "h264", "hevc", "av1" or "vp9".
+  /// Video sample entry: "h264", "hevc", "av1", "vp9" or "mjpeg" (`avcc`
+  /// is unused).
   video_codec~ : String = "h264",
   /// ISO 639-2/T language codes for the `mdhd` boxes (unknown → "und").
   video_language~ : String = "und",
@@ -61,8 +63,9 @@ pub fn mp4_av_muxer_new(
   let known_video = video_codec == "h264" ||
     video_codec == "hevc" ||
     video_codec == "av1" ||
-    video_codec == "vp9"
-  let known_audio = audio_codec == "aac" || audio_codec == "opus"
+    video_codec == "vp9" ||
+    video_codec == "mjpeg"
+  let known_audio = audio_codec == "aac" || audio_codec == "opus" || audio_codec == "mp3"
   if audio_codec == "opus" && channels > 2 {
     return Err("EINVAL: MP4 Opus supports 1 or 2 channels")
   }
@@ -75,8 +78,14 @@ pub fn mp4_av_muxer_new(
     ) {
     return Err("EINVAL: invalid AAC AudioSpecificConfig")
   }
-  // avcC needs at least 7 bytes; hvcC/av1C/vpcC can be shorter.
-  let min_config = if video_codec == "h264" { 7 } else { 4 }
+  // avcC needs at least 7 bytes; hvcC/av1C/vpcC can be shorter; MJPEG has none.
+  let min_config = if video_codec == "h264" {
+    7
+  } else if video_codec == "mjpeg" {
+    0
+  } else {
+    4
+  }
   if width <= 0 ||
     height <= 0 ||
     !known_video ||
@@ -229,6 +238,112 @@ fn mp4_av_aac_entry(
   mp4_u32(entry, (rate << 16).reinterpret_as_uint())
   entry.append(mp4_box("esds", esds_body))
   mp4_box("mp4a", entry)
+}
+
+///|
+/// `esds` in the layout `movenc` uses for MP4 (four-byte descriptor lengths,
+/// the track id as ES_ID).  The average bit rate is the one value that can be
+/// derived from the samples; FFmpeg's maximum rate and buffer size come from
+/// encoder side data and are written as the average rate and 0 (the rate is
+/// capped at 2^31 - 1, the limit of the port's byte helpers).
+fn mp4_av_esds(track_id : Int32, object_type : Int32, stream_type : Int32, avg_bit_rate : Int64) -> Array[Byte] {
+  let avg = if avg_bit_rate > 0x7FFFFFFFL {
+    0x7FFFFFFFL
+  } else {
+    avg_bit_rate
+  }
+  let avg32 = avg.to_int().reinterpret_as_uint()
+  let body : Array[Byte] = []
+  mp4_u32(body, 0U)
+  body.push(b'\x03') // ES_Descriptor, length 27
+  body.push(b'\x80')
+  body.push(b'\x80')
+  body.push(b'\x80')
+  body.push(b'\x1B')
+  mp4_u16(body, track_id)
+  body.push(b'\x00')
+  body.push(b'\x04') // DecoderConfigDescriptor, length 13
+  body.push(b'\x80')
+  body.push(b'\x80')
+  body.push(b'\x80')
+  body.push(b'\x0D')
+  body.push(object_type.to_byte())
+  body.push(stream_type.to_byte())
+  for _ in 0..<3 {
+    body.push(b'\x00') // bufferSizeDB
+  }
+  mp4_u32(body, avg32) // maxBitrate
+  mp4_u32(body, avg32) // avgBitrate
+  body.push(b'\x06') // SLConfigDescriptor, length 1
+  body.push(b'\x80')
+  body.push(b'\x80')
+  body.push(b'\x80')
+  body.push(b'\x01')
+  body.push(b'\x02')
+  mp4_box("esds", body)
+}
+
+///|
+/// Total sample bytes * 8 * timescale / media duration.
+fn mp4_av_avg_bit_rate(packets : Array[Bytes], timescale : Int32, duration : Int32) -> Int64 {
+  let mut total = 0L
+  for p in packets {
+    total = total + p.length().to_int64()
+  }
+  if duration <= 0 {
+    0L
+  } else {
+    total * 8L * timescale.to_int64() / duration.to_int64()
+  }
+}
+
+///|
+/// MPEG-4 Visual sample entry (`mp4v` + `esds`) for an MJPEG track.
+fn mp4_av_mjpeg_entry(width : Int32, height : Int32, avg_bit_rate : Int64) -> Array[Byte] {
+  let body : Array[Byte] = []
+  for _ in 0..<6 {
+    body.push(b'\x00')
+  }
+  mp4_u16(body, 1) // data reference index
+  for _ in 0..<16 {
+    body.push(b'\x00') // pre_defined, reserved, pre_defined x3
+  }
+  mp4_u16(body, width)
+  mp4_u16(body, height)
+  mp4_u32(body, 0x00480000U) // 72 dpi
+  mp4_u32(body, 0x00480000U)
+  mp4_u32(body, 0U)
+  mp4_u16(body, 1) // frame count
+  for _ in 0..<32 {
+    body.push(b'\x00') // compressorname
+  }
+  mp4_u16(body, 0x0018) // depth
+  mp4_u16(body, 0xFFFF) // pre_defined = -1
+  body.append(mp4_av_esds(1, 0x6C, 0x11, avg_bit_rate))
+  mp4_box("mp4v", body)
+}
+
+///|
+/// MPEG-4 Audio sample entry (`mp4a` + `esds`) for an MP3 track: object type
+/// 0x6B (ISO/IEC 11172-3) above 24 kHz, 0x69 (14496-3) otherwise.
+fn mp4_av_mp3_entry(rate : Int32, channels : Int32, avg_bit_rate : Int64) -> Array[Byte] {
+  let body : Array[Byte] = []
+  for _ in 0..<6 {
+    body.push(b'\x00')
+  }
+  mp4_u16(body, 1) // data reference index
+  mp4_u16(body, 0) // version
+  mp4_u16(body, 0) // revision level
+  mp4_u32(body, 0U)
+  mp4_u16(body, channels)
+  mp4_u16(body, 16)
+  mp4_u16(body, 0) // compression id
+  mp4_u16(body, 0) // packet size
+  mp4_u32(body, (rate << 16).reinterpret_as_uint())
+  body.append(
+    mp4_av_esds(2, if rate > 24000 { 0x6B } else { 0x69 }, 0x15, avg_bit_rate),
+  )
+  mp4_box("mp4a", body)
 }
 
 ///|
@@ -549,6 +664,12 @@ pub fn Mp4AvMuxer::finish(self : Mp4AvMuxer) -> Bytes {
     "hevc" => mp4_hevc_entry(self.width, self.height, self.avcc)
     "av1" => mp4_av1_entry(self.width, self.height, self.avcc)
     "vp9" => mp4_vp9_entry(self.width, self.height, self.avcc)
+    "mjpeg" =>
+      mp4_av_mjpeg_entry(
+        self.width,
+        self.height,
+        mp4_av_avg_bit_rate(self.video_packets, 90000, vdur),
+      )
     _ => {
       let h264 = mp4_h264_muxer_new(
         self.width,
@@ -590,6 +711,12 @@ pub fn Mp4AvMuxer::finish(self : Mp4AvMuxer) -> Bytes {
     None =>
       if self.audio_codec == "opus" {
         mp4_opus_entry(self.channels, self.aac_priming, self.sample_rate)
+      } else if self.audio_codec == "mp3" {
+        mp4_av_mp3_entry(
+          self.sample_rate,
+          self.channels,
+          mp4_av_avg_bit_rate(self.audio_packets, self.sample_rate, adur),
+        )
       } else {
         mp4_av_aac_entry(self.sample_rate, self.channels)
       }

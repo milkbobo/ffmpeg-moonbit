@@ -20261,3 +20261,27 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - 源包的轨道实例号接着素材包继续编号（不是从 0 重数），描述符紧跟在各自轨道的 SourceClip 之后，不是全部轨道之后。
   - 纯视频文件只有一个本质容器，`DESCRIPTOR_COUNT` 是 1，不写多重描述符。
   - x264 在 160×120 的测试图上一帧 B 帧都不出，要 320×240 并加 `b-adapt=0` 才有。
+## §698 MP4 封装器补强：A/V 封装器的 MJPEG 视频轨与 MP3 音轨（2026-12-05）
+
+继 FLV/AVI/MPEG-PS/NUT/MXF 之后回到 MP4。先盘点了现有 10 个写入器：H.264/HEVC/AV1/VP9 视频、AAC/AC-3/E-AC-3/Opus 音频、静图与字幕都有，B 帧的 `ctts`/`edts` 也已覆盖，`mp4_faststart` 是通用的 box 级改写。仓库里有编码器却接不进 A/V 封装器 `Mp4AvMuxer` 的只有 MJPEG（此前只能写单轨静图）和 MP3（此前只能写单轨音频），本片补这两项。
+
+- **MJPEG 视频轨**（`video_codec="mjpeg"`，`avcc` 不用）：`mp4v` + `esds`，对象类型 `0x6C`、流类型 `0x11`、ES_ID 为轨道号 1。
+- **MP3 音轨**（`audio_codec="mp3"`）：`mp4a` + `esds`，采样率高于 24 kHz 用对象类型 `0x6B`（ISO/IEC 11172-3），否则 `0x69`，ES_ID 为 2。
+- **`esds` 布局**照 `mov_write_esds_tag` 的 MP4 模式：描述符长度写 4 字节（`80 80 80 xx`）。三个码率字段里，**平均码率**可以由样本算出（总字节 × 8 × 时基 ÷ 媒体时长）；**最大码率与缓冲区大小**来自编码器的 CPB 侧数据，包里没有。用 6 组样本（CBR/VBR、16–48 kHz、有无 Xing 头、两种封装路径）核对后确认没有可复现的规律，本仓库写成「最大 = 平均、缓冲区 0」。MJPEG 参考文件的这三个值正好也是这样，所以 MJPEG 条目逐字节一致；MP3 条目在最大码率字段之外一致。
+- **没有做的部分**：FFmpeg 在条目里还写 `pasp`（MJPEG）和 `btrt`（MP3），以及 MP3 的编码器延迟修剪（`elst` 跳过 1105 个样本），本片都没有加，所以整文件与 FFmpeg 不逐字节相同（分块交错布局本来就不同）。MJPEG 的 MOV 模式（`jpeg` 条目）仍走原有的 `mp4_mjpeg_muxer_new` 单轨写入器。
+
+验证（`libavformat/mp4_av_mjpeg_mp3_realdata_wbtest.mbt` 4/4；参考数据由 `scratch/mp4_more_ref/gen.sh`、`probe.sh`、`gen2.sh`、`gen_test.py` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成，期望值不手抄）：
+
+- **条目逐字节**：MJPEG + AAC、MJPEG + MP3（44.1 kHz）的 `mp4v` 条目与 FFmpeg 文件的 `stsd` 条目相同（截到 `esds` 为止并修正盒子长度）；MP3 的 `mp4a` 条目在最大码率字段之外相同，且最大码率等于平均码率（127997 bit/s）；16 kHz 的 MP3 用对象类型 `0x69`（平均 63979 bit/s）。
+- **回读**：两个轨道的每个样本经本仓库 MOV 解复用器原样取回，时间戳与时长正确。
+- **FFmpeg 回读**：把本仓库的三个输出交给 FFmpeg 9.0.3，识别为 `mjpeg/mp4v` 与 `aac/mp4a`、`mp3/mp4a`，解码零报错；MJPEG + AAC 的视频帧摘要与音频摘要与 FFmpeg 自己的文件相同；MP3 在同一采样区间内的解码 PCM MD5 相同。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1212/1212**；`moon check --no-render` 0 error，改动文件无新增 warning。
+- 踩坑：
+  - 镜像里 lavfi 默认输出 4:4:4，x264 基线档次拒绝，测试源要写 `format=yuv420p`。
+  - 容器内脚本开头必须 `cd /work`：输出文件名是相对路径，否则写进容器根目录，随容器消失。
+  - 容器 shell 的函数参数如果是一个带空格的字符串（如 `'-b:a 128k'`），要拆成两个参数传，否则 ffmpeg 把输出文件名当成选项的值。
+  - `ffprobe` 按 `pos`/`size` 取包时，第一包的 `pos` 可能为空（与前一包同位置），要跳过。
+  - 测试辅助函数从文件头扫描 `stsd` 会误命中 `mdat` 里的样本数据，要从 `moov` 之后开始找。
+  - 取期望条目时不能用 `find("mp4v")`，会命中文件里更早的同名字节串，要按 `stsd` 盒子解析；截掉 `btrt` 之后要同步改写盒子头部的长度。
+  - FFmpeg 的视频 sample entry 里 `compressorname` 固定占 32 字节。
+  - `Int64` 没有 `reinterpret_as_uint`，先钳到 `Int` 范围再 `to_int().reinterpret_as_uint()`。
