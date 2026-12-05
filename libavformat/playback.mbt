@@ -1171,6 +1171,26 @@ pub fn MediaFile::open(
       }
     }
     Png => playback_open_png(data, format.name())
+    Bmp => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_bmp_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "bmp",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
     Avi => avi_playback_open(data, format.name())
     MpegPs => mpegps_playback_open(data, format.name())
     Wv => {
@@ -6665,6 +6685,7 @@ pub(all) enum VideoFrameData {
   Mjpeg(@libavcodec.JpegImage)
   Png(@libavcodec.PngImage)
   Raw(RawVideoFrame)
+  Bmp(@libavcodec.BmpImage)
 }
 
 ///|
@@ -6698,6 +6719,7 @@ pub fn VideoFrame::width(self : VideoFrame) -> Int32 {
     Mjpeg(f) => f.width
     Png(f) => f.width
     Raw(f) => f.width
+    Bmp(f) => f.width
   }
 }
 
@@ -6712,6 +6734,7 @@ pub fn VideoFrame::height(self : VideoFrame) -> Int32 {
     Mjpeg(f) => f.height
     Png(f) => f.height
     Raw(f) => f.height
+    Bmp(f) => f.height
   }
 }
 
@@ -6763,6 +6786,7 @@ pub fn VideoFrame::bit_depth(self : VideoFrame) -> Int32 {
         8
       }
     Raw(f) => f.bit_depth
+    Bmp(f) => f.bit_depth()
   }
 }
 
@@ -6777,6 +6801,7 @@ pub fn VideoFrame::yuv_bytes(self : VideoFrame) -> Bytes {
     Hevc(f) => f.yuvp(f.bit_depth)
     Vp9(f) => f.data
     Raw(f) => f.data
+    Bmp(_) => abort("use VideoFrame::pixel_bytes for BMP frames")
     Av1(f) => {
       let out : Array[Byte] = []
       let cw = (f.width + f.ss_h) >> f.ss_h
@@ -6832,6 +6857,7 @@ pub(all) enum VideoDec {
   Png
   Raw(RawPixFmt)
   Gif(GifDecoder)
+  Bmp
 }
 
 ///|
@@ -7011,6 +7037,7 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
       }
       { dec: Raw(fmt), width: info.width, height: info.height, pending: [] }
     }
+    "bmp" => { dec: Bmp, width: info.width, height: info.height, pending: [] }
     "gif" =>
       { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
     other => raise UnsupportedCodec(other)
@@ -7049,6 +7076,11 @@ pub fn VideoDecoder::decode(
           data: pkt.data,
         }),
       }]
+    Bmp =>
+      match @libavcodec.av_bmp_decode(pkt.data) {
+        Ok(image) => [{ data: Bmp(image), }]
+        Err(e) => raise DecodeError(e)
+      }
     Gif(dec) =>
       // the canvas carries over from picture to picture in the decoder
       match dec.decode(pkt.data) {

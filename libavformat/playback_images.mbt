@@ -6,6 +6,7 @@ pub fn VideoFrame::image_pixel_format(self : VideoFrame) -> String? {
     Mjpeg(image) => Some(image.pix_fmt)
     Png(image) => Some(image.pix_fmt)
     Raw(image) => Some(image.pix_fmt)
+    Bmp(image) => Some(image.pix_fmt)
     _ => None
   }
 }
@@ -36,6 +37,23 @@ pub fn VideoFrame::pixel_bytes(self : VideoFrame) -> Bytes {
       }
       image.pixels + Bytes::from_array(palette)
     }
+    Bmp(image) =>
+      if image.pix_fmt == "pal8" {
+        // the palette follows, as B, G, R, A
+        let bytes : Array[Byte] = []
+        for b in image.pixels {
+          bytes.push(b)
+        }
+        for i in 0..<256 {
+          bytes.push(image.palette[i * 4 + 2])
+          bytes.push(image.palette[i * 4 + 1])
+          bytes.push(image.palette[i * 4])
+          bytes.push(image.palette[i * 4 + 3])
+        }
+        Bytes::from_array(bytes)
+      } else {
+        image.pixels
+      }
     _ => self.yuv_bytes()
   }
 }
@@ -76,6 +94,32 @@ fn playback_open_png(
 /// Convert a native packed image to RGB24 for display.
 pub fn VideoFrame::image_rgb24(self : VideoFrame) -> Bytes? {
   let image = match self.data {
+    Bmp(image) if image.pix_fmt == "bgr24" => {
+      let out : Array[Byte] = []
+      let stride = image.stride().to_int()
+      for y in 0..<(image.height.to_int()) {
+        for x in 0..<(image.width.to_int()) {
+          let at = y * stride + x * 3
+          out.push(image.pixels[at + 2])
+          out.push(image.pixels[at + 1])
+          out.push(image.pixels[at])
+        }
+      }
+      return Some(Bytes::from_array(out))
+    }
+    Bmp(image) if image.pix_fmt == "pal8" => {
+      let out : Array[Byte] = []
+      let stride = image.stride().to_int()
+      for y in 0..<(image.height.to_int()) {
+        for x in 0..<(image.width.to_int()) {
+          let color = image.pixels[y * stride + x].to_int() * 4
+          out.push(image.palette[color])
+          out.push(image.palette[color + 1])
+          out.push(image.palette[color + 2])
+        }
+      }
+      return Some(Bytes::from_array(out))
+    }
     Png(image) => image
     Mjpeg(image) if image.pix_fmt == "rgb24" => return Some(self.pixel_bytes())
     _ => return None

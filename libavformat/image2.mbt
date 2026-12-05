@@ -353,3 +353,19 @@ fn img2_jpeg_size(image : Bytes) -> (Int32, Int32) {
   }
   (0, 0)
 }
+
+///|
+/// `bmp_probe`: a `BM` file whose information header size is plausible. A
+/// zero file size field (written by some tools) makes it more likely.
+pub fn av_bmp_probe(data : Bytes) -> Int32 {
+  if data.length() >= 18 && data[0] == b'B' && data[1] == b'M' {
+    let ihsize = ivf_rl32(data, 14)
+    if ihsize >= 12 && ihsize <= 255 {
+      if ivf_rl32(data, 6) == 0 {
+        return probe_score_extension + 1
+      }
+      return probe_score_extension / 4
+    }
+  }
+  0
+}

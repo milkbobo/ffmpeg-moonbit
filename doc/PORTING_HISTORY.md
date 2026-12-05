@@ -20476,3 +20476,22 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 验证（`libavformat/gif_realdata_wbtest.mbt` 4/4）：四个 FFmpeg 写的 GIF（默认选项、两个优化都关、每帧各自调色板、带真实透明）解复用出的包时间与 `ffprobe` 一致，解码与经 `MediaFile` 播放的每帧 MD5 与 `framemd5 -pix_fmt bgra` 一致；把同样的 pal8 PNG 帧交给 `GifEncoder`，四个文件都逐字节相同。踩坑：FFmpeg 的 pal8 帧里没用到的调色板项透明度是 0，`-pix_fmt argb` 的字节序与解码器原生的 `rgb32`（小端是 BGRA）不同；应用扩展的第一个子块从标签和长度之后开始。
 
 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1263/1263**；`moon check --no-render` 0 error。
+## §719 BMP 编解码器（2026-12-05）
+
+- **解码器**（`libavcodec/bmp.mbt`，`av_bmp_decode`，`bmp.c` 与 `msrledec.c` 的移植）：12 字节的 OS/2 头和 40、56、64、108、124 字节的 Windows 头；1、4、8 位调色板（含 `biClrUsed`）、16 位 RGB555 与位域（565、555、444）、24 位、32 位及四种位域顺序；RLE4、RLE8 游程（含增量码、绝对游程、自上而下存储的 8 位流）。像素格式名与 FFmpeg 相同（`bgra`、`bgr0`、`bgr24`、`rgb565le`、`pal8`、`gray8` 等）；行从上到下。
+- **编码器**（`av_bmp_encode`，`bmpenc.c`）：40 字节头、自下而上、4 字节对齐；`bgra`、`bgr24`、`rgb565le`、`rgb444le`、`rgb555le`、`pal8`、`gray8`、`monob`。
+- **播放接入**：`probe.mbt` 的 `bmp_pipe`（`bmp_probe`，`image2.mbt`），`MediaFile::open` 识别 `.bmp`，`VideoDecoder` 的 `"bmp"`；`VideoFrame::pixel_bytes` 对 `pal8` 带上调色板，`image_rgb24` 支持 `bgr24` 与 `pal8`。
+- 测试放在 `libavformat` 下（`bmp_realdata_wbtest.mbt`、`bmp_playback_wbtest.mbt`），因为 `libavcodec` 的测试文件太多，单独跑一个也会在生成命令时超过 Windows 的命令行长度。
+- 没有做的部分：`rgb8`、`bgr8`、`rgb4_byte`、`bgr4_byte` 这几种伪彩色的编码；15 位 `rgb555le` 文件的位域掩码不在 FFmpeg 的识别表里，同样拒绝。
+
+验证（`libavformat/bmp_realdata_wbtest.mbt` 4/4、`bmp_playback_wbtest.mbt` 1/1；参考数据由 `scratch/bmp_ref/gen.sh` 生成，16x12 的 testsrc2 和 4x2 的小图各一种像素格式，另有转成 pal8 的调色板图）：
+
+- **解码**：FFmpeg 写的 12 个 BMP，解码出的像素与像素格式同 `ffprobe` 和 `framemd5` 一致；手写的 RLE8（自下而上、自上而下、增量码、无结束码）、RLE4（带填充字节的绝对游程）和 OS/2 12 字节头文件按预期解码。
+- **编码**：把原始帧交给编码器，15 个文件与 FFmpeg 的逐字节相同（含 pal8 的调色板和 monob 的位打包）。
+- **播放**：`bgra`、`bgr24`、`rgb565le`、`pal8` 四个文件经 `MediaFile::open` 与 `VideoDecoder` 解码。
+- 回归：`libavformat` **1269/1269**；`moon check --no-render` 0 error。
+- 踩坑：
+  - 本仓库的 `Int` 是 32 位，32 位的小端值要按 `Int64` 读（`bmp_le32`），位域掩码和压缩类型常量都要写成 `Int64`；`!3` 这种按位取反的掩码在 MoonBit 里写成 `-4`。
+  - FFmpeg 的 pal8 调色板项透明度固定是 255，不是文件里的保留字节；`rawvideo` 输出的 pal8 调色板字节序是 R、G、B、A。
+  - libavfilter 会把 5x3 取整成 4x2；4x2 的 monob 帧 `framemd5` 只取每行的一位字节，不对打包后的位做校验。
+  - Python 模板里含字节转义的字面量要用原样字符串（raw string），否则转义被吃掉，测试里出现真的控制字符。

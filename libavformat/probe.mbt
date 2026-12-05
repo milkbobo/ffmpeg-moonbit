@@ -99,6 +99,7 @@ pub(all) enum FormatId {
   Ivf
   Y4m
   Gif
+  Bmp
   Srt
   WebVtt
   Hls
@@ -232,6 +233,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Ivf => "ivf"
     Y4m => "yuv4mpegpipe"
     Gif => "gif"
+    Bmp => "bmp_pipe"
     Srt => "srt"
     WebVtt => "webvtt"
     Hls => "hls"
@@ -376,6 +378,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Ivf => "ivf"
     Y4m => "y4m"
     Gif => "gif"
+    Bmp => "bmp"
     Srt => "srt"
     WebVtt => "vtt,webvtt"
     Hls => "m3u8,m3u"
@@ -457,6 +460,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Png => "image/png"
     Y4m => ""
     Gif => "image/gif"
+    Bmp => "image/bmp"
     Srt => "application/x-subrip"
     WebVtt => "text/vtt"
     Asf => "video/x-ms-asf"
@@ -846,6 +850,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Ivf, probe: pd => av_ivf_probe(pd.buf), },
     { id: Y4m, probe: pd => av_y4m_probe(pd.buf), },
     { id: Gif, probe: pd => av_gif_probe(pd.buf), },
+    { id: Bmp, probe: pd => av_bmp_probe(pd.buf), },
     { id: Srt, probe: pd => av_srt_probe(pd.buf), },
     { id: WebVtt, probe: pd => av_webvtt_probe(pd.buf), },
     { id: H264, probe: probe_h264, },

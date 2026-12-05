@@ -17,8 +17,9 @@
 | SRT / WebVTT 字幕 | 解析与生成，接入 `MediaFile::open` | §716 | `subtitle_text.mbt`、`subtitle_text_realdata_wbtest.mbt` |
 | rawvideo / Y4M | 像素格式与帧大小、Y4M 读写、`MediaFile::open_raw_video` | §717 | `rawvideo.mbt`、`rawvideo_realdata_wbtest.mbt` |
 | GIF | LZW、解复用、解码（BGRA 画面）、编码器 | §718 | `gif_lzw.mbt`、`gif_dec.mbt`、`gif_enc.mbt`、`gif_realdata_wbtest.mbt` |
+| BMP 编解码 | 解码（RGB、位域、调色板、RLE）、编码、`.bmp` 接入 `MediaFile::open` | §719 | `libavcodec/bmp.mbt`、`libavformat/bmp_realdata_wbtest.mbt`、`bmp_playback_wbtest.mbt` |
 
-§700～§713 由另一个会话在同一仓库并行完成（提交 `2847b24`），见 `AGENT_HANDOFF_2026-12-05_CONCAT_REMUX_SEEK.md`。§714～§718 的五片叠在它之上，回归 `libavformat` **1263/1263**。
+§700～§713 由另一个会话在同一仓库并行完成（提交 `2847b24`），见 `AGENT_HANDOFF_2026-12-05_CONCAT_REMUX_SEEK.md`。§714～§718 的五片叠在它之上（已提交 `babf582`）；§719 的 BMP 叠在其上，回归 `libavformat` **1269/1269**。十片均已提交。
 
 ## 2. 验证状态
 
@@ -121,3 +122,12 @@
 - 播放管线新增了 `VideoFrame::data` 的 `Raw` 变体（裸视频、GIF 画面），裸视频流的像素格式名放在 `extradata` 里。
 - MoonBit 坑：方法里改自身字段要在结构体字段上写 `mut`；`loop`、`ref` 是保留字；`Int` 没有 `to_int32`，用 `st_to_i32(x.to_int64())`；`Bytes` 不可按下标赋值，先攒 `Array[Byte]`；解元组不能直接赋值给 `mut` 变量；`String::to_bytes` 已弃用，用 `utf8_from_string`。
 - 用命令行改文件时，heredoc 和 `python -c` 里的反斜杠会被吃掉：含转义的改动写成脚本文件再运行。
+
+2026-12-05 夜补记（§719 BMP）：接手人先看这几条。
+
+- **提交状态**：§714～§718 在 `babf582`，§719 在其后的一个提交；截至写这份记录都**没有推送**到 origin。
+- **测试位置**：BMP 的测试放在 `libavformat` 下（`bmp_realdata_wbtest.mbt`、`bmp_playback_wbtest.mbt`），实现放在 `libavcodec/bmp.mbt`。原因是 `libavcodec` 的测试文件太多，单独跑任意一个 `*_wbtest.mbt` 都会在生成命令时报 `CreateProcessW: 文件名或扩展名太长`（已有的 `png_wbtest.mbt` 也一样）。这是仓库原有问题，没有修。以后给 `libavcodec` 加测试要先解决它，或者同样放到 `libavformat` 里用 `@libavcodec.xxx` 调。
+- **还能做的常见项**（仓库里都没有）：TIFF、WebP、JPEG-2000、PGM/PPM 这些图片编解码器；GIF 的调色板生成；SRT 与 WebVTT 互转；H.261 / H.263。
+- **参考数据**：`scratch/bmp_ref/gen.sh`（需要同时挂载 `scratch/gif_ref` 到 `/in`，pal8 的图从那里的 PNG 转来）；`gen_test.py` 生成测试文件，生成后要把 `av_bmp_decode` / `av_bmp_encode` 改成 `@libavcodec.` 前缀。
+- **这一片的坑**：本仓库的 `Int` 是 32 位，读 32 位小端值要按 `Int64`；FFmpeg 的 pal8 调色板透明度固定 255；Python 模板含字节转义要用原样字符串。
+
