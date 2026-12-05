@@ -12,6 +12,13 @@
 | MXF 补全 | OP1a 封装器 `MxfMuxer` 与索引表解析（可寻址） | §697 | `mxf_demux.mbt`、`mxf_mux.mbt`、`mxf_mux_tags.mbt` 及测试 |
 | MP4 A/V 封装器补强 | `Mp4AvMuxer` 增加 MJPEG 视频轨（`mp4v`+`esds`）与 MP3 音轨（`mp4a`+`esds`） | §698 | `mp4_av_mux.mbt`、`mp4_av_mjpeg_mp3_realdata_wbtest.mbt` |
 | MP4 faststart 补强 | `mp4_faststart` 改成通用顶层布局，与 FFmpeg 的结果逐字节相同 | §699 | `mp4_faststart.mbt`、`mp4_faststart_realdata_wbtest.mbt` |
+| IVF 封装与播放 | `IvfMuxer`、`av_ivf_open` 与 `MediaFile::open` 接入 AV1、VP9；封装输出与 FFmpeg 逐字节相同 | §714 | `ivf_mux.mbt`、`ivf_demux.mbt`、`ivf_realdata_wbtest.mbt`、`playback.mbt`、`playback_dump.mbt`、`probe.mbt` |
+| image2 图片序列 | 文件名模式、image2pipe 拆帧、`MediaFile::open_images` | §715 | `image2.mbt`、`image2_realdata_wbtest.mbt` |
+| SRT / WebVTT 字幕 | 解析与生成，接入 `MediaFile::open` | §716 | `subtitle_text.mbt`、`subtitle_text_realdata_wbtest.mbt` |
+| rawvideo / Y4M | 像素格式与帧大小、Y4M 读写、`MediaFile::open_raw_video` | §717 | `rawvideo.mbt`、`rawvideo_realdata_wbtest.mbt` |
+| GIF | LZW、解复用、解码（BGRA 画面）、编码器 | §718 | `gif_lzw.mbt`、`gif_dec.mbt`、`gif_enc.mbt`、`gif_realdata_wbtest.mbt` |
+
+§700～§713 由另一个会话在同一仓库并行完成（提交 `2847b24`），见 `AGENT_HANDOFF_2026-12-05_CONCAT_REMUX_SEEK.md`。§714～§718 的五片叠在它之上，回归 `libavformat` **1263/1263**。
 
 ## 2. 验证状态
 
@@ -37,7 +44,7 @@
 
 ## 4. 下一片的候选
 
-2026-12-05 候选均已完成：
+第一轮候选（均已由两个会话完成）：
 
 1. **fMP4 / HLS 分片补强**：已完成（§702）。
 2. **concat 解复用器**：已完成 API 与 CLI 本地资源读取（§700、§704）。
@@ -49,7 +56,9 @@
 8. **ASF 元数据保留**：已完成（§711）。
 9. **通用 remux CLI**：已完成 ASF/TS/MKV 支持矩阵（§712）。
 
-下一轮可继续扩展 remux 的编码/容器矩阵（如 MP4、HEVC、多音轨），或补 HLS/DASH 写入 CLI。写入器现状：MP4、MKV、FLV、AVI、MPEG-PS、NUT、MXF、ASF（音视频）、TS、WebM、OGG、RM 都已有。
+2026-12-05 晚补做并已提交：IVF（§714）、image2 序列（§715）、SRT / WebVTT（§716）、rawvideo / Y4M（§717）、GIF（§718）。
+
+还能做的：仓库里仍然没有的常见项有 GIF 的调色板生成（现在只收 pal8 帧）、SRT 与 WebVTT 互转、H.261 / H.263、TIFF / BMP / WebP 等图片编解码器；也可以扩展 remux 的编码/容器矩阵（MP4、HEVC、多音轨）。写入器现状：MP4、MKV、FLV、AVI、MPEG-PS、NUT、MXF、ASF（音视频）、TS、WebM、OGG、RM 都已有。
 
 ## 5. 怎么做下一片
 
@@ -70,7 +79,7 @@
     ffmpeg-903-ref:n9.0.3 /work/<脚本>.sh
   ```
 
-- 本轮的脚本都在被 git 忽略的 `scratch/` 下：`scratch/mp4_more_ref/`（MP4 MJPEG/MP3）、`scratch/mp4_fs_ref/`（faststart）。里面的 `gen_test.py` 生成对应的 `*_realdata_wbtest.mbt`，`docs.py` 写 README 与施工记录。
+- 本轮的脚本都在被 git 忽略的 `scratch/` 下：`scratch/mp4_more_ref/`（MP4 MJPEG/MP3）、`scratch/mp4_fs_ref/`（faststart）、`scratch/ivf_ref/`、`scratch/img2_ref/`、`scratch/sub_ref/`、`scratch/raw_ref/`、`scratch/gif_ref/`。里面的 `gen_test.py` 生成对应的 `*_realdata_wbtest.mbt`，`docs.py` 写 README 与施工记录。
 
 ## 7. 踩过的坑
 
@@ -102,4 +111,13 @@
 
 ## 8. 工作区
 
-四片全部提交后工作区应当干净，只剩被忽略的 `scratch/`。如果接手时看到未提交的改动，先查 `git status` 和 `git log` 确认来源，不要直接提交。
+这一轮的九片全部提交后工作区应当干净，只剩被忽略的 `scratch/`。如果接手时看到未提交的改动，先查 `git status` 和 `git log` 确认来源，不要直接提交。
+
+2026-12-05 晚：工作区里的未提交改动是 §714 的 IVF 这一片（用户没有要求提交）。候选清单补三项：image2 图片序列读写、SRT / WebVTT 字幕、rawvideo / Y4M 裸视频，仓库里都没有。
+
+2026-12-05 晚补记（§714～§718）：
+
+- 都从 `MediaFile::open` 走得通：`.ivf`、`.y4m`、`.gif`、`.srt`、`.vtt`；另外有 `MediaFile::open_images`（image2pipe）和 `MediaFile::open_raw_video`（裸视频）。
+- 播放管线新增了 `VideoFrame::data` 的 `Raw` 变体（裸视频、GIF 画面），裸视频流的像素格式名放在 `extradata` 里。
+- MoonBit 坑：方法里改自身字段要在结构体字段上写 `mut`；`loop`、`ref` 是保留字；`Int` 没有 `to_int32`，用 `st_to_i32(x.to_int64())`；`Bytes` 不可按下标赋值，先攒 `Array[Byte]`；解元组不能直接赋值给 `mut` 变量；`String::to_bytes` 已弃用，用 `utf8_from_string`。
+- 用命令行改文件时，heredoc 和 `python -c` 里的反斜杠会被吃掉：含转义的改动写成脚本文件再运行。

@@ -126,6 +126,16 @@ pub(all) enum Source {
   OggFlac(OggFlacDemux)
   OggSpeex(OggSpeexDemux)
   StillImage(Bytes)
+  /// image2pipe: the images cut from the stream, in order
+  ImageSeq(String, Array[Bytes])
+  /// SRT and WebVTT files: the events in time order, milliseconds
+  TextSubs(Array[TextCue])
+  /// raw pictures of one pixel format, played at `frame_rate_num` /
+  /// `frame_rate_den` frames per second
+  RawVideo(RawPixFmt, Int32, Int32, Int32, Int32, Array[Bytes])
+  /// GIF: the packets of the pictures, their times and the whole duration,
+  /// in hundredths of a second
+  GifPackets(Array[Bytes], Array[Int64], Int64)
   Wav(WavDemux, Bytes)
   AiffAudio(AiffDemux, Bytes)
   AuAudio(AuDemux, Bytes)
@@ -168,6 +178,7 @@ pub(all) enum Source {
   Sds(SdsDemux)
   Gxf(GxfDemux)
   Mxf(MxfDemux, Bytes)
+  Ivf(IvfDemux)
   Lxf(LxfDemux)
   Genh(GenhDemux)
   Aix(AixDemux)
@@ -1486,6 +1497,94 @@ pub fn MediaFile::open(
       ]
       { format_name: "sds", streams, source: Sds(demux), cursor: [0], }
     }
+    Y4m => {
+      let demux = match av_y4m_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      playback_open_raw_video(
+        demux.frames,
+        demux.width,
+        demux.height,
+        demux.pix_fmt,
+        demux.frame_rate_num,
+        demux.frame_rate_den,
+        "yuv4mpegpipe",
+      )
+    }
+    Gif => {
+      let demux = match av_gif_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "gif",
+          sample_rate: 0,
+          channels: 0,
+          width: demux.width,
+          height: demux.height,
+          extradata: None,
+        },
+      ]
+      {
+        format_name: "gif",
+        streams,
+        source: GifPackets(demux.packets, demux.pts, demux.duration),
+        cursor: [0],
+      }
+    }
+    Srt | WebVtt => {
+      // the format decides the parser; both give the same event list
+      let parsed = match format {
+        Srt => av_srt_parse(data)
+        WebVtt => av_webvtt_parse(data)
+        _ => abort("unreachable")
+      }
+      let cues = match parsed {
+        Ok(c) => c
+        Err(e) => raise DemuxError(e)
+      }
+      let codec = match format {
+        Srt => "subrip"
+        WebVtt => "webvtt"
+        _ => abort("unreachable")
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Subtitle,
+          codec_id: codec,
+          sample_rate: 0,
+          channels: 0,
+          width: 0,
+          height: 0,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: TextSubs(cues), cursor: [0] }
+    }
+    Ivf => {
+      let demux = match av_ivf_open(data) {
+        Ok(d) => d
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: demux.codec,
+          sample_rate: 0,
+          channels: 0,
+          width: demux.width,
+          height: demux.height,
+          extradata: None,
+        },
+      ]
+      { format_name: "ivf", streams, source: Ivf(demux), cursor: [0] }
+    }
     Mxf => {
       let demux = match av_mxf_open(data) {
         Ok(d) => d
@@ -2194,6 +2293,45 @@ pub fn MediaFile::next_packet(
       } else {
         None
       }
+    ImageSeq(_, images) => {
+      let index = self.cursor[0]
+      guard images.get(index) is Some(data) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data, pts: index.to_int64(), keyframe: true, })
+    }
+    RawVideo(_, _, _, _, _, frames) => {
+      let index = self.cursor[0]
+      guard frames.get(index) is Some(data) else { return None }
+      self.cursor[0] = index + 1
+      Some({ stream_index: 0, data, pts: index.to_int64(), keyframe: true, })
+    }
+    GifPackets(packets, pts, _) => {
+      let index = self.cursor[0]
+      guard packets.get(index) is Some(data) else { return None }
+      self.cursor[0] = index + 1
+      let time = match pts.get(index) {
+        Some(t) => t
+        None => 0L
+      }
+      // the first picture, which starts the file, is the key frame
+      Some({
+        stream_index: 0,
+        data,
+        pts: time,
+        keyframe: index == 0,
+      })
+    }
+    TextSubs(cues) => {
+      let index = self.cursor[0]
+      guard cues.get(index) is Some(cue) else { return None }
+      self.cursor[0] = index + 1
+      Some({
+        stream_index: 0,
+        data: utf8_from_string(cue.text),
+        pts: cue.pts,
+        keyframe: true,
+      })
+    }
     AsfAudio(demux) => {
       let index = self.cursor[0]
       guard index < demux.packets.length() else { return None }
@@ -2332,6 +2470,17 @@ pub fn MediaFile::next_packet(
       guard demux.packets.get(index) is Some(p) else { return None }
       self.cursor[0] = index + 1
       Some({ stream_index: 0, data: p.data, pts: p.pts, keyframe: true, })
+    }
+    Ivf(demux) => {
+      let index = self.cursor[0]
+      guard demux.packets.get(index) is Some(p) else { return None }
+      self.cursor[0] = index + 1
+      Some({
+        stream_index: 0,
+        data: p.data,
+        pts: p.pts,
+        keyframe: ivf_is_keyframe(p.data, demux.codec),
+      })
     }
     Mxf(demux, data) => {
       let index = self.cursor[0]
@@ -5463,6 +5612,21 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
   match self.source {
     Concat(demux) => demux.duration_seconds()
     StillImage(_) | MpegPs(_, _) => None
+    ImageSeq(_, images) => Some(images.length().to_double() / 25.0)
+    RawVideo(_, _, _, num, den, frames) =>
+      if num > 0 {
+        Some(frames.length().to_double() * den.to_double() / num.to_double())
+      } else {
+        None
+      }
+    GifPackets(_, _, duration) => Some(duration.to_double() / 100.0)
+    TextSubs(cues) =>
+      if cues.length() > 0 {
+        let last = cues[cues.length() - 1]
+        Some(last.end_ms().to_double() / 1000.0)
+      } else {
+        None
+      }
     AsfAudio(demux) =>
       if demux.play_duration > 0L {
         Some(demux.play_duration.to_double() / 1000.0)
@@ -5571,6 +5735,7 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
         None
       }
     Mxf(demux, _) => Some(demux.duration_seconds())
+    Ivf(demux) => demux.duration_seconds()
     Gxf(demux) => {
       let mut max_dur = 0L
       for st in demux.streams {
@@ -6499,6 +6664,22 @@ pub(all) enum VideoFrameData {
   Av1(@libavcodec.Av1FrameOutput)
   Mjpeg(@libavcodec.JpegImage)
   Png(@libavcodec.PngImage)
+  Raw(RawVideoFrame)
+}
+
+///|
+/// An uncompressed picture: its pixel format and the bytes of its planes one
+/// after the other (packed formats as they are stored).
+pub struct RawVideoFrame {
+  width : Int32
+  height : Int32
+  pix_fmt : String
+  bit_depth : Int32
+  log2_chroma_w : Int32
+  log2_chroma_h : Int32
+  /// false for gray and the packed RGB formats, which have no chroma
+  has_chroma : Bool
+  data : Bytes
 }
 
 ///|
@@ -6516,6 +6697,7 @@ pub fn VideoFrame::width(self : VideoFrame) -> Int32 {
     Av1(f) => f.width
     Mjpeg(f) => f.width
     Png(f) => f.width
+    Raw(f) => f.width
   }
 }
 
@@ -6529,6 +6711,7 @@ pub fn VideoFrame::height(self : VideoFrame) -> Int32 {
     Av1(f) => f.height
     Mjpeg(f) => f.height
     Png(f) => f.height
+    Raw(f) => f.height
   }
 }
 
@@ -6579,6 +6762,7 @@ pub fn VideoFrame::bit_depth(self : VideoFrame) -> Int32 {
       } else {
         8
       }
+    Raw(f) => f.bit_depth
   }
 }
 
@@ -6592,6 +6776,7 @@ pub fn VideoFrame::yuv_bytes(self : VideoFrame) -> Bytes {
     H264(f) => f.yuvp()
     Hevc(f) => f.yuvp(f.bit_depth)
     Vp9(f) => f.data
+    Raw(f) => f.data
     Av1(f) => {
       let out : Array[Byte] = []
       let cw = (f.width + f.ss_h) >> f.ss_h
@@ -6645,6 +6830,8 @@ pub(all) enum VideoDec {
   Av1(@libavcodec.Av1Decoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
+  Raw(RawPixFmt)
+  Gif(GifDecoder)
 }
 
 ///|
@@ -6809,6 +6996,23 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
         pending: [],
       }
     "png" => { dec: Png, width: info.width, height: info.height, pending: [], }
+    "rawvideo" => {
+      // the pixel format name travels in `extradata`
+      let extradata = match info.extradata {
+        Some(v) => v
+        None => raise UnsupportedCodec("rawvideo without a pixel format")
+      }
+      let fmt = match av_raw_pix_fmt(mkv_utf8_to_string_bytes(extradata)) {
+        Some(f) => f
+        None =>
+          raise UnsupportedCodec(
+            "rawvideo \{mkv_utf8_to_string_bytes(extradata)}",
+          )
+      }
+      { dec: Raw(fmt), width: info.width, height: info.height, pending: [] }
+    }
+    "gif" =>
+      { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
     other => raise UnsupportedCodec(other)
   }
 }
@@ -6830,6 +7034,37 @@ pub fn VideoDecoder::decode(
     Png =>
       match @libavcodec.av_png_decode(pkt.data) {
         Ok(image) => [{ data: Png(image), }]
+        Err(e) => raise DecodeError(e)
+      }
+    Raw(fmt) =>
+      [{
+        data: Raw({
+          width: self.width,
+          height: self.height,
+          pix_fmt: fmt.name,
+          bit_depth: fmt.step * 8,
+          log2_chroma_w: fmt.log2_chroma_w,
+          log2_chroma_h: fmt.log2_chroma_h,
+          has_chroma: fmt.planes > 1,
+          data: pkt.data,
+        }),
+      }]
+    Gif(dec) =>
+      // the canvas carries over from picture to picture in the decoder
+      match dec.decode(pkt.data) {
+        Ok(canvas) =>
+          [{
+            data: Raw({
+              width: self.width,
+              height: self.height,
+              pix_fmt: "bgra",
+              bit_depth: 8,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: canvas,
+            }),
+          }]
         Err(e) => raise DecodeError(e)
       }
     H264(dec, is_avc, nal_length_size) => {
@@ -7013,4 +7248,115 @@ pub fn MediaFile::probe_json(self : MediaFile) -> String {
   }
   out.write_string("]\n}")
   out.to_string()
+}
+
+///|
+/// Open an image sequence, the `image2pipe` demuxer over pictures that are
+/// already in memory: `images` holds one encoded PNG or JPEG file per frame,
+/// played at 25 frames per second (the FFmpeg default). The codec comes from
+/// the first picture.
+pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaError {
+  let codec = match images.get(0) {
+    Some(image) => av_image2_sniff(image)
+    None => ""
+  }
+  guard codec != "" else { raise DemuxError("EINVAL: not a PNG or JPEG image") }
+  let (width, height) = match codec {
+    "png" =>
+      match images.get(0) {
+        Some(image) =>
+          if image.length() >= 24 {
+            (pb_be32(image, 16).reinterpret_as_int(), pb_be32(image, 20).reinterpret_as_int())
+          } else {
+            (0, 0)
+          }
+        None => (0, 0)
+      }
+    _ =>
+      match images.get(0) {
+        Some(image) => img2_jpeg_size(image)
+        None => (0, 0)
+      }
+  }
+  let streams = [
+    StreamInfo::{
+      index: 0,
+      media_type: Video,
+      codec_id: codec,
+      sample_rate: 0,
+      channels: 0,
+      width,
+      height,
+      extradata: None,
+    },
+  ]
+  { format_name: "image2pipe", streams, source: ImageSeq(codec, images), cursor: [0] }
+}
+
+///|
+/// The stream table of raw pictures: one `rawvideo` stream whose `extradata`
+/// holds the pixel format name.
+fn playback_open_raw_video(
+  frames : Array[Bytes],
+  width : Int32,
+  height : Int32,
+  pix_fmt : String,
+  frame_rate_num : Int32,
+  frame_rate_den : Int32,
+  format_name : String,
+) -> MediaFile raise MediaError {
+  let fmt = match av_raw_pix_fmt(pix_fmt) {
+    Some(f) => f
+    None => raise DemuxError("EINVAL: unknown pixel format: \{pix_fmt}")
+  }
+  let streams = [
+    StreamInfo::{
+      index: 0,
+      media_type: Video,
+      codec_id: "rawvideo",
+      sample_rate: 0,
+      channels: 0,
+      width,
+      height,
+      extradata: Some(utf8_from_string(pix_fmt)),
+    },
+  ]
+  {
+    format_name,
+    streams,
+    source: RawVideo(fmt, width, height, frame_rate_num, frame_rate_den, frames),
+    cursor: [0],
+  }
+}
+
+///|
+/// The `rawvideo` demuxer over a buffer in memory: one stream of pictures of
+/// `width` x `height` pixels in `pix_fmt` (`"yuv420p"`, `"rgb24"`, ...), at
+/// `fps` frames per second. A partial picture at the end is left out.
+pub fn MediaFile::open_raw_video(
+  data : Bytes,
+  width : Int32,
+  height : Int32,
+  pix_fmt : String,
+  fps~ : Double = 25.0,
+) -> MediaFile raise MediaError {
+  let frames = match av_rawvideo_split(data, width, height, pix_fmt) {
+    Ok(f) => f
+    Err(e) => raise DemuxError(e)
+  }
+  // a rate of `num / den`, `den` below 1001
+  let den = 1000
+  let num = (fps * den.to_double() + 0.5).to_int()
+  if num <= 0 {
+    raise DemuxError("EINVAL: frame rate must be positive")
+  }
+  playback_open_raw_video(
+    frames,
+    width,
+    height,
+    pix_fmt,
+    st_to_i32(num.to_int64()),
+    den,
+    "rawvideo",
+  )
 }

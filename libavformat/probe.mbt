@@ -96,6 +96,11 @@ pub(all) enum FormatId {
   Gxf
   H264
   Mxf
+  Ivf
+  Y4m
+  Gif
+  Srt
+  WebVtt
   Hls
   Iss
   Kvag
@@ -224,6 +229,11 @@ pub fn FormatId::name(self : FormatId) -> String {
     Gxf => "gxf"
     H264 => "h264"
     Mxf => "mxf"
+    Ivf => "ivf"
+    Y4m => "yuv4mpegpipe"
+    Gif => "gif"
+    Srt => "srt"
+    WebVtt => "webvtt"
     Hls => "hls"
     Iss => "iss"
     Kvag => "kvag"
@@ -363,6 +373,11 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Gxf | Lxf => ""
     H264 => "h26l,h264,264,avc"
     Mxf => "mxf"
+    Ivf => "ivf"
+    Y4m => "y4m"
+    Gif => "gif"
+    Srt => "srt"
+    WebVtt => "vtt,webvtt"
     Hls => "m3u8,m3u"
     Loas => "loas,latm"
     Mca => "mca"
@@ -440,6 +455,10 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Apc | Apm | ArgoAsf | Gdv | Iss | Kvag | PpBnk | Sol => ""
     Ape => ""
     Png => "image/png"
+    Y4m => ""
+    Gif => "image/gif"
+    Srt => "application/x-subrip"
+    WebVtt => "text/vtt"
     Asf => "video/x-ms-asf"
     Au => "audio/basic"
     Avi => "video/x-msvideo"
@@ -459,6 +478,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     | Gxf
     | Lxf
     | Mxf
+    | Ivf
     | Mca
     | Msf
     | Musx
@@ -823,6 +843,11 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Gsm, probe: probe_gsm, },
     { id: Gxf, probe: probe_gxf, },
     { id: Mxf, probe: pd => av_mxf_probe(pd.buf), },
+    { id: Ivf, probe: pd => av_ivf_probe(pd.buf), },
+    { id: Y4m, probe: pd => av_y4m_probe(pd.buf), },
+    { id: Gif, probe: pd => av_gif_probe(pd.buf), },
+    { id: Srt, probe: pd => av_srt_probe(pd.buf), },
+    { id: WebVtt, probe: pd => av_webvtt_probe(pd.buf), },
     { id: H264, probe: probe_h264, },
     { id: Hls, probe: probe_hls, },
     { id: Loas, probe: probe_loas, },

@@ -5,6 +5,7 @@ pub fn VideoFrame::image_pixel_format(self : VideoFrame) -> String? {
   match self.data {
     Mjpeg(image) => Some(image.pix_fmt)
     Png(image) => Some(image.pix_fmt)
+    Raw(image) => Some(image.pix_fmt)
     _ => None
   }
 }
@@ -154,6 +155,7 @@ pub fn VideoFrame::chroma_shifts(self : VideoFrame) -> (Int32, Int32)? {
         "yuvj444p" | "yuv444p" => Some((0, 0))
         _ => None
       }
+    Raw(f) => if f.has_chroma { Some((f.log2_chroma_w, f.log2_chroma_h)) } else { None }
     _ => None
   }
 }

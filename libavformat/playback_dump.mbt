@@ -142,6 +142,8 @@ fn MediaFile::stream_timebase(
         None
       }
     Mxf(_) => Some((25.0, 0.0))
+    Ivf(demux) =>
+      Some((demux.time_base_den.to_double() / demux.time_base_num.to_double(), 0.0))
     Gxf(demux) =>
       if demux.time_base_num > 0 && demux.time_base_den > 0 {
         Some(
@@ -262,6 +264,10 @@ fn MediaFile::stream_timebase(
         ),
       )
     StillImage(_) => None
+    ImageSeq(_, _) => Some((25.0, 0.0))
+    TextSubs(_) => Some((1000.0, 0.0))
+    RawVideo(_, _, _, num, den, _) => Some((num.to_double() / den.to_double(), 0.0))
+    GifPackets(_, _, _) => Some((100.0, 0.0))
     Wav(demux, _) =>
       if demux.format.sample_rate > 0 {
         Some((demux.format.sample_rate.to_double(), 0.0))

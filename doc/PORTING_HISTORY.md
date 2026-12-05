@@ -20419,3 +20419,60 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
 - 全仓 `moon test --target wasm-gc --no-render` 再次尝试，仍在测试命令生成阶段报 `CreateProcessW: 文件名或扩展名太长`，未进入执行。
 - 工作树保留未提交改动；未执行 commit、push 或其他 Git 状态变更。
+## §714 IVF 封装器、解复用器与播放接入（2026-12-05）
+
+对照 FFmpeg 的 552 个格式盘点后，仓库里完全没有的常见项有 IVF、图片序列（image2）、SRT/WebVTT、裸视频（rawvideo/Y4M）、GIF、H.261/H.263。本片做 IVF：`ivfenc.c` 和 `ivfdec.c` 各一百行左右，AV1 与 VP9 的编解码器仓库里都有。
+
+- **封装器**（`libavformat/ivf_mux.mbt`，`ivf_muxer_new`）：32 字节文件头（`DKIF`、版本 0、fourcc、宽高、时基、帧数）加每帧 12 字节帧头（小端长度与 64 位 PTS）。`codec` 取 `"vp8"`、`"vp9"`、`"av1"`，时基照 `ivf_write_header` 先写分母再写分子。AV1 包首 OBU 不是时间分隔符时补一个（`12 00`），同 FFmpeg 给 IVF 挂的 `av1_metadata` 滤镜（`td=insert`）。VP9 的 `vp9_superframe` 滤镜没有移植：输入一包一帧时它不改数据。
+- **解复用器**（`libavformat/ivf_demux.mbt`）：`av_ivf_probe`（`DKIF`、版本 0、头长 32，得分 `probe_score_max - 2`）与 `av_ivf_open`。时基分子或分母为 0 报错，帧被截断报错。`duration_seconds` 用文件头里的帧数乘时基，帧数为 `0xFFFFFFFF`（未定）时返回 `None`。
+- **关键帧**：FFmpeg 的 `read_packet` 不设关键帧标志，靠 AV1、VP9 解析器补。本仓库在 `ivf_is_keyframe` 里按位判断：VP9 看首字节的 `show_existing_frame` 与 `frame_type`；AV1 找 OBU_FRAME / OBU_FRAME_HEADER，`frame_type` 为 KEY 且 `show_frame` 或 `showable_frame` 置位（libaom 带帧延迟时首帧是 `show_frame = 0`、`showable_frame = 1`）。
+- **播放接入**：`MediaFile::open` 新增 `Ivf` 来源，`probe.mbt` 的格式枚举、名称、扩展名与探测表各加一项，`playback_dump.mbt` 的 `stream_timebase` 按文件头的时基返回。
+- **没有做的部分**：VP8 没有解码器，封装器收但播放不了；AV1 关键帧判断没有处理序列头选了 `reduced_still_picture_header` 的情况（那种流没有帧类型位，全按非关键帧处理）。
+
+验证（`libavformat/ivf_realdata_wbtest.mbt` 6/6；参考数据由 `scratch/ivf_ref/gen.sh` 从镜像 `ffmpeg-903-ref:n9.0.3` 生成，`gen_test.py` 提取整文件与 FFmpeg 的逐帧 MD5）：
+
+- **封装逐字节**：参考文件的帧按顺序喂给封装器，输出与 FFmpeg 的文件完全相同。三个文件：AV1（64×48，时基 1/2，5 帧）、VP9（同上）、VP9（160×90，时基 1001/30000，9 帧）。把 AV1 每帧的时间分隔符去掉再封装，输出仍相同。
+- **解复用**：fourcc、编码、宽高、帧数、时基、每个包的 PTS 与字节都与文件一致；关键帧只出现在第 0、5 帧；截掉文件末尾 3 字节报错。
+- **播放**：三个参考文件经 `MediaFile::open` 与 `VideoDecoder` 解码，每帧 MD5 与 `ffmpeg -vf format=yuv420p -f framemd5` 逐帧一致。
+- 回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1242/1242**；`moon check --no-render` 0 error，改动文件无新增 warning。
+- 踩坑：
+  - lavfi 的 `rate=30000:duration=0.3` 是每秒三万帧，生成了 9000 帧、9 MB 的参考文件；要 30000/1001 得用输入 `rate=30` 加输出选项 `-r 30000/1001`。
+  - libvpx 对奇数的 161×91 输出的是 160×90，文件头以它为准。
+  - `Int` 没有 `to_long`，`UInt32` 的 `to_int`/`to_int64` 已弃用，用 `Int32.to_int64()` 再按位与掩码。
+  - AV1 的 `frame_type` 是 2 位，不是 1 位；VP9 的 `show_existing_frame` 与 `frame_type` 在首字节，不在第二字节。
+  - `avi_frame_md5` 只支持 H.264 与 MJPEG 帧，别的编码用 `VideoFrame::yuv_bytes`。
+## §715 image2 图片序列（2026-12-05）
+
+- **文件名模式**：`av_get_frame_filename` 是 `ff_bprint_get_frame_filename` 的移植（`%d`、`%0Nd`、`%%`，`multiple=false` 时只允许一个模式），`av_filename_number_test`、`av_guess_image2_codec`（`ff_img_tags` 全表）。
+- **image2pipe**：`av_image2_split` 按 `png_parse` 与 MJPEG 解析器的 `find_frame_end` 把拼接的 PNG、JPEG 流切成一包一图；开头杂物和末尾不完整的图被丢弃。`MediaFile::open_images` 把一组图当 25 帧/秒的视频播放。
+- 没有做的部分：按文件系统读写编号文件（库只处理内存字节）；`.y` 分平面输出；glob 模式。
+
+验证（`libavformat/image2_realdata_wbtest.mbt` 5/5）：文件名与 FFmpeg `-start_number` 写出的一致；PNG、MJPEG 的 image2pipe 参考流拆帧后播放，逐帧 MD5（rgb24、yuvj420p）与 FFmpeg 一致。踩坑：JPEG 帧起点在 `FF D8`（解析器先自增再回退 3）；`%03%02d` 里第一个 `%0` 之后紧跟的字符不是 `d` 时，`%` 按字面输出。
+
+## §716 SRT 与 WebVTT 字幕（2026-12-05）
+
+- **解析**：`av_srt_parse`（`srt_read_header`：事件号缓存、多行文本、`X1: X2: Y1: Y2` 位置、按时间排序并去掉相邻重复）与 `av_webvtt_parse`（分块读取、跳过头部与 `STYLE`/`REGION`/`NOTE`、cue 标识与设置；时间行读不出就结束）。字节序号标记被去掉，CRLF 与 LF 一样处理；UTF-16 文件不转换。
+- **生成**：`av_srt_write`、`av_webvtt_write`，与 `srtenc.c`、`webvttenc.c` 相同的排版。
+- **播放接入**：`MediaFile::open` 识别 `.srt`、`.vtt`，给一条 `subrip` / `webvtt` 字幕流，包的时间是毫秒。
+- 没有做的部分：SRT 与 WebVTT 之间的互转（FFmpeg 自己的封装器也拒绝跨格式拷贝，要经过文本解码器）；MKV、MP4 字幕封装器仍用它们自己的 cue 结构。
+
+验证（`libavformat/subtitle_text_realdata_wbtest.mbt` 7/7）：事件表的 pts、时长与 `ffprobe -show_packets` 一致（乱序、重复、位置、数字开头的文本行、缺结尾空行、CRLF、BOM）；解析后重新生成，与 FFmpeg `-c:s copy` 的输出逐字节相同。
+
+## §717 rawvideo 与 Y4M（2026-12-05）
+
+- **像素格式**：`av_raw_pix_fmt`、`av_raw_frame_size` 覆盖 Y4M 的平面 YUV、灰度格式（9 到 16 位小端）和几个常见打包格式；`av_rawvideo_split` 是内存里的 `rawvideo` 解复用器，末尾不完整的一帧丢弃。`MediaFile::open_raw_video` 按帧率播放。
+- **Y4M**：`av_y4m_open`（`yuv4_read_header`：`C`、`F`、`I`、`X` 各项，旧的 `XYSCSS=` 写法，帧率约分，缺省 25 帧/秒）与 `av_y4m_write`（`yuv4_write_header` 的头部字符串）。`MediaFile::open` 识别 `.y4m`。
+- 播放管线新增裸视频帧 `VideoFrame`（像素格式名放在流的 `extradata` 里）。
+
+验证（`libavformat/rawvideo_realdata_wbtest.mbt` 5/5）：yuv420p（30000/1001）、灰度（全范围）、yuv444p、10 位 yuv420p 四个 Y4M 文件，解析出的流信息与 `ffprobe` 一致，重新写出与原文件逐字节相同，播放帧 MD5 与 `framemd5` 一致；rgb24 裸流同样一致。踩坑：平面数要算上两个色度平面（和一个 alpha 平面）；奇数尺寸的色度平面向上取整。
+
+## §718 GIF 解复用、解码、编码（2026-12-05）
+
+- **LZW**：`gif_lzw.mbt` 移植 `lzw.c` 与 `lzwenc.c`（GIF 变体：9 到 12 位，低位在前，编码器用同一张哈希表，结尾多补一个 0 位）。
+- **解复用与解码**：`av_gif_open` 每图一个包（带前面的扩展块，第一个包从文件签名开始），时间按控制扩展的延迟累计（1/100 秒），读 NETSCAPE 循环数。`GifDecoder` 是 `gifdec.c` 的移植：画布跨帧保留、处置方式（背景、恢复前一帧）、透明索引、隔行四遍。画面是 BGRA 字节（小端机上 FFmpeg `rgb32` 帧的布局）。`MediaFile::open` 识别 `.gif`。
+- **编码**：`GifEncoder::write_frame` 移植 `gif.c` 与 `gif` 封装器：全局调色板、局部调色板的去重与重排、偏移裁剪、透明差分、全透明帧的裁剪、处置方式与透明索引、NETSCAPE 扩展、每个包不超过 255 字节的数据子块。
+- 没有做的部分：没有调色板生成（只收 pal8 帧，调色板量化要另做）；不做隔行输出；解码不保留注释扩展，也不处理超出画面的错误报告（按 FFmpeg 的方式截断）。
+
+验证（`libavformat/gif_realdata_wbtest.mbt` 4/4）：四个 FFmpeg 写的 GIF（默认选项、两个优化都关、每帧各自调色板、带真实透明）解复用出的包时间与 `ffprobe` 一致，解码与经 `MediaFile` 播放的每帧 MD5 与 `framemd5 -pix_fmt bgra` 一致；把同样的 pal8 PNG 帧交给 `GifEncoder`，四个文件都逐字节相同。踩坑：FFmpeg 的 pal8 帧里没用到的调色板项透明度是 0，`-pix_fmt argb` 的字节序与解码器原生的 `rgb32`（小端是 BGRA）不同；应用扩展的第一个子块从标签和长度之后开始。
+
+回归：`moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render` **1263/1263**；`moon check --no-render` 0 error。
