@@ -35,7 +35,12 @@ fn main raise {
     fail("extract-cover: no input file")
   }
   let data = @fs.read_file_to_bytes(path)
-  let mf = @avf.MediaFile::open(data) catch {
+  let fetch = @avf.media_fetch_local(path, full => {
+    try @fs.read_file_to_bytes(full) |> Ok catch {
+      _ => Err("cannot read \{full}")
+    }
+  })
+  let mf = @avf.MediaFile::open(data, filename=path, fetch=Some(fetch)) catch {
     e => fail("extract-cover: \{path}: \{e.message()}")
   }
   let cover = match mf.cover() {

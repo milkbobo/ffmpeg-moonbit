@@ -31,6 +31,14 @@ let asf_guid_stream_header : Bytes = b"\x91\x07\xDC\xB7\xB7\xA9\xCF\x11\x8E\xE6\
 let asf_guid_data_header : Bytes = b"\x36\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x00\xAA\x00\x62\xCE\x6C"
 
 ///|
+/// Content Description Object (title/author/copyright/comment/rating).
+let asf_guid_comment : Bytes = b"\x33\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x00\xAA\x00\x62\xCE\x6C"
+
+///|
+/// Extended Content Description Object (generic string metadata).
+let asf_guid_ext_content : Bytes = b"\x40\xA4\xD0\xD2\x07\xE3\xD2\x11\x97\xF0\x00\xA0\xC9\x5E\xA8\x50"
+
+///|
 let asf_guid_audio_stream : Bytes = b"\x40\x9E\x69\xF8\x4D\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
 
 ///|
@@ -94,6 +102,8 @@ pub struct AsfDemux {
   play_duration : Int64
   tracks : Array[AsfTrack]
   packets : Array[AsfPacket]
+  /// Content description and extended string metadata.
+  tags : Array[(String, String)]
 }
 
 // ---------------------------------------------------------------------------
@@ -668,6 +678,101 @@ fn asf_parse_one_packet(
 // ---------------------------------------------------------------------------
 
 ///|
+fn asf_tag_set(tags : Array[(String, String)], key : String, value : String) -> Unit {
+  let lower = key.to_lower()
+  for i, pair in tags {
+    if pair.0.to_lower() == lower {
+      tags[i] = (pair.0, value)
+      return
+    }
+  }
+  tags.push((key, value))
+}
+
+///|
+/// Decode a NUL-terminated UTF-16LE byte string.
+fn asf_str16le(data : Bytes, start : Int32, size : Int32) -> String {
+  let chars : Array[Char] = []
+  let mut i = 0
+  while i + 1 < size {
+    let mut unit = asf_u16(data, start + i)
+    i += 2
+    if unit == 0 { break }
+    if unit >= 0xD800 && unit <= 0xDBFF && i + 1 < size {
+      let low = asf_u16(data, start + i)
+      if low >= 0xDC00 && low <= 0xDFFF {
+        unit = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00)
+        i += 2
+      }
+    }
+    chars.push(unit.unsafe_to_char())
+  }
+  String::from_array(chars)
+}
+
+///|
+/// `asf_read_content_desc`: five byte lengths followed by UTF-16LE strings.
+fn asf_read_content_desc(
+  data : Bytes,
+  body : Int32,
+  size : Int32,
+  tags : Array[(String, String)],
+) -> Unit {
+  if size < 10 { return }
+  let keys = ["title", "author", "copyright", "comment", "rating"]
+  let mut pos = body
+  for key in keys {
+    if pos + 2 > body + size { return }
+    let len = asf_u16(data, pos)
+    pos += 2
+    if pos.to_int64() + len.to_int64() > body.to_int64() + size.to_int64() {
+      return
+    }
+    if len >= 2 {
+      let value = asf_str16le(data, pos, len.to_int())
+      if value != "" { asf_tag_set(tags, key, value) }
+    }
+    pos += len.to_int()
+  }
+}
+
+///|
+/// `asf_read_ext_content_desc`: name/value pairs; Unicode strings (type 0)
+/// are retained, binary values are skipped.
+fn asf_read_ext_content_desc(
+  data : Bytes,
+  body : Int32,
+  size : Int32,
+  tags : Array[(String, String)],
+) -> Unit {
+  if size < 2 { return }
+  let count = asf_u16(data, body)
+  let mut pos = body + 2
+  for _ in 0..<count {
+    if pos + 2 > body + size { return }
+    let name_len = asf_u16(data, pos)
+    pos += 2
+    if pos.to_int64() + name_len.to_int64() > body.to_int64() + size.to_int64() {
+      return
+    }
+    let name = asf_str16le(data, pos, name_len.to_int())
+    pos += name_len.to_int()
+    if pos + 4 > body + size { return }
+    let value_type = asf_u16(data, pos)
+    let value_len = asf_u16(data, pos + 2)
+    pos += 4
+    if pos.to_int64() + value_len.to_int64() > body.to_int64() + size.to_int64() {
+      return
+    }
+    if value_type == 0 && value_len >= 2 {
+      let value = asf_str16le(data, pos, value_len.to_int())
+      if name != "" { asf_tag_set(tags, name, value) }
+    }
+    pos += value_len.to_int()
+  }
+}
+
+///|
 /// Parse an ASF/WMA file: header objects (File/Stream Properties) and the
 /// Data Object packets.
 pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
@@ -684,6 +789,7 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
   let mut play_duration = 0L
   let tracks : Array[AsfTrack] = []
   let packets : Array[AsfPacket] = []
+  let tags : Array[(String, String)] = []
   // Payload extension systems by ASF stream number (`ASFContext.streams`).
   let payload_exts : Array[Array[(Int32, Int32)]] = Array::makei(128, _ => [])
   let mut data_start = -1
@@ -711,6 +817,10 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
           play_duration = asf_u64(data, body + 40) / 10000L - preroll.to_int64()
         }
       }
+    } else if guid == asf_guid_comment {
+      asf_read_content_desc(data, body, body_size, tags)
+    } else if guid == asf_guid_ext_content {
+      asf_read_ext_content_desc(data, body, body_size, tags)
     } else if guid == asf_guid_stream_header {
       match asf_parse_stream_properties(data, body, body_size) {
         Some(track) => tracks.push(track)
@@ -780,5 +890,5 @@ pub fn av_asf_open(data : Bytes) -> Result[AsfDemux, String] {
     }
     pos = pos + packet_size
   }
-  Ok({ packet_size, preroll, play_duration, tracks, packets, })
+  Ok({ packet_size, preroll, play_duration, tracks, packets, tags, })
 }

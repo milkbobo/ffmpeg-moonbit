@@ -24,6 +24,7 @@ fn MediaFile::stream_timebase(
   index : Int32,
 ) -> (Double, Double)? {
   match self.source {
+    Concat(demux) => Some((demux.rates[index.to_int()], 0.0))
     Mov(movie, _) => {
       let track = movie.tracks[index]
       if track.timescale > 0U {

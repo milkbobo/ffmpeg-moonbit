@@ -167,6 +167,24 @@ fn hls_write_media_playlist_impl(
   key_uri : String?,
   key_iv : Bytes?,
 ) -> String {
+  let mut needs_map_version = map_uri is Some(_) || map_byterange is Some(_)
+  let mut needs_range_version = needs_map_version
+  for entry in segments {
+    if entry.map_uri is Some(_) || entry.map_byterange is Some(_) {
+      needs_map_version = true
+      needs_range_version = true
+    }
+    if entry.byterange is Some(_) {
+      needs_range_version = true
+    }
+  }
+  let version = if version < 7 && needs_map_version {
+    7
+  } else if version < 4 && needs_range_version {
+    4
+  } else {
+    version
+  }
   let mut max_duration = 0.0
   for entry in segments {
     if entry.duration > max_duration {

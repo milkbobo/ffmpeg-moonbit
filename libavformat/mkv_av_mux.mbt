@@ -239,7 +239,6 @@ fn mkv_av_blocks(mux : MkvAvMuxer) -> Array[MkvAvBlock] {
   // DTS, while the SimpleBlock timecode keeps the presentation timestamp.
   let mut video_dts = 0L
   let audio_offset = mux.audio_offset_ms()
-  let mut audio_dts = audio_offset
   let mut audio_total = 0
   for e in mux.events {
     if e.track == 2 {
@@ -269,9 +268,9 @@ fn mkv_av_blocks(mux : MkvAvMuxer) -> Array[MkvAvBlock] {
       video_dts = video_dts + e.duration_ms.to_int64()
       d
     } else if e.track == 2 {
-      let d = audio_dts
-      audio_dts = audio_dts + e.duration_ms.to_int64()
-      d
+      // Audio has no B-frame reordering; keep DTS on the declared PTS instead
+      // of accumulating millisecond-rounded durations.
+      pts
     } else {
       pts
     }

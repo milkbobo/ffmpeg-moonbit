@@ -1,8 +1,48 @@
 ///|
-/// ASF (`.wma`) file muxer from FFmpeg 9.0.3 `asfenc.c`
-/// (LGPL-2.1-or-later) for one audio stream in a seekable file: the header
-/// objects, then fixed-size data packets carrying the frame payloads.
+/// Video stream parameters for the ASF muxer. Video is stream 1; when audio is
+/// present it is stream 2, matching the common FFmpeg WMV layout.
+pub struct AsfVideoStreamConfig {
+  codec_tag : UInt32
+  codec_name : String
+  width : Int32
+  height : Int32
+  bit_rate : Int32
+  bits_per_sample : Int32
+  extradata : Bytes
+}
+
+///|
+pub fn AsfVideoStreamConfig::new(
+  codec_tag~ : String,
+  codec_name~ : String,
+  width~ : Int32,
+  height~ : Int32,
+  bit_rate~ : Int32 = 0,
+  bits_per_sample~ : Int32 = 24,
+  extradata~ : Bytes = b"",
+) -> AsfVideoStreamConfig {
+  let mut tag = 0U
+  if codec_tag.length() == 4 {
+    for i in 0..<4 {
+      tag = tag | (codec_tag[i].to_int().reinterpret_as_uint() << (8 * i))
+    }
+  }
+  { codec_tag: tag, codec_name, width, height, bit_rate, bits_per_sample, extradata }
+}
+
+///|
+pub(all) struct AsfIndexEntry {
+  packet_number : UInt32
+  packet_count : UInt16
+}
+
+///|
+/// ASF (`.wma`/`.wmv`) file muxer from FFmpeg 9.0.3 `asfenc.c`
+/// (LGPL-2.1-or-later): header objects, fixed-size data packets and an optional
+/// simple index for video keyframes.
 pub struct AsfMuxer {
+  has_audio : Bool
+  video : AsfVideoStreamConfig?
   sample_rate : Int32
   channels : Int32
   bit_rate : Int32
@@ -23,6 +63,13 @@ pub struct AsfMuxer {
   /// Payload headers and payload data of the packet being filled.
   packet_buf : Array[Byte]
   mut seq : Int32
+  mut video_seq : Int32
+  mut index : Array[AsfIndexEntry]
+  mut next_start_sec : Int32
+  mut next_packet_number : UInt32
+  mut next_packet_count : UInt16
+  mut maximum_packet : UInt16
+  mut end_sec : Int32
   mut nb_packets : UInt64
   /// Presentation end of the last frame, in 100 ns units.
   mut duration : Int64
@@ -102,6 +149,14 @@ let asf_mux_guid_ext_content : Bytes = b"\x40\xA4\xD0\xD2\x07\xE3\xD2\x11\x97\xF
 let asf_mux_guid_conceal_spread : Bytes = b"\x50\xCD\xC3\xBF\x8F\x61\xCF\x11\x8B\xB2\x00\xAA\x00\xB4\xE2\x20"
 
 ///|
+/// `ff_asf_video_conceal_none`. */
+let asf_mux_guid_video_conceal_none : Bytes = b"\x00\x57\xFB\x20\x55\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
+
+///|
+/// `ff_asf_simple_index_header`. */
+let asf_mux_guid_simple_index : Bytes = b"\x90\x08\x00\x33\xB1\xE5\xCF\x11\x89\xF4\x00\xA0\xC9\x03\x49\xCB"
+
+///|
 /// `ff_asf_comment_header`, the content description. */
 let asf_mux_guid_comment : Bytes = b"\x33\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x00\xAA\x00\x62\xCE\x6C"
 
@@ -114,8 +169,9 @@ let asf_mux_guid_codec_list : Bytes = b"\x40\x52\xD1\x86\x1D\x31\xD0\x11\xA3\xA4
 let asf_mux_guid_codec_list1 : Bytes = b"\x41\x52\xD1\x86\x1D\x31\xD0\x11\xA3\xA4\x00\xA0\xC9\x03\x48\xF6"
 
 ///|
-/// Create the muxer. `codec_tag` is the WAVEFORMATEX tag (0x0160 for WMA v1,
-/// 0x0161 for WMA v2) and `extradata` the bytes after its `cbSize` field.
+/// Create an audio or audio+video muxer. `codec_tag` is the WAVEFORMATEX tag
+/// (0x0160 for WMA v1, 0x0161 for WMA v2). Video, when present, is stream 1 and
+/// audio is stream 2.
 pub fn AsfMuxer::new(
   sample_rate~ : Int32,
   channels~ : Int32,
@@ -126,14 +182,59 @@ pub fn AsfMuxer::new(
   extradata~ : Bytes = b"",
   tags~ : Array[(String, String)] = [],
   packet_size~ : Int32 = 3200,
+  video~ : AsfVideoStreamConfig? = None,
+) -> Result[AsfMuxer, String] {
+  guard codec_tag != 0 && codec_tag <= 0xffff else {
+    return Err("asf: invalid codec tag")
+  }
+  match video {
+    Some(v) =>
+      if v.width <= 0 || v.height <= 0 || v.codec_tag == 0U {
+        return Err("asf: invalid video stream parameters")
+      }
+    None => ()
+  }
+  asf_mux_init(
+    sample_rate, channels, bit_rate, block_align, codec_tag, codec_name,
+    extradata, true, video, tags, packet_size,
+  )
+}
+
+///|
+/// Create a video-only ASF/WMV muxer.
+pub fn AsfMuxer::new_video(
+  video~ : AsfVideoStreamConfig,
+  tags~ : Array[(String, String)] = [],
+  packet_size~ : Int32 = 3200,
+) -> Result[AsfMuxer, String] {
+  guard video.width > 0 && video.height > 0 && video.codec_tag != 0U else {
+    return Err("asf: invalid video stream parameters")
+  }
+  asf_mux_init(
+    0, 0, 0, 0, 0U, "", b"", false, Some(video), tags, packet_size,
+  )
+}
+
+///|
+fn asf_mux_init(
+  sample_rate : Int32,
+  channels : Int32,
+  bit_rate : Int32,
+  block_align : Int32,
+  codec_tag : UInt32,
+  codec_name : String,
+  extradata : Bytes,
+  has_audio : Bool,
+  video : AsfVideoStreamConfig?,
+  tags : Array[(String, String)],
+  packet_size : Int32,
 ) -> Result[AsfMuxer, String] {
   guard packet_size >= 100 && packet_size <= 65536 else {
     return Err("asf: packet size must be in 100..=65536")
   }
-  guard codec_tag != 0 && codec_tag <= 0xffff else {
-    return Err("asf: invalid codec tag")
-  }
   Ok({
+    has_audio,
+    video,
     sample_rate,
     channels,
     bit_rate,
@@ -150,6 +251,13 @@ pub fn AsfMuxer::new(
     packet_nb_payloads: 0,
     packet_buf: [],
     seq: 1,
+    video_seq: 1,
+    index: [],
+    next_start_sec: 0,
+    next_packet_number: 0U,
+    next_packet_count: 0U.to_uint16(),
+    maximum_packet: 0U.to_uint16(),
+    end_sec: 0,
     nb_packets: 0UL,
     duration: 0L,
     output: [],
@@ -157,24 +265,89 @@ pub fn AsfMuxer::new(
 }
 
 ///|
-/// Add one coded frame. Audio is never a key frame, so the file gets no
-/// simple index. `pts_ms` and `duration_ms` are the packet's timestamps in
-/// the muxer's 1/1000 time base.
+/// Add one coded audio frame. Audio is never a key frame. `pts_ms` and
+/// `duration_ms` use the muxer's 1/1000 time base.
 pub fn AsfMuxer::write_packet(
   self : AsfMuxer,
   packet : Bytes,
   pts_ms : Int64,
   duration_ms : Int64,
 ) -> Result[Unit, String] {
+  guard self.has_audio else { return Err("asf: muxer has no audio stream") }
   guard pts_ms >= -asf_mux_preroll else {
     return Err("asf: input pts is invalid")
   }
   let end = pts_ms * 10000L + duration_ms * 10000L
-  if end > self.duration {
-    self.duration = end
-  }
-  self.put_frame(pts_ms, packet)
+  if end > self.duration { self.duration = end }
+  let stream_number = if self.video is Some(_) { 2 } else { 1 }
+  self.put_frame(pts_ms, packet, stream_number, self.seq, false, true)
+  self.seq += 1
   Ok(())
+}
+
+///|
+/// Add one coded video frame. Keyframes update the ASF simple index.
+pub fn AsfMuxer::write_video_packet(
+  self : AsfMuxer,
+  packet : Bytes,
+  pts_ms : Int64,
+  duration_ms : Int64,
+  keyframe~ : Bool,
+) -> Result[Unit, String] {
+  guard self.video is Some(_) else { return Err("asf: muxer has no video stream") }
+  guard pts_ms >= -asf_mux_preroll else {
+    return Err("asf: input pts is invalid")
+  }
+  let end = pts_ms * 10000L + duration_ms * 10000L
+  if end > self.duration { self.duration = end }
+  let packet_number = self.nb_packets.to_uint()
+  self.put_frame(pts_ms, packet, 1, self.video_seq, keyframe, false)
+  self.video_seq += 1
+  let start_sec = ((asf_mux_preroll * 10000L + pts_ms * 10000L + 9999999L) /
+    10000000L).to_int()
+  if keyframe {
+    let count = (self.nb_packets - packet_number.to_uint64()).to_uint16()
+    self.update_index(start_sec, packet_number, count)
+  }
+  self.end_sec = start_sec
+  Ok(())
+}
+
+///|
+/// `update_index`: fill one-second index slots up to `start_sec`.
+fn AsfMuxer::update_index(
+  self : AsfMuxer,
+  start_sec : Int32,
+  packet_number : UInt32,
+  packet_count : UInt16,
+) -> Unit {
+  if start_sec > self.next_start_sec {
+    if self.next_start_sec == 0 {
+      self.next_packet_number = packet_number
+      self.next_packet_count = packet_count
+    }
+    if start_sec > self.index.length() {
+      let old = self.index
+      let empty : AsfIndexEntry = {
+        packet_number: 0U, packet_count: 0U.to_uint16(),
+      }
+      self.index = Array::makei(start_sec, i => {
+        if i < old.length() { old[i] } else { empty }
+      })
+    }
+    let mut i = self.next_start_sec
+    while i < start_sec {
+      self.index[i] = {
+        packet_number: self.next_packet_number,
+        packet_count: self.next_packet_count,
+      }
+      i += 1
+    }
+  }
+  if packet_count > self.maximum_packet { self.maximum_packet = packet_count }
+  self.next_packet_number = packet_number
+  self.next_packet_count = packet_count
+  self.next_start_sec = start_sec
 }
 
 ///|
@@ -185,20 +358,53 @@ pub fn AsfMuxer::finish(self : AsfMuxer) -> Bytes {
   }
   let data_size = asf_mux_data_header_size.to_int64() +
     self.output.length().to_int64()
-  let header = self.write_header(data_size)
-  let out : Array[Byte] = []
-  for byte in header {
-    out.push(byte)
+  if self.next_start_sec != 0 {
+    self.update_index(self.end_sec + 1, 0U, 0U.to_uint16())
   }
-  for byte in self.output {
-    out.push(byte)
+  let index = if self.next_start_sec == 0 {
+    b""
+  } else {
+    self.write_simple_index()
+  }
+  let header = self.write_header(data_size, index.length())
+  let out : Array[Byte] = []
+  for byte in header { out.push(byte) }
+  for byte in self.output { out.push(byte) }
+  for byte in index { out.push(byte) }
+  Bytes::from_array(out)
+}
+
+///|
+/// `asf_write_index`: the simple index follows the Data Object.
+fn AsfMuxer::write_simple_index(self : AsfMuxer) -> Bytes {
+  let out : Array[Byte] = []
+  for byte in asf_mux_guid_simple_index { out.push(byte) }
+  asf_mux_u64(
+    out,
+    (56 + 6 * self.index.length()).to_int64().reinterpret_as_uint64(),
+  )
+  for _ in 0..<16 { out.push(0) } // file id
+  asf_mux_u64(out, 10000000UL)
+  asf_mux_u32(out, self.maximum_packet.to_uint())
+  asf_mux_u32(out, self.index.length().reinterpret_as_uint())
+  for entry in self.index {
+    asf_mux_u32(out, entry.packet_number)
+    asf_mux_u16(out, entry.packet_count.to_uint())
   }
   Bytes::from_array(out)
 }
 
 ///|
 /// `put_frame`: split a media object into payloads over data packets.
-fn AsfMuxer::put_frame(self : AsfMuxer, timestamp : Int64, buf : Bytes) -> Unit {
+fn AsfMuxer::put_frame(
+  self : AsfMuxer,
+  timestamp : Int64,
+  buf : Bytes,
+  stream_number : Int32,
+  sequence_number : Int32,
+  keyframe : Bool,
+  is_audio : Bool,
+) -> Unit {
   let m_obj_size = buf.length()
   let multi_payload_headers = asf_mux_packet_header_min_size +
     1 +
@@ -223,8 +429,9 @@ fn AsfMuxer::put_frame(self : AsfMuxer, timestamp : Int64, buf : Bytes) -> Unit 
         asf_mux_payload_header_multiple -
         asf_mux_packet_header_min_size -
         1
-      // Audio payloads never span two packets when they fit into one.
-      if frag_len1 < payload_len ||
+      // Audio payloads never span two packets when they fit into one; video
+      // may continue the same media object in the next packet.
+      if (is_audio && frag_len1 < payload_len) ||
         timestamp > self.packet_timestamp_start + 0xffffL {
         self.flush_packet()
         continue
@@ -238,6 +445,9 @@ fn AsfMuxer::put_frame(self : AsfMuxer, timestamp : Int64, buf : Bytes) -> Unit 
         payload_len = frag_len1 - 2
       }
       self.put_payload_header(
+        stream_number,
+        sequence_number,
+        keyframe,
         timestamp + asf_mux_preroll,
         m_obj_size,
         m_obj_offset,
@@ -266,21 +476,23 @@ fn AsfMuxer::put_frame(self : AsfMuxer, timestamp : Int64, buf : Bytes) -> Unit 
       self.flush_packet()
     }
   }
-  self.seq += 1
 }
 
 ///|
 /// `put_payload_header`.
 fn AsfMuxer::put_payload_header(
   self : AsfMuxer,
+  stream_number : Int32,
+  sequence_number : Int32,
+  keyframe : Bool,
   presentation_time : Int64,
   m_obj_size : Int32,
   m_obj_offset : Int32,
   payload_len : Int32,
 ) -> Unit {
   let buf = self.packet_buf
-  asf_mux_u8(buf, 1) // stream number, no key frame flag
-  asf_mux_u8(buf, self.seq & 0xff) // media object number
+  asf_mux_u8(buf, stream_number | (if keyframe { 0x80 } else { 0 }))
+  asf_mux_u8(buf, sequence_number & 0xff) // media object number
   asf_mux_u32(buf, m_obj_offset.reinterpret_as_uint())
   asf_mux_u8(buf, 0x08) // replicated data length
   asf_mux_u32(buf, m_obj_size.reinterpret_as_uint())
@@ -348,7 +560,7 @@ fn AsfMuxer::flush_packet(self : AsfMuxer) -> Unit {
 
 ///|
 /// `asf_write_header1` for the final header, followed by the data object.
-fn AsfMuxer::write_header(self : AsfMuxer, data_size : Int64) -> Bytes {
+fn AsfMuxer::write_header(self : AsfMuxer, data_size : Int64, index_size : Int32) -> Bytes {
   let out : Array[Byte] = []
   for byte in asf_guid_header {
     out.push(byte)
@@ -366,10 +578,12 @@ fn AsfMuxer::write_header(self : AsfMuxer, data_size : Int64) -> Bytes {
       has_title = true
     }
   }
+  let stream_count = (if self.has_audio { 1 } else { 0 }) +
+    (if self.video is Some(_) { 1 } else { 0 })
   let chunks = 3 +
     (if has_title { 1 } else { 0 }) +
     (if self.tags.length() != 0 { 1 } else { 0 }) +
-    1
+    stream_count
   asf_mux_u32(out, chunks.reinterpret_as_uint())
   asf_mux_u8(out, 1)
   asf_mux_u8(out, 2)
@@ -393,10 +607,14 @@ fn AsfMuxer::write_header(self : AsfMuxer, data_size : Int64) -> Bytes {
   asf_mux_u32(out, 2) // seekable, not broadcast
   asf_mux_u32(out, self.packet_size.reinterpret_as_uint())
   asf_mux_u32(out, self.packet_size.reinterpret_as_uint())
+  let total_bit_rate = self.bit_rate + (match self.video {
+    Some(video) => video.bit_rate
+    None => 0
+  })
   asf_mux_u32(
     out,
-    if self.bit_rate != 0 {
-      self.bit_rate.reinterpret_as_uint()
+    if total_bit_rate != 0 {
+      total_bit_rate.reinterpret_as_uint()
     } else {
       0xFFFFFFFFU
     },
@@ -449,62 +667,89 @@ fn AsfMuxer::write_header(self : AsfMuxer, data_size : Int64) -> Bytes {
     asf_mux_end_object(out, hpos)
   }
 
-  // Stream_Properties_Object with the WAVEFORMATEX and the error
-  // correction data.
-  let hpos = asf_mux_begin_object(out, asf_guid_stream_header)
-  for byte in asf_guid_audio_stream {
-    out.push(byte)
+  // Stream_Properties_Objects, video first then audio.
+  if self.video is Some(video) {
+    let hpos = asf_mux_begin_object(out, asf_guid_stream_header)
+    for byte in asf_guid_video_stream { out.push(byte) }
+    for byte in asf_mux_guid_video_conceal_none { out.push(byte) }
+    asf_mux_u64(out, 0)
+    asf_mux_u32(out, (0x33 + video.extradata.length()).reinterpret_as_uint())
+    asf_mux_u32(out, 0)
+    asf_mux_u16(out, 1)
+    asf_mux_u32(out, 0)
+    asf_mux_u32(out, video.width.reinterpret_as_uint())
+    asf_mux_u32(out, video.height.reinterpret_as_uint())
+    asf_mux_u8(out, 2)
+    asf_mux_u16(out, (40 + video.extradata.length()).reinterpret_as_uint())
+    asf_mux_u32(out, (40 + video.extradata.length()).reinterpret_as_uint())
+    asf_mux_u32(out, video.width.reinterpret_as_uint())
+    asf_mux_u32(out, video.height.reinterpret_as_uint())
+    asf_mux_u16(out, 1)
+    asf_mux_u16(out, video.bits_per_sample.reinterpret_as_uint())
+    asf_mux_u32(out, video.codec_tag)
+    asf_mux_u32(
+      out,
+      (video.width * video.height * video.bits_per_sample / 8).reinterpret_as_uint(),
+    )
+    asf_mux_u32(out, 0)
+    asf_mux_u32(out, 0)
+    asf_mux_u32(out, 0)
+    asf_mux_u32(out, 0)
+    for byte in video.extradata { out.push(byte) }
+    asf_mux_end_object(out, hpos)
   }
-  for byte in asf_mux_guid_conceal_spread {
-    out.push(byte)
+  if self.has_audio {
+    let hpos = asf_mux_begin_object(out, asf_guid_stream_header)
+    for byte in asf_guid_audio_stream { out.push(byte) }
+    for byte in asf_mux_guid_conceal_spread { out.push(byte) }
+    asf_mux_u64(out, 0)
+    asf_mux_u32(out, (18 + self.extradata.length()).reinterpret_as_uint())
+    asf_mux_u32(out, 8)
+    asf_mux_u16(out, if self.video is Some(_) { 2 } else { 1 })
+    asf_mux_u32(out, 0)
+    asf_mux_u16(out, self.codec_tag & 0xffffU)
+    asf_mux_u16(out, self.channels.reinterpret_as_uint() & 0xffffU)
+    asf_mux_u32(out, self.sample_rate.reinterpret_as_uint())
+    asf_mux_u32(out, (self.bit_rate / 8).reinterpret_as_uint())
+    asf_mux_u16(out, self.block_align.reinterpret_as_uint() & 0xffffU)
+    asf_mux_u16(out, 16)
+    asf_mux_u16(out, self.extradata.length().reinterpret_as_uint())
+    for byte in self.extradata { out.push(byte) }
+    asf_mux_u8(out, 0x01)
+    asf_mux_u16(out, self.block_align.reinterpret_as_uint() & 0xffffU)
+    asf_mux_u16(out, self.block_align.reinterpret_as_uint() & 0xffffU)
+    asf_mux_u16(out, 0x0001)
+    asf_mux_u8(out, 0)
+    asf_mux_end_object(out, hpos)
   }
-  asf_mux_u64(out, 0)
-  asf_mux_u32(
-    out,
-    (18 + self.extradata.length()).to_int().reinterpret_as_uint(),
-  )
-  asf_mux_u32(out, 8)
-  asf_mux_u16(out, 1) // stream number
-  asf_mux_u32(out, 0)
-  asf_mux_u16(out, self.codec_tag & 0xffffU)
-  asf_mux_u16(out, self.channels.reinterpret_as_uint() & 0xffffU)
-  asf_mux_u32(out, self.sample_rate.reinterpret_as_uint())
-  asf_mux_u32(out, (self.bit_rate / 8).reinterpret_as_uint())
-  asf_mux_u16(out, self.block_align.reinterpret_as_uint() & 0xffffU)
-  asf_mux_u16(out, 16) // bits per sample
-  asf_mux_u16(
-    out,
-    self.extradata.length().to_int().reinterpret_as_uint() & 0xffffU,
-  )
-  for byte in self.extradata {
-    out.push(byte)
-  }
-  asf_mux_u8(out, 0x01)
-  asf_mux_u16(out, self.block_align.reinterpret_as_uint() & 0xffffU)
-  asf_mux_u16(out, self.block_align.reinterpret_as_uint() & 0xffffU)
-  asf_mux_u16(out, 0x0001)
-  asf_mux_u8(out, 0)
-  asf_mux_end_object(out, hpos)
 
   // Codec_List_Object.
   let hpos = asf_mux_begin_object(out, asf_mux_guid_codec_list)
-  for byte in asf_mux_guid_codec_list1 {
-    out.push(byte)
+  for byte in asf_mux_guid_codec_list1 { out.push(byte) }
+  asf_mux_u32(out, stream_count.reinterpret_as_uint())
+  if self.video is Some(video) {
+    asf_mux_u16(out, 1)
+    let name : Array[Byte] = []
+    asf_mux_str16le(name, video.codec_name)
+    asf_mux_u16(out, (name.length() / 2).reinterpret_as_uint())
+    for byte in name { out.push(byte) }
+    asf_mux_u16(out, 0)
+    asf_mux_u16(out, 4)
+    asf_mux_u32(out, video.codec_tag)
   }
-  asf_mux_u32(out, 1) // codec entries count
-  asf_mux_u16(out, 2) // audio codec
-  let name : Array[Byte] = []
-  asf_mux_str16le(name, self.codec_name)
-  asf_mux_u16(out, (name.length() / 2).to_int().reinterpret_as_uint())
-  for byte in name {
-    out.push(byte)
+  if self.has_audio {
+    asf_mux_u16(out, 2)
+    let name : Array[Byte] = []
+    asf_mux_str16le(name, self.codec_name)
+    asf_mux_u16(out, (name.length() / 2).reinterpret_as_uint())
+    for byte in name { out.push(byte) }
+    asf_mux_u16(out, 0)
+    asf_mux_u16(out, 2)
+    asf_mux_u16(out, self.codec_tag & 0xffffU)
   }
-  asf_mux_u16(out, 0) // no parameters
-  asf_mux_u16(out, 2) // 16-bit codec id
-  asf_mux_u16(out, self.codec_tag & 0xffffU)
   asf_mux_end_object(out, hpos)
 
-  let file_size = out.length().to_int64() + data_size
+  let file_size = out.length().to_int64() + data_size + index_size.to_int64()
   asf_mux_put_u64(
     out,
     header_size_pos,

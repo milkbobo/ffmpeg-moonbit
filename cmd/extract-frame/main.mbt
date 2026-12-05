@@ -3,6 +3,7 @@
 ///
 ///   moon run cmd/extract-frame -- <media-file> [--index N]
 ///       [--format native|yuv|rgb24|bgr24] [--scale W:H] [--output out.yuv]
+///       [--seek SECONDS]
 ///
 /// Decodes the first video stream through the unified playback API and
 /// writes frame N to `--output` (default extension chosen per format):
@@ -12,7 +13,7 @@
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: extract-frame <media-file> [--index N] [--output out.yuv]")
+    println("usage: extract-frame <media-file> [--index N] [--output out.yuv] [--seek SECONDS]")
     println("  decodes the first video stream, writes frame N as planar YUV")
     return
   }
@@ -21,10 +22,23 @@ fn main raise {
   let mut format = "native"
   let mut scale : (Int32, Int32)? = None
   let mut output = ""
+  let mut seek : Double? = None
   let mut i = 1
   while i < args.length() {
     let a = args[i]
-    if a == "--scale" && i + 1 < args.length() {
+    if a == "--seek" {
+      if i + 1 >= args.length() {
+        println("extract-frame: --seek requires a value")
+        return
+      }
+      seek = Some(@string.parse_double(args[i + 1]) catch {
+        _ => {
+          println("extract-frame: --seek expects seconds, got \{args[i + 1]}")
+          return
+        }
+      })
+      i = i + 2
+    } else if a == "--scale" && i + 1 < args.length() {
       let parts : Array[StringView] = args[i + 1].split(":").collect()
       if parts.length() != 2 {
         println("extract-frame: --scale expects W:H (both even, >= 2)")
@@ -94,11 +108,29 @@ fn main raise {
     return
   }
   let data = @fs.read_file_to_bytes(path)
-  let mf = @avf.MediaFile::open(data) catch {
+  let fetch = @avf.media_fetch_local(path, full => {
+    try @fs.read_file_to_bytes(full) |> Ok catch {
+      _ => Err("cannot read \{full}")
+    }
+  })
+  let mf = @avf.MediaFile::open(data, filename=path, fetch=Some(fetch)) catch {
     e => {
       println("extract-frame: \{path}: \{e.message()}")
       return
     }
+  }
+  match seek {
+    Some(seconds) => {
+      let target = match mf.start_time_seconds() {
+        Some(start) => seconds + start
+        None => seconds
+      }
+      if !mf.seek(target) {
+        println("extract-frame: \{path}: seek is unsupported or invalid")
+        return
+      }
+    }
+    None => ()
   }
   let mut video = -1
   for i = 0; i < mf.streams().length(); i = i + 1 {

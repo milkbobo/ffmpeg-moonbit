@@ -131,6 +131,23 @@ test "hls muxer: EXT-X-MAP for fMP4 is written and parsed" {
 }
 
 ///|
+test "hls muxer: fMP4 maps match FFmpeg hlsenc playlist version 7" {
+  let text = hls_write_media_playlist(
+    [("seg0.m4s", 0.5)],
+    map_uri=Some("init.mp4"),
+  )
+  assert_true(text.contains("#EXT-X-VERSION:7\n"))
+  let playlist = av_hls_parse(text).unwrap()
+  assert_eq(playlist.version, 7)
+  assert_eq(playlist.maps.length(), 1)
+  let specs = hls_write_media_playlist_specs([
+    HlsMediaSegmentSpec::new("s0.m4s", 0.5),
+    HlsMediaSegmentSpec::new("s1.m4s", 0.5, map_uri=Some("next-init.mp4")),
+  ])
+  assert_true(specs.contains("#EXT-X-VERSION:7\n"))
+}
+
+///|
 test "hls muxer: EXT-X-KEY carries the AES-128 URI and IV" {
   let iv : Array[Byte] = []
   for i in 0..<16 {

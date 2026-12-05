@@ -59,6 +59,22 @@ test "fmp4 muxer: H.264 init and media segments round-trip" {
 }
 
 ///|
+test "fmp4 muxer: A/V fragments may contain only one track at a boundary" {
+  let avcc = @libavutil.av_base64_decode(mp4_h264_avcc_b64, 1024).unwrap()
+  let init = fmp4_av_init_segment(64, 48, 90000, avcc, 48000, 2).unwrap()
+  let video = fmp4_sample(b"\x00\x00\x00\x02\x65\x88", 3000, true)
+  let audio = fmp4_sample(b"\x11\x22", 1024, true)
+  let video_only = fmp4_av_media_segment(1, [video], []).unwrap()
+  let audio_only = fmp4_av_media_segment(2, [], [audio]).unwrap()
+  let movie = av_mov_open(fmp4_join([init, video_only, audio_only])).unwrap()
+  assert_eq(movie.tracks.length(), 2)
+  assert_eq(movie.tracks[0].samples.length(), 1)
+  assert_eq(movie.tracks[1].samples.length(), 1)
+  assert_eq(movie.tracks[0].samples[0].dts, 0L)
+  assert_eq(movie.tracks[1].samples[0].dts, 0L)
+}
+
+///|
 test "fmp4 muxer: AAC init and media segments round-trip" {
   let init = fmp4_aac_init_segment(48000, 2).unwrap()
   let seg = fmp4_media_segment(1, 1, 0L, [

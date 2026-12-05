@@ -1,0 +1,56 @@
+///|
+/// `remux` - rewrite a media file without re-encoding.
+///
+///   moon run cmd/remux -- input --output output [--format FORMAT]
+///
+/// ASF supports H.264/MJPEG + WMA; MPEG-TS and Matroska currently support
+/// H.264 + AAC. The output container is inferred from the extension unless
+/// `--format` is supplied.
+fn main raise {
+  let args = @env.args()
+  if args.length() < 2 {
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska]")
+    return
+  }
+  let mut input = ""
+  let mut output = ""
+  let mut format = ""
+  let mut i = 1
+  while i < args.length() {
+    let a = args[i]
+    if (a == "--output" || a == "--format") && i + 1 < args.length() {
+      if a == "--output" { output = args[i + 1] } else { format = args[i + 1] }
+      i += 2
+    } else if a == "--output" || a == "--format" {
+      fail("remux: \{a} requires a value")
+    } else if input == "" {
+      input = a
+      i += 1
+    } else {
+      fail("remux: unexpected extra argument \{a}")
+    }
+  }
+  if input == "" || output == "" { fail("remux: input and --output are required") }
+  if format == "" {
+    let lower = output.to_lower()
+    format = if lower.has_suffix(".wmv") || lower.has_suffix(".wma") || lower.has_suffix(".asf") {
+      "asf"
+    } else if lower.has_suffix(".ts") || lower.has_suffix(".m2ts") {
+      "mpegts"
+    } else if lower.has_suffix(".mkv") || lower.has_suffix(".webm") {
+      "matroska"
+    } else {
+      fail("remux: cannot infer output format; use --format")
+    }
+  }
+  let data = @fs.read_file_to_bytes(input)
+  let remuxed = match @avf.av_remux_to(data, output_format=format) {
+    Ok(v) => v
+    Err(e) => {
+      println("remux: \{input}: \{e}")
+      fail("remux failed")
+    }
+  }
+  @fs.write_bytes_to_file(output, remuxed)
+  println("input=\{input} output=\{output} format=\{format} bytes=\{remuxed.length()}")
+}

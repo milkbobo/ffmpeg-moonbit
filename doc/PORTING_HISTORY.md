@@ -20304,3 +20304,118 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - `moon test` 一次只能带一个文件路径，多个 `-f` 也不行，逐个跑。
   - `av_base64_decode` 的入参是 `Bytes`，数据表要用 `b"..."` 而不是 `String`。
   - 用到 `fail`/`unwrap`/`assert_eq` 的测试辅助函数要标 `raise`，否则报错落在调用处的类型不匹配上，不容易看出根因。
+
+## §700 concat 解复用器：ffconcat 脚本、跨文件时间轴与资源回调（2026-12-05）
+
+继 §699 继续迁移常用功能。新片对照 FFmpeg 9.0.3 `libavformat/concatdec.c`，补齐仓库里没有的虚拟拼接解复用器。
+
+- **探测与解析（`libavformat/concat.mbt`，新建）**：`ffconcat version 1.0` 精确探测；支持 `file`、`duration`、`inpoint`、`outpoint`、注释与单引号文件名。默认 safe 模式拒绝 `..`、隐藏文件、反斜杠和其他不安全路径；不支持的指令显式报错，不静默忽略。
+- **资源边界**：沿用 HLS/DASH 的 `MediaFetch`。文件名相对清单 URL 解析，调用方可用 `media_fetch_from_map`、本地文件 reader 或网络 reader。`MediaFile::open` 新增可选 `fetch` 参数，普通文件调用保持兼容。
+- **时间轴**：按清单顺序物化 packet；后一个文件的起点是前一个文件的 `start_time + duration`。`inpoint` 之前的包被裁掉，`outpoint` 及之后的包被排除；时间戳先用 `av_rescale` 在微秒与轨道时基间换算，避免浮点 rounding 漂移。流数或编解码参数变化时拒绝拼接。
+- **播放与 seek**：`Source::Concat` 接入 `next_packet`、`duration_seconds` 和 `stream_timebase`；`ConcatDemux::seek(seconds)` 在物化 packet 表上按解码顺序扫描（B 帧的 PTS 不保证单调）。`MediaFile::seek` 同时支持 concat、MKV 和 MPEG-TS。
+- **边界**：当前是内存物化实现，不移植 FFmpeg 的流式跨文件读取；不支持 `stream`/`exact_stream_id`、file/stream metadata、自动 H.264 Annex B 转换和递归 concat。
+
+验证：`libavformat/concat_wbtest.mbt` **3/3**，覆盖 WAV 跨文件拼接、显式 duration、inpoint/outpoint、safe 路径、探测、统一播放入口和 seek。
+
+## §701 MKV / MPEG-TS 视频播放补强：尺寸、关键帧与统一 seek（2026-12-05）
+
+先核查既有覆盖，再补三个实际缺口：MKV  facade 用的是像素尺寸而非 display/codec 尺寸；MPEG-TS 视频宽高一直为 0，且只有 H.264 有关键帧标记；统一播放层没有 seek。
+
+- **MKV 尺寸（`playback.mbt`）**：改用 `mkv_track_codec_parameters` 的 width/height，跟随 FFmpeg 对 `<unset>` display 尺寸的回退语义。
+- **TS 视频元数据（`playback_ts.mbt`）**：从首个视频 PES 解析 H.264 SPS（含 crop）、HEVC SPS、VP9 frame header 或 AV1 sequence header，填入 `StreamInfo.width/height`；H.264/HEVC 同时保留 Annex B extradata。
+- **TS 关键帧**：H.264 保持 IDR 判定；HEVC 按 IRAP NAL（BLA/IDR/CRA，类型 16–23）；VP9/AV1 读各自 frame header。新增 `ff_hevc5_packet_split_annexb` 公共包装，避免 libavformat 构造只读的 `H2645Codec` 枚举值。
+- **统一 seek（`MediaFile::seek`）**：MKV 在已解析 packet 表上选目标时间之前最近的关键帧；TS 重置音频/视频游标并定位到目标时间之前的 IRAP/IDR PES。返回 `false` 表示该 source 不支持或参数无效。
+
+验证：`libavformat/playback_mkv_ts_video_wbtest.mbt` **3/3**，覆盖 MKV display 尺寸与关键帧跳转、H.264 TS 的 64×48 SPS 尺寸/Annex B extradata/IDR，以及真实 HEVC+AAC TS 的 64×48 尺寸和按 IRAP seek。
+
+## §702 fMP4 / HLS 分片边界补强（2026-12-05）
+
+既有 fMP4 已覆盖 H.264/HEVC/AV1/VP9 视频和 AAC/Opus/AC-3/E-AC-3 音频；本片补实际分片边界，而不是新增编码器。
+
+- **fMP4 单轨边界（`fmp4_mux.mbt`）**：`fmp4_av_media_segment` 允许视频或音频某一轨的 sample run 为空，只要另一轨非空。空轨不写 `traf`，非空轨的 `trun` data offset 按实际 `moof` 大小和前置 payload 计算；两个都为空仍报错。这样音视频分片时长不一致时不会被迫塞空包。
+- **HLS fMP4 版本（`hls_mux.mbt`）**：存在全局或 per-segment `EXT-X-MAP` 时，把 playlist version 提升到 **7**，与 Docker FFmpeg 9.0.3 `hlsenc` 生成的 fMP4 HLS 一致；仅有 BYTERANGE 时最低为 4。显式更高的版本保留。
+- **参考对拍**：用 `ffmpeg-903-ref:n9.0.3` 生成 64×48 H.264 + AAC、`-hls_segment_type fmp4 -hls_flags independent_segments` 的参考清单，确认其头部为 `#EXT-X-VERSION:7`、`#EXT-X-MAP:URI="init.mp4"`。
+
+验证：`fmp4_mux_wbtest.mbt` **11/11**（新增单轨分片边界回读），`hls_mux_wbtest.mbt` **15/15**（新增 version 7 对拍）；原有真实 fMP4/HLS 解码回归继续通过。
+
+## §703 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1223/1223** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**；仅有仓库既有的 unused package、WMA Voice 和 playback 既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 已尝试，但 MoonBit 在生成测试命令时失败：`CreateProcessW: 文件名或扩展名太长`，没有进入测试执行；`moon test libavcodec` 与单个 `h2645_parse_wbtest.mbt` 也因同一 Windows 命令行长度限制无法启动。因此本轮不宣称全仓测试通过。
+- 工作树保留未提交改动；未执行 commit、push 或其他 Git 状态变更。
+
+## §704 concat CLI：本地清单资源读取（2026-12-05）
+
+继 §700 的 API 之后补齐命令行端到端路径。
+
+- **本地 fetch 适配器（`libavformat/playback_fetch.mbt`）**：新增 `media_fetch_parent_dir`、`media_fetch_join_path` 和 `media_fetch_local`。资源 URI 先经 `media_fetch_path_key` 收敛为安全 bare filename，再拼到清单所在目录；拒绝编码分隔符、`..` 和空资源名。
+- **CLI 接线**：`probe`、`dump-packets`、`decode-audio`、`extract-frame`、`extract-cover` 在打开输入前构造本地 `MediaFetch` 并传入 `MediaFile::open`。`decode_audio_file` 新增可选 `fetch` 参数，普通单文件调用不变。
+- **验证**：`playback_fetch_test.mbt` **7/7**。用 `scratch/gen_concat_cli.mbtx` 生成两个 0.1 秒 WAV 与 ffconcat 清单后，实际运行 `probe` 得到 `format_name=concat`、0.2 秒；`dump-packets` 输出 4 个包；`decode-audio` 输出 8820 个样本/声道。
+
+## §705 ASF 视频写入器：H.264/MJPEG、A/V 流与 simple index（2026-12-05）
+
+对照 FFmpeg 9.0.3 `libavformat/asfenc.c`，把此前只有音频的 `AsfMuxer` 扩成视频-only 或视频+音频封装器。
+
+- **视频配置**：新增 `AsfVideoStreamConfig`（FourCC、codec name、宽高、码率、位深、extradata）。`AsfMuxer::new(..., video~)` 写视频+音频，`AsfMuxer::new_video` 写视频-only；视频固定为 ASF stream 1，音频在有视频时为 stream 2。
+- **流属性**：写 `ff_asf_video_stream` / `ff_asf_video_conceal_none`、`BITMAPINFOHEADER` 与 extradata；codec list 按视频/音频顺序写 32 位 FourCC 或 16 位 WAVEFORMATEX tag。文件属性的总码率为各流码率之和。
+- **payload**：`write_video_packet` 写关键帧标志（stream number 的 `0x80` 位），视频媒体对象可跨数据包；音频仍按原规则打包。每条流独立维护 media object sequence。
+- **simple index**：按一秒间隔更新 keyframe 的 packet number/count，收尾写 `ff_asf_simple_index_header`；音频-only 不写索引，原有字节输出保持不变。
+- **回归**：`asf_video_mux_wbtest.mbt` **3/3**，覆盖 H.264 视频-only、H.264+WMA、MJPEG+WMA 的流属性/extradata/packet 数据/时间戳/关键帧，以及缺流和非法参数负例；原 `asf_mux_wbtest.mbt` **2/2** 的音频逐字节对拍继续通过。
+- **FFmpeg 对拍**：用 Docker `ffmpeg-903-ref:n9.0.3` 生成 160×120、25 fps、0.4 秒的 H.264 与 MJPEG 视频-only WMV，再把源 packet 交给新封装器重写。FFmpeg 9.0.3 对两个重写文件的逐帧 `framemd5` 与源文件完全一致；`-ss 0.2`  seek 也命中相同帧。未宣称整文件与 FFmpeg 字节相同。
+
+## §706 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1227/1227** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 再次尝试，仍在测试命令生成阶段报 `CreateProcessW: 文件名或扩展名太长`，未进入执行。
+- 工作树保留未提交改动；未执行 commit、push 或其他 Git 状态变更。
+
+## §707 ASF 重封装 CLI：音频/视频/A-V 端到端重写（2026-12-05）
+
+继 §705 的封装器之后补齐命令行入口。
+
+- **库 helper（`libavformat/asf_remux.mbt`，新建）**：`av_asf_remux(data, packet_size~)` 接受音频-only、视频-only 或视频+WMA 的 ASF/WMV，保留 coded packet 字节、PTS、关键帧和流参数。每条流的时长从同流下一个 packet 的 PTS 差推导，最后一个 packet 沿用前一个时长；元数据不由最小 ASF demuxer 保留。
+- **CLI（`cmd/remux-asf`，新建）**：`remux-asf <input> --output <output> [--packet-size N]`，直接调用 helper 并写出文件。
+- **回归**：`asf_remux_wbtest.mbt` **3/3**，覆盖 WMA 音频-only、H.264 视频-only、H.264+WMA、MJPEG+WMA，以及非法 packet size。
+- **FFmpeg 对拍**：实际运行 CLI 重写 0.4 秒 H.264 WMV，FFmpeg 9.0.3 对输出逐帧 `framemd5` 与源文件完全一致。
+
+## §708 MPEG-TS/MKV seek CLI：相对时间与容器起点（2026-12-05）
+
+- **API**：新增 `MediaFile::start_time_seconds`，返回 concat/MKV/TS 最早 packet 的呈现时间。TS 常用 1.4 秒 PTS 起点，不能直接把用户输入的相对秒数当绝对 PTS。
+- **CLI**：`dump-packets` 与 `extract-frame` 新增 `--seek SECONDS`。内部按 `target = seconds + start_time` 调用 `MediaFile::seek`，再按原逻辑 dump 或解码；不支持的 source 明确报错。
+- **回归**：`playback_mkv_ts_video_wbtest.mbt` 增加 MKV 起点 0.0 与真实 TS 起点 1.4 的断言，仍为 **3/3**。
+- **端到端对拍**：Docker FFmpeg 9.0.3 生成 64×48、10 fps、GOP=5 的 MKV 与 TS。两者 `--seek 0.55 --limit 1` 均落到 0.5 秒关键帧（TS 输出绝对 PTS 1900 ms）；`extract-frame --seek 0.55` 抽出的 4608 字节 YUV 与 FFmpeg `-ss 0.5` 的 MD5 完全相同：`a4bf6d6a185a57979f59f944622fc500`。
+
+## §709 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1230/1230** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 再次尝试，仍在测试命令生成阶段报 `CreateProcessW: 文件名或扩展名太长`，未进入执行。
+- 工作树保留未提交改动；未执行 commit、push 或其他 Git 状态变更。
+
+## §710 MKV/TS 音频 seek：独立音频包定位（2026-12-05）
+
+- **API**：新增 `MediaFile::seek_audio(seconds)`，在 MKV/TS/concat 的 packet 表中选择目标绝对时间之前最后一个音频包；音频包可独立解码，不受视频关键帧限制。`decode_audio_file` 新增 `seek_seconds`，内部叠加 `start_time_seconds` 后调用音频 seek。
+- **CLI**：`decode-audio --seek SECONDS` 解码尾部音频；`dump-packets --seek` 在 `--stream` 指向音频流时自动改用音频 seek，否则保持视频关键帧语义。
+- **回归**：`playback_audio_seek_wbtest.mbt` **2/2**。实测 MKV 全量 96,256 样本，`--seek 1.0` 后 49,152 样本；TS 相对 1.0 秒定位到绝对 PTS 2.2747 秒的音频包。
+
+## §711 ASF 元数据保留：Content Description 与 Extended Content Description（2026-12-05）
+
+- **解析（`libavformat/asf.mbt`）**：`AsfDemux` 新增 `tags`；读取 Content Description 的 title/author/copyright/comment/rating，以及 Extended Content Description 的 Unicode 字符串键值对。UTF-16LE 解码包含 surrogate pair，标签按大小写不敏感合并。
+- **重封装**：`av_asf_remux` 的音频-only、视频-only 和 A/V 三条路径都把 `demux.tags` 传给 `AsfMuxer`。
+- **回归与对拍**：`asf_remux_wbtest.mbt` **4/4**。Docker FFmpeg 9.0.3 生成带 title/artist/comment/genre 的 WMV，经 CLI 重封装后 `ffprobe` 的 title、artist、comment、genre、encoder 标签与源完全一致，音视频解码正常。
+
+## §712 通用 remux CLI：ASF / MPEG-TS / Matroska（2026-12-05）
+
+- **支持矩阵**：新增 `cmd/remux` 与 `av_remux_to`。ASF 复用 `av_asf_remux`（H.264/MJPEG + WMA）；MPEG-TS 与 Matroska 当前支持一条 H.264 视频和一条 AAC 音频。输出格式按扩展名推断，也可用 `--format` 显式指定；不支持的组合返回明确错误。
+- **TS**：把 PES 中的 ADTS 帧拆成 AAC access unit，按 90 kHz 时间戳重新封装 H.264 Annex B 与 AAC，保留 PTS/DTS。
+- **MKV**：保留 coded packet、容器 Tags/Chapters 与 AAC CodecDelay；时间从 Matroska `TimecodeScale` 正确换算为毫秒。修复 `MkvAvMuxer` 音频 DTS 按毫秒时长累计造成的漂移，改为直接使用声明 PTS。
+- **回归与对拍**：`remux_wbtest.mbt` **3/3**，`mkv_av_mux_wbtest.mbt` **5/5**。真实 2 秒 H.264+AAC MKV/TS 经 CLI 重封装后，FFmpeg 9.0.3 的逐帧哈希序列与源完全一致。
+
+## §713 本轮统一回归（2026-12-05）
+
+- `moon test libavformat --target wasm-gc --no-render`：**1236/1236** 通过。
+- `moon check --target wasm-gc --no-render`：**0 error**，仅既有 warning。
+- 全仓 `moon test --target wasm-gc --no-render` 再次尝试，仍在测试命令生成阶段报 `CreateProcessW: 文件名或扩展名太长`，未进入执行。
+- 工作树保留未提交改动；未执行 commit、push 或其他 Git 状态变更。

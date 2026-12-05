@@ -48,7 +48,7 @@
 | MOV 音轨 | 支持 G.711 A-law/μ-law 及 `fl32`/`fl64` 大端和小端浮点 PCM | 见各编码器的封装支持 |
 | AVI 音轨 | 支持 RIFF AVI / AVIX 音轨解复用（含 `idx1`、OpenDML `indx`、非交错模式与 `LIST INFO` 标签），覆盖 PCM、IMA/MS ADPCM、MP2/MP3、AC-3、DTS、WMA v1/v2/Pro/Lossless/Voice 等 `WAVEFORMATEX` 音频格式 | 支持写入单/多音轨 RIFF AVI（`hdrl`/`strh`/`strf` WAVEFORMATEX、`LIST INFO` 元数据、`movi` 块与 `idx1` 索引），覆盖 PCM、ADPCM、MP2/MP3、AC-3、WMA、AAC 等，输出可通过 FFmpeg 9.0.3 反向解码对拍 |
 | AVI 视频轨 | 支持带视频的 AVI 经统一 `MediaFile::open` 播放：MJPEG，以及不带配置头的 H.264（Annex B，参数集取自首个访问单元）；视频包的大小、关键帧标记与 FFmpeg 9.0.3 的 `ffprobe` 一致 | `AviMuxer` 可在音频流之前写一条视频流（如 MJPEG、H.264），输出可由 FFmpeg 读回，视频帧与音频和原文件一致 |
-| ASF / WMV 视频轨 | 支持带视频的 ASF（`.wmv`/`.asf`）经统一 `MediaFile::open` 播放：视频流属性（BITMAPINFOHEADER，extradata 为 Annex B 参数集）与负载扩展系统（跳过其数据，识别 PTS 扩展）；H.264、MJPEG 可解码，其余标签（如 WMV2）只解复用；视频包与音频包的流号、DTS、大小、关键帧标记与 FFmpeg 9.0.3 的 `ffprobe` 一致 | 封装器仅支持音频（`.wma`） |
+| ASF / WMV 视频轨 | 支持带视频的 ASF（`.wmv`/`.asf`）经统一 `MediaFile::open` 播放：视频流属性（BITMAPINFOHEADER，extradata 为 Annex B 参数集）与负载扩展系统（跳过其数据，识别 PTS 扩展）；H.264、MJPEG 可解码，其余标签（如 WMV2）只解复用；视频包与音频包的流号、DTS、大小、关键帧标记与 FFmpeg 9.0.3 的 `ffprobe` 一致 | `AsfMuxer` 支持音频-only、视频-only（H.264/MJPEG）和音视频封装，写 BITMAPINFOHEADER、关键帧标记与 simple index；输出经 FFmpeg 9.0.3 反向解码对拍 |
 | MPEG-PS / VOB 音视频 | 支持 H.264/HEVC 视频轨（重组裸流并按访问单元切分后接入 `MediaFile::open`）与 MPEG-1/2 Program Stream（`.mpg`、`.mpeg`、`.vob`）解复用，含 Pack/System/PSM/PES 解析、`0xC0–0xDF`（MP1/MP2/MP3/AAC）与 Private Stream 1（AC-3、DTS、MLP/TrueHD 及 16/20/24 位 DVD LPCM `pcm_dvd`） | 支持写入 MPEG-2 Program Stream / VOB 视频（H.264/HEVC/MPEG-1/2，PTS+DTS）与音频（Pack/System/PES + 90 kHz PTS + `PROGRAM_END_CODE`），覆盖 MP1/MP2/MP3、AC-3、DTS 及 16/24 位 DVD LPCM（`DecodedAudio::to_mpegps_lpcm`），输出经 FFmpeg 9.0.3 反向解码逐字节一致 |
 | NUT 音视频 | 支持 FFmpeg 原生 `.nut` 解复用（视频 H.264/HEVC/MJPEG/VP9 经 `MediaFile::open` 播放），含 main/stream/info/index/syncpoint 解析、CRC-32 校验、frame_code 表与 header elision 还原，覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus、AAC、WavPack 等音频流 | 支持视频（H.264/HEVC/MJPEG/VP9，`NutVideoStreamConfig`）+ 单/多音轨 NUT v3 封装写入（MAIN/STREAM/INFO/SYNCPOINT/INDEX + CRC-32 + `DecodedAudio::to_nut_pcm`），覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus 等，输出经 FFmpeg 9.0.3 反向解码零报错且逐字节一致 |
 | MXF（OP1a） | 支持 KLV 遍历、Preface→素材包→源包→描述符元数据链、通用容器本质元素与索引表解复用，H.264 视频与 PCM 音频接入统一 `MediaFile::open`；索引表给出画面类型、按时间偏移重排的 PTS 和寻址起点（`MxfDemux::seek_offset`）；不支持加密、OPAtom、时间码与数据轨 | `MxfMuxer` 可写 OP1a 单文件：一条 H.264 视频 + 可选 48 kHz 16/24 位 PCM，每个 GOP 一个体分区并带索引表，输出与 FFmpeg 9.0.3 `-bitexact` 的结果逐字节一致 |
@@ -131,7 +131,34 @@
 | SIPR（RealAudio SIPR / ACELP.NET） | 支持从 RealMedia 容器解码 5k0、6k5、8k5、16k 四种模式 | 未实现 |
 | ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.3 的 `adpcm.c` 位级一致 | 未实现 |
 
-**容器和工具**　支持读取 MP4/MOV/3GP、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、NUT、MXF（OP1a，H.264）、GXF、LXF、Audible AA（`.aa` TEA 解密）、MythTV/NuppelVideo NUV（`.nuv`）、SGI MV（`.mv`）、Westwood VQA（`.vqa`）、Beam SIFF（`.son`/`.vb`）、WavPack（`.wv`）、MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`）、Sony OMA（`.oma`/`.aa3`）、WSD（`.wsd` 1-bit DSD）、Nintendo BRSTM/BFSTM/BCSTM/THP、Capcom MCA（`.mca`）、RedSpark（`.rsd`）、Sega Dreamcast STR（`.str`）、Eurocom MUSX（`.musx`）、Argonaut CVG（`.cvg`，支持读写）、FMOD FSB（`.fsb`）、GENH（`.genh`）、CRI AIX/AAX（`.aix`/`.aax`）、Square Enix SCD/SVS、Black Ops BOA、Sony MSF/VAG/ADS/VPK/SVAG/XVAG、DTS-HD（`.dtshd`）、Flash SWF（`.swf` `FWS`/`CWS`）、EPAF（`.paf`/`.fap`）、PVF（`.pvf`）、MIDI SDS/SDX（`.sds`/`.sdx`）、WAV、FLAC、Ogg、ASF/WMA/WMV、RealMedia（RM/RA）等容器，可写入 MP4/3GP、WebM、MPEG-TS、MPEG-PS/VOB（H.264/HEVC + 音频）、FLV（H.264/HEVC + AAC）、AVI（音视频）、NUT（视频 + 音频）、MXF（OP1a，H.264 + PCM）、FLAC（原生 `.flac` 含封面/评论/寻址表）、RealMedia（`.rm` 音频）、Flash SWF（`.swf` MP3 音频）、WavPack（`.wv`）、Sony OMA（`.oma`）、Argonaut CVG（`.cvg`）、AMR（`.amr`/`.awb`）、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
+**容器和工具**　支持读取 MP4/MOV/3GP、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、NUT、MXF（OP1a，H.264）、ffconcat 虚拟拼接清单、GXF、LXF、Audible AA（`.aa` TEA 解密）、MythTV/NuppelVideo NUV（`.nuv`）、SGI MV（`.mv`）、Westwood VQA（`.vqa`）、Beam SIFF（`.son`/`.vb`）、WavPack（`.wv`）、MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`）、Sony OMA（`.oma`/`.aa3`）、WSD（`.wsd` 1-bit DSD）、Nintendo BRSTM/BFSTM/BCSTM/THP、Capcom MCA（`.mca`）、RedSpark（`.rsd`）、Sega Dreamcast STR（`.str`）、Eurocom MUSX（`.musx`）、Argonaut CVG（`.cvg`，支持读写）、FMOD FSB（`.fsb`）、GENH（`.genh`）、CRI AIX/AAX（`.aix`/`.aax`）、Square Enix SCD/SVS、Black Ops BOA、Sony MSF/VAG/ADS/VPK/SVAG/XVAG、DTS-HD（`.dtshd`）、Flash SWF（`.swf` `FWS`/`CWS`）、EPAF（`.paf`/`.fap`）、PVF（`.pvf`）、MIDI SDS/SDX（`.sds`/`.sdx`）、WAV、FLAC、Ogg、ASF/WMA/WMV、RealMedia（RM/RA）等容器，可写入 MP4/3GP、WebM、MPEG-TS、MPEG-PS/VOB（H.264/HEVC + 音频）、FLV（H.264/HEVC + AAC）、AVI（音视频）、NUT（视频 + 音频）、MXF（OP1a，H.264 + PCM）、FLAC（原生 `.flac` 含封面/评论/寻址表）、RealMedia（`.rm` 音频）、Flash SWF（`.swf` MP3 音频）、WavPack（`.wv`）、Sony OMA（`.oma`）、Argonaut CVG（`.cvg`）、AMR（`.amr`/`.awb`）、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
+
+### concat 虚拟拼接
+
+`MediaFile::open` 支持 `ffconcat version 1.0` 清单，通过 `fetch` 回调读取 `file` 指定的资源；支持 `duration`、`inpoint`、`outpoint` 和安全路径检查。拼接后的 packet 时间轴、流参数校验与 seek 由 `ConcatDemux` 提供。`probe`、`dump-packets`、`decode-audio`、`extract-frame` 和 `extract-cover` 会自动从清单所在目录读取引用的本地文件。
+
+```sh
+moon run --target wasm cmd/probe -- list.ffconcat
+moon run --target wasm cmd/dump-packets -- list.ffconcat --limit 10
+moon run --target wasm cmd/decode-audio -- list.ffconcat --output joined.wav
+```
+
+库调用也可显式注入 `media_fetch_from_map` 或自定义 `MediaFetch`，运行时保持纯 MoonBit。
+
+MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP9、AV1 的 TS 关键帧可用于 `MediaFile::seek`。fMP4 的 A/V 分片允许某一轨在分片边界没有样本，HLS 写入 `EXT-X-MAP` 时使用与 FFmpeg 9.0.3 一致的 playlist version 7。
+
+### ASF 重封装与按时间 seek
+
+`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS 和 Matroska：ASF 支持 H.264/MJPEG + WMA，TS/MKV 当前支持 H.264 + AAC。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧。
+
+```sh
+moon run --target wasm cmd/remux -- input.mkv --output output.mkv
+moon run --target wasm cmd/remux -- input.ts --output output.ts
+moon run --target wasm cmd/remux-asf -- input.wmv --output output.wmv
+moon run --target wasm cmd/dump-packets -- input.mkv --seek 0.5 --stream 0 --limit 1
+moon run --target wasm cmd/extract-frame -- input.ts --seek 0.5 --index 0 --format yuv --output frame.yuv
+moon run --target wasm cmd/decode-audio -- input.mkv --seek 1.0 --output tail.wav
+```
 
 IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 的小端封装和 RIFX 的大端封装。
 

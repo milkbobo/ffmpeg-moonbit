@@ -199,10 +199,10 @@ test "fmp4 muxer: invalid A/V parameters are rejected" {
   match
     fmp4_av_media_segment(
       1,
-      [fmp4_sample(b"\x00\x00\x00\x01\x65\x88", 3000, true)],
+      [],
       [],
     ) {
-    Ok(_) => fail("empty audio run must fail")
+    Ok(_) => fail("both empty runs must fail")
     Err(_) => ()
   }
   match

@@ -13,7 +13,7 @@ fn main raise {
   let args = @env.args()
   if args.length() < 2 {
     println(
-      "usage: decode-audio <media-file> [--output FILE] [--format FORMAT] [--rate N]",
+      "usage: decode-audio <media-file> [--output FILE] [--format FORMAT] [--rate N] [--seek SECONDS]",
     )
     println("  decodes the first audio stream, prints a JSON summary,")
     println("  optionally writing 16-bit PCM WAV to --output")
@@ -164,10 +164,19 @@ fn main raise {
   let mut s302m_bits = 24
   let mut bluray_bits = 24
   let mut tta_verify_crc = false
+  let mut seek : Double? = None
   let mut i = 1
   while i < args.length() {
     let a = args[i]
-    if a == "--output" && i + 1 < args.length() {
+    if a == "--seek" {
+      if i + 1 >= args.length() {
+        fail("decode-audio: --seek requires a value")
+      }
+      seek = Some(@string.parse_double(args[i + 1]) catch {
+        _ => fail("decode-audio: --seek expects seconds, got \{args[i + 1]}")
+      })
+      i = i + 2
+    } else if a == "--output" && i + 1 < args.length() {
       output = args[i + 1]
       i = i + 2
     } else if a == "--output" {
@@ -415,6 +424,11 @@ fn main raise {
     rate = raw_rate
   }
   let data = @fs.read_file_to_bytes(path)
+  let fetch = @avf.media_fetch_local(path, full => {
+    try @fs.read_file_to_bytes(full) |> Ok catch {
+      _ => Err("cannot read \{full}")
+    }
+  })
   let decoded = @avf.decode_audio_file(
     data,
     filename=path,
@@ -422,6 +436,8 @@ fn main raise {
     g722_bits~,
     aptx_rate~,
     tta_verify_crc~,
+    fetch=Some(fetch),
+    seek_seconds=seek,
   ) catch {
     e => fail("decode-audio: \{path}: \{e.message()}")
   }

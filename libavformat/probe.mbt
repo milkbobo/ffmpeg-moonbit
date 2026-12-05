@@ -70,6 +70,7 @@ pub(all) enum FormatId {
   Brstm
   Boa
   Caf
+  Concat
   Dash
   Dcstr
   Derf
@@ -197,6 +198,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Brstm => "brstm"
     Boa => "boa"
     Caf => "caf"
+    Concat => "concat"
     Dash => "dash"
     Dcstr => "dcstr"
     Derf => "derf"
@@ -335,6 +337,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Brstm => "brstm"
     Boa => ""
     Caf => "caf"
+    Concat => "ffcat,ffconcat"
     Dash => "mpd"
     Dcstr => "str"
     Derf => "adp"
@@ -476,6 +479,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     | Wsvqa
     | Xvag => ""
     Caf => "audio/x-caf"
+    Concat => ""
     Dash => "application/dash+xml"
     Derf | Wady => ""
     Dts => ""
@@ -796,6 +800,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Brstm, probe: probe_brstm, },
     { id: Boa, probe: probe_boa, },
     { id: Caf, probe: probe_caf, },
+    { id: Concat, probe: probe_concat, },
     { id: Dash, probe: probe_dash, },
     { id: Dcstr, probe: probe_dcstr, },
     { id: Dff, probe: probe_dff, },
@@ -817,7 +822,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Genh, probe: probe_genh, },
     { id: Gsm, probe: probe_gsm, },
     { id: Gxf, probe: probe_gxf, },
-    { id: Mxf, probe: pd => av_mxf_probe(pd.buf) },
+    { id: Mxf, probe: pd => av_mxf_probe(pd.buf), },
     { id: H264, probe: probe_h264, },
     { id: Hls, probe: probe_hls, },
     { id: Loas, probe: probe_loas, },

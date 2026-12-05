@@ -670,7 +670,7 @@ pub fn fmp4_av_media_segment(
     audio_base_decode_time < 0L {
     return Err("EINVAL: invalid A/V fMP4 media segment parameters")
   }
-  if video_samples.length() == 0 || audio_samples.length() == 0 {
+  if video_samples.length() == 0 && audio_samples.length() == 0 {
     return Err("EINVAL: empty fMP4 media segment")
   }
   for samples in [video_samples, audio_samples] {
@@ -681,34 +681,43 @@ pub fn fmp4_av_media_segment(
     }
   }
   let mfhd = fmp4_mfhd(sequence_number)
-  let video_ph = fmp4_traf(
-    video_track_id, video_base_decode_time, video_samples, 0U,
-  )
-  let audio_ph = fmp4_traf(
-    audio_track_id, audio_base_decode_time, audio_samples, 0U,
-  )
-  let moof_ph = mp4_box("moof", mp4_cat([mfhd, video_ph, audio_ph]))
+  let parts_ph : Array[Array[Byte]] = [mfhd]
+  if video_samples.length() > 0 {
+    parts_ph.push(
+      fmp4_traf(video_track_id, video_base_decode_time, video_samples, 0U),
+    )
+  }
+  if audio_samples.length() > 0 {
+    parts_ph.push(
+      fmp4_traf(audio_track_id, audio_base_decode_time, audio_samples, 0U),
+    )
+  }
+  let moof_ph = mp4_box("moof", mp4_cat(parts_ph))
   let video_offset = moof_ph.length() + 8
   let video_payload = fmp4_payload(video_samples)
   let audio_offset = video_offset + video_payload.length()
-  let moof = mp4_box(
-    "moof",
-    mp4_cat([
-      mfhd,
+  let parts : Array[Array[Byte]] = [mfhd]
+  if video_samples.length() > 0 {
+    parts.push(
       fmp4_traf(
         video_track_id,
         video_base_decode_time,
         video_samples,
         video_offset.reinterpret_as_uint(),
       ),
+    )
+  }
+  if audio_samples.length() > 0 {
+    parts.push(
       fmp4_traf(
         audio_track_id,
         audio_base_decode_time,
         audio_samples,
         audio_offset.reinterpret_as_uint(),
       ),
-    ]),
-  )
+    )
+  }
+  let moof = mp4_box("moof", mp4_cat(parts))
   let data = video_payload
   for sample in audio_samples {
     for b in sample.data {

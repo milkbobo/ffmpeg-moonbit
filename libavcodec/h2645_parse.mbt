@@ -419,6 +419,12 @@ pub fn ff_h2645_packet_split(
 }
 
 ///|
+/// Annex B HEVC convenience entry for callers outside libavcodec.
+pub fn ff_hevc5_packet_split_annexb(buf : Bytes) -> Result[H2645Packet, String] {
+  ff_h2645_packet_split(buf, 0, Hevc, false)
+}
+
+///|
 /// Annex B H.264 convenience entry for callers outside libavcodec.
 pub fn ff_h2645_packet_split_annexb_h264(
   buf : Bytes,

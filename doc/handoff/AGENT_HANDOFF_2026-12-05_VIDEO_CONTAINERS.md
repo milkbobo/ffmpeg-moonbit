@@ -15,13 +15,17 @@
 
 ## 2. 验证状态
 
-交付前的最后一轮（四片全部叠加时）：
+本轮（§710–§713）完成 MKV/TS 音频 seek、ASF 元数据保留与通用 remux CLI：
 
-- `moon test -p milkbobo/ffmpeg-moonbit/libavformat --target wasm-gc --no-render`：1215/1215。
-- `moon check --no-render`：0 error；`libavformat` 里只有 `playback.mbt` 的两条既有 warning。
-- **整个仓库的 `moon test` 没有重跑过**，只跑了 `libavformat`。
+- `moon test libavformat --target wasm-gc --no-render`：**1236/1236**。
+- `moon check --target wasm-gc --no-render`：**0 error**，只有既有 warning。
+- MKV `decode-audio --seek 1.0` 从 96,256 样本降到 49,152；TS 音频 seek 正确定位相对时间。
+- 带 title/artist/comment/genre 的 WMV 经重封装后标签与源完全一致。
+- `cmd/remux` 重写真实 H.264+AAC MKV/TS，FFmpeg 9.0.3 逐帧哈希序列与源一致。
+- 全仓 `moon test --target wasm-gc --no-render` 再次尝试，仍在测试命令生成阶段报 `CreateProcessW: 文件名或扩展名太长`，未进入执行。
+- 工作树未提交；没有执行 commit/push。
 
-每片的对拍结论见各自的施工记录。
+每片的对拍结论见 `doc/PORTING_HISTORY.md` §710–§713。
 
 ## 3. 已知差异（没做，不是漏）
 
@@ -29,17 +33,23 @@
 - **MJPEG 视频轨**：条目里不写 `pasp`。
 - **faststart**：只支持整文件在内存里改写，不做 FFmpeg 的流式搬移；分片 MP4 不支持。
 - **MXF**：只支持 OP1a，一条 H.264 视频加可选的 48 kHz 16/24 位 PCM。
-- **ASF**：封装器只支持音频（`.wma`），没有视频写入。
+- **ASF**：已支持 H.264/MJPEG 视频-only 与视频+WMA 音频；整文件字节布局不与 FFmpeg 逐字节相同，但解码帧与 seek 结果一致。其他视频编码（如 WMV2）仍只解复用。
 
 ## 4. 下一片的候选
 
-用户每次选一片再做。2026-12-05 给过四个选项，用户选了 faststart，剩下三个没有做：
+2026-12-05 候选均已完成：
 
-1. **fMP4 / HLS 分片补强**：补强 `fmp4_mux`、`hls_mux`、`dash_mux` 的视频轨与分片边界，对拍 FFmpeg。范围要先侦察再定。
-2. **concat 解复用器**：按 FFmpeg 的 concat demuxer 移植。`libavformat` 现有的解复用器名单里没有它。
-3. **MKV / MPEG-TS 视频播放核查**：先查两个解复用器在播放管线里的视频覆盖（编码种类、索引跳转），再补缺口。
+1. **fMP4 / HLS 分片补强**：已完成（§702）。
+2. **concat 解复用器**：已完成 API 与 CLI 本地资源读取（§700、§704）。
+3. **MKV / MPEG-TS 视频播放核查**：已完成（§701）。
+4. **ASF 视频写入器**：已完成 H.264/MJPEG 视频-only 与 A/V 封装（§705）。
+5. **ASF 重封装 CLI**：已完成（§707）。
+6. **MPEG-TS/MKV seek CLI**：已完成（§708）。
+7. **MKV/TS 音频 seek**：已完成（§710）。
+8. **ASF 元数据保留**：已完成（§711）。
+9. **通用 remux CLI**：已完成 ASF/TS/MKV 支持矩阵（§712）。
 
-写入器现状：MP4、MKV、FLV、AVI、MPEG-PS、NUT、MXF、ASF、TS、WebM、OGG、RM 都已有，暂时没有明显空白。
+下一轮可继续扩展 remux 的编码/容器矩阵（如 MP4、HEVC、多音轨），或补 HLS/DASH 写入 CLI。写入器现状：MP4、MKV、FLV、AVI、MPEG-PS、NUT、MXF、ASF（音视频）、TS、WebM、OGG、RM 都已有。
 
 ## 5. 怎么做下一片
 

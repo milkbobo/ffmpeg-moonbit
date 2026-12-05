@@ -193,6 +193,7 @@ pub(all) enum Source {
   /// The RealMedia demuxer's packets in file (interleave) order.
   RealMediaAudio(RealMediaDemux)
   Ts(TsDemux, Map[Int32, TsAudioPes])
+  Concat(ConcatDemux)
 }
 
 ///|
@@ -247,6 +248,7 @@ pub fn MediaFile::open(
   g722_bits~ : Int32 = 8,
   aptx_rate~ : Int32 = 48000,
   tta_verify_crc~ : Bool = false,
+  fetch~ : MediaFetch? = None,
 ) -> MediaFile raise MediaError {
   let pd = ProbeData::new(data, filename~)
   let (found, _) = av_probe_input_format(pd)
@@ -255,6 +257,22 @@ pub fn MediaFile::open(
     None => raise FormatNotFound
   }
   match format {
+    Concat => {
+      let resource_fetch = match fetch {
+        Some(v) => v
+        None => raise DemuxError("concat requires a resource fetch callback")
+      }
+      let demux = match av_concat_open(data, filename~, fetch=resource_fetch) {
+        Ok(v) => v
+        Err(e) => raise DemuxError(e)
+      }
+      {
+        format_name: format.name(),
+        streams: demux.streams(),
+        source: Concat(demux),
+        cursor: [0],
+      }
+    }
     Mov => {
       let movie = match av_mov_open(data) {
         Ok(v) => v
@@ -345,8 +363,8 @@ pub fn MediaFile::open(
           codec_id: params.codec,
           sample_rate: params.sample_rate,
           channels: params.channels,
-          width: t.video.pixel_width.to_int(),
-          height: t.video.pixel_height.to_int(),
+          width: params.width,
+          height: params.height,
           extradata: t.codec_priv,
         })
       }
@@ -1842,6 +1860,189 @@ pub fn MediaFile::open(
 }
 
 ///|
+/// Earliest packet presentation time in seconds. MPEG-TS commonly starts at
+/// 1.4 s because of PCR/PTS offset; CLI relative seeks add this to their target.
+pub fn MediaFile::start_time_seconds(self : MediaFile) -> Double? {
+  let mut earliest : Double? = None
+  let consider = fn(pts : Int64, rate : Double) -> Unit {
+    let seconds = pts.to_double() / rate
+    earliest = Some(match earliest {
+      Some(value) => if seconds < value { seconds } else { value }
+      None => seconds
+    })
+  }
+  match self.source {
+    Mkv(mh) =>
+      for packet in mh.packets {
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((rate, _)) => rate
+          None => 1000000.0
+        }
+        consider(packet.pts, rate)
+      }
+    Ts(demux, _) =>
+      for packet in demux.packets {
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((rate, _)) => rate
+          None => 90000.0
+        }
+        consider(if packet.pts != ts_nopts { packet.pts } else { packet.dts }, rate)
+      }
+    Concat(demux) =>
+      if demux.packets.length() > 0 {
+        let packet = demux.packets[0]
+        consider(packet.pts, demux.rates[packet.stream_index.to_int()])
+      }
+    _ => ()
+  }
+  earliest
+}
+
+///|
+/// Seek the in-memory packet cursor to a random-access point at or before a
+/// presentation time in seconds. Concat uses its materialized packet table;
+/// MKV and MPEG-TS use their parsed keyframe flags. Other sources return false.
+pub fn MediaFile::seek(
+  self : MediaFile,
+  seconds : Double,
+) -> Bool raise MediaError {
+  if seconds.is_nan() || seconds < 0.0 {
+    return false
+  }
+  match self.source {
+    Concat(demux) => demux.seek(seconds)
+    Mkv(mh) => {
+      let mut selected = -1
+      let mut first_keyframe = -1
+      for i, packet in mh.packets {
+        if !packet.is_keyframe {
+          continue
+        }
+        if first_keyframe < 0 {
+          first_keyframe = i
+        }
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((r, _)) => r
+          None => 1000000.0
+        }
+        if packet.pts.to_double() / rate <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 {
+        selected = first_keyframe
+      }
+      if selected < 0 {
+        return false
+      }
+      self.cursor[0] = selected
+      true
+    }
+    Ts(demux, _) => {
+      let mut selected = -1
+      let mut first_keyframe = -1
+      for i, packet in demux.packets {
+        if self.streams[packet.stream_index].media_type != MediaType::Video {
+          continue
+        }
+        let candidate = ts_video_packet(self, demux, i)
+        let video = match candidate {
+          Some(p) => p
+          None => continue
+        }
+        if !video.keyframe {
+          continue
+        }
+        if first_keyframe < 0 {
+          first_keyframe = i
+        }
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((r, _)) => r
+          None => 90000.0
+        }
+        if video.pts.to_double() / rate <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 {
+        selected = first_keyframe
+      }
+      if selected < 0 {
+        return false
+      }
+      while self.cursor.length() < 3 {
+        self.cursor.push(0)
+      }
+      self.cursor[0] = selected
+      self.cursor[1] = 0
+      self.cursor[2] = -1
+      true
+    }
+    _ => false
+  }
+}
+
+///|
+/// Seek an audio stream to the last audio packet at or before an absolute
+/// presentation time in seconds. Audio packets are independently decodable, so
+/// no video keyframe constraint applies.
+pub fn MediaFile::seek_audio(self : MediaFile, seconds : Double) -> Bool {
+  if seconds.is_nan() { return false }
+  match self.source {
+    Mkv(mh) => {
+      let mut selected = -1
+      for i, packet in mh.packets {
+        if self.streams[packet.stream_index].media_type != MediaType::Audio {
+          continue
+        }
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((rate, _)) => rate
+          None => 1000000.0
+        }
+        if packet.pts.to_double() / rate <= seconds { selected = i }
+      }
+      if selected < 0 { return false }
+      self.cursor[0] = selected
+      true
+    }
+    Ts(demux, _) => {
+      let mut selected = -1
+      for i, packet in demux.packets {
+        if self.streams[packet.stream_index].media_type != MediaType::Audio {
+          continue
+        }
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((rate, _)) => rate
+          None => 90000.0
+        }
+        let pts = if packet.pts != ts_nopts { packet.pts } else { packet.dts }
+        if pts.to_double() / rate <= seconds { selected = i }
+      }
+      if selected < 0 { return false }
+      while self.cursor.length() < 3 { self.cursor.push(0) }
+      self.cursor[0] = selected
+      self.cursor[1] = 0
+      self.cursor[2] = -1
+      true
+    }
+    Concat(demux) => {
+      let mut selected = -1
+      for i, packet in demux.packets {
+        if self.streams[packet.stream_index.to_int()].media_type != MediaType::Audio {
+          continue
+        }
+        let rate = demux.rates[packet.stream_index.to_int()]
+        if packet.pts.to_double() / rate <= seconds { selected = i }
+      }
+      if selected < 0 { return false }
+      demux.cursor = selected
+      true
+    }
+    _ => false
+  }
+}
+
+///|
 /// The next packet in stream order, or `None` at end of file.
 pub fn MediaFile::next_packet(
   self : MediaFile,
@@ -1850,6 +2051,7 @@ pub fn MediaFile::next_packet(
     return self.playback_ts_next(demux, audio_frames)
   }
   match self.source {
+    Concat(demux) => demux.next_packet()
     Mov(movie, data) => {
       // K-way merge by DTS across the tracks' sample tables - the C's
       // interleaved `AVPacket` order.
@@ -5259,6 +5461,7 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
 /// carries no duration.
 pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
   match self.source {
+    Concat(demux) => demux.duration_seconds()
     StillImage(_) | MpegPs(_, _) => None
     AsfAudio(demux) =>
       if demux.play_duration > 0L {
@@ -5843,6 +6046,8 @@ pub fn decode_audio_file(
   g722_bits~ : Int32 = 8,
   aptx_rate~ : Int32 = 48000,
   tta_verify_crc~ : Bool = false,
+  fetch~ : MediaFetch? = None,
+  seek_seconds~ : Double? = None,
 ) -> DecodedAudio raise MediaError {
   let mf = MediaFile::open(
     data,
@@ -5851,7 +6056,20 @@ pub fn decode_audio_file(
     g722_bits~,
     aptx_rate~,
     tta_verify_crc~,
+    fetch=fetch,
   )
+  match seek_seconds {
+    Some(seconds) => {
+      let target = match mf.start_time_seconds() {
+        Some(start) => seconds + start
+        None => seconds
+      }
+      if !mf.seek_audio(target) {
+        raise DecodeError("audio seek is unsupported or invalid")
+      }
+    }
+    None => ()
+  }
   if mf.source is RawShorten(_, _) {
     return playback_decode_shorten(data, sample_budget)
   }

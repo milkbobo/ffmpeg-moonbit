@@ -51,6 +51,60 @@ fn ts_h264_is_idr(payload : Bytes) -> Bool {
 }
 
 ///|
+/// Read video dimensions from the first PES. TS has no codec configuration
+/// box, so H.264/HEVC parameter sets and VP9/AV1 uncompressed headers are the
+/// source of truth, just as FFmpeg's parser sees them.
+fn ts_video_parameters(
+  codec : String,
+  payload : Bytes,
+) -> (Bytes?, Int32, Int32) {
+  match codec {
+    "h264" => {
+      let ps = @libavcodec.new_h264_param_sets()
+      let _ = @libavcodec.ff_h264_decode_extradata(payload, ps)
+      for sps in ps.sps_list {
+        match sps {
+          Some(s) =>
+            return (
+              Some(payload),
+              16 * s.mb_width -
+              (s.crop_left + s.crop_right) *
+              (if s.chroma_format_idc == 1 { 2 } else { 1 }),
+              16 * s.mb_height * (2 - s.frame_mbs_only_flag) -
+              (s.crop_top + s.crop_bottom) *
+              (if s.chroma_format_idc == 1 { 2 } else { 1 }),
+            )
+          None => ()
+        }
+      }
+      (Some(payload), 0, 0)
+    }
+    "hevc" => {
+      let ps = @libavcodec.new_hevc_param_sets()
+      let _ = @libavcodec.ff_hevc_decode_extradata(payload, ps, true)
+      for sps in ps.sps_list {
+        match sps {
+          Some(s) => return (Some(payload), s.width, s.height)
+          None => ()
+        }
+      }
+      (Some(payload), 0, 0)
+    }
+    "vp9" =>
+      match @libavcodec.vp9_parse_frame_header(payload) {
+        Ok(h) => (None, h.width, h.height)
+        Err(_) => (None, 0, 0)
+      }
+    "av1" =>
+      match @libavcodec.av1_parse_sequence_header(payload) {
+        Ok(seq) => (None, seq.width, seq.height)
+        Err(_) => (None, 0, 0)
+      }
+    _ => (None, 0, 0)
+  }
+}
+
+///|
 /// Open the TS demuxer and build the stream table and audio frame index.
 fn playback_ts_build(data : Bytes) -> MediaFile raise MediaError {
   let demux = match av_mpegts_open(data) {
@@ -71,14 +125,16 @@ fn playback_ts_build(data : Bytes) -> MediaFile raise MediaError {
     let mut rate = 0
     let mut ch = 0
     let mut extradata : Bytes? = None
+    let mut width = 0
+    let mut height = 0
     let mut codec = t.codec
-    if mt == MediaType::Video && t.codec == "h264" {
-      // TS carries no avcC: hand the first PES (an IDR with the SPS/PPS
-      // NALs in front) to ff_h264_decode_extradata as Annex B data - the
-      // same path the C uses when the extradata is not length-prefixed.
+    if mt == MediaType::Video {
       for p in demux.packets {
         if p.stream_index == i {
-          extradata = Some(p.payload)
+          let (extra, w, h) = ts_video_parameters(t.codec, p.payload)
+          extradata = extra
+          width = w
+          height = h
           break
         }
       }
@@ -138,8 +194,8 @@ fn playback_ts_build(data : Bytes) -> MediaFile raise MediaError {
       codec_id: codec,
       sample_rate: rate,
       channels: ch,
-      width: 0,
-      height: 0,
+      width,
+      height,
       extradata,
     })
   }
@@ -244,8 +300,24 @@ fn MediaFile::playback_ts_next(
 }
 
 ///|
-/// Build the video packet for a held PES: Annex B IDR detection for the
-/// keyframe flag, PES PTS (or DTS).
+/// HEVC IRAP NAL types (BLA, IDR and CRA) are random-access points.
+fn ts_hevc_is_irap(payload : Bytes) -> Bool {
+  match @libavcodec.ff_hevc5_packet_split_annexb(payload) {
+    Ok(packet) => {
+      for nal in packet.nals {
+        if nal.nal_type >= 16 && nal.nal_type <= 23 {
+          return true
+        }
+      }
+      false
+    }
+    Err(_) => false
+  }
+}
+
+///|
+/// Build the video packet for a held PES: codec-aware keyframe detection and
+/// PES PTS (or DTS).
 fn ts_video_packet(
   media : MediaFile,
   demux : TsDemux,
@@ -260,10 +332,25 @@ fn ts_video_packet(
     )
   }
   let p = demux.packets[index]
-  let keyframe = if media.streams[p.stream_index].codec_id == "h264" {
-    ts_h264_is_idr(p.payload)
-  } else {
-    false
+  let codec = media.streams[p.stream_index].codec_id
+  let keyframe = match codec {
+    "h264" => ts_h264_is_idr(p.payload)
+    "hevc" => ts_hevc_is_irap(p.payload)
+    "vp9" =>
+      match @libavcodec.vp9_parse_frame_header(p.payload) {
+        Ok(h) => h.keyframe
+        Err(_) => false
+      }
+    "av1" =>
+      match @libavcodec.av1_parse_sequence_header(p.payload) {
+        Ok(seq) =>
+          match @libavcodec.av1_parse_frame_header(p.payload, seq) {
+            Ok(h) => h.frame_type == @libavcodec.av1_frame_key
+            Err(_) => false
+          }
+        Err(_) => false
+      }
+    _ => false
   }
   let pts = if p.pts != ts_nopts {
     p.pts

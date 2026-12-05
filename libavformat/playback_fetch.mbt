@@ -108,3 +108,50 @@ pub fn media_fetch_from_map(resources : Map[String, Bytes]) -> MediaFetch {
     }
   })
 }
+
+///|
+/// Directory part of a playlist/media path, or "." when it has no separator.
+pub fn media_fetch_parent_dir(path : String) -> String {
+  let mut last = -1
+  let mut i = 0
+  while i < path.length() {
+    let c = path[i].to_int()
+    if c == '/'.to_int() || c == '\\'.to_int() {
+      last = i
+    }
+    i += 1
+  }
+  if last < 0 {
+    "."
+  } else if last == 0 {
+    "/"
+  } else {
+    path[:last].to_owned()
+  }
+}
+
+///|
+/// Join a directory and a safe bare resource filename without doubling a
+/// trailing separator.
+pub fn media_fetch_join_path(dir : String, name : String) -> String {
+  if dir == "" {
+    return name
+  }
+  let last = dir[dir.length() - 1].to_int()
+  if last == '/'.to_int() || last == '\\'.to_int() {
+    dir + name
+  } else {
+    dir + "/" + name
+  }
+}
+
+///|
+/// Local-bundle fetch adapter for CLI tools. Resource URIs are reduced to safe
+/// bare filenames, then resolved against the input playlist's directory.
+pub fn media_fetch_local(
+  playlist_path : String,
+  read : (String) -> Result[Bytes, String],
+) -> MediaFetch {
+  let dir = media_fetch_parent_dir(playlist_path)
+  media_fetch_from_reader(key => read(media_fetch_join_path(dir, key)))
+}

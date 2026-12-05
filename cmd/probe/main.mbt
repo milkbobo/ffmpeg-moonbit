@@ -49,7 +49,12 @@ fn main raise {
 /// human-readable cause (`MediaError::message`).
 fn probe_one(path : String, g726_bits : Int32) -> Result[String, String] raise {
   let data = @fs.read_file_to_bytes(path)
-  let mf = @avf.MediaFile::open(data, filename=path, g726_bits~) catch {
+  let fetch = @avf.media_fetch_local(path, full => {
+    try @fs.read_file_to_bytes(full) |> Ok catch {
+      _ => Err("cannot read \{full}")
+    }
+  })
+  let mf = @avf.MediaFile::open(data, filename=path, g726_bits~, fetch=Some(fetch)) catch {
     e => return Err(e.message())
   }
   Ok(mf.probe_json())

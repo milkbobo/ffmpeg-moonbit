@@ -357,6 +357,16 @@ fn probe_match_url_ext(url : String, extensions : String) -> Bool {
 }
 
 ///|
+/// `concat_probe`: the ffconcat signature is an exact maximum-score match.
+fn probe_concat(pd : ProbeData) -> Int32 {
+  if pb_prefix(pd.buf, "ffconcat version 1.0") {
+    probe_score_max
+  } else {
+    0
+  }
+}
+
+///|
 /// `hls_probe`: `#EXTM3U` at the start plus one of the three HLS tags, and the
 /// file must look like a playlist by MIME type or extension.
 fn probe_hls(pd : ProbeData) -> Int32 {

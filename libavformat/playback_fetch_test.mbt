@@ -73,6 +73,20 @@ test "fetch: reader sees only the bare filename" {
 }
 
 ///|
+test "fetch: local adapter resolves resources beside the playlist" {
+  let seen : Array[String] = []
+  let fetch = @libavformat.media_fetch_local("/bundle/list.ffconcat", path => {
+    seen.push(path)
+    if path == "/bundle/a.wav" { Ok(b"audio") } else { Err("missing") }
+  })
+  assert_eq(fetch("https://cdn.test/a.wav?token=x/y", 0L, -1L), Ok(b"audio"))
+  assert_eq(seen, ["/bundle/a.wav"])
+  assert_eq(@libavformat.media_fetch_parent_dir("list.ffconcat"), ".")
+  assert_eq(@libavformat.media_fetch_parent_dir("C:\\media\\list.ffconcat"), "C:\\media")
+  assert_eq(@libavformat.media_fetch_join_path("/bundle/", "a.wav"), "/bundle/a.wav")
+}
+
+///|
 test "fetch: adapter feeds a real HLS StreamingMedia session" {
   let encoder = @libavcodec.aac_encoder_new(
     @libavcodec.aac_encode_config(48000, 1, 64000),
