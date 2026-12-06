@@ -23,9 +23,12 @@ pub struct MkvAvMuxer {
   video_codec_id : String
   sample_rate : Int32
   channels : Int32
-  /// Audio CodecID ("A_AAC", "A_AC3", "A_EAC3") and optional CodecPrivate.
+  /// Audio CodecID ("A_AAC", "A_AC3", "A_EAC3", "A_MPEG/L3", "A_OPUS", "A_FLAC")
+  /// and optional CodecPrivate.
   audio_codec_id : String
   audio_private : Bytes
+  /// PCM bit depth for codecs such as FLAC; zero omits the Matroska element.
+  audio_bit_depth : Int32
   /// Encoder delay/pre-skip in samples, written as TrackEntry CodecDelay.
   audio_priming : Int32
   /// Samples to discard from the end of the last audio block.
@@ -51,6 +54,7 @@ pub fn mkv_av_muxer_new(
   channels~ : Int32 = 2,
   audio_codec~ : String = "A_AAC",
   audio_private~ : Bytes = b"",
+  audio_bit_depth~ : Int32 = 0,
   audio_priming~ : Int32 = 0,
   audio_discard_padding~ : Int32 = 0,
   video_language~ : String = "und",
@@ -75,6 +79,8 @@ pub fn mkv_av_muxer_new(
     sample_rate <= 0 ||
     channels < 1 ||
     channels > 7 ||
+    audio_bit_depth < 0 ||
+    audio_bit_depth > 64 ||
     audio_priming < 0 ||
     audio_discard_padding < 0 {
     return Err("EINVAL: invalid MKV A/V parameters")
@@ -88,6 +94,7 @@ pub fn mkv_av_muxer_new(
     channels,
     audio_codec_id: audio_codec,
     audio_private,
+    audio_bit_depth,
     audio_priming,
     audio_discard_padding,
     video_language: if video_language == "" {
@@ -423,6 +430,14 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
     1,
     self.channels.reinterpret_as_uint().to_uint64(),
   )
+  if self.audio_bit_depth > 0 {
+    webm_uint_elem(
+      audio,
+      0x6264,
+      2,
+      self.audio_bit_depth.reinterpret_as_uint().to_uint64(),
+    )
+  }
   let atrack : Array[Byte] = []
   webm_uint_elem(atrack, 0xD7, 1, 2UL)
   webm_uint_elem(atrack, 0x73C5, 2, 2UL)
@@ -436,6 +451,9 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
       ) /
       self.sample_rate.to_int64()
     webm_uint_elem(atrack, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
+  }
+  if self.audio_codec_id == "A_OPUS" {
+    webm_uint_elem(atrack, 0x56BB, 2, 80000000UL) // Opus SeekPreRoll
   }
   let private = if self.audio_private.length() > 0 {
     self.audio_private

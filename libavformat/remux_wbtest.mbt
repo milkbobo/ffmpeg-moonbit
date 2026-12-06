@@ -433,3 +433,213 @@ test "remux: dispatcher supports ASF, MP4 and rejects cross-format input" {
   assert_true(av_remux_to(hevc_mkv, output_format="matroska") is Ok(_))
   assert_true(av_remux_to(mp4, output_format="unknown") is Err(_))
 }
+
+///|
+fn remux_mkv_extra_audio_source(codec : String) -> Bytes raise {
+  let fixture = @libavutil.av_base64_decode(mp4_av_bframes_src_b64, 100000).unwrap()
+  let movie = av_mov_open(fixture).unwrap()
+  let vi = mp4_av_bframes_find(movie, "vide")
+  let mut sample_rate = 48000
+  let channels = 1
+  let mut audio_codec = ""
+  let mut private = b""
+  let mut priming = 0
+  let mut bit_depth = 0
+  let payloads : Array[Bytes] = []
+  let mux = if codec == "mp3" {
+    sample_rate = 44100
+    audio_codec = "A_MPEG/L3"
+    let frame = @libavutil.av_base64_decode(ts_mp3_frame_b64[0], 512).unwrap()
+    for _ in 0..<3 {
+      payloads.push(frame)
+    }
+    mkv_av_muxer_new(
+      movie.tracks[vi].width,
+      movie.tracks[vi].height,
+      movie.tracks[vi].extradata.unwrap(),
+      sample_rate,
+      channels~,
+      audio_codec~,
+    ).unwrap()
+  } else if codec == "opus" {
+    audio_codec = "A_OPUS"
+    private = ts_opus_head(1).unwrap()
+    priming = 312
+    for _ in 0..<3 {
+      payloads.push(b"\xf8")
+    }
+    mkv_av_muxer_new(
+      movie.tracks[vi].width,
+      movie.tracks[vi].height,
+      movie.tracks[vi].extradata.unwrap(),
+      sample_rate,
+      channels~,
+      audio_codec~,
+      audio_private=private,
+      audio_priming=priming,
+    ).unwrap()
+  } else {
+    let encoded = @libavcodec.flac_encode(Array::make(4096, 0), 1, 48000, 16).unwrap()
+    sample_rate = 48000
+    audio_codec = "A_FLAC"
+    private = encoded.streaminfo
+    bit_depth = 16
+    for _ in 0..<3 {
+      payloads.push(encoded.frames[0])
+    }
+    mkv_av_muxer_new(
+      movie.tracks[vi].width,
+      movie.tracks[vi].height,
+      movie.tracks[vi].extradata.unwrap(),
+      sample_rate,
+      channels~,
+      audio_codec~,
+      audio_private=private,
+      audio_bit_depth=bit_depth,
+    ).unwrap()
+  }
+  mux.write_video(b"v0", 0L, 40, keyframe=true).unwrap()
+  mux.write_video(b"v1", 40L, 40).unwrap()
+  let start = if codec == "opus" { -7L } else { 0L }
+  let step = if codec == "mp3" {
+    26L
+  } else if codec == "opus" {
+    20L
+  } else {
+    21L
+  }
+  for i, payload in payloads {
+    mux.write_audio(payload, start + i.to_int64() * step, step.to_int()).unwrap()
+  }
+  mux.set_tags([("title", "extra audio remux"), ("artist", "MoonBit")])
+  mux.set_chapters([mkv_chapter_new(0L, Some(40000000L), "One")])
+  mux.finish()
+}
+
+///|
+test "remux: Matroska H.264 + MP3/Opus/FLAC preserves codec parameters and packets" {
+  for codec in ["mp3", "opus", "flac"] {
+    let source = remux_mkv_extra_audio_source(codec)
+    let output = av_matroska_remux(source).unwrap()
+    let src = av_matroska_open(source).unwrap()
+    let out = av_matroska_open(output).unwrap()
+    let expected_codec = if codec == "mp3" {
+      "A_MPEG/L3"
+    } else if codec == "opus" {
+      "A_OPUS"
+    } else {
+      "A_FLAC"
+    }
+    assert_eq(out.tracks.length(), 2)
+    assert_eq(out.tracks[0].codec_id, Some("V_MPEG4/ISO/AVC"))
+    assert_eq(out.tracks[1].codec_id, Some(expected_codec))
+    assert_eq(out.tracks[1].codec_priv, src.tracks[1].codec_priv)
+    assert_eq(out.tracks[1].codec_delay, src.tracks[1].codec_delay)
+    assert_eq(out.tracks[1].audio.bitdepth, src.tracks[1].audio.bitdepth)
+    assert_eq(out.metadata, src.metadata)
+    assert_eq(out.chapters.length(), 1)
+    if codec == "opus" {
+      assert_eq(out.tracks[1].seek_preroll, 80000000UL)
+    }
+    for stream_index in [0, 1] {
+      let src_packets = src.packets.filter(p => p.stream_index == stream_index)
+      let out_packets = out.packets.filter(p => p.stream_index == stream_index)
+      assert_eq(out_packets.length(), src_packets.length())
+      for i, packet in out_packets {
+        assert_eq(packet.data, src_packets[i].data)
+        assert_eq(packet.pts, src_packets[i].pts)
+        assert_eq(packet.duration, src_packets[i].duration)
+        assert_eq(packet.is_keyframe, src_packets[i].is_keyframe)
+      }
+    }
+  }
+}
+
+///|
+fn remux_ts_extra_audio_source(codec : String) -> Bytes raise {
+  let audio : Array[Bytes] = if codec == "mp3" {
+    ts_mp3_frame_b64.map(frame =>
+      @libavutil.av_base64_decode(frame, 512).unwrap()
+    )
+  } else {
+    [ts_opus_access_unit(b"\xf8", 0, 0), ts_opus_access_unit(b"\xf8", 0, 0)]
+  }
+  let mux = if codec == "mp3" {
+    ts_muxer_new(video_stream_type=0x1B, audio_stream_type=0x03)
+  } else {
+    {
+      ..ts_muxer_new(
+        video_stream_type=0x1B,
+        audio_stream_type=0x06,
+        audio_registration=b"Opus",
+      ),
+      audio_opus_config: Some(1),
+    }
+  }
+  mux.write_video(0L, b"\x00\x00\x00\x01\x65\x88\x80", dts=0L)
+  mux.write_video(9000L, b"\x00\x00\x00\x01\x65\x88\x80", dts=9000L)
+  let pts = if codec == "mp3" {
+    [0L, 2351L, 4702L, 7053L]
+  } else {
+    [0L, 1920L]
+  }
+  for i, payload in audio {
+    mux.write_audio(pts[i], payload)
+  }
+  mux.finish()
+}
+
+///|
+test "remux: MPEG-TS H.264 + MP3/Opus preserves stream types and packets" {
+  for codec in ["mp3", "opus"] {
+    let source = remux_ts_extra_audio_source(codec)
+    let output = av_mpegts_remux(source).unwrap()
+    let src = av_mpegts_open(source).unwrap()
+    let out = av_mpegts_open(output).unwrap()
+    assert_eq(out.streams.length(), 2)
+    assert_eq(out.streams[0].codec, "h264")
+    assert_eq(out.streams[1].codec, codec)
+    if codec == "mp3" {
+      assert_eq(out.streams[1].stream_type, 0x03)
+    } else {
+      assert_eq(out.streams[1].stream_type, 0x06)
+      assert_eq(out.streams[1].registration, "Opus")
+      assert_eq(out.streams[1].opus_channel_config, Some(1))
+    }
+    for stream_index in [0, 1] {
+      let src_packets = src.packets.filter(p => p.stream_index == stream_index)
+      let out_packets = out.packets.filter(p => p.stream_index == stream_index)
+      assert_eq(out_packets.length(), src_packets.length())
+      for i, packet in out_packets {
+        assert_eq(packet.payload, src_packets[i].payload)
+        assert_eq(packet.pts, src_packets[i].pts)
+        assert_eq(packet.dts, src_packets[i].dts)
+      }
+    }
+  }
+}
+
+///|
+test "remux: MPEG-TS keeps MPEG-2 Layer III stream type for low sample rates" {
+  let header = b"\xff\xf3\x80\x00"
+  let frame = Bytes::makei(208, i => if i < 4 { header[i] } else { b'\x00' })
+  let mux = ts_muxer_new(video_stream_type=0x1B, audio_stream_type=0x04)
+  mux.write_video(0L, b"\x00\x00\x00\x01\x65\x88\x80", dts=0L)
+  mux.write_audio(0L, frame)
+  let output = av_mpegts_remux(mux.finish()).unwrap()
+  let out = av_mpegts_open(output).unwrap()
+  assert_eq(out.streams[1].codec, "mp3")
+  assert_eq(out.streams[1].stream_type, 0x04)
+}
+
+///|
+test "remux: MPEG-TS rejects Opus without DVB channel configuration" {
+  let mux = ts_muxer_new(
+    video_stream_type=0x1B,
+    audio_stream_type=0x06,
+    audio_registration=b"Opus",
+  )
+  mux.write_video(0L, b"\x00\x00\x00\x01\x65\x88\x80", dts=0L)
+  mux.write_audio(0L, ts_opus_access_unit(b"\xf8", 0, 0))
+  assert_true(av_mpegts_remux(mux.finish()) is Err(_))
+}

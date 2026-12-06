@@ -3,8 +3,9 @@
 ///
 ///   moon run cmd/remux -- input --output output [--format FORMAT]
 ///
-/// ASF supports H.264/MJPEG + WMA; MPEG-TS and Matroska support
-/// H.264/HEVC + AAC/AC-3/E-AC-3; MP4 supports H.264/HEVC +
+/// ASF supports H.264/MJPEG + WMA; MPEG-TS supports H.264/HEVC +
+/// AAC/AC-3/E-AC-3/MP3/Opus; Matroska supports H.264/HEVC +
+/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC; MP4 supports H.264/HEVC +
 /// AAC/Opus/MP3/AC-3/E-AC-3. The output container is inferred from the
 /// extension unless `--format` is supplied.
 fn main raise {

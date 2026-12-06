@@ -20924,3 +20924,13 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - `decode-audio --af` 支持三者的逗号分隔链。时间选项支持十进制秒、毫秒和微秒，按 FFmpeg 的方式换算为样本。延迟支持毫秒、整数秒和精确样本数，`all=1` 可将最后一项延迟用于剩余声道。每项相对于当前 PCM 的起点执行，`apad` 使用有限长度。
 - 13 条命令行对拍覆盖半开裁切、分数时间、毫秒和微秒、逐声道延迟、剩余声道复用、四种补静音选项及组合链，导出的 s16 PCM 与 FFmpeg 9.0.3 逐字节一致。
 - `libavfilter` 在 wasm 下通过 23 项测试，在 wasm-gc 下通过 22 项测试。 `decode-audio` 的 3 项命令行解析测试和 `moon check --target wasm` 均通过。
+
+## §764 TS/MKV remux 扩展 MP3、Opus 与 FLAC（2026-12-06）
+
+- **支持矩阵**：`av_mpegts_remux` 现接受单 H.264/HEVC 视频 + 单 AAC/AC-3/E-AC-3/MP3/Opus 音频；`av_matroska_remux` 现接受单 H.264/HEVC 视频 + 单 AAC/AC-3/E-AC-3/MP3/Opus/FLAC 音频。AAC 专用 wrapper 继续保持 AAC-only 语义。
+- **MPEG-TS**：从首个完整 MPEG Layer III 帧读取采样率，按 FFmpeg `mpegtsenc.c` 的规则选择 `0x03`（≥32 kHz）或 `0x04`（<32 kHz）；Opus 使用 private stream type `0x06`、`Opus` registration descriptor 和 DVB extension `0x80` 声道配置，缺少声道配置时拒绝重封装。编码帧和 PTS/DTS 原样保留。
+- **Matroska**：新增 `A_MPEG/L3`、`A_OPUS`、`A_FLAC` 分派；保留 CodecPrivate、CodecDelay、标签、章节和末包 DiscardPadding。`MkvAvMuxer` 新增 `audio_bit_depth`，FLAC 写入 Audio BitDepth；Opus 写入标准 80 ms SeekPreRoll。
+- **回归**：`remux_wbtest.mbt` 增至 **17/17**，新增 MKV MP3/Opus/FLAC、TS MP3/Opus、低采样率 MP3 `0x04` 和 TS Opus 缺 DVB 配置拒绝；与 `mkv_av_mux_wbtest.mbt` 合计 **22/22** 通过。
+- **真实对拍**：FFmpeg 生成 44.1/22.05 kHz MP3 TS、Opus TS，以及 MP3/Opus/FLAC MKV；经 `cmd/remux` 重封装后，六组 FFmpeg `framemd5`（含时间戳）均与源逐行完全一致。
+- **统一回归**：`moon test libavformat --target wasm-gc --no-render` **1367/1367** 通过；`moon check --target wasm-gc --no-render` **0 error**，仅既有 warning；`git diff --check` 无错误。
+- **边界**：FLAC 不映射到 MPEG-TS；仍只支持单视频、单音频，不支持多音轨、字幕或跨格式转封装。本轮改动未提交。

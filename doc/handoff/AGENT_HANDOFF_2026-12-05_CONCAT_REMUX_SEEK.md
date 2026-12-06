@@ -8,7 +8,7 @@
 - MoonBit 仓库落脚目录：`D:\project\FFmpeg-n9.0.2\moonbit`；`FFmpeg-n9.0.2` 目录里的 C 源码不是现行迁移依据，不要修改。
 - 工具链：`moon 0.1.20261126`、`moonc v1.0.0-rc1+3c0520448`、`moonbitlang/x 0.5.9`。
 - 当前分支：`master`；远端：`origin`。
-- 本文件最初覆盖自 `34ed60c` 之后、§700–§713 的改动，已随提交 `2847b24` 推送；当前追加 §720–§747 的 remux、HLS、DASH、HEVC HLS、AES-128、Opus/MP3 remux、Opus HLS、Opus DASH、AC-3/E-AC-3 DASH、AC-3/E-AC-3 MP4/TS/MKV remux、AC-3/E-AC-3 HLS TS/fMP4 与 DASH CENC。
+- 本文件最初覆盖自 `34ed60c` 之后、§700–§713 的改动，已随提交 `2847b24` 推送；§720–§747 的 remux、HLS、DASH、HEVC HLS、AES-128、Opus/MP3 remux、Opus HLS、Opus DASH、AC-3/E-AC-3 DASH、AC-3/E-AC-3 MP4/TS/MKV remux、AC-3/E-AC-3 HLS TS/fMP4 与 DASH CENC 已随 `0842dd1` 推送；§764 进一步扩展 TS/MKV remux 到 MP3/Opus/FLAC，当前未提交。
 
 ## 2. 已完成内容
 
@@ -24,6 +24,7 @@
 | 通用 remux | `cmd/remux`，支持 ASF、MPEG-TS、Matroska | §712 |
 | MP4 remux | H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3，保留 B 帧 CTS/DTS、priming/pre-skip、文件标签和章节 | §720、§732、§740 |
 | TS/MKV HEVC remux | H.264/HEVC + AAC/AC-3/E-AC-3 自动分派，保留 MKV discard padding | §722、§742 |
+| TS/MKV 音频 remux | TS 增加 MP3/Opus；MKV 增加 MP3/Opus/FLAC，保留 registration/DVB 配置、CodecPrivate、CodecDelay、SeekPreRoll 与 BitDepth | §764 |
 | HLS 写入 | MP4 H.264/HEVC+AAC/Opus/AC-3/E-AC-3 → TS/fMP4、AES-128 与 VOD playlist | §724、§728、§730、§734、§744、§746 |
 | DASH 写入 | MP4 H.264/HEVC+AAC/Opus/AC-3/E-AC-3 → MPD/fMP4，保留 priming/负 DTS，支持 CENC | §726、§736、§738、§747 |
 
@@ -49,7 +50,7 @@
 
 最终状态：
 
-- `moon test libavformat --target wasm-gc --no-render`：**1302/1302** 通过。
+- `moon test libavformat --target wasm-gc --no-render`：**1367/1367** 通过。
 - `moon check --target wasm-gc --no-render`：**0 error**，只有仓库既有 warning。
 - `git diff --check`：无错误。
 - 全仓 `moon test --target wasm-gc --no-render` 已多次尝试，但在测试命令生成阶段失败：`CreateProcessW: 文件名或扩展名太长`，没有进入测试执行。**不能宣称全仓测试通过。**
@@ -64,6 +65,7 @@ Docker `ffmpeg-903-ref:n9.0.3` 对拍：
 - MP4 remux：真实 H.264/HEVC+AAC/Opus/MP3/AC-3/E-AC-3 MP4 重封装后，FFmpeg `framemd5`（含时间戳）逐行完全一致。
 - TS/MKV HEVC remux：真实 B 帧 HEVC+AAC TS/MKV 重封装后，FFmpeg `framemd5`（含时间戳）逐行完全一致。
 - TS/MKV AC-3/E-AC-3 remux：真实 H.264/HEVC + AC-3/E-AC-3 TS/MKV 重封装后，四组 TS 与四组 MKV 的 FFmpeg `framemd5`（含时间戳）均逐行完全一致。
+- TS/MKV MP3/Opus/FLAC remux：真实 44.1/22.05 kHz MP3 TS、Opus TS，以及 MP3/Opus/FLAC MKV 重封装后，六组 FFmpeg `framemd5`（含时间戳）均与源逐行完全一致。
 - HLS 写入：真实 B 帧 H.264/HEVC+AAC MP4 生成 TS/fMP4 HLS，FFmpeg 跨分片解码成功，20 帧视频哈希序列与源一致。
 - HLS Opus：真实 H.264+Opus fMP4 HLS 经 FFmpeg 解码成功，20 帧视频和 101 帧音频哈希序列与源一致。
 - HLS AES-128：真实 H.264+AAC TS/fMP4 经 FFmpeg `-allowed_extensions ALL` 解密解码成功，20 帧视频哈希序列与源一致。
@@ -82,7 +84,7 @@ Docker `ffmpeg-903-ref:n9.0.3` 对拍：
 - **concat**：内存物化实现；不支持嵌套 concat、`stream`/`exact_stream_id`、自动 H.264 Annex B 转换。CLI 只读取清单所在目录的本地资源。
 - **seek**：`MediaFile::seek` 支持 concat/MKV/TS 视频关键帧；`seek_audio` 支持 concat/MKV/TS 音频包。其他容器尚未接入。
 - **ASF**：整文件字节布局不与 FFmpeg 逐字节相同；元数据只保留 Unicode 字符串，二进制元数据跳过。其他视频编码（如 WMV2）仍只解复用。
-- **通用 remux**：ASF 支持 H.264/MJPEG + WMA；TS/MKV 支持一条 H.264/HEVC 视频和一条 AAC/AC-3/E-AC-3 音频；MP4 支持一条 H.264/HEVC 视频和一条 AAC/Opus/MP3/AC-3/E-AC-3 音频。多音轨和跨格式转封装尚未接入。
+- **通用 remux**：ASF 支持 H.264/MJPEG + WMA；TS 支持一条 H.264/HEVC 视频和一条 AAC/AC-3/E-AC-3/MP3/Opus 音频；MKV 支持一条 H.264/HEVC 视频和一条 AAC/AC-3/E-AC-3/MP3/Opus/FLAC 音频；MP4 支持一条 H.264/HEVC 视频和一条 AAC/Opus/MP3/AC-3/E-AC-3 音频。多音轨和跨格式转封装尚未接入。
 - **MP4 remux**：保留文件级标签和章节，不保留流级标签；输出时间轴归零到首个可显示帧；加密轨和字幕轨拒绝。
 - **HLS 写入**：支持 MP4 H.264/HEVC+AAC/Opus/AC-3/E-AC-3；TS 接受 AAC/AC-3/E-AC-3，fMP4 接受 AAC/Opus/AC-3/E-AC-3；支持 AES-128，TS 可按序号生成 IV，fMP4 init/media 共用显式 IV；不做字幕或多音轨；AAC priming/末帧填充按源样本保留，Opus pre-skip 写入 dOps，AC-3/E-AC-3 priming 写入 elst；混合 timescale DTS 在公共时间基归一化。
 - **DASH 写入**：支持 MP4 H.264/HEVC+AAC/Opus/AC-3/E-AC-3；支持 CENC AES-CTR（`encv`/`enca`、`sinf`/`tenc`、`pssh`、`senc`/`saiz`/`saio`、MPD `ContentProtection`），不做 DRM 许可证协商、字幕、多音轨或直播；AAC 仅修剪完整启动帧，部分帧 priming 拒绝；Opus 保留全部样本、dOps pre-skip 与原始负 DTS；AC-3/E-AC-3 使用 dac3/dec3 init 和 priming edit list；MPD 首段扣除 priming；HEVC codecs 标签使用通用值。
@@ -92,10 +94,10 @@ Docker `ffmpeg-903-ref:n9.0.3` 对拍：
 ## 5. 下一步候选
 
 1. 扩展 DASH/HLS 到更多音频编码和多音轨。
-2. 扩展 TS/MKV remux 到更多音频编码，并为 MP4/TS/MKV 增加多音轨。
+2. 为 MP4/TS/MKV 增加多音轨，并继续补充其他常用音频编码。
 3. 为 DASH 增加精确 HEVC codecs 标签，并为 HLS/DASH 增加更灵活的 priming 处理。
 4. 解决 Windows 全仓测试命令过长问题，或改为按包分组执行并汇总结果。
 
 ## 6. 提交与推送
 
-§700–§713 已随 `2847b24` 推送到 `origin/master`。§720–§747 的 remux、HLS、DASH、HEVC HLS、AES-128、Opus/MP3 remux、Opus HLS、Opus DASH、AC-3/E-AC-3 DASH、AC-3/E-AC-3 MP4/TS/MKV remux、AC-3/E-AC-3 HLS TS/fMP4 与 DASH CENC 改动由本次交接提交覆盖；提交推送后以 `git log` 和 `origin/master` 为准。`scratch/` 下的真实对拍产物不纳入提交。
+§700–§713 已随 `2847b24` 推送到 `origin/master`。§720–§747 的 remux、HLS、DASH、HEVC HLS、AES-128、Opus/MP3 remux、Opus HLS、Opus DASH、AC-3/E-AC-3 DASH、AC-3/E-AC-3 MP4/TS/MKV remux、AC-3/E-AC-3 HLS TS/fMP4 与 DASH CENC 已随 `0842dd1` 推送。§764 的 TS/MKV MP3/Opus/FLAC remux 当前未提交。`scratch/` 下的真实对拍产物不纳入提交。

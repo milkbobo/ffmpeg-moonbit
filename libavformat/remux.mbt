@@ -1,7 +1,8 @@
 ///|
 /// Small remux dispatcher and format-specific helpers for the `remux` CLI.
-/// Supported matrix: ASF (H.264/MJPEG + WMA), MPEG-TS and Matroska
-/// (H.264/HEVC + AAC/AC-3/E-AC-3), MP4
+/// Supported matrix: ASF (H.264/MJPEG + WMA), MPEG-TS
+/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus), Matroska
+/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC), MP4
 /// (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3).
 
 ///|
@@ -51,6 +52,9 @@ fn remux_matroska_audio_codec(codec_id : String?) -> String {
     Some("A_AAC") => "aac"
     Some("A_AC3") => "ac3"
     Some("A_EAC3") => "eac3"
+    Some("A_MPEG/L3") => "mp3"
+    Some("A_OPUS") => "opus"
+    Some("A_FLAC") => "flac"
     _ => ""
   }
 }
@@ -70,6 +74,9 @@ fn remux_matroska_video_audio(
     "aac" => "A_AAC"
     "ac3" => "A_AC3"
     "eac3" => "A_EAC3"
+    "mp3" => "A_MPEG/L3"
+    "opus" => "A_OPUS"
+    "flac" => "A_FLAC"
     _ => ""
   }
   if source.tracks.length() != 2 ||
@@ -91,7 +98,13 @@ fn remux_matroska_video_audio(
   } else {
     40L
   }
-  let audio_frame_samples = if expected_audio == "aac" { 1024L } else { 1536L }
+  let audio_frame_samples = match expected_audio {
+    "aac" => 1024L
+    "mp3" => 1152L
+    "opus" => 960L
+    "flac" => 4096L
+    _ => 1536L
+  }
   let priming = @libavutil.av_rescale(
     audio.codec_delay.reinterpret_as_int64(),
     sample_rate.to_int64(),
@@ -117,6 +130,7 @@ fn remux_matroska_video_audio(
       channels=audio.audio.channels.to_int(),
       audio_codec=expected_audio_codec,
       audio_private=audio.codec_priv.unwrap_or(b""),
+      audio_bit_depth=audio.audio.bitdepth.to_int(),
       audio_priming=priming,
       audio_discard_padding=discard_padding,
       video_codec=expected_video,
@@ -186,7 +200,7 @@ pub fn av_matroska_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Remux a Matroska/WebM H.264/HEVC + AAC/AC-3/E-AC-3 file.
+/// Remux a Matroska/WebM H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC file.
 pub fn av_matroska_remux(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
@@ -199,7 +213,9 @@ pub fn av_matroska_remux(data : Bytes) -> Result[Bytes, String] {
   }
   let audio = remux_matroska_audio_codec(source.tracks[1].codec_id)
   if audio == "" {
-    return Err("remux: Matroska supports only AAC, AC-3 and E-AC-3 audio")
+    return Err(
+      "remux: Matroska supports only AAC, AC-3, E-AC-3, MP3, Opus and FLAC audio",
+    )
   }
   let video = match source.tracks[0].codec_id {
     Some("V_MPEG4/ISO/AVC") => "h264"
@@ -237,6 +253,27 @@ fn remux_ts_aac_units(payload : Bytes) -> Result[Array[Bytes], String] {
 }
 
 ///|
+fn remux_ts_mpeg_audio_info(
+  payload : Bytes,
+) -> Result[@libavcodec.MpaStreamInfo, String] {
+  let mut pos = 0
+  while pos + 4 <= payload.length() {
+    let word = rb32(payload, pos)
+    if @libavcodec.ff_mpa_check_header(word) {
+      match @libavcodec.avpriv_mpegaudio_decode_header(word) {
+        Ok(header) if !header.free_format &&
+          header.frame_size > 0 &&
+          pos + header.frame_size <= payload.length() =>
+          return @libavcodec.ff_mpa_decode_header(word)
+        _ => ()
+      }
+    }
+    pos += 1
+  }
+  Err("remux: TS audio payload has no complete MPEG audio frame")
+}
+
+///|
 fn remux_mpegts_video_audio(
   source : TsDemux,
   expected_video : String,
@@ -250,20 +287,17 @@ fn remux_mpegts_video_audio(
     )
   }
   let video_stream_type = if expected_video == "hevc" { 0x24 } else { 0x1B }
-  let audio_stream_type = match expected_audio {
+  let mut audio_stream_type = match expected_audio {
     "aac" => 0x0F
     "ac3" => 0x81
     "eac3" => 0x87
+    "opus" => 0x06
     _ => 0
   }
-  if audio_stream_type == 0 {
-    return Err("remux: MPEG-TS supports only AAC, AC-3 and E-AC-3 audio")
-  }
-  let mux = ts_muxer_new(video_stream_type~, audio_stream_type~)
   let mut has_audio = false
-  // The source ADTS header carries the real rate and channel configuration.
   let mut rate = 48000
   let mut channels = 1
+  let mut opus_config : Int32? = None
   if expected_audio == "aac" {
     for packet in source.packets {
       if packet.stream_index == 1 && packet.payload.length() >= 4 {
@@ -289,11 +323,32 @@ fn remux_mpegts_video_audio(
         break
       }
     }
-    if !has_audio {
-      return Err("remux: TS has no audio packets")
+  } else if expected_audio == "mp3" {
+    for packet in source.packets {
+      if packet.stream_index == 1 {
+        has_audio = true
+        let info = match remux_ts_mpeg_audio_info(packet.payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if info.codec != "mp3" {
+          return Err("remux: MPEG-TS MPEG-audio track is not Layer III")
+        }
+        rate = info.sample_rate
+        audio_stream_type = if rate < 32000 { 0x04 } else { 0x03 }
+        break
+      }
     }
-    if mux.enable_adts(rate, channels) is Err(e) {
-      return Err(e)
+  } else if expected_audio == "opus" {
+    opus_config = source.streams[1].opus_channel_config
+    if opus_config is None {
+      return Err("remux: TS Opus stream has no DVB channel configuration")
+    }
+    for packet in source.packets {
+      if packet.stream_index == 1 {
+        has_audio = true
+        break
+      }
     }
   } else {
     for packet in source.packets {
@@ -302,9 +357,20 @@ fn remux_mpegts_video_audio(
         break
       }
     }
-    if !has_audio {
-      return Err("remux: TS has no audio packets")
-    }
+  }
+  if !has_audio {
+    return Err("remux: TS has no audio packets")
+  }
+  let mux = {
+    ..ts_muxer_new(
+      video_stream_type~,
+      audio_stream_type~,
+      audio_registration=if expected_audio == "opus" { b"Opus" } else { b"" },
+    ),
+    audio_opus_config: opus_config,
+  }
+  if expected_audio == "aac" && mux.enable_adts(rate, channels) is Err(e) {
+    return Err(e)
   }
   for packet in source.packets {
     if packet.stream_index == 0 {
@@ -347,7 +413,7 @@ pub fn av_mpegts_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Remux an MPEG-TS H.264/HEVC + AAC/AC-3/E-AC-3 file.
+/// Remux an MPEG-TS H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus file.
 pub fn av_mpegts_remux(data : Bytes) -> Result[Bytes, String] {
   let source = match av_mpegts_open(data) {
     Ok(v) => v
@@ -359,8 +425,14 @@ pub fn av_mpegts_remux(data : Bytes) -> Result[Bytes, String] {
     )
   }
   let audio = source.streams[1].codec
-  if audio != "aac" && audio != "ac3" && audio != "eac3" {
-    return Err("remux: MPEG-TS supports only AAC, AC-3 and E-AC-3 audio")
+  if audio != "aac" &&
+    audio != "ac3" &&
+    audio != "eac3" &&
+    audio != "mp3" &&
+    audio != "opus" {
+    return Err(
+      "remux: MPEG-TS supports only AAC, AC-3, E-AC-3, MP3 and Opus audio",
+    )
   }
   let video = match source.streams[0].codec {
     "h264" => "h264"
