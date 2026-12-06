@@ -29,18 +29,42 @@ jobs:
       - name: MoonBit check
         run: moon check --target wasm
 
+      - name: Build restricted CLI
+        run: |
+          moon build --target wasm --release --target-dir _build/restricted cmd/restricted
+          test ! -f _build/restricted/wasm/release/build/libavcodec/libavcodec.core
+          test ! -f _build/restricted/wasm/release/build/libavformat/libavformat.core
+
       - name: MoonBit test (other packages)
         run: |
           set -euo pipefail
           find . -name moon.pkg -not -path "./_build/*" -not -path "./.worktrees/*" \
             -not -path "./_ref/*" -not -path "./.trash/*" -not -path "./.scratch/*" \
-            -not -path "./scripts/_build/*" -not -path "./.mooncakes/*" \
+            -not -path "./scripts/_build/*" -not -path "./.mooncakes/*" -not -path "./demo/wasm/*" \
             | sed 's|/moon.pkg||; s|^\./||' | grep -v '^libavcodec$' | sort \
             > /tmp/moon-pkgs.txt
           bash scripts/_run_pkg_tests.sh /tmp/moon-pkgs.txt /tmp/moon-pkg-tests.log || true
           cat /tmp/moon-pkg-tests.log
           grep -Eq 'ok=[0-9]+ bad=0' /tmp/moon-pkg-tests.log
           ! grep -q '^BAD:' /tmp/moon-pkg-tests.log
+
+  demo-wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Build and test split and single-file Wasm
+        run: |
+          bash scripts/build_demo.sh --single
+          bash scripts/build_demo.sh --split
+          node --test scripts/demo_wasm.test.mjs
 
   libavcodec-tests:
     name: libavcodec (${{ matrix.suite }})

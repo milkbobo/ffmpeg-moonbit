@@ -110,6 +110,7 @@ pub(all) enum FormatId {
   Dds
   Pcx
   Dpx
+  Jpeg2000
   Ico
   Srt
   WebVtt
@@ -256,6 +257,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Dds => "dds_pipe"
     Pcx => "pcx_pipe"
     Dpx => "dpx_pipe"
+    Jpeg2000 => "j2k_pipe"
     Ico => "ico"
     Srt => "srt"
     WebVtt => "webvtt"
@@ -412,6 +414,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Dds => "dds"
     Pcx => "pcx"
     Dpx => "dpx"
+    Jpeg2000 => "jp2,j2k,j2c,jpc"
     Ico => "ico"
     Sunrast => "sunras"
     Srt => "srt"
@@ -506,6 +509,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Dds => ""
     Pcx => ""
     Dpx => ""
+    Jpeg2000 => "image/jp2"
     Ico => "image/vnd.microsoft.icon"
     Sunrast => ""
     Srt => "application/x-subrip"
@@ -908,6 +912,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Dds, probe: pd => av_dds_probe(pd.buf), },
     { id: Pcx, probe: pd => av_pcx_probe(pd.buf), },
     { id: Dpx, probe: pd => av_dpx_probe(pd.buf), },
+    { id: Jpeg2000, probe: pd => av_jpeg2000_probe(pd.buf), },
     { id: Ico, probe: pd => av_ico_probe(pd.buf), },
     { id: Srt, probe: pd => av_srt_probe(pd.buf), },
     { id: WebVtt, probe: pd => av_webvtt_probe(pd.buf), },

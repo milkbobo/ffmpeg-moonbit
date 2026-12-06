@@ -2,24 +2,48 @@ import { checkMediaFiles, MAX_MEDIA_BYTES } from "./media-task.js";
 
 // The wasm string ABI represents byte b as UTF-16 code unit b + 0x100.
 let source;
-const engine = loadWasm();
-engine.then(
-  () => postMessage({ type: "ready" }),
-  (error) => postMessage({ type: "unavailable", error: error.message }),
-);
+const modules = new Map();
+let layout;
 
-async function loadWasm() {
-  const response = await fetch("./api.wasm", { cache: "no-cache" });
-  if (!response.ok) throw new Error("缺少 api.wasm，请先构建演示模块。");
+async function readLayout() {
+  const response = await fetch(new URL("./wasm/layout.json", import.meta.url), { cache: "no-cache" });
+  // Older single-file builds do not have a layout manifest.
+  if (response.status === 404) return "single";
+  if (!response.ok) throw new Error("无法读取 Wasm 构建清单。");
+  const { mode } = await response.json();
+  if (mode !== "split" && mode !== "single") throw new Error("无法识别 Wasm 构建模式。");
+  return mode;
+}
+
+async function instantiate(path) {
+  const response = await fetch(new URL(path, import.meta.url), { cache: "no-cache" });
+  if (!response.ok) throw new Error(`缺少 ${path}，请先构建演示模块。`);
+  const options = { builtins: ["js-string"], importedStringConstants: "_" };
   try {
-    const module = await WebAssembly.compile(await response.arrayBuffer(), {
-      builtins: ["js-string"],
-      importedStringConstants: "_",
-    });
+    const isWasm = response.headers.get("Content-Type")?.split(";")[0].trim() === "application/wasm";
+    const module = isWasm
+      ? await WebAssembly.compileStreaming(response, options)
+      : await WebAssembly.compile(await response.arrayBuffer(), options);
     return (await WebAssembly.instantiate(module, {})).exports;
   } catch {
-    throw new Error("无法加载 Wasm，请检查构建产物及浏览器的 WasmGC 支持。");
+    throw new Error(`无法加载 ${path}，请检查构建产物及浏览器的 WasmGC 支持。`);
   }
+}
+
+async function loadWasm(part) {
+  layout ??= readLayout().catch((error) => {
+    layout = undefined;
+    throw error;
+  });
+  const mode = await layout;
+  const path = mode === "single" ? "./api.wasm" : `./wasm/${part}.wasm`;
+  if (!modules.has(path)) {
+    modules.set(path, instantiate(path).catch((error) => {
+      modules.delete(path);
+      throw error;
+    }));
+  }
+  return modules.get(path);
 }
 
 function encode(bytes) {
@@ -85,11 +109,11 @@ const actions = {
     for (const track of tracks) track.cues.sort((a, b) => a.start - b.start || a.end - b.end);
     return tracks;
   },
-  diagnostics(wasm, { hasAudio }, encoded) {
+  async diagnostics(wasm, { hasAudio }, encoded) {
     const { issues } = call(wasm.ff_video_issues, encoded);
     if (!hasAudio) return issues;
     try {
-      issues.silence = call(wasm.ff_analyze_audio, encoded).silence;
+      issues.silence = call((await loadWasm("audio")).ff_analyze_audio, encoded).silence;
     } catch (error) {
       issues.audioError = error.message;
     }
@@ -177,6 +201,15 @@ const actions = {
   },
 };
 
+const wasmParts = {
+  probe: "probe", cover: "probe", subtitleTracks: "probe",
+  thumbnail: "video", diagnostics: "video", contactSheet: "video",
+  playerOpen: "video", playerFrame: "video", playerSeek: "video", playerLocate: "video",
+  analyzeAudio: "audio", audio: "audio", processAudio: "audio",
+  trim: "edit", concat: "edit",
+  transcode: "transcode",
+};
+
 function mp4Result({ mp4, start, end }) {
   return { blob: new Blob([decode(mp4)], { type: "video/mp4" }), start, end };
 }
@@ -198,7 +231,7 @@ self.onmessage = ({ data }) => {
   pending = pending.then(async () => {
     const { id, fileId, action } = data;
     try {
-      const wasm = await engine;
+      if (!Object.hasOwn(wasmParts, action)) throw new Error("未知的媒体操作。");
       if (!data.file && (!source || source.fileId !== fileId)) {
         throw new Error("文件已切换，请重新运行工具。");
       }
@@ -209,6 +242,7 @@ self.onmessage = ({ data }) => {
       if (data.file) {
         source = { file, fileId, encoded: encode(new Uint8Array(await file.arrayBuffer())) };
       }
+      const wasm = await loadWasm(wasmParts[action]);
       const result = await actions[action](wasm, data, source?.encoded);
       if (action === "playerOpen") source.encoded = "";
       const transfer = result.frames?.map((frame) => frame.rgba.buffer)

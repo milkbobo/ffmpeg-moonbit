@@ -1,0 +1,6 @@
+import {
+  "milkbobo/ffmpeg-moonbit/libavcodec",
+  "milkbobo/ffmpeg-moonbit/libavformat",
+  "milkbobo/ffmpeg-moonbit/libavutil",
+  "moonbitlang/core/encoding/utf8",
+} for "test"

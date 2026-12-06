@@ -42,7 +42,7 @@ fn extract_parse_filters(
       ["vflip"] => VerticalFlip
       ["transpose", dir] => Transpose(extract_transpose_direction(dir))
       ["crop", values] => extract_crop(values)
-      _ => fail("unsupported video filter: {part}")
+      _ => fail("unsupported video filter: \{part}")
     }
     result.push(op)
   }

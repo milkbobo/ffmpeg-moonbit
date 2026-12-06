@@ -1,6 +1,6 @@
 # License / 许可证
 
-**ffmpeg/moonbit** — a MoonBit port of parts of FFmpeg 9.0.2.
+**MoonFFmpeg** — a MoonBit port of parts of FFmpeg 9.0.3.
 
 SPDX-License-Identifier: LGPL-2.1-or-later
 

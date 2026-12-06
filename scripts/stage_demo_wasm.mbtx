@@ -1,0 +1,33 @@
+----
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn main raise {
+  let mode = match @env.args()[:] {
+    [_, "split"] => "split"
+    [_, "single"] => "single"
+    _ => fail("usage: stage_demo_wasm.mbtx split|single")
+  }
+  let targets = if mode == "split" {
+    ["probe", "video", "audio", "edit", "transcode"].map(part => {
+      ("demo/wasm/\{part}/\{part}.wasm", "demo/wasm/\{part}.wasm")
+    })
+  } else {
+    [("demo/api/api.wasm", "demo/api.wasm")]
+  }
+  let artifacts = targets.map(target => {
+    let (source, destination) = target
+    let bytes = @fs.read_file_to_bytes("_build/wasm-gc/release/build/\{source}")
+    (destination, bytes)
+  })
+  for artifact in artifacts {
+    let (destination, bytes) = artifact
+    @fs.write_bytes_to_file(destination, bytes)
+    println("\{destination}: \{bytes.length()} bytes")
+  }
+  @fs.write_string_to_file("demo/wasm/layout.json", "{\"mode\":\"\{mode}\"}\n")
+}

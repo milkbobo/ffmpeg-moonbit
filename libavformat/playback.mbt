@@ -1402,6 +1402,25 @@ pub fn MediaFile::open(
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
     }
+    Jpeg2000 => {
+      let image = match @libavcodec.av_jpeg2000_decode(data) {
+        Ok(image) => image
+        Err(error) => raise DemuxError(error)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "jpeg2000",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
     Bmp => {
       // the size comes from decoding the picture
       let image = match @libavcodec.av_bmp_decode(data) {
@@ -7104,6 +7123,7 @@ pub(all) enum VideoDec {
   DdsDec
   PcxDec
   DpxDec
+  Jpeg2000Dec
   SunrastDec
 }
 
@@ -7297,6 +7317,7 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     "dds" => { dec: DdsDec, width: info.width, height: info.height, pending: [] }
     "pcx" => { dec: PcxDec, width: info.width, height: info.height, pending: [] }
     "dpx" => { dec: DpxDec, width: info.width, height: info.height, pending: [] }
+    "jpeg2000" => { dec: Jpeg2000Dec, width: info.width, height: info.height, pending: [] }
     "sunrast" => { dec: SunrastDec, width: info.width, height: info.height, pending: [] }
     "gif" =>
       { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
@@ -7499,6 +7520,24 @@ pub fn VideoDecoder::decode(
               log2_chroma_h: 0,
               has_chroma: false,
               data: image.data,
+            }),
+          },
+        ]
+        Err(error) => raise DecodeError(error)
+      }
+    Jpeg2000Dec =>
+      match @libavcodec.av_jpeg2000_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: image.bit_depth,
+              log2_chroma_w: image.log2_chroma_w,
+              log2_chroma_h: image.log2_chroma_h,
+              has_chroma: image.has_chroma,
+              data: image.data + image.palette,
             }),
           },
         ]
@@ -7731,7 +7770,7 @@ pub fn MediaFile::probe_json(self : MediaFile) -> String {
 
 ///|
 /// Open an image sequence, the `image2pipe` demuxer over pictures that are
-/// already in memory: `images` holds one encoded PNG, JPEG or DPX per frame,
+/// already in memory: `images` holds one encoded PNG, JPEG, DPX or JPEG 2000 per frame,
 /// played at 25 frames per second (the FFmpeg default). The codec comes from
 /// the first picture.
 pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaError {
@@ -7739,7 +7778,9 @@ pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaErr
     Some(image) => av_image2_sniff(image)
     None => ""
   }
-  guard codec != "" else { raise DemuxError("EINVAL: not a PNG, JPEG or DPX image") }
+  guard codec != "" else {
+    raise DemuxError("EINVAL: expected PNG, JPEG, DPX or JPEG 2000")
+  }
   let (width, height) = match codec {
     "png" =>
       match images.get(0) {
@@ -7753,6 +7794,11 @@ pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaErr
       }
     "dpx" =>
       match @libavcodec.av_dpx_decode(images[0]) {
+        Ok(image) => (image.width, image.height)
+        Err(error) => raise DemuxError(error)
+      }
+    "jpeg2000" =>
+      match @libavcodec.av_jpeg2000_decode(images[0]) {
         Ok(image) => (image.width, image.height)
         Err(error) => raise DemuxError(error)
       }

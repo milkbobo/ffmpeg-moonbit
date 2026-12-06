@@ -43,14 +43,10 @@ fn main raise {
       i = i + 2
     } else if a == "--vf" {
       if i + 1 >= args.length() {
-        println("extract-frame: --vf requires a filter chain")
-        return
+        fail("extract-frame: --vf requires a filter chain")
       }
       filters = extract_parse_filters(args[i + 1]) catch {
-        error => {
-          println("extract-frame: {error}")
-          return
-        }
+        error => fail("extract-frame: \{error}")
       }
       i = i + 2
     } else if a == "--scale" && i + 1 < args.length() {
@@ -212,15 +208,12 @@ fn main raise {
     (pixels, width, height)
   } else {
     guard extract_video_layout(frame) is Some(layout) else {
-      println("extract-frame: --vf does not support this pixel layout")
-      return
+      fail("extract-frame: --vf does not support this pixel layout")
     }
     match @avfilter.video_transform(pixels, width, height, layout, filters) {
-      Ok(transformed) => (transformed.data, transformed.width, transformed.height)
-      Err(error) => {
-        println("extract-frame: {error}")
-        return
-      }
+      Ok(transformed) =>
+        (transformed.data, transformed.width, transformed.height)
+      Err(error) => fail("extract-frame: \{error}")
     }
   }
   let depth = frame.bit_depth()

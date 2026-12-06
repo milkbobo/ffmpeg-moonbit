@@ -24,6 +24,7 @@ _ref/
 *.wasm
 *.wasm.gz
 *.wasm.br
+/demo/wasm/layout.json
 
 # scripts/amr_c_ref、scripts/adpcm_c_ref 的本地 C 参照程序（各自的 build.cmd 生成）
 scripts/*_c_ref/*.exe

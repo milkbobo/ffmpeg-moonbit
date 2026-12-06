@@ -32,16 +32,13 @@ const captureStream = video.captureStream ?? video.mozCaptureStream;
 
 let current;
 let revision = 0;
-let engineState = "loading";
+let engineReady = false;
 
-function setEngine(state, error) {
-  engineState = state;
+function markEngineReady() {
+  engineReady = true;
   const status = $("engineStatus");
-  status.dataset.state = state;
-  status.textContent = state === "ready" ? "Wasm 已就绪" : "Wasm 无法启动";
-  status.title = error ?? "";
-  if (error) $("probeMessage").textContent = error;
-  updateControls();
+  status.dataset.state = "ready";
+  status.textContent = "Wasm 已就绪";
 }
 
 function request(file, action, options = {}, signal) {
@@ -77,10 +74,10 @@ function updateControls() {
   playerMode.textContent = wasmPlayback ? "浏览器播放" : "Wasm 播放";
   playerMode.setAttribute("aria-pressed", String(wasmPlayback));
   playerMode.disabled = !file?.wasmPlayer && !file?.audioPreviewUrl
-    && (engineState !== "ready" || !(file?.hasVideo || audioOnly) || !!file?.processing || !!file?.conversion);
+    && (!engineReady || !(file?.hasVideo || audioOnly) || !!file?.processing || !!file?.conversion);
   const webm = videoFormat.value === "webm";
   const canRecord = recorderType && captureStream;
-  const canConvert = webm ? videoReady && canRecord : engineState === "ready" && file?.hasVideo;
+  const canConvert = webm ? videoReady && canRecord : engineReady && file?.hasVideo;
   $("capture").disabled = !hasFrame || !!file?.capturing;
   $("convert").disabled = !canConvert || !!file?.conversion || !!file?.processing;
   videoFormat.disabled = !!file?.conversion;
@@ -95,7 +92,7 @@ function updateControls() {
   } else {
     $("convertInfo").textContent = "使用 MoonBit 编码，保留首条单声道或立体声音轨。";
   }
-  const wasmReady = engineState === "ready" && file?.probe && !file.processing && !file.conversion;
+  const wasmReady = engineReady && file?.probe && !file.processing && !file.conversion;
   $("cancelTool").hidden = !file?.processing;
   $("exportAudio").disabled = !wasmReady || !file.hasAudio;
   $("audioPostOptions").disabled = $("exportAudio").disabled;
@@ -315,12 +312,13 @@ async function openFile(file, id) {
   $("audioTitle").textContent = "转音频 / 提取音轨";
   const audioOnly = file.type.startsWith("audio/") || /\.(mp[123]|m1a|m2a|mpa|wav|w64|flac|aac|adts|loas|latm|m4a|oga|opus|aiff?|aifc|au|snd|caf|ape|tta|wma|dts|ac3|eac3|ec3|spdif|mlp|thd|truehd|wv|shn|mpc|ra|rm|amr|awb|gsm|sbc|msbc|dsf|dff|adx|8svx|16sv|svx|voc|aud|qoa|tco|rco|g723_1)$/i.test(file.name);
   usePlayer(selection, audioOnly ? audio : video);
-  $("probeMessage").textContent = engineState === "error" ? $("engineStatus").title : "正在探测媒体流…";
+  $("probeMessage").textContent = "正在探测媒体流…";
   updateControls();
 
   try {
     const probe = await request(selection, "probe", { file });
     if (current !== selection) return;
+    markEngineReady();
     selection.probe = probe;
     selection.hasVideo = probe.streams.some((stream) => stream.codec_type === "video");
     selection.hasAudio = probe.streams.some((stream) => stream.codec_type === "audio");
@@ -994,4 +992,3 @@ $("sample").onclick = async () => {
   }
 };
 updateControls();
-runMediaTask("init").then(() => setEngine("ready"), (error) => setEngine("error", error.message));

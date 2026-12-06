@@ -16,6 +16,47 @@
 
 `moon` 没有依赖锁文件，版本由 `moon.mod` 里的精确版本号固定；工具链本身也没有版本 pin 字段，需要复现构建时请对照上表。
 
+## 五分钟上手
+
+在仓库根目录执行。仓库自带的 `demo/sample.mp4` 是一段 4 秒的 H.264 + AAC 样片。
+
+```sh
+moon run --target wasm cmd/probe -- demo/sample.mp4
+moon run --target wasm cmd/extract-frame -- demo/sample.mp4 --format rgb24 --scale 96:54 --output frame.rgb
+moon run --target wasm cmd/encode-image -- png rgb24 96 54 frame.rgb frame.png
+moon run --target wasm cmd/decode-audio -- demo/sample.mp4 --output audio.wav --rate 48000
+moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
+```
+
+以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 支持同容器重写，MP4 → MKV、MP4 → TS 和 WebM 输出暂未实现。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
+
+## 本地构建
+
+| 构建 | 命令 | 产物与用途 |
+| --- | --- | --- |
+| 完整 | `moon build --target wasm --release --target-dir _build/full` | `_build/full/wasm/release/build/cmd/` 下各 CLI 的 Wasm，包含常见音视频编解码、封装和图像处理 |
+| 受限 | `moon build --target wasm --release --target-dir _build/restricted cmd/restricted` | `_build/restricted/wasm/release/build/cmd/restricted/restricted.wasm`，使用下表的显式功能清单 |
+| 浏览器 Demo | `bash scripts/build_demo.sh --split` | `demo/wasm/` 下的五个 WasmGC 模块，按需加载 |
+
+受限入口只依赖独立的图像和 PCM WAV 包。完整构建提供通用 `libavcodec`、`libavformat` 与播放层，覆盖 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 及 MP4、MKV、MPEG-TS 等功能。
+
+| 功能 | 受限命令 | 独立 MoonBit 包 |
+| --- | --- | --- |
+| PNG、QOI | 探测、导出原始像素、用原始像素编码 | `libavcodec/still_image` |
+| PNM（PBM、PGM、PPM、PAM） | 探测、导出原始像素 | `libavcodec/still_image` 另提供编码 |
+| APNG 与 zlib | PNG 兼容的默认图像可作为 PNG 读取 | `libavcodec/still_image` 提供 APNG 动画及 zlib 编解码 |
+| RIFF/WAVE 整数 PCM | 探测、提取原始采样、将采样写成 WAV，支持 8/16/24/32 位，格式标签为 1 | `libavformat/pcm_wav` |
+
+直接运行受限产物，或使用 `moon run --target wasm cmd/restricted --` 调用同样的子命令。下例使用快速上手生成的图片和 WAV。
+
+```sh
+moonrun _build/restricted/wasm/release/build/cmd/restricted/restricted.wasm probe frame.png
+moonrun _build/restricted/wasm/release/build/cmd/restricted/restricted.wasm decode audio.wav audio.pcm
+moonrun _build/restricted/wasm/release/build/cmd/restricted/restricted.wasm encode-wav 1 48000 16 audio.pcm roundtrip.wav
+```
+
+受限构建按技术范围排除常见的专利敏感编解码器。专利评估仍需按使用地区和用途单独进行。两套命令均用于本地构建，项目发布仍按源码分发政策执行。详见 [仓库分发说明](LICENSE.md) 和 [FFmpeg 专利问答](https://ffmpeg.org/legal.html)。
+
 ## 编解码支持范围
 
 截至 2026-12-03，主要格式的实现情况如下。
@@ -896,6 +937,17 @@ moon run --target wasm cmd/encode-image -- dpx gbrp10be 1920 1080 frame.gbrp10be
 moon run --target wasm cmd/extract-frame -- frame.dpx --format native --output frame.gbrp10le
 ```
 
+### JPEG 2000 图像
+
+`MediaFile::open` 自动识别 `.jp2` 和 `.j2k` 裸码流，`MediaFile::open_images` 可读取内存中的 JPEG 2000 图像序列。Part 1 解码支持无损 5/3 和有损 9/7 小波、五种渐进顺序，以及灰度、RGB、YUV、带 alpha 和调色板的像素格式。原生导出保留像素格式和位深，多字节样本按小端序存储。
+
+```sh
+moon run --target wasm cmd/probe -- frame.jp2
+moon run --target wasm cmd/extract-frame -- frame.j2k --format native --output frame.raw
+```
+
+本次覆盖静态图像解码。HTJ2K（Part 15）和 JPEG 2000 编码未实现。
+
 ### 图像编码
 
 ```sh
@@ -921,11 +973,29 @@ YUV 裁剪按 FFmpeg 的默认规则对齐色度采样网格。转置支持 RGB�
 安装 MoonBit 工具链和 Python 3。在仓库根目录用 Bash 运行以下命令（Windows 可用 Git Bash）。
 
 ```sh
-bash scripts/build_demo.sh
+bash scripts/build_demo.sh --split
 python -m http.server 8000 --directory demo
 ```
 
 用支持 WasmGC 和 JS String Builtins 的浏览器打开 [本地 Demo](http://localhost:8000/)。点击「试用样片」或「选择文件」查看媒体信息，然后按需操作。
+
+### Wasm 分包
+
+省略构建参数时也使用 `--split`。页面打开时不下载 Wasm，选中文件后才加载探测包。每个 Worker 在首次使用功能时加载模块，后续请求复用该 Worker 内的实例。播放和拼接所需的状态分别由视频包和剪辑包维护。
+
+| 产物（`demo/wasm/`） | 加载时机 |
+| --- | --- |
+| `probe.wasm` | 选择媒体后探测，或者读取字幕、提取内嵌封面 |
+| `video.wasm` | Wasm 播放、截图、缩略图和画面故障检测 |
+| `audio.wasm` | 音频分析、试听、导出或后期处理。带音轨的视频故障检测也会使用此包 |
+| `edit.wasm` | 关键帧裁剪或拼接 |
+| `transcode.wasm` | 转码为 H.264、HEVC 或 AV1 |
+
+本地部署时保留 Wasm 文件和生成的 `demo/wasm/layout.json` 的相对路径。想使用单文件版本，运行 `bash scripts/build_demo.sh --single`，清单会切换到 `demo/api.wasm`。两个模式都保留相同的浏览器功能。分包独立链接，共用的底层代码可能出现在多个包里，因此分包的累计下载量可能大于单文件。
+
+构建两种模式后，可用 Node.js 24 运行 `node --test scripts/demo_wasm.test.mjs`，验证 Worker 的按需请求、失败重试和单文件兼容。
+
+### 使用功能
 
 - **播放和截图**　视频可切换「Wasm 播放」后定位并截图，也可用 MoonBit 把首帧导出为 PNG 或 JPEG。音频文件可用「Wasm 播放」解码成 WAV 在页面试听。
 - **导入音频**　支持 APE、ASF/WMA（含 WMA Pro）、WAV 里的 WMA Pro（标签 0x0162）、WavPack、Shorten、Musepack SV7/SV8、RealMedia/RealAudio（RA 14.4、RA 28.8、Cook、SIPR 音轨，含带视频轨的 RM/RMVB）、AMR-NB/AMR-WB（`.amr`、`.awb` 与 3GP 的 AMR 音轨）、G.723.1（裸 `.tco`/`.rco`、WAV 标签 0x0042/0x0111/0xA100 与 Vivo v1 音轨）、ADPCM（WAV 里的 MS / IMA / OKI / Yamaha，MOV/MP4 里的 MS / IMA / `ima4`），以及 AIFF/AIFF-C（PCM、Apple IMA4）、裸 `.dts` 核心流和 MLP/TrueHD 裸流。Matroska 文件可读取 DTS 核心、AC-3、E-AC-3 和 MLP/TrueHD 音轨。

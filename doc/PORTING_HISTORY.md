@@ -20934,3 +20934,24 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **真实对拍**：FFmpeg 生成 44.1/22.05 kHz MP3 TS、Opus TS，以及 MP3/Opus/FLAC MKV；经 `cmd/remux` 重封装后，六组 FFmpeg `framemd5`（含时间戳）均与源逐行完全一致。
 - **统一回归**：`moon test libavformat --target wasm-gc --no-render` **1367/1367** 通过；`moon check --target wasm-gc --no-render` **0 error**，仅既有 warning；`git diff --check` 无错误。
 - **边界**：FLAC 不映射到 MPEG-TS；仍只支持单视频、单音频，不支持多音轨、字幕或跨格式转封装。本轮改动未提交。
+
+## §765 JPEG 2000 Part 1 静态图像解码（2026-12-06）
+
+- 参考 `D:/project/FFmpeg/libavcodec` 的 `jpeg2000dec.c`、`jpeg2000.c`、`jpeg2000dwt.c`、`jpeg2000dsp.c` 和 MQ 解码。MoonBit 端支持 JP2 容器和裸码流、MQ 码块、两种逆小波、分量变换、多个 tile 和质量层，以及 LRCP、RLCP、RPCL、PCRL、CPRL 五种渐进顺序。
+- `av_jpeg2000_decode` 返回紧密排列的原生像素及调色板。已接入 `j2k_pipe` 探测、`MediaFile::open`、`MediaFile::open_images`、`VideoDecoder`、`probe` 和 `extract-frame`。
+- 114 个 libopenjpeg 样本及两个 FFmpeg 编码样本的原生帧 MD5 均与 FFmpeg 9.0.3 一致。向量覆盖 23 种输入像素格式、无损和有损、五种渐进顺序、裸码流、带调色板的 JP2，以及四 tile、两质量层和 SOP/EPH 组合。
+- `extract-frame` 的 640×360 有损 RGB 和 94×62 多 tile 有损 YUV 输出也分别与 FFmpeg 9.0.3 逐字节一致。JPEG 2000 向量测试在 wasm、wasm-gc 均通过。wasm-gc 的 libavformat 及新增向量包共 1372 项通过，WSL 下 libavcodec 全量 1332 项通过。两个后端的 `moon check` 通过。
+- 本片覆盖 Part 1 静态图像解码。HTJ2K（Part 15）和 JPEG 2000 编码未实现。
+
+## §766 首版上手与受限构建（2026-12-06）
+
+- README 新增基于仓库样片的探测、PNG 截图、WAV 提取和 MP4 重封装流程，以及完整 CLI、受限 CLI 和浏览器 Demo 的本地构建命令。
+- PNG/APNG、QOI、PNM 和 zlib 移入独立包，原 `libavcodec` API 通过重导出继续可用。受限入口只使用独立图像包和 RIFF/WAVE 整数 PCM 包。CI 单独构建受限目标，并检查通用编解码及封装包的编译产物。
+- `remux` 拒绝 WebM 输出，`extract-frame` 在滤镜参数或执行失败时打印具体原因并返回非零退出码。
+- 干净源码副本通过完整、受限和浏览器 Demo 构建。Wasm 发布产物验证了 PNG/QOI 和 PCM WAV 的逐字节往返、PNM 解码及错误分支。wasm-gc 的封装、Demo API 和新增向量共 1400 项通过，PNG 相关回归 19 项在 WSL 通过。
+
+## §767 浏览器 Wasm 分包（2026-12-06）
+
+- 浏览器 Demo 默认构建探测、视频、音频、剪辑和转码五个 WasmGC 模块，通过生成的清单选择加载模式。`--single` 保留全量 `api.wasm`。五个模块复用现有 MoonBit API，按各自的导出入口独立链接。
+- 浏览器选中文件后才请求探测包。Worker 首次调用功能时加载对应模块并复用实例，播放和拼接状态留在各自的模块中。没有音轨的视频诊断不请求音频包。
+- 用实际构建产物验证了探测、截图、诊断、音频、裁剪、拼接、播放和 H.264 转码，也验证了模块加载失败后重试及旧单文件回退。Node.js 集成测试 3 项和 Demo API 测试 26 项通过。

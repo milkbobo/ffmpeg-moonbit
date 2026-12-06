@@ -33,13 +33,16 @@ fn main raise {
     }
   }
   if input == "" || output == "" { fail("remux: input and --output are required") }
+  if output.to_lower().has_suffix(".webm") || format.to_lower() == "webm" {
+    fail("remux: WebM output is unsupported")
+  }
   if format == "" {
     let lower = output.to_lower()
     format = if lower.has_suffix(".wmv") || lower.has_suffix(".wma") || lower.has_suffix(".asf") {
       "asf"
     } else if lower.has_suffix(".ts") || lower.has_suffix(".m2ts") {
       "mpegts"
-    } else if lower.has_suffix(".mkv") || lower.has_suffix(".webm") {
+    } else if lower.has_suffix(".mkv") {
       "matroska"
     } else if lower.has_suffix(".mp4") || lower.has_suffix(".m4v") {
       "mp4"

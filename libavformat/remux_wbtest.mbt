@@ -431,6 +431,10 @@ test "remux: dispatcher supports ASF, MP4 and rejects cross-format input" {
   assert_true(av_remux_to(hevc_ts, output_format="mpegts") is Ok(_))
   let hevc_mkv = @libavutil.av_base64_decode(mkv_av_b64, 1000000).unwrap()
   assert_true(av_remux_to(hevc_mkv, output_format="matroska") is Ok(_))
+  assert_eq(
+    av_remux_to(hevc_mkv, output_format="webm"),
+    Err("remux: WebM output is unsupported"),
+  )
   assert_true(av_remux_to(mp4, output_format="unknown") is Err(_))
 }
 

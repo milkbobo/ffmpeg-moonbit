@@ -16,7 +16,7 @@ import {
   "milkbobo/ffmpeg-moonbit/libavcodec/vorbisdsp_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/opusdsp_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/mlpdsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/pngdsp_v128",
+  "milkbobo/ffmpeg-moonbit/libavcodec/still_image",
   "milkbobo/ffmpeg-moonbit/libavcodec/hevc_sao_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/hevc_deblock_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/vp9_itxfm_v128",

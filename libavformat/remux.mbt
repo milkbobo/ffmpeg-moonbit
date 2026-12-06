@@ -451,7 +451,8 @@ pub fn av_remux_to(
   match output_format.to_lower() {
     "asf" | "wmv" | "wma" => av_asf_remux(data)
     "mpegts" | "ts" | "m2ts" => av_mpegts_remux(data)
-    "matroska" | "mkv" | "webm" => av_matroska_remux(data)
+    "matroska" | "mkv" => av_matroska_remux(data)
+    "webm" => Err("remux: WebM output is unsupported")
     "mp4" | "m4v" => av_mp4_remux(data)
     other => Err("remux: unsupported output format '\{other}'")
   }

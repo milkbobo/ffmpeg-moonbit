@@ -343,8 +343,23 @@ pub fn av_image2_sniff(image : Bytes) -> String {
     "mjpeg"
   } else if av_dpx_probe(image) != 0 {
     "dpx"
+  } else if av_jpeg2000_probe(image) != 0 {
+    "jpeg2000"
   } else {
     ""
+  }
+}
+
+///|
+/// Detect a JP2 signature box or the SOC and SIZ markers of a raw codestream.
+/// Based on `j2k_probe` in FFmpeg's `libavformat/img2dec.c`
+/// (Copyright (c) 2000, 2001, 2002 Fabrice Bellard and 2004 Michael Niedermayer).
+pub fn av_jpeg2000_probe(data : Bytes) -> Int {
+  if (data.length() >= 8 && data[:8] == b"\x00\x00\x00\x0cjP  ") ||
+    (data.length() >= 4 && data[:4] == b"\xff\x4f\xff\x51") {
+    probe_score_extension + 1
+  } else {
+    0
   }
 }
 

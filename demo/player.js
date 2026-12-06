@@ -23,7 +23,6 @@ export class WasmPlayer {
     this.requestId = 0;
     this.worker = new Worker("./worker.js", { type: "module" });
     this.worker.onmessage = ({ data }) => {
-      if (data.type === "unavailable") this.fail(data.error);
       const request = this.pending.get(data.id);
       if (!request) return;
       this.pending.delete(data.id);

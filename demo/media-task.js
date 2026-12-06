@@ -20,7 +20,7 @@ export function runMediaTask(action, options = {}, signal) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const worker = new Worker("./worker.js", { type: "module" });
-    const timeout = action === "transcode" ? 120_000 : ["probe", "init"].includes(action) ? 20_000 : 60_000;
+    const timeout = action === "transcode" ? 120_000 : action === "probe" ? 20_000 : 60_000;
     const timer = setTimeout(() => finish(new Error("处理超时，已停止后台任务。")), timeout);
     let finished = false;
     function finish(error, result) {
@@ -39,16 +39,13 @@ export function runMediaTask(action, options = {}, signal) {
     worker.onerror = () => finish(new Error("媒体处理线程异常退出。"));
     worker.onmessageerror = () => finish(new Error("媒体处理结果无法读取。"));
     worker.onmessage = ({ data }) => {
-      if (data.type === "unavailable" || data.error) finish(new Error(data.error));
-      else if (data.type === "ready" && action === "init") finish();
+      if (data.error) finish(new Error(data.error));
       else if (data.id === 1) finish(null, data.result);
     };
-    if (action !== "init") {
-      try {
-        worker.postMessage({ id: 1, action, ...options });
-      } catch (error) {
-        finish(error);
-      }
+    try {
+      worker.postMessage({ id: 1, action, ...options });
+    } catch (error) {
+      finish(error);
     }
   });
 }
