@@ -102,6 +102,9 @@ pub(all) enum FormatId {
   Bmp
   Pnm
   Tiff
+  Targa
+  Qoi
+  Hdr
   Srt
   WebVtt
   Hls
@@ -111,6 +114,7 @@ pub(all) enum FormatId {
   Lxf
   Mca
   Matroska
+  Jpegls
   Mjpeg
   Mlp
   Mpc7
@@ -238,6 +242,9 @@ pub fn FormatId::name(self : FormatId) -> String {
     Bmp => "bmp_pipe"
     Pnm => "pnm_pipe"
     Tiff => "tiff_pipe"
+    Targa => "targa"
+    Qoi => "qoi_pipe"
+    Hdr => "hdr_pipe"
     Srt => "srt"
     WebVtt => "webvtt"
     Hls => "hls"
@@ -250,6 +257,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     // `mjpeg_probe` is shared by the `mjpeg` and `jpeg_pipe` demuxers; on a
     // single JPEG file FFmpeg 9.0.3 wins with `jpeg_pipe` (verified with
     // ffprobe), so that is the name reported here.
+    Jpegls => "jpegls_pipe"
     Mjpeg => "jpeg_pipe"
     Mlp => "mlp"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2"
@@ -385,12 +393,16 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Bmp => "bmp"
     Pnm => "pgm,ppm,pbm,pam,pgmyuv"
     Tiff => "tiff,tif"
+    Targa => "tga"
+    Qoi => "qoi"
+    Hdr => "hdr"
     Srt => "srt"
     WebVtt => "vtt,webvtt"
     Hls => "m3u8,m3u"
     Loas => "loas,latm"
     Mca => "mca"
     Matroska => "mkv,mka,mks,webm"
+    Jpegls => "jls"
     Mjpeg => "mjpg,mjpeg,mpo"
     Mlp => "mlp"
     Mov => "mov,mp4,m4a,3gp,3g2,mj2,qt"
@@ -469,6 +481,9 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Bmp => "image/bmp"
     Pnm => ""
     Tiff => "image/tiff"
+    Targa => "image/x-tga"
+    Qoi => "image/qoi"
+    Hdr => "image/vnd.radiance"
     Srt => "application/x-subrip"
     WebVtt => "text/vtt"
     Asf => "video/x-ms-asf"
@@ -527,6 +542,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Hls => "application/vnd.apple.mpegurl"
     Loas => ""
     Matroska => "video/x-matroska"
+    Jpegls => ""
     Mjpeg => "video/x-mjpeg"
     Mlp => ""
     Mov => "video/mp4"
@@ -861,6 +877,8 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Bmp, probe: pd => av_bmp_probe(pd.buf), },
     { id: Pnm, probe: pd => av_pnm_probe(pd.buf), },
     { id: Tiff, probe: pd => av_tiff_probe(pd.buf), },
+    { id: Qoi, probe: pd => av_qoi_probe(pd.buf), },
+    { id: Hdr, probe: pd => av_hdr_probe(pd.buf), },
     { id: Srt, probe: pd => av_srt_probe(pd.buf), },
     { id: WebVtt, probe: pd => av_webvtt_probe(pd.buf), },
     { id: H264, probe: probe_h264, },
@@ -869,6 +887,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Lxf, probe: probe_lxf, },
     { id: Mca, probe: probe_mca, },
     { id: Matroska, probe: probe_matroska, },
+    { id: Jpegls, probe: pd => av_jpegls_probe(pd.buf), },
     { id: Mjpeg, probe: probe_mjpeg, },
     { id: Mlp, probe: probe_mlp, },
     { id: Mov, probe: probe_mov, },

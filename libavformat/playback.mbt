@@ -1170,6 +1170,26 @@ pub fn MediaFile::open(
         cursor: [0],
       }
     }
+    Jpegls => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_mjpeg_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "jpegls",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
     Png => playback_open_png(data, format.name())
     Pnm => {
       // the size comes from decoding the picture, the codec is its type
@@ -1208,6 +1228,66 @@ pub fn MediaFile::open(
           index: 0,
           media_type: Video,
           codec_id: "tiff",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Targa => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_targa_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "targa",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Qoi => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_qoi_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "qoi",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Hdr => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_hdr_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "hdr",
           sample_rate: 0,
           channels: 0,
           width: image.width,
@@ -6906,6 +6986,9 @@ pub(all) enum VideoDec {
   Bmp
   Pnm
   Tiff
+  TargaDec
+  QoiDec
+  HdrDec
 }
 
 ///|
@@ -7062,6 +7145,8 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
         height: info.height,
         pending: [],
       }
+    "jpegls" =>
+      { dec: Mjpeg(@libavcodec.MjpegDecoder::new()), width: info.width, height: info.height, pending: [] }
     "mjpeg" =>
       {
         dec: Mjpeg(@libavcodec.MjpegDecoder::new()),
@@ -7089,6 +7174,9 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     "pgm" | "ppm" | "pbm" | "pam" =>
       { dec: Pnm, width: info.width, height: info.height, pending: [] }
     "tiff" => { dec: Tiff, width: info.width, height: info.height, pending: [] }
+    "targa" => { dec: TargaDec, width: info.width, height: info.height, pending: [] }
+    "qoi" => { dec: QoiDec, width: info.width, height: info.height, pending: [] }
+    "hdr" => { dec: HdrDec, width: info.width, height: info.height, pending: [] }
     "gif" =>
       { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
     other => raise UnsupportedCodec(other)
@@ -7159,6 +7247,63 @@ pub fn VideoDecoder::decode(
               log2_chroma_w: tiff_log2_chroma(image.pix_fmt).0,
               log2_chroma_h: tiff_log2_chroma(image.pix_fmt).1,
               has_chroma: image.pix_fmt.has_prefix("yuv"),
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
+    TargaDec =>
+      // the picture as an uncompressed frame
+      match @libavcodec.av_targa_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: 8,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
+    QoiDec =>
+      // the picture as an uncompressed frame
+      match @libavcodec.av_qoi_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: 8,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
+    HdrDec =>
+      // the float planes of the picture as an uncompressed frame
+      match @libavcodec.av_hdr_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: "gbrpf32le",
+              bit_depth: 32,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
               data: image.data,
             }),
           },

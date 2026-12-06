@@ -20777,3 +20777,69 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - FFmpeg 的 pal8 原始帧（`-f rawvideo`）末尾自带 1024 字节调色板，取像素时要截开。
   - 每带重新初始化 LZW 状态时，"已输出字节数"要设成当前缓冲区长度而不是 0，否则文件头的 8 字节被重复计入条带字节数（对拍抓到的真 bug）。
   - MoonBit 里 `not x && y` 解析不了，要写 `!x && y`。
+## §752 Targa 与 QOI 编解码器（2026-12-06 凌晨）
+
+- **Targa（TGA）解码器**（`libavcodec/targa.mbt`，`av_targa_decode`，`targa.c` 的移植）：灰度、调色板、15/16 位（RGB555）、24 位、32 位；未压缩与 RLE；上下颠倒、左右翻转、二路与四路隔行；15/16/24/32 位调色板项、带起始序号的局部调色板。像素格式与 FFmpeg 相同：`gray8`、`pal8`、`rgb555le`、`bgr24`、`bgra`。
+- **Targa 编码器**（`av_targa_encode`，`targaenc.c`，附 `rle.c`）：FFmpeg 编码器的 5 种像素格式（`bgr24`、`bgra`、`rgb555le`、`gray8`、`pal8`），左上为原点，RLE 编码在不超过原图大小时启用（`rle` 参数，默认开），文件尾带 `TRUEVISION-XFILE` 。调色板有不透明项不是 255 时写 32 位调色板，否则 24 位。
+- **QOI 解码器与编码器**（`libavcodec/qoi.mbt`，`av_qoi_decode`、`av_qoi_encode`，`qoidec.c`、`qoienc.c`）：RGB 与 RGBA，全部六种块；编码器的 `linear` 参数写线性 sRGB 的色彩空间字节。
+- **播放接入**：QOI 在 `probe.mbt` 的 `qoi_pipe`（`av_qoi_probe` 在 `image2.mbt`），可直接用 `MediaFile::open` 打开。Targa 文件没有魔数，FFmpeg 的探测同样不认（要 `-f image2` 指定），本仓库的 `MediaFile::open` 没有"强制格式"的入口，所以 `.tga` 只能直接调 `av_targa_decode`。
+- 测试放在 `libavformat` 下（`targa_realdata_wbtest.mbt`、`targa_playback_wbtest.mbt`），原因同 §719。
+
+验证（`targa_realdata_wbtest.mbt` 6/6、`targa_playback_wbtest.mbt` 1/1；参考数据由 `scratch/targa_ref/gen.sh`（docker）和 `mk.py`（本机）生成）：
+
+- **Targa 解码**：FFmpeg 编码器写的 30 个文件（5 种像素格式 × RLE 开关 × 16x12、64x48、17x9）和 24 个手写文件，解码结果的 MD5 与 `framemd5` 一致。
+- **Targa 编码**：上面 30 个文件，从原始帧编码后与 FFmpeg 写出的文件逐字节相同。
+- **QOI**：FFmpeg 编码器写的 4 个文件解码 MD5 一致且能原样编回；6 个手写文件（RGB 值块、差分、亮度、游程、带 alpha、线性色彩空间）解码 MD5 一致，再编码后解回像素相同。
+- **拒绝**：9 个两边都拒绝的文件（位深 4、调色板项位深 8、调色板越界、数据截断、RLE 不足、头太短、QOI 的空间字节、通道数、零尺寸）；没有图像数据的 Targa 文件 FFmpeg 不报错但没有帧，本实现返回错误。
+- 回归：`libavformat` **1326/1326**；`moon check --no-render` 0 error。
+- 踩坑：
+  - 隔行存储换到下一遍时行号要重置并传回调用处，只传行的偏移会反复填同一行直到越界（对拍抓到的解码器真 bug）。
+  - `ff_rle_count_pixels` 里"0 1 1 0 留给游程"的特例只对每像素一字节成立，移植时漏掉 `bpp == 1` 会让多字节像素的 RLE 与 FFmpeg 不同（编码器真 bug）。
+  - Targa 编码器判断 RLE 是否放得下的上限，FFmpeg 取的是整帧缓冲区的大小，`pal8` 要连调色板的 1024 字节一起算。
+  - 文件尾的 `TRUEVISION-XFILE.` 是 C 字符串连结尾的零一起复制的，共 26 字节。
+  - 生成参考数据的脚本里不要再 `: > out.txt`：重定向先打开文件，脚本内的截断会把输出清空。
+  - 本机命令行会把传给脚本的转义序列少吃一层反斜杠，往源文件里写 `\x00` 这类转义时要写成 `bytes([92]) + b'x00'`，否则会把零字节写进源文件。
+
+## §753 Radiance HDR 编解码器（2026-12-06 凌晨）
+
+- **解码器**（`libavcodec/hdr.mbt`，`av_hdr_decode`，`hdrdec.c` 的移植）：帧是 `gbrpf32le`，绿、蓝、红三个平面的小端 float32。认 `#?RADIANCE` 与 `#?RGBE` 两种魔数；文件头读到空行为止；分辨率行 8 种写法都读尺寸，正负号只读不用（方向不生效，与 FFmpeg 相同）。宽 8 到 0x7fff 的行认新式行头 `2 2 宽>>8 宽&255`，后跟四个分量各自的自适应游程；行头第二字节不是 2 或第三字节大于等于 128 时，行头 4 个字节当第一个像素，后面按旧式 `1 1 1 n` 游程解码。其余宽度逐像素平铺。`convert` 是 `值 * 2 ** (指数 - 8)`，指数字节 0（`-128`）表示 0。
+- **编码器**（`av_hdr_encode`，`hdrenc.c`）：文件头 `#?RADIANCE` / `SOFTWARE=lavc` / `PIXASPECT=1.000000` / `FORMAT=32-bit_rle_rgbe`；`float2rgbe` 取三通道最大值的指数，小于 1e-32 写全零；`rle()` 的最短游程是 4（MIN_RLE）。输出与 FFmpeg 9.0.3 逐字节相同。
+- **播放接入**：`probe.mbt` 的 `hdr_pipe`（`av_hdr_probe` 在 `image2.mbt`，魔数命中得 `probe_score_max`），`.hdr` 可直接用 `MediaFile::open` 打开，解码出 `gbrpf32le` 原始帧。
+- 测试放在 `libavformat` 下（`hdr_realdata_wbtest.mbt`、`hdr_playback_wbtest.mbt`），原因同 §719。
+
+验证（`hdr_realdata_wbtest.mbt` 4/4、`hdr_playback_wbtest.mbt` 1/1；参考数据由 `scratch/hdr_ref/gen.sh`（docker）和 `mk.py`（本机）生成）：
+
+- **解码**：FFmpeg 编码器写的 11 个文件（testsrc2 的 16x12、64x48、7x5、256x3、33x17；`geq` 做的宽动态范围 3 个；黑、平色、负值/大值/极小值 3 个），帧 MD5 与 `framemd5` 一致。11 个手写文件（指数 0 到 255 全覆盖的平铺像素、`#?RGBE` 魔数、`+Y`、`-X`、`X` 在前、多余空格、600 字节的超长文件头行、宽 5 的窄图、旧式游程、行头后接旧式编码、新式游程与平铺混排）MD5 一致。
+- **编码**：上面 11 个文件，从原始帧编码后与 FFmpeg 写出的文件逐字节相同。
+- **拒绝**：魔数不对、分辨率行无法解析、数据比 `高 * 4` 还短、零尺寸，4 个文件两边都拒绝。
+- 回归：`libavformat` **1331/1331**；`moon check --no-render` 0 error。
+- 踩坑：
+  - 分辨率行的负号只是方向标记，不能拿来给尺寸取负，否则 `-Y 12` 得到 -12 而判成无效（对拍抓到的解码器真 bug）。
+  - 行头当第一个像素时，后面的像素要从第 1 个像素的位置写起，“行起点”和“写入位置”是两个参数，合成一个会让整行左移一格（解码器真 bug，手写的“以 2 开头的像素”文件抓到的）。
+  - 编码器的幂次：`float2rgbe` 的系数是 `2 ** (8 - e)`，多乘一次 2 会让最大通道变成 0；窄图分支和宽图分支的取样下标都要带行偏移（编码器真 bug）。
+  - `testsrc2` 会把奇数尺寸取整，要奇数帧用 `format=gbrpf32le,crop=`，裁剪要放在格式转换之后，否则原始帧还是取整后的尺寸。
+  - 看十六进制位模式找差异时，先确认下标没算错：这次把“我写的位置错了”看成了“FFmpeg 右移了一格”，绕了一圈。
+
+## §754 JPEG-LS 解码器（2026-12-06 上午）
+
+- **解码器**（`libavcodec/jpegls.mbt`、`jpegls_scan.mbt`，`jpeglsdec.c`、`jpegls.c` 的移植，接在 `av_mjpeg_decode` 的 SOF55 分支上）：1 分量灰度 1 到 16 位（输出 `gray`、`gray16le`）和 3 分量 `rgb24`。LSE 的编码参数（最大值、T1 到 T3、复位间隔）、近似无损（NEAR）、点变换、重启间隔、平面各一个扫描（ILV=0）和按行交错（ILV=1）都移植了。输出按 FFmpeg 的样子左对齐到 8 位或 16 位。
+- **位流**：JPEG-LS 的去转义在位一级进行（`FF` 后跟一个最高位为 0 的字节，变成 15 位：8 个 1 加后一字节的低 7 位），与普通 JPEG 按字节去掉 `FF00` 不同。
+- **播放接入**：`probe.mbt` 的 `jpegls_pipe`（`av_jpegls_probe` 在 `image2.mbt`，SOI 后直接跟 SOF55 得 `probe_score_extension + 1`），`.jls` 可直接用 `MediaFile::open` 打开。以应用段开头的文件探测分不够，FFmpeg 同样认不出。
+- 不支持（与 FFmpeg 一致或返回 PATCHWELCOME）：调色板（LSE 的 2、3 号）、样本交错（ILV=2）、超大图、子采样、3 分量超过 8 位。
+- 测试放在 `libavformat` 下（`jpegls_realdata_wbtest.mbt`、`jpegls_playback_wbtest.mbt`），原因同 §719。
+
+验证（`jpegls_realdata_wbtest.mbt` 3/3、`jpegls_playback_wbtest.mbt` 2/2；参考数据由 `scratch/jls_ref/gen.sh`（docker）和 `mk.py`（本机）生成）：
+
+- **FFmpeg 编码器写的 23 个文件**：灰度 8 位、16 位小端、RGB24、BGR24，16x12、64x48、8x6、65x7、33x17，三种预测方式，平滑图与纯色图；帧 MD5 与 `framemd5` 一致。
+- **手写的 74 个文件**（`mk.py` 里照 `jpeglsenc.c` 写了一个小编码器）：2 到 16 位各档、近似无损（NEAR 1、2、7、24）、LSE 里的阈值与复位间隔、最大值 200、点变换、重启间隔 1、3、4、5、100、RGB 平面分扫与按行交错、`mrfx` APP8 的四种色彩变换；MD5 一致。
+- **拒绝**：12 个文件两边都拒绝（数据截断、点变换越界、LSE 的最大值、阈值顺序、复位间隔不合法、ILV=2 和 3、子采样、17 位、16 位灰度用 ILV=1、T1 大于 T2）。FFmpeg 要加 `-err_detect explode` 才拒绝：默认它只记一条错误日志，然后输出解了一部分的帧。
+- 回归：`libavformat` **1336/1336**；`moon check --no-render` 0 error。
+- 已知差异：扫描中途出错时 FFmpeg 输出部分帧，本实现返回错误（与现有 MJPEG 移植的做法相同）。
+- 踩坑：
+  - FFmpeg 的位读取器在 Golomb 码的零串数到上限时还会吃掉一位，不吃的话后面的位全部错位（解码器真 bug，一只参数写错的文件抓到的）。
+  - 平面各一个扫描时，第 2、3 个平面的行偏移要加上分量号（解码器真 bug）。
+  - 样本最大值小于 128 时默认阈值是 `max(常数, 常数 / factor + 系数 * NEAR)`，括号放错会得到另一组阈值（解码器真 bug，只影响低于 8 位的近似无损文件）。
+  - `mrfx` 色彩变换 2 里第三个通道是加上去的，不是覆盖（解码器真 bug）。
+  - 对拍的检查函数遇到第一只失败文件就停，后面的文件没被检查；改成数失败个数、最后断言为 0 才把上面几只一次全暴露出来。
+  - FFmpeg 编码器的 `-pred 1`、`-pred 2` 实际写的是 NEAR=1、2（选项名和用途对不上），它写的 LSE 放在 SOS 之后，自己的解码器要等扫描结束才读到。
+  - `testsrc2` 把奇数尺寸取整，奇数帧用 `nullsrc` 加 `geq`；`geq` 表达式里的取余要写 `mod(a,b)`，`%` 会被 lavfi 的解析器拒绝。

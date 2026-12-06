@@ -25,9 +25,15 @@
 /// Standard luminance/chrominance Huffman tables are installed initially,
 /// allowing abbreviated MJPEG frames without DHT; explicit DHT replaces them.
 ///
+/// JPEG-LS (SOF55, `jpegls.mbt`) is decoded as well: 1-component gray of
+/// 1 to 16 bits (`gray`, `gray16le`) and 3-component RGB24, with the LSE
+/// parameters, near-lossless coding, the point transform, restart intervals,
+/// planes in separate scans or interleaved by line, and the `mrfx` APP8
+/// colour transform.
+///
 /// Out of scope: arithmetic coding, 12-bit samples, other 4-component
-/// sampling layouts, subsampled 3-component Adobe transforms, and EXIF
-/// orientation.
+/// sampling layouts, subsampled 3-component Adobe transforms, EXIF
+/// orientation, and JPEG-LS palettes, sample interleaving and oversize images.
 
 ///|
 pub struct JpegImage {
@@ -334,6 +340,16 @@ fn mjpeg_decode_with_tables(
   let mut rgb_mode = false
   let mut sample_bits = 8
   let mut adobe_transform = -1
+  let mut jpegls = false
+  let mut ls_maxval = 0
+  let mut ls_t1 = 0
+  let mut ls_t2 = 0
+  let mut ls_t3 = 0
+  let mut ls_reset = 0
+  let mut ls_xfrm = 0
+  let ls_pic : Array[Byte] = []
+  let mut ls_decoded_rows = 0
+  let mut ls_scans = 0
   let mut pos = 2
   while pos < data.length() - 1 {
     if data[pos] != b'\xff' {
@@ -442,6 +458,35 @@ fn mjpeg_decode_with_tables(
           ac_tables[th] = Some(h)
         }
       }
+    } else if marker >= 0xE0 &&
+      marker <= 0xEF &&
+      seg.length() >= 5 &&
+      seg[0] == b'm' &&
+      seg[1] == b'r' &&
+      seg[2] == b'f' &&
+      seg[3] == b'x' {
+      ls_xfrm = seg[4].to_int()
+    } else if marker == 0xF8 && jpegls {
+      // LSE: the JPEG-LS parameters
+      if seg.length() < 1 {
+        return Err("mjpeg: short LSE")
+      }
+      if seg[0].to_int() == 1 {
+        if seg.length() < 11 {
+          return Err("Invalid data")
+        }
+        ls_maxval = jpeg_be16(seg, 1)
+        ls_t1 = jpeg_be16(seg, 3)
+        ls_t2 = jpeg_be16(seg, 5)
+        ls_t3 = jpeg_be16(seg, 7)
+        ls_reset = jpeg_be16(seg, 9)
+      } else if seg[0].to_int() == 2 || seg[0].to_int() == 3 {
+        return Err("PATCHWELCOME: JPEG-LS palette")
+      } else if seg[0].to_int() == 4 {
+        return Err("PATCHWELCOME: JPEG-LS oversize image")
+      } else {
+        return Err("Invalid data")
+      }
     } else if marker == 0xEE {
       // Adobe APP14: transform 0 = CMYK, 2 = YCCK.
       if seg.length() >= 12 &&
@@ -455,8 +500,10 @@ fn mjpeg_decode_with_tables(
     } else if marker == 0xC0 ||
       marker == 0xC1 ||
       marker == 0xC2 ||
-      marker == 0xC3 {
-      // SOF0/SOF1/SOF2/SOF3
+      marker == 0xC3 ||
+      marker == 0xF7 {
+      // SOF0/SOF1/SOF2/SOF3, and SOF55 for JPEG-LS
+      jpegls = marker == 0xF7
       if saw_sof {
         return Err("mjpeg: duplicate SOF")
       }
@@ -465,7 +512,7 @@ fn mjpeg_decode_with_tables(
       }
       let precision = seg[0].to_int()
       lossless = marker == 0xC3
-      if precision < 8 || precision > 16 {
+      if precision < (if jpegls { 1 } else { 8 }) || precision > 16 {
         return Err("PATCHWELCOME: mjpeg sample precision")
       }
       height = jpeg_be16(seg, 1)
@@ -478,8 +525,11 @@ fn mjpeg_decode_with_tables(
         return Err("mjpeg: truncated SOF components")
       }
       progressive = marker == 0xC2
-      if lossless && ncomp != 1 && ncomp != 3 {
+      if (lossless || jpegls) && ncomp != 1 && ncomp != 3 {
         return Err("PATCHWELCOME: lossless JPEG component count")
+      }
+      if jpegls && ncomp == 3 && precision > 8 {
+        return Err("PATCHWELCOME: JPEG-LS over 8 bits with 3 components")
       }
       for i in 0..<ncomp {
         let base = 6 + i * 3
@@ -521,6 +571,9 @@ fn mjpeg_decode_with_tables(
         adobe_transform = 0
       }
       rgb_mode = lossless && ncomp == 3 && max_h == 1 && max_v == 1
+      if jpegls && (max_h > 1 || max_v > 1) {
+        return Err("PATCHWELCOME: subsampled JPEG-LS")
+      }
       // Lossless 9-bit RGB packs to BGR24. Single-component images keep
       // 10/12-bit baseline/progressive or 10..16-bit lossless precision and
       // finalize to gray16le (MSB-aligned).
@@ -546,10 +599,18 @@ fn mjpeg_decode_with_tables(
         components[1].v == 1 &&
         components[2].h == 1 &&
         components[2].v == 1
-      if precision != 8 && !(rgb_mode || hbd_gray || hbd_yuv) {
+      if precision != 8 && !(rgb_mode || hbd_gray || hbd_yuv || jpegls) {
         return Err("PATCHWELCOME: mjpeg sample precision")
       }
       sample_bits = precision
+      if jpegls {
+        // the samples are interleaved in one picture
+        let step = if ncomp == 3 { 3 } else { 1 }
+        let bytes = if precision > 8 { 2 } else { 1 }
+        for _ in 0..<(width * step * height * bytes) {
+          ls_pic.push(0)
+        }
+      }
       for comp in components {
         let cw = (width * comp.h + max_h - 1) / max_h
         let ch = (height * comp.v + max_v - 1) / max_v
@@ -609,6 +670,23 @@ fn mjpeg_decode_with_tables(
       let ahal = seg[3 + ns * 2].to_int()
       let ah = ahal >> 4
       let al = ahal & 0x0F
+      if jpegls {
+        ls_scans = ls_scans + 1
+        match
+          jpegls_decode_scan(
+            data, pos, ls_pic, width, height, components.length(), sample_bits,
+            ls_maxval, ls_t1, ls_t2, ls_t3, ls_reset, ls_xfrm, restart_interval,
+            ls_scans, ss, se, al, ls_decoded_rows,
+          ) {
+          Ok(next_rows) => {
+            pos = next_rows.0
+            ls_decoded_rows = next_rows.1
+          }
+          Err(e) => return Err(e)
+        }
+        saw_scan = true
+        continue
+      }
       let bits : JpegEntropy = {
         data,
         pos,
@@ -672,6 +750,26 @@ fn mjpeg_decode_with_tables(
   }
   if !saw_scan {
     return Err("mjpeg: no scan found")
+  }
+  if jpegls {
+    // RGB24, or gray with 8-bit and 16-bit little-endian samples
+    let ncomp = components.length()
+    let bytes = if ncomp == 3 { 3 } else if sample_bits > 8 { 2 } else { 1 }
+    let pix_fmt = if ncomp == 3 {
+      "rgb24"
+    } else if sample_bits > 8 {
+      "gray16le"
+    } else {
+      "gray"
+    }
+    return Ok({
+      width,
+      height,
+      pix_fmt,
+      planes: [Bytes::from_array(ls_pic)],
+      plane_widths: [width * bytes],
+      plane_heights: [height],
+    })
   }
   if lossless {
     if rgb_mode {

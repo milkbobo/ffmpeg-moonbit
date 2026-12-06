@@ -403,3 +403,65 @@ pub fn av_tiff_probe(data : Bytes) -> Int32 {
   }
   0
 }
+
+///|
+/// `qoi_probe` of the QOI pipe demuxer: the `qoif` magic with a size, a
+/// channel count of three or four and a known colorspace.
+pub fn av_qoi_probe(data : Bytes) -> Int32 {
+  if data.length() >= 14 &&
+    data[0] == b'q' &&
+    data[1] == b'o' &&
+    data[2] == b'i' &&
+    data[3] == b'f' &&
+    pb_be32(data, 4) != 0 &&
+    pb_be32(data, 8) != 0 &&
+    (data[12] == 3 || data[12] == 4) &&
+    data[13] <= 1 {
+    return probe_score_max - 1
+  }
+  0
+}
+
+///|
+/// `hdr_probe` of the Radiance HDR pipe demuxer: the `#?RADIANCE` or `#?RGBE`
+/// magic line.
+pub fn av_hdr_probe(data : Bytes) -> Int32 {
+  let radiance = data.length() >= 11 &&
+    data[0] == b'#' &&
+    data[1] == b'?' &&
+    data[2] == b'R' &&
+    data[3] == b'A' &&
+    data[4] == b'D' &&
+    data[5] == b'I' &&
+    data[6] == b'A' &&
+    data[7] == b'N' &&
+    data[8] == b'C' &&
+    data[9] == b'E' &&
+    data[10] == b'\n'
+  let rgbe = data.length() >= 7 &&
+    data[0] == b'#' &&
+    data[1] == b'?' &&
+    data[2] == b'R' &&
+    data[3] == b'G' &&
+    data[4] == b'B' &&
+    data[5] == b'E' &&
+    data[6] == b'\n'
+  if radiance || rgbe {
+    return probe_score_max
+  }
+  0
+}
+
+///|
+/// `jpegls_probe` of the `jpegls_pipe` demuxer: SOI followed directly by
+/// SOF55.
+pub fn av_jpegls_probe(data : Bytes) -> Int32 {
+  if data.length() >= 4 &&
+    data[0] == b'\xff' &&
+    data[1] == b'\xd8' &&
+    data[2] == b'\xff' &&
+    data[3] == b'\xf7' {
+    return probe_score_extension + 1
+  }
+  0
+}
