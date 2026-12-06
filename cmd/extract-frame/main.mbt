@@ -3,7 +3,7 @@
 ///
 ///   moon run cmd/extract-frame -- <media-file> [--index N]
 ///       [--format native|yuv|rgb24|bgr24] [--scale W:H] [--output out.yuv]
-///       [--seek SECONDS]
+///       [--seek SECONDS] [--vf FILTERS]
 ///
 /// Decodes the first video stream through the unified playback API and
 /// writes frame N to `--output` (default extension chosen per format):
@@ -13,8 +13,10 @@
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: extract-frame <media-file> [--index N] [--output out.yuv] [--seek SECONDS]")
-    println("  decodes the first video stream, writes frame N as planar YUV")
+    println(
+      "usage: extract-frame <media-file> [--index N] [--output out.yuv] [--seek SECONDS] [--vf FILTERS]",
+    )
+    println("  --vf takes a comma-separated chain such as crop=320:240:0:0,hflip,transpose=clock")
     return
   }
   let mut path = ""
@@ -23,6 +25,7 @@ fn main raise {
   let mut scale : (Int32, Int32)? = None
   let mut output = ""
   let mut seek : Double? = None
+  let mut filters : Array[@avfilter.VideoTransform] = []
   let mut i = 1
   while i < args.length() {
     let a = args[i]
@@ -37,6 +40,18 @@ fn main raise {
           return
         }
       })
+      i = i + 2
+    } else if a == "--vf" {
+      if i + 1 >= args.length() {
+        println("extract-frame: --vf requires a filter chain")
+        return
+      }
+      filters = extract_parse_filters(args[i + 1]) catch {
+        error => {
+          println("extract-frame: {error}")
+          return
+        }
+      }
       i = i + 2
     } else if a == "--scale" && i + 1 < args.length() {
       let parts : Array[StringView] = args[i + 1].split(":").collect()
@@ -189,10 +204,25 @@ fn main raise {
   }
   let mut out_w = 0
   let mut out_h = 0
-  let yuv = frame.pixel_bytes()
   let image_format = frame.image_pixel_format()
-  let w = frame.width()
-  let h = frame.height()
+  let pixels = frame.pixel_bytes()
+  let width = frame.width()
+  let height = frame.height()
+  let (yuv, w, h) = if filters.is_empty() {
+    (pixels, width, height)
+  } else {
+    guard extract_video_layout(frame) is Some(layout) else {
+      println("extract-frame: --vf does not support this pixel layout")
+      return
+    }
+    match @avfilter.video_transform(pixels, width, height, layout, filters) {
+      Ok(transformed) => (transformed.data, transformed.width, transformed.height)
+      Err(error) => {
+        println("extract-frame: {error}")
+        return
+      }
+    }
+  }
   let depth = frame.bit_depth()
   let src_fmt : @sws.SwsChromaFmt? = match frame.chroma_shifts() {
     Some((1, 1)) => Some(Yuv420)

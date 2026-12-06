@@ -126,6 +126,7 @@ pub(all) enum Source {
   OggFlac(OggFlacDemux)
   OggSpeex(OggSpeexDemux)
   StillImage(Bytes)
+  Ico(IcoDemux)
   /// image2pipe: the images cut from the stream, in order
   ImageSeq(String, Array[Bytes])
   /// SRT and WebVTT files: the events in time order, milliseconds
@@ -268,6 +269,13 @@ pub fn MediaFile::open(
     None => raise FormatNotFound
   }
   match format {
+    Ico => {
+      let demux = match av_ico_open(data) {
+        Ok(demux) => demux
+        Err(error) => raise DemuxError(error)
+      }
+      { format_name: format.name(), streams: demux.streams(), source: Ico(demux), cursor: [0] }
+    }
     Concat => {
       let resource_fetch = match fetch {
         Some(v) => v
@@ -1328,6 +1336,63 @@ pub fn MediaFile::open(
           index: 0,
           media_type: Video,
           codec_id: "sunrast",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Dds => {
+      let image = match @libavcodec.av_dds_decode(data) {
+        Ok(image) => image
+        Err(error) => raise DemuxError(error)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "dds",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width(),
+          height: image.height(),
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Pcx => {
+      let image = match @libavcodec.av_pcx_decode(data) {
+        Ok(image) => image
+        Err(error) => raise DemuxError(error)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "pcx",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Dpx => {
+      let image = match @libavcodec.av_dpx_decode(data) {
+        Ok(image) => image
+        Err(error) => raise DemuxError(error)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "dpx",
           sample_rate: 0,
           channels: 0,
           width: image.width,
@@ -2479,6 +2544,12 @@ pub fn MediaFile::next_packet(
       } else {
         None
       }
+    Ico(demux) => {
+      let index = self.cursor[0]
+      guard demux.packet(index) is Some(packet) else { return None }
+      self.cursor[0] = index + 1
+      Some(packet)
+    }
     ImageSeq(_, images) => {
       let index = self.cursor[0]
       guard images.get(index) is Some(data) else { return None }
@@ -5797,7 +5868,7 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
 pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
   match self.source {
     Concat(demux) => demux.duration_seconds()
-    StillImage(_) | MpegPs(_, _) => None
+    StillImage(_) | Ico(_) | MpegPs(_, _) => None
     ImageSeq(_, images) => Some(images.length().to_double() / 25.0)
     RawVideo(_, _, _, num, den, frames) =>
       if num > 0 {
@@ -7030,6 +7101,9 @@ pub(all) enum VideoDec {
   QoiDec
   HdrDec
   SgiDec
+  DdsDec
+  PcxDec
+  DpxDec
   SunrastDec
 }
 
@@ -7220,6 +7294,9 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     "qoi" => { dec: QoiDec, width: info.width, height: info.height, pending: [] }
     "hdr" => { dec: HdrDec, width: info.width, height: info.height, pending: [] }
     "sgi" => { dec: SgiDec, width: info.width, height: info.height, pending: [] }
+    "dds" => { dec: DdsDec, width: info.width, height: info.height, pending: [] }
+    "pcx" => { dec: PcxDec, width: info.width, height: info.height, pending: [] }
+    "dpx" => { dec: DpxDec, width: info.width, height: info.height, pending: [] }
     "sunrast" => { dec: SunrastDec, width: info.width, height: info.height, pending: [] }
     "gif" =>
       { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
@@ -7372,6 +7449,60 @@ pub fn VideoDecoder::decode(
           },
         ]
         Err(e) => raise DecodeError(e)
+      }
+    DdsDec =>
+      match @libavcodec.av_dds_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width(),
+              height: image.height(),
+              pix_fmt: image.pix_fmt(),
+              bit_depth: if image.pix_fmt() == "gray16le" { 16 } else { 8 },
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data(),
+            }),
+          },
+        ]
+        Err(error) => raise DecodeError(error)
+      }
+    PcxDec =>
+      match @libavcodec.av_pcx_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: 8,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data,
+            }),
+          },
+        ]
+        Err(error) => raise DecodeError(error)
+      }
+    DpxDec =>
+      match @libavcodec.av_dpx_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: image.bit_depth,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data,
+            }),
+          },
+        ]
+        Err(error) => raise DecodeError(error)
       }
     SunrastDec =>
       // the picture as an uncompressed frame
@@ -7600,7 +7731,7 @@ pub fn MediaFile::probe_json(self : MediaFile) -> String {
 
 ///|
 /// Open an image sequence, the `image2pipe` demuxer over pictures that are
-/// already in memory: `images` holds one encoded PNG or JPEG file per frame,
+/// already in memory: `images` holds one encoded PNG, JPEG or DPX per frame,
 /// played at 25 frames per second (the FFmpeg default). The codec comes from
 /// the first picture.
 pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaError {
@@ -7608,7 +7739,7 @@ pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaErr
     Some(image) => av_image2_sniff(image)
     None => ""
   }
-  guard codec != "" else { raise DemuxError("EINVAL: not a PNG or JPEG image") }
+  guard codec != "" else { raise DemuxError("EINVAL: not a PNG, JPEG or DPX image") }
   let (width, height) = match codec {
     "png" =>
       match images.get(0) {
@@ -7619,6 +7750,11 @@ pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaErr
             (0, 0)
           }
         None => (0, 0)
+      }
+    "dpx" =>
+      match @libavcodec.av_dpx_decode(images[0]) {
+        Ok(image) => (image.width, image.height)
+        Err(error) => raise DemuxError(error)
       }
     _ =>
       match images.get(0) {

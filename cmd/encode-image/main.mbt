@@ -33,6 +33,25 @@ fn image_frame_size(
     ("png" | "apng", "rgba" | "ya16be") => pixels * 4L
     ("png" | "apng", "rgb48be") => pixels * 6L
     ("png" | "apng", "rgba64be") => pixels * 8L
+    ("pcx", "rgb24") => pixels * 3L
+    ("pcx", "gray" | "gray8" | "rgb8" | "bgr8" | "rgb4_byte" | "bgr4_byte") =>
+      pixels
+    ("pcx", "pal8") => pixels + 1024L
+    ("pcx", "monob") => ((width + 7) / 8).to_int64() * height.to_int64()
+    ("dpx", "gray" | "gray8") => pixels
+    ("dpx", "gray16le" | "gray16be") => pixels * 2L
+    ("dpx", "rgb24") => pixels * 3L
+    ("dpx", "rgba" | "abgr") => pixels * 4L
+    (
+      "dpx",
+      "rgb48le"
+      | "rgb48be"
+      | "gbrp10le"
+      | "gbrp10be"
+      | "gbrp12le"
+      | "gbrp12be",
+    ) => pixels * 6L
+    ("dpx", "rgba64le" | "rgba64be") => pixels * 8L
     _ =>
       fail("encode-image: pixel format is unsupported for the selected codec")
   }
@@ -68,9 +87,13 @@ fn main raise {
   let args = image_args()
   if args.length() == 1 || (args.length() == 2 && args[1] == "--help") {
     println(
-      "usage: encode-image <png|apng|mjpeg> <pixel-format> <width> <height> <input.raw> <output> [fps-or-quality]",
+      "usage: encode-image <png|apng|mjpeg|pcx|dpx> <pixel-format> <width> <height> <input.raw> <output> [fps-or-quality]",
     )
     println("  png: one raw frame")
+    println("  pcx: one raw frame, with a trailing BGRA palette for pal8")
+    println(
+      "  dpx: one raw frame, with concatenated G, B, R planes for gbrp10/12",
+    )
     println("  apng: packed frames, optional integer FPS (default 12)")
     println(
       "  mjpeg: packed frames, optional JPEG quality 1–100 (default 85)",
@@ -115,6 +138,18 @@ fn main raise {
         })
       }
       image_output(@codec.av_apng_encode(width, height, frames, format~))
+    }
+    "pcx" => {
+      guard args.length() == 7 && data.length() == frame_size else {
+        fail("encode-image: PCX takes one frame and no extra argument")
+      }
+      image_output(@codec.av_pcx_encode(width, height, data, format~))
+    }
+    "dpx" => {
+      guard args.length() == 7 && data.length() == frame_size else {
+        fail("encode-image: DPX takes one frame and no extra argument")
+      }
+      image_output(@codec.av_dpx_encode(width, height, data, format~))
     }
     _ => {
       let quality = if args.length() == 8 {

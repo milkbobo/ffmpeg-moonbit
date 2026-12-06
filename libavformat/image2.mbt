@@ -290,20 +290,48 @@ fn img2_split_jpeg(data : Bytes) -> Array[Bytes] {
 }
 
 ///|
+fn img2_split_dpx(data : Bytes) -> Result[Array[Bytes], String] {
+  let frames = []
+  let mut at = 0
+  while at < data.length() {
+    let remaining = data.length() - at
+    if remaining < 20 {
+      return Err("Truncated DPX sequence header")
+    }
+    let size = if data[at:at + 4] == b"SDPX" {
+      pb_be32(data, at + 16)
+    } else if data[at:at + 4] == b"XPDS" {
+      pb_le32(data, at + 16)
+    } else {
+      return Err("Invalid DPX sequence magic")
+    }
+    if size <= 1634 || size > remaining.reinterpret_as_uint() {
+      return Err("Invalid DPX sequence frame size")
+    }
+    let end = at + size.reinterpret_as_int()
+    frames.push(data[at:end].to_owned())
+    at = end
+  }
+  Ok(frames)
+}
+
+///|
 /// The `image2pipe` demuxer: one entry per image of a stream of concatenated
-/// pictures. `codec` is `"png"` or `"mjpeg"`; any other codec is an error.
+/// pictures. DPX frames are delimited by the file size in each header.
 pub fn av_image2_split(data : Bytes, codec : String) -> Result[Array[Bytes], String] {
   if codec == "png" {
     Ok(img2_split_png(data))
   } else if codec == "mjpeg" {
     Ok(img2_split_jpeg(data))
+  } else if codec == "dpx" {
+    img2_split_dpx(data)
   } else {
-    Err("EINVAL: image2pipe needs the png or mjpeg codec")
+    Err("EINVAL: image2pipe needs the png, mjpeg or dpx codec")
   }
 }
 
 ///|
-/// The codec of one image file: `"png"`, `"mjpeg"` or `""` when it is neither.
+/// The codec of one image file, or `""` if the format is unrecognized.
 pub fn av_image2_sniff(image : Bytes) -> String {
   if image.length() >= 8 && image[0:8].to_owned() == PNG_SIG {
     "png"
@@ -313,6 +341,8 @@ pub fn av_image2_sniff(image : Bytes) -> String {
     image[2] == b'\xff' &&
     image[3].to_int() >= 0xC0 {
     "mjpeg"
+  } else if av_dpx_probe(image) != 0 {
+    "dpx"
   } else {
     ""
   }
@@ -495,4 +525,60 @@ pub fn av_sunrast_probe(data : Bytes) -> Int32 {
     return probe_score_extension + 1
   }
   0
+}
+
+///|
+/// Probe the FFmpeg `dds_pipe` demuxer signature and mandatory header fields.
+pub fn av_dds_probe(data : Bytes) -> Int {
+  if data.length() >= 16 &&
+    data[:4] == b"DDS " &&
+    pb_le32(data, 4) == 124 &&
+    pb_le32(data, 8) != 0 &&
+    pb_le32(data, 12) != 0 {
+    return probe_score_max - 1
+  }
+  0
+}
+
+///|
+/// Score a PC Paintbrush header like FFmpeg's `pcx_pipe` demuxer.
+pub fn av_pcx_probe(data : Bytes) -> Int {
+  if data.length() < 128 ||
+    data[0] != 10 ||
+    data[1] > 5 ||
+    data[2] > 1 ||
+    !(data[3] is (1 | 2 | 4 | 8)) ||
+    data.unsafe_read_uint16_le(4) > data.unsafe_read_uint16_le(8) ||
+    data.unsafe_read_uint16_le(6) > data.unsafe_read_uint16_le(10) ||
+    data[64] != 0 {
+    return 0
+  }
+  for i in 74..<128 {
+    if data[i] != 0 {
+      return probe_score_extension / 4
+    }
+  }
+  probe_score_extension + 1
+}
+
+///|
+/// Detect a DPX image and check the dimensions in its declared byte order.
+pub fn av_dpx_probe(data : Bytes) -> Int {
+  if data.length() < 780 {
+    return 0
+  }
+  let big = if data[:4] == b"SDPX" {
+    true
+  } else if data[:4] == b"XPDS" {
+    false
+  } else {
+    return 0
+  }
+  let width = if big { pb_be32(data, 772) } else { pb_le32(data, 772) }
+  let height = if big { pb_be32(data, 776) } else { pb_le32(data, 776) }
+  if width.reinterpret_as_int() > 0 && height.reinterpret_as_int() > 0 {
+    probe_score_extension + 1
+  } else {
+    0
+  }
 }

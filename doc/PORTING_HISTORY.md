@@ -20866,3 +20866,61 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - MoonBit 的 `let count = ...` 写在 `if`/`else` 分支里是新的变量，分支外的 `count` 还是原来的值（SGI 编码器的行程长度因此算错）；要改外层变量就写 `let mut count` 再赋值。
   - SGI 的未压缩文件是按分量分平面的，不是逐像素交错；FFmpeg 编码器把小端的 16 位帧写成大端（两字节对调），大端帧原样写。
   - 含反斜杠的替换不要写在命令行的 heredoc 里（会少吃一层），用编辑工具或写进脚本文件。
+
+## §756 DDS 纹理解码（2026-12-06）
+
+- 参考 `D:/project/FFmpeg` 的 `libavcodec/dds.c`、`libavcodec/texturedsp.c` 与 `libavformat/img2dec.c`（标签 `n9.0.3`）。`av_dds_decode` 支持 DXT1–DXT5、ATI1/ATI2、BC4/BC5 的有符号及无符号变体、DX10 头里的 BC1–BC5，以及常用的未压缩 RGB、灰度像素格式。
+- BC 块按 4×4 重建为 RGBA，右边和底边按实际图像尺寸裁剪。未压缩像素保留 FFmpeg 的原生布局。`dds_pipe` 接入 `MediaFile::open`、`VideoDecoder` 和 `extract-frame --format native`。
+- 只读取首个表面的最高分辨率层，最多 32 Mi 像素。调色板、厂商通道重排、DX10 未压缩格式和 BC6H/BC7 暂未移植。
+- `libavformat/dds_wbtest.mbt` 中 27 个确定性样本通过播放入口后，像素 MD5 与 FFmpeg 9.0.3 一致。参考镜像为 `ffmpeg-903-ref:n9.0.3`，使用其中的 `/opt/ff903/bin/ffmpeg`。另测 BC1 一位透明度、尺寸裁剪及截断输入。
+- wasm-gc 回归通过，`libavformat` 1350/1350，`libavcodec` 1330/1330（在 WSL 下执行以绕开 Windows 命令行长度限制）。`moon check --target wasm` 通过。用 wasm 版 `extract-frame` 导出的 DX10 BC3 样本为 140 字节 RGBA，MD5 与 FFmpeg 一致。
+
+## §757 PCX 编解码（2026-12-06）
+
+- 参考 `D:/project/FFmpeg` 的 `libavcodec/pcx.c`、`libavcodec/pcxenc.c` 与 `libavformat/img2dec.c`（`n9.0.3`）。`av_pcx_decode` 读取未压缩与 RLE 扫描行，包括 RGB24、8 位索引以及按位打包和按平面分离的低位深索引。截断、零长度游程和超出扫描行的游程返回错误。
+- `av_pcx_encode` 支持 RGB24、灰度、PAL8、MONOB、RGB8/BGR8 和 RGB4_BYTE/BGR4_BYTE。按平面写入 RLE，补齐奇数长度的扫描行。PAL8 接收 FFmpeg rawvideo 布局，索引后跟 1024 字节 BGRA 调色板。PCX 文件仅保存调色板的 RGB 分量。
+- `.pcx` 已接入 `pcx_pipe` 探测、`MediaFile::open`、`VideoDecoder`、`extract-frame --format native` 与 `encode-image pcx`。FFmpeg 9.0.3 对拍覆盖 8 种输入格式的编码文件与 14 个样本的原生像素。
+- `libavformat` 在 wasm-gc 下通过 1353 项回归，`moon check --target wasm` 与 PCX API 文档示例通过。Wasm 命令行的 PAL8 编码文件和导出的 1051 字节索引与调色板也与 FFmpeg 匹配。
+
+## §758 Windows ICO 封装与解封装（2026-12-06）
+
+- 移植 `D:/project/FFmpeg` 的 `libavformat/icodec.c` 和 `icoenc.c`。 `av_ico_open` 解析 ICO 目录并检查每项的尺寸、偏移和长度。PNG 包原样传递，未压缩 DIB 加上 BMP 文件头，并把 ICO 中的双倍位图高度还原成实际高度。
+- `MediaFile::open` 把每项登记为独立视频流，`next_packet` 按目录顺序输出。复用现有 PNG/BMP 解码。DIB 的 AND 掩码保留在包中，BMP 解码输出使用颜色位图和它已有的 alpha。
+- `av_ico_mux` 接收 RGBA8 PNG 或 1、4、8、16、24、32 位未压缩 BMP，按输入顺序写入。输出的 DIB 位图包含按 4 字节对齐的全不透明 AND 掩码。PNG 和 BMP 尺寸均限制在 1 到 256 像素，256 在目录中以 0 表示。
+- 混合三项的对拍样本验证了多流顺序、256 像素 PNG、24 位 BMP 和带调色板 BMP。封装文件和三项解码像素均与 FFmpeg 9.0.2 一致。该版本在参考镜像内带 PNG 支持，移植源码来自本地 `n9.0.3`。
+- wasm-gc 下 `libavformat` 的 1358 项测试全部通过，`moon check --target wasm` 通过。Wasm 版 `probe` 可列出三项图像，`extract-frame` 导出的首项 RGBA 像素与 FFmpeg 校验值一致。
+
+## §759 DPX 编解码与序列读取（2026-12-06）
+
+- 参考 `D:/project/FFmpeg` 的 `libavcodec/dpx.c`、`dpxenc.c` 和 `libavformat/img2dec.c`。支持大小端的单元素未压缩灰度及 RGB 系列像素。10 位支持两种填充字布局，12 位支持紧密位打包和两种 16 位填充字布局。解码读取显式行尾填充，兼容没有对齐填充的旧文件。当前输出像素及尺寸，暂未移植 YUV、多元素、RLE、翻转和影视扩展元数据。
+- `av_dpx_encode` 支持 8 位灰度、RGB24、RGBA、ABGR，16 位灰度、RGB48、RGBA64，以及平面 GBRP10/12。已接入 `dpx_pipe`、`MediaFile::open`、`VideoDecoder`、`encode-image` 和 `extract-frame` 的原生导出。DPX 序列可通过 `av_image2_split` 和 `MediaFile::open_images` 读取。
+- FFmpeg 9.0.3 的 bitexact 编码对拍覆盖 14 种输入格式，文件逐字节一致。解码对拍覆盖这 14 个编码样本和 11 个手工构造的位打包样本，原生像素校验值一致。
+- wasm-gc 下 `libavformat` 的 1363 项测试全部通过，`moon check --target wasm` 与 DPX API 文档示例通过。Wasm 命令行编码的 10 位大端 DPX 与 FFmpeg 逐字节相同，原生导出的 210 字节 GBRP10LE 像素也匹配。
+
+## §760 裁剪、翻转与转置滤镜（2026-12-06）
+
+- 参考 `D:/project/FFmpeg` 的 `libavfilter/vf_crop.c`、`vf_hflip.c`、`vf_vflip.c` 和 `vf_transpose.c`。`video_transform` 处理紧密排列的原生像素，覆盖打包 RGB、灰度、平面 YUV/GBR 与索引色。裁剪限制坐标并按默认规则对齐色度采样，翻转与转置保持多字节样本和 alpha 平面的布局。
+- `extract-frame --vf` 接受用逗号分隔的滤镜，依次处理选中的帧，其后执行既有缩放和颜色转换。转置支持四个方向，要求水平与垂直色度抽样对称。索引色裁剪与翻转保留调色板。
+- 14 组 RGB、RGBA、8/10/16 位 YUV、PAL8 和 12 位 GBRAP 样本的输出 MD5 与 FFmpeg 9.0.3 一致。命令行的 Y4M 裁剪、翻转和转置链输出 4×6 的 YUV420P，PPM 逆时针转置输出 5×7 的 RGB24，像素同样匹配。
+- `libavfilter` 在 wasm 下通过 9 项测试，在 wasm-gc 下通过 8 项测试。 `moon check --target wasm` 通过。
+
+## §761 音频淡化与交叉淡化（2026-12-06）
+
+- 移植 `D:/project/FFmpeg/libavfilter/af_afade.c` 的 24 种曲线。 `audio_fade_curve` 在平面 PCM 上按样本位置应用淡入或淡出，支持自定义起点、时长、静音增益和单位增益。原有的 `audio_fade` 仍按原来的线性首尾淡化规则执行。
+- `audio_crossfade` 拼接两段同声道布局的 PCM。交叠模式使用两段实际可用的样本长度，非交叠模式分别淡化第一段尾部和第二段头部。 `decode-audio` 新增 `--fade-in`、`--fade-out`、`--crossfade`、`--crossfade-no-overlap`。第二段使用第一段的输出采样率，外侧淡化应用于拼接结果。
+- 与 FFmpeg 9.0.3 对拍了全部 24 种曲线以及双声道的正常交叠、短输入、非交叠和单样本交叠，逐样本误差小于 1e-12。通过命令行导出的交叠与非交叠样本的 s16 PCM 逐字节一致，8 kHz 与 16 kHz 混合输入的拼接结果为 1400 样本、8 kHz。
+- `libavfilter` 在 wasm 下通过 13 项测试，在 wasm-gc 下通过 12 项测试。`libavformat` 在 wasm-gc 下通过 1363 项回归，`moon check --target wasm` 通过。
+
+## §762 静音区间检测（2026-12-06）
+
+- 参考 `D:/project/FFmpeg/libavfilter/af_silencedetect.c`。`SilenceDetector` 接受固定采样率的分块平面 PCM，按 FFmpeg 的严格振幅阈值检测连续静音。合并模式以交错声道顺序计数，逐声道模式独立计数。块边界不重置检测，`finish` 在输入末尾收尾。`audio_detect_silence` 提供一次性输入入口。
+- `decode-audio --silencedetect 秒[:阈值]` 在 JSON 中增加 `silence_intervals`，含半开样本区间和秒数。阈值接受线性幅度和 dB，`--silencedetect-mono` 切换到逐声道模式。检测时间以处理后的 PCM 为准，零时长使用一个样本作为最低判定阈值。
+- FFmpeg 9.0.3 的双声道对拍覆盖两个合并区间和六个逐声道区间，包括持续到 EOF 的静音。命令行 JSON 的边界与 FFmpeg 日志一致。关闭检测、合并检测及逐声道检测导出的 WAV 逐字节相同。
+- `libavfilter` 在 wasm 下通过 19 项测试，在 wasm-gc 下通过 18 项测试。`moon check --target wasm` 通过。
+
+## §763 音频裁切、延迟与补静音（2026-12-06）
+
+- 参考 `D:/project/FFmpeg/libavfilter/trim.c`、`af_adelay.c` 和 `af_apad.c`。`audio_trim` 保留半开样本区间，`audio_delay` 按各声道延迟补齐开头和末尾，`audio_pad` 按指定追加量或最短总长度补零。
+- `decode-audio --af` 支持三者的逗号分隔链。时间选项支持十进制秒、毫秒和微秒，按 FFmpeg 的方式换算为样本。延迟支持毫秒、整数秒和精确样本数，`all=1` 可将最后一项延迟用于剩余声道。每项相对于当前 PCM 的起点执行，`apad` 使用有限长度。
+- 13 条命令行对拍覆盖半开裁切、分数时间、毫秒和微秒、逐声道延迟、剩余声道复用、四种补静音选项及组合链，导出的 s16 PCM 与 FFmpeg 9.0.3 逐字节一致。
+- `libavfilter` 在 wasm 下通过 23 项测试，在 wasm-gc 下通过 22 项测试。 `decode-audio` 的 3 项命令行解析测试和 `moon check --target wasm` 均通过。

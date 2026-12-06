@@ -107,6 +107,10 @@ pub(all) enum FormatId {
   Hdr
   Sgi
   Sunrast
+  Dds
+  Pcx
+  Dpx
+  Ico
   Srt
   WebVtt
   Hls
@@ -249,6 +253,10 @@ pub fn FormatId::name(self : FormatId) -> String {
     Hdr => "hdr_pipe"
     Sgi => "sgi_pipe"
     Sunrast => "sunrast_pipe"
+    Dds => "dds_pipe"
+    Pcx => "pcx_pipe"
+    Dpx => "dpx_pipe"
+    Ico => "ico"
     Srt => "srt"
     WebVtt => "webvtt"
     Hls => "hls"
@@ -401,6 +409,10 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Qoi => "qoi"
     Hdr => "hdr"
     Sgi => "sgi"
+    Dds => "dds"
+    Pcx => "pcx"
+    Dpx => "dpx"
+    Ico => "ico"
     Sunrast => "sunras"
     Srt => "srt"
     WebVtt => "vtt,webvtt"
@@ -491,6 +503,10 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Qoi => "image/qoi"
     Hdr => "image/vnd.radiance"
     Sgi => ""
+    Dds => ""
+    Pcx => ""
+    Dpx => ""
+    Ico => "image/vnd.microsoft.icon"
     Sunrast => ""
     Srt => "application/x-subrip"
     WebVtt => "text/vtt"
@@ -889,6 +905,10 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Hdr, probe: pd => av_hdr_probe(pd.buf), },
     { id: Sgi, probe: pd => av_sgi_probe(pd.buf), },
     { id: Sunrast, probe: pd => av_sunrast_probe(pd.buf), },
+    { id: Dds, probe: pd => av_dds_probe(pd.buf), },
+    { id: Pcx, probe: pd => av_pcx_probe(pd.buf), },
+    { id: Dpx, probe: pd => av_dpx_probe(pd.buf), },
+    { id: Ico, probe: pd => av_ico_probe(pd.buf), },
     { id: Srt, probe: pd => av_srt_probe(pd.buf), },
     { id: WebVtt, probe: pd => av_webvtt_probe(pd.buf), },
     { id: H264, probe: probe_h264, },

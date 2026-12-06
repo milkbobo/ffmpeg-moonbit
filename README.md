@@ -201,6 +201,36 @@ moon run --target wasm cmd/dump-packets -- input.h264 --limit 10
 moon run --target wasm cmd/extract-frame -- input.h264 --index 0 --output frame.yuv
 ```
 
+### 音频淡入、淡出与交叉淡化
+
+`decode-audio` 支持 `--fade-in 秒[:曲线]`、`--fade-out 秒[:曲线]` 和 `--crossfade 文件 秒[:淡出曲线[:淡入曲线]]`。曲线采用 FFmpeg 的名称，例如 `tri`、`qsin`、`hsin`，默认 `tri`。交叉淡化要求两段音频的声道布局一致，第二段会重采样到第一段的输出采样率。
+
+```sh
+moon run --target wasm cmd/decode-audio -- intro.wav --crossfade track.wav 1:qsin:qsin --fade-out 0.5:hsin --output joined.wav
+```
+
+默认将两段音频的尾部和头部交叠。加上 `--crossfade-no-overlap` 后，两段各自淡化再首尾拼接。若同时指定首尾淡化，则在拼接后的结果上执行。
+
+### 静音检测
+
+`decode-audio --silencedetect 秒[:阈值]` 在 JSON 摘要中输出静音区间，包含起止样本、起止秒数和持续时间。阈值可用线性幅度或 dB，默认幅度为 0.001，即 −60 dB。默认合并判定各声道，`--silencedetect-mono` 则逐声道报告，声道编号从 0 开始。检测使用重采样和音频滤镜处理后的 PCM，时间从结果的首个样本算起。
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --silencedetect "0.5:-60dB" --silencedetect-mono
+```
+
+### 音频裁切、延迟与补静音
+
+`decode-audio --af` 按顺序执行逗号分隔的 `atrim`、`adelay` 与 `apad`。每项以当前 PCM 的起点和采样率为准，滤镜链在交叉淡化之后、首尾淡化和静音检测之前执行。
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=4.5,adelay=80|120,apad=whole_dur=4" --output edited.wav
+```
+
+- `atrim` 按半开区间保留样本。用 `start_sample`、`end_sample` 指定样本位置，或用 `start`、`end` 指定时间。`duration` 可代替结束位置。
+- `adelay` 用 `|` 分隔各声道延迟。默认单位为毫秒，也接受 `ms`、整数秒的 `s` 和整数样本的 `S`。`all=1` 将最后一个延迟值用于剩余声道。
+- `apad` 用 `pad_len` 或 `pad_dur` 指定追加量，也可用 `whole_len` 或 `whole_dur` 指定补齐后的最短长度。
+
 ### DFPWM1a 解码和编码
 
 ```sh
@@ -831,6 +861,41 @@ moon run --target wasm cmd/decode-audio -- input.spx --output decoded.wav
 
 支持 8 kHz 窄带、16 kHz 宽带和 32 kHz 超宽带，单声道或强度立体声。读取 Speex 头、Vorbis 评论和多帧音频包，按页 granule 计算时间戳。20 组 Speex 1.2.1 参考样本（CBR、VBR、ABR、不同质量、多帧包、立体声和标签）解码后的完整 f32 输出与 FFmpeg 9.0.3 逐位一致。当前不提供 Speex 编码。
 
+### DDS 纹理解码
+
+`.dds` 可由 `MediaFile::open` 自动识别，也可调用 `av_dds_decode` 读取首个表面的最高分辨率图像。支持 DXT1–DXT5、DX10 头的 BC1–BC5，以及常用的未压缩 RGB 和灰度格式。压缩纹理输出 RGBA，未压缩纹理保留原像素格式。
+
+```sh
+moon run --target wasm cmd/extract-frame -- texture.dds --format native --output texture.raw
+```
+
+### PCX 图像
+
+`.pcx` 可由 `MediaFile::open` 自动识别。解码支持 RGB24、平面与打包索引以及黑白图。原生 PAL8 输出由紧密排列的索引和尾部 1024 字节的 BGRA 调色板组成，`encode-image` 的 PAL8 输入也使用该布局。
+
+```sh
+moon run --target wasm cmd/encode-image -- pcx rgb24 320 240 frame.rgb frame.pcx
+moon run --target wasm cmd/extract-frame -- frame.pcx --format native --output decoded.rgb
+```
+
+### Windows ICO
+
+`MediaFile::open` 可读取含 PNG 和未压缩 BMP 的 `.ico` 文件，每项图像作为独立视频流暴露。`av_ico_mux` 接收一组已编码的 RGBA8 PNG 或 BMP 图像，生成包含多个尺寸的 ICO。图像最大为 256×256。
+
+```sh
+moon run --target wasm cmd/probe -- icon.ico
+moon run --target wasm cmd/extract-frame -- icon.ico --format native --output icon.raw
+```
+
+### DPX 图像与序列
+
+`.dpx` 可由 `MediaFile::open` 自动识别。支持大小端的单元素、未压缩 8、10、12、16 位灰度和 RGB 系列图像，具体像素格式由位深和描述符决定。10 位和 12 位 RGB 的原生导出按 G、B、R 平面排列，每个样本使用 16 位小端字。内存中的 DPX 序列可由 `MediaFile::open_images` 打开，连续的 DPX 数据也可用 `av_image2_split` 按文件头长度拆分。
+
+```sh
+moon run --target wasm cmd/encode-image -- dpx gbrp10be 1920 1080 frame.gbrp10be frame.dpx
+moon run --target wasm cmd/extract-frame -- frame.dpx --format native --output frame.gbrp10le
+```
+
 ### 图像编码
 
 ```sh
@@ -840,6 +905,16 @@ moon run --target wasm cmd/encode-image -- mjpeg rgb24 320 240 frames.rgb output
 ```
 
 输入为紧密排列的原始像素。PNG 接收一帧，APNG 和 MJPEG 接收连续帧。APNG 的末尾参数是帧率，MJPEG 的末尾参数是 JPEG 质量（1–100）。PNG/APNG 支持灰度、灰度带 alpha、RGB 和 RGBA，16 位样本使用大端序。MJPEG 接收 `gray`、`rgb24`、`yuvj420p` 或 `yuvj444p`。
+
+### 导出帧滤镜
+
+`extract-frame --vf` 按顺序执行逗号分隔的滤镜，在缩放和像素格式转换前处理原生像素。支持整数裁剪 `crop=宽:高:X:Y`、`hflip`、`vflip`，以及 `transpose=clock`、`cclock`、`clock_flip`、`cclock_flip` 四个转置方向。
+
+```sh
+moon run --target wasm cmd/extract-frame -- input.mp4 --vf "crop=640:480:16:8,hflip,transpose=clock" --output frame.yuv
+```
+
+YUV 裁剪按 FFmpeg 的默认规则对齐色度采样网格。转置支持 RGB、灰度和水平与垂直抽样对称的平面 YUV，例如 4:2:0 和 4:4:4。4:2:2 和索引色可裁剪与翻转。
 
 ## 运行浏览器 Demo
 

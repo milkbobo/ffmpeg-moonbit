@@ -17,6 +17,12 @@ fn main raise {
     )
     println("  decodes the first audio stream, prints a JSON summary,")
     println("  optionally writing 16-bit PCM WAV to --output")
+    println("  --fade-in SECONDS[:CURVE] and --fade-out SECONDS[:CURVE] fade the result")
+    println("  --crossfade FILE SECONDS[:OUT_CURVE[:IN_CURVE]] joins two audio files")
+    println("  --crossfade-no-overlap fades both tracks without overlapping them")
+    println("  --silencedetect SECONDS[:NOISE] reports silence in the JSON summary")
+    println("  --silencedetect-mono reports separate intervals for each channel")
+    println("  --af FILTERS applies comma-separated atrim, adelay and apad filters")
     println(
       "  --format adpcm_ima_wav, adpcm_ms or adpcm_yamaha writes mono/stereo ADPCM WAV",
     )
@@ -165,10 +171,52 @@ fn main raise {
   let mut bluray_bits = 24
   let mut tta_verify_crc = false
   let mut seek : Double? = None
+  let mut fade_in : (Double, @avfilter.FadeCurve)? = None
+  let mut fade_out : (Double, @avfilter.FadeCurve)? = None
+  let mut crossfade : (String, (Double, @avfilter.FadeCurve, @avfilter.FadeCurve))? = None
+  let mut overlap = true
+  let mut silence : (Double, Double)? = None
+  let mut silence_mono = false
+  let mut edits : Array[PcmEdit] = []
   let mut i = 1
   while i < args.length() {
     let a = args[i]
-    if a == "--seek" {
+    if a == "--af" {
+      if i + 1 >= args.length() {
+        fail("decode-audio: --af requires a filter chain")
+      }
+      edits = decode_audio_parse_edits(args[i + 1])
+      i += 2
+    } else if a == "--fade-in" || a == "--fade-out" {
+      if i + 1 >= args.length() {
+        fail("decode-audio: \{a} requires SECONDS[:CURVE]")
+      }
+      let fade = Some(decode_audio_parse_fade(args[i + 1]))
+      if a == "--fade-in" {
+        fade_in = fade
+      } else {
+        fade_out = fade
+      }
+      i += 2
+    } else if a == "--crossfade" {
+      if i + 2 >= args.length() {
+        fail("decode-audio: --crossfade requires FILE SECONDS[:OUT_CURVE[:IN_CURVE]]")
+      }
+      crossfade = Some((args[i + 1], decode_audio_parse_crossfade(args[i + 2])))
+      i += 3
+    } else if a == "--silencedetect" {
+      if i + 1 >= args.length() {
+        fail("decode-audio: --silencedetect requires SECONDS[:NOISE]")
+      }
+      silence = Some(decode_audio_parse_silence(args[i + 1]))
+      i += 2
+    } else if a == "--silencedetect-mono" {
+      silence_mono = true
+      i += 1
+    } else if a == "--crossfade-no-overlap" {
+      overlap = false
+      i += 1
+    } else if a == "--seek" {
       if i + 1 >= args.length() {
         fail("decode-audio: --seek requires a value")
       }
@@ -290,6 +338,12 @@ fn main raise {
   }
   if path == "" {
     fail("decode-audio: no input file")
+  }
+  if !overlap && crossfade is None {
+    fail("decode-audio: --crossfade-no-overlap requires --crossfade")
+  }
+  if silence_mono && silence is None {
+    fail("decode-audio: --silencedetect-mono requires --silencedetect")
   }
   let alp_pcm = format == "alp" && output.to_lower().has_suffix(".pcm")
   let raw_rate = match format {
@@ -423,24 +477,14 @@ fn main raise {
     }
     rate = raw_rate
   }
-  let data = @fs.read_file_to_bytes(path)
-  let fetch = @avf.media_fetch_local(path, full => {
-    try @fs.read_file_to_bytes(full) |> Ok catch {
-      _ => Err("cannot read \{full}")
-    }
-  })
-  let decoded = @avf.decode_audio_file(
-    data,
-    filename=path,
+  let decoded = decode_audio_input(
+    path,
     g726_bits~,
     g722_bits~,
     aptx_rate~,
     tta_verify_crc~,
-    fetch=Some(fetch),
-    seek_seconds=seek,
-  ) catch {
-    e => fail("decode-audio: \{path}: \{e.message()}")
-  }
+    seek~,
+  )
   let audio = if rate != 0 {
     decoded.resample_to(rate) catch {
       e => fail("decode-audio: \{e.message()}")
@@ -448,6 +492,15 @@ fn main raise {
   } else {
     decoded
   }
+  let joined = if crossfade is Some((next, transition)) {
+    let second = decode_audio_input(next, g726_bits~, g722_bits~, aptx_rate~, tta_verify_crc~, seek=None)
+    decode_audio_join(audio, second, transition, overlap)
+  } else {
+    audio
+  }
+  let edited = decode_audio_apply_edits(joined, edits)
+  let audio = decode_audio_apply_fades(edited, fade_in, fade_out)
+  let summary = decode_audio_silence_summary(audio, silence, silence_mono)
   if output != "" {
     let bytes = try {
       match format {
@@ -568,5 +621,5 @@ fn main raise {
     }
     @fs.write_bytes_to_file(output, bytes)
   }
-  println(audio.summary_json())
+  println(summary)
 }

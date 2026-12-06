@@ -3,6 +3,10 @@ import {
   "moonbitlang/core/simd",
 }
 
+import {
+  "milkbobo/ffmpeg-moonbit/libavutil",
+} for "test"
+
 warnings = "-alert_experimental"
 
 options(

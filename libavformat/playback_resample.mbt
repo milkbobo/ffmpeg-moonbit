@@ -18,6 +18,31 @@ fn playback_pcm_quantize(sample : Double, bits : Int32) -> Int32 {
 }
 
 ///|
+/// Replace the PCM planes of a decoded stream at its existing sample rate
+/// and channel layout. The duration now describes the replacement PCM.
+pub fn DecodedAudio::with_pcm_samples(
+  self : DecodedAudio,
+  samples : Array[Array[Double]],
+  read_error? : String,
+) -> DecodedAudio raise MediaError {
+  guard samples.get(0) is Some(first) &&
+    samples.length() == self.channels &&
+    samples.all(plane => plane.length() == first.length()) &&
+    self.sample_rate > 0 else {
+    raise DecodeError("Replacement PCM does not match the decoded audio layout")
+  }
+  {
+    ..self,
+    samples,
+    duration_seconds: Some(
+      first.length().to_double() / self.sample_rate.to_double(),
+    ),
+    read_error: read_error.unwrap_or(self.read_error),
+    s16_shift: 0,
+  }
+}
+
+///|
 /// Resample every channel of a decoded stream to `rate` (8000..=192000).
 /// The whole stream is fed in one pass (output values never depend on
 /// chunking); equal rates return the stream unchanged.  The returned

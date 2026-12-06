@@ -263,7 +263,7 @@ fn MediaFile::stream_timebase(
           0.0,
         ),
       )
-    StillImage(_) => None
+    StillImage(_) | Ico(_) => None
     ImageSeq(_, _) => Some((25.0, 0.0))
     TextSubs(_) => Some((1000.0, 0.0))
     RawVideo(_, _, _, num, den, _) => Some((num.to_double() / den.to_double(), 0.0))

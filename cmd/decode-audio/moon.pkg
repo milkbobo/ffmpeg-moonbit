@@ -1,7 +1,11 @@
 import {
   "milkbobo/ffmpeg-moonbit/libavformat" @avf,
+  "milkbobo/ffmpeg-moonbit/libavfilter" @avfilter,
+  "milkbobo/ffmpeg-moonbit/libavutil" @avu,
   "moonbitlang/x/fs",
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
   "moonbitlang/core/string",
 }
 
