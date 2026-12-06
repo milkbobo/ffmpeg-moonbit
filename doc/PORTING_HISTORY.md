@@ -20843,3 +20843,26 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - 对拍的检查函数遇到第一只失败文件就停，后面的文件没被检查；改成数失败个数、最后断言为 0 才把上面几只一次全暴露出来。
   - FFmpeg 编码器的 `-pred 1`、`-pred 2` 实际写的是 NEAR=1、2（选项名和用途对不上），它写的 LSE 放在 SOS 之后，自己的解码器要等扫描结束才读到。
   - `testsrc2` 把奇数尺寸取整，奇数帧用 `nullsrc` 加 `geq`；`geq` 表达式里的取余要写 `mod(a,b)`，`%` 会被 lavfi 的解析器拒绝。
+
+## §755 SGI 与 Sun Rasterfile 编解码器（2026-12-06 中午）
+
+- **SGI**（`libavcodec/sgi.mbt`，`sgidec.c`、`sgienc.c` 的移植）：解码 `av_sgi_decode` 给出 1、3、4 个分量、每分量 1 或 2 字节的画面（`gray`、`gray16be`、`gbrp`、`gbrp16be`、`gbrap`、`gbrap16be`，平面按 G、B、R、A 排列），未压缩和按行行程编码（偏移表加长度表）都支持；编码 `av_sgi_encode` 取打包格式（`gray8`、`rgb24`、`rgba`、`gray16le/be`、`rgb48le/be`、`rgba64le/be`），默认行程编码。
+- **Sun Rasterfile**（`libavcodec/sunrast.mbt`，`sunrast.c`、`sunrastenc.c` 的移植）：解码 `av_sunrast_decode` 支持 1、4、8 位（带或不带颜色表）、24 和 32 位，未压缩和行程编码，颜色表按 BGRA 字节给出；`RT_FORMAT_RGB` 类型的 24、32 位画面按 RGB 顺序输出（`rgb24`、`0rgb`）。编码 `av_sunrast_encode` 取 `monow`、`pal8`、`gray`、`bgr24`，默认行程编码。
+- **播放接入**：`probe.mbt` 的 `sgi_pipe`（`av_sgi_probe`）与 `sunrast_pipe`（`av_sunrast_probe`），`.sgi`、`.sun` 可直接用 `MediaFile::open` 打开。
+- 与 FFmpeg 一致的几处怪行为都照搬了：SGI 的 16 位行程编码样本按原字节顺序复制；行程包的字面量读到文件尾之后读的是补零；Sun Rasterfile 的数据只要不少于画面大小的 3/256 就收下，缺的部分补零；行程编码流的末尾是触发字节 `0x80` 而没有后继字节时，按补零读；`pal8` 帧的帧校验和连同调色板一起算。
+- 不支持（与 FFmpeg 一致）：SGI 每分量 3 字节以上、维数 1、分量数 2；Sun Rasterfile 的 TIFF、IFF、实验类型，颜色表类型 2（`RMT_RAW`），4 位无颜色表。
+- 测试放在 `libavformat` 下（`sgi_sunrast_realdata_wbtest.mbt`、`sgi_sunrast_playback_wbtest.mbt`），原因同 §719。
+
+验证（`sgi_sunrast_realdata_wbtest.mbt` 8/8、`sgi_sunrast_playback_wbtest.mbt` 3/3；参考数据由 `scratch/sgi_ref/gen.sh`（docker）和 `mk.py`（本机）生成）：
+
+- **FFmpeg 编码器写的 78 个文件**：SGI 九种格式、Sun Rasterfile 四种格式，16x12、7x5、33x17，未压缩与行程编码；帧 MD5 与 `framemd5` 一致，本实现从同一帧编码出的文件与 FFmpeg 的逐字节相同（78 个）。
+- **手写的 30 个文件**：行程包的各种长度（127 个字面量的拆分、只有字面量、只有游程）、相同的行共用一个偏移、自上而下存放的行、行尾终止符后的垃圾字节、16 位行程编码、文件尾被截断的字面量包；Sun Rasterfile 的 17 像素宽的黑白图（有填充字节）、4 位和 1 位带颜色表、像素值等于触发字节 `0x80`、截断后补零、256 长的游程、32 位的两种顺序、24 位图带的没用颜色表；MD5 一致。
+- **拒绝**：27 个文件两边都拒绝（魔数、每分量字节数、维数、分量数、文件太短、宽度为 0、未压缩数据不够、偏移表被截断、偏移指向文件尾之后或头部之内、行长度不足、游程超出行的剩余、首包就是终止符；Sun Rasterfile 的类型、颜色表类型、颜色表长度、位深、数据太少）。`x_bpc3.sgi` 探测能过（FFmpeg 的探测只看前 6 个字节）但解码被拒，两边一样。
+- 回归：`libavformat` **1347/1347**；`moon check --no-render` 0 error。
+- 踩坑：
+  - FFmpeg 9.0.3 把 `AV_PIX_FMT_MONOWHITE` 叫做 `monow`（`monowhite` 这个名字已经不认），`AV_PIX_FMT_0RGB` 叫做 `0rgb`；本实现的像素格式名跟着 9.0.3。
+  - docker 里的 ffmpeg 命令行工具默认不给 sunrast 编码器黑白帧：`-vf format=monow` 之后它会自己插一级转换，把画面变成灰度再交给编码器（文件里的位深变成 8）。要写出 1 位的文件必须在输出上显式写 `-pix_fmt monow`。
+  - `palettegen` 默认的统计模式在 `-frames:v 1` 的 lavfi 输入上会把 docker 虚拟机内存吃光（4GB、无交换区），表现为容器里的进程 `Killed`、随后引擎接口返回 500。改成 `palettegen=stats_mode=single` 就好；给容器加 `--memory` 限制可以防止整台虚拟机被拖垮。
+  - MoonBit 的 `let count = ...` 写在 `if`/`else` 分支里是新的变量，分支外的 `count` 还是原来的值（SGI 编码器的行程长度因此算错）；要改外层变量就写 `let mut count` 再赋值。
+  - SGI 的未压缩文件是按分量分平面的，不是逐像素交错；FFmpeg 编码器把小端的 16 位帧写成大端（两字节对调），大端帧原样写。
+  - 含反斜杠的替换不要写在命令行的 heredoc 里（会少吃一层），用编辑工具或写进脚本文件。

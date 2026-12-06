@@ -1297,6 +1297,46 @@ pub fn MediaFile::open(
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
     }
+    Sgi => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_sgi_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "sgi",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
+    Sunrast => {
+      // the size comes from decoding the picture
+      let image = match @libavcodec.av_sunrast_decode(data) {
+        Ok(i) => i
+        Err(e) => raise DemuxError(e)
+      }
+      let streams = [
+        StreamInfo::{
+          index: 0,
+          media_type: Video,
+          codec_id: "sunrast",
+          sample_rate: 0,
+          channels: 0,
+          width: image.width,
+          height: image.height,
+          extradata: None,
+        },
+      ]
+      { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
+    }
     Bmp => {
       // the size comes from decoding the picture
       let image = match @libavcodec.av_bmp_decode(data) {
@@ -6989,6 +7029,8 @@ pub(all) enum VideoDec {
   TargaDec
   QoiDec
   HdrDec
+  SgiDec
+  SunrastDec
 }
 
 ///|
@@ -7177,6 +7219,8 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     "targa" => { dec: TargaDec, width: info.width, height: info.height, pending: [] }
     "qoi" => { dec: QoiDec, width: info.width, height: info.height, pending: [] }
     "hdr" => { dec: HdrDec, width: info.width, height: info.height, pending: [] }
+    "sgi" => { dec: SgiDec, width: info.width, height: info.height, pending: [] }
+    "sunrast" => { dec: SunrastDec, width: info.width, height: info.height, pending: [] }
     "gif" =>
       { dec: Gif(gif_decoder_new()), width: info.width, height: info.height, pending: [] }
     other => raise UnsupportedCodec(other)
@@ -7301,6 +7345,44 @@ pub fn VideoDecoder::decode(
               height: image.height,
               pix_fmt: "gbrpf32le",
               bit_depth: 32,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
+    SgiDec =>
+      // the picture as an uncompressed frame
+      match @libavcodec.av_sgi_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: 8,
+              log2_chroma_w: 0,
+              log2_chroma_h: 0,
+              has_chroma: false,
+              data: image.data,
+            }),
+          },
+        ]
+        Err(e) => raise DecodeError(e)
+      }
+    SunrastDec =>
+      // the picture as an uncompressed frame
+      match @libavcodec.av_sunrast_decode(pkt.data) {
+        Ok(image) => [
+          {
+            data: Raw({
+              width: image.width,
+              height: image.height,
+              pix_fmt: image.pix_fmt,
+              bit_depth: 8,
               log2_chroma_w: 0,
               log2_chroma_h: 0,
               has_chroma: false,

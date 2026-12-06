@@ -465,3 +465,34 @@ pub fn av_jpegls_probe(data : Bytes) -> Int32 {
   }
   0
 }
+
+///|
+/// `sgi_probe` of the `sgi_pipe` demuxer: the magic, then a storage (0 or
+/// 1), one to three bytes per channel and a dimension of 1 to 7. The other
+/// header fields are not looked at.
+pub fn av_sgi_probe(data : Bytes) -> Int32 {
+  if data.length() >= 6 &&
+    data[0] == b'\x01' &&
+    data[1] == b'\xda' &&
+    (data[2].to_int() & 0xFE) == 0 &&
+    (data[3].to_int() & 0xFC) == 0 &&
+    data[3] != b'\x00' &&
+    (((data[4].to_int() << 8) | data[5].to_int()) & 0xF8) == 0 &&
+    (data[4] != b'\x00' || data[5] != b'\x00') {
+    return probe_score_extension + 1
+  }
+  0
+}
+
+///|
+/// `sunrast_probe` of the `sunrast_pipe` demuxer: the magic.
+pub fn av_sunrast_probe(data : Bytes) -> Int32 {
+  if data.length() >= 4 &&
+    data[0] == b'\x59' &&
+    data[1] == b'\xa6' &&
+    data[2] == b'\x6a' &&
+    data[3] == b'\x95' {
+    return probe_score_extension + 1
+  }
+  0
+}
