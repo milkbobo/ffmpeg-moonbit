@@ -421,12 +421,14 @@ test "remux: MP4 rejects unsupported video codecs" {
 }
 
 ///|
-test "remux: dispatcher supports ASF, MP4 and rejects cross-format input" {
+test "remux: dispatcher supports MP4 to MPEG-TS and rejects unsupported pairs" {
   let wmv = asf_ref_bytes(asf_ref_h264_solo)
   assert_true(av_remux_to(wmv, output_format="asf") is Ok(_))
   assert_true(av_remux_to(wmv, output_format="mp4") is Err(_))
   let mp4 = @libavutil.av_base64_decode(mp4_av_bframes_src_b64, 100000).unwrap()
   assert_true(av_remux_to(mp4, output_format="mp4") is Ok(_))
+  assert_true(av_remux_to(mp4, output_format="ts") is Ok(_))
+  assert_true(av_remux_to(mp4, output_format="mkv") is Err(_))
   let hevc_ts = @libavutil.av_base64_decode(hevc_ts_b64, 100000).unwrap()
   assert_true(av_remux_to(hevc_ts, output_format="mpegts") is Ok(_))
   let hevc_mkv = @libavutil.av_base64_decode(mkv_av_b64, 1000000).unwrap()

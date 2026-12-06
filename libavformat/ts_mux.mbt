@@ -418,8 +418,8 @@ fn TsMuxer::ensure_tables(self : TsMuxer) -> Unit {
 }
 
 ///|
-fn ts_mux_pts(dst : Array[Byte], pts : Int64) -> Unit {
-  dst.push((0x20 | (((pts >> 30) & 0x07L).to_int() << 1) | 1).to_byte())
+fn ts_mux_pts(dst : Array[Byte], pts : Int64, prefix~ : Int = 0x20) -> Unit {
+  dst.push((prefix | (((pts >> 30) & 0x07L).to_int() << 1) | 1).to_byte())
   dst.push(((pts >> 22) & 0xFFL).to_int().to_byte())
   dst.push((((pts >> 14) & 0xFEL).to_int() | 1).to_byte())
   dst.push(((pts >> 7) & 0xFFL).to_int().to_byte())
@@ -450,9 +450,9 @@ fn TsMuxer::pes(
   pes.push(b'\x84') // marker '10', PES header data present
   pes.push(if has_dts { b'\xc0' } else { b'\x80' })
   pes.push(if has_dts { 10 } else { 5 })
-  ts_mux_pts(pes, pts)
+  ts_mux_pts(pes, pts, prefix=if has_dts { 0x30 } else { 0x20 })
   match dts {
-    Some(value) => ts_mux_pts(pes, value)
+    Some(value) => ts_mux_pts(pes, value, prefix=0x10)
     None => ()
   }
   for b in payload {

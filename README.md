@@ -28,7 +28,7 @@ moon run --target wasm cmd/decode-audio -- demo/sample.mp4 --output audio.wav --
 moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
 ```
 
-以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 支持同容器重写，MP4 → MKV、MP4 → TS 和 WebM 输出暂未实现。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
+以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 也可将 H.264/HEVC MP4 换封装为 MPEG-TS。MP4 → MKV 和 WebM 输出暂未实现。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
 
 ## 本地构建
 
@@ -188,7 +188,7 @@ moon run --target wasm cmd/decode-audio -- list.ffconcat --output joined.wav
 
 MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP9、AV1 的 TS 关键帧可用于 `MediaFile::seek`。fMP4 的 A/V 分片允许某一轨在分片边界没有样本，HLS 写入 `EXT-X-MAP` 时使用与 FFmpeg 9.0.3 一致的 playlist version 7。
 
-### ASF 重封装与按时间 seek
+### 重封装与按时间 seek
 
 `remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧。
 
@@ -196,11 +196,14 @@ MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP
 moon run --target wasm cmd/remux -- input.mkv --output output.mkv
 moon run --target wasm cmd/remux -- input.ts --output output.ts
 moon run --target wasm cmd/remux -- input.mp4 --output output.mp4
+moon run --target wasm cmd/remux -- input.mp4 --output output.ts
 moon run --target wasm cmd/remux-asf -- input.wmv --output output.wmv
 moon run --target wasm cmd/dump-packets -- input.mkv --seek 0.5 --stream 0 --limit 1
 moon run --target wasm cmd/extract-frame -- input.ts --seek 0.5 --index 0 --format yuv --output frame.yuv
 moon run --target wasm cmd/decode-audio -- input.mkv --seek 1.0 --output tail.wav
 ```
+
+MP4 → MPEG-TS 支持一条 H.264 或 HEVC 视频轨和可选的一条 AAC-LC、AC-3 或 E-AC-3 音轨。视频转为 Annex B，AAC-LC 加上 ADTS 头，压缩数据保持不变。输出为 188 字节包的 MPEG-TS，保留 B 帧 PTS/DTS 差值和音视频相对时序。输入需未加密，视频从关键帧开始，字幕和多音轨组合暂未支持。
 
 ### HLS 写入
 

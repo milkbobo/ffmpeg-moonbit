@@ -20955,3 +20955,9 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 浏览器 Demo 默认构建探测、视频、音频、剪辑和转码五个 WasmGC 模块，通过生成的清单选择加载模式。`--single` 保留全量 `api.wasm`。五个模块复用现有 MoonBit API，按各自的导出入口独立链接。
 - 浏览器选中文件后才请求探测包。Worker 首次调用功能时加载对应模块并复用实例，播放和拼接状态留在各自的模块中。没有音轨的视频诊断不请求音频包。
 - 用实际构建产物验证了探测、截图、诊断、音频、裁剪、拼接、播放和 H.264 转码，也验证了模块加载失败后重试及旧单文件回退。Node.js 集成测试 3 项和 Demo API 测试 26 项通过。
+
+## §768 MP4 换封装为 MPEG-TS（2026-12-06）
+
+- 参考 `D:/project/FFmpeg/libavformat/mpegtsenc.c`、`adtsenc.c` 和 `libavcodec/bsf/` 的 H.264/HEVC MP4 → Annex B 实现。新增 `av_mp4_to_mpegts`，`remux --output output.ts` 按输入内容自动分派。接受一条 H.264/HEVC 视频轨和可选的单条 AAC-LC、AC-3 或 E-AC-3 音轨。
+- 复用 HLS 的 avcC/hvcC 参数集解析以及 `TsMuxer`。按 DTS 交错写入，给视频补齐 AUD 和随机访问点缺失的参数集，从 AAC AudioSpecificConfig 生成 ADTS 头，并保留 AAC 预热包。修正 PES 同时写入 PTS、DTS 时两处时间戳的标识位。
+- FFmpeg 9.0.3 对拍覆盖两份 H.264/AAC、HEVC/E-AC-3、H.264/AC-3 及 H.264 纯视频。五份输出解码后的帧与采样哈希一致。已逐包核对的四份输出，PTS/DTS 最大差异为一个 90 kHz 时钟刻度。

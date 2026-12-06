@@ -77,12 +77,12 @@ fn mp4_remux_audio_codec(track : Mp4Track) -> String {
 
 ///|
 fn mp4_remux_sample(data : Bytes, sample : Mp4Sample) -> Result[Bytes, String] {
-  let start = sample.offset.to_int()
-  let end = start + sample.size.reinterpret_as_int()
-  if start < 0 || end < start || end > data.length() {
+  let length = sample.size.to_int64()
+  if sample.offset < 0L || sample.offset > data.length().to_int64() - length {
     return Err("remux: MP4 sample extends past end of file")
   }
-  Ok(data[start:end].to_owned())
+  let start = sample.offset.to_int()
+  Ok(data[start:start + length.to_int()].to_owned())
 }
 
 ///|

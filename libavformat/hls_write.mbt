@@ -28,7 +28,11 @@ fn hls_annexb_nal(
   data : Bytes,
   start : Int32,
   len : Int32,
+  zero_byte~ : Bool = false,
 ) -> Unit {
+  if zero_byte {
+    out.push(b'\x00')
+  }
   out.push(b'\x00')
   out.push(b'\x00')
   out.push(b'\x01')
@@ -39,7 +43,7 @@ fn hls_annexb_nal(
 
 ///|
 /// SPS/PPS records from an avcC, converted to Annex B.
-fn hls_avcc_params(avcc : Bytes) -> Result[Bytes, String] {
+fn hls_avcc_params(avcc : Bytes, zero_byte~ : Bool = false) -> Result[Bytes, String] {
   if avcc.length() < 7 {
     return Err("hls: invalid avcC")
   }
@@ -55,7 +59,7 @@ fn hls_avcc_params(avcc : Bytes) -> Result[Bytes, String] {
     if len <= 0 || p + len > avcc.length() {
       return Err("hls: truncated avcC SPS")
     }
-    hls_annexb_nal(out, avcc, p, len)
+    hls_annexb_nal(out, avcc, p, len, zero_byte~)
     p += len
   }
   if p >= avcc.length() {
@@ -72,7 +76,7 @@ fn hls_avcc_params(avcc : Bytes) -> Result[Bytes, String] {
     if len <= 0 || p + len > avcc.length() {
       return Err("hls: truncated avcC PPS")
     }
-    hls_annexb_nal(out, avcc, p, len)
+    hls_annexb_nal(out, avcc, p, len, zero_byte~)
     p += len
   }
   Ok(Bytes::from_array(out))
@@ -109,7 +113,7 @@ fn hls_h264_annexb(avcc : Bytes, sample : Bytes) -> Result[Bytes, String] {
 
 ///|
 /// Parameter-set NALs from an hvcC, converted to Annex B.
-fn hls_hvcc_params(hvcc : Bytes) -> Result[Bytes, String] {
+fn hls_hvcc_params(hvcc : Bytes, zero_byte~ : Bool = false) -> Result[Bytes, String] {
   if hvcc.length() < 23 {
     return Err("hls: invalid hvcC")
   }
@@ -136,7 +140,7 @@ fn hls_hvcc_params(hvcc : Bytes) -> Result[Bytes, String] {
         return Err("hls: invalid hvcC NAL length")
       }
       if nal_type >= 32 {
-        hls_annexb_nal(out, hvcc, p, len)
+        hls_annexb_nal(out, hvcc, p, len, zero_byte~)
         if nal_type == 32 {
           has_vps = true
         }
