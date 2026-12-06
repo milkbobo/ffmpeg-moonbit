@@ -9,6 +9,7 @@ import {
 }
 
 import {
+  "milkbobo/ffmpeg-moonbit/libavfilter",
   "milkbobo/ffmpeg-moonbit/libavformat/probe_vectors",
   "moonbitlang/core/math",
   "moonbitlang/core/json",

@@ -1,4 +1,18 @@
 ///|
+/// Whether an output format keeps float samples, in which case a layout
+/// change is not normalized to unity gain. Everything else, WAV included,
+/// is integer PCM.
+fn decode_audio_integer_output(format : String) -> Bool {
+  let floating = [
+    "mp3", "mp2", "loas", "adts", "ts_aac", "ts_latm", "caf_aac", "mp4_aac",
+    "mkv_aac", "flv_aac", "caf_mp2", "caf_mp3", "caf_opus", "ogg_opus",
+    "webm_opus", "mkv_opus", "ogg_vorbis", "wma", "wma1", "ac3", "ts_ac3",
+    "caf_ac3", "caf_f32le", "caf_f32be", "caf_f64le", "caf_f64be", "w64_f64",
+  ]
+  !floating.contains(format)
+}
+
+///|
 /// `decode-audio` - the third JSON CLI command (proposal deliverable ②):
 ///
 ///   moon run cmd/decode-audio -- <media-file> [--output out.wav]
@@ -22,7 +36,10 @@ fn main raise {
     println("  --crossfade-no-overlap fades both tracks without overlapping them")
     println("  --silencedetect SECONDS[:NOISE] reports silence in the JSON summary")
     println("  --silencedetect-mono reports separate intervals for each channel")
-    println("  --af FILTERS applies comma-separated atrim, adelay and apad filters")
+    println(
+      "  --af FILTERS applies comma-separated atrim, adelay, apad, volume, asetrate,",
+    )
+    println("             atempo, aformat and aresample filters")
     println(
       "  --format adpcm_ima_wav, adpcm_ms or adpcm_yamaha writes mono/stereo ADPCM WAV",
     )
@@ -498,7 +515,11 @@ fn main raise {
   } else {
     audio
   }
-  let edited = decode_audio_apply_edits(joined, edits)
+  let edited = decode_audio_apply_edits(
+    joined,
+    edits,
+    integer_output=decode_audio_integer_output(format),
+  )
   let audio = decode_audio_apply_fades(edited, fade_in, fade_out)
   let summary = decode_audio_silence_summary(audio, silence, silence_mono)
   if output != "" {

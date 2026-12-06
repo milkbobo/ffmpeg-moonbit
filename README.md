@@ -275,6 +275,22 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `adelay` 用 `|` 分隔各声道延迟。默认单位为毫秒，也接受 `ms`、整数秒的 `s` 和整数样本的 `S`。`all=1` 将最后一个延迟值用于剩余声道。
 - `apad` 用 `pad_len` 或 `pad_dur` 指定追加量，也可用 `whole_len` 或 `whole_dur` 指定补齐后的最短长度。
 
+### 音量、变速变调、声道转换与重采样
+
+`decode-audio --af` 还支持 `volume`、`asetrate`、`atempo`、`aformat` 和 `aresample`，可与前面的滤镜任意串联。各项按 FFmpeg 的规则选择运算格式：`volume` 只在 float 域工作，其余滤镜沿用输入的采样格式，声道转换在整数输出下把混音系数归一到 unity gain。
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --af "volume=-6dB,atempo=1.5,aformat=channel_layouts=mono,aresample=22050" --output out.wav
+```
+
+- `volume` 接受倍数或带 `dB` 后缀的电平。
+- `asetrate` 改写采样率，声音随之变快或变慢、音调改变。
+- `atempo` 在不变音调的前提下改变速度，范围 0.5 到 100；速度超出 0.5 到 2 时像 FFmpeg 一样串联多个 `atempo`。`asetrate=2 倍采样率,atempo=2` 是升调，`asetrate=一半,atempo=0.5` 是降调。
+- `aformat=channel_layouts=…` 转换声道布局，支持 mono、stereo、quad、5.0、5.1、5.1(back)、6.x、7.1 等常见名称。
+- `aresample=N` 之后的滤镜按新的采样率计算。
+
+对拍 FFmpeg 9.0.3：55 条命令行里，整数 PCM 输入的 43 条中有 33 条导出的 s16 逐字节一致，覆盖 `volume`、`asetrate`、`atempo`、`aformat` 及它们的组合链。已知差异有三类。其余整数输入的命令都带重采样：FFmpeg 的整数路径内部按 float32 累加，本实现用双精度，约 0.1% 的样本差 1 到 2 LSB。24 位输入经 `atempo` 后写成 16 位时，FFmpeg 截断而本实现取整，差 1 LSB。AAC、MP3 的浮点解码结果与 FFmpeg 有末位差异，且超过满刻度的样本被裁到 ±1，所以这两类输入经过上述滤镜后偶有 1 LSB 的偏差，`atempo` 的片段对齐点也可能不同。
+
 ### DFPWM1a 解码和编码
 
 ```sh

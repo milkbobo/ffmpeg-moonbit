@@ -48,3 +48,76 @@ test "audio filter chains reject conflicting and unbounded options" {
     assert_true(invalid, msg=spec)
   }
 }
+
+///|
+test "volume, rate and tempo filters parse like FFmpeg options" {
+  let filters = decode_audio_parse_edits(
+    "volume=0.5,volume=-6dB,volume=volume=2,asetrate=22050,asetrate=r=44100,atempo=1.5,atempo=tempo=0.5",
+  )
+  let gains = []
+  let rates = []
+  let tempos = []
+  for filter in filters {
+    match filter {
+      Volume(gain) => gains.push(gain)
+      SetRate(rate) => rates.push(rate)
+      Tempo(tempo) => tempos.push(tempo)
+      _ => fail("unexpected filter")
+    }
+  }
+  assert_eq(gains, [0.5, 0.5011872336272722, 2.0])
+  assert_eq(rates, [22050, 44100])
+  assert_eq(tempos, [1.5, 0.5])
+}
+
+///|
+test "aformat takes the first layout and aresample takes a rate" {
+  match decode_audio_parse_edits(
+    "aformat=channel_layouts=5.1|stereo,aformat=cl=quad,aresample=16000,aresample=sample_rate=8000,aresample=r=48000,aresample",
+  )[:] {
+    [Remap(five), Remap(quad), Resample(a), Resample(b), Resample(c), Resample(d)] => {
+      assert_eq(five, 0x60FU)
+      assert_eq(quad, 0x33U)
+      assert_eq([a, b, c, d], [16000, 8000, 48000, 0])
+    }
+    _ => fail("unexpected layout and resample filters")
+  }
+}
+
+///|
+test "the source domain follows the decoder's sample format" {
+  assert_true(pcm_source_domain("pcm_s16le") is Signed16)
+  assert_true(pcm_source_domain("pcm_u8") is Unsigned8)
+  assert_true(pcm_source_domain("pcm_s24le") is Signed32)
+  assert_true(pcm_source_domain("aac") is Floating)
+  assert_true(pcm_source_domain("mp3") is Floating)
+  assert_true(pcm_source_domain("flac") is Signed16)
+  assert_true(pcm_source_domain("wmalossless") is Signed16)
+}
+
+///|
+test "output formats that keep float samples" {
+  assert_false(decode_audio_integer_output("mp3"))
+  assert_false(decode_audio_integer_output("caf_f32le"))
+  assert_true(decode_audio_integer_output("wav"))
+  assert_true(decode_audio_integer_output("flac"))
+}
+
+///|
+test "level and layout filters reject what they do not support" {
+  for
+    spec in [
+      "volume=0.5*2", "volume=precision=fixed", "volume", "asetrate=0", "asetrate=r=abc",
+      "atempo=0.25", "atempo=101", "atempo=2.0:tempo=2.0", "aformat=sample_fmts=s16",
+      "aformat=channel_layouts=3", "aformat=channel_layouts", "aresample=osf=s16",
+      "aresample=abc",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(spec))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=spec)
+  }
+}

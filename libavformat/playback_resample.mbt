@@ -43,6 +43,41 @@ pub fn DecodedAudio::with_pcm_samples(
 }
 
 ///|
+/// The AV channel layout mask of the stream; 0 when the source declares none.
+pub fn DecodedAudio::channel_mask(self : DecodedAudio) -> UInt32 {
+  self.channel_mask
+}
+
+///|
+/// Replace the PCM, the sample rate and the channel layout of a decoded
+/// stream at once, as a filter chain that changes the tempo or the
+/// layout does. The channel count follows the planes, and the duration
+/// now describes the replacement PCM.
+pub fn DecodedAudio::with_pcm_layout(
+  self : DecodedAudio,
+  samples : Array[Array[Double]],
+  sample_rate~ : Int32,
+  channel_mask~ : UInt32,
+) -> DecodedAudio raise MediaError {
+  guard samples.get(0) is Some(first) &&
+    samples.all(plane => plane.length() == first.length()) &&
+    sample_rate > 0 else {
+    raise DecodeError("Replacement PCM does not match the decoded audio layout")
+  }
+  {
+    ..self,
+    samples,
+    sample_rate,
+    channels: samples.length(),
+    channel_mask,
+    duration_seconds: Some(
+      first.length().to_double() / sample_rate.to_double(),
+    ),
+    s16_shift: 0,
+  }
+}
+
+///|
 /// Resample every channel of a decoded stream to `rate` (8000..=192000).
 /// The whole stream is fed in one pass (output values never depend on
 /// chunking); equal rates return the stream unchanged.  The returned

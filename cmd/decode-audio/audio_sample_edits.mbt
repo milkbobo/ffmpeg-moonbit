@@ -16,6 +16,64 @@ priv enum PcmEdit {
   Trim(PcmEditAmount?, PcmTrimEnd?)
   Delay(Array[PcmEditAmount], repeat_last~ : Bool)
   Pad(PcmEditAmount, minimum~ : Bool)
+  Volume(Double)
+  SetRate(Int32)
+  Tempo(Double)
+  Remap(UInt32)
+  Resample(Int32)
+}
+
+///|
+/// The sample format FFmpeg's decoder yields for the stream; the rest of
+/// the chain negotiates its arithmetic from it.
+priv enum PcmDomain {
+  Unsigned8
+  Signed16
+  Signed32
+  Floating
+}
+
+///|
+/// Decoders that produce float samples; every other decoder is treated as
+/// 8-, 16- or 32-bit integer PCM by name.
+fn pcm_source_domain(codec : String) -> PcmDomain {
+  let floating = [
+    "aac", "aac_latm", "mp1", "mp2", "mp3", "ac3", "ac-3", "dnet", "eac3",
+    "ec-3", "dts", "vorbis", "opus", "cook", "atrac3", "wmav1", "wmav2",
+    "wmapro", "fl32", "fl64",
+  ]
+  if codec.has_prefix("pcm_f") || floating.contains(codec) {
+    Floating
+  } else if codec.has_prefix("pcm_u8") {
+    Unsigned8
+  } else if codec.has_prefix("pcm_s24") ||
+    codec.has_prefix("pcm_s32") ||
+    codec == "mlp" ||
+    codec == "truehd" ||
+    codec == "wavpack" {
+    Signed32
+  } else {
+    Signed16
+  }
+}
+
+///|
+fn PcmDomain::tempo_format(self : PcmDomain) -> @avfilter.TempoFormat {
+  match self {
+    Unsigned8 => Uint8
+    Signed16 => Int16
+    Signed32 => Int32
+    Floating => Float
+  }
+}
+
+///|
+fn PcmDomain::rematrix_domain(self : PcmDomain) -> @avfilter.RematrixDomain {
+  match self {
+    Unsigned8 | Signed16 => Int16
+    Signed32 => Int32
+    Floating => Float
+  }
 }
 
 ///|
@@ -201,11 +259,114 @@ fn pcm_parse_padding(options : String) -> PcmEdit raise {
 }
 
 ///|
+fn pcm_filter_rate(text : String, filter : String) -> Int32 raise {
+  let rate = @string.parse_int(text) catch {
+    _ => fail("decode-audio: \{filter} expects a sample rate, got \{text}")
+  }
+  guard rate > 0 else {
+    fail("decode-audio: \{filter} sample rate must be positive")
+  }
+  rate
+}
+
+///|
+/// The only option of a filter, given by position or by `key=value`.
+fn pcm_filter_single_option(
+  options : String,
+  filter : String,
+  key : String,
+) -> String raise {
+  if options == "" {
+    fail("decode-audio: \{filter} needs a value")
+  }
+  let (name, value) = pcm_filter_option(options)
+  if name == "" || (key == "" || name == key) {
+    value
+  } else {
+    fail("decode-audio: unsupported \{filter} option \{options}")
+  }
+}
+
+///|
+/// `volume` takes a factor, or a level with the `dB` suffix.
+fn pcm_parse_volume(options : String) -> PcmEdit raise {
+  let value = pcm_filter_single_option(options, "volume", "volume")
+  let factor = if value.has_suffix("dB") {
+    let level = @string.parse_double(value[:value.length() - 2].to_owned()) catch {
+      _ => fail("decode-audio: unsupported volume expression \{value}")
+    }
+    @math.pow(10.0, level / 20.0)
+  } else {
+    @string.parse_double(value) catch {
+      _ => fail("decode-audio: unsupported volume expression \{value}")
+    }
+  }
+  guard factor.is_finite() else {
+    fail("decode-audio: volume must be a finite number")
+  }
+  Volume(factor)
+}
+
+///|
+fn pcm_parse_layouts(options : String) -> PcmEdit raise {
+  let mut chosen : UInt32? = None
+  for option in options.split(":") {
+    let (name, value) = pcm_filter_option(option.to_owned())
+    match name {
+      "" | "channel_layouts" | "cl" =>
+        if chosen is None {
+          let first = value.split("|").map(item => item.to_owned()).collect()[0]
+          chosen = Some(
+            match @avfilter.av_channel_layout_from_name(first) {
+              Some(mask) => mask
+              None =>
+                fail("decode-audio: unsupported aformat channel layout \{first}")
+            },
+          )
+        }
+      _ => fail("decode-audio: unsupported aformat option \{option}")
+    }
+  }
+  match chosen {
+    Some(mask) => Remap(mask)
+    None => fail("decode-audio: aformat needs channel_layouts")
+  }
+}
+
+///|
+/// A bare `aresample` keeps the rate.
+fn pcm_parse_resample(options : String) -> PcmEdit raise {
+  for option in options.split(":") {
+    if option == "" {
+      continue
+    }
+    let (name, value) = pcm_filter_option(option.to_owned())
+    match name {
+      "" | "sample_rate" | "r" => return Resample(pcm_filter_rate(value, "aresample"))
+      _ => fail("decode-audio: unsupported aresample option \{option}")
+    }
+  }
+  Resample(0)
+}
+
+///|
+fn pcm_parse_tempo(options : String) -> PcmEdit raise {
+  let value = pcm_filter_single_option(options, "atempo", "tempo")
+  let tempo = @string.parse_double(value) catch {
+    _ => fail("decode-audio: atempo expects a number, got \{value}")
+  }
+  guard tempo >= 0.5 && tempo <= 100.0 else {
+    fail("decode-audio: atempo tempo must be between 0.5 and 100")
+  }
+  Tempo(tempo)
+}
+
+///|
 fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
   let edits = []
   for filter in value.split(",") {
     let name = filter.to_owned()
-    let (name, options) = if name == "atrim" {
+    let (name, options) = if name == "atrim" || name == "aresample" {
       (name, "")
     } else {
       pcm_filter_option(name)
@@ -214,6 +375,17 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "atrim" => pcm_parse_trim(options)
       "adelay" => pcm_parse_delay(options)
       "apad" => pcm_parse_padding(options)
+      "volume" => pcm_parse_volume(options)
+      "asetrate" =>
+        SetRate(
+          pcm_filter_rate(
+            pcm_filter_single_option(options, "asetrate", ""),
+            "asetrate",
+          ),
+        )
+      "atempo" => pcm_parse_tempo(options)
+      "aformat" => pcm_parse_layouts(options)
+      "aresample" => pcm_parse_resample(options)
       _ => fail("decode-audio: unsupported audio filter \{filter}")
     }
     edits.push(edit)
@@ -225,6 +397,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
 fn decode_audio_apply_edits(
   audio : @avf.DecodedAudio,
   edits : Array[PcmEdit],
+  integer_output~ : Bool,
 ) -> @avf.DecodedAudio raise {
   if edits.is_empty() {
     return audio
@@ -234,7 +407,14 @@ fn decode_audio_apply_edits(
     fail("decode-audio: audio filters need a positive sample rate")
   }
   let mut samples = audio.samples()
-  for edit in edits {
+  // The format, rate and layout the chain is at, as FFmpeg negotiates them.
+  let mut domain = pcm_source_domain(audio.codec_id())
+  let mut rate = audio.sample_rate()
+  let mut mask = audio.channel_mask()
+  // A source without a layout is mixed as the default layout of its count.
+  let assumed = @avfilter.av_channel_layout_default(audio.channels())
+  for index in 0..<edits.length() {
+    let edit = edits[index]
     let result = match edit {
       Trim(from, until) => {
         let start = match from {
@@ -273,11 +453,70 @@ fn decode_audio_apply_edits(
           },
         )
       }
+      Volume(gain) => {
+        @avfilter.audio_volume(samples, gain)
+        Ok(samples)
+      }
+      SetRate(_) => Ok(samples)
+      Tempo(tempo) =>
+        @avfilter.audio_tempo(
+          samples,
+          tempo~,
+          format=domain.tempo_format(),
+          sample_rate=rate,
+        )
+      Remap(mask_next) => {
+        let source = if mask == 0U { assumed } else { mask }
+        guard source != 0U else {
+          Err("aformat needs a channel layout for the \{audio.channels()} input channels")
+        }
+        if source == mask_next {
+          Ok(samples)
+        } else {
+          // The layout change converts to the sample format the chain
+          // ends in: float while a float-only filter follows, otherwise
+          // the output's. An integer output normalizes the mix.
+          let float_after = edits[index + 1:].any(later => later is Volume(_))
+          let normalize = integer_output && !float_after
+          let kind : @avfilter.RematrixDomain = if domain is Floating ||
+            !normalize {
+            Float
+          } else {
+            domain.rematrix_domain()
+          }
+          @avfilter.audio_remap(
+            samples,
+            in_mask=source,
+            out_mask=mask_next,
+            domain=kind,
+            normalize~,
+          )
+        }
+      }
+      Resample(next) => {
+        let target = if next == 0 { rate } else { next }
+        if target == rate {
+          Ok(samples)
+        } else {
+          let resampled = audio
+            .with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
+            .resample_to(target)
+          rate = target
+          Ok(resampled.samples())
+        }
+      }
     }
     samples = match result {
       Ok(samples) => samples
       Err(error) => fail("decode-audio: \{error}")
     }
+    match edit {
+      // `volume` accepts float samples only.
+      Volume(_) => domain = Floating
+      SetRate(next) => rate = next
+      Remap(mask_next) => if mask != mask_next { mask = mask_next }
+      _ => ()
+    }
   }
-  audio.with_pcm_samples(samples)
+  audio.with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
 }

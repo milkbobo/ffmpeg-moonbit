@@ -20961,3 +20961,18 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 参考 `D:/project/FFmpeg/libavformat/mpegtsenc.c`、`adtsenc.c` 和 `libavcodec/bsf/` 的 H.264/HEVC MP4 → Annex B 实现。新增 `av_mp4_to_mpegts`，`remux --output output.ts` 按输入内容自动分派。接受一条 H.264/HEVC 视频轨和可选的单条 AAC-LC、AC-3 或 E-AC-3 音轨。
 - 复用 HLS 的 avcC/hvcC 参数集解析以及 `TsMuxer`。按 DTS 交错写入，给视频补齐 AUD 和随机访问点缺失的参数集，从 AAC AudioSpecificConfig 生成 ADTS 头，并保留 AAC 预热包。修正 PES 同时写入 PTS、DTS 时两处时间戳的标识位。
 - FFmpeg 9.0.3 对拍覆盖两份 H.264/AAC、HEVC/E-AC-3、H.264/AC-3 及 H.264 纯视频。五份输出解码后的帧与采样哈希一致。已逐包核对的四份输出，PTS/DTS 最大差异为一个 90 kHz 时钟刻度。
+
+## §769 音量、变速、声道转换与链内重采样（2026-12-07）
+
+- 参考 `D:/project/FFmpeg/libavfilter/af_volume.c`、`af_atempo.c`、`libswresample/rematrix.c` 与 `rematrix_template.c`。新增 `libavfilter/audio_remap.mbt` 与 `audio_tempo.mbt`，`audio_volume` 并入 `audio_filters.mbt`。
+- **volume**：`audio_volume` 在 float32 域做一次乘法，与 FFmpeg 的 `volume` 滤镜一致（它只接受浮点采样）。接受倍数或 `dB` 后缀，表达式不支持。
+- **aformat / 声道转换**：`audio_remap` 移植 `build_matrix` 与四套混音模板。整数域用 15 位定点系数，系数带进位余数（`lrintf`），行和超过 1 时归一，按 `maxsum` 决定是否饱和；浮点域默认不归一，整数输出格式才归一。5.1、5.1(back)、7.1 到立体声走专用的 `mix6to2` / `mix8to2`，整数域用带余数的 native 系数，浮点域保持 C 的加法顺序。只覆盖到 side right 的 11 个经典声道。
+- **atempo**：`audio_tempo` 移植 WSOLA 状态机，整段输入一次处理后再 flush（输出与分帧无关）。相关函数是 `prev × conj(frag)` 的逆变换，FFT 在双精度下计算，只取相关峰的位置。四种采样格式 `Uint8/Int16/Int32/Float` 各自在每次重叠混合后按该格式取整。
+- **asetrate / aresample**：`asetrate` 改写采样率，`aresample` 在链内调用既有的 `resample_to`。新增 `DecodedAudio::with_pcm_layout` 与 `channel_mask`。
+- **CLI**：`decode-audio --af` 接受 `volume`、`asetrate`、`atempo`、`aformat=channel_layouts=…`、`aresample=N`。链路跟踪三种状态：采样格式域（由 `codec_id` 推断解码器输出是浮点还是 8/16/32 位整数）、当前采样率、当前声道掩码。声道转换的规则是：当前域为浮点、或输出是浮点格式时用浮点运算，否则用整数运算；归一化当且仅当输出是整数格式且后面没有 `volume`。
+- **对拍**（docker `ffmpeg-903-ref:n9.0.3`，`scratch/audio_fx/compare.py`）：55 条命令行，输入为带噪声的合成音（16 位立体声、单声道、5.1，24 位，u8）及其 AAC、MP3 编码。整数 PCM 输入的 43 条中 33 条导出的 s16 逐字节一致。
+- **已知差异**：带重采样的 9 条差 1 到 2 LSB（FFmpeg 整数路径内部按 float32 累加）；24 位输入经 `atempo` 写 16 位差 1 LSB（FFmpeg 截断，本实现取整）；AAC、MP3 的浮点解码有末位差异且超满刻度样本被裁到 ±1，经滤镜后偶差 1 LSB，`atempo` 的对齐点可能不同（输出长度可差上百样本）。
+- **测试**：`libavfilter/audio_fx_test.mbt` 6 项（增益取整、整数与浮点下混、专用混音器、布局名称、变速边界与长度）；`libavformat/audio_fx_vectors_test.mbt` 6 组 FFmpeg 向量（atempo 的 Int16/Float/Uint8，下混的整数与浮点）；`cmd/decode-audio` 解析测试 8 项。`libavfilter` 在 wasm 与 wasm-gc 分别 32、31 项全过，`libavformat` 在 wasm-gc 1376/1376，两个后端的 `moon check` 0 error。
+- **踩坑**：`Array::make(2, Array::make(..))` 在 wasm-gc 下两个槽位指向同一个内层数组，wasm 后端却各自独立，必须用 `Array::makei`；`atempo` 的汉宁窗是 `0.5·(1 − cos(2πt))`，`t = i/(window−1)`；对拍脚本生成输入时漏乘 32767 会得到近静音的假通过。
+
+本轮改动未提交。

@@ -109,6 +109,30 @@ pub fn audio_sample_peak(samples : Array[Array[Double]]) -> Double {
 }
 
 ///|
+/// Apply a constant gain in the 32-bit float domain, like FFmpeg's
+/// `volume` filter (which only accepts float samples): every sample and
+/// the gain are reduced to `Float` before the single multiplication.
+///
+/// ```mbt check
+/// test {
+///   let pcm = [[0.25, -0.5, 1.0]]
+///   @libavfilter.audio_volume(pcm, 0.5)
+///   assert_eq(pcm, [[0.125, -0.25, 0.5]])
+/// }
+/// ```
+pub fn audio_volume(samples : Array[Array[Double]], gain : Double) -> Unit {
+  if gain == 1.0 {
+    return
+  }
+  let multiplier = Float::from_double(gain)
+  for plane in samples {
+    for i in 0..<plane.length() {
+      plane[i] = (Float::from_double(plane[i]) * multiplier).to_double()
+    }
+  }
+}
+
+///|
 /// Apply a constant gain in place, reducing the gain when the requested
 /// gain would exceed the linear sample-peak ceiling. Return the actual gain.
 pub fn audio_apply_gain(
