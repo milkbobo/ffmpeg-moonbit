@@ -86,10 +86,10 @@ fn swr_resample_case(
       }
     }
   }
-  // Sub-LSB residual: the f64 libm (sin/cos/exp) behind the filter
-  // design differs from glibc by ~1 ulp on a few taps, flipping the
-  // final rounding of a handful of samples; the 198-tap 48k->8k case
-  // is byte-exact.  Counts and values are pinned.
+  // Sub-LSB residual: the kernel reproduces the x86 FMA3 path, so the
+  // remaining flips (one sample of the 48k->44.1k stereo case) come from
+  // the f64 libm (sin/exp) behind the filter design differing from
+  // glibc by ~1 ulp on a few taps.  Counts and values are pinned.
   inspect(mismatches, content=allowed_mismatches.to_string())
   inspect(max_delta, content=if allowed_mismatches > 0 { "1" } else { "0" })
 }
@@ -349,7 +349,7 @@ test "resample realdata: 48k->44.1k mono" {
     in_rate=48000,
     out_rate=44100,
     channels=1,
-    allowed_mismatches=3,
+    allowed_mismatches=0,
   )
 }
 
@@ -579,7 +579,7 @@ test "resample realdata: 48k->96k mono 2x upsample" {
     in_rate=48000,
     out_rate=96000,
     channels=1,
-    allowed_mismatches=6,
+    allowed_mismatches=0,
   )
 }
 
@@ -804,7 +804,7 @@ test "resample realdata: 48k->44.1k stereo" {
     in_rate=48000,
     out_rate=44100,
     channels=2,
-    allowed_mismatches=2,
+    allowed_mismatches=0,
   )
 }
 
@@ -1029,6 +1029,6 @@ test "resample realdata: 44.1k->48k mono upsample" {
     in_rate=44100,
     out_rate=48000,
     channels=1,
-    allowed_mismatches=4,
+    allowed_mismatches=0,
   )
 }

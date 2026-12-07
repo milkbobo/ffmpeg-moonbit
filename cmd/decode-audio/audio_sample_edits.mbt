@@ -415,6 +415,7 @@ fn decode_audio_apply_edits(
   let assumed = @avfilter.av_channel_layout_default(audio.channels())
   for index in 0..<edits.length() {
     let edit = edits[index]
+    let previous_rate = rate
     let result = match edit {
       Trim(from, until) => {
         let start = match from {
@@ -475,7 +476,9 @@ fn decode_audio_apply_edits(
         } else {
           // The layout change converts to the sample format the chain
           // ends in: float while a float-only filter follows, otherwise
-          // the output's. An integer output normalizes the mix.
+          // the output's. An integer output normalizes the mix. A chain
+          // that already went through a rate change is float (swr's
+          // internal FLTP), so the mix itself runs in float.
           let float_after = edits[index + 1:].any(later => later is Volume(_))
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -511,8 +514,10 @@ fn decode_audio_apply_edits(
       Err(error) => fail("decode-audio: \{error}")
     }
     match edit {
-      // `volume` accepts float samples only.
+      // `volume` accepts float samples only; a real rate change runs
+      // swresample's FLTP path, so the chain is float from there on.
       Volume(_) => domain = Floating
+      Resample(next) => if next != 0 && next != previous_rate { domain = Floating }
       SetRate(next) => rate = next
       Remap(mask_next) => if mask != mask_next { mask = mask_next }
       _ => ()

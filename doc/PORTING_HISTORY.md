@@ -20976,3 +20976,14 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **踩坑**：`Array::make(2, Array::make(..))` 在 wasm-gc 下两个槽位指向同一个内层数组，wasm 后端却各自独立，必须用 `Array::makei`；`atempo` 的汉宁窗是 `0.5·(1 − cos(2πt))`，`t = i/(window−1)`；对拍脚本生成输入时漏乘 32767 会得到近静音的假通过。
 
 本轮改动未提交。
+
+## §770 重采样内核对齐 x86 FMA3 舍入（2026-12-07）
+
+- 目标：消掉 §769 对拍里 9 条 `aresample` 链的 1 到 2 LSB 差异。结论：差异来自 FFmpeg x86-64 构建走 `libswresample/x86/resample.asm` 的 `ff_resample_linear_float_fma3` / `resample_common_float_fma3`，`fmaddps` 单次舍入，与 mul+add 的双次舍入在边界样本上翻转。并非 §769 猜测的「累加顺序」。
+- 验证方法：`scratch/audio_fx/probe_fma.py` 用 numpy 的 float64 乘加再舍到 float32 模拟单次舍入 FMA，按 asm 的 8 路累加器（YMM）和水平归约（`vextractf128` + `addps`、`movhlps` + `addps`、`shufps q0001` + `addps`）建模，44.1k→48k 单声道 72000 样本逐位命中 docker 参考；`probe_overread.py` 对 44.1k→22.05k（`filter_length`=66，`phase_count`=1）同样逐位命中。
+- **`libswresample/resample_v128.mbt`**：`swr_fma32(a, b, c)` = `Float::from_double(a.to_double()*b.to_double()+c.to_double())`（float32 乘积 48 位尾数在 double 中精确，一次舍入等价于硬件 FMA，且与平台无关）。`swr_resample_dot_v128`（非 linear）改为单 8 路累加器；`swr_resample_dot_linear_v128` 改为 val/v2 各 8 路；两者主循环每步 8 个 tap，不足 8 的尾部按 asm 的 lane 分配落到 `i & 7` 号累加器（filter 行的 `alloc` 填充为 0，贡献为零）。归约顺序同 asm。
+- **`libswresample/swresample_resample.mbt`**：线性插值权重按 asm 在 float32 域计算：`inv_src_incr_f : Float = 1.0 / float(src_incr)`，`w = float(frac) * inv_src_incr_f`，再用 `swr_fma32(v2 - val, w, val)` 融合。原先用 double 权重再相加。
+- **`cmd/decode-audio/audio_sample_edits.mbt`**：`Resample` 真正改变采样率后把链的格式域置为 `Floating`（swresample 采样率变化时内部固定走 FLTP），使后续 `aformat` 的下混走 float 路径。此前链路仍按解码器的整数域处理，`aresample,aformat` 顺序的下混会走整数 `lrintf` 路径而与 FFmpeg 差上万样本。归一化规则不变：`normalize = integer_output && !float_after`。
+- **测试**：`resample_fma_model_wbtest.mbt` 新增，LCG 输入对 numpy FMA3 模型 4096 样本逐位一致；`resample_v128_wbtest.mbt` 的参考实现改为 8 路结构；`swresample_realdata_test.mbt` 的 5 组 docker 向量全部 0 mismatch（原允许 3/6/2/4/1）；`libavformat/playback_resample_test.mbt` 的 48k→8k 向量改为 byte-exact。`libswresample` wasm 与 wasm-gc 各 25/25，`libavformat` wasm-gc 1376/1376，`libavfilter` 32/32 与 31/31，`cmd/decode-audio` 8/8；两个后端 `moon check` 0 error。
+- **对拍**（`scratch/audio_fx/compare.py`，55 条）：整数 PCM 输入的 34 条全部逐字节一致（含原 DIFF 的 7 条 `aresample` 链）。剩余 14 条是 AAC/MP3 输入（§769 已知差异 3）与 `tempo_s24`（已知差异 2），不在本片范围。
+- 坑：numpy 模型里 `bessel_i0(0)` 初值写成 0 导致 Kaiser 窗全错，表现为处处差 1 LSB 以上；`String::to_bytes()` 在本机工具链下输出 UTF-16 字节而非 UTF-8，base64 字面量必须用 `b"..."` Bytes 直接传 `av_base64_decode`；`decode-audio --format caf_f32le` 导出的 CAF `data` chunk 头是 4 字节 type + 8 字节 size + 4 字节 edit count，payload 从偏移 16 起。

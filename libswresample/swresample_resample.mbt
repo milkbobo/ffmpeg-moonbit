@@ -70,7 +70,7 @@ pub struct SwrResampler {
   dst_incr : Int32
   dst_incr_div : Int32
   dst_incr_mod : Int32
-  inv_src_incr : Double
+  inv_src_incr_f : Float
   // Clock state: `index` in [0, phase_count), `frac` in [0, src_incr).
   mut index : Int32
   mut frac : Int32
@@ -316,7 +316,7 @@ pub fn SwrResampler::new(
     dst_incr,
     dst_incr_div: dst_incr / src_incr,
     dst_incr_mod: dst_incr % src_incr,
-    inv_src_incr: 1.0 / src_incr.to_double(),
+    inv_src_incr_f: Float::from_double(1.0 / src_incr.to_double()),
     index: 0,
     frac: 0,
     hist: {
@@ -451,8 +451,10 @@ fn SwrResampler::swr_resample_drain(
       let h = self.hist[ch]
       if use_linear {
         let (val0, v2) = swr_resample_dot_linear(h, sample_index, bank, base, alloc, fl)
-        let diff = (v2 - val0).to_double() * self.inv_src_incr * frac.to_double()
-        out[ch][j] = Float::from_double(val0.to_double() + diff)
+        // resample.asm: cvtsi2ss frac; mulps by (1.0f / src_incr); fmadd
+        // into val. One rounding on the interpolation term too.
+        let w = Float::from_double(frac.to_double()) * self.inv_src_incr_f
+        out[ch][j] = swr_fma32(v2 - val0, w, val0)
       } else {
         out[ch][j] = swr_resample_dot(h, sample_index, bank, base, fl)
       }

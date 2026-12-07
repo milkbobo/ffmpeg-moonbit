@@ -1,6 +1,8 @@
 # 交接：常用音频滤镜与重采样
 
-写于 2026-12-07。接手人从这里继续，不要重新侦察。施工记录在 `doc/PORTING_HISTORY.md` §769。
+写于 2026-12-07。接手人从这里继续，不要重新侦察。施工记录在 `doc/PORTING_HISTORY.md` §769；
+
+> 2026-12-07 续：§6 第一项「`aresample` 的 float32 累加路径」已完成，见 §770 与下文 §3 的更新。
 
 ## 1. 这一轮做了什么
 
@@ -26,7 +28,7 @@
 
 ## 3. 已知差异（都没解决）
 
-1. **重采样差 1 到 2 LSB**：9 条带 `aresample` 的链，约 0.1% 的样本。FFmpeg 的 s16 路径内部用 float32 累加，点积顺序取决于它的构建；`SwrResampler` 的核心已是 Float，差异来自累加顺序。`--rate` 一直有这个差异，这一轮才量出来。
+1. ~~**重采样差 1 到 2 LSB**~~ **已解决（§770）**：根因是 FFmpeg x86-64 走 `resample.asm` 的 FMA3 路径，`fmaddps` 单次舍入。`SwrResampler` 的点积现在用 Double 模拟单次舍入 FMA，按 asm 的 8 路累加器与归约顺序计算。整数 PCM 输入的 7 条 `aresample` 链全部逐字节一致。AAC/MP3 输入经 `aresample` 仍差 1 LSB，属于第 3 条的解码差异。
 2. **24 位输入经 `atempo` 写 16 位差 1 LSB**：FFmpeg 的 s32 到 s16 是截断，本实现的 `to_wav_s16` 取整。
 3. **AAC、MP3 输入**：浮点解码与 FFmpeg 有 1e-12 量级的差异，超满刻度的样本被裁到 ±1（`DecodedAudio` 的定义域），所以下混能差到 6000 多，`atempo` 的对齐点会不同，输出长度可差上百样本。MP3 的基线 `mp3_noop` 本身就差 1 LSB。
 
@@ -48,15 +50,15 @@ MSYS_NO_PATHCONV=1 docker run --rm --memory 700m --entrypoint sh -v "D:\project\
 cd ../.. && python scratch/audio_fx/compare.py # 每条约 2 秒，共 55 条
 ```
 
-重新取向量测试：`gen_vec.py stage`、docker 跑 `gen_vec.sh`、`gen_vec.py`。`sim2.py` 是 af_atempo.c 的 numpy 模型，用来区分「并列峰」和「移植错误」。
+重新取向量测试：`gen_vec.py stage`、docker 跑 `gen_vec.sh`、`gen_vec.py`。`sim2.py` 是 af_atempo.c 的 numpy 模型，用来区分「并列峰」和「移植错误」。 `probe_fma.py` 是 resample.asm FMA3 路径的 numpy 模型（`design`/`resample`/`dot_fma3_f32_pair`），`dump_lcg.py` 用它生成 `resample_fma_model_wbtest.mbt` 的参考向量；`probe_overread.py` 验证 `phase_count`=1 的降采样。
 
 ## 6. 下一片候选
 
-- `aresample` 的 float32 累加路径（消掉差异 1），顺带把 `SwrResampler` 的输入输出从 Double 收成 Float。
+- ~~`aresample` 的 float32 累加路径~~（已完成，§770）。`SwrResampler` 的输入输出仍是 `Array[Array[Double]]`，收成 Float 是独立的清理项，未做。
 - `pan` 滤镜（自定义混音系数），`audio_remap` 已有矩阵与混音，只差选项解析。
 - 视频滤镜：叠加、亮度对比度、锐化、去隔行。
 - MPEG-1/2 视频解码，工作量最大。
 
 ## 7. 未提交
 
-本轮全部改动都在工作区，没有提交。
+§769 已提交为 `eedd6e9`。§770 的改动（`libswresample/resample_v128.mbt`、`swresample_resample.mbt`、三个测试文件、`cmd/decode-audio/audio_sample_edits.mbt`、`libavformat/playback_resample_test.mbt`、`doc/PORTING_HISTORY.md`、本文）在等待提交。

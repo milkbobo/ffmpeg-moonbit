@@ -213,8 +213,8 @@ test "resample_to: 48k->8k matches docker aresample within 1 pinned LSB" {
       mismatches = mismatches + 1
     }
   }
-  inspect(mismatches, content="1")
-  inspect(max_delta, content="1")
+  inspect(mismatches, content="0")
+  inspect(max_delta, content="0")
 }
 
 ///|
