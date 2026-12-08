@@ -1,32 +1,53 @@
-# MoonFFmpeg 受限源码
+# MoonFFmpeg 受限源码（全球无专利问题目录树）
 
-本目录是受限构建的源码边界。完整构建可以复用这些包，受限构建的仓库内
-依赖均位于此目录。
+本目录是受限构建的物理源码边界：仓库内所有传递依赖均位于 `restricted/` 下，
+不依赖 `libavcodec/`、`libavformat/`、`libavutil/`、`pending_review/` 或 `patented/`。
+完整构建通过 `libavcodec/still_image` 与 `libavformat/restricted_format_exports.mbt`
+等兼容桥复用这些包。
 
-| 包 | 用途 |
-| --- | --- |
-| `image_decode` | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF（解复用与解码）、JPEG 2000、DDS、JPEG/MJPEG/JPEG-LS 解码、FLAC 解码、PCM DVD/Blu-ray LPCM/S302M/PCM DAUD 解码、MP1/MP2/MP3 解码、Opus（CELT/Silk/Hybrid）解码、Vorbis 解码、G.711 A-law/µ-law 与 G.722/G.726/G.723.1 解码、GSM 06.10（含 WAV49）解码、Speex 解码、MACE 解码、通用 ADPCM（IMA/MS/Yamaha/OKI/CT/Apple/Argo/ALP/Duck/MTF 等）与 DPCM 家族（RoQ/Xan/SOL/WS SND1/Gremlin/DERF/WADY/8SVX/SDX2/_DERF 等）解码及 zlib 解压 |
-| `image_encode` | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）、FLAC、S302M/Blu-ray LPCM/PCM DAUD、MP1/MP2/MP3、Opus、Vorbis、G.711 A-law/µ-law、G.722/G.726/GSM 06.10、RoQ DPCM、Flash/SWF ADPCM、IMA WAV/WS/SSI/APM/QuickTime/ALP/Argo 编码及 zlib 压缩 |
-| `wav_decode` | RIFF/WAVE 整数 PCM 读取 |
-| `wav_encode` | RIFF/WAVE 整数 PCM 写入 |
-| `lossless_dsp_v128` | 无损音频 DSP 公共件（FLAC 等使用，SIMD 版） |
-| `mpegaudiodsp_v128` | MPEG 音频 DSP 公共件（MP1/2/3 合成滤波/MDCT/子带，SIMD 版） |
-| `opusdsp_v128` | Opus DSP 公共件（PVQ 搜索/重叠合成/后滤波，SIMD 版） |
-| `float_dsp_v128` | 浮点 DSP 公共件（向量乘加/窗口/限幅，SIMD 版） |
-| `vorbisdsp_v128` | Vorbis DSP 公共件（迭代式逆 FFT，SIMD 版） |
-| `g722_dsp_v128` | G.722 QMF 滤波公共件（编解码双向使用，SIMD 版） |
-| `shared` | 框架类型、校验和（CRC/MD5）、BitReader/TtaBits、Base64、格式表、读写共用代码、Blu-ray LPCM 声道表、MP1/2/3 DSP 与码表、MPA 帧头、Opus 头/包解析与 PVQ 缓存/CELT 数学与码表、朴素 MDCT、Bessel、JPEG 公共件与 IDCT/DCT 公共件（含 SIMD 版）、ADPCM 预测状态/码表/限幅帮手、G.722 子带预测器与 QMF 公共件、GSM LAR/APCM 公共件与定点乘 |
-| `cli`、`cmd/restricted` | 受限命令行工具 |
+## 目录与方向隔离
 
-在模块根目录构建。
+读取（解码 / 解复用）包与写入（编码 / 复用）包**严格互不依赖**，双向共用的数据结构、
+码表和纯算法集中在 `restricted/shared/` 与 `restricted/format_shared/`。任一方向都可
+独立编译，不会夹带另一方向的代码。
+
+| 包 | 方向 | 覆盖格式 |
+| --- | --- | --- |
+| `image_decode` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF（解复用与解码）、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
+| `image_encode` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩 |
+| `audio_decode` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM、S302M、DAUD、planar s16be/s16le）、MP1/MP2/MP3、Opus（CELT/Silk/Hybrid）、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM 家族、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、AC-3/E-AC-3、SBC/mSBC、经典 aptX、RealAudio 14.4/28.8 |
+| `audio_encode` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Opus、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、AC-3 定点、SBC/mSBC、经典 aptX |
+| `wav_decode`、`wav_encode` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
+| `format_shared` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 元数据、RIFF/MOV 标签表、RawVideo/Y4M 与文本字幕数据结构 |
+| `format_decode` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex/Opus）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析 |
+| `format_encode` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、IVF、SWF、WAV、FLV AMF/AV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/Opus/静帧/字幕、WebM AV/视频、Y4M 写入、SRT/WebVTT 生成 |
+| `shared` | 双向编解码公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、各音频核心件与码表、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
+| `alacdsp_v128`、`float_dsp_v128`、`lossless_audiodsp_v128`、`mlpdsp_v128`、`vorbisdsp_v128`、`wmavoice_tx_simd` | 仅解码 SIMD DSP | 跟随 `audio_decode` |
+| `ac3dsp_v128`、`sbcdsp_v128` | 仅编码 SIMD DSP | 跟随 `audio_encode` |
+| `g722_dsp_v128`、`lossless_dsp_v128`、`mpegaudiodsp_v128`、`opusdsp_v128`、`ttadsp_v128` | 双向 SIMD DSP | 编解码共用 |
+| `cli`、`cmd/restricted` | 受限入口 | 受限命令行工具 |
+
+## 独立构建与方向校验
+
+在模块根目录执行：
 
 ```sh
+# 完整受限 CLI
 moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted
+
+# 仅解码 / 解复用方向（零编码/复用 .core）
+moon build --target wasm --release --target-dir _build/decode \
+  restricted/image_decode restricted/audio_decode restricted/wav_decode restricted/format_decode
+
+# 仅编码 / 复用方向（零解码/解复用 .core）
+moon build --target wasm --release --target-dir _build/encode \
+  restricted/image_encode restricted/audio_encode restricted/wav_encode restricted/format_encode
 ```
 
-发布快照以 `restricted/source-files.txt` 为准，另随附模块配置、
-分发说明、格式分发清单及许可证。CI 在独立源码快照中构建，逐项比对
-`restricted/compiled-packages.txt`，并分别构建读取包和写入包以核对各自
-的依赖。某个格式只纳入解码时，加入读取实现和它所需的共用代码。
+发布快照以 `restricted/source-files.txt` 为准，CI 在独立源码快照中构建并逐项比对
+`compiled-packages.txt`、`decode-packages.txt` 与 `encode-packages.txt`。
 
-这里记录的是技术构建范围。目标市场的分发结论应按具体格式、实现和读写方向分别核对。
+其余专利归类目录：
+- **待核（证据不足或立场冲突，含 aptX HD 解/编拆包、Audible AA/AAX DRM 容器与游戏私有容器）**：见 [pending_review/README.md](../pending_review/README.md)
+- **有专利问题（AMR-WB、AAC/HE-AAC 解/编拆包、VP9/MPEG-1&2 纯解码、H.264/HEVC/AV1、HLS/DASH 读写拆包、MPEG-TS 与专利编码封装）**：见 [patented/README.md](../patented/README.md)
+- **全量专利与方向核查依据**：见 [doc/FORMAT_DISTRIBUTION.md](../doc/FORMAT_DISTRIBUTION.md)

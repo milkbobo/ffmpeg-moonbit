@@ -5,7 +5,7 @@ fn periodic_b_stream(
   forced~ : Array[Int32] = [],
 ) -> Array[Bytes] raise {
   let enc = match
-    @libavcodec.VideoEncoder::open(codec=@libavcodec.H264, config~) {
+    @libavcodec.VideoEncoder::open(codec=@libavcodec.VideoCodec::H264, config~) {
     Ok(e) => e
     Err(e) => fail(e)
   }
@@ -55,7 +55,7 @@ test "h264 periodic B: display intervals match independent GOPs" {
         let batch = match
           @libavcodec.video_encode(
             frames,
-            codec=@libavcodec.H264,
+            codec=@libavcodec.VideoCodec::H264,
             config~,
             stats~,
             recon~,
@@ -140,7 +140,7 @@ test "h264 periodic B: malformed IDR preserves pending frame and interval" {
     keyint: 2,
   }
   let enc = match
-    @libavcodec.VideoEncoder::open(codec=@libavcodec.H264, config~) {
+    @libavcodec.VideoEncoder::open(codec=@libavcodec.VideoCodec::H264, config~) {
     Ok(e) => e
     Err(e) => fail(e)
   }

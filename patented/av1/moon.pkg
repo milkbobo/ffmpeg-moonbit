@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/patented/video_shared",
+  "milkbobo/ffmpeg-moonbit/patented/av1_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/patented/av1_mc_core",
+  "milkbobo/ffmpeg-moonbit/patented/me_cmp_v128",
+}

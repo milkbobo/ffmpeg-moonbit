@@ -1,0 +1,20 @@
+import {
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/patented/video_shared",
+  "milkbobo/ffmpeg-moonbit/patented/h264_chromamc_v128",
+  "milkbobo/ffmpeg-moonbit/patented/h264_deblock_v128",
+  "milkbobo/ffmpeg-moonbit/patented/h264_idct_v128",
+  "milkbobo/ffmpeg-moonbit/patented/h264_pred_v128",
+  "milkbobo/ffmpeg-moonbit/patented/h264_qpel_v128",
+  "milkbobo/ffmpeg-moonbit/patented/h264_weight_v128",
+  "milkbobo/ffmpeg-moonbit/patented/me_cmp_v128",
+}
+
+options(
+  targets: {
+    // Debug tool: per-MB syntax shadow parse over the encoder's own stream.
+    "h264_shadow_wbtest.mbt": [ "native" ],
+  },
+)

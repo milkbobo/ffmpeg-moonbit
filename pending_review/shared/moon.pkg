@@ -1,0 +1,4 @@
+import {
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/restricted/shared" @restricted_shared,
+}

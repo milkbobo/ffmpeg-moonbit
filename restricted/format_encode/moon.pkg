@@ -1,0 +1,6 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/restricted/format_shared",
+  "milkbobo/ffmpeg-moonbit/restricted/audio_encode",
+}

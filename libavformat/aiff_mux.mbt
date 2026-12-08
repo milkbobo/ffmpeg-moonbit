@@ -14,27 +14,6 @@ pub struct AiffMuxer {
 }
 
 ///|
-fn aiff_mux_u16be(dst : Array[Byte], v : Int32) -> Unit {
-  dst.push(((v >> 8) & 0xFF).to_byte())
-  dst.push((v & 0xFF).to_byte())
-}
-
-///|
-fn aiff_mux_u32be(dst : Array[Byte], v : UInt32) -> Unit {
-  dst.push(((v >> 24) & 0xFFU).to_byte())
-  dst.push(((v >> 16) & 0xFFU).to_byte())
-  dst.push(((v >> 8) & 0xFFU).to_byte())
-  dst.push((v & 0xFFU).to_byte())
-}
-
-///|
-fn aiff_mux_tag(dst : Array[Byte], tag : String) -> Unit {
-  for c in tag {
-    dst.push(c.to_int().to_byte())
-  }
-}
-
-///|
 /// Encode a positive integer sample rate as an 80-bit extended float.
 fn aiff_mux_ext80(rate : Int32) -> Array[Byte] {
   let out : Array[Byte] = []

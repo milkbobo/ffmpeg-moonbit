@@ -118,7 +118,7 @@ test "h264 online B VBV: paired scheduling, QPs, CPB and recon" {
         let stats = @libavcodec.H264EncStats::new()
         let enc = match
           @libavcodec.VideoEncoder::open(
-            codec=@libavcodec.H264,
+            codec=@libavcodec.VideoCodec::H264,
             config~,
             stats~,
           ) {
@@ -207,7 +207,7 @@ test "h264 online B VBV: manual IDR flush and all-IDR short GOPs" {
       let stats = @libavcodec.H264EncStats::new()
       let enc = match
         @libavcodec.VideoEncoder::open(
-          codec=@libavcodec.H264,
+          codec=@libavcodec.VideoCodec::H264,
           config={
             ..@libavcodec.VideoEncConfig::new(width=32, height=32),
             cabac,

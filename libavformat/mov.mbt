@@ -618,13 +618,6 @@ fn mov_stsc_index_valid(index : Int32, count : Int32) -> Bool {
 }
 
 ///|
-/// 4CC equal to four characters, mirroring `MKTAG('a','b','c','d')`. */
-fn tag(a : Char, b : Char, c : Char, d : Char) -> String {
-  let chars : Array[Char] = [a, b, c, d]
-  String::from_array(chars[:])
-}
-
-///|
 /// Saturating 64-bit addition (`av_sat_add64`). */
 fn sat_add64(a : Int64, b : Int64) -> Int64 {
   if (a >= 0) == (b >= 0) {

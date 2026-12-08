@@ -86,7 +86,7 @@ test "h264 periodic B ABR: global budget and display-position QPs" {
           match
             @libavcodec.video_encode(
               frames,
-              codec=@libavcodec.H264,
+              codec=@libavcodec.VideoCodec::H264,
               config~,
               stats~,
               recon~,
@@ -166,7 +166,7 @@ test "h264 periodic B ABR: all-IDR, tail P and ordinary single-GOP bytes" {
       let stream = match
         @libavcodec.video_encode(
           frames,
-          codec=@libavcodec.H264,
+          codec=@libavcodec.VideoCodec::H264,
           config={ ..base, keyint, },
           stats~,
           recon~,
@@ -184,7 +184,7 @@ test "h264 periodic B ABR: all-IDR, tail P and ordinary single-GOP bytes" {
       assert_eq(recon.length(), 4 - (4 + keyint - 1) / keyint)
       if keyint == 20 {
         let ordinary = match
-          @libavcodec.video_encode(frames, codec=@libavcodec.H264, config=base) {
+          @libavcodec.video_encode(frames, codec=@libavcodec.VideoCodec::H264, config=base) {
           Ok(s) => s
           Err(e) => fail(e)
         }
@@ -209,7 +209,7 @@ test "h264 periodic B ABR: invalid input preserves caller outputs" {
   match
     @libavcodec.video_encode(
       frames,
-      codec=@libavcodec.H264,
+      codec=@libavcodec.VideoCodec::H264,
       config~,
       stats~,
       recon~,
@@ -220,7 +220,7 @@ test "h264 periodic B ABR: invalid input preserves caller outputs" {
   assert_eq(stats.frame_qps, [17])
   assert_eq(stats.b_mbs, 0)
   assert_eq(recon, [b"existing"])
-  match @libavcodec.VideoEncoder::open(codec=@libavcodec.H264, config~) {
+  match @libavcodec.VideoEncoder::open(codec=@libavcodec.VideoCodec::H264, config~) {
     Ok(_) => fail("streaming ABR accepted")
     Err(_) => ()
   }

@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/patented/video_shared",
+  "milkbobo/ffmpeg-moonbit/patented/hevc_deblock_v128",
+  "milkbobo/ffmpeg-moonbit/patented/hevc_itx_v128",
+  "milkbobo/ffmpeg-moonbit/patented/hevc_mc_v128",
+  "milkbobo/ffmpeg-moonbit/patented/hevc_pred_v128",
+  "milkbobo/ffmpeg-moonbit/patented/hevc_sao_v128",
+  "milkbobo/ffmpeg-moonbit/patented/me_cmp_v128",
+}

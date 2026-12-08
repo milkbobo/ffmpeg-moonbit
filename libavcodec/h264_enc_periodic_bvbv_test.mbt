@@ -27,7 +27,7 @@ test "h264 periodic B VBV: CPB and HRD follow decode order across GOPs" {
         let stream = match
           @libavcodec.video_encode(
             frames,
-            codec=@libavcodec.H264,
+            codec=@libavcodec.VideoCodec::H264,
             config~,
             stats~,
             recon~,
@@ -169,7 +169,7 @@ test "h264 periodic B VBV: all-IDR, filler and single-GOP compatibility" {
       let stream = match
         @libavcodec.video_encode(
           frames,
-          codec=@libavcodec.H264,
+          codec=@libavcodec.VideoCodec::H264,
           config={ ..base, keyint, },
           stats~,
           recon~,
@@ -197,7 +197,7 @@ test "h264 periodic B VBV: all-IDR, filler and single-GOP compatibility" {
       assert_eq(recon.length(), 6 - (6 + keyint - 1) / keyint)
       if keyint == 20 {
         let ordinary = match
-          @libavcodec.video_encode(frames, codec=@libavcodec.H264, config=base) {
+          @libavcodec.video_encode(frames, codec=@libavcodec.VideoCodec::H264, config=base) {
           Ok(s) => s
           Err(e) => fail(e)
         }
@@ -231,7 +231,7 @@ test "h264 periodic B VBV: failed probes preserve caller state" {
     match
       @libavcodec.video_encode(
         frames,
-        codec=@libavcodec.H264,
+        codec=@libavcodec.VideoCodec::H264,
         config~,
         stats~,
         recon~,

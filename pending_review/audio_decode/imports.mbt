@@ -1,0 +1,20 @@
+///|
+using @shared {
+  type BitReader,
+  type AdpcmChannel,
+  adpcm_channel_new,
+  adpcm_clip_int16,
+  adpcm_sign16,
+  clip_int16,
+}
+
+///|
+using @pending_shared {
+  adx_coefficients,
+  nelly_band_sizes,
+  nelly_delta_table,
+  nelly_dequant_table,
+  nelly_get_sample_bits,
+  nelly_init_table,
+  nelly_sine_128,
+}

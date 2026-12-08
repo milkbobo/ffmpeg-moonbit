@@ -1,11 +1,11 @@
 # 交接：受限构建扩展（无专利格式物理搬迁）
 
-日期：2026-12-08。状态：**批次 1（图像全家）+ 音频批次 2（FLAC/PCM/
-MP1/2/3/Opus/Vorbis）+ 音频批次 3（G.7xx/GSM/G.723.1/Speex/MACE/
-ADPCM/DPCM）全部完成，双端构建绿、全模块 `moon check` 0 errors、
-libavformat 1386/1386 与受限包测试全绿。下一步从「下一步」
-第 7 步（音频批次 4）开始。**
-本文件是唯一交接入口，配合 [doc/FORMAT_DISTRIBUTION.md](doc/FORMAT_DISTRIBUTION.md) 阅读。
+日期：2026-12-08。状态：**全部收官（批次 1–5 无专利编解码 + 批次 6 待核/有专利目录物理分区全部完成）。**
+- 无专利目录 `restricted/` 已拆分为纯图像（`image_decode`/`image_encode`）、纯音频（`audio_decode`/`audio_encode`）、WAV（`wav_decode`/`wav_encode`）、`shared/` 与 13 个分方向 SIMD DSP 子包，**编解码方向严格互不依赖**，并新增 `decode-packages.txt` 与 `encode-packages.txt` 方向隔离白名单供 CI 独立快照校验。
+- 待核目录 `pending_review/` 已拆分为 `shared/`、`audio_decode/`、`audio_encode/`、`dcadsp_v128/`、`takdsp_v128/`（其中 **aptX HD 编码 [AOSP Apache-2.0]** 与 **aptX HD 解码 [待核]** 已物理分包，经典 aptX 已迁入 `restricted/`）。
+- 有专利目录 `patented/` 已覆盖全部有专利/区域例外编解码与独立容器：`shared/`、`audio_decode/`（AMR-WB + AAC/HE-AAC 解码）、`audio_encode/`（AAC-LC 编码，零依赖解码）、`video_decode/`（VP9）、`mpeg12_decode/`（MPEG-1/2 马来西亚例外）、`video_shared/`、`h264/`、`hevc/`、`av1/`（+ 21 个 SIMD/核心子包）、`format_shared/`、`format_decode/`（HLS/DASH 读取、DTS-HD、MPEG-TS）、`format_encode/`（HLS/DASH 写入、专利视频封装、MPEG-TS 复用，零依赖 `format_decode`）。`libavcodec/` 已清空为纯兼容门面。
+- 无专利目录 `restricted/` 与待核目录 `pending_review/` 同时完成容器拆分：`restricted/format_{shared,decode,encode}/`（19 个纯无专利解复用器 + 19 个纯无专利复用器，读写互不依赖）与 `pending_review/format_decode/`（Audible AA/AAX DRM、DTS、TAK、10 个游戏私有容器）。
+本文件配合 [doc/FORMAT_DISTRIBUTION.md](doc/FORMAT_DISTRIBUTION.md) 阅读。
 
 ## 0. 当前状态（接手第一件事）
 

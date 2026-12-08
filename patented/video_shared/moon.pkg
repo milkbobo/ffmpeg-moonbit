@@ -1,0 +1,4 @@
+import {
+  "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+}

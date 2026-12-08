@@ -1,0 +1,8 @@
+import {
+  "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/patented/vp9_ipred_v128",
+  "milkbobo/ffmpeg-moonbit/patented/vp9_itxfm_v128",
+  "milkbobo/ffmpeg-moonbit/patented/vp9_lpf_v128",
+  "milkbobo/ffmpeg-moonbit/patented/vp9_mc_v128",
+}

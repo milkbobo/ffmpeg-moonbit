@@ -5,7 +5,7 @@ fn stream_vbv_encode(
   stats : @libavcodec.H264EncStats,
 ) -> Bytes raise {
   let enc = match
-    @libavcodec.VideoEncoder::open(codec=@libavcodec.H264, config~, stats~) {
+    @libavcodec.VideoEncoder::open(codec=@libavcodec.VideoCodec::H264, config~, stats~) {
     Ok(e) => e
     Err(e) => fail(e)
   }
@@ -59,7 +59,7 @@ test "h264 stream VBV: online output matches batch without future input" {
         let batch = match
           @libavcodec.video_encode(
             frames,
-            codec=@libavcodec.H264,
+            codec=@libavcodec.VideoCodec::H264,
             config~,
             stats=batch_stats,
           ) {
@@ -109,7 +109,7 @@ test "h264 stream VBV: invalid options and first-frame underflow do not emit" {
         target_bytes: 1000,
       },
     ] {
-    match @libavcodec.VideoEncoder::open(codec=@libavcodec.H264, config~) {
+    match @libavcodec.VideoEncoder::open(codec=@libavcodec.VideoCodec::H264, config~) {
       Ok(_) => fail("unsupported streaming configuration accepted")
       Err(_) => ()
     }
@@ -170,7 +170,7 @@ test "h264 stream VBV: rejected trial preserves references, stats and queued out
     }
     let stats = @libavcodec.H264EncStats::new()
     let enc = match
-      @libavcodec.VideoEncoder::open(codec=@libavcodec.H264, config~, stats~) {
+      @libavcodec.VideoEncoder::open(codec=@libavcodec.VideoCodec::H264, config~, stats~) {
       Ok(e) => e
       Err(e) => fail(e)
     }

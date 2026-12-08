@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/lossless_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/pending_review/shared" @pending_shared,
+  "milkbobo/ffmpeg-moonbit/pending_review/dcadsp_v128",
+  "milkbobo/ffmpeg-moonbit/pending_review/takdsp_v128",
+}

@@ -12,8 +12,10 @@
 
 | 归类 | 当前内容和入口 |
 | --- | --- |
-| 完整构建可纳入 | 来源明确且与项目分发许可相容的实现。完整 CLI 由 `moon build --target wasm --release --target-dir _build/full` 构建。通用 `libavcodec`、`libavformat` 和播放层，以及 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 等功能在这个范围。浏览器 Demo 的单文件版和分包版也使用完整功能。 |
-| 受限构建可纳入 | 源码集中在 `restricted/`。`restricted/cmd/restricted` 是快照的独立入口，`cmd/restricted` 兼容原有本地构建命令。当前技术范围为 PNG/APNG、QOI、PNM、zlib 和整数 PCM WAV。具体方向及公开资料见 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。 |
+| 完整构建可纳入 | 来源明确且与项目分发许可相容的实现。完整 CLI 由 `moon build --target wasm --release --target-dir _build/full` 构建。`libavcodec`（纯兼容门面）与 `libavformat`（统一探测/播放/重封装门面）汇总 `restricted/`、`pending_review/` 与 `patented/` 三棵目录树。浏览器 Demo 的单文件版和分包版也使用完整功能。 |
+| 受限构建可纳入（无专利问题） | 源码物理集中在 `restricted/`，按介质与方向拆分为 `image_{decode,encode}`、`audio_{decode,encode}`、`wav_{decode,encode}`、`format_{shared,decode,encode}`、`shared` 及 13 个 SIMD DSP 子包，读取包与写入包互不依赖。`restricted/cmd/restricted` 是快照的独立入口，`cmd/restricted` 兼容原有本地构建命令。具体方向及公开资料见 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。 |
+| 待核目录（`pending_review/`） | 证据不足、存在立场冲突或涉及 DRM 审查的格式：编解码按 `shared`/`audio_decode`/`audio_encode` 方向隔离（含 aptX HD 解/编拆包），容器按 `format_decode` 独立存放（Audible AA/AAX、DTS、TAK 与 10 个游戏私有容器），默认排除在受限快照之外。 |
+| 有专利目录（`patented/`） | 活跃许可计划、第三方池主张或区域例外格式：`shared`/`audio_decode`/`audio_encode`（AMR-WB、AAC/HE-AAC 解/编分离）、`video_decode`（VP9）、`mpeg12_decode`（MPEG-1/2 马来西亚例外）、`video_shared`/`h264`/`hevc`/`av1`、以及 `format_{shared,decode,encode}`（HLS/DASH 读写分离、DTS-HD、MPEG-TS 与专利视频封装）。 |
 | 两种构建均不纳入 | 分发条款与本项目不兼容或来源、许可尚未确认的代码、数据及依赖。构建拆包本身无法解决源码分发的许可问题。 |
 
 ## 新增功能的分类

@@ -15,4 +15,4 @@ using @shared {
 }
 
 ///|
-using @shared {type QoiImage, type PnmImage}
+using @shared {type QoiImage, type PnmImage, type BitWriter}

@@ -216,30 +216,6 @@ priv struct MkvAvBlock {
 }
 
 ///|
-/// Minimal-width two's-complement EBML signed integer.
-fn mkv_sint_elem(
-  dst : Array[Byte],
-  id : UInt32,
-  id_len : Int32,
-  value : Int64,
-) -> Unit {
-  let mut width = 1
-  while width < 8 {
-    let min = -(1L << (8 * width - 1))
-    let max = (1L << (8 * width - 1)) - 1L
-    if value >= min && value <= max {
-      break
-    }
-    width = width + 1
-  }
-  let body : Array[Byte] = []
-  for i in 0..<width {
-    body.push(((value >> (8 * (width - 1 - i))) & 0xFFL).to_int().to_byte())
-  }
-  webm_elem(dst, id, id_len, body)
-}
-
-///|
 /// Audio codec delay expressed in the millisecond cluster timescale, rounded
 /// like av_rescale_q (AV_ROUND_NEAR_INF).
 fn MkvAvMuxer::audio_offset_ms(self : MkvAvMuxer) -> Int64 {

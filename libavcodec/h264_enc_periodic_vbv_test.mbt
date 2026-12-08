@@ -29,7 +29,7 @@ test "h264 periodic VBV: continuous CPB and buffering periods" {
         let stream = match
           @libavcodec.video_encode(
             frames,
-            codec=@libavcodec.H264,
+            codec=@libavcodec.VideoCodec::H264,
             config~,
             stats~,
             recon~,
@@ -120,7 +120,7 @@ test "h264 periodic VBV: filler carries CPB fullness across IDR" {
     let stream = match
       @libavcodec.video_encode(
         frames,
-        codec=@libavcodec.H264,
+        codec=@libavcodec.VideoCodec::H264,
         config={
           ..@libavcodec.VideoEncConfig::new(width=32, height=32),
           cabac,
@@ -175,7 +175,7 @@ test "h264 periodic VBV: invalid input and infeasible CPB leave stats untouched"
     match
       @libavcodec.video_encode(
         frames,
-        codec=@libavcodec.H264,
+        codec=@libavcodec.VideoCodec::H264,
         config~,
         stats~,
         recon~,
@@ -196,7 +196,7 @@ test "h264 periodic VBV: a single GOP preserves ordinary VBV bytes" {
   for cabac in [false, true] {
     fn encode(keyint : Int32) -> Bytes raise {
       match
-        @libavcodec.video_encode(frames, codec=@libavcodec.H264, config={
+        @libavcodec.video_encode(frames, codec=@libavcodec.VideoCodec::H264, config={
           ..@libavcodec.VideoEncConfig::new(width=32, height=32),
           cabac,
           keyint,

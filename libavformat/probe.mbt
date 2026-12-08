@@ -22,16 +22,8 @@
 pub let probe_score_retry : Int32 = 25
 
 ///|
-/// `AVPROBE_SCORE_EXTENSION` (`avformat.h`). */
-pub let probe_score_extension : Int32 = 50
-
-///|
 /// `AVPROBE_SCORE_MIME_BONUS` (`avformat.h`). */
 pub let probe_score_mime_bonus : Int32 = 30
-
-///|
-/// `AVPROBE_SCORE_MAX` (`avformat.h`). */
-pub let probe_score_max : Int32 = 100
 
 ///|
 /// `PROBE_BUF_MIN` (`internal.h`). */
@@ -618,94 +610,9 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
   }
 }
 
-///|
-/// `AVProbeData`: the probe window plus the two optional hints FFmpeg also
-/// scores (`filename` for the extension, `mime_type` for the MIME bonus). */
-pub struct ProbeData {
-  buf : Bytes
-  filename : String
-  mime_type : String
-}
-
-///|
-/// Build a `ProbeData`. `filename` / `mime_type` default to "" (NULL in C). */
-pub fn ProbeData::new(
-  buf : Bytes,
-  filename~ : String = "",
-  mime_type~ : String = "",
-) -> ProbeData {
-  { buf, filename, mime_type, }
-}
-
 // ---------------------------------------------------------------------------
 // Bounds-checked byte readers (AV_RB*/AV_RL* on a possibly short buffer)
 // ---------------------------------------------------------------------------
-
-///|
-fn pb_u8(b : Bytes, i : Int32) -> UInt32 {
-  if i < 0 || i >= b.length() {
-    0U
-  } else {
-    b[i].to_uint()
-  }
-}
-
-///|
-fn pb_be16(b : Bytes, i : Int32) -> UInt32 {
-  (pb_u8(b, i) << 8) | pb_u8(b, i + 1)
-}
-
-///|
-/// One byte, zero outside the buffer (the C reads padding there). */
-fn pb_byte(b : Bytes, i : Int32) -> Byte {
-  if i < 0 || i >= b.length() {
-    b'\x00'
-  } else {
-    b[i]
-  }
-}
-
-///|
-fn pb_be24(b : Bytes, i : Int32) -> UInt32 {
-  (pb_u8(b, i) << 16) | (pb_u8(b, i + 1) << 8) | pb_u8(b, i + 2)
-}
-
-///|
-fn pb_be32(b : Bytes, i : Int32) -> UInt32 {
-  (pb_u8(b, i) << 24) |
-  (pb_u8(b, i + 1) << 16) |
-  (pb_u8(b, i + 2) << 8) |
-  pb_u8(b, i + 3)
-}
-
-///|
-fn pb_le32(b : Bytes, i : Int32) -> UInt32 {
-  pb_u8(b, i) |
-  (pb_u8(b, i + 1) << 8) |
-  (pb_u8(b, i + 2) << 16) |
-  (pb_u8(b, i + 3) << 24)
-}
-
-///|
-fn pb_be64(b : Bytes, i : Int32) -> UInt64 {
-  (pb_be32(b, i).to_uint64() << 32) | pb_be32(b, i + 4).to_uint64()
-}
-
-///|
-/// Compare `n` bytes at `pos` against an ASCII tag; out-of-range is false so a
-/// short probe window never matches. */
-fn pb_match(b : Bytes, pos : Int32, tag : String) -> Bool {
-  let n = tag.length()
-  if pos < 0 || pos + n > b.length() {
-    return false
-  }
-  for i in 0..<n {
-    if b[pos + i].to_int() != tag[i].to_int() {
-      return false
-    }
-  }
-  true
-}
 
 ///|
 /// `strncmp` against an ASCII prefix. */
@@ -716,34 +623,6 @@ fn pb_prefix(b : Bytes, tag : String) -> Bool {
 // ---------------------------------------------------------------------------
 // Extension matching (`av_match_ext`)
 // ---------------------------------------------------------------------------
-
-///|
-/// The extension of `filename` (text after the last '.'), "" when absent. */
-fn probe_file_ext(filename : String) -> String {
-  let n = filename.length()
-  let mut i = n - 1
-  while i >= 0 {
-    if filename[i] == '.' {
-      return filename[i + 1:].to_owned()
-    }
-    i = i - 1
-  }
-  ""
-}
-
-///|
-/// `av_match_ext`: the extension of `filename` matched against a
-/// comma-separated list, case-insensitively. */
-fn probe_match_ext(filename : String, extensions : String) -> Bool {
-  if filename == "" || extensions == "" {
-    return false
-  }
-  let ext = probe_file_ext(filename)
-  if ext == "" {
-    return false
-  }
-  @libavutil.av_match_name(ext, extensions)
-}
 
 // ---------------------------------------------------------------------------
 // ASCII helpers for the text-based probes (HLS playlists, DASH MPD)
@@ -772,38 +651,6 @@ fn probe_stristr(buf : Bytes, needle : String) -> Bool {
 // ---------------------------------------------------------------------------
 // ID3v2 skipping (`av_probe_input_format3` prologue)
 // ---------------------------------------------------------------------------
-
-///|
-/// `ff_id3v2_match` at a byte offset. */
-fn probe_id3v2_match_at(buf : Bytes, off : Int32) -> Bool {
-  if buf.length() - off < 10 {
-    return false
-  }
-  pb_match(buf, off, "ID3") &&
-  pb_u8(buf, off + 3) != 0xFFU &&
-  pb_u8(buf, off + 4) != 0xFFU &&
-  (pb_u8(buf, off + 6) & 0x80U) == 0U &&
-  (pb_u8(buf, off + 7) & 0x80U) == 0U &&
-  (pb_u8(buf, off + 8) & 0x80U) == 0U &&
-  (pb_u8(buf, off + 9) & 0x80U) == 0U
-}
-
-///|
-/// `ff_id3v2_tag_len` at a byte offset. */
-fn probe_id3v2_tag_len_at(buf : Bytes, off : Int32) -> Int32 {
-  if buf.length() - off < 10 {
-    return 0
-  }
-  let mut len = ((pb_u8(buf, off + 6).reinterpret_as_int() & 0x7F) << 21) +
-    ((pb_u8(buf, off + 7).reinterpret_as_int() & 0x7F) << 14) +
-    ((pb_u8(buf, off + 8).reinterpret_as_int() & 0x7F) << 7) +
-    (pb_u8(buf, off + 9).reinterpret_as_int() & 0x7F) +
-    10
-  if (pb_u8(buf, off + 5).reinterpret_as_int() & 0x10) != 0 {
-    len = len + 10
-  }
-  len
-}
 
 ///|
 /// The `nodat` state of `av_probe_input_format3`: whether a leading ID3v2 tag

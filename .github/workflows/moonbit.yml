@@ -45,11 +45,8 @@ jobs:
             <(find _build/restricted/wasm/release/build -type f -name '*.core' -printf '%P\n' | sort)
           for direction in decode encode; do
             moon build --target wasm --release --target-dir "_build/$direction" \
-              "restricted/image_$direction" "restricted/wav_$direction"
-            diff -u <(printf '%s\n' \
-              "restricted/image_$direction/image_$direction.core" \
-              restricted/shared/shared.core \
-              "restricted/wav_$direction/wav_$direction.core") \
+              "restricted/image_$direction" "restricted/audio_$direction" "restricted/wav_$direction" "restricted/format_$direction"
+            diff -u "restricted/${direction}-packages.txt" \
               <(find "_build/$direction/wasm/release/build" -type f -name '*.core' -printf '%P\n' | sort)
           done
 

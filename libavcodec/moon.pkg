@@ -3,52 +3,24 @@ import {
   "moonbitlang/core/simd",
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/restricted/shared",
-  "milkbobo/ffmpeg-moonbit/libavcodec/av1_mc_core",
-  "milkbobo/ffmpeg-moonbit/libavcodec/aac_mdct_tx",
-  "milkbobo/ffmpeg-moonbit/libavcodec/wmavoice_tx_simd",
-  "milkbobo/ffmpeg-moonbit/libavcodec/takdsp_v128",
-  "milkbobo/ffmpeg-moonbit/restricted/lossless_dsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/lossless_audiodsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/sbcdsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/ttadsp_v128",
-  "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/alacdsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/mlpdsp_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/still_image",
-  "milkbobo/ffmpeg-moonbit/libavcodec/hevc_sao_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/hevc_deblock_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/vp9_itxfm_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/sbr_dsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/ps_dsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/aacenc_dsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/h264_idct_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/h264_deblock_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/h264_weight_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/h264_pred_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/h264_chromamc_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/hevc_itx_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/vp9_ipred_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/vp9_lpf_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/h264_qpel_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/hevc_mc_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/vp9_mc_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/me_cmp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/dcadsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/hevc_pred_v128",
-  "milkbobo/ffmpeg-moonbit/libavcodec/av1_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/pending_review/audio_decode" @pending_audio_decode,
+  "milkbobo/ffmpeg-moonbit/pending_review/audio_encode" @pending_audio_encode,
+  "milkbobo/ffmpeg-moonbit/patented/shared" @patented_shared,
+  "milkbobo/ffmpeg-moonbit/patented/audio_decode" @patented_audio_decode,
+  "milkbobo/ffmpeg-moonbit/patented/audio_encode" @patented_audio_encode,
+  "milkbobo/ffmpeg-moonbit/patented/video_decode" @patented_video_decode,
+  "milkbobo/ffmpeg-moonbit/patented/video_shared" @patented_video_shared,
+  "milkbobo/ffmpeg-moonbit/patented/av1" @patented_av1,
+  "milkbobo/ffmpeg-moonbit/patented/hevc" @patented_hevc,
+  "milkbobo/ffmpeg-moonbit/patented/h264" @patented_h264,
 }
 
 warnings = "-alert_experimental"
-
-// SIMD implementations are gated to native and WebAssembly backends.
 
 options(
   "allow-experimental-packages": [ "moonbitlang/core/simd" ],
   targets: {
     "idct_v128_wbtest.mbt": [ "native", "wasm" ],
-    // Debug tool: per-MB syntax shadow parse over the encoder's own
-    // stream. Native only - the wasm whitebox executable sits at V8's
-    // init local-count limit and any extra file pushes it over.
-    "h264_shadow_wbtest.mbt": [ "native" ],
   },
 )

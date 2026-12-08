@@ -1,0 +1,43 @@
+///|
+using @shared {
+  type BitReader,
+  type BitWriter,
+}
+
+///|
+using @video_shared {
+  h264_hex,
+  type SeiByteCursor,
+  sei_cur_new,
+  avcol_spc_unspecified,
+  bcat,
+  ff_h2645_decode_common_vui_params,
+  ff_h2645_packet_split,
+  ff_h264_init_cabac_states,
+  ff_init_cabac_decoder,
+  get_bit_length,
+  h264_cabac_lps_range,
+  h264_cabac_mlps_state,
+  h264_cabac_mlps_state_offset,
+  h264_cabac_tables,
+  h264_enc_aud,
+  h264_enc_escape,
+  h264_enc_nal,
+  h264_nal_idr_slice,
+  h264_nal_pps,
+  h264_nal_sps,
+  h264_rc_qp_jump,
+  itut_t35_parse_buffer,
+  itut_t35_parse_payload,
+  itut_t35_unref,
+  new_h2645_vui,
+  new_itut_t35_meta,
+  type AomFilmGrainParams,
+  type CabacContext,
+  type H2645Nal,
+  type H2645Packet,
+  type H2645Vui,
+  type H264Rbsp,
+  type ItutT35,
+  type ItutT35Meta,
+}

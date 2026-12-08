@@ -1,4 +1,4 @@
 import {
   "milkbobo/ffmpeg-moonbit/libavcodec",
-  "milkbobo/ffmpeg-moonbit/libavcodec/av1_mc_core",
+  "milkbobo/ffmpeg-moonbit/patented/av1_mc_core",
 } for "test"

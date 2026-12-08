@@ -189,3 +189,126 @@ pub fn adpcm_channel_new() -> AdpcmChannel {
     idelta: 0,
   }
 }
+
+///|
+/// `ff_adpcm_ima_qt_expand_nibble`, used by IMA WAV's 4-bit blocks and shared
+/// by both decoder and encoder.
+pub fn adpcm_ima_expand(cs : AdpcmChannel, nibble : Int32) -> Int32 {
+  let step = adpcm_step_table[cs.step_index]
+  let step_index = adpcm_clip(cs.step_index + adpcm_index_table[nibble], 0, 88)
+  let mut diff = step >> 3
+  if (nibble & 4) != 0 {
+    diff = diff + step
+  }
+  if (nibble & 2) != 0 {
+    diff = diff + (step >> 1)
+  }
+  if (nibble & 1) != 0 {
+    diff = diff + (step >> 2)
+  }
+  let predictor = if (nibble & 8) != 0 {
+    cs.predictor - diff
+  } else {
+    cs.predictor + diff
+  }
+  cs.predictor = adpcm_clip_int16(predictor)
+  cs.step_index = step_index
+  cs.predictor
+}
+
+///|
+/// Multiply-and-shift IMA expansion used by Duck and Westwood ADPCM.
+pub fn adpcm_ima_expand_multiply(state : AdpcmChannel, code : Int32) -> Int32 {
+  let step = adpcm_step_table[state.step_index]
+  let diff = ((2 * (code & 7) + 1) * step) >> 3
+  let delta = if (code & 8) == 0 { diff } else { -diff }
+  state.predictor = adpcm_clip_int16(state.predictor + delta)
+  state.step_index = adpcm_clip(
+    state.step_index + adpcm_index_table[code],
+    0,
+    88,
+  )
+  state.predictor
+}
+
+///|
+/// `adpcm_ms_expand_nibble`.
+pub fn adpcm_ms_expand(cs : AdpcmChannel, nibble : Int32) -> Int32 {
+  let mut predictor = adpcm_div_trunc(
+    cs.sample1 * cs.coeff1 + cs.sample2 * cs.coeff2,
+    64,
+  )
+  let delta = if (nibble & 8) != 0 { nibble - 16 } else { nibble }
+  predictor = predictor + delta * cs.idelta
+  cs.sample2 = cs.sample1
+  cs.sample1 = adpcm_clip_int16(predictor)
+  let mut idelta = (adpcm_adaptation_table[nibble] * cs.idelta) >> 8
+  if idelta < 16 {
+    idelta = 16
+  }
+  if idelta > 2796202 {
+    idelta = 2796202
+  }
+  cs.idelta = idelta
+  cs.sample1
+}
+
+///|
+/// `adpcm_yamaha_expand_nibble`.
+pub fn adpcm_yamaha_expand(cs : AdpcmChannel, nibble : Int32) -> Int32 {
+  if cs.step == 0 {
+    cs.predictor = 0
+    cs.step = 127
+  }
+  cs.predictor = adpcm_clip_int16(
+    cs.predictor + adpcm_div_trunc(cs.step * adpcm_yamaha_difflookup[nibble], 8),
+  )
+  cs.step = adpcm_clip(
+    (cs.step * adpcm_yamaha_indexscale[nibble]) >> 8,
+    127,
+    24576,
+  )
+  cs.predictor
+}
+
+///|
+/// IMA ALP nibble expander shared by decoder and encoder.
+pub fn alp_expand(state : AdpcmChannel, code : Int32) -> Int32 {
+  let step = adpcm_step_table[state.step_index]
+  let magnitude = (step * (code & 7)) >> 2
+  let delta = if code < 8 { magnitude } else { -magnitude }
+  state.predictor = adpcm_clip_int16(state.predictor + delta)
+  state.step_index = adpcm_clip(
+    state.step_index + adpcm_index_table[code],
+    0,
+    88,
+  )
+  state.predictor
+}
+
+///|
+/// Argonaut Games ADPCM predictor shared by decoder and encoder.
+pub fn argo_predict(state : AdpcmChannel, second_order : Bool) -> Int32 {
+  if second_order {
+    2 * state.sample1 - state.sample2
+  } else {
+    state.sample1
+  }
+}
+
+///|
+/// Argonaut Games ADPCM expander shared by decoder and encoder.
+pub fn argo_expand(
+  state : AdpcmChannel,
+  code : Int32,
+  shift : Int32,
+  second_order : Bool,
+) -> Int32 {
+  let signed = if code < 8 { code } else { code - 16 }
+  let sample = adpcm_clip_int16(
+    argo_predict(state, second_order) + (signed << (shift - 2)),
+  )
+  state.sample2 = state.sample1
+  state.sample1 = sample
+  sample
+}

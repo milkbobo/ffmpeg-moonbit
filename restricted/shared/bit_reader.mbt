@@ -129,6 +129,24 @@ pub fn BitReader::read_ue(self : BitReader) -> Int32 {
 }
 
 ///|
+/// `get_ue_golomb_long`: unsigned Exp-Golomb over the full 32-bit range.
+pub fn BitReader::read_ue_long(self : BitReader) -> UInt64 {
+  let window = self.show(32)
+  let mut log = 0
+  while log < 31 && ((window >> (31 - log)) & 1) == 0 {
+    log = log + 1
+  }
+  self.skip(log)
+  self.read(log + 1).to_uint64() - 1UL
+}
+
+///|
+/// `get_ue_golomb_31`: like `read_ue` with 0..31 range checked by callers.
+pub fn BitReader::read_ue31(self : BitReader) -> Int32 {
+  self.read_ue()
+}
+
+///|
 /// `get_se_golomb`: signed Exp-Golomb. The C operates on `code_num = ue + 1`;
 /// the resulting mapping is 0→0, 1→1, 2→-1, 3→2, 4→-2, ... */
 pub fn BitReader::read_se(self : BitReader) -> Int32 {
@@ -140,6 +158,18 @@ pub fn BitReader::read_se(self : BitReader) -> Int32 {
     (v + 1) >> 1
   } else {
     -(v >> 1)
+  }
+}
+
+///|
+/// `get_se_golomb_long`.
+pub fn BitReader::read_se_long(self : BitReader) -> Int32 {
+  let v = self.read_ue_long()
+  let mag = (v >> 1).to_int()
+  if (v & 1UL) != 0 {
+    mag + 1
+  } else {
+    -mag
   }
 }
 

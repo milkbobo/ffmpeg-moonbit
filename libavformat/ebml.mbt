@@ -505,56 +505,6 @@ pub fn ebml_read_ascii(
 }
 
 ///|
-/// Bytes → MoonBit string, lenient UTF-8 (U+FFFD on malformed input). */
-fn mkv_utf8_to_string_bytes(data : Bytes) -> String {
-  let chars : Array[Char] = []
-  let mut i = 0
-  while i < data.length() {
-    let b0 = data[i].to_int()
-    let mut cp : Int32 = 0xFFFD
-    let mut extra = 0
-    if b0 < 0x80 {
-      cp = b0
-    } else if b0 >= 0xC2 && b0 < 0xE0 {
-      cp = b0 & 0x1F
-      extra = 1
-    } else if b0 >= 0xE0 && b0 < 0xF0 {
-      cp = b0 & 0x0F
-      extra = 2
-    } else if b0 >= 0xF0 && b0 < 0xF5 {
-      cp = b0 & 0x07
-      extra = 3
-    }
-    let mut ok = true
-    if extra > 0 {
-      let mut j = 0
-      while j < extra && i + 1 + j < data.length() {
-        let b = data[i + 1 + j].to_int()
-        if (b & 0xC0) == 0x80 {
-          cp = (cp << 6) | (b & 0x3F)
-        } else {
-          ok = false
-        }
-        j = j + 1
-      }
-      if ok == false || j != extra {
-        cp = 0xFFFD
-        extra = 0
-      }
-    }
-    if cp <= 0xFFFF {
-      chars.push(cp.unsafe_to_char())
-    } else {
-      let v = cp - 0x10000
-      chars.push((0xD800 + (v >> 10)).unsafe_to_char())
-      chars.push((0xDC00 + (v & 0x3FF)).unsafe_to_char())
-    }
-    i = i + 1 + extra
-  }
-  String::from_array(chars[:])
-}
-
-///|
 /// `ebml_read_binary`: `length` payload bytes plus their absolute position
 /// (the C stores `EbmlBin { data, size, pos }`; the position is `pos_alt`,
 /// right after the element header).

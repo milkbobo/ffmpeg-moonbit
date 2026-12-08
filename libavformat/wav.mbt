@@ -89,40 +89,6 @@ pub fn WavDemux::packet_data(
   Ok(data[start.to_int():(start + size).to_int()].to_owned())
 }
 
-///|
-/// `PCM_DEMUX_TARGET_FPS`: the packetiser aims for this many PCM packets
-/// per second. */
-let pcm_demux_target_fps : Int32 = 10
-
-///|
-fn wav_u16(data : BytesView, off : Int32, big_endian : Bool) -> Int32 {
-  if off < 0 || off + 2 > data.length() {
-    return 0
-  }
-  let a = data[off].to_int()
-  let b = data[off + 1].to_int()
-  if big_endian {
-    (a << 8) | b
-  } else {
-    a | (b << 8)
-  }
-}
-
-///|
-fn wav_u32(data : BytesView, off : Int32, big_endian : Bool) -> Int64 {
-  if off < 0 || off + 4 > data.length() {
-    return 0L
-  }
-  let a = data[off].to_int().to_int64()
-  let b = data[off + 1].to_int().to_int64()
-  let c = data[off + 2].to_int().to_int64()
-  let d = data[off + 3].to_int().to_int64()
-  if big_endian {
-    (a << 24) | (b << 16) | (c << 8) | d
-  } else {
-    a | (b << 8) | (c << 16) | (d << 24)
-  }
-}
 
 ///|
 fn wav_u64(data : BytesView, off : Int32) -> Int64 {
@@ -163,58 +129,6 @@ pub fn av_wav_probe(data : BytesView) -> Bool {
 }
 
 ///|
-/// `ff_wav_codec_id`: the subset of `ff_codec_wav_tags` this port names,
-/// resolved by bits per sample where the tag table has several entries.
-pub fn ff_wav_codec_id(tag : Int32, bits : Int32) -> String {
-  match tag {
-    0x0001 =>
-      if bits <= 8 {
-        "pcm_u8"
-      } else if bits <= 16 {
-        "pcm_s16le"
-      } else if bits <= 24 {
-        "pcm_s24le"
-      } else if bits <= 32 {
-        "pcm_s32le"
-      } else {
-        "pcm_s64le"
-      }
-    0x0003 => if bits > 32 { "pcm_f64le" } else { "pcm_f32le" }
-    0x0002 => "adpcm_ms"
-    0x0006 => "pcm_alaw"
-    0x0007 => "pcm_mulaw"
-    0x000A => "wmavoice"
-    0x0010 | 0x0017 => "adpcm_ima_oki"
-    0x0011 => "adpcm_ima_wav"
-    0x0020 => "adpcm_yamaha"
-    0x0031 | 0x0032 | 0x1500 => "gsm_ms"
-    0x028F => "adpcm_g722"
-    0x028E => "msnsiren"
-    0x0042 | 0x0111 | 0xA100 => "g723_1"
-    0x0045 | 0x0014 | 0x0040 | 0x0064 => "adpcm_g726"
-    0x0050 => "mp2"
-    0x0055 => "mp3"
-    0x0061 => "adpcm_ima_dk4"
-    0x0062 => "adpcm_ima_dk3"
-    0x0083 | 0x2222 => "g729"
-    0x00FF | 0x1600 | 0x1610 => "aac"
-    0x0130 => "sipr"
-    0x1602 => "aac_latm"
-    0x0160 => "wmav1"
-    0x0161 => "wmav2"
-    0x0162 => "wmapro"
-    0x0163 => "wmalossless"
-    0x0200 => "adpcm_ct"
-    0x2000 => "ac3"
-    0x2001 => "dts"
-    0x5346 => "adpcm_swf"
-    0x594A => "xan_dpcm"
-    0xF1AC => "flac"
-    _ => ""
-  }
-}
-
-///|
 /// `ff_get_wav_header` reads RIFX fields big-endian but keeps the little-endian
 /// codec id, so FFmpeg reports e.g. `pcm_s16le` and decodes the BE payload
 /// byte-swapped. The port maps the ids to their BE variants instead, making
@@ -231,38 +145,6 @@ fn wav_codec_be(codec : String) -> String {
     "pcm_f32le" => "pcm_f32be"
     "pcm_f64le" => "pcm_f64be"
     _ => codec
-  }
-}
-
-///|
-/// `av_get_bits_per_sample` for the PCM/ADPCM codecs this demuxer names. */
-pub fn wav_bits_per_sample(codec : String) -> Int32 {
-  match codec {
-    "dfpwm" => 1
-    "pcm_u8"
-    | "pcm_s8"
-    | "pcm_alaw"
-    | "pcm_mulaw"
-    | "derf_dpcm"
-    | "wady_dpcm" => 8
-    "pcm_s16le" | "pcm_s16be" | "pcm_u16le" | "pcm_u16be" => 16
-    "pcm_s24le" | "pcm_s24be" | "pcm_u24le" | "pcm_u24be" => 24
-    "pcm_s32le"
-    | "pcm_s32be"
-    | "pcm_u32le"
-    | "pcm_u32be"
-    | "pcm_f32le"
-    | "pcm_f32be"
-    | "pcm_f24le"
-    | "pcm_f16le" => 32
-    "pcm_f64le" | "pcm_f64be" | "pcm_s64le" | "pcm_s64be" => 64
-    "adpcm_ms"
-    | "adpcm_ima_wav"
-    | "adpcm_ima_oki"
-    | "adpcm_ct"
-    | "adpcm_yamaha"
-    | "adpcm_g722" => 4
-    _ => 0
   }
 }
 
@@ -306,62 +188,6 @@ fn wav_expected_bitrate(
     }
     _ => 0L
   }
-}
-
-///|
-/// `av_log2` for a positive value. */
-fn wav_log2(v : Int32) -> Int32 {
-  let mut n = -1
-  let mut x = v
-  while x > 0 {
-    x = x >> 1
-    n = n + 1
-  }
-  n
-}
-
-///|
-/// `ff_pcm_default_packet_size`; a negative result becomes the C's 4096
-/// fallback in `set_max_size`. */
-fn wav_pcm_default_packet_size(
-  block_align : Int32,
-  codec : String,
-  sample_rate : Int32,
-  channels : Int32,
-  bit_rate : Int32,
-) -> Int32 {
-  if block_align <= 0 {
-    return -1
-  }
-  let max_samples = 2147483647 / block_align
-  let bits = wav_bits_per_sample(codec)
-  let mut br = bit_rate.to_int64()
-  if bits > 0 && sample_rate > 0 && channels > 0 {
-    br = bits.to_int64() * sample_rate.to_int64() * channels.to_int64()
-  }
-  let mut nb_samples = 0
-  if br > 0 {
-    let mut n = br /
-      8L /
-      pcm_demux_target_fps.to_int64() /
-      block_align.to_int64()
-    if n < 1L {
-      n = 1L
-    }
-    if n > max_samples.to_int64() {
-      n = max_samples.to_int64()
-    }
-    nb_samples = 1 << wav_log2(n.to_int())
-  } else {
-    nb_samples = 4096 / block_align
-    if nb_samples < 1 {
-      nb_samples = 1
-    }
-    if nb_samples > max_samples {
-      nb_samples = max_samples
-    }
-  }
-  block_align * nb_samples
 }
 
 ///|

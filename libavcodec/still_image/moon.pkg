@@ -1,5 +1,7 @@
 import {
   "milkbobo/ffmpeg-moonbit/restricted/image_decode",
   "milkbobo/ffmpeg-moonbit/restricted/image_encode",
+  "milkbobo/ffmpeg-moonbit/restricted/audio_decode",
+  "milkbobo/ffmpeg-moonbit/restricted/audio_encode",
   "milkbobo/ffmpeg-moonbit/restricted/shared",
 }
