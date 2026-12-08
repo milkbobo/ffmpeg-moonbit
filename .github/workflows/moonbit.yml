@@ -32,8 +32,15 @@ jobs:
       - name: Build restricted CLI
         run: |
           moon build --target wasm --release --target-dir _build/restricted cmd/restricted
-          test ! -f _build/restricted/wasm/release/build/libavcodec/libavcodec.core
-          test ! -f _build/restricted/wasm/release/build/libavformat/libavformat.core
+          cd _build/restricted/wasm/release/build
+          diff -u <(printf '%s\n' \
+            ./.mooncakes/moonbitlang/x/fs/fs.core \
+            ./cmd/restricted/restricted.core \
+            ./libavcodec/pngdsp_v128/pngdsp_v128.core \
+            ./libavcodec/still_image/still_image.core \
+            ./libavformat/pcm_wav/pcm_wav.core \
+            ./libavutil/libavutil.core | sort) \
+            <(find . -type f -name '*.core' -print | sort)
 
       - name: MoonBit test (other packages)
         run: |
