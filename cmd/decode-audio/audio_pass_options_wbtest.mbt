@@ -1,4 +1,21 @@
 ///|
+test "bandpass and allpass parse their positional options in FFmpeg order" {
+  guard decode_audio_parse_edits(
+      "bandpass=1500:h:800:1:0.5,allpass=1000:q:0.707:1:all:0:1",
+    )[:]
+    is [Biquad(band), Biquad(phase)] else {
+    fail("expected bandpass and allpass")
+  }
+  assert_true(band.kind is BandPass(constant_skirt_gain=true))
+  assert_eq(band.frequency, 1500.0)
+  assert_eq(band.width, 800.0)
+  assert_true(band.width_type is Hertz)
+  assert_eq(band.mix, 0.5)
+  assert_true(phase.kind is AllPass(1))
+  assert_eq(phase.frequency, 1000.0)
+}
+
+///|
 test "bass and treble parse shelf gain and pole count" {
   guard decode_audio_parse_edits("bass,treble=3500:q:0.6:-3:1:0.5")[:]
     is [Biquad(low), Biquad(high)] else {

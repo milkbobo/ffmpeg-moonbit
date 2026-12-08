@@ -27,6 +27,8 @@ priv enum PcmEdit {
   Pan(PcmPan)
   DcShift(shift~ : Double, limiter_gain~ : Double)
   SoftClip(@avfilter.SoftClipCurve, threshold~ : Double, output~ : Double, param~ : Double, oversample~ : Int)
+  Tremolo(Double, Double)
+  Vibrato(Double, Double)
   ExtraStereo(Float, clip~ : Bool)
   StereoWiden(delay~ : Float, feedback~ : Float, crossfeed~ : Float, drymix~ : Float)
   Volume(Double)
@@ -422,6 +424,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "lowpass" ||
       name == "equalizer" ||
       name == "bandreject" ||
+      name == "bandpass" ||
+      name == "allpass" ||
       name == "bass" ||
       name == "treble" ||
       name == "acompressor" ||
@@ -430,6 +434,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "silenceremove" ||
       name == "dcshift" ||
       name == "asoftclip" ||
+      name == "tremolo" ||
+      name == "vibrato" ||
       name == "extrastereo" ||
       name == "stereowiden" {
       (name, "")
@@ -450,9 +456,10 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "pan" => pcm_parse_pan(options)
       "dcshift" => pcm_parse_dcshift(options)
       "asoftclip" => pcm_parse_softclip(options)
+      "tremolo" | "vibrato" => pcm_parse_modulation(name, options)
       "extrastereo" => pcm_parse_extra_stereo(options)
       "stereowiden" => pcm_parse_stereo_widen(options)
-      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bass" | "treble" =>
+      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
       "asetrate" =>
@@ -548,6 +555,8 @@ fn decode_audio_apply_edits(
       DcShift(shift~, limiter_gain~) => @avfilter.audio_dcshift(samples, shift~, limiter_gain~)
       SoftClip(curve, threshold~, output~, param~, oversample~) =>
         @avfilter.audio_softclip(samples, curve, sample_rate=rate, threshold~, output~, param~, oversample~)
+      Tremolo(frequency, depth) => @avfilter.audio_tremolo(samples, sample_rate=rate, frequency~, depth~)
+      Vibrato(frequency, depth) => @avfilter.audio_vibrato(samples, sample_rate=rate, frequency~, depth~)
       Pan(pan) => {
         let source = if mask == 0U { assumed } else { mask }
         let kind : @avfilter.RematrixDomain = match domain {
@@ -598,7 +607,8 @@ fn decode_audio_apply_edits(
           // internal FLTP), so the mix itself runs in float.
           let float_after = edits[index + 1:].any(later =>
             later is Volume(_) || later is Biquad(_) || later is Dynamics(_) || later is Limit(_) ||
-            later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..)
+            later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..) ||
+            later is Tremolo(_, _) || later is Vibrato(_, _)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -635,7 +645,8 @@ fn decode_audio_apply_edits(
     }
     match edit {
       // These filters use floating-point PCM, as does a real rate change.
-      Volume(_) | Biquad(_) | Dynamics(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..) =>
+      Volume(_) | Biquad(_) | Dynamics(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..)
+      | Tremolo(_, _) | Vibrato(_, _) =>
         domain = Floating
       DcShift(..) => domain = Signed32
       Resample(next) => if next != 0 && next != previous_rate { domain = Floating }

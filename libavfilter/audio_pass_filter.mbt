@@ -5,6 +5,7 @@
 // One-pole filters based on code copyright (c) 2000 Chris Bagwell.
 // MoonBit port by the project contributors, 2026-12-08: apply a direct-form I
 // filter with independent channel state to a complete double PCM buffer.
+// Added band-pass and all-pass coefficients in the MoonBit port, 2026-12-09.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
@@ -30,6 +31,8 @@ pub(all) enum AudioBiquadKind {
   HighPass(Int32)
   Peaking(Double)
   BandReject
+  BandPass(constant_skirt_gain~ : Bool)
+  AllPass(Int32)
   Bass(Int32, Double)
   Treble(Int32, Double)
 }
@@ -86,6 +89,8 @@ pub fn audio_pass_filter(
 /// `Peaking` takes a gain in dB. `BandReject` attenuates the region around
 /// `frequency`. Both are two-pole filters. `Bass` and `Treble` take a pole
 /// count and a gain in dB for the lower and upper frequencies, respectively.
+/// `BandPass` passes frequencies around the center. Disable constant skirt
+/// gain for unity peak gain. `AllPass` takes an order of 1 or 2 and shifts phase.
 ///
 /// ```mbt check
 /// test {
@@ -116,15 +121,15 @@ pub fn audio_biquad_filter(
   let width = width.unwrap_or(
     match kind {
       Peaking(_) => 1.0
-      BandReject | Bass(_, _) | Treble(_, _) => 0.5
+      BandReject | BandPass(..) | Bass(_, _) | Treble(_, _) => 0.5
       _ => 0.707
     },
   )
   let (poles, db) = match kind {
-    LowPass(poles) | HighPass(poles) => (poles, 0.0)
+    LowPass(poles) | HighPass(poles) | AllPass(poles) => (poles, 0.0)
     Peaking(db) => (2, db)
     Bass(poles, db) | Treble(poles, db) => (poles, db)
-    BandReject => (2, 0.0)
+    BandReject | BandPass(..) => (2, 0.0)
   }
   guard poles == 1 || poles == 2 else {
     return Err("Biquad filter poles must be 1 or 2")
@@ -164,6 +169,10 @@ pub fn audio_biquad_filter(
       -sign * (beta1 + ro * beta0) / a0,
       0.0,
     )
+  } else if kind is AllPass(1) {
+    let k = @math.tan(w / 2.0)
+    let a1 = -(1.0 - k) / (1.0 + k)
+    (a1, 0.0, a1, 1.0, 0.0)
   } else if poles == 1 {
     let a1 = -@math.exp(-w)
     if kind is LowPass(_) {
@@ -202,6 +211,11 @@ pub fn audio_biquad_filter(
       }
       Peaking(_) => (a0, a1, a2, 1.0 + boost, a1, 1.0 - boost)
       BandReject => (a0, a1, a2, 1.0, a1, 1.0)
+      BandPass(constant_skirt_gain~) => {
+        let edge = if constant_skirt_gain { sine / 2.0 } else { alpha }
+        (a0, a1, a2, edge, 0.0, -edge)
+      }
+      AllPass(_) => (a0, a1, a2, a2, a1, a0)
       Bass(_, _) | Treble(_, _) => {
         let sign = if kind is Bass(_, _) { 1.0 } else { -1.0 }
         let sum = gain + 1.0
