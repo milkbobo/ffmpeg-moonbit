@@ -13,9 +13,13 @@
 | 归类 | 当前内容和入口 |
 | --- | --- |
 | 完整构建可纳入 | 来源明确且与项目分发许可相容的实现。完整 CLI 由 `moon build --target wasm --release --target-dir _build/full` 构建。通用 `libavcodec`、`libavformat` 和播放层，以及 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 等功能在这个范围。浏览器 Demo 的单文件版和分包版也使用完整功能。 |
-| 受限构建可纳入 | 以 `cmd/restricted` 为入口。当前仓库包清单为 `cmd/restricted`、`libavcodec/still_image`、`libavcodec/pngdsp_v128`、`libavformat/pcm_wav`、`libavutil`。功能范围为 PNG/APNG、QOI、PNM、zlib 和整数 PCM WAV，CLI 的具体读写范围见 [README.md](README.md#本地构建)。外部文件 I/O 使用 `moonbitlang/x/fs`。 |
+| 受限构建可纳入 | 源码集中在 `restricted/`。`restricted/cmd/restricted` 是快照的独立入口，`cmd/restricted` 兼容原有本地构建命令。当前技术范围为 PNG/APNG、QOI、PNM、zlib 和整数 PCM WAV。具体方向及公开资料见 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。 |
 | 两种构建均不纳入 | 分发条款与本项目不兼容或来源、许可尚未确认的代码、数据及依赖。构建拆包本身无法解决源码分发的许可问题。 |
 
-受限版之外的媒体功能保留在完整构建中。受限版按功能和依赖清单划分，包内文件继续遵循各自的版权与许可证，专利评估另按使用地区和用途进行。
+## 新增功能的分类
 
-新增或移动代码时，先检查所属包和传递依赖，再决定入口。受限构建允许使用的共享包也要检查，避免通过共享包或同包文件引入清单外的功能。需要扩大受限范围时，同步更新 `moon.pkg`、README 和 CI 包清单。用 `moon build --target wasm --release --target-dir _build/restricted cmd/restricted` 在干净的目标目录验证实际编译范围。
+1. 按 **格式及 profile、方向、用途、分发地区** 记录。至少分开探测／解封装、解码、编码／封装。记录源码分发许可及依赖、专利资料来源、审查日期和结论。容器与其中携带的编解码器分别登记。版权许可与专利授权分别核对。全球覆盖需要覆盖计划分发的全部市场及该项用途的依据。[专利地域性](https://www.wipo.int/en/web/patents/faq_patents)
+2. 查阅 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。许可条款与项目相容的待核功能可以保留在完整版。全球或某地区的分发依据不明时记录为「待核」，保留在受限快照之外。源码许可证、标准文档、某个专利池的名单或某项专利到期各自只支持其声明范围。
+3. 按包放置受限实现。解码及解封装放入读取包，编码及封装放入写入包；两边只共享经过审查的数据结构与基础算法。读取包和写入包互不依赖，受限包的仓库内传递依赖全部位于 `restricted/`。某格式只通过解码审查时，只引入该格式的读取实现及必要依赖。
+4. 扩大受限范围时，同时更新格式记录、`moon.pkg`、[源码白名单](restricted/source-files.txt) 和 [编译包白名单](restricted/compiled-packages.txt)。从独立源码快照执行 `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted`，核对实际源码与 `.core` 产物。CI 白名单检查负责构建范围，市场审查负责分发结论。
+5. 为每次分发使用已审查的源码快照及其 Git tag。项目当前采用仅源码发布政策。npm 打包也沿用此政策并核对压缩包清单，构建验证产生的 Wasm、二进制和中间文件留在本地或 CI 构建目录。[发布政策](LICENSE.md#source-only-distribution--仅分发源码)

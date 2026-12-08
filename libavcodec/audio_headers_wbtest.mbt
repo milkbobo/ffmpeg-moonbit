@@ -43,7 +43,7 @@ test "audio_headers: ADTS rejections" {
 ///|
 test "audio_headers: real MPEG-1 Layer III 128 kbps 44.1 kHz mono" {
   let header = 0xFFFB90C0U
-  assert_true(ff_mpa_check_header(header))
+  assert_true(@shared.ff_mpa_check_header(header))
   let h = avpriv_mpegaudio_decode_header(header).unwrap()
   assert_eq(h.layer, 3)
   assert_eq(h.lsf, 0)
@@ -55,7 +55,7 @@ test "audio_headers: real MPEG-1 Layer III 128 kbps 44.1 kHz mono" {
   assert_eq(h.mode, 3) // mono
   assert_eq(h.error_protection, 0)
   assert_true(!h.free_format)
-  let info = ff_mpa_decode_header(header).unwrap()
+  let info = @shared.ff_mpa_decode_header(header).unwrap()
   assert_eq(info.codec, "mp3")
   assert_eq(info.samples_per_frame, 1152)
   assert_eq(info.channels, 1)
@@ -71,7 +71,7 @@ test "audio_headers: MPEG-2 LSF Layer III and free format" {
   assert_eq(h.sample_rate_index, 3) // 0 + 3*(lsf + mpeg25)
   assert_eq(h.bit_rate, 64000)
   assert_eq(h.frame_size, 208)
-  assert_eq(ff_mpa_decode_header(0xFFF38000U).unwrap().samples_per_frame, 576)
+  assert_eq(@shared.ff_mpa_decode_header(0xFFF38000U).unwrap().samples_per_frame, 576)
 
   // Bitrate index 0 signals free format: C returns 1, frame_size stays 0.
   let f = avpriv_mpegaudio_decode_header(0xFFFB00C0U).unwrap()
@@ -82,11 +82,11 @@ test "audio_headers: MPEG-2 LSF Layer III and free format" {
 
 ///|
 test "audio_headers: header check rejects invalid layers/rates" {
-  assert_true(!ff_mpa_check_header(0xFFE00000U)) // layer 0
-  assert_true(!ff_mpa_check_header(0xFFFFF000U)) // bitrate index 15
-  assert_true(!ff_mpa_check_header(0xFFFB0C00U)) // sample rate index 3
-  assert_true(!ff_mpa_check_header(0xFF000000U)) // sync missing
+  assert_true(!@shared.ff_mpa_check_header(0xFFE00000U)) // layer 0
+  assert_true(!@shared.ff_mpa_check_header(0xFFFFF000U)) // bitrate index 15
+  assert_true(!@shared.ff_mpa_check_header(0xFFFB0C00U)) // sample rate index 3
+  assert_true(!@shared.ff_mpa_check_header(0xFF000000U)) // sync missing
   // version 01 (reserved)
-  assert_true(!ff_mpa_check_header(0xFFEB90C0U))
+  assert_true(!@shared.ff_mpa_check_header(0xFFEB90C0U))
   assert_true(avpriv_mpegaudio_decode_header(0xFFE00000U) is Err(_))
 }

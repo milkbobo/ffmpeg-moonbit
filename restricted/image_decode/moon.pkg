@@ -1,0 +1,15 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/restricted/lossless_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/opusdsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/vorbisdsp_v128",
+  "moonbitlang/core/math",
+  "moonbitlang/core/simd",
+}
+
+warnings = "-alert_experimental"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+)

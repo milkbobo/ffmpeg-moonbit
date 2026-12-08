@@ -22,15 +22,15 @@ fn idctv128_stats(
   for _it = 0; _it < its; _it = _it + 1 {
     let orig : Array[Int32] = Array::make(64, 0)
     init_block(orig, mode, true, lfg, 256)
-    let buf = idct_block_to_bytes(orig)
+    let buf = @shared.idct_block_to_bytes(orig)
     match variant {
-      0 => ff_simple_idct_v128(buf)
-      1 => ff_simple_idct_v128_10bit(buf)
-      _ => ff_simple_idct_v128_12bit(buf)
+      0 => @shared.ff_simple_idct_v128(buf)
+      1 => @shared.ff_simple_idct_v128_10bit(buf)
+      _ => @shared.ff_simple_idct_v128_12bit(buf)
     }
-    let got = idct_bytes_to_block(buf)
+    let got = @shared.idct_bytes_to_block(buf)
     let refb = dup(orig)
-    ff_ref_idct(refb)
+    @shared.ff_ref_idct(refb)
     for i = 0; i < 64; i = i + 1 {
       let e = got[i] - refb[i]
       let v = if e < 0 { -e } else { e }
@@ -47,17 +47,17 @@ fn idctv128_stats(
 
 ///|
 test "idct simd: bit-exact with the scalar port for single-coefficient blocks" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   // one nonzero coefficient at each of the 64 positions (fully in range, so the
   // scalar DC-only shortcut never applies): the SIMD result is identical.
   for pos = 0; pos < 64; pos = pos + 1 {
     let b : Array[Int32] = Array::make(64, 0)
     b[pos] = 100
-    let buf = idct_block_to_bytes(b)
-    ff_simple_idct_v128(buf)
-    let got = idct_bytes_to_block(buf)
+    let buf = @shared.idct_block_to_bytes(b)
+    @shared.ff_simple_idct_v128(buf)
+    let got = @shared.idct_bytes_to_block(buf)
     let sc = dup(b)
-    ff_simple_idct_int16_8bit(sc)
+    @shared.ff_simple_idct_int16_8bit(sc)
     assert_eq(got, sc)
   }
 }
@@ -68,22 +68,22 @@ test "idct simd: 8x8 transpose is an involution" {
   for i = 0; i < 64; i = i + 1 {
     block[i] = i * 7 - 100
   }
-  let buf = idct_block_to_bytes(block)
+  let buf = @shared.idct_block_to_bytes(block)
   let rows : Array[V128] = []
   for r = 0; r < 8; r = r + 1 {
     rows.push(@simd.v128_load(buf, r * 16))
   }
-  let twice = idct_transpose(idct_transpose(rows))
+  let twice = @shared.idct_transpose(@shared.idct_transpose(rows))
   let out : FixedArray[Byte] = FixedArray::make(128, b'\x00')
   for r = 0; r < 8; r = r + 1 {
     @simd.v128_store(out, r * 16, twice[r])
   }
-  assert_eq(idct_bytes_to_block(out), block)
+  assert_eq(@shared.idct_bytes_to_block(out), block)
 }
 
 ///|
 test "idct simd: matches the dctref reference within FFmpeg dct.c tolerances" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   let its = 2000
   for mode = 0; mode < 3; mode = mode + 1 {
     let (e, m, a) = idctv128_stats(0, mode, its)
@@ -95,7 +95,7 @@ test "idct simd: matches the dctref reference within FFmpeg dct.c tolerances" {
 
 ///|
 test "idct simd: 10/12-bit variants within FFmpeg dct.c tolerances" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   let its = 2000
   for mode = 0; mode < 3; mode = mode + 1 {
     // SIMPLE-C10 is `nonspec = 0` in dct.c, so the full criteria apply.
@@ -114,7 +114,7 @@ test "idct simd: 10/12-bit variants within FFmpeg dct.c tolerances" {
 
 ///|
 test "idct simd: 10-bit put matches the scalar put within one" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   for t = 0; t < 40; t = t + 1 {
     let block : Array[Int32] = Array::make(64, 0)
     if t % 2 == 0 {
@@ -127,7 +127,7 @@ test "idct simd: 10-bit put matches the scalar put within one" {
     let dest_i : Array[Int32] = Array::make(64, 0)
     ff_simple_idct_put_int16_10bit(dest_i, 8, dup(block))
     let dest_b : FixedArray[Byte] = FixedArray::make(8 * 16, b'\x00')
-    ff_simple_idct_put_v128_10bit(dest_b, 16, idct_block_to_bytes(block))
+    @shared.ff_simple_idct_put_v128_10bit(dest_b, 16, @shared.idct_block_to_bytes(block))
     for i = 0; i < 64; i = i + 1 {
       let v = (dest_b[2 * i].to_uint() | (dest_b[2 * i + 1].to_uint() << 8)).reinterpret_as_int()
       let d = if v > dest_i[i] { v - dest_i[i] } else { dest_i[i] - v }
@@ -138,16 +138,16 @@ test "idct simd: 10-bit put matches the scalar put within one" {
 
 ///|
 test "idct simd: put variant matches the clipped reference" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   // DC-only blocks at several amplitudes
   let mut x = -2048
   while x <= 2048 {
     let block : Array[Int32] = Array::make(64, 0)
     block[0] = x
     let dest : FixedArray[Byte] = FixedArray::make(64, b'\x00')
-    ff_simple_idct_put_v128(dest, 8, idct_block_to_bytes(block))
+    @shared.ff_simple_idct_put_v128(dest, 8, @shared.idct_block_to_bytes(block))
     let refb = dup(block)
-    ff_ref_idct(refb)
+    @shared.ff_ref_idct(refb)
     for i = 0; i < 64; i = i + 1 {
       let rv = clip_uint8(refb[i])
       let d = if dest[i].to_int() > rv {
@@ -167,10 +167,10 @@ test "idct simd: add variant equals clip of put + destination" {
   let block : Array[Int32] = Array::make(64, 0)
   block[0] = 1024
   let put : FixedArray[Byte] = FixedArray::make(64, b'\x00')
-  ff_simple_idct_put_v128(put, 8, idct_block_to_bytes(block))
+  @shared.ff_simple_idct_put_v128(put, 8, @shared.idct_block_to_bytes(block))
   let base : FixedArray[Byte] = FixedArray::make(64, b'\x28')
   let add : FixedArray[Byte] = FixedArray::make(64, b'\x28')
-  ff_simple_idct_add_v128(add, 8, idct_block_to_bytes(block))
+  @shared.ff_simple_idct_add_v128(add, 8, @shared.idct_block_to_bytes(block))
   for i = 0; i < 64; i = i + 1 {
     let expected = clip_uint8(base[i].to_int() + put[i].to_int())
     assert_eq(add[i].to_int(), expected)

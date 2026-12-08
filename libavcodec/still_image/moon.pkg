@@ -1,4 +1,5 @@
 import {
-  "milkbobo/ffmpeg-moonbit/libavcodec/pngdsp_v128",
-  "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/image_decode",
+  "milkbobo/ffmpeg-moonbit/restricted/image_encode",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
 }

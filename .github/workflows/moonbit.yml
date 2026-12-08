@@ -29,18 +29,29 @@ jobs:
       - name: MoonBit check
         run: moon check --target wasm
 
-      - name: Build restricted CLI
+      - name: Build restricted CLI from isolated source snapshot
         run: |
-          moon build --target wasm --release --target-dir _build/restricted cmd/restricted
-          cd _build/restricted/wasm/release/build
-          diff -u <(printf '%s\n' \
-            ./.mooncakes/moonbitlang/x/fs/fs.core \
-            ./cmd/restricted/restricted.core \
-            ./libavcodec/pngdsp_v128/pngdsp_v128.core \
-            ./libavcodec/still_image/still_image.core \
-            ./libavformat/pcm_wav/pcm_wav.core \
-            ./libavutil/libavutil.core | sort) \
-            <(find . -type f -name '*.core' -print | sort)
+          set -euo pipefail
+          export LC_ALL=C
+          diff -u restricted/source-files.txt <(git ls-files -- restricted | sort)
+          snapshot=$(mktemp -d)
+          tar -cf - --no-recursion -T restricted/source-files.txt \
+            moon.mod LICENSE.md LEGAL.md COPYING.LGPLv2.1 COPYING.LGPLv3 doc/FORMAT_DISTRIBUTION.md |
+            tar -xf - -C "$snapshot"
+          cp "$snapshot/restricted/README.md" "$snapshot/README.md"
+          cd "$snapshot"
+          moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted
+          diff -u restricted/compiled-packages.txt \
+            <(find _build/restricted/wasm/release/build -type f -name '*.core' -printf '%P\n' | sort)
+          for direction in decode encode; do
+            moon build --target wasm --release --target-dir "_build/$direction" \
+              "restricted/image_$direction" "restricted/wav_$direction"
+            diff -u <(printf '%s\n' \
+              "restricted/image_$direction/image_$direction.core" \
+              restricted/shared/shared.core \
+              "restricted/wav_$direction/wav_$direction.core") \
+              <(find "_build/$direction/wasm/release/build" -type f -name '*.core' -printf '%P\n' | sort)
+          done
 
       - name: MoonBit test (other packages)
         run: |

@@ -1,0 +1,13 @@
+.mooncakes/moonbitlang/x/fs/fs.core
+restricted/cli/cli.core
+restricted/cmd/restricted/restricted.core
+restricted/image_decode/image_decode.core
+restricted/image_encode/image_encode.core
+restricted/lossless_dsp_v128/lossless_dsp_v128.core
+restricted/float_dsp_v128/float_dsp_v128.core
+restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.core
+restricted/opusdsp_v128/opusdsp_v128.core
+restricted/shared/shared.core
+restricted/vorbisdsp_v128/vorbisdsp_v128.core
+restricted/wav_decode/wav_decode.core
+restricted/wav_encode/wav_encode.core

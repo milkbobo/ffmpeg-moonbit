@@ -35,27 +35,27 @@ moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
 | 构建 | 命令 | 产物与用途 |
 | --- | --- | --- |
 | 完整 | `moon build --target wasm --release --target-dir _build/full` | `_build/full/wasm/release/build/cmd/` 下各 CLI 的 Wasm，包含常见音视频编解码、封装和图像处理 |
-| 受限 | `moon build --target wasm --release --target-dir _build/restricted cmd/restricted` | `_build/restricted/wasm/release/build/cmd/restricted/restricted.wasm`，使用下表的显式功能清单 |
+| 受限 | `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted` | `_build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm`，使用下表的显式功能清单 |
 | 浏览器 Demo | `bash scripts/build_demo.sh --split` | `demo/wasm/` 下的五个 WasmGC 模块，按需加载 |
 
-受限入口只依赖独立的图像和 PCM WAV 包。完整构建提供通用 `libavcodec`、`libavformat` 与播放层，覆盖 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 及 MP4、MKV、MPEG-TS 等功能。
+受限入口的仓库源码集中在 `restricted/`，图像和 PCM WAV 的读写分属独立包。CI 从受限源码白名单导出快照后构建。完整构建提供通用 `libavcodec`、`libavformat` 与播放层，覆盖 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 及 MP4、MKV、MPEG-TS 等功能。
 
 | 功能 | 受限命令 | 独立 MoonBit 包 |
 | --- | --- | --- |
-| PNG、QOI | 探测、导出原始像素、用原始像素编码 | `libavcodec/still_image` |
-| PNM（PBM、PGM、PPM、PAM） | 探测、导出原始像素 | `libavcodec/still_image` 另提供编码 |
-| APNG 与 zlib | PNG 兼容的默认图像可作为 PNG 读取 | `libavcodec/still_image` 提供 APNG 动画及 zlib 编解码 |
-| RIFF/WAVE 整数 PCM | 探测、提取原始采样、将采样写成 WAV，支持 8/16/24/32 位，格式标签为 1 | `libavformat/pcm_wav` |
+| PNG、QOI | 探测、导出原始像素、用原始像素编码 | `restricted/image_decode`、`restricted/image_encode` |
+| PNM（PBM、PGM、PPM、PAM） | 探测、导出原始像素 | `restricted/image_decode`，`restricted/image_encode` 提供库级写入 |
+| APNG 与 zlib | PNG 兼容的默认图像可作为 PNG 读取 | `restricted/image_decode`、`restricted/image_encode` 提供动画及压缩格式的库级读写 |
+| RIFF/WAVE 整数 PCM | 探测、提取原始采样、将采样写成 WAV，支持 8/16/24/32 位，格式标签为 1 | `restricted/wav_decode`、`restricted/wav_encode` |
 
-直接运行受限产物，或使用 `moon run --target wasm cmd/restricted --` 调用同样的子命令。下例使用快速上手生成的图片和 WAV。
+直接运行受限产物，或使用 `moon run --target wasm restricted/cmd/restricted --` 调用同样的子命令。下例使用快速上手生成的图片和 WAV。
 
 ```sh
-moonrun _build/restricted/wasm/release/build/cmd/restricted/restricted.wasm probe frame.png
-moonrun _build/restricted/wasm/release/build/cmd/restricted/restricted.wasm decode audio.wav audio.pcm
-moonrun _build/restricted/wasm/release/build/cmd/restricted/restricted.wasm encode-wav 1 48000 16 audio.pcm roundtrip.wav
+moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm probe frame.png
+moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm decode audio.wav audio.pcm
+moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm encode-wav 1 48000 16 audio.pcm roundtrip.wav
 ```
 
-受限构建按技术范围排除常见的专利敏感编解码器。专利评估仍需按使用地区和用途单独进行。两套命令均用于本地构建，项目发布仍按源码分发政策执行。详见 [仓库分发说明](LICENSE.md) 和 [FFmpeg 专利问答](https://ffmpeg.org/legal.html)。
+受限构建的技术范围及编解码方向见[格式分发清单](doc/FORMAT_DISTRIBUTION.md)。专利评估按目标市场和用途记录。两套命令均用于本地构建，项目发布按[源码分发政策](LICENSE.md)执行。
 
 ## 编解码支持范围
 

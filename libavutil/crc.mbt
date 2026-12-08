@@ -43,50 +43,6 @@ pub fn av_crc_ids() -> Array[AVCRCId] {
 }
 
 ///|
-/// `av_bswap32`: byte-swap a 32-bit value. */
-fn crc_bswap32(x : UInt32) -> UInt32 {
-  (x >> 24) | ((x >> 8) & 0xFF00) | ((x << 8) & 0xFF0000) | (x << 24)
-}
-
-///|
-/// `av_crc_init`: build a 257-entry CRC lookup table.
-/// Returns `Err` for out-of-range parameters, mirroring `AVERROR(EINVAL)`.
-pub fn av_crc_init(
-  le : Bool,
-  bits : Int32,
-  poly : UInt32,
-) -> Result[FixedArray[UInt32], String] {
-  let one : UInt64 = 1
-  if bits < 8 || bits > 32 || poly.to_uint64() >= one << bits {
-    return Err("EINVAL")
-  }
-  let ctx : FixedArray[UInt32] = FixedArray::make(257, 0)
-  for i = 0; i < 256; i = i + 1 {
-    if le {
-      let mut c : UInt32 = i.reinterpret_as_uint()
-      for j = 0; j < 8; j = j + 1 {
-        let mask : UInt32 = if (c & 1) != 0 { 0xFFFFFFFF } else { 0 }
-        c = (c >> 1) ^ (poly & mask)
-      }
-      ctx[i] = c
-    } else {
-      let mut c : UInt32 = i.reinterpret_as_uint() << 24
-      for j = 0; j < 8; j = j + 1 {
-        let mask : UInt32 = if c.reinterpret_as_int() < 0 {
-          0xFFFFFFFF
-        } else {
-          0
-        }
-        c = (c << 1) ^ ((poly << (32 - bits)) & mask)
-      }
-      ctx[i] = crc_bswap32(c)
-    }
-  }
-  ctx[256] = 1
-  Ok(ctx)
-}
-
-///|
 /// `av_crc_get_table`: return the standard table for a CRC id.
 /// Equivalent to `av_crc_get_table` in libavutil/crc.c, which lazily
 /// initialises the table described by the `DECLARE_CRC_INIT_TABLE_ONCE` rows.
@@ -106,12 +62,4 @@ pub fn av_crc_get_table(crc_id : AVCRCId) -> Result[FixedArray[UInt32], String] 
 }
 
 ///|
-/// `av_crc`: update `crc` with `buffer`, byte at a time.
-pub fn av_crc(ctx : FixedArray[UInt32], crc : UInt32, buffer : Bytes) -> UInt32 {
-  let mut crc = crc
-  for i = 0; i < buffer.length(); i = i + 1 {
-    let idx = (crc ^ buffer[i].to_uint()) & 0xFF
-    crc = ctx[idx.reinterpret_as_int()] ^ (crc >> 8)
-  }
-  crc
-}
+pub using @shared {av_crc, av_crc_init}

@@ -1,9 +1,5 @@
 import {
-  "milkbobo/ffmpeg-moonbit/libavcodec/still_image" @image,
-  "milkbobo/ffmpeg-moonbit/libavformat/pcm_wav" @wav,
-  "moonbitlang/core/env",
-  "moonbitlang/core/string",
-  "moonbitlang/x/fs",
+  "milkbobo/ffmpeg-moonbit/restricted/cli",
 }
 
 pkgtype(kind: "executable")

@@ -109,7 +109,7 @@ fn init_block(
           vals
       }
       if is_idct {
-        ff_ref_fdct(block)
+        @shared.ff_ref_fdct(block)
         for i = 0; i < 64; i = i + 1 {
           block[i] = block[i] >> 3
         }
@@ -135,9 +135,9 @@ fn init_block(
 /// Apply the selected SIMPLE-C variant. */
 fn run_idct(variant : Int32, block : Array[Int32]) -> Unit {
   match variant {
-    0 => ff_simple_idct_int16_8bit(block)
-    1 => ff_simple_idct_int16_10bit(block)
-    _ => ff_simple_idct_int16_12bit(block)
+    0 => @shared.ff_simple_idct_int16_8bit(block)
+    1 => @shared.ff_simple_idct_int16_10bit(block)
+    _ => @shared.ff_simple_idct_int16_12bit(block)
   }
 }
 
@@ -158,7 +158,7 @@ fn idct_stats(
     let block = dup(orig)
     run_idct(variant, block)
     let refb = dup(orig)
-    ff_ref_idct(refb)
+    @shared.ff_ref_idct(refb)
     for i = 0; i < 64; i = i + 1 {
       let e = block[i] - refb[i]
       let v = if e < 0 { -e } else { e }
@@ -179,7 +179,7 @@ fn idct_stats(
 
 ///|
 test "idct: SIMPLE-C 8/10/12-bit match the dctref reference (FFmpeg dct.c criteria)" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   let its = 2000
   for mode = 0; mode < 3; mode = mode + 1 {
     // All three SIMPLE-C variants meet the strict dct.c criteria below
@@ -200,16 +200,16 @@ test "idct: SIMPLE-C 8/10/12-bit match the dctref reference (FFmpeg dct.c criter
 
 ///|
 test "idct: put variant DC-only matches the reference" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   let mut x = -2048
   while x <= 2048 {
     let block : Array[Int32] = Array::make(64, 0)
     block[0] = x
     let dest : Array[Int32] = Array::make(64, 0)
-    ff_simple_idct_put_int16_8bit(dest, 8, block)
+    @shared.ff_simple_idct_put_int16_8bit(dest, 8, block)
     let refb : Array[Int32] = Array::make(64, 0)
     refb[0] = x
-    ff_ref_idct(refb)
+    @shared.ff_ref_idct(refb)
     let rv = clip_uint8(refb[0])
     let v = dest[0]
     let d = if v > rv { v - rv } else { rv - v }
@@ -224,13 +224,13 @@ test "idct: put variant DC-only matches the reference" {
 
 ///|
 test "idct: put/add variants clamp to the pixel range" {
-  ff_ref_dct_init()
+  @shared.ff_ref_dct_init()
   let block0 : Array[Int32] = Array::make(64, 0)
   block0[0] = 2048
   let put : Array[Int32] = Array::make(64, 0)
-  ff_simple_idct_put_int16_8bit(put, 8, dup(block0))
+  @shared.ff_simple_idct_put_int16_8bit(put, 8, dup(block0))
   let add : Array[Int32] = Array::make(64, 40)
-  ff_simple_idct_add_int16_8bit(add, 8, dup(block0))
+  @shared.ff_simple_idct_add_int16_8bit(add, 8, dup(block0))
   for i = 0; i < 64; i = i + 1 {
     assert_eq(put[i], 255)
     assert_eq(add[i], 255)
@@ -249,7 +249,7 @@ test "idctdsp: clamped pixel helpers follow av_clip_uint8" {
   block[6] = 128
   block[7] = 255
   let px : Array[Int32] = Array::make(64, 7)
-  ff_put_pixels_clamped_c(block, px, 8)
+  @shared.ff_put_pixels_clamped_c(block, px, 8)
   assert_eq(px[0], 0)
   assert_eq(px[1], 0)
   assert_eq(px[2], 1)
@@ -262,7 +262,7 @@ test "idctdsp: clamped pixel helpers follow av_clip_uint8" {
   assert_eq(px[63], 0)
 
   let px2 : Array[Int32] = Array::make(64, 200)
-  ff_add_pixels_clamped_c(block, px2, 8)
+  @shared.ff_add_pixels_clamped_c(block, px2, 8)
   assert_eq(px2[0], 199)
   assert_eq(px2[3], 255)
   assert_eq(px2[4], 0)
@@ -270,7 +270,7 @@ test "idctdsp: clamped pixel helpers follow av_clip_uint8" {
   assert_eq(px2[63], 200)
 
   let px3 : Array[Int32] = Array::make(64, 0)
-  put_signed_pixels_clamped_c(block, px3, 8)
+  @shared.put_signed_pixels_clamped_c(block, px3, 8)
   assert_eq(px3[0], 127)
   assert_eq(px3[3], 255)
   assert_eq(px3[4], 0)
@@ -281,18 +281,18 @@ test "idctdsp: clamped pixel helpers follow av_clip_uint8" {
 
 ///|
 test "idctdsp: scan-table permutations" {
-  let none = ff_init_scantable_permutation(0)
+  let none = @shared.ff_init_scantable_permutation(0)
   assert_eq(none[0], 0)
   assert_eq(none[63], 63)
-  let mpeg2 = ff_init_scantable_permutation(1)
+  let mpeg2 = @shared.ff_init_scantable_permutation(1)
   assert_eq(mpeg2[1], 4)
   assert_eq(mpeg2[2], 1)
   assert_eq(mpeg2[3], 5)
   assert_eq(mpeg2[8], 8)
-  let transpose = ff_init_scantable_permutation(2)
+  let transpose = @shared.ff_init_scantable_permutation(2)
   assert_eq(transpose[1], 8)
   assert_eq(transpose[8], 1)
-  let parttrans = ff_init_scantable_permutation(3)
+  let parttrans = @shared.ff_init_scantable_permutation(3)
   assert_eq(parttrans[1], 8)
   assert_eq(parttrans[8], 1)
   let src : Array[Int32] = Array::make(64, 0)
@@ -300,7 +300,7 @@ test "idctdsp: scan-table permutations" {
     src[i] = i
   }
   let dst : Array[Int32] = Array::make(64, 0)
-  ff_permute_scantable(dst, src, transpose)
+  @shared.ff_permute_scantable(dst, src, transpose)
   assert_eq(dst[1], 8)
   assert_eq(dst[8], 1)
 }

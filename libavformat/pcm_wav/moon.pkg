@@ -1,1 +1,4 @@
-// This package has no dependency on the general-purpose demuxers or codecs.
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/wav_decode",
+  "milkbobo/ffmpeg-moonbit/restricted/wav_encode",
+}

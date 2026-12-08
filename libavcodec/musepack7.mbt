@@ -297,11 +297,11 @@ fn mpc_synthesize(
     for row in 0..<36 {
       let offset = offsets[ch]
       let pos = row * 32
-      dct32(synth[ch], offset, subbands[ch], pos)
-      dither = apply_window(
+      @shared.dct32(synth[ch], offset, subbands[ch], pos)
+      dither = @shared.apply_window(
         synth[ch],
         offset,
-        synth_window,
+        @shared.synth_window,
         dither,
         output[ch],
         pos,
