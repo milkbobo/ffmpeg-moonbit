@@ -6,7 +6,6 @@ import {
   "milkbobo/ffmpeg-moonbit/libavcodec/av1_mc_core",
   "milkbobo/ffmpeg-moonbit/libavcodec/aac_mdct_tx",
   "milkbobo/ffmpeg-moonbit/libavcodec/wmavoice_tx_simd",
-  "milkbobo/ffmpeg-moonbit/libavcodec/g722_dsp_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/takdsp_v128",
   "milkbobo/ffmpeg-moonbit/restricted/lossless_dsp_v128",
   "milkbobo/ffmpeg-moonbit/libavcodec/lossless_audiodsp_v128",

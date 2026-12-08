@@ -142,3 +142,43 @@ pub fn BitReader::read_se(self : BitReader) -> Int32 {
     -(v >> 1)
   }
 }
+
+///|
+/// LSB-first `GetBitContext` (`TtaBits`), a copy of the root `tta.mbt`
+/// original (TTA stays in the root with the other lossless codecs) — the
+/// GSM WAV49 packing reads its frames with it on 2026-12-08.
+pub struct TtaBits {
+  data : BytesView
+  mut pos : Int32
+}
+
+///|
+pub fn TtaBits::new(data : BytesView) -> TtaBits {
+  { data, pos: 0, }
+}
+
+///|
+pub fn TtaBits::bits_left(self : TtaBits) -> Int32 {
+  self.data.length() * 8 - self.pos
+}
+
+///|
+/// One LSB-first bit; zero past the end.
+pub fn TtaBits::bit(self : TtaBits) -> UInt32 {
+  let p = self.pos
+  self.pos = p + 1
+  if p < 0 || p >= self.data.length() * 8 {
+    return 0U
+  }
+  (self.data[p / 8].to_uint() >> (p % 8)) & 1U
+}
+
+///|
+/// `get_bits` for the little-endian reader: the first bit is the LSB.
+pub fn TtaBits::read(self : TtaBits, n : Int32) -> UInt32 {
+  let mut v : UInt32 = 0
+  for i = 0; i < n; i = i + 1 {
+    v = v | (self.bit() << i)
+  }
+  v
+}

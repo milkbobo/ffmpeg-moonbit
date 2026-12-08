@@ -11,3 +11,4 @@ restricted/shared/shared.core
 restricted/vorbisdsp_v128/vorbisdsp_v128.core
 restricted/wav_decode/wav_decode.core
 restricted/wav_encode/wav_encode.core
+restricted/g722_dsp_v128/g722_dsp_v128.core

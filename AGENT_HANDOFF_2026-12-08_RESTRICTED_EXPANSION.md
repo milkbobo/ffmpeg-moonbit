@@ -1,9 +1,10 @@
 # 交接：受限构建扩展（无专利格式物理搬迁）
 
-日期：2026-12-08。状态：**批次 1（图像全家）+ 音频批次 2 全部完成
-（FLAC/PCM/MP1/2/3/Opus/Vorbis），双端构建绿、全模块 `moon check`
-0 errors、libavformat 1386/1386 与受限包测试全绿。下一步从「下一步」
-第 5 步（音频批次 3）开始。**
+日期：2026-12-08。状态：**批次 1（图像全家）+ 音频批次 2（FLAC/PCM/
+MP1/2/3/Opus/Vorbis）+ 音频批次 3（G.7xx/GSM/G.723.1/Speex/MACE/
+ADPCM/DPCM）全部完成，双端构建绿、全模块 `moon check` 0 errors、
+libavformat 1386/1386 与受限包测试全绿。下一步从「下一步」
+第 7 步（音频批次 4）开始。**
 本文件是唯一交接入口，配合 [doc/FORMAT_DISTRIBUTION.md](doc/FORMAT_DISTRIBUTION.md) 阅读。
 
 ## 0. 当前状态（接手第一件事）
@@ -173,6 +174,51 @@ BMP、PCX、DPX、TGA、SunRaster、SGI、Radiance HDR，各三层。
 - 验证：全模块 check 0 errors；image_decode 38/38、image_encode 6/6、
   float_dsp 10/10、vorbisdsp 1/1、libavformat 1386/1386。
 
+### 音频批次 3：G.7xx/GSM/G.723.1/Speex/MACE/通用 ADPCM（已完成，双端绿）——**批次 3 全部收官**
+
+范围（比交接第 6 步字面更宽）：`g711`/`g722`/`g722_encode`/`g722_dsp_v128/`
+（子包第六例）/`g726`/`g726_encode`/`gsm`/`gsm_encode`/`g7231`/
+`g7231_tables`/`speex_*`（6 文件）/`mace*`（2 文件）/`adpcm*`（除
+psx/thp/afc）+ DPCM 家族（`aiff_dpcm`/`derf_wady_dpcm`/`gremlin_dpcm`/
+`roq_dpcm`/`sol_dpcm`/`xan_dpcm`/`ws_snd1`/`retro_audio`）。
+要点：
+- **shared 三个新 core**：`adpcm_core.mbt`（表 + `AdpcmChannel` pub(all) +
+  `channel_new`/`clip_int16`/`clip`/`sign16`/`le16`/`div_trunc`/
+  `wav_block_samples`）、`g722_core.mbt`（表 + `G722Band` pub(all) + 全部
+  预测/QMF 帮手——apply_qmf 两 #cfg 变体进 shared，shared moon.pkg 增
+  g722_dsp_v128 import）、`gsm_core.mbt`（`gsm_mult` + **LAR/APCM 公共件
+  整段**——gsm 编码器与解码器共用 LAR 量化机制，侦察阶段漏看、check 才
+  咬出）。`bit_reader.mbt` 增 `TtaBits` pub 副本（GSM WAV49 用；原件留
+  根包 tta.mbt）。
+- **混合文件按方向拆分**（decode→image_decode、encode→image_encode）：
+  `g711`、`adpcm_swf`、`adpcm_alp`、`adpcm_argo`、`adpcm_ima_game`、
+  `roq_dpcm`、`adpcm.mbt`（shared core / decode 本体）。
+- **跨包方法处理**：`G726Decoder::quantize_sample` 从 encode 文件**移入**
+  image_decode/g726.mbt 并放开 pub（MoonBit 不允许跨包定义方法——无孤儿
+  方法先例）；`G726Decoder::step`/`g726_log2_16bit` 放开 pub；encode 侧
+  经 `@image_decode.g726_decoder_new` 构造后调 pub 方法。
+- **image_decode 侧扩 pub**：`adpcm_ima_expand(_multiply)`/`ms_expand`/
+  `yamaha_expand`（wav/swf 编码复用）、`alp_expand`、`argo_predict/_expand`、
+  `g711_alaw/ulaw_to_linear`（encode 文件引用）。
+- **根包缩编副本**：`libavcodec/adpcm_core.mbt`（`AdpcmChannel` +
+  `channel_new`/`clip_int16`/`clip`/`sign16`）供 thp/psx/afc/rsd/adx/qoa
+  留守用户（adx_encode/qoa_encode 用 `adpcm_clip`——check 咬出）。
+  注意根包副本 `AdpcmChannel` 只有 `sample1/sample2` 是 mut（其余字段
+  留守用户不写，pub struct 非 mut 字段 + warning-as-error 咬出）。
+- 文档块处理（坑 17 的另一解法）：duck/swf/aiff/mace/retro/ws_snd1 的
+  ```mbt check``` 文档块引用 `@libavcodec` 但符号就在本包——**直接去限定**
+  保住文档测试，不必降级 ```text```。
+- 根包 gsm_encode 的 `{ val: 0, }` 原来借用 dca_decode 的 priv `DcaRef`——
+  image_encode 本地建 `GsmBitCursor`。
+- 桥新增：image_decode 块 12+5 个类型（Adpcm*/G722/G726/G7231/Gsm/Mace/
+  Speex/DPCM 家族）+ 24 值符号；image_encode 块 `GsmEncoder`/`AdpcmWavEncoding`
+  类型 + 13 编码入口；@shared 块 `adpcm_wav_block_samples`。
+- 白名单：+59 条（shared 3、g722_dsp_v128 4、image_decode 33、
+  image_encode 12……含 wbtest/moon.pkg/mbti）；compiled-packages +1
+  （g722_dsp_v128.core）。
+- 验证：受限构建 0 errors、全模块 check 0 errors、libavformat 1386/1386、
+  image_decode+image_encode+shared 60/60、g722_dsp_v128 3/3。
+
 ## 3. 机制备忘
 
 - **两级桥**：`libavcodec/still_image/exports.mbt`（子包，`pub using
@@ -231,8 +277,17 @@ BMP、PCX、DPX、TGA、SunRaster、SGI、Radiance HDR，各三层。
     构造帮助函数（见 shared/opus_celt_math.mbt 的
     `opus_celt_spectrum_error`）。
 17. 根包迁移文件的 ```mbt check``` 文档块若引用 `@libavcodec`，check 报
-    [4037]；降级为 ```text``` 围栏时注意真实格式是 `/// ```mbt check`
-    （带后缀），正则要 `\b` 收尾。
+    [4037]；两种解法：(a) 符号就在本包时**直接去限定**，文档测试保留
+    （批次 3 大多数文档块如此）；降级为 ```text``` 围栏时注意真实格式是
+    `/// ```mbt check`（带后缀），正则要 `\b` 收尾。
+18. **MoonBit 不允许跨包定义方法**（全库无孤儿方法先例）——g726 编码器
+    复用解码状态，`quantize_sample` 方法只能移进类型所在包放开 pub，
+    encode 侧经 `@image_decode.` 调用。
+19. 根包 priv 结构可被同包其他文件的结构体字面量借用（`{ val: 0, }` 命中
+    dca_decode 的 `DcaRef`）——文件迁走后要给新包补本地结构体。
+20. PS5 批量 pubify 正则要写 `^(let|fn) 名\b`——漏掉前缀时 `^名\b` 不匹配
+    （行首是 `let`），替换静默零命中；替换串用回调 `{ param($m) 'pub ' +
+    $m.Value }` 最稳。
 
 ## 5. 下一步（按序）
 
@@ -241,10 +296,10 @@ BMP、PCX、DPX、TGA、SunRaster、SGI、Radiance HDR，各三层。
 3. ~~音频批次 2 余下：MP1/2/3~~（已完成，见第 2 节）。
 4. ~~音频批次 2 余下：Opus~~（已完成，见第 2 节）。
 5. ~~音频批次 2 余下：Vorbis~~（已完成，见第 2 节）。**批次 2 全部收官。**
-6. **音频批次 3（下一个）**：`g711`/`g722*`/`g726*`/`gsm*`/`g7231*`/`speex_*`/`mace*`/
-   通用 ADPCM（`adpcm.mbt` 等，**不含** `adpcm_psx/thp/afc` 与 `adx*`/`rsd_dsp`）。
-   注意：gsm/g7231/speex 等还在根包用 `clip_int16`（根包缩编副本已备好，
-   迁走后根包副本可再瘦身）。
+6. ~~音频批次 3：`g711`/`g722*`/`g726*`/`gsm*`/`g7231*`/`speex_*`/`mace*`/
+   通用 ADPCM + DPCM 家族~~（已完成，见第 2 节）。**批次 3 全部收官。**
+   注：根包 `adpcm_core.mbt` 缩编副本（thp/psx/afc/rsd/adx/qoa 用）中
+   `clip_int16` 与 mp3_dsp 缩编副本重复，批次 5 收官时可合并瘦身。
 7. 批次 4：`alac*`/`wavpack*`/`tta*`/`shorten`/`musepack*`/`qoa*`/`ape`/
    `mlp_decode`/`dsd`/`dst`——**注意 alac 依赖 flac 编码帮手（已过桥），
    alacdsp_v128 子包随批迁**；musepack 迁走后根包 `@shared.` 三处引用随包走。
@@ -263,10 +318,10 @@ moon build --target wasm --release --target-dir _build/restricted restricted/cmd
 moon check --target wasm
 moon test --target wasm-gc --no-render -p milkbobo/ffmpeg-moonbit/libavformat
 ```
-最后一个已知绿的组合（Vorbis 批次后，批次 2 收官）：受限构建 0 errors、
+最后一个已知绿的组合（批次 3 收官）：受限构建 0 errors、
 全模块 `moon check` 0 errors、libavformat 1386/1386、受限包与 fixture
-测试全绿（image_decode 38/38、image_encode 6/6、shared 5/5、mpegaudiodsp
-2/2、opusdsp 2/2、float_dsp 10/10、vorbisdsp 1/1、lossless_dsp 12/12、
-opus_encode_vectors 7/7、hybrid 1/1）。libavcodec
-根包整包测试在本机跑不了（既有限制，
+测试全绿（image_decode 49/49、image_encode 6/6、shared 5/5、
+g722_dsp_v128 3/3、mpegaudiodsp 2/2、opusdsp 2/2、float_dsp 10/10、
+vorbisdsp 1/1、lossless_dsp 12/12、opus_encode_vectors 7/7、hybrid 1/1）。
+libavcodec 根包整包测试在本机跑不了（既有限制，
 见第 4 节坑 12）。
