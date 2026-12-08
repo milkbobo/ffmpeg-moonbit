@@ -869,6 +869,50 @@ fn mpegps_hevc_units(
 }
 
 ///|
+/// Split an MPEG-1/2 elementary stream into pictures, the way the mpegvideo
+/// parser does: a picture runs from its sequence / group start code up to the
+/// next one. An I picture (with the group header in front of it) is a
+/// keyframe.
+fn mpegps_m12_units(es : Bytes) -> Array[(Int64, Bytes, Bool)] {
+  let out : Array[(Int64, Bytes, Bool)] = []
+  let n = es.length()
+  let mut start = -1
+  let mut keyframe = false
+  let mut have_picture = false
+  for i in 0..<(n - 5) {
+    if es[i].to_int() == 0 &&
+      es[i + 1].to_int() == 0 &&
+      es[i + 2].to_int() == 1 {
+      let code = es[i + 3].to_int()
+      if code == 0x00 {
+        // picture_coding_type is in the second byte after the start code
+        let intra = ((es[i + 5].to_int() >> 3) & 7) == 1
+        if have_picture {
+          out.push((start.to_int64(), es[start:i].to_owned(), keyframe))
+          start = i
+        } else if start < 0 {
+          start = i
+        }
+        keyframe = intra
+        have_picture = true
+      } else if code == 0xB3 || code == 0xB8 {
+        if have_picture {
+          out.push((start.to_int64(), es[start:i].to_owned(), keyframe))
+          start = i
+          have_picture = false
+        } else if start < 0 {
+          start = i
+        }
+      }
+    }
+  }
+  if start >= 0 && have_picture {
+    out.push((start.to_int64(), es[start:].to_owned(), keyframe))
+  }
+  out
+}
+
+///|
 /// Stamp access units with the timestamp of the PES packet they start in.
 fn mpegps_stamp_units(
   units : Array[(Int64, Bytes, Bool)],
@@ -920,12 +964,16 @@ fn mpegps_playback_open(
     if st.media_type != MediaType::Audio {
       let mut extradata : Bytes? = None
       if st.media_type == MediaType::Video &&
-        (st.codec == "h264" || st.codec == "hevc") {
+        (st.codec == "h264" ||
+        st.codec == "hevc" ||
+        st.codec == "mpeg1video" ||
+        st.codec == "mpeg2video") {
         // The Program Stream packetises video at pack boundaries, not per
-        // picture, and carries no avcC/hvcC: reassemble the elementary stream,
+        // picture, and carries no avcC/hvcc: reassemble the elementary stream,
         // split it into access units (as FFmpeg's full-stream parser does)
-        // and hand the first PES (an IDR with the parameter set NALs in
-        // front) to the decoder as Annex B extradata, the path MPEG-TS takes.
+        // and, for H.264, hand the first PES (an IDR with the parameter set
+        // NALs in front) to the decoder as Annex B extradata, the path MPEG-TS
+        // takes.
         let es_bytes : Array[Byte] = []
         let pes_marks : Array[(Int32, Int64)] = []
         for pkt in demux.packets {
@@ -934,7 +982,8 @@ fn mpegps_playback_open(
               Ok(b) => b
               Err(e) => raise DemuxError(e)
             }
-            if extradata is None {
+            if extradata is None && st.codec != "mpeg1video" &&
+              st.codec != "mpeg2video" {
               extradata = Some(payload)
             }
             let ts = if pkt.pts != av_nopts_value { pkt.pts } else { pkt.dts }
@@ -947,6 +996,7 @@ fn mpegps_playback_open(
         if !es_bytes.is_empty() {
           let es = Bytes::from_array(es_bytes)
           let units : Array[(Int64, Bytes, Bool)] = match st.codec {
+            "mpeg1video" | "mpeg2video" => mpegps_m12_units(es)
             "h264" =>
               match @libavcodec.ff_h264_split_access_units(es) {
                 Ok(list) => list.map(au => (au.pos, au.data, au.is_keyframe))

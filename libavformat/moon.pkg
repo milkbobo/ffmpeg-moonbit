@@ -2,6 +2,7 @@ import {
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/libswresample" @swr,
   "milkbobo/ffmpeg-moonbit/libavcodec",
+  "milkbobo/ffmpeg-moonbit/libavcodec/mpeg12",
   "moonbitlang/core/double",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",

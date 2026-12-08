@@ -20987,3 +20987,17 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **测试**：`resample_fma_model_wbtest.mbt` 新增，LCG 输入对 numpy FMA3 模型 4096 样本逐位一致；`resample_v128_wbtest.mbt` 的参考实现改为 8 路结构；`swresample_realdata_test.mbt` 的 5 组 docker 向量全部 0 mismatch（原允许 3/6/2/4/1）；`libavformat/playback_resample_test.mbt` 的 48k→8k 向量改为 byte-exact。`libswresample` wasm 与 wasm-gc 各 25/25，`libavformat` wasm-gc 1376/1376，`libavfilter` 32/32 与 31/31，`cmd/decode-audio` 8/8；两个后端 `moon check` 0 error。
 - **对拍**（`scratch/audio_fx/compare.py`，55 条）：整数 PCM 输入的 34 条全部逐字节一致（含原 DIFF 的 7 条 `aresample` 链）。剩余 14 条是 AAC/MP3 输入（§769 已知差异 3）与 `tempo_s24`（已知差异 2），不在本片范围。
 - 坑：numpy 模型里 `bessel_i0(0)` 初值写成 0 导致 Kaiser 窗全错，表现为处处差 1 LSB 以上；`String::to_bytes()` 在本机工具链下输出 UTF-16 字节而非 UTF-8，base64 字面量必须用 `b"..."` Bytes 直接传 `av_base64_decode`；`decode-audio --format caf_f32le` 导出的 CAF `data` chunk 头是 4 字节 type + 8 字节 size + 4 字节 edit count，payload 从偏移 16 起。
+
+
+## §771 MPEG-1/2 视频解码器与 PS/TS 播放（2026-12-08）
+
+- **解码器**：子包 `libavcodec/mpeg12/`（`mpeg12_dec.mbt`、`mpeg12_dec_head.mbt`、`mpeg12_dec_mb.mbt`、`mpeg12_dec_mc.mbt`、`mpeg12_dec_tables.mbt`），移植 `D:/project/FFmpeg`（n9.0.3）的 `mpeg12dec.c`、`mpeg12.c` 以及 `mpegvideo_motion.c` / `mpegvideo_dec.c` 的 MPEG-1/2 路径。公开接口 `Mpeg12Decoder`（`new` / `decode` / `flush` / `reset` / `error_count`）和 `Mpeg12Frame`（已裁剪的三个平面依次紧排，附 `pict_type`、`interlaced_frame`、`top_field_first`、`repeat_pict`）。
+- **范围**：8 位 4:2:0 / 4:2:2 / 4:4:4，帧图像与场图像，I/P/B，frame / field / 16x8 / dual-prime 运动方式；量化矩阵扩展、非线性量化、alternate scan、intra VLC、10 位 DC 精度、`repeat_first_field`、`low_delay`。系数按自然顺序存放后直接送 IDCT（上游先置换再送 IDCT，两步抵消）。
+- **播放链路**：`VideoDec::Mpeg12`，`mpeg1video` / `mpeg2video` 经 `VideoDecoder::open` 打开，`finish_video` flush 出最后一帧。MPEG-PS 的视频 PES 按 pack 边界切分，`mpegps_playback_open` 把 MPEG-1/2 裸流重组后按图片切成接入单元（`mpegps_m12_units`，与 mpegvideo 解析器一致），沿用 H.264/HEVC 的打时间戳逻辑；MPEG-TS 的 PES 本来就按图片分包，不用改。`extract-frame` 对 `.mpg` / `.ts` 可直接抽帧。
+- **裸流向量**：`libavcodec/mpeg12_vectors/` **14/14**，帧 MD5 和逐帧标志与 FFmpeg 9.0.3 一致。样本为 8 条 lavfi 编码流（逐行/隔行/底场先/MPEG-1/静态跳宏块/非线性量化等选项/4:2:2/大运动）、3 条位级补丁流（`low_delay`、`repeat_first_field`、量化矩阵扩展）、3 条 FATE 截取（`mpeg2_field_encoding.ts` 的场图像、`hhi_burst_422_short.bits` 的 4:2:2 隔行、`matrixbench_mpeg2.lq1.mpg`）。
+- **容器向量**：`libavformat/mpeg12_playback_vectors_wbtest.mbt` **5/5**，PS（场图像 + B 场、MPEG-1、3:2 pulldown）与 TS（B 帧、隔行帧）带 MP2 音轨，经 `MediaFile` / `VideoDecoder` 解码的帧序列与参考 `framemd5` 逐帧一致。
+- **对拍定音的几处 C 语义**：帧间块首比特为 0 时不消耗它，交流 VLC 从这一位开始读；EOB 是紧随的两位 `10`；MPEG-1 帧内块没有失配控制，转义系数先取绝对值再量化；场图像的运动补偿用场行距（帧行距 × 2），`bottom_field` / `field_select` 的单行偏移用帧行距；第二场的两条路径都要分配占位参考帧（缺前向给灰 128、缺后向给 0，数组新分配）。
+- **脚本**：生成与对拍脚本在 `scripts/mpeg12/`（裸流、补丁流、PS/TS 样本、参考解码器的宏块轨迹），再生成步骤见该目录的 `README.md`；测试由 `scripts/emit_mpeg12_vectors.py` 和 `scripts/emit_mpeg12_playback_vectors.py` 生成。
+- **未做**：错误隐藏（坏 slice 丢弃，`error_count` 报数）、A.53 / SCTE-20 / DVD 字幕、AFD、立体 3D side data、slice 线程、硬件加速、`lowres`；4:4:4 无样本；裸 `.m2v` 没有解封装器，AVI / MXF / LXF / GXF 里的 MPEG 轨没接到解码器。
+- **回归**：`moon test libavformat --target wasm-gc --no-render` **1381/1381**；`moon test libavcodec/mpeg12_vectors` **14/14**；libavcodec 的 77 个子包共 509 项全部通过；`moon check`（默认与 `wasm-gc`）**0 error**，mpeg12 相关文件无 warning；`python scripts/check_port_notices.py` 通过。`libavcodec` 根包自身的测试在本机启动不了（`moon test` 给 moonrun 的参数列出整包文件，超出 Windows 命令行长度，把新文件移出根包后依然如此），本轮没有跑到。
+- 交接文档：`doc/handoff/AGENT_HANDOFF_2026-12-08_MPEG12.md`。本轮改动未提交。

@@ -7109,6 +7109,7 @@ pub(all) enum VideoDec {
   Hevc(Int32)
   Vp9(@libavcodec.Vp9Decoder)
   Av1(@libavcodec.Av1Decoder)
+  Mpeg12(@mpeg12.Mpeg12Decoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -7277,6 +7278,13 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     "av1" =>
       {
         dec: Av1(@libavcodec.Av1Decoder::new()),
+        width: info.width,
+        height: info.height,
+        pending: [],
+      }
+    "mpeg1video" | "mpeg2video" =>
+      {
+        dec: Mpeg12(@mpeg12.Mpeg12Decoder::new()),
         width: info.width,
         height: info.height,
         pending: [],
@@ -7621,12 +7629,35 @@ pub fn VideoDecoder::decode(
         }
         Err(e) => raise DecodeError(e)
       }
+    Mpeg12(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.decode(pkt.data) {
+        frames.push({ data: Raw(playback_m12_frame(f)) })
+      }
+      frames
+    }
     Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
         Ok(None) => []
         Err(e) => raise DecodeError(e)
       }
+  }
+}
+
+///|
+/// Wrap a decoded MPEG-1/2 picture: its planes are already the packed planar
+/// layout of `RawVideoFrame`.
+fn playback_m12_frame(f : @mpeg12.Mpeg12Frame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: 8,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: true,
+    data: f.data,
   }
 }
 
@@ -7639,6 +7670,13 @@ pub fn VideoDecoder::finish_video(
   pixel_budget? : Int64,
 ) -> Array[VideoFrame] raise MediaError {
   match self.dec {
+    Mpeg12(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.flush() {
+        frames.push({ data: Raw(playback_m12_frame(f)) })
+      }
+      frames
+    }
     Hevc(nal_length_size) => {
       if self.pending.length() == 0 {
         return []

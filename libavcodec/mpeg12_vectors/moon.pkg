@@ -1,0 +1,4 @@
+import {
+  "milkbobo/ffmpeg-moonbit/libavcodec/mpeg12",
+  "milkbobo/ffmpeg-moonbit/libavutil",
+} for "test"
