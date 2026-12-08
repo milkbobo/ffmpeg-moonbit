@@ -71,6 +71,30 @@ test "volume, rate and tempo filters parse like FFmpeg options" {
 }
 
 ///|
+test "areverse and finite aloop accept filter chain options" {
+  match
+    decode_audio_parse_edits(
+      "areverse,aloop=2:8:3,aloop=size=4:start=2:loop=1,aloop",
+    )[:] {
+    [Reverse, Loop(2L, 8L, 3L), Loop(1L, 4L, 2L), Loop(0L, 0L, 0L)] => ()
+    _ => fail("unexpected reverse and loop filters")
+  }
+  for
+    spec in [
+      "areverse=1", "aloop=-1:2", "aloop=1:-2", "aloop=1:2:-1", "aloop=1:2:0:1",
+      "aloop=size=2147483648", "aloop=time=2s",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(spec))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=spec)
+  }
+}
+
+///|
 test "aformat takes the first layout and aresample takes a rate" {
   match decode_audio_parse_edits(
     "aformat=channel_layouts=5.1|stereo,aformat=cl=quad,aresample=16000,aresample=sample_rate=8000,aresample=r=48000,aresample",

@@ -266,7 +266,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --silencedetect "0.5:-60dB"
 
 ### 音频裁切、延迟与补静音
 
-`decode-audio --af` 按顺序执行逗号分隔的 `atrim`、`adelay` 与 `apad`。每项以当前 PCM 的起点和采样率为准，滤镜链在交叉淡化之后、首尾淡化和静音检测之前执行。
+`decode-audio --af` 按顺序执行逗号分隔的音频滤镜。每项以当前 PCM 的起点和采样率为准，滤镜链在交叉淡化之后、首尾淡化和静音检测之前执行。
 
 ```sh
 moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=4.5,adelay=80|120,apad=whole_dur=4" --output edited.wav
@@ -275,6 +275,19 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `atrim` 按半开区间保留样本。用 `start_sample`、`end_sample` 指定样本位置，或用 `start`、`end` 指定时间。`duration` 可代替结束位置。
 - `adelay` 用 `|` 分隔各声道延迟。默认单位为毫秒，也接受 `ms`、整数秒的 `s` 和整数样本的 `S`。`all=1` 将最后一个延迟值用于剩余声道。
 - `apad` 用 `pad_len` 或 `pad_dur` 指定追加量，也可用 `whole_len` 或 `whole_dur` 指定补齐后的最短长度。
+- `areverse` 倒放整段音频，保持声道顺序。
+- `aloop=loop=2:size=8000:start=0` 从样本 0 开始取最多 8000 个样本，额外播放两遍，再继续播放余下的音频。当前支持有限次数和样本位置。实现按完整 PCM 缓冲区定位片段，当 `start` 位于 FFmpeg 输入音频帧内部时，输出可能与上游不同。
+- `afade=t=out:st=2:d=0.5:c=tri` 从当前 PCM 的第 2 秒开始做 0.5 秒线性淡出。也可用 `ss` 和 `ns` 指定起始样本和长度。曲线可沿用 `--fade-in` 和 `--fade-out` 支持的名称。
+- `aecho=0.8:0.9:60|120:0.3|0.2` 添加两次回声，延迟单位为毫秒，每个延迟对应一个衰减系数。输出会保留最后的回声尾音。
+- `highpass=f=80,lowpass=f=3500` 衰减 80 Hz 以下的低频和 3500 Hz 以上的高频。支持一阶或二阶（`p=1` 或 `p=2`）、带宽类型和数值（`t`、`w`）、混合比例（`m`）和系数归一化（`n`）。使用双精度、直接 I 型，对全部声道处理。
+- `equalizer=f=2500:t=q:w=1:g=4` 提升 2500 Hz 附近的频段，`g` 指定增益（dB）。`bandreject=f=50:t=h:w=8` 用陷波滤镜抑制 50 Hz 附近的交流嗡声。两者均为二阶，支持与高通、低通相同的带宽、混合及归一化选项。
+- `bass=f=120:g=4,treble=f=3500:g=-3` 提升低频并削减高频。`f` 指定搁架的过渡频率，`g` 指定增益（dB）。默认使用二阶滤波，可用 `p=1` 切换为一阶。
+- `acompressor=threshold=-18dB:ratio=3:attack=10:release=150` 压缩超过阈值的音量峰值。`agate=threshold=-40dB:range=0.05` 衰减阈值以下的底噪。两者使用当前音频作检测输入，所有声道共用同一个增益包络，`attack` 和 `release` 的单位为毫秒。`agate` 的 `mode=upward` 需要正的线性阈值。
+- `extrastereo=m=1.5` 放大左右声道的差异，`m=0` 消除声道差异，`m=-1` 交换左右声道。`stereowiden=delay=20:feedback=0.3:crossfeed=0.3:drymix=0.8` 使用延迟和交叉馈送拓宽声场，`delay` 的单位是毫秒。两个滤镜都将输入转换为双声道后处理。
+- `alimiter=limit=0.8:attack=5:release=50:level=0:latency=1` 使用前瞻限制各声道的采样峰值。`level=0` 关闭自动增益，`latency=1` 补偿前瞻延迟并保留尾部样本。`attack` 和 `release` 的单位是毫秒。
+- `silenceremove=start_periods=1:start_threshold=-50dB:stop_periods=-1:stop_duration=0.25:stop_threshold=-50dB` 去掉开头静音，并在检测到持续静音时停止输出，恢复有声后继续。支持 `rms`、`avg`、`peak` 三种检测方式，以及 `any`、`all` 声道判定。输出使用连续时间轴。
+- `pan=stereo|FL=FR|FR=FL` 交换左右声道，`pan=mono|c0<FL+FR` 将左右声道等权混合成单声道。`=` 使用指定增益，`<` 按该行增益绝对值之和归一化。可用声道名或 `c0`、`c1` 等索引指定输入，分配的输出声道布局会随音频导出。16 位加权混音使用 FFmpeg 标量路径的系数精度，增益较大时可能与 FFmpeg 的 SIMD 路径产生低位差异。
+- `dcshift=shift=-0.05` 将所有声道的采样值下移 0.05，用于修正已知的直流偏移。`asoftclip=type=tanh:threshold=0.8:oversample=4` 使用双精度软削波平滑峰值，并做 4 倍过采样。支持 `hard`、`tanh`、`atan`、`cubic`、`exp`、`alg`、`quintic`、`sin` 和 `erf` 曲线。
 
 ### 音量、变速变调、声道转换与重采样
 

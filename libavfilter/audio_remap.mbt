@@ -73,9 +73,9 @@ const SQRT1_2 : Double = 0.70710678118654752440
 ///|
 fn rematrix_popcount(mask : UInt32) -> Int32 {
   let mut count = 0
-  let mut bits = mask.reinterpret_as_int()
-  while bits != 0 {
-    count = count + (bits & 1)
+  let mut bits = mask
+  while bits != 0U {
+    count = count + (bits & 1U).reinterpret_as_int()
     bits = bits >> 1
   }
   count
@@ -442,14 +442,28 @@ pub fn audio_remap(
   }
   let in_channels = rematrix_channels(in_mask)
   let out_channels = rematrix_channels(out_mask)
-  let inputs_in = in_channels.length()
   let coefficient = fn(out : Int32, in_ : Int32) {
     matrix[out_channels[out] * 11 + in_channels[in_]]
   }
+  Ok(rematrix_mix(samples, first.length(), out_channels.length(), coefficient, domain, in_mask, out_mask))
+}
+
+///|
+fn rematrix_mix(
+  samples : Array[Array[Double]],
+  length : Int32,
+  outputs : Int32,
+  coefficient : (Int32, Int32) -> Double,
+  domain : RematrixDomain,
+  in_mask : UInt32,
+  out_mask : UInt32,
+) -> Array[Array[Double]] {
+  let inputs_in = samples.length()
+  let integer = !(domain is Float)
   // `swri_rematrix_init`: native coefficients and the clipping decision.
-  let native = Array::make(out_channels.length() * inputs_in, 0.0)
+  let native = Array::make(outputs * inputs_in, 0.0)
   let mut maxsum = 0L
-  for out in 0..<out_channels.length() {
+  for out in 0..<outputs {
     let mut remainder = 0.0
     let mut sum = 0L
     for in_ in 0..<inputs_in {
@@ -468,7 +482,7 @@ pub fn audio_remap(
   }
   let clip = domain is Int16 && maxsum > 32768L
   // The inputs that contribute to each output, in channel order.
-  let inputs = Array::makei(out_channels.length(), fn(out) {
+  let inputs = Array::makei(outputs, fn(out) {
     let row = []
     for in_ in 0..<inputs_in {
       if coefficient(out, in_) != 0.0 {
@@ -484,14 +498,13 @@ pub fn audio_remap(
     (in_mask == AV_CH_LAYOUT_5POINT1 ||
       in_mask == AV_CH_LAYOUT_5POINT1_BACK ||
       wide) &&
-    matrix[2] == matrix[13] &&
-    matrix[3] == matrix[14] &&
-    matrix[1] == 0.0 &&
-    matrix[5] == 0.0 &&
-    matrix[11] == 0.0 &&
-    matrix[15] == 0.0 &&
-    (!wide || (matrix[18] == 0.0 && matrix[28] == 0.0))
-  let length = first.length()
+    coefficient(0, 2) == coefficient(1, 2) &&
+    coefficient(0, 3) == coefficient(1, 3) &&
+    coefficient(0, 1) == 0.0 &&
+    coefficient(0, 5) == 0.0 &&
+    coefficient(1, 0) == 0.0 &&
+    coefficient(1, 4) == 0.0 &&
+    (!wide || (coefficient(0, 7) == 0.0 && coefficient(1, 6) == 0.0))
   let int_samples : Array[Array[Int64]] = if integer {
     samples.map(plane => {
       plane.map(sample => {
@@ -501,7 +514,7 @@ pub fn audio_remap(
   } else {
     []
   }
-  let output = Array::makei(out_channels.length(), fn(out) {
+  Array::makei(outputs, fn(out) {
     let row_inputs = inputs[out]
     let native_at = fn(in_ : Int32) { native[out * inputs_in + in_] }
     if row_inputs.is_empty() {
@@ -586,5 +599,4 @@ pub fn audio_remap(
       value.to_double()
     })
   })
-  Ok(output)
 }

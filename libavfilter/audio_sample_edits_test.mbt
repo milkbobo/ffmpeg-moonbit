@@ -58,3 +58,39 @@ test "apad: append silence or reach a minimum length" {
   )
   assert_true(@libavfilter.audio_pad([[0.0], []], AddSamples(2L)) is Err(_))
 }
+
+///|
+test "areverse reverses each plane and preserves the source" {
+  let pcm = [[0.25, 0.5, 0.75], [-0.125, -0.25, -0.5]]
+  assert_eq(@libavfilter.audio_reverse(pcm).unwrap(), [
+    [0.75, 0.5, 0.25],
+    [-0.5, -0.25, -0.125],
+  ])
+  assert_eq(pcm[0], [0.25, 0.5, 0.75])
+  assert_eq(@libavfilter.audio_reverse([[], []]).unwrap(), [[], []])
+  assert_true(@libavfilter.audio_reverse([[0.25], []]) is Err(_))
+}
+
+///|
+test "aloop keeps the prefix and tail and clamps the loop at EOF" {
+  let pcm = [[0.125, 0.25, 0.5, 0.75], [-0.5, -0.75, -0.25, -0.125]]
+  assert_eq(
+    @libavfilter.audio_loop(pcm, count=2L, size=2L, start=1L).unwrap(),
+    [
+      [0.125, 0.25, 0.5, 0.25, 0.5, 0.25, 0.5, 0.75],
+      [-0.5, -0.75, -0.25, -0.75, -0.25, -0.75, -0.25, -0.125],
+    ],
+  )
+  assert_eq(
+    @libavfilter.audio_loop(pcm, count=1L, size=9L, start=3L).unwrap(),
+    [[0.125, 0.25, 0.5, 0.75, 0.75], [-0.5, -0.75, -0.25, -0.125, -0.125]],
+  )
+  assert_eq(
+    @libavfilter.audio_loop(pcm, count=1L, size=3L, start=4L).unwrap(),
+    pcm,
+  )
+  assert_eq(@libavfilter.audio_loop(pcm, count=0L, size=3L).unwrap(), pcm)
+  assert_true(
+    @libavfilter.audio_loop(pcm, count=0x7fffffffffffffffL, size=2L) is Err(_),
+  )
+}

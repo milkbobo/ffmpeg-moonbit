@@ -16,6 +16,19 @@ priv enum PcmEdit {
   Trim(PcmEditAmount?, PcmTrimEnd?)
   Delay(Array[PcmEditAmount], repeat_last~ : Bool)
   Pad(PcmEditAmount, minimum~ : Bool)
+  Reverse
+  Loop(Int64, Int64, Int64)
+  Fade(PcmFade)
+  Echo(Array[(Float, Float)], in_gain~ : Float, out_gain~ : Float)
+  Biquad(PcmBiquad)
+  Dynamics(@avfilter.AudioDynamics)
+  Limit(@avfilter.AudioLimiter)
+  RemoveSilence(PcmSilenceRemove)
+  Pan(PcmPan)
+  DcShift(shift~ : Double, limiter_gain~ : Double)
+  SoftClip(@avfilter.SoftClipCurve, threshold~ : Double, output~ : Double, param~ : Double, oversample~ : Int)
+  ExtraStereo(Float, clip~ : Bool)
+  StereoWiden(delay~ : Float, feedback~ : Float, crossfeed~ : Float, drymix~ : Float)
   Volume(Double)
   SetRate(Int32)
   Tempo(Double)
@@ -362,11 +375,63 @@ fn pcm_parse_tempo(options : String) -> PcmEdit raise {
 }
 
 ///|
+fn pcm_parse_loop(options : String) -> PcmEdit raise {
+  let keys = ["loop", "size", "start"]
+  let values : Array[Int64] = [0L, 0L, 0L]
+  let mut positional = 0
+  if options != "" {
+    for option in options.split(":") {
+      let (key, value) = pcm_filter_option(option.to_owned())
+      let index = if key == "" && positional < keys.length() {
+        let index = positional
+        positional += 1
+        index
+      } else {
+        positional = keys.length()
+        match key {
+          "loop" => 0
+          "size" => 1
+          "start" => 2
+          _ => fail("decode-audio: unsupported aloop option \{option}")
+        }
+      }
+      if index == 0 && value == "-1" {
+        fail("decode-audio: aloop requires a finite loop count")
+      }
+      values[index] = pcm_count(value)
+    }
+  }
+  guard values[0] <= 0x7fffffffL && values[1] <= 0x7fffffffL else {
+    fail("decode-audio: aloop loop and size must each fit in a 32-bit integer")
+  }
+  Loop(values[0], values[1], values[2])
+}
+
+///|
 fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
   let edits = []
   for filter in value.split(",") {
     let name = filter.to_owned()
-    let (name, options) = if name == "atrim" || name == "aresample" {
+    let (name, options) = if name == "atrim" ||
+      name == "aresample" ||
+      name == "areverse" ||
+      name == "aloop" ||
+      name == "afade" ||
+      name == "aecho" ||
+      name == "highpass" ||
+      name == "lowpass" ||
+      name == "equalizer" ||
+      name == "bandreject" ||
+      name == "bass" ||
+      name == "treble" ||
+      name == "acompressor" ||
+      name == "agate" ||
+      name == "alimiter" ||
+      name == "silenceremove" ||
+      name == "dcshift" ||
+      name == "asoftclip" ||
+      name == "extrastereo" ||
+      name == "stereowiden" {
       (name, "")
     } else {
       pcm_filter_option(name)
@@ -375,6 +440,20 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "atrim" => pcm_parse_trim(options)
       "adelay" => pcm_parse_delay(options)
       "apad" => pcm_parse_padding(options)
+      "areverse" if options == "" => Reverse
+      "aloop" => pcm_parse_loop(options)
+      "afade" => pcm_parse_fade(options)
+      "aecho" => pcm_parse_echo(options)
+      "acompressor" | "agate" => pcm_parse_dynamics(name, options)
+      "alimiter" => pcm_parse_limiter(options)
+      "silenceremove" => pcm_parse_silence_remove(options)
+      "pan" => pcm_parse_pan(options)
+      "dcshift" => pcm_parse_dcshift(options)
+      "asoftclip" => pcm_parse_softclip(options)
+      "extrastereo" => pcm_parse_extra_stereo(options)
+      "stereowiden" => pcm_parse_stereo_widen(options)
+      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bass" | "treble" =>
+        pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
       "asetrate" =>
         SetRate(
@@ -387,6 +466,9 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aformat" => pcm_parse_layouts(options)
       "aresample" => pcm_parse_resample(options)
       _ => fail("decode-audio: unsupported audio filter \{filter}")
+    }
+    if edit is ExtraStereo(_, ..) || edit is StereoWiden(..) {
+      edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
     edits.push(edit)
   }
@@ -454,6 +536,41 @@ fn decode_audio_apply_edits(
           },
         )
       }
+      Reverse => @avfilter.audio_reverse(samples)
+      Loop(count, size, start) =>
+        @avfilter.audio_loop(samples, count~, size~, start~)
+      Fade(fade) => fade.apply(samples, rate)
+      Echo(taps, in_gain~, out_gain~) =>
+        @avfilter.audio_echo(samples, taps, sample_rate=rate, in_gain~, out_gain~)
+      Dynamics(effect) => effect.apply(samples, sample_rate=rate)
+      Limit(limiter) => limiter.apply(samples, sample_rate=rate)
+      RemoveSilence(edit) => edit.apply(samples, rate)
+      DcShift(shift~, limiter_gain~) => @avfilter.audio_dcshift(samples, shift~, limiter_gain~)
+      SoftClip(curve, threshold~, output~, param~, oversample~) =>
+        @avfilter.audio_softclip(samples, curve, sample_rate=rate, threshold~, output~, param~, oversample~)
+      Pan(pan) => {
+        let source = if mask == 0U { assumed } else { mask }
+        let kind : @avfilter.RematrixDomain = match domain {
+          Unsigned8 | Signed16 => Int16
+          Signed32 | Floating => Float
+        }
+        pan.apply(samples, source, kind)
+      }
+      ExtraStereo(multiplier, clip~) =>
+        @avfilter.audio_extra_stereo(samples, multiplier~, clip~)
+      StereoWiden(delay~, feedback~, crossfeed~, drymix~) =>
+        @avfilter.audio_stereo_widen(samples, sample_rate=rate, delay~, feedback~, crossfeed~, drymix~)
+      Biquad(filter) =>
+        @avfilter.audio_biquad_filter(
+          samples,
+          filter.kind,
+          sample_rate=rate,
+          frequency=filter.frequency,
+          width=filter.width,
+          width_type=filter.width_type,
+          mix=filter.mix,
+          normalize=filter.normalize,
+        )
       Volume(gain) => {
         @avfilter.audio_volume(samples, gain)
         Ok(samples)
@@ -479,7 +596,10 @@ fn decode_audio_apply_edits(
           // the output's. An integer output normalizes the mix. A chain
           // that already went through a rate change is float (swr's
           // internal FLTP), so the mix itself runs in float.
-          let float_after = edits[index + 1:].any(later => later is Volume(_))
+          let float_after = edits[index + 1:].any(later =>
+            later is Volume(_) || later is Biquad(_) || later is Dynamics(_) || later is Limit(_) ||
+            later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..)
+          )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
             !normalize {
@@ -514,12 +634,14 @@ fn decode_audio_apply_edits(
       Err(error) => fail("decode-audio: \{error}")
     }
     match edit {
-      // `volume` accepts float samples only; a real rate change runs
-      // swresample's FLTP path, so the chain is float from there on.
-      Volume(_) => domain = Floating
+      // These filters use floating-point PCM, as does a real rate change.
+      Volume(_) | Biquad(_) | Dynamics(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..) =>
+        domain = Floating
+      DcShift(..) => domain = Signed32
       Resample(next) => if next != 0 && next != previous_rate { domain = Floating }
       SetRate(next) => rate = next
       Remap(mask_next) => if mask != mask_next { mask = mask_next }
+      Pan(pan) => mask = pan.out_mask
       _ => ()
     }
   }
