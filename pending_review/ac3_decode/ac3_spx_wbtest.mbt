@@ -1,7 +1,7 @@
-// Moved to the restricted audio_decode package on 2026-12-08.
+// Moved to the pending-review AC-3 decoder package on 2026-12-08.
 ///|
 fn ac3_spx_test_frame() -> Bytes {
-  let bits = BitWriter::new()
+  let bits = @shared.BitWriter::new()
   bits.put(0x0B77U, 16)
   bits.put(0U, 5) // independent substream zero
   bits.put(31U, 11) // 64-byte frame

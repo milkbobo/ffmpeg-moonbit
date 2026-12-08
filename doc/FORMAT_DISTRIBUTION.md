@@ -43,8 +43,6 @@
 | GSM 06.10 与 WAV49 | 解码 + 编码 | 核心专利到期，无活跃计划。 |
 | MACE 3:1 / 6:1 | 解码 | Apple 1990 年代简单压缩，无主张记录。 |
 | MP1 / MP2 / MP3 | 解码 + 编码 | [Fraunhofer 的历史资料](https://www.mp3-history.com/en/timeline.html)记录该计划最后一项核心专利 2017 年到期。 |
-| AC-3（Dolby Digital） | 解码 + 定点编码 | 最后两件核心专利 2017-03-14/20 到期（[当年报道](https://www.avsforum.com/threads/dolbys-last-patent-related-to-ac-3-expired-today-3-20-17.2789001)）；Dolby 现行专利许可页已无音频计划。商标认证另计。 |
-| E-AC-3（Dolby Digital Plus） | 解码部分实现；重封装 | 最后已知专利 US 7,516,064 调整后 2026-01-30 到期（[Phoronix](https://www.phoronix.com/news/Dolby-Digital-Plus-E-AC3-2026)），逐件核查判全地区 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。Dolby 未发布官方全清单确认，商标认证另计。 |
 | ATRAC3 / ATRAC3plus | 重封装（OMA 容器） | 索尼 ATRAC 族专利按 20 年期全部到期（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。仓库仅头解析与重封装，未实现编解码。 |
 | G.723.1 | 解码 | 池内专利到期后，2017-01-01 起剩余权利人（AudioCodes、Orange、Sherbrooke）改按免版税授权（[Wikipedia：G.723.1](https://en.wikipedia.org/wiki/G.723.1)）。 |
 | aptX 经典 | 解码 + 编码 | 核心专利（1980 年代末申请）到期；高通 2023 年开源了 aptX 与 aptX HD 编码器（[Android Police](https://www.androidpolice.com/qualcomm-aptx-hd-open-source)）。aptX HD 见第 2 章。 |
@@ -59,7 +57,6 @@
 | zlib / DEFLATE | 解压 + 压缩 | [RFC 1950](https://www.rfc-editor.org/rfc/rfc1950.html) 和 [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951.html)说明规范可采用避开专利覆盖的实现。 |
 | FLAC | 解码 + 编码 | [Xiph/FLAC 开发者声明](https://xiph.org/flac/)：规范与参考实现均免专利、免版税。 |
 | Vorbis | 解码 + 实验性编码 | [Xiph 免版税声明](https://www.xiph.org/vorbis/)。 |
-| Opus（含 CELT） | 解码 + 编码 | [Opus 许可及披露](https://opus-codec.org/license/)：权利人组合授予免版税许可，前提是实现符合规范。 |
 | Speex | 解码 | BSD 参考实现，无主张记录。 |
 | TTA、WavPack、Shorten、Musepack | 解码 + 编码（Shorten 与 Musepack 仅解码） | 开放实现与规范，无已知主张记录；Musepack 基于 MPEG-1 Layer II，相关专利已到期。 |
 | DSD / DST（SACD 无损压缩） | 解码 | DSD（1-bit ΔΣ 调制）：[LoC FDD 000230](https://www.loc.gov/preservation/digital/formats/fdd/fdd000230.shtml) 指出调制本身无专利许可主张。DST：Philips 公开的 SACD 必要专利清单（2009-03 末版）中最晚申请日不晚于 1999-12，按 20 年期已于 2019 年底全部到期，且 Philips 现行许可目录已无 SACD 计划（[逐件核查分析](https://coseac.swiss/blog/the-codec-nobody-rewrote/)）。 |
@@ -119,6 +116,8 @@
 
 | 格式 | 仓库方向 | 待核范围 |
 | --- | --- | --- |
+| AC-3 / E-AC-3 | AC-3 解码与定点编码，E-AC-3 解码 | Dolby 2026 年 10-K 披露 DD/DD+ 仍有相关专利适用。按实现功能、市场与分发用途核对，编解码实现移入 `pending_review/ac3_{decode,encode,shared}`。[Dolby 10-K](https://www.sec.gov/Archives/edgar/data/1308547/000130854726000017/dlb-20260925.htm) |
+| Opus | 解码与编码 | IETF 实现许可与 Vectis 专利池分别评估。Vectis 表示其计划不针对脱离硬件独立分发的开源软件、应用和内容。编解码实现移入 `pending_review/opus_{decode,encode,shared}`，容器所需的包头、包时长解析与复用仍按容器方向登记。[Opus 项目许可](https://opus-codec.org/license/) · [Vectis 专利池](https://www.opuspool.com/home) |
 | DTS 核心 | 仅解码 + 重封装 | 证据冲突：[Wattenberg 逐件核查](https://leo.wattenberg.dk/2026/codecs-patents/)判全地区 FREE；社区另有美国专利 2027-02-06 到期主张（[doom9](https://forum.doom9.org/showthread.php?t=175103)），Sonos 曾引用 2019 年到期说法；Xperi 持续全球主张。冲突期默认受限。 |
 | AMR-NB | 解码已实现；编码未实现，支持重封装 | [VoiceAge 许可总览页](https://voiceage.com/Overview-lic.html)仍将 AMR-NB 列为可授权 IPR，但无公开在效专利清单；核心专利 1996–1999 申请、理论 2016–2019 到期，[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)判全地区 FREE。与 AMR-WB 分开登记。 |
 | Nellymoser | 解码 + 编码已实现 | 专有格式，曾商业授权给 Macromedia/Flash（[Wikipedia](https://en.wikipedia.org/wiki/Asao_%28codec%29)）；2006 年公开询问无果、2011–2012 年仍有商业解码许可报价，按申请期推算约 2020–2021 到期但无公开专利清单（[FFmpeg 邮件列表](https://ffmpeg.org/pipermail/ffmpeg-user/2012-June/006861.html)）。 |
@@ -137,26 +136,27 @@
 `still_image_exports.mbt`、`pending_exports.mbt`、`patented_exports.mbt`
 保持既有外部 API 零破坏兼容。
 
-### 5.1 无专利问题：`restricted/`（全球独立分发边界，批次 1–5 全部收官）
+### 5.1 受限源码快照 `restricted/`
 
 | 物理目录 | 方向 | 覆盖格式与组件 |
 | --- | --- | --- |
-| `restricted/shared/` | 双向公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、MP1-3/Opus/Vorbis/ADPCM/G.711/G.722/G.726/GSM/ALAC/QOA/TTA/WavPack/DFPWM/AC-3/SBC/WMA/经典 aptX 核心件与表、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
+| `restricted/shared/` | 双向公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、MP1-3/Vorbis/ADPCM/G.711/G.722/G.726/GSM/ALAC/QOA/TTA/WavPack/DFPWM/SBC/WMA/经典 aptX 核心件与表、Opus 包头与时长解析、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
 | `restricted/image_decode/` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
-| `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Opus、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、AC-3/E-AC-3、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8 |
-| `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Opus、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、AC-3 定点、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
+| `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8 |
+| `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Y4M/字幕结构 |
 | `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex/Opus）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
-| `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、IVF、SWF、WAV、FLV AMF/AV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/Opus/静帧/字幕、WebM AV/视频、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
-| `restricted/*_v128/`、`wmavoice_tx_simd/` | 分方向 SIMD DSP | 解码侧：`alacdsp`、`float_dsp`、`lossless_audiodsp`、`mlpdsp`、`vorbisdsp`、`wmavoice_tx_simd`；编码侧：`ac3dsp`、`sbcdsp`；双向：`g722_dsp`、`lossless_dsp`、`mpegaudiodsp`、`opusdsp`、`ttadsp` |
+| `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、IVF、SWF、WAV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/Opus/静帧/字幕、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
+| `restricted/*_v128/`、`wmavoice_tx_simd/` | 分方向 SIMD DSP | 解码侧：`alacdsp`、`float_dsp`、`lossless_audiodsp`、`mlpdsp`、`vorbisdsp`、`wmavoice_tx_simd`；编码侧：`sbcdsp`；双向：`g722_dsp`、`lossless_dsp`、`mpegaudiodsp`、`ttadsp` |
 | `restricted/cli/`、`cmd/restricted/` | 受限入口 | 独立 CLI 入口与快照白名单（`source-files.txt`、`compiled-packages.txt`、`decode-packages.txt`、`encode-packages.txt`） |
 
-### 5.2 待核目录：`pending_review/`（默认排除在无专利受限快照外）
+### 5.2 待核目录：`pending_review/`（排除在受限快照外）
 
 | 物理目录 | 方向 | 覆盖格式 | 备注 |
 | --- | --- | --- | --- |
+| `pending_review/ac3_{decode,encode,shared}`、`pending_review/opus_{decode,encode,shared}` | 编解码分包 | AC-3 / E-AC-3 和 Opus | 专用 SIMD 一并移入待核目录 |
 | `pending_review/shared/` | 双向公共件 | aptX HD 表与核心、Nellymoser 公共表、CRI ADX 系数 | 仅放双向共用数据结构与纯数学 |
 | `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码因高通商业池与逐件核查冲突暂留待核 |
 | `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | aptX HD 编码器 2023-03 已以 Apache-2.0 进入 AOSP，与解码物理分离 |
@@ -176,7 +176,7 @@
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
 | `patented/format_shared/` | 容器双向公共件 | HLS ByteRange / AES-128 / IV 公共件 | 供流媒体读/写共用 |
 | `patented/format_decode/` | 仅解复用 / 读取 | **HLS 读取**、**MPEG-DASH 读取**（MPD/XML/分片）、**DTS-HD 解复用**、**MPEG-TS 解复用** | Sisvel HLS & DASH 池；Xperi DTS-HD；MPEG-TS 马来西亚专利至 2035-09 |
-| `patented/format_encode/` | 仅复用 / 写入 | **HLS 写入**、**MPEG-DASH 写入**、**H.264/HEVC/AV1/VP9 MP4/MKV/WebM 专属复用**、**MPEG-TS 复用**（**零依赖 `format_decode`**） | 与 `format_decode` 互不依赖 |
+| `patented/format_encode/` | 仅复用 / 写入 | **HLS 写入**、**MPEG-DASH 写入**、**H.264/HEVC/AV1/VP9 MP4/MKV/WebM 专属复用**、**MPEG-TS 复用**、H.264/HEVC/AAC 专用 FLV 和 VP9 专用 WebM 写入（**零依赖 `format_decode`**） | 与 `format_decode` 互不依赖 |
 | `patented/*_v128/`、`av1_mc_core/` | SIMD / 核心子包 | AAC/HE-AAC、VP9、AV1、HEVC、H.264 的 21 个 SIMD/核心子包 | 分别跟随各自编解码包 |
 | `libavcodec/`（根包） | 纯兼容门面 | 仅保留 `still_image/`、`pending_exports.mbt`、`patented_exports.mbt`、`aptx.mbt` 分发与黑盒回归测试（及已下线的 `x264/` 桩） | 无未归类编解码本体 |
 
@@ -196,7 +196,7 @@
 | `cmd/write-hls`、`write-dash` | 有第三方池主张，见 3.2 |
 | `cmd/probe`、`decode-audio`、`extract-frame`、`stream-audio` | 混合，跟随所载编码 |
 | `demo/`、`wasm_probe/` | 混合，跟随所含功能 |
-| `restricted/` | 全球无专利独立源码树，见第 6 章 |
+| `restricted/` | 独立受限源码树，见第 6 章 |
 | `pending_review/` | 待核独立目录树（解/编物理隔离），见 5.2 |
 | `patented/` | 有专利独立目录树（解/编物理隔离），见 5.3 |
 
@@ -208,12 +208,12 @@
 | 2 | FLAC、PCM 家族、MP1/MP2/MP3、Opus、Vorbis | 已完成 | `restricted/audio_{decode,encode}`, `shared` + 5 个 DSP 子包 |
 | 3 | G.711/G.722/G.726/G.723.1、GSM、Speex、MACE、通用 ADPCM/DPCM | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `g722_dsp_v128` |
 | 4 | ALAC、WavPack、TTA、Shorten、Musepack、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `alacdsp`/`ttadsp`/`mlpdsp`/`lossless_audiodsp` |
-| 5 | WMA 全家、MSN Siren、AC-3/E-AC-3、SBC/mSBC、**经典 aptX**、RealAudio 14.4/28.8 | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `ac3dsp`/`sbcdsp`/`wmavoice_tx_simd` |
+| 5 | WMA 全家、MSN Siren、AC-3/E-AC-3、SBC/mSBC、**经典 aptX**、RealAudio 14.4/28.8 | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `sbcdsp`/`wmavoice_tx_simd` |
 | 6 | 待核与有专利物理分区（含 aptX HD 解/编拆包、AAC/HE-AAC 解/编拆包、VP9 纯解码） | 已完成 | `pending_review/{shared,audio_decode,audio_encode}`、`patented/{shared,audio_decode,audio_encode,video_decode}` |
 
 ## 6 受限源码范围
 
-「受限快照」指可从 `restricted/` 独立编译构建且全部落在第 1 章无专利问题范围的源码集合。
+「受限快照」指可从 `restricted/` 独立编译构建且列入当前技术白名单的源码集合。
 读取包（`*_decode`）与写入包（`*_encode`）完全互不依赖，由 CI 逐项校验白名单：
 
 - 源码白名单：[source-files.txt](../restricted/source-files.txt)
@@ -229,13 +229,13 @@
 | JPEG / MJPEG（baseline） | `restricted/image_decode` | `restricted/image_encode` | 基础 JPEG 专利 1990 年代到期。 |
 | JPEG-LS / JPEG 2000 Part 1 / DDS | `restricted/image_decode` | 未纳入（仅实现解码） | HP/J2K/S3TC 核心专利均已到期或免版税声明。 |
 | RIFF/WAVE 整数 PCM | `restricted/wav_decode` | `restricted/wav_encode` | `WAVE_FORMAT_PCM` 8/16/24/32 位整数 PCM。 |
-| FLAC / PCM 载体家族 / MP1-3 / Opus / Vorbis | `restricted/audio_decode` | `restricted/audio_encode` | 开放免版税声明或 MP3 最后专利 2017-04 到期。 |
+| FLAC / PCM 载体家族 / MP1-3 / Vorbis | `restricted/audio_decode` | `restricted/audio_encode` | 开放免版税声明或 MP3 最后专利 2017-04 到期。 |
 | G.711 / G.722 / G.726 / GSM 06.10 / 通用 ADPCM & DPCM | `restricted/audio_decode` | `restricted/audio_encode` | ITU-T 早期标准与通用 ADPCM，专利早已到期（附 `gsm.COPYRIGHT`）。 |
 | G.723.1 / Speex / MACE | `restricted/audio_decode` | 未纳入（仅实现解码） | 权利人免版税声明 / BSD / 无主张记录。 |
 | ALAC / WavPack / TTA / QOA / DFPWM | `restricted/audio_decode` | `restricted/audio_encode` | Apache-2.0（含专利授予）/ MIT / 开放实现无主张记录。 |
 | Shorten / Musepack / APE / MLP & TrueHD / DSD & DST | `restricted/audio_decode` | 未纳入（仅实现解码） | 开放实现、核心 MLP 专利到期、Philips SACD/DST 专利 2019 年底全部到期。 |
-| WMA v1/v2 / AC-3 / SBC & mSBC / 经典 aptX | `restricted/audio_decode` | `restricted/audio_encode` | 核心专利全部到期或蓝牙 SIG PCLA 免版税；**aptX HD 已物理剥离至 `pending_review/`**。 |
-| WMA Pro / Lossless / Voice / MSN Siren / E-AC-3 / RealAudio 14.4 & 28.8 | `restricted/audio_decode` | 未纳入（仅实现解码） | 逐件核查专利均已到期（E-AC-3 末件 US 7,516,064 于 2026-01-30 到期；WMA10 Pro LBR 落地前补查）。 |
+| WMA v1/v2 / SBC & mSBC / 经典 aptX | `restricted/audio_decode` | `restricted/audio_encode` | 核心专利全部到期或蓝牙 SIG PCLA 免版税；**aptX HD 已物理剥离至 `pending_review/`**。 |
+| WMA Pro / Lossless / Voice / MSN Siren / RealAudio 14.4 & 28.8 | `restricted/audio_decode` | 未纳入（仅实现解码） | 逐件核查专利均已到期（WMA10 Pro LBR 落地前补查）。 |
 
 ## 7 新增格式与更新流程
 

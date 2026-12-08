@@ -49,7 +49,7 @@ fn opus_celt_exp2(value : Float) -> Float {
 fn opus_celt_final_energy(
   rc : OpusRangeDecoder,
   setup : OpusCeltSetup,
-) -> Unit raise @shared.CeltSpectrumError {
+) -> Unit raise @opus_shared.CeltSpectrumError {
   let mut left = setup.framebits - rc.tell()
   for priority in 0..<2 {
     let mut band = setup.start_band
@@ -57,7 +57,7 @@ fn opus_celt_final_energy(
       let bits = setup.allocation.fine_bits[band]
       if setup.allocation.fine_priority[band] == priority && bits < 8 {
         for channel in 0..<setup.channels {
-          let raw = @shared.opus_celt_result(rc.get_raw(1))
+          let raw = @opus_shared.opus_celt_result(rc.get_raw(1))
           let offset : Float = (Float::from_uint(raw) - 0.5) *
             Float::from_int(1 << (14 - bits - 1)) /
             16384.0
@@ -79,7 +79,7 @@ fn opus_celt_anticollapse(
 ) -> Unit {
   for channel in 0..<setup.channels {
     for band in setup.start_band..<setup.end_band {
-      let width = @shared.opus_celt_freq_range[band]
+      let width = @opus_shared.opus_celt_freq_range[band]
       let n = width << setup.size
       let depth = (1 + setup.allocation.pvq_bits[band]) / n
       let product : Float = 0.125 * Float::from_int(depth)
@@ -87,8 +87,8 @@ fn opus_celt_anticollapse(
         Float::from_double(-1.0 - product.to_double()),
       )
       let reciprocal : Float = 1.0 / Float::from_int(n).sqrt()
-      let offset = @shared.opus_celt_freq_bands[band] << setup.size
-      let x : @shared.CeltVector = { data: spectrum.coefficients[channel], offset, }
+      let offset = @opus_shared.opus_celt_freq_bands[band] << setup.size
+      let x : @opus_shared.CeltVector = { data: spectrum.coefficients[channel], offset, }
       let mut prev0 = history.previous[channel * 21 + band]
       let mut prev1 = history.previous[42 + channel * 21 + band]
       if setup.channels == 1 {
@@ -117,7 +117,7 @@ fn opus_celt_anticollapse(
         }
       }
       if renormalize {
-        @shared.opus_celt_renormalize(x, n, 1.0)
+        @opus_shared.opus_celt_renormalize(x, n, 1.0)
       }
     }
   }
@@ -130,9 +130,9 @@ fn opus_celt_finish_coefficients(
   spectrum : OpusCeltSpectrum,
   history : OpusCeltHistory,
   apply_phase_inv : Bool,
-) -> OpusCeltCoefficients raise @shared.CeltSpectrumError {
+) -> OpusCeltCoefficients raise @opus_shared.CeltSpectrumError {
   let anticollapse = if setup.allocation.anticollapse_bits != 0 {
-    @shared.opus_celt_result(rc.get_raw(1)) != 0U
+    @opus_shared.opus_celt_result(rc.get_raw(1)) != 0U
   } else {
     false
   }
@@ -149,11 +149,11 @@ fn opus_celt_finish_coefficients(
   }
   for channel in 0..<setup.channels {
     for band in setup.start_band..<setup.end_band {
-      let offset = @shared.opus_celt_freq_bands[band] << setup.size
+      let offset = @opus_shared.opus_celt_freq_bands[band] << setup.size
       let log_norm = setup.energy[channel * 21 + band] +
         opus_celt_mean_energy[band]
       let norm = opus_celt_exp2(log_norm.min(32.0))
-      for j in 0..<(@shared.opus_celt_freq_range[band] << setup.size) {
+      for j in 0..<(@opus_shared.opus_celt_freq_range[band] << setup.size) {
         spectrum.coefficients[channel][offset + j] *= norm
       }
     }
@@ -268,7 +268,7 @@ pub fn OpusRangeDecoder::decode_celt_coefficients(
       self, setup, spectrum, history, apply_phase_inv,
     )
   catch {
-    @shared.SpectrumError(error) => Err(error)
+    @opus_shared.SpectrumError(error) => Err(error)
   } noraise {
     coefficients => Ok(coefficients)
   }

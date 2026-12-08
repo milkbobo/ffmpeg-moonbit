@@ -69,8 +69,8 @@ fn opus_enc_pvq_band_cost(
   lowband_scratch : Array[Float],
   hadamard_tmp : Array[Float],
 ) -> Float {
-  let band_size = @shared.opus_celt_freq_range[band] << f.size
-  let x_off = @shared.opus_celt_freq_bands[band] << f.size
+  let band_size = @opus_shared.opus_celt_freq_range[band] << f.size
+  let x_off = @opus_shared.opus_celt_freq_bands[band] << f.size
   // Work on COPIES: upstream keeps `f->block[].coeffs` untouched so the
   // following real encode still sees the pristine spectrum.
   let x : Array[Float] = Array::make(176, 0.0)
@@ -365,7 +365,7 @@ fn OpusEncoder::psy_celt_frame_process(
     let base = if f.transient != 0 { 120 } else { 960 }
     let mag : Array[Int32] = [0, 0]
     for i in 0..<2 {
-      let c = @shared.opus_celt_tf_select[f.size * 8 + f.transient * 4 + cway * 2 + i]
+      let c = @opus_shared.opus_celt_tf_select[f.size * 8 + f.transient * 4 + cway * 2 + i]
       mag[i] = if c < 0 { base >> c.abs() } else { base << c.abs() }
     }
     for i in 0..<21 {

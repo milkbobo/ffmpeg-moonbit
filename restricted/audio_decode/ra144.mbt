@@ -35,7 +35,7 @@ fn ra144_scaled_sqrt(value : UInt32) -> UInt32 {
   for x = value, shift = 2; x > 0xfff; x = x >> 2, shift = shift + 1 {
 
   } nobreak {
-    opus_rc_isqrt(x << 20) << shift
+    @shared.integer_sqrt(x << 20) << shift
   }
 }
 

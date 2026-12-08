@@ -1,4 +1,8 @@
 import {
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_decode",
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_encode",
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_decode",
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_encode",
   "milkbobo/ffmpeg-moonbit/restricted/image_decode",
   "milkbobo/ffmpeg-moonbit/restricted/image_encode",
   "milkbobo/ffmpeg-moonbit/restricted/audio_decode",

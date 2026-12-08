@@ -1,0 +1,6 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_shared",
+  "moonbitlang/core/math",
+}

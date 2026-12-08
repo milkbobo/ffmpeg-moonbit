@@ -285,7 +285,7 @@ fn silk_is_lpc_stable(lpc : FixedArray[Int32], order : Int32) -> Bool {
     if k == 0 {
       return totalinvgain >= 107374
     }
-    let fbits = @shared.opus_rc_ilog(gaindiv.reinterpret_as_uint())
+    let fbits = @opus_shared.opus_rc_ilog(gaindiv.reinterpret_as_uint())
     let gain = ((1 << 29) - 1) / (gaindiv >> (fbits + 1 - 16))
     let error = (1 << 29) - @shared.mull(gaindiv << (15 + 16 - fbits), gain, 16)
     let gain = (gain << 16) + ((error * gain) >> 13)

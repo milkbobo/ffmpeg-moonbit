@@ -26,7 +26,7 @@ pub struct OpusCeltSetup {
 /// CELT coarse-energy alpha/beta tables moved to
 /// `restricted/shared/opus_celt_tables.mbt` on 2026-12-08 (used by both the
 /// decoder's energy decoding and the encoder's coarse encoding); referenced
-/// here via `@shared.opus_celt_alpha` / `@shared.opus_celt_beta`.
+/// here via `@opus_shared.opus_celt_alpha` / `@opus_shared.opus_celt_beta`.
 
 ///|
 let opus_celt_postfilter_taps : FixedArray[Float] = [
@@ -52,11 +52,11 @@ fn opus_celt_coarse_energy(
   } else {
     false
   }
-  let alpha : Float = if intra { 0.0 } else { @shared.opus_celt_alpha[size] }
+  let alpha : Float = if intra { 0.0 } else { @opus_shared.opus_celt_alpha[size] }
   let beta : Float = if intra {
     1.0 - 4915.0 / 32768.0
   } else {
-    @shared.opus_celt_beta[size]
+    @opus_shared.opus_celt_beta[size]
   }
   let model = (size * 2 + (if intra { 1 } else { 0 })) * 42
   let prev : Array[Float] = [0.0, 0.0]
@@ -72,14 +72,14 @@ fn opus_celt_coarse_energy(
         let k = model + 2 * band
         match
           rc.decode_laplace(
-            @shared.opus_celt_coarse_energy_dist[k] << 7,
-            @shared.opus_celt_coarse_energy_dist[k + 1] << 6,
+            @opus_shared.opus_celt_coarse_energy_dist[k] << 7,
+            @opus_shared.opus_celt_coarse_energy_dist[k + 1] << 6,
           ) {
           Ok(v) => Float::from_int(v)
           Err(e) => return Err(e)
         }
       } else if available >= 2 {
-        let x = match rc.decode_cdf(@shared.opus_celt_model_tapset[:]) {
+        let x = match rc.decode_cdf(@opus_shared.opus_celt_model_tapset[:]) {
           Ok(v) => v
           Err(e) => return Err(e)
         }
@@ -133,8 +133,8 @@ fn opus_celt_tf_changes(
   }
   let table = (size * 2 + (if transient { 1 } else { 0 })) * 4
   let select = if select_bit != 0 &&
-    @shared.opus_celt_tf_select[table + changed] !=
-    @shared.opus_celt_tf_select[table + 2 + changed] {
+    @opus_shared.opus_celt_tf_select[table + changed] !=
+    @opus_shared.opus_celt_tf_select[table + 2 + changed] {
     match rc.decode_log(1) {
       Ok(v) => v
       Err(e) => return Err(e)
@@ -143,7 +143,7 @@ fn opus_celt_tf_changes(
     0
   }
   for i in start..<end {
-    changes[i] = @shared.opus_celt_tf_select[table + select * 2 + changes[i]]
+    changes[i] = @opus_shared.opus_celt_tf_select[table + select * 2 + changes[i]]
   }
   Ok(changes)
 }
@@ -266,7 +266,7 @@ pub fn OpusRangeDecoder::decode_celt_setup(
       }
       let gain : Float = 0.09375 * Float::from_uint(raw_gain + 1U)
       let tapset = if self.tell() + 2 <= framebits {
-        match self.decode_cdf(@shared.opus_celt_model_tapset[:]) {
+        match self.decode_cdf(@opus_shared.opus_celt_model_tapset[:]) {
           Ok(v) => v
           Err(e) => return Err(e)
         }

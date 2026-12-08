@@ -9,7 +9,6 @@ restricted/lossless_audiodsp_v128/lossless_audiodsp_v128.core
 restricted/lossless_dsp_v128/lossless_dsp_v128.core
 restricted/mlpdsp_v128/mlpdsp_v128.core
 restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.core
-restricted/opusdsp_v128/opusdsp_v128.core
 restricted/shared/shared.core
 restricted/ttadsp_v128/ttadsp_v128.core
 restricted/vorbisdsp_v128/vorbisdsp_v128.core

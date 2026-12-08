@@ -85,13 +85,13 @@ pub fn opus_rc_init(data : Bytes) -> Result[OpusRangeDecoder, String] {
 ///|
 /// Whole bits consumed, including the initial arithmetic-coder bit.
 pub fn OpusRangeDecoder::tell(self : OpusRangeDecoder) -> Int32 {
-  self.total_bits.reinterpret_as_int() - @shared.opus_rc_ilog(self.range)
+  self.total_bits.reinterpret_as_int() - @opus_shared.opus_rc_ilog(self.range)
 }
 
 ///|
 /// Bits consumed in eighth-bit units (`opus_rc_tell_frac`).
 pub fn OpusRangeDecoder::tell_frac(self : OpusRangeDecoder) -> Int32 {
-  let mut log = @shared.opus_rc_ilog(self.range)
+  let mut log = @opus_shared.opus_rc_ilog(self.range)
   let mut range = self.range >> (log - 16)
   for _ in 0..<3 {
     range = (range * range) >> 15
@@ -202,7 +202,7 @@ pub fn OpusRangeDecoder::decode_uint(
   if size < 2U {
     return Err("opus: uniform size must be at least two")
   }
-  let bits = @shared.opus_rc_ilog(size - 1U)
+  let bits = @opus_shared.opus_rc_ilog(size - 1U)
   let total = if bits > 8 { ((size - 1U) >> (bits - 8)) + 1U } else { size }
   if bits > 8 && self.raw_count + self.raw_pos * 8 < bits - 8 {
     return Err("opus: truncated raw bits")
@@ -246,21 +246,6 @@ pub fn OpusRangeDecoder::decode_step(
 }
 
 ///|
-fn opus_rc_isqrt(value : UInt32) -> UInt32 {
-  // Floor square root by a bounded binary search; no floating-point rounding.
-  for low = 0U, high = 65536U; low + 1U < high; {
-    let mid = (low + high) >> 1
-    if mid <= value / mid {
-      continue mid, high
-    } else {
-      continue low, mid
-    }
-  } nobreak {
-    low
-  }
-}
-
-///|
 /// CELT triangular theta distribution, qn even in 0..=256.
 pub fn OpusRangeDecoder::decode_tri(
   self : OpusRangeDecoder,
@@ -273,12 +258,12 @@ pub fn OpusRangeDecoder::decode_tri(
   let scale = self.range / total
   let center = total - (self.value / scale + 1U).min(total)
   let (k, low, symbol) = if center < total >> 1 {
-    let k = ((opus_rc_isqrt(8U * center + 1U) - 1U) >> 1).reinterpret_as_int()
+    let k = ((@shared.integer_sqrt(8U * center + 1U) - 1U) >> 1).reinterpret_as_int()
     (k, (k * (k + 1)) >> 1, k + 1)
   } else {
     let k = (
         2 * (qn + 1) -
-        opus_rc_isqrt(8U * (total - center - 1U) + 1U).reinterpret_as_int()
+        @shared.integer_sqrt(8U * (total - center - 1U) + 1U).reinterpret_as_int()
       ) >>
       1
     (

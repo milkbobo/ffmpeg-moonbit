@@ -119,3 +119,15 @@ pub using @patented_format_encode {
   type WebmAv1Muxer,
   webm_av1_muxer_new,
 }
+
+///|
+pub using @patented_format_encode {
+  flv_annexb_to_avcc,
+  flv_av_muxer_new,
+  type FlvAvMuxer,
+  type WebmAvEvent,
+  type WebmAvMuxer,
+  type WebmVp9Muxer,
+  webm_av_muxer_new,
+  webm_vp9_muxer_new,
+}

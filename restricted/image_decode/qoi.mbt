@@ -37,10 +37,11 @@ fn qoi_decode(data : Bytes) -> @shared.QoiImage raise {
   if w <= 0 || h <= 0 || w > 65536 || h > 65536 {
     raise QoiFailure("Invalid picture size")
   }
-  let len = w * h * channels
-  if len > 0x8000000 {
+  let size = w.to_int64() * h.to_int64() * channels.to_int64()
+  if size > 0x8000000L {
     raise QoiFailure("Picture is too large")
   }
+  let len = size.to_int()
   let frame = Array::make(len, b'\x00')
   let index = Array::make(64 * 4, b'\x00')
   let px : Array[Byte] = [0, 0, 0, 255]

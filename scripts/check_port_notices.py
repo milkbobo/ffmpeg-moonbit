@@ -11,6 +11,13 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 CHECKS = {
+    "pending_review/ac3_decode/ac3.mbt": [
+        "Copyright (c) 2006 Kartikey Mahendra BHATT",
+        "Copyright (c) 2007-2008 Bartlomiej Wolowiec",
+        "Copyright (c) 2007 Justin Ruggles",
+        "LGPL-2.1-or-later",
+        "Distributed without warranty",
+    ],
     "libavformat/matroska.mbt": [
         "Copyright (c) 2003-2008 The FFmpeg Project",
         "LGPL-2.1-or-later",

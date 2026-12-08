@@ -1,7 +1,5 @@
 ///|
 using @format_shared {
-  aiff_mux_u32be,
-  tag,
   type TextCue,
   type WavBext,
   utf8_from_string,

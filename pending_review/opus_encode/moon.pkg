@@ -1,0 +1,11 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_shared",
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/pending_review/opusdsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
+}
+
+import {
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_decode" @audio_decode,
+} for "wbtest"

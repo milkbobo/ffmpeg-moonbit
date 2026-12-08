@@ -1,0 +1,11 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/lossless_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_shared",
+  "moonbitlang/core/math",
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3dsp_v128",
+}
+
+import {
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_decode" @audio_decode,
+} for "wbtest"

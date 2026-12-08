@@ -19,7 +19,7 @@ pub fn opus_pvq_size(n : Int32, k : Int32) -> Result[UInt32, String] {
   if n < 2 || n > 176 || k < 0 || k > 175 {
     return Err("opus: unsupported PVQ dimensions or pulse count")
   }
-  match (@shared.opus_pvq_lookup(n, k), @shared.opus_pvq_lookup(n, k + 1)) {
+  match (@opus_shared.opus_pvq_lookup(n, k), @opus_shared.opus_pvq_lookup(n, k + 1)) {
     (Some(a), Some(b)) => {
       let total = a.to_uint64() + b.to_uint64()
       if total > 0xffffffffUL {
@@ -48,29 +48,29 @@ fn opus_pvq_unrank_valid(
     let mut sign = 0
     let previous = k
     if k >= n {
-      p = @shared.opus_pvq_get(n, k + 1)
+      p = @opus_shared.opus_pvq_get(n, k + 1)
       sign = if i >= p { -1 } else { 0 }
       if sign != 0 {
         i -= p
       }
-      let q = @shared.opus_pvq_get(n, n)
+      let q = @opus_shared.opus_pvq_get(n, n)
       if q > i {
         k = n - 1
-        p = @shared.opus_pvq_get(k, n)
+        p = @opus_shared.opus_pvq_get(k, n)
         while p > i {
           k -= 1
-          p = @shared.opus_pvq_get(k, n)
+          p = @opus_shared.opus_pvq_get(k, n)
         }
       } else {
-        p = @shared.opus_pvq_get(n, k)
+        p = @opus_shared.opus_pvq_get(n, k)
         while p > i {
           k -= 1
-          p = @shared.opus_pvq_get(n, k)
+          p = @opus_shared.opus_pvq_get(n, k)
         }
       }
     } else {
-      p = @shared.opus_pvq_get(k, n)
-      let q = @shared.opus_pvq_get(k + 1, n)
+      p = @opus_shared.opus_pvq_get(k, n)
+      let q = @opus_shared.opus_pvq_get(k + 1, n)
       if p <= i && i < q {
         i -= p
         pulses.push(0)
@@ -82,10 +82,10 @@ fn opus_pvq_unrank_valid(
         i -= q
       }
       k -= 1
-      p = @shared.opus_pvq_get(k, n)
+      p = @opus_shared.opus_pvq_get(k, n)
       while p > i {
         k -= 1
-        p = @shared.opus_pvq_get(k, n)
+        p = @opus_shared.opus_pvq_get(k, n)
       }
     }
     i -= p

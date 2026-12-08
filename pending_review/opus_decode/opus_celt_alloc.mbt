@@ -76,7 +76,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
     return Err(error)
   }
   let spread = if self.tell() + 4 <= framebits {
-    match self.decode_cdf(@shared.opus_celt_model_spread[:]) {
+    match self.decode_cdf(@opus_shared.opus_celt_model_spread[:]) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
@@ -86,8 +86,8 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
   let caps = [
     for i in 0..<21 => {
       opus_celt_norm(
-        (@shared.opus_celt_static_caps[(size * 2 + channels - 1) * 21 + i] + 64) *
-        @shared.opus_celt_freq_range[i],
+        (@opus_shared.opus_celt_static_caps[(size * 2 + channels - 1) * 21 + i] + 64) *
+        @opus_shared.opus_celt_freq_range[i],
         channels,
         size,
       )
@@ -97,7 +97,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
   let mut dynalloc = 6
   let mut budget = framebits << 3
   for i in start..<end {
-    let width = @shared.opus_celt_freq_range[i] << (channels - 1) << size
+    let width = @opus_shared.opus_celt_freq_range[i] << (channels - 1) << size
     let quanta = (width << 3).min(width.max(48))
     let mut probability = dynalloc
     // opus_rc_tell_frac returns uint32_t in C, including in these budget
@@ -122,7 +122,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
   }
   let trim = if (self.tell_frac() + 48).reinterpret_as_uint() <=
     budget.reinterpret_as_uint() {
-    match self.decode_cdf(@shared.opus_celt_model_alloc_trim[:]) {
+    match self.decode_cdf(@opus_shared.opus_celt_model_alloc_trim[:]) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
@@ -145,7 +145,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
   let mut intensity_bit = 0
   let mut dual_bit = 0
   if channels == 2 {
-    intensity_bit = @shared.opus_celt_log2_frac[end - start]
+    intensity_bit = @opus_shared.opus_celt_log2_frac[end - start]
     if intensity_bit <= budget {
       budget -= intensity_bit
       if budget >= 8 {
@@ -159,15 +159,15 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
   let threshold = Array::make(21, 0)
   let trim_offset = Array::make(21, 0)
   for i in start..<end {
-    threshold[i] = ((3 * @shared.opus_celt_freq_range[i]) << (size + 3) >> 4).max(
+    threshold[i] = ((3 * @opus_shared.opus_celt_freq_range[i]) << (size + 3) >> 4).max(
       channels << 3,
     )
     trim_offset[i] = (
         (trim - 5 - size) *
-        ((@shared.opus_celt_freq_range[i] * (end - i - 1)) << (size + 3 + channels - 1))
+        ((@opus_shared.opus_celt_freq_range[i] * (end - i - 1)) << (size + 3 + channels - 1))
       ) >>
       6
-    if @shared.opus_celt_freq_range[i] << size == 1 {
+    if @opus_shared.opus_celt_freq_range[i] << size == 1 {
       trim_offset[i] -= channels << 3
     }
   }
@@ -179,7 +179,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
     let mut total = 0
     for i = end - 1; i >= start; i = i - 1 {
       let mut bits = opus_celt_norm(
-        @shared.opus_celt_freq_range[i] * @shared.opus_celt_static_alloc[center * 21 + i],
+        @opus_shared.opus_celt_freq_range[i] * @opus_shared.opus_celt_static_alloc[center * 21 + i],
         channels,
         size,
       )
@@ -207,7 +207,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
   let mut skip_start = start
   for i in start..<end {
     bits1[i] = opus_celt_norm(
-      @shared.opus_celt_freq_range[i] * @shared.opus_celt_static_alloc[low * 21 + i],
+      @opus_shared.opus_celt_freq_range[i] * @opus_shared.opus_celt_static_alloc[low * 21 + i],
       channels,
       size,
     )
@@ -215,7 +215,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
       caps[i]
     } else {
       opus_celt_norm(
-        @shared.opus_celt_freq_range[i] * @shared.opus_celt_static_alloc[high * 21 + i],
+        @opus_shared.opus_celt_freq_range[i] * @opus_shared.opus_celt_static_alloc[high * 21 + i],
         channels,
         size,
       )
@@ -276,13 +276,13 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
       budget += skip_bit
       break
     }
-    let width = @shared.opus_celt_freq_bands[j + 1] - @shared.opus_celt_freq_bands[start]
+    let width = @opus_shared.opus_celt_freq_bands[j + 1] - @opus_shared.opus_celt_freq_bands[start]
     let mut remaining = budget - total
     let bits = remaining / width
     remaining -= bits * width
     let mut allocation = pulses[j] +
-      bits * @shared.opus_celt_freq_range[j] +
-      (remaining - (@shared.opus_celt_freq_bands[j] - @shared.opus_celt_freq_bands[start])).max(
+      bits * @opus_shared.opus_celt_freq_range[j] +
+      (remaining - (@opus_shared.opus_celt_freq_bands[j] - @opus_shared.opus_celt_freq_bands[start])).max(
         0,
       )
     if allocation >= threshold[j].max((channels + 1) << 3) {
@@ -299,7 +299,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
     total -= pulses[j]
     if intensity_bit != 0 {
       total -= intensity_bit
-      intensity_bit = @shared.opus_celt_log2_frac[j - start]
+      intensity_bit = @opus_shared.opus_celt_log2_frac[j - start]
       total += intensity_bit
     }
     pulses[j] = if allocation >= channels << 3 { channels << 3 } else { 0 }
@@ -326,19 +326,19 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
     false
   }
   let mut remaining = budget - total
-  let width = @shared.opus_celt_freq_bands[coded] - @shared.opus_celt_freq_bands[start]
+  let width = @opus_shared.opus_celt_freq_bands[coded] - @opus_shared.opus_celt_freq_bands[start]
   let bits = remaining / width
   remaining -= bits * width
   for i in start..<coded {
-    let extra = remaining.min(@shared.opus_celt_freq_range[i])
-    pulses[i] += extra + bits * @shared.opus_celt_freq_range[i]
+    let extra = remaining.min(@opus_shared.opus_celt_freq_range[i])
+    pulses[i] += extra + bits * @opus_shared.opus_celt_freq_range[i]
     remaining -= extra
   }
   let fine_bits = Array::make(21, 0)
   let fine_priority = Array::make(21, 0)
   let mut extrabits = 0
   for i in start..<coded {
-    let n = @shared.opus_celt_freq_range[i] << size
+    let n = @opus_shared.opus_celt_freq_range[i] << size
     let previous_extra = extrabits
     pulses[i] += extrabits
     if n > 1 {
@@ -346,7 +346,7 @@ pub fn OpusRangeDecoder::decode_celt_allocation(
       pulses[i] -= extrabits
       let dof = n * channels +
         (if channels == 2 && n > 2 && !dual && i < intensity { 1 } else { 0 })
-      let temp = dof * (@shared.opus_celt_log_freq_range[i] + (size << 3))
+      let temp = dof * (@opus_shared.opus_celt_log_freq_range[i] + (size << 3))
       let mut offset = (temp >> 1) - dof * 21
       if n == 2 {
         offset += dof << 1

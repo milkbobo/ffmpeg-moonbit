@@ -18,7 +18,7 @@ fn opus_celt_quant_bands(
   setup : OpusCeltSetup,
   seed : UInt32,
   apply_phase_inv : Bool,
-) -> OpusCeltSpectrum raise @shared.CeltSpectrumError {
+) -> OpusCeltSpectrum raise @opus_shared.CeltSpectrumError {
   let ctx : CeltBandContext = {
     setup,
     seed,
@@ -41,10 +41,10 @@ fn opus_celt_quant_bands(
   let mut dual = setup.allocation.dual_stereo
   for band in setup.start_band..<setup.end_band {
     let collapse = Array::make(2, (1 << setup.blocks) - 1)
-    let offset = @shared.opus_celt_freq_bands[band] << setup.size
-    let n = @shared.opus_celt_freq_range[band] << setup.size
-    let x : @shared.CeltVector = { data: coefficients[0], offset, }
-    let y : @shared.CeltVector? = if setup.channels == 2 {
+    let offset = @opus_shared.opus_celt_freq_bands[band] << setup.size
+    let n = @opus_shared.opus_celt_freq_range[band] << setup.size
+    let x : @opus_shared.CeltVector = { data: coefficients[0], offset, }
+    let y : @opus_shared.CeltVector? = if setup.channels == 2 {
       Some({ data: coefficients[1], offset, })
     } else {
       None
@@ -64,15 +64,15 @@ fn opus_celt_quant_bands(
         .min(16383)
     }
     if (
-        @shared.opus_celt_freq_bands[band] - @shared.opus_celt_freq_range[band] >=
-        @shared.opus_celt_freq_bands[setup.start_band] ||
+        @opus_shared.opus_celt_freq_bands[band] - @opus_shared.opus_celt_freq_range[band] >=
+        @opus_shared.opus_celt_freq_bands[setup.start_band] ||
         band == setup.start_band + 1
       ) &&
       (update_lowband || lowband_offset == 0) {
       lowband_offset = band
     }
     if band == setup.start_band + 1 {
-      let count = (@shared.opus_celt_freq_range[band] - @shared.opus_celt_freq_range[band - 1]) <<
+      let count = (@opus_shared.opus_celt_freq_range[band] - @opus_shared.opus_celt_freq_range[band - 1]) <<
         setup.size
       for norm in norms {
         for i in 0..<count {
@@ -86,17 +86,17 @@ fn opus_celt_quant_bands(
         setup.blocks > 1 ||
         setup.tf_change[band] < 0
       ) {
-      effective_lowband = @shared.opus_celt_freq_bands[setup.start_band].max(
-        @shared.opus_celt_freq_bands[lowband_offset] - @shared.opus_celt_freq_range[band],
+      effective_lowband = @opus_shared.opus_celt_freq_bands[setup.start_band].max(
+        @opus_shared.opus_celt_freq_bands[lowband_offset] - @opus_shared.opus_celt_freq_range[band],
       )
       let mut fold_start = lowband_offset - 1
-      while @shared.opus_celt_freq_bands[fold_start] > effective_lowband {
+      while @opus_shared.opus_celt_freq_bands[fold_start] > effective_lowband {
         fold_start -= 1
       }
       let mut fold_end = lowband_offset
       while fold_end < band &&
-            @shared.opus_celt_freq_bands[fold_end] <
-            effective_lowband + @shared.opus_celt_freq_range[band] {
+            @opus_shared.opus_celt_freq_bands[fold_end] <
+            effective_lowband + @opus_shared.opus_celt_freq_range[band] {
         fold_end += 1
       }
       collapse[0] = 0
@@ -109,16 +109,16 @@ fn opus_celt_quant_bands(
     }
     if dual && band == setup.allocation.intensity_stereo {
       dual = false
-      for j in (@shared.opus_celt_freq_bands[setup.start_band] << setup.size)..<offset {
+      for j in (@opus_shared.opus_celt_freq_bands[setup.start_band] << setup.size)..<offset {
         norms[0][j] = (norms[0][j] + norms[1][j]) / 2.0
       }
     }
-    let low0 : @shared.CeltVector? = if effective_lowband < 0 {
+    let low0 : @opus_shared.CeltVector? = if effective_lowband < 0 {
       None
     } else {
       Some({ data: norms[0], offset: effective_lowband << setup.size, })
     }
-    let low1 : @shared.CeltVector? = if effective_lowband < 0 {
+    let low1 : @opus_shared.CeltVector? = if effective_lowband < 0 {
       None
     } else {
       Some({
@@ -126,7 +126,7 @@ fn opus_celt_quant_bands(
         offset: effective_lowband << setup.size,
       })
     }
-    let output0 : @shared.CeltVector = { data: norms[0], offset, }
+    let output0 : @opus_shared.CeltVector = { data: norms[0], offset, }
     if dual {
       masks[0][band] = opus_celt_band(
           ctx,
@@ -147,9 +147,9 @@ fn opus_celt_quant_bands(
         255U
       let y = match y {
         Some(y) => y
-        None => raise @shared.opus_celt_spectrum_error("opus: invalid CELT dual stereo")
+        None => raise @opus_shared.opus_celt_spectrum_error("opus: invalid CELT dual stereo")
       }
-      let output1 : @shared.CeltVector = { data: norms[1], offset, }
+      let output1 : @opus_shared.CeltVector = { data: norms[1], offset, }
       masks[1][band] = opus_celt_band(
           ctx,
           rc,
@@ -253,7 +253,7 @@ pub fn OpusRangeDecoder::decode_celt_spectrum(
     let table = (setup.size * 2 + (if setup.transient { 1 } else { 0 })) * 4
     let mut legal_tf = false
     for j in 0..<4 {
-      legal_tf = legal_tf || tf == @shared.opus_celt_tf_select[table + j]
+      legal_tf = legal_tf || tf == @opus_shared.opus_celt_tf_select[table + j]
     }
     // Silence advances tell to framebits; C's one eighth-bit safety margin
     // can leave -1 in a band budget even though the canonical frame is valid.
@@ -266,7 +266,7 @@ pub fn OpusRangeDecoder::decode_celt_spectrum(
     }
   }
   try opus_celt_quant_bands(self, setup, seed, apply_phase_inv) catch {
-    @shared.SpectrumError(error) => Err(error)
+    @opus_shared.SpectrumError(error) => Err(error)
   } noraise {
     spectrum => Ok(spectrum)
   }

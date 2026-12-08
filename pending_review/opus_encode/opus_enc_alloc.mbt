@@ -31,14 +31,14 @@ fn OpusEncoder::celt_bitalloc(
   // Initialize static allocation caps
   for i in 0..<21 {
     let caps_base = f.size * 42 + (f.channels - 1) * 21 + i
-    let normc = (@shared.opus_celt_static_caps[caps_base] + 64) *
-      @shared.opus_celt_freq_range[i]
+    let normc = (@opus_shared.opus_celt_static_caps[caps_base] + 64) *
+      @opus_shared.opus_celt_freq_range[i]
     f.caps[i] = (normc * (1 << (f.channels - 1))) << f.size >> 2
   }
   // Band boosts
   let mut tbits_8ths = f.framebits << 3
   for i in f.start_band..<f.end_band {
-    let quanta0 = @shared.opus_celt_freq_range[i] << (f.channels - 1) << f.size
+    let quanta0 = @opus_shared.opus_celt_freq_range[i] << (f.channels - 1) << f.size
     let quanta = (quanta0 << 3).min((6 << 3).max(quanta0))
     let mut b_dynalloc = dynalloc
     let mut remaining_boost = f.alloc_boost[i]
@@ -78,7 +78,7 @@ fn OpusEncoder::celt_bitalloc(
   tbits_8ths -= skip_bit
   // Intensity/dual stereo bit reservation
   if f.channels == 2 {
-    intensitystereo_bit = @shared.opus_celt_log2_frac[f.end_band - f.start_band]
+    intensitystereo_bit = @opus_shared.opus_celt_log2_frac[f.end_band - f.start_band]
     if intensitystereo_bit <= tbits_8ths {
       tbits_8ths -= intensitystereo_bit
       if tbits_8ths >= 1 << 3 {
@@ -92,14 +92,14 @@ fn OpusEncoder::celt_bitalloc(
   // Trim offsets
   for i in f.start_band..<f.end_band {
     let trim = f.alloc_trim - 5 - f.size
-    let band = @shared.opus_celt_freq_range[i] * (f.end_band - i - 1)
+    let band = @opus_shared.opus_celt_freq_range[i] * (f.end_band - i - 1)
     let duration = f.size + 3
     let scale = duration + f.channels - 1
-    threshold[i] = ((3 * @shared.opus_celt_freq_range[i]) << duration >> 4).max(
+    threshold[i] = ((3 * @opus_shared.opus_celt_freq_range[i]) << duration >> 4).max(
       f.channels << 3,
     )
     trim_offset[i] = (trim * (band << scale)) >> 6
-    if @shared.opus_celt_freq_range[i] << f.size == 1 {
+    if @opus_shared.opus_celt_freq_range[i] << f.size == 1 {
       trim_offset[i] -= f.channels << 3
     }
   }
@@ -112,8 +112,8 @@ fn OpusEncoder::celt_bitalloc(
     let mut total = 0
     let mut i = f.end_band - 1
     while i >= f.start_band {
-      let normc = @shared.opus_celt_freq_range[i] *
-        @shared.opus_celt_static_alloc[center * 21 + i]
+      let normc = @opus_shared.opus_celt_freq_range[i] *
+        @opus_shared.opus_celt_static_alloc[center * 21 + i]
       let mut bandbits = (normc * (1 << (f.channels - 1))) << f.size >> 2
       if bandbits != 0 {
         bandbits = (bandbits + trim_offset[i]).max(0)
@@ -137,12 +137,12 @@ fn OpusEncoder::celt_bitalloc(
   low -= 1
   // Bisection 2: per-band bit ranges around the chosen vectors
   for i in f.start_band..<f.end_band {
-    let n1 = @shared.opus_celt_freq_range[i] * @shared.opus_celt_static_alloc[low * 21 + i]
+    let n1 = @opus_shared.opus_celt_freq_range[i] * @opus_shared.opus_celt_static_alloc[low * 21 + i]
     bits1[i] = (n1 * (1 << (f.channels - 1))) << f.size >> 2
     if high >= 11 {
       bits2[i] = f.caps[i]
     } else {
-      let n2 = @shared.opus_celt_freq_range[i] * @shared.opus_celt_static_alloc[high * 21 + i]
+      let n2 = @opus_shared.opus_celt_freq_range[i] * @opus_shared.opus_celt_static_alloc[high * 21 + i]
       bits2[i] = (n2 * (1 << (f.channels - 1))) << f.size >> 2
     }
     if bits1[i] != 0 {
@@ -210,14 +210,14 @@ fn OpusEncoder::celt_bitalloc(
       break
     }
     let mut remaining = tbits_8ths - total
-    let denom_j = @shared.opus_celt_freq_bands[j + 1] -
-      @shared.opus_celt_freq_bands[f.start_band]
+    let denom_j = @opus_shared.opus_celt_freq_bands[j + 1] -
+      @opus_shared.opus_celt_freq_bands[f.start_band]
     let bandbits = remaining / denom_j
     remaining -= bandbits *
-      (@shared.opus_celt_freq_bands[j + 1] - @shared.opus_celt_freq_bands[f.start_band])
-    let mut allocation = f.pulses[j] + bandbits * @shared.opus_celt_freq_range[j]
+      (@opus_shared.opus_celt_freq_bands[j + 1] - @opus_shared.opus_celt_freq_bands[f.start_band])
+    let mut allocation = f.pulses[j] + bandbits * @opus_shared.opus_celt_freq_range[j]
     allocation += (remaining -
-    (@shared.opus_celt_freq_bands[j] - @shared.opus_celt_freq_bands[f.start_band])).max(0)
+    (@opus_shared.opus_celt_freq_bands[j] - @opus_shared.opus_celt_freq_bands[f.start_band])).max(0)
     if allocation >= threshold[j].max((f.channels + 1) << 3) {
       let do_not_skip = f.coded_bands <= f.skip_band_floor
       rc.encode_log(if do_not_skip { 1 } else { 0 }, 1)
@@ -231,7 +231,7 @@ fn OpusEncoder::celt_bitalloc(
     total -= f.pulses[j]
     if intensitystereo_bit != 0 {
       total -= intensitystereo_bit
-      intensitystereo_bit = @shared.opus_celt_log2_frac[j - f.start_band]
+      intensitystereo_bit = @opus_shared.opus_celt_log2_frac[j - f.start_band]
       total += intensitystereo_bit
     }
     let p = if allocation >= f.channels << 3 { f.channels << 3 } else { 0 }
@@ -256,19 +256,19 @@ fn OpusEncoder::celt_bitalloc(
   }
   // Supply the remaining bits to lower bands
   let mut remaining = tbits_8ths - total
-  let denom_c = @shared.opus_celt_freq_bands[f.coded_bands] -
-    @shared.opus_celt_freq_bands[f.start_band]
+  let denom_c = @opus_shared.opus_celt_freq_bands[f.coded_bands] -
+    @opus_shared.opus_celt_freq_bands[f.start_band]
   let bandbits = remaining / denom_c
   remaining -= bandbits *
-    (@shared.opus_celt_freq_bands[f.coded_bands] - @shared.opus_celt_freq_bands[f.start_band])
+    (@opus_shared.opus_celt_freq_bands[f.coded_bands] - @opus_shared.opus_celt_freq_bands[f.start_band])
   for i in f.start_band..<f.coded_bands {
-    let bits = remaining.min(@shared.opus_celt_freq_range[i])
-    f.pulses[i] += bits + bandbits * @shared.opus_celt_freq_range[i]
+    let bits = remaining.min(@opus_shared.opus_celt_freq_range[i])
+    f.pulses[i] += bits + bandbits * @opus_shared.opus_celt_freq_range[i]
     remaining -= bits
   }
   // Fine energy allocation
   for i in f.start_band..<f.coded_bands {
-    let n = @shared.opus_celt_freq_range[i] << f.size
+    let n = @opus_shared.opus_celt_freq_range[i] << f.size
     let prev_extra = extrabits
     f.pulses[i] += extrabits
     if n > 1 {
@@ -283,7 +283,7 @@ fn OpusEncoder::celt_bitalloc(
         0
       }
       let dof = n * f.channels + extra_dof
-      let temp = dof * (@shared.opus_celt_log_freq_range[i] + (f.size << 3))
+      let temp = dof * (@opus_shared.opus_celt_log_freq_range[i] + (f.size << 3))
       let mut offset = (temp >> 1) - dof * 21
       if n == 2 {
         offset += dof << 1
@@ -347,8 +347,8 @@ fn OpusEncoder::celt_quant_bands(
   for i in f.start_band..<f.end_band {
     let mut cm0 : UInt32 = (1U << f.blocks) - 1U
     let mut cm1 : UInt32 = (1U << f.blocks) - 1U
-    let band_offset = @shared.opus_celt_freq_bands[i] << f.size
-    let band_size = @shared.opus_celt_freq_range[i] << f.size
+    let band_offset = @opus_shared.opus_celt_freq_bands[i] << f.size
+    let band_size = @opus_shared.opus_celt_freq_range[i] << f.size
     let consumed = rc.tell_frac()
     let mut effective_lowband = -1
     let mut b = 0
@@ -364,15 +364,15 @@ fn OpusEncoder::celt_quant_bands(
         (1 << 14) - 1,
       )
     }
-    let lower = @shared.opus_celt_freq_bands[i] - @shared.opus_celt_freq_range[i]
-    if lower >= @shared.opus_celt_freq_bands[f.start_band] || i == f.start_band + 1 {
+    let lower = @opus_shared.opus_celt_freq_bands[i] - @opus_shared.opus_celt_freq_range[i]
+    if lower >= @opus_shared.opus_celt_freq_bands[f.start_band] || i == f.start_band + 1 {
       if update_lowband || lowband_offset == 0 {
         lowband_offset = i
       }
     }
     if i == f.start_band + 1 {
       // Special Hybrid Folding (RFC 8251 section 9)
-      let count = (@shared.opus_celt_freq_range[i] - @shared.opus_celt_freq_range[i - 1]) <<
+      let count = (@opus_shared.opus_celt_freq_range[i] - @opus_shared.opus_celt_freq_range[i - 1]) <<
         f.size
       for k in 0..<count {
         norm1[band_offset + k] = norm1[band_offset - count + k]
@@ -384,20 +384,20 @@ fn OpusEncoder::celt_quant_bands(
     }
     if lowband_offset != 0 &&
       (f.spread != 3 || f.blocks > 1 || f.tf_change[i] < 0) {
-      let effective = @shared.opus_celt_freq_bands[f.start_band].max(
-        @shared.opus_celt_freq_bands[lowband_offset] - @shared.opus_celt_freq_range[i],
+      let effective = @opus_shared.opus_celt_freq_bands[f.start_band].max(
+        @opus_shared.opus_celt_freq_bands[lowband_offset] - @opus_shared.opus_celt_freq_range[i],
       )
       effective_lowband = effective
       // C uses a do-while: `while (ff_celt_freq_bands[--foldstart] > effective_lowband);`
       // and keeps the index where it stopped (no extra +1).
       let mut foldstart = lowband_offset - 1
-      while @shared.opus_celt_freq_bands[foldstart] > effective {
+      while @opus_shared.opus_celt_freq_bands[foldstart] > effective {
         foldstart -= 1
       }
       let mut foldend = lowband_offset - 1
       foldend += 1
       while foldend < i &&
-            @shared.opus_celt_freq_bands[foldend] < effective + @shared.opus_celt_freq_range[i] {
+            @opus_shared.opus_celt_freq_bands[foldend] < effective + @opus_shared.opus_celt_freq_range[i] {
         foldend += 1
       }
       cm0 = 0U
@@ -410,7 +410,7 @@ fn OpusEncoder::celt_quant_bands(
     if f.dual_stereo && i == f.intensity_stereo {
       // Switch off dual stereo to do intensity
       f.dual_stereo = false
-      for j in (@shared.opus_celt_freq_bands[f.start_band] << f.size)..<band_offset {
+      for j in (@opus_shared.opus_celt_freq_bands[f.start_band] << f.size)..<band_offset {
         norm1[j] = (norm1[j] + norm1[norm2_off + j]) / 2
       }
     }

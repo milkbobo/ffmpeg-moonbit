@@ -356,8 +356,8 @@ fn opus_enc_frame_mdct(f : OpusEncCeltFrame) -> Unit {
     let block = f.block[ch]
     for i in 0..<opus_enc_max_bands {
       let mut ener : Float = 0.0
-      let band_offset = @shared.opus_celt_freq_bands[i] << f.size
-      let band_size = @shared.opus_celt_freq_range[i] << f.size
+      let band_offset = @opus_shared.opus_celt_freq_bands[i] << f.size
+      let band_size = @opus_shared.opus_celt_freq_range[i] << f.size
       for j in 0..<band_size {
         let c = block.coeffs[band_offset + j]
         ener += c * c
@@ -398,15 +398,15 @@ fn opus_enc_celt_tf(f : OpusEncCeltFrame, rc : OpusRangeEncoder) -> Unit {
   // `ff_celt_tf_select[size][transient][select][change]`: the two scalar
   // entries compared here differ in `select`, not in `change`.
   let tf_base = f.size * 8 + f.transient * 4
-  let sel0 = @shared.opus_celt_tf_select[tf_base + tf_changed]
-  let sel1 = @shared.opus_celt_tf_select[tf_base + 2 + tf_changed]
+  let sel0 = @opus_shared.opus_celt_tf_select[tf_base + tf_changed]
+  let sel1 = @opus_shared.opus_celt_tf_select[tf_base + 2 + tf_changed]
   if tf_select_needed && sel0 != sel1 {
     rc.encode_log(f.tf_select, 1)
     tf_select = f.tf_select
   }
   for i in f.start_band..<f.end_band {
     let idx = f.size * 8 + f.transient * 4 + tf_select * 2 + f.tf_change[i]
-    f.tf_change[i] = @shared.opus_celt_tf_select[idx]
+    f.tf_change[i] = @opus_shared.opus_celt_tf_select[idx]
   }
 }
 
@@ -425,11 +425,11 @@ fn opus_enc_exp_quant_coarse(
   } else {
     eff_intra = 0
   }
-  let alpha : Float = if eff_intra != 0 { 0.0 } else { @shared.opus_celt_alpha[f.size] }
+  let alpha : Float = if eff_intra != 0 { 0.0 } else { @opus_shared.opus_celt_alpha[f.size] }
   let beta : Float = if eff_intra != 0 {
     1.0 - Float::from_double(4915.0) / Float::from_double(32768.0)
   } else {
-    @shared.opus_celt_beta[f.size]
+    @opus_shared.opus_celt_beta[f.size]
   }
   let pmod = (f.size * 2 + intra) * 42
   for i in f.start_band..<f.end_band {
@@ -443,8 +443,8 @@ fn opus_enc_exp_quant_coarse(
       let diff = block.energy[i] - prev[ch] - last * alpha
       let mut q_en = opus_enc_rintf(diff)
       if left >= 15 {
-        let symbol = (@shared.opus_celt_coarse_energy_dist[pmod + (i << 1)] * 128).reinterpret_as_uint()
-        let decay = @shared.opus_celt_coarse_energy_dist[pmod + (i << 1) + 1] << 6
+        let symbol = (@opus_shared.opus_celt_coarse_energy_dist[pmod + (i << 1)] * 128).reinterpret_as_uint()
+        let decay = @opus_shared.opus_celt_coarse_energy_dist[pmod + (i << 1) + 1] << 6
         let (_, out) = rc.encode_laplace(q_en, symbol, decay)
         q_en = out
       } else if left >= 2 {

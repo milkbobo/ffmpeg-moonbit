@@ -33,7 +33,7 @@ test "opus rc: 448 mixed entropy states match FFmpeg C" {
 ///|
 test "opus rc: exact integer square root bounds" {
   for n in [0U, 1U, 2U, 3U, 4U, 255U, 256U, 65535U, 0x7fffffffU, 0xffffffffU] {
-    let r = opus_rc_isqrt(n).to_uint64()
+    let r = @shared.integer_sqrt(n).to_uint64()
     assert_true(r * r <= n.to_uint64())
     assert_true((r + 1UL) * (r + 1UL) > n.to_uint64())
   }

@@ -1,4 +1,3 @@
-restricted/ac3dsp_v128/ac3dsp_v128.core
 restricted/audio_encode/audio_encode.core
 restricted/format_encode/format_encode.core
 restricted/format_shared/format_shared.core
@@ -6,7 +5,6 @@ restricted/g722_dsp_v128/g722_dsp_v128.core
 restricted/image_encode/image_encode.core
 restricted/lossless_dsp_v128/lossless_dsp_v128.core
 restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.core
-restricted/opusdsp_v128/opusdsp_v128.core
 restricted/sbcdsp_v128/sbcdsp_v128.core
 restricted/shared/shared.core
 restricted/ttadsp_v128/ttadsp_v128.core

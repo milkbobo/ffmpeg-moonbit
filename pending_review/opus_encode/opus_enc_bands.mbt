@@ -18,7 +18,7 @@ fn opus_enc_celt_rng(f : OpusEncCeltFrame) -> UInt32 {
 ///|
 /// PVQ table access: `CELT_PVQ_U(n, k)` and `CELT_PVQ_V(n, k)`.
 fn opus_enc_pvq_u(n : Int32, k : Int32) -> UInt32 {
-  @shared.opus_pvq_get(n, k)
+  @opus_shared.opus_pvq_get(n, k)
 }
 
 ///|
@@ -449,14 +449,14 @@ fn opus_enc_quant_band(
     }
     let _ = lowband_is_scratch
     for k in 0..<recombine {
-      @shared.opus_celt_haar({ data: x, offset: x_off, }, n >> k, 1 << k)
-      fill = @shared.opus_celt_bit_interleave[fill & 0xF] |
-        (@shared.opus_celt_bit_interleave[(fill >> 4) & 0xF] << 2)
+      @opus_shared.opus_celt_haar({ data: x, offset: x_off, }, n >> k, 1 << k)
+      fill = @opus_shared.opus_celt_bit_interleave[fill & 0xF] |
+        (@opus_shared.opus_celt_bit_interleave[(fill >> 4) & 0xF] << 2)
     }
     blocks = blocks >> recombine
     n_b = n_b << recombine
     while (n_b & 1) == 0 && tf_change < 0 {
-      @shared.opus_celt_haar({ data: x, offset: x_off, }, n_b, blocks)
+      @opus_shared.opus_celt_haar({ data: x, offset: x_off, }, n_b, blocks)
       fill = fill | (fill << blocks)
       blocks = blocks << 1
       n_b = n_b >> 1
@@ -466,7 +466,7 @@ fn opus_enc_quant_band(
     b0 = blocks
     if b0 > 1 {
       if lowband_is_scratch {
-        @shared.opus_celt_hadamard(
+        @opus_shared.opus_celt_hadamard(
           { data: lowband_scratch, offset: 0, },
           n_b >> recombine,
           b0 << recombine,
@@ -474,7 +474,7 @@ fn opus_enc_quant_band(
           false,
         )
       }
-      @shared.opus_celt_hadamard(
+      @opus_shared.opus_celt_hadamard(
         { data: x, offset: x_off, },
         n_b >> recombine,
         b0 << recombine,
@@ -484,13 +484,13 @@ fn opus_enc_quant_band(
     }
   }
   // Split decision
-  let cache_idx = @shared.opus_celt_cache_index[(duration + 1) * opus_enc_max_bands +
+  let cache_idx = @opus_shared.opus_celt_cache_index[(duration + 1) * opus_enc_max_bands +
     band]
-  let cache0 = @shared.opus_celt_cache_bits[cache_idx]
+  let cache0 = @opus_shared.opus_celt_cache_bits[cache_idx]
   let mut split = stereo
   if !stereo &&
     duration >= 0 &&
-    bits > @shared.opus_celt_cache_bits[cache_idx + cache0] + 12 &&
+    bits > @opus_shared.opus_celt_cache_bits[cache_idx + cache0] + 12 &&
     n > 2 {
     n = n >> 1
     y_arr = Some(x)
@@ -510,11 +510,11 @@ fn opus_enc_quant_band(
     // `celt_calc_theta` runs for BOTH cases: with coupling it is the
     // stereo angle, without it is the time-split angle of the two halves.
     let mut itheta = opus_enc_calc_theta(x, x_off, ya, y_off, stereo, n)
-    let pulse_cap = @shared.opus_celt_log_freq_range[band] + duration * 8
+    let pulse_cap = @opus_shared.opus_celt_log_freq_range[band] + duration * 8
     let offset = (pulse_cap >> 1) - (if stereo && n == 2 { 16 } else { 4 })
     let mut qn = 1
     if !(stereo && band >= f.intensity_stereo) {
-      qn = @shared.opus_celt_qn(n, bits, offset, pulse_cap, stereo)
+      qn = @opus_shared.opus_celt_qn(n, bits, offset, pulse_cap, stereo)
     }
     let tell = rc.tell_frac()
     if qn != 1 {
@@ -588,9 +588,9 @@ fn opus_enc_quant_band(
       fill = fill & (((1 << blocks) - 1) << blocks)
       delta = 16384
     } else {
-      imid = @shared.opus_celt_cos(itheta)
-      iside = @shared.opus_celt_cos(16384 - itheta)
-      delta = @shared.opus_celt_round_mul((n - 1) << 7, @shared.opus_celt_log2tan(iside, imid))
+      imid = @opus_shared.opus_celt_cos(itheta)
+      iside = @opus_shared.opus_celt_cos(16384 - itheta)
+      delta = @opus_shared.opus_celt_round_mul((n - 1) << 7, @opus_shared.opus_celt_log2tan(iside, imid))
     }
     mid = Float::from_int(imid) / 32768.0
     side = Float::from_int(iside) / 32768.0
@@ -775,14 +775,14 @@ fn opus_enc_quant_band(
     }
   } else {
     // no-split case
-    let q_init = @shared.opus_celt_bits2pulses(cache_idx, bits)
+    let q_init = @opus_shared.opus_celt_bits2pulses(cache_idx, bits)
     let mut q = q_init
-    let mut curr_bits = @shared.opus_celt_pulses2bits(cache_idx, q)
+    let mut curr_bits = @opus_shared.opus_celt_pulses2bits(cache_idx, q)
     f.remaining2 -= curr_bits
     while f.remaining2 < 0 && q > 0 {
       f.remaining2 += curr_bits
       q -= 1
-      curr_bits = @shared.opus_celt_pulses2bits(cache_idx, q)
+      curr_bits = @opus_shared.opus_celt_pulses2bits(cache_idx, q)
       f.remaining2 -= curr_bits
     }
     if q != 0 {
@@ -826,7 +826,7 @@ fn opus_enc_quant_band(
             cm = fill.reinterpret_as_uint()
           }
         }
-        @shared.opus_celt_renormalize({ data: x, offset: x_off, }, n, gain)
+        @opus_shared.opus_celt_renormalize({ data: x, offset: x_off, }, n, gain)
       } else {
         for i in 0..<n {
           x[x_off + i] = 0.0
@@ -849,7 +849,7 @@ fn opus_enc_quant_band(
     }
   } else if level == 0 {
     if b0 > 1 {
-      @shared.opus_celt_hadamard(
+      @opus_shared.opus_celt_hadamard(
         { data: x, offset: x_off, },
         n_b >> recombine,
         b0 << recombine,
@@ -863,11 +863,11 @@ fn opus_enc_quant_band(
       bl = bl >> 1
       nb = nb << 1
       cm = cm | (cm >> bl)
-      @shared.opus_celt_haar({ data: x, offset: x_off, }, nb, bl)
+      @opus_shared.opus_celt_haar({ data: x, offset: x_off, }, nb, bl)
     }
     for k in 0..<recombine {
-      cm = @shared.opus_celt_bit_deinterleave[cm.reinterpret_as_int() & 0xFF].reinterpret_as_uint()
-      @shared.opus_celt_haar({ data: x, offset: x_off, }, n_orig >> k, 1 << k)
+      cm = @opus_shared.opus_celt_bit_deinterleave[cm.reinterpret_as_int() & 0xFF].reinterpret_as_uint()
+      @opus_shared.opus_celt_haar({ data: x, offset: x_off, }, n_orig >> k, 1 << k)
     }
     bl = bl << recombine
     match lowband_out {

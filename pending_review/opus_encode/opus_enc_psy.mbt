@@ -211,8 +211,8 @@ fn OpusEncPsy::collect_step(
     for i in 0..<21 {
       let mut energy : Float = 0.0
       let mut dist_dev : Float = 0.0
-      let range = @shared.opus_celt_freq_range[i] << 3
-      let off = @shared.opus_celt_freq_bands[i] << 3
+      let range = @opus_shared.opus_celt_freq_range[i] << 3
+      let off = @opus_shared.opus_celt_freq_bands[i] << 3
       for j in 0..<range {
         let c = st.coeffs[ch][off + j]
         energy += c * c
@@ -232,8 +232,8 @@ fn OpusEncPsy::collect_step(
   if channels > 1 {
     for i in 0..<21 {
       let mut incompat : Float = 0.0
-      let range = @shared.opus_celt_freq_range[i] << 3
-      let off = @shared.opus_celt_freq_bands[i] << 3
+      let range = @opus_shared.opus_celt_freq_range[i] << 3
+      let off = @opus_shared.opus_celt_freq_bands[i] << 3
       for j in 0..<range {
         let d = st.coeffs[0][off + j] - st.coeffs[1][off + j]
         incompat += d * d

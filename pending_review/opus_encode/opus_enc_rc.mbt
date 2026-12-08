@@ -69,16 +69,16 @@ pub fn OpusRangeEncoder::new() -> OpusRangeEncoder {
 
 ///|
 /// `opus_rc_tell` (`rc.h`): `total_bits - av_log2(range) - 1`, and
-/// `av_log2(x) == @shared.opus_rc_ilog(x) - 1` for `x > 0`, hence the plain
+/// `av_log2(x) == @opus_shared.opus_rc_ilog(x) - 1` for `x > 0`, hence the plain
 /// subtraction below.
 pub fn OpusRangeEncoder::tell(self : OpusRangeEncoder) -> Int32 {
-  self.total_bits - @shared.opus_rc_ilog(self.range)
+  self.total_bits - @opus_shared.opus_rc_ilog(self.range)
 }
 
 ///|
 /// `opus_rc_tell_frac` (`rc.h`): 1/8th bit precision.
 pub fn OpusRangeEncoder::tell_frac(self : OpusRangeEncoder) -> Int32 {
-  let mut log = @shared.opus_rc_ilog(self.range)
+  let mut log = @opus_shared.opus_rc_ilog(self.range)
   let mut range = self.range >> (log - 16)
   for _ in 0..<3 {
     range = (range * range) >> 15
@@ -131,9 +131,9 @@ fn OpusRangeEncoder::update(
   ptwo : Bool,
 ) -> Unit {
   let cnd : UInt32 = if b != 0U { 1U } else { 0U }
-  // C shifts by ff_log2(p_tot) == @shared.opus_rc_ilog(p_tot) - 1 here
+  // C shifts by ff_log2(p_tot) == @opus_shared.opus_rc_ilog(p_tot) - 1 here
   let rscaled : UInt32 = if ptwo {
-    self.range >> (@shared.opus_rc_ilog(p_tot) - 1)
+    self.range >> (@opus_shared.opus_rc_ilog(p_tot) - 1)
   } else {
     self.range / p_tot
   }
@@ -215,8 +215,8 @@ pub fn OpusRangeEncoder::encode_uint(
   val : UInt32,
   size : UInt32,
 ) -> Unit {
-  // C: opus_ilog(size-1) == @shared.opus_rc_ilog
-  let ps = (@shared.opus_rc_ilog(size - 1U) - 8).max(0)
+  // C: opus_ilog(size-1) == @opus_shared.opus_rc_ilog
+  let ps = (@opus_shared.opus_rc_ilog(size - 1U) - 8).max(0)
   self.update(val >> ps, (val >> ps) + 1U, ((size - 1U) >> ps) + 1U, false)
   self.put_raw(val, ps)
 }
@@ -314,8 +314,8 @@ pub fn OpusRangeEncoder::end(
   dst_off : Int32,
   size : Int32,
 ) -> Unit {
-  // C: opus_ilog(range) == @shared.opus_rc_ilog(range)
-  let mut bits = 32 - @shared.opus_rc_ilog(self.range)
+  // C: opus_ilog(range) == @opus_shared.opus_rc_ilog(range)
+  let mut bits = 32 - @opus_shared.opus_rc_ilog(self.range)
   let mut mask = 0x7FFFFFFFU >> bits
   let not_mask = mask ^ 0xFFFFFFFFU
   let mut end = (self.value + mask) & not_mask

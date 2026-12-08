@@ -13,7 +13,13 @@
 /// The C runs an FFT-based IMDCT; this port evaluates the same half-inverse
 /// MDCT directly with precomputed cosine matrices (exact, O(N^2)).
 ///
-/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Upstream FFmpeg n9.0.3, libavcodec/ac3dec.c.
+/// Copyright (c) 2006 Kartikey Mahendra BHATT (bhattkm at gmail dot com).
+/// Copyright (c) 2007-2008 Bartlomiej Wolowiec <bartek.wolowiec@gmail.com>.
+/// Copyright (c) 2007 Justin Ruggles <justin.ruggles@gmail.com>.
+/// LGPL-2.1-or-later. Distributed without warranty, including the implied
+/// warranties of merchantability and fitness for a particular purpose.
+/// See COPYING.LGPLv2.1. Moved to the pending-review package on 2026-12-08.
 
 // ---------------------------------------------------------------------------
 // constants (ac3defs.h)

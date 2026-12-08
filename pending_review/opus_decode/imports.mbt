@@ -1,0 +1,5 @@
+
+///|
+using @shared {
+  type BitReader,
+}

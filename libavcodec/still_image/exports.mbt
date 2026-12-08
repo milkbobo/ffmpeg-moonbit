@@ -52,7 +52,6 @@ pub using @audio_decode {
   type FlacAudio,
   type Mp3Decoder,
   type Mp3Pcm,
-  type OpusDecoder,
   type PcmDvdDecoder,
   type S302mHeader,
   type VorbisDecoder,
@@ -85,9 +84,6 @@ pub using @audio_decode {
   parse_s302m_header,
   new_mp3_decoder,
   decode_mp3_stream,
-  opus_pvq_size,
-  opus_pvq_unrank,
-  opus_rc_init,
   vorbis_decoder_new,
   adpcm_decoder_new,
   adpcm_ima_qt_decoder_new,
@@ -148,9 +144,6 @@ pub using @audio_decode {
   parse_qoa_header,
   tta_crc_valid,
   tta_parse_header,
-  type Ac3Decoder,
-  type Ac3Frame,
-  type Ac3Header,
   type AptxClassicDecoder,
   type Ra144Decoder,
   type Ra288Decoder,
@@ -161,9 +154,6 @@ pub using @audio_decode {
   type WmallAudio,
   type WmaProDecoder,
   type WmaVoiceDecoder,
-  ac3_decoder_new,
-  ac3_find_syncword,
-  ac3_parse_header,
   ff_aptx_classic_decode,
   parse_sbc_header,
   sbc_decoder_new,
@@ -182,9 +172,6 @@ pub using @audio_encode {
   type Mp3Encoder,
   type MpaEncodeConfig,
   type MpaEncoder,
-  type OpusEncodeConfig,
-  type OpusEncoder,
-  type OpusRangeEncoder,
   type S302mEncoder,
   type AdpcmWavEncoding,
   type GsmEncoder,
@@ -202,15 +189,6 @@ pub using @audio_encode {
   mp3_encode_mpeg_version,
   mpa_encoder_new,
   mpa_encode_config,
-  opus_enc_atan2f,
-  opus_enc_cosf,
-  opus_enc_expf,
-  opus_enc_log2f,
-  opus_enc_rintf,
-  opus_enc_sinf,
-  opus_enc_tables_probe,
-  opus_encoder_new,
-  opus_encode_config,
   vorbis_e2e_split_extradata,
   vorbis_e2e_tone,
   vorbis_encoder_new,
@@ -237,7 +215,6 @@ pub using @audio_encode {
   type WmaEncoder,
   encode_aptx_classic,
   encode_sbc,
-  ff_ac3_fixed_encode_stream,
   wma_encoder_new,
 }
 
@@ -302,4 +279,43 @@ pub using @shared {
   simple_idct_add,
   simple_idct_put,
   adpcm_wav_block_samples,
+}
+
+///|
+pub using @ac3_decode {
+  type Ac3Decoder,
+  type Ac3Frame,
+  type Ac3Header,
+  ac3_decoder_new,
+  ac3_find_syncword,
+  ac3_parse_header,
+}
+
+///|
+pub using @ac3_encode {
+  ff_ac3_fixed_encode_stream,
+}
+
+///|
+pub using @opus_decode {
+  type OpusDecoder,
+  opus_pvq_size,
+  opus_pvq_unrank,
+  opus_rc_init,
+}
+
+///|
+pub using @opus_encode {
+  type OpusEncodeConfig,
+  type OpusEncoder,
+  type OpusRangeEncoder,
+  opus_enc_atan2f,
+  opus_enc_cosf,
+  opus_enc_expf,
+  opus_enc_log2f,
+  opus_enc_rintf,
+  opus_enc_sinf,
+  opus_enc_tables_probe,
+  opus_encoder_new,
+  opus_encode_config,
 }

@@ -1,11 +1,13 @@
 ///|
 using @format_shared {
+  aiff_mux_u32be,
   tag,
   utf8_from_string,
 }
 
 ///|
 using @restricted_format_encode {
+  mkv_sint_elem,
   mkv_seekhead_cues,
   mp4_box,
   mp4_cat,
