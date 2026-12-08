@@ -120,6 +120,7 @@ pub struct AudioFrame {
 pub(all) enum Source {
   Mov(Mp4Movie, Bytes)
   RawH264(RawH264Track)
+  RawMpegVideo(Array[MediaPacket])
   Mkv(MatroskaHeader)
   OggOpus(OggOpusDemux)
   OggVorbis(OggVorbisDemux)
@@ -1443,6 +1444,7 @@ pub fn MediaFile::open(
     }
     Avi => avi_playback_open(data, format.name())
     MpegPs => mpegps_playback_open(data, format.name())
+    MpegVideo => mpegvideo_playback_open(data)
     Wv => {
       let demux = match av_wv_open(data) {
         Ok(d) => d
@@ -2329,7 +2331,7 @@ pub fn MediaFile::seek(
           Some((r, _)) => r
           None => 90000.0
         }
-        if video.pts.to_double() / rate <= seconds {
+        if video.pts != ts_nopts && video.pts.to_double() / rate <= seconds {
           selected = i
         }
       }
@@ -2620,7 +2622,7 @@ pub fn MediaFile::next_packet(
         keyframe: p.is_keyframe,
       })
     }
-    Avi(_, packets) | MpegPs(_, packets) => {
+    Avi(_, packets) | MpegPs(_, packets) | RawMpegVideo(packets) => {
       let index = self.cursor[0]
       guard index < packets.length() else { return None }
       self.cursor[0] = index + 1
@@ -5887,7 +5889,7 @@ pub fn AudioDecoder::flush(self : AudioDecoder) -> AudioFrame? raise MediaError 
 pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
   match self.source {
     Concat(demux) => demux.duration_seconds()
-    StillImage(_) | Ico(_) | MpegPs(_, _) => None
+    StillImage(_) | Ico(_) | MpegPs(_, _) | RawMpegVideo(_) => None
     ImageSeq(_, images) => Some(images.length().to_double() / 25.0)
     RawVideo(_, _, _, num, den, frames) =>
       if num > 0 {

@@ -100,15 +100,58 @@ fn ts_video_parameters(
         Ok(seq) => (None, seq.width, seq.height)
         Err(_) => (None, 0, 0)
       }
+    "mpeg1video" | "mpeg2video" =>
+      match @mpeg12.sequence_dimensions(payload) {
+        Some((width, height, _)) => (None, width, height)
+        None => (None, 0, 0)
+      }
     _ => (None, 0, 0)
   }
 }
 
 ///|
-/// Open the TS demuxer and build the stream table and audio frame index.
+/// Reassemble only MPEG-1/2 video PES payloads for the playback packet table.
+/// Other tracks retain their PES packets and their relative order.
+fn playback_ts_frame_mpegvideo(demux : TsDemux) -> TsDemux {
+  let tracks : Map[Int32, Array[(Int32, Bytes)]] = Map([])
+  for i, packet in demux.packets {
+    if mpegvideo_is_codec(demux.streams[packet.stream_index].codec) &&
+      !packet.payload.is_empty() {
+      match tracks.get(packet.stream_index) {
+        Some(chunks) => chunks.push((i, packet.payload))
+        None => tracks[packet.stream_index] = [(i, packet.payload)]
+      }
+    }
+  }
+  if tracks.is_empty() {
+    return demux
+  }
+  let frames = mpegvideo_reframe_tracks(tracks)
+  let packets = []
+  for i, packet in demux.packets {
+    if !tracks.contains(packet.stream_index) {
+      packets.push(packet)
+    } else if frames.get(i) is Some(pictures) {
+      for j, picture in pictures {
+        let (payload, is_keyframe) = picture
+        packets.push({
+          ..packet,
+          payload,
+          is_keyframe,
+          pts: if j == 0 { packet.pts } else { ts_nopts },
+          dts: if j == 0 { packet.dts } else { ts_nopts },
+        })
+      }
+    }
+  }
+  { ..demux, packets }
+}
+
+///|
+/// Open the TS demuxer and build the stream table and playback packet index.
 fn playback_ts_build(data : Bytes) -> MediaFile raise MediaError {
   let demux = match av_mpegts_open(data) {
-    Ok(v) => v
+    Ok(v) => playback_ts_frame_mpegvideo(v)
     Err(e) => raise DemuxError(e)
   }
   let streams : Array[StreamInfo] = []
@@ -230,7 +273,7 @@ fn ts_pcm_packet_params(
 }
 
 ///|
-/// TS packet walk: emit indexed audio frames and PES-level video packets.
+/// TS packet walk: emit indexed audio frames and video packets.
 fn MediaFile::playback_ts_next(
   self : MediaFile,
   demux : TsDemux,
@@ -334,6 +377,7 @@ fn ts_video_packet(
   let p = demux.packets[index]
   let codec = media.streams[p.stream_index].codec_id
   let keyframe = match codec {
+    "mpeg1video" | "mpeg2video" => p.is_keyframe
     "h264" => ts_h264_is_idr(p.payload)
     "hevc" => ts_hevc_is_irap(p.payload)
     "vp9" =>
@@ -356,6 +400,8 @@ fn ts_video_packet(
     p.pts
   } else if p.dts != ts_nopts {
     p.dts
+  } else if mpegvideo_is_codec(codec) {
+    ts_nopts
   } else {
     0
   }

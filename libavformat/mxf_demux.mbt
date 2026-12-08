@@ -2,13 +2,21 @@
 /// MoonBit port of the FFmpeg 9.0.3 MXF demuxer (`libavformat/mxfdec.c`,
 /// `mxf.c`), reduced to what OP1a files need for playback: KLV walking,
 /// the Preface → ContentStorage → SourcePackage → Track → Sequence →
-/// SourceClip metadata chain, CDCI / WaveAudio descriptors and the Generic
-/// Container essence elements, and the index table segments: they give the
+/// SourceClip metadata chain, CDCI / MPEG2Video / WaveAudio descriptors,
+/// Generic Container essence elements, and index table segments: they give the
 /// video pictures their reordered presentation times and the offset to
 /// resume from when seeking. Encrypted essence, OPAtom, timecode and data
 /// tracks are not supported.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+///
+/// For the MPEG2VideoDescriptor key from FFmpeg n9.0.3 `libavformat/mxfdec.c`:
+/// Copyright (c) 2006 SmartJog S.A., Baptiste Coudurier
+/// <baptiste dot coudurier at smartjog dot com>.
+/// Licensed under the GNU Lesser General Public License, version 2.1 or
+/// later. Distributed without any warranty, including merchantability or
+/// fitness for a particular purpose. See LICENSE.md.
+/// The MoonBit port adds MPEG-2 picture descriptor support (2026-12-08).
 
 ///|
 /// One elementary stream found in an MXF file.
@@ -179,6 +187,10 @@ let mxf_set_multiple_descriptor : Int32 = 0x44
 
 ///|
 let mxf_set_cdci_descriptor : Int32 = 0x28
+
+///|
+/// MPEG2VideoDescriptor, read as a generic picture descriptor by mxfdec.c.
+let mxf_set_mpeg2_video_descriptor : Int32 = 0x51
 
 ///|
 let mxf_set_wav_descriptor : Int32 = 0x47
@@ -679,7 +691,11 @@ fn mxf_track_descriptor(
   pkg : MxfSet,
   track_id : Int32,
 ) -> MxfSet? {
-  let kinds = [mxf_set_cdci_descriptor, mxf_set_wav_descriptor]
+  let kinds = [
+    mxf_set_cdci_descriptor,
+    mxf_set_mpeg2_video_descriptor,
+    mxf_set_wav_descriptor,
+  ]
   let candidates : Array[MxfSet] = []
   for dref in pkg.descriptor_refs {
     if mxf_find_set(sets, dref, mxf_set_multiple_descriptor)
@@ -734,9 +750,13 @@ pub fn av_mxf_probe(buf : Bytes) -> Int32 {
 
 ///|
 /// Key frame flag of an essence element. Like FFmpeg's parser, Annex B
-/// H.264/HEVC pictures are classified by their first VCL NAL unit and
+/// H.264/HEVC pictures are classified by their first VCL NAL unit,
+/// MPEG-1/2 pictures are classified by their picture coding type, and
 /// everything else counts as a key frame.
 fn mxf_is_keyframe(data : Bytes, codec : String) -> Bool {
+  if mpegvideo_is_codec(codec) {
+    return @mpeg12.first_picture_is_intra(data)
+  }
   if codec != "h264" && codec != "hevc" {
     return true
   }

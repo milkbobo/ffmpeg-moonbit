@@ -34,6 +34,7 @@ fn MediaFile::stream_timebase(
       }
     }
     RawH264(_) => Some((1200000.0, 0.0))
+    RawMpegVideo(_) => None
     Mkv(mh) => Some((1.0e9 / mh.time_scale.to_double(), 0.0))
     OggOpus(_) => Some((48000.0, 0.0))
     OggVorbis(demux) => Some((demux.sample_rate.to_double(), 0.0))
@@ -141,7 +142,16 @@ fn MediaFile::stream_timebase(
       } else {
         None
       }
-    Mxf(_) => Some((25.0, 0.0))
+    Mxf(demux, _) => {
+      guard demux.streams.get(index) is Some(stream) &&
+        stream.time_base_num > 0 &&
+        stream.time_base_den > 0 else {
+        return None
+      }
+      Some(
+        (stream.time_base_den.to_double() / stream.time_base_num.to_double(), 0.0),
+      )
+    }
     Ivf(demux) =>
       Some((demux.time_base_den.to_double() / demux.time_base_num.to_double(), 0.0))
     Gxf(demux) =>

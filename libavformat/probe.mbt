@@ -130,6 +130,7 @@ pub(all) enum FormatId {
   Mp3
   MpegPs
   MpegTs
+  MpegVideo
   Msf
   Musx
   Mv
@@ -278,6 +279,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Mp3 => "mp3"
     MpegPs => "mpeg"
     MpegTs => "mpegts"
+    MpegVideo => "mpegvideo"
     Mpc7 => "mpc"
     Mpc8 => "mpc8"
     Msf => "msf"
@@ -430,6 +432,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Mp3 => "mp3,mp2,mp1,m1a,m2a,mpa"
     MpegPs => ""
     MpegTs => "ts,m2t,m2ts,mts,mpg,mpeg"
+    MpegVideo => ""
     Mpc7 => "mpc"
     Mpc8 => "mpc"
     Msf => "msf"
@@ -577,6 +580,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Mp3 => "audio/mpeg"
     MpegPs => ""
     MpegTs => "video/mp2t"
+    MpegVideo => ""
     Mpc7 => ""
     Mpc8 => ""
     Nut => ""
@@ -929,6 +933,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Mp3, probe: probe_mp3, },
     { id: MpegPs, probe: probe_mpegps, },
     { id: MpegTs, probe: probe_mpegts, },
+    { id: MpegVideo, probe: probe_mpegvideo, },
     { id: Mpc7, probe: probe_mpc7, },
     { id: Mpc8, probe: probe_mpc8, },
     { id: Msf, probe: probe_msf, },

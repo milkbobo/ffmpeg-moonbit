@@ -3,6 +3,13 @@
 /// focused on audio streams inside RIFF AVI / AVIX containers.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+///
+/// MPEG video tags are based on FFmpeg n9.0.3 `libavformat/riff.c`.
+/// Copyright (c) 2000 Fabrice Bellard.
+/// Licensed under the GNU Lesser General Public License, version 2.1 or
+/// later. Distributed without any warranty, including merchantability or
+/// fitness for a particular purpose. See LICENSE.md.
+/// The MoonBit port adds MPEG video picture framing to AVI playback (2026-12-08).
 
 ///|
 /// Stream kind declared by an AVI `strh` chunk.
@@ -218,6 +225,8 @@ fn avi_video_codec_name(tag : UInt32) -> String {
     "AV01" | "av01" => "av1"
     "MPNG" | "PNG " => "png"
     "FMP4" | "XVID" | "xvid" | "DIVX" | "DX50" => "mpeg4"
+    "mpg1" | "MPG1" | "PIM1" => "mpeg1video"
+    "mpg2" | "MPG2" | "MPEG" | "PIM2" | "EM2V" | "mpgv" => "mpeg2video"
     "I420" | "IYUV" | "YV12" | "YUY2" | "UYVY" => "rawvideo"
     _ => s
   }
@@ -1436,7 +1445,8 @@ fn avi_needs_frame_parsing(track : AviTrack) -> Bool {
 /// Build playback packets for an AVI file: audio tracks whose codec requires
 /// bitstream framing (`AVSTREAM_PARSE_TIMESTAMPS` in `avidec.c`, such as
 /// MP2/MP3/AC-3/DTS/ADTS) are split into single access units so the codec
-/// decoders receive complete frames; all other tracks keep container chunks.
+/// decoders receive complete frames. MPEG video is split at picture
+/// boundaries; all other tracks keep container chunks.
 fn avi_playback_open(
   data : Bytes,
   format_name : String,
@@ -1590,10 +1600,37 @@ fn avi_playback_open(
     })
   }
 
-  // Merge container packets and parsed audio track frames in stream order.
+  let video_chunks : Map[Int32, Array[(Int32, Bytes)]] = Map([])
+  for i, pkt in demux.packets {
+    let track = demux.tracks[pkt.stream_index]
+    if track.stream_type == Video &&
+      mpegvideo_is_codec(track.codec) &&
+      pkt.size > 0 {
+      let data = match demux.packet_data(data, pkt) {
+        Ok(b) => b
+        Err(e) => raise DemuxError(e)
+      }
+      match video_chunks.get(pkt.stream_index) {
+        Some(chunks) => chunks.push((i, data))
+        None => video_chunks[pkt.stream_index] = [(i, data)]
+      }
+    }
+  }
+  let video_frames = mpegvideo_reframe_tracks(video_chunks)
+  // Merge parsed video pictures at the chunk in which they start.
   let merged : Array[MediaPacket] = []
   let emitted : Map[Int32, Bool] = Map([])
-  for pkt in demux.packets {
+  for i, pkt in demux.packets {
+    if video_chunks.contains(pkt.stream_index) {
+      if video_frames.get(i) is Some(frames) {
+        for j, frame in frames {
+          let (data, keyframe) = frame
+          let pts = if j == 0 { pkt.pts } else { av_nopts_value }
+          merged.push({ stream_index: pkt.stream_index, data, pts, keyframe })
+        }
+      }
+      continue
+    }
     match framed.get(pkt.stream_index) {
       Some(list) =>
         if !(emitted.get(pkt.stream_index) is Some(true)) {
