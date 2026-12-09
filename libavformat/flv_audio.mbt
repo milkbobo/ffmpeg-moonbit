@@ -234,30 +234,16 @@ pub fn av_flv_audio_open(data : Bytes) -> Result[FlvAudioDemux, String] {
         }
         (rate, channels, samples)
       }
-      "ac3" | "eac3" => {
-        let header = match
-          @libavcodec.ac3_parse_header(data[start:end].to_owned()) {
+      "ac3" | "eac3" =>
+        match flv_dolby_parameters(codec, data[start:end].to_owned()) {
           Ok(v) => v
           Err(e) => return Err("flv: \{e}")
         }
-        if header.frame_size != payload ||
-          (header.bitstream_id > 10) != (codec == "eac3") {
-          return Err("flv: invalid Dolby audio frame")
-        }
-        (header.sample_rate, header.channels, 256 * header.num_blocks)
-      }
       "nellymoser" => {
-        // Sound formats 4 and 5 fix the rate; format 6 uses the rate bits.
-        let blocks = payload / 64
-        if blocks == 0 {
-          return Err("flv: incomplete Nellymoser block")
+        match flv_nellymoser_parameters(format, flags, payload) {
+          Ok((rate, samples)) => (rate, 1, samples)
+          Err(e) => return Err("flv: \{e}")
         }
-        let rate = match format {
-          4 => 16000
-          5 => 8000
-          _ => 44100 << ((flags >> 2) & 3) >> 3
-        }
-        (rate, 1, blocks * 256)
       }
       "adpcm_swf" => {
         let rate = 44100 << ((flags >> 2) & 3) >> 3

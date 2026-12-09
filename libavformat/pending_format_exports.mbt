@@ -179,7 +179,14 @@ pub using @pending_format_decode { type OggOpusDemux, type OggOpusPacket, av_ogg
 pub using @pending_format_encode { type Mp4OpusMuxer, type WebmOpusMuxer, mp4_opus_entry, mp4_opus_muxer_new, webm_opus_muxer_new, av_webm_mux_opus }
 
 ///|
-using @pending_format_decode { realmedia_sipr_subpk_size, realmedia_reorder_sipr }
+using @pending_format_decode {
+  flv_dolby_parameters,
+  flv_nellymoser_parameters,
+  realmedia_sipr_subpk_size,
+  realmedia_reorder_sipr,
+  rm_check_genr_params,
+  rm_deinterleave_genr,
+}
 
 ///|
 pub using @pending_format_encode { type RmAudioMuxer, rm_audio_muxer_new }

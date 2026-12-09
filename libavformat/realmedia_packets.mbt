@@ -384,10 +384,13 @@ fn RealMediaState::parse_packet(
           io.read_full(buf, x * 2 * w + y * cfs, cfs)
         }
       } else if deint == realmedia_deint_genr {
-        let half = (h + 1) / 2
-        for x = 0; x < w / sps; x = x + 1 {
-          io.read_full(buf, sps * (h * x + half * (y & 1) + (y >> 1)), sps)
-        }
+        rm_deinterleave_genr(
+          h,
+          w,
+          sps,
+          y,
+          (offset, size) => io.read_full(buf, offset, size),
+        )
       } else {
         io.read_full(buf, y * w, w)
       }

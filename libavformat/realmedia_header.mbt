@@ -295,11 +295,9 @@ fn RealMediaState::read_audio_stream_info(
       return Err("realmedia: mismatching interleaver parameters")
     }
   } else if deint == realmedia_deint_genr {
-    if sub_packet_size <= 0 || sub_packet_size > st.audio_framesize {
-      return Err("realmedia: invalid genr interleaver parameters")
-    }
-    if st.audio_framesize % sub_packet_size != 0 {
-      return Err("realmedia: genr interleaver sizes do not divide")
+    match rm_check_genr_params(sub_packet_size, st.audio_framesize) {
+      Ok(_) => ()
+      Err(e) => return Err(e)
     }
   } else if deint != realmedia_deint_sipr &&
     deint != realmedia_deint_int0 &&
