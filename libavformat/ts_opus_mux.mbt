@@ -1,24 +1,9 @@
-///|
-fn ts_opus_access_unit(packet : Bytes, start : Int32, end : Int32) -> Bytes {
-  let flags = 0xe0 |
-    (if start > 0 { 0x10 } else { 0 }) |
-    (if end > 0 { 0x08 } else { 0 })
-  let out : Array[Byte] = [b'\x7f', flags.to_byte()]
-  for _ in 0..<(packet.length() / 255) {
-    out.push(b'\xff')
-  }
-  out.push((packet.length() % 255).to_byte())
-  if start > 0 {
-    ts_mux_u16(out, start)
-  }
-  if end > 0 {
-    ts_mux_u16(out, end)
-  }
-  for byte in packet {
-    out.push(byte)
-  }
-  Bytes::from_array(out)
-}
+// Opus MPEG-TS export entry (`DecodedAudio` facade API). The DVB Opus
+// access-unit header generation moved to `pending_review/format_encode`
+// (ts_opus.mbt) on 2026-12-09 and stays visible here through
+// `pending_format_exports.mbt`.
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// Encode mono or stereo PCM as 48 kHz Opus in audio-only MPEG-TS.

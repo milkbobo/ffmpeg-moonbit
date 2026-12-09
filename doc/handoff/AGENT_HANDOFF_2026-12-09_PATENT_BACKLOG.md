@@ -4,13 +4,17 @@
 
 公开资料复核覆盖许可计划、来源许可及分发场景。判断特定 npm 分发是否有权实施，还需按格式/profile、编解码方向、目标市场和实际产品逐项核对有效权项。硬件产品、独立软件库与云端服务分别登记。 [WIPO 专利地域和授权范围](https://www.wipo.int/en/web/patents/faq_patents)
 
-## 已实现，仍有三组专用逻辑待迁目录
+## 已实现，三组专用逻辑已完成迁移（2026-12-09 执行记录）
 
-| 建议顺序 | 功能 | 当前代码与接手范围 |
-| --- | --- | --- |
-| 1 | AC-3 / E-AC-3 容器和探测 | 将 AC-3/E-AC-3 裸流探测和 CAF、MPEG-TS、RealMedia、Matroska 专用封装剩余逻辑按方向放到 `pending_review/format_{decode,encode}`。共享帧头已有 `pending_review/ac3_shared`。通用容器写入和 `DecodedAudio` 导出接口可留在门面。MP4/fMP4 的专用条目与 IEC 61937 已经拆分。 [探测](../../libavformat/probe_elementary.mbt#L19) · [CAF](../../libavformat/caf_ac3_mux.mbt) · [TS](../../libavformat/ts_ac3_mux.mbt) · [RealMedia](../../libavformat/rm_mux.mbt#L358) · [Matroska](../../libavformat/mkv_audio_mux.mbt#L210) |
-| 2 | Opus MPEG-TS | 将 DVB Opus access unit 的控制头解析和生成按读写方向移入 `pending_review/format_{decode,encode}`。通用 TS 包处理、音轨索引接线和公共接口留在门面。已有 fMP4 Opus 初始化段在待核写入包。 [读取](../../libavformat/playback_ts_opus.mbt) · [写入](../../libavformat/ts_opus_mux.mbt) |
-| 3 | H.264 / HEVC 播放辅助 | 将 HEVC `hvcC` 参数集提取、TS 中 H.264 IDR 与 HEVC IRAP 的纯码流判断移至读取侧或对应共享包。沿用现有 SPS/PPS/VPS 实现，核对读取构建的传递依赖。 [播放](../../libavformat/playback.mbt#L7163) · [TS 播放](../../libavformat/playback_ts.mbt) |
+基线 `de3e4d1` 之后，下表三组已全部按方向迁出 libavformat 门面，公共 API 通过 `pending_format_exports.mbt` / `patented_format_exports.mbt` / `restricted_format_exports.mbt` 的 `pub using` 保持不变。
+
+| 组 | 迁移结果 |
+| --- | --- |
+| 1 | AC-3/E-AC-3 探测（`probe_ac3_eac3`/`probe_ac3`/`probe_eac3`）入 `pending_review/format_decode/ac3_probe.mbt`；CAF/TS/RM 重封装（`av_caf_mux_ac3`/`av_ts_mux_ac3`/`av_rm_mux_ac3`）与 MKV 的 `MkvAc3Muxer` 入 `pending_review/format_encode`；RM 通用写入器 `RmAudioMuxer` 入 `restricted/format_encode/rm_write.mbt`（已登记 `restricted/source-files.txt`）；`ac3_channel_mask` 与 (E-)AC-3 裸流切分器 `ac3_open` 入 `pending_review/ac3_shared`，使读取包与写入包保持互不依赖。 |
+| 2 | DVB Opus 控制头解析与 OpusHead 合成（`ts_opus_control`/`ts_opus_head`/`TsOpusControl`）入 `pending_review/format_decode/ts_opus.mbt`；access-unit 头生成（`ts_opus_access_unit`）入 `pending_review/format_encode/ts_opus.mbt`。TS 包处理与音轨索引接线留在门面。 |
+| 3 | HEVC `hvcC` 参数集提取、Annex B 判断与 TS 的 H.264 IDR / HEVC IRAP 纯码流判断入 `patented/format_decode/h264_hevc_probe.mbt`，NAL 拆分走 `patented/video_shared`，读取构建不拉入编解码器 `.core`。 |
+
+验证：`moon check`（0 错误，警告为既有基线）；`moon test libavformat patented/format_decode{,/latm} pending_review/format_decode pending_review/format_encode restricted/format_encode patented/video_shared pending_review/ac3_shared --target wasm-gc` **1423 通过 / 0 失败**；CI 快照三连通过（`source-files.txt` 一致、受限 CLI 构建与 `compiled-packages.txt` 一致、decode/encode 方向独立构建与包清单一致）；`pending_review/format_decode` 与 `format_encode` 独立构建互不拉入对方 `.core`。
 
 ## 涉及许可或待核，功能尚未移植
 

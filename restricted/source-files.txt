@@ -187,6 +187,7 @@ restricted/format_encode/mp4_opus_mux.mbt
 restricted/format_encode/mp4_still_mux.mbt
 restricted/format_encode/mp4_subtitle_mux.mbt
 restricted/format_encode/mxf_mux_tags.mbt
+restricted/format_encode/rm_write.mbt
 restricted/format_encode/subtitle_encode.mbt
 restricted/format_encode/swf_mux.mbt
 restricted/format_encode/wav_mux.mbt

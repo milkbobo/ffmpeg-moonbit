@@ -404,3 +404,19 @@ pub fn ac3_parse_header_bits(gb : BitReader) -> Result[Ac3Header, String] {
 pub fn ac3_parse_header(data : Bytes) -> Result[Ac3Header, String] {
   ac3_parse_header_bits(BitReader::new(data))
 }
+
+///|
+/// AC-3 acmod to native speaker mask, in the decoder's sample order
+/// (`ff_ac3_channel_layouts` mapping used by the container writers).
+pub fn ac3_channel_mask(header : Ac3Header) -> UInt32 {
+  let base = match header.channel_mode {
+    1 => 4U
+    3 => 7U
+    4 => 0x103U
+    5 => 0x107U
+    6 => 0x603U
+    7 => 0x607U
+    _ => 3U
+  }
+  base | (if header.lfe_on { 8U } else { 0U })
+}

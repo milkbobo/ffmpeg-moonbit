@@ -2,8 +2,6 @@
 /// Preserve libavformat API for pending-review demuxers (`pending_review/format_decode`).
 pub using @pending_format_decode {
   av_aa_open,
-  av_ac3_open,
-  av_ac3_open_fixed,
   av_aa_probe,
   av_aax_open,
   av_aax_probe,
@@ -50,6 +48,8 @@ pub using @pending_format_decode {
   dts_next_boundary,
   dts_open,
   probe_dts,
+  probe_ac3,
+  probe_eac3,
   probe_rsd,
   probe_tak,
   rsd_dsp_extradata,
@@ -88,9 +88,42 @@ pub using @pending_format_decode {
 /// Preserve libavformat API for pending-review MP4/fMP4 AC-3 writing
 /// (`pending_review/format_encode`).
 pub using @pending_format_encode {
+  av_caf_mux_ac3,
+  av_rm_mux_ac3,
+  av_ts_mux_ac3,
   fmp4_ac3_init_segment,
   fmp4_eac3_init_segment,
   fmp4_opus_init_segment,
+  mkv_ac3_muxer_new,
+  mkv_eac3_muxer_new,
+  mkv_mp3_muxer_new,
   mp4_ac3_entry,
   mp4_eac3_entry,
+  ts_opus_access_unit,
+  type MkvAc3Muxer,
+}
+
+///|
+/// Preserve libavformat API for pending-review DVB Opus parsing
+/// (`pending_review/format_decode`).
+pub using @pending_format_decode {
+  ts_opus_control,
+  ts_opus_head,
+  type TsOpusControl,
+}
+
+///|
+/// Preserve libavformat API for the shared AC-3 stream splitter
+/// (`pending_review/ac3_shared`).
+pub using @ac3_shared {
+  av_ac3_open,
+  av_ac3_open_fixed,
+}
+
+///|
+/// Keep the facade's direct calls to the shared AC-3 channel mask working
+/// (`caf.mbt`, `playback.mbt`); the helper moved to `ac3_shared` on
+/// 2026-12-09.
+using @ac3_shared {
+  ac3_channel_mask,
 }

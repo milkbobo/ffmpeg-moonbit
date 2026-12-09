@@ -25,30 +25,11 @@ pub fn ts_adts_to_asc(
   Bytes::from_array([(v >> 8).to_byte(), (v & 0xFF).to_byte()])
 }
 
-///|
-/// True when an Annex B access unit holds an IDR slice (nal_unit_type 5) -
-/// what the C's h264 parser turns into AV_PKT_FLAG_KEY, since the TS layer
-/// itself does not mark keyframes. Every NAL is inspected: an IDR normally
-/// follows an AUD, SPS, PPS or SEI inside the PES. (The parser also keys on
-/// recovery-point SEIs, which open-GOP streams rely on; that case is not
-/// covered here.)
-fn ts_h264_is_idr(payload : Bytes) -> Bool {
-  let n = payload.length()
-  let mut i = 0
-  while i + 3 < n {
-    if payload[i].to_int() == 0 &&
-      payload[i + 1].to_int() == 0 &&
-      payload[i + 2].to_int() == 1 {
-      if (payload[i + 3].to_int() & 0x1F) == 5 {
-        return true
-      }
-      i = i + 3
-    } else {
-      i = i + 1
-    }
-  }
-  false
-}
+// The TS keyframe checks for H.264 (IDR slice) and HEVC (IRAP NAL types)
+// moved to `patented/format_decode` (h264_hevc_probe.mbt) on 2026-12-09 and
+// stay visible here through `patented_format_exports.mbt`.
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// Read video dimensions from the first PES. TS has no codec configuration
@@ -340,22 +321,6 @@ fn MediaFile::playback_ts_next(
     return ts_video_packet(self, demux, last)
   }
   None
-}
-
-///|
-/// HEVC IRAP NAL types (BLA, IDR and CRA) are random-access points.
-fn ts_hevc_is_irap(payload : Bytes) -> Bool {
-  match @libavcodec.ff_hevc5_packet_split_annexb(payload) {
-    Ok(packet) => {
-      for nal in packet.nals {
-        if nal.nal_type >= 16 && nal.nal_type <= 23 {
-          return true
-        }
-      }
-      false
-    }
-    Err(_) => false
-  }
 }
 
 ///|

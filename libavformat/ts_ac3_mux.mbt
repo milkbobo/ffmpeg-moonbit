@@ -1,41 +1,8 @@
-///|
-/// Remux an AC-3 elementary stream as ATSC AC-3 in audio-only MPEG-TS.
-///
-/// ```mbt check
-/// test {
-///   assert_true(@libavformat.av_ts_mux_ac3(b"") is Err(_))
-/// }
-/// ```
-pub fn av_ts_mux_ac3(data : Bytes) -> Result[Bytes, String] {
-  let track = match av_ac3_open_fixed(data) {
-    Ok(value) => value
-    Err(error) => return Err(error)
-  }
-  guard track.codec == "ac3" else {
-    return Err("mpegts: expected AC-3 syncframes")
-  }
-  let mux = ts_muxer_new(
-    video=false,
-    service_type=0x02,
-    audio_stream_type=0x81,
-    audio_registration=b"AC-3",
-  )
-  let rate = track.sample_rate.to_int64()
-  let mut end = track.id3v2_size
-  for frame in track.frames {
-    guard frame.pos == end.to_int64() else {
-      return Err("mpegts: AC-3 syncframes must be contiguous")
-    }
-    let next = end + frame.size
-    let pts = @libavutil.av_rescale(frame.pts, 90000L, rate)
-    mux.write_audio(pts, data[end:next].to_owned())
-    end = next
-  }
-  guard end == data.length() else {
-    return Err("mpegts: incomplete AC-3 stream")
-  }
-  Ok(mux.finish_with_probe_padding())
-}
+// AC-3 MPEG-TS export entry (`DecodedAudio` facade API). The AC-3 remux
+// logic (`av_ts_mux_ac3`) moved to `pending_review/format_encode` on
+// 2026-12-09; the generic MPEG-TS writer lives in `patented/format_encode`.
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// Encode PCM as AC-3 in audio-only MPEG-TS at the source sample rate.
