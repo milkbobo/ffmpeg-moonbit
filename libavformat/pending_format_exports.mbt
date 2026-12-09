@@ -127,7 +127,6 @@ pub using @pending_format_encode {
   av_caf_mux_opus,
   av_rm_mux_ac3,
   av_ts_mux_ac3,
-  caf_opus_head,
   fmp4_ac3_init_segment,
   fmp4_eac3_init_segment,
   fmp4_opus_init_segment,
@@ -142,6 +141,9 @@ pub using @pending_format_encode {
   type MkvAc3Muxer,
   type OggOpusMuxer,
 }
+
+///|
+pub using @opus_shared { caf_opus_head }
 
 ///|
 /// Preserve libavformat API for pending-review DVB Opus parsing
@@ -167,3 +169,6 @@ pub using @ac3_shared {
 using @ac3_shared {
   ac3_channel_mask,
 }
+
+///|
+using @pending_format_decode { alp_open, iss_open, probe_alp, probe_iss }

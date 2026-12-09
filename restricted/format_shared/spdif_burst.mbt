@@ -90,3 +90,25 @@ pub let spdif_mat_second_data : Int32 = 30728
 
 ///|
 pub let spdif_mat_band_size : Int32 = 30688
+
+///|
+/// IEC 61937 burst data type for an MPEG audio frame header (`spdifenc.c`).
+/// Copyright (c) 2009 Bartlomiej Wolowiec, (c) 2010, 2020 Anssi Hannula,
+/// and (c) 2010 Carl Eugen Hoyos.
+pub fn spdif_mpeg_kind(payload : BytesView) -> Int32 {
+  let flags = payload[1].to_int()
+  let version = (flags >> 3) & 3
+  let layer = 4 - ((flags >> 1) & 3)
+  if version == 2 && (payload[2].to_int() & 1) != 0 {
+    // Match FFmpeg's MPEG-2 extended burst selection.
+    0x06
+  } else if version == 3 {
+    if layer == 1 {
+      0x04
+    } else {
+      0x05
+    }
+  } else {
+    0x07 + layer
+  }
+}

@@ -1,7 +1,10 @@
+// Funcom ISS container reader.
+// Based on FFmpeg n9.0.3 libavformat/iss.c.
+// Copyright (c) 2008 Jaikrishnan Menon.
+// LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
+
 ///|
-/// Funcom ISS header based on FFmpeg 9.0.3 iss.c.
-/// Copyright (c) 2008 Jaikrishnan Menon. LGPL-2.1-or-later.
-fn probe_iss(pd : ProbeData) -> Int32 {
+pub fn probe_iss(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 15 && pd.buf[:15] == b"IMA_ADPCM_Sound" {
     probe_score_max
   } else {
@@ -10,7 +13,7 @@ fn probe_iss(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn iss_open(data : Bytes) -> Result[RawAudioTrack, String] {
+pub fn iss_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard probe_iss(ProbeData::new(data)) > 0 else {
     return Err("iss: invalid signature")
   }

@@ -1,14 +1,7 @@
-///|
-/// Wideband Single-bit Data (WSD) 1-bit DSD container demuxer, ported from
-/// FFmpeg 9.0.3 `libavformat/wsddec.c`.
-///
-/// Supports version 1.0 (fixed `0x80`/`0x800` text/data offsets) and version
-/// 1.1+ (header-specified offsets), SMPTE BCD `playback_time` metadata,
-/// WSD channel-assignment bitmask mapping, all 10 fixed-width text metadata
-/// fields, and interleaved `dsd_msbf` packet indexing compatible with
-/// `DsdTrack` and `@libavcodec.dsd_decoder_new`.
-///
-/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+// Wideband Single-bit Data (WSD) container demuxer.
+// Based on FFmpeg n9.0.3 libavformat/wsddec.c.
+// Copyright (c) 2014 Peter Ross.
+// LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
 
 ///|
 /// Parsed Wideband Single-bit Data (`.wsd`) container header and packet index.
@@ -34,12 +27,12 @@ pub fn av_wsd_probe(data : Bytes) -> Bool {
   if data.length() < 45 || !pb_match(data, 0, "1bit") {
     return false
   }
-  if pb_be32(data, 36) == 0U || data[44] == b'\x00' {
+  if pb_be32(data, 36) == 0U || (data[44].to_int() & 0x0F) == 0 {
     return false
   }
-  // Mirrors FFmpeg `wsd_probe`: p->buf[0] ('1' == 0x31 >= 0x10) requires
-  // text_offset >= 0x80 and data_offset >= 0x80.
-  if pb_be32(data, 20) < 0x80U || pb_be32(data, 24) < 0x80U {
+  // Older headers use fixed offsets, as in wsd_read_header.
+  if data[8] >= b'\x10' &&
+    (pb_be32(data, 20) < 0x80U || pb_be32(data, 24) < 0x80U) {
     return false
   }
   true
@@ -109,7 +102,7 @@ fn wsd_read_metadata_field(
   key : String,
   tags : Array[(String, String)],
 ) -> Int32? {
-  if pos < 0 || size < 0 || pos + size > data.length() {
+  if pos < 0 || size < 0 || pos > data.length() || size > data.length() - pos {
     return None
   }
   let mut all_space = true
@@ -127,7 +120,7 @@ fn wsd_read_metadata_field(
         break
       }
     }
-    let val = utf8_to_string(data[pos:pos + nul_end].to_array())
+    let val = @format_shared.utf8_to_string(data[pos:pos + nul_end].to_array())
     tags.push((key, val))
   }
   Some(pos + size)

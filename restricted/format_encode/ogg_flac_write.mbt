@@ -1,7 +1,6 @@
 // Minimal Ogg FLAC (RFC 5334 mapping) writer, moved from libavformat
-// (ogg_flac.mbt) on 2026-12-09. Advances the granule by caller-supplied
-// per-frame sample counts (the FLAC frame-header parser lives with the
-// decoder, keeping this writer free of decode-side dependencies), with
+// (ogg_flac.mbt) on 2026-12-09. Advances the granule by each frame's block
+// size, read by the shared FLAC header parser, with
 // continuation pages for large frames. The demuxer lives in
 // `restricted/format_decode`; page writing is shared from `ogg_write.mbt`.
 //
@@ -49,15 +48,18 @@ pub fn ogg_flac_muxer_new(
 }
 
 ///|
-/// Append one frame; `samples` is the frame's block size as reported by the
-/// FLAC frame header.
+/// Append one frame using the block size from its FLAC frame header.
 pub fn OggFlacMuxer::write_packet(
   self : OggFlacMuxer,
   packet : Bytes,
-  samples : Int32,
-) -> Unit {
+) -> Result[Unit, String] {
+  let samples = match @shared.flac_frame_samples(packet) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
   self.frames.push(packet)
   self.durations.push(samples)
+  Ok(())
 }
 
 ///|

@@ -1,8 +1,8 @@
-# 门面专用逻辑迁移交接（第四至第八批）
+# 门面专用逻辑迁移交接（第四至第九批）
 
-交接日期为 2026-12-09，北京时间。代码基线为 `5a3a0af`（含当日全部六个提交，**均未推送**：`6f63249`、`b60824c`、`3b29c8d`、`1145268`、`9f05a0b`、`5a3a0af`）。工程位于 `D:\project\FFmpeg-n9.0.2\moonbit`，上游对照库为 `D:\project\FFmpeg` 的 `n9.0.3`。
+交接日期为 2026-12-09，北京时间。第 9 批从本地 `f1942d4` 接手。该提交以前的代码基线为 `5a3a0af`。工程位于 `D:\project\FFmpeg-n9.0.2\moonbit`，上游对照库为 `D:\project\FFmpeg` 的 `n9.0.3`。
 
-本文汇总 [专利交接](AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md) 三组之后继续的五批门面迁移：把 `libavformat` 门面中已实现格式的专用逻辑按 [格式分发清单](../FORMAT_DISTRIBUTION.md) 第 1–4 章的归类落位到 `restricted/`、`pending_review/`、`patented/` 子包。门面公共 API 全程零破坏：所有迁出符号经 `restricted_format_exports.mbt`、`pending_format_exports.mbt`、`patented_format_exports.mbt`、`format_shared_exports.mbt` 的 `pub using`（或门面私有 `using`）保持原裸调可见。
+本文汇总 [专利交接](AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md) 三组之后的门面迁移：把 `libavformat` 门面中已实现格式的专用逻辑按 [格式分发清单](../FORMAT_DISTRIBUTION.md) 第 1–4 章的归类落位到 `restricted/`、`pending_review/`、`patented/` 子包。迁出的门面公共 API 经 `restricted_format_exports.mbt`、`pending_format_exports.mbt`、`patented_format_exports.mbt`、`format_shared_exports.mbt` 的 `pub using` 保持原入口。第 4 批引入的 Ogg/FLAC 方法签名回退在第 9 批修复。
 
 ## 迁移总账
 
@@ -22,24 +22,40 @@
 2. **含 `@swr`（libswresample）或 `libavutil` 的写入逻辑留门面**：restricted 包的依赖闭包必须 ⊆ `restricted/` 目录（受限快照只打包该目录），实测任何越界依赖都会让快照构建失败。涉及重采样的导出方法（MAUD、AIFF、Westwood mux 等）因此留门面。
 3. **待核包（`pending_review`）不得引用门面类型**：`SpdifTrack`、`MediaPacket` 一律改为自由函数返回元组、门面组装薄壳，错误文本透传保证测试断言不变。
 4. **跨包私有符号**：迁出后凡被门面 probe 注册表、playback 分派、兄弟容器调用的 helper/常量一律 `pub` 化并 re-export；`ProbeEntry` 只接受 `ProbeData -> Int32`，收 `Bytes` 的探测函数在注册表处包一层。
-5. **读写包互不依赖**：`restricted/format_decode` 与 `restricted/format_encode` 零依赖对方（CI 快照清单校验）；共享解析工具下沉 `restricted/format_shared`。`pending_review` 的读写包同样互不依赖，共享件在 `pending_review/ac3_shared`。
+5. **读写包互不依赖**：`restricted/format_decode` 与 `restricted/format_encode` 零依赖对方（CI 快照清单校验）；共享解析工具下沉 `restricted/format_shared`。`pending_review` 的读写包同样互不依赖，共享件按格式放在 `pending_review/ac3_shared`、`pending_review/opus_shared` 等目录。
 
-## 验证（每批同一套）
+## 第 4–8 批验证
 
 - `moon check --target wasm --no-render`：0 错误，警告不高于既有基线（152±）。
 - `moon test libavformat restricted/format_decode restricted/format_encode restricted/format_shared pending_review/format_decode patented/format_decode --target wasm-gc --no-render`：**1379 通过 / 0 失败**（第 8 批口径）。
 - CI 快照三连本地复现：`restricted/source-files.txt` 与 `git ls-files` 一致（新文件按字母序登记）；受限 CLI 构建 `.core` 清单与 `compiled-packages.txt` 一致；decode/encode 方向独立构建与各自清单一致。本五批均零差异。
 - `pending_review` 读写包独立构建互不拉入对方 `.core`。
 
-## 剩余候选（下一批可继续）
+## 第 9 批迁移与复核
 
-1. **restricted 读写混合大文件**：Wave64（`w64.mbt`+`w64_tags.mbt`，含标签）、IRCAM（`ircam_audio.mbt`）、SoX（`sox_audio.mbt`）、DFPWM（`dfpwm.mbt`）——按 demux/encode 分段拆分，模式同第 8 批的 MMF/MAUD。
-2. **simple mux 侧**：AIFF mux（`aiff_mux.mbt`，含 `@swr` 需拆）、VOC mux（`voc_mux.mbt`，纯 `DecodedAudio` 方法整文件留门面，已确认无实体可迁）、SVX mux（同前，纯方法）。
-3. **待甄别组**：`avr`/`iss`/`alp`/`maud`/`wve`/`wsd`/`nsp` 等小容器需对照 FFmpeg 上游逐个确认归类（本批已迁 AVR/MAUD/MMF/NSP）。
-4. **大块通用容器层**（`mov.mbt` 3594 行、Matroska/AVI/ASF/NUT/MXF 通用解析）：属交接文档所说「通用容器写入可留门面」范畴，继续拆分前需按 FFmpeg 注册表做方向级对照，建议单独立项。
+| 归属 | 实体 |
+| --- | --- |
+| `restricted/format_decode` | Wave64 chunk 遍历和标签读取，IRCAM、SoX、NIST SPHERE、Psion WVE 和 WSD 读取，以及裸 DFPWM 索引 |
+| `restricted/format_encode` | PCM、浮点和 G.711 的 Wave64 写入，AIFF/AIFF-C 写入，DFPWM 的 RIFF/WaveFormat 写入，IRCAM、SoX 和 NIST SPHERE 文件头写入，以及 Psion WVE 的 A-law 封装 |
+| 共享层 | Wave64、WVE、IRCAM、SPHERE 和 DFPWM 的公共字段，FLAC 帧头解析，以及 IEC 61937 MPEG burst 类型判定 |
+| `pending_review` | CAF OpusHead 生成移至 `opus_shared`。Funcom ISS 和 ALP 探测/解封装入 `format_decode`，ALP 封装入 `format_encode`，沿用游戏私有容器待核规则。底层 ADPCM 的归类单独记录。 |
+
+对照本地 FFmpeg n9.0.3 后还修复了三处行为。Ogg/FLAC 恢复原有 `write_packet(packet) -> Result[Unit, String]`，从共享 FLAC 帧头获取 granule 所用样本数。Wave64 标签读取检查实际剩余长度，使用 UTF-16LE 保留补充平面字符。旧版 WSD 自动探测按读取器的版本字段识别固定偏移，覆盖掉 FFmpeg 探测器根据文件魔数首字节判断版本的行为。
+
+### 第 9 批验证
+
+- 完整 Wasm release 构建通过，`moon check --target wasm` 为 0 错误。
+- 容器、相关编解码和共享包的 Wasm GC 回归通过 1437 项，`libavcodec` 的 FLAC 定向回归另通过 8 项。
+- 受限快照的 388 条源码路径与 Git 工作树一致。从独立快照构建的 CLI、只读、只写分别生成 11、16、11 个 `.core`，与各自白名单一致。
+- `pending_review` 的读取和写入包可分别构建，构建产物不含对向包。上游声明检查覆盖 48 个文件。
+
+## 剩余范围
+
+- Wave64 完整读取入口复用 WAV 混合码流分派。IRCAM、SoX、NIST SPHERE、DFPWM、AIFF、ALP 和 WVE 等由 `DecodedAudio` 提供的采样转换或重采样入口仍由完整门面提供。
+- VOC 和 SVX 的导出代码为 `DecodedAudio` 方法。TrueHD MAT 写入仍复用门面的 burst 写入器与 MLP 帧长解析。
+- MOV、Matroska、AVI、ASF、NUT 和 MXF 的通用层需要单独按上游输入/输出格式注册表逐方向对照。本文覆盖交接列出的容器拆分及其回归验证。
 
 ## 交接注意
 
-- 六个提交全部在本地 master，**推送前先复核**（推送命令待尧哥确认后执行）。
-- `moon fmt` 按新版规则会重排全仓近千文件（已知漂移坑），本五批**未跑全仓 fmt**；新文件为手写格式，与仓库基线一致。不要在合入前跑全仓 fmt。
-- 交接文档的历史批次记录在 [专利交接](AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md) 的「执行记录」三节，本文承接其后续批次。
+- 第 4–8 批的六个提交及交接文档提交 `f1942d4` 在本地 `master`。
+- 第 9 批只格式化新增 MoonBit 文件。

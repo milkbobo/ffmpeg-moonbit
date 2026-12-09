@@ -1,6 +1,32 @@
 ///|
+using @format_decode {
+  dfpwm_open,
+  ircam_open,
+  probe_ircam,
+  probe_sox,
+  probe_sphere,
+  sox_open,
+  sphere_open,
+}
+
+///|
+using @format_shared {
+  ircam_codecs,
+  ircam_header_size,
+  probe_ascii,
+  sphere_encodings,
+  w64_guid_data,
+  w64_guid_fact,
+  w64_guid_fmt,
+  w64_guid_riff,
+  w64_guid_wave,
+  wav_dfpwm_guid,
+}
+
+///|
 /// Preserve libavformat API for patent-free demuxers (`restricted/format_decode`).
 pub using @format_decode {
+  w64_read_tags,
   st_to_i32,
   aiff_chunk,
   aiff_chunks,
@@ -78,7 +104,6 @@ pub using @format_decode {
   spdif_mat_index,
   spdif_mat_packet_data,
   spdif_mpeg_burst,
-  spdif_mpeg_kind,
   av_mlp_probe,
   av_ogg_opus_open,
   av_ogg_speex_open,
@@ -167,6 +192,10 @@ pub using @format_decode {
 ///|
 /// Preserve libavformat API for patent-free muxers (`restricted/format_encode`).
 pub using @format_encode {
+  aiff_muxer_new,
+  type AiffMuxer,
+  w64_muxer_new,
+  type W64Muxer,
   av_srt_write,
   av_swf_mux,
   av_webvtt_write,
@@ -243,6 +272,10 @@ pub using @format_encode {
 }
 ///|
 using @format_encode {
+  aifc_mux_compressed,
+  dfpwm_riff,
+  dfpwm_waveformat,
+  w64_mux_fact_data,
   caf_mux_chunk,
   caf_mux_descr_len,
   caf_mux_double,
@@ -270,3 +303,12 @@ using @format_shared {
   spdif_preamble_endian,
   spdif_swap_words,
 }
+
+///|
+pub using @format_shared { spdif_mpeg_kind }
+
+///|
+pub using @format_decode { type WsdDemux, av_wsd_open, av_wsd_probe }
+
+///|
+using @format_decode { probe_wve, wve_open }

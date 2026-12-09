@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/string",
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/restricted/format_shared",
   "milkbobo/ffmpeg-moonbit/pending_review/audio_decode" @pending_audio_decode,

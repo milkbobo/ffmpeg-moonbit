@@ -37,10 +37,9 @@ pub fn DecodedAudio::to_ogg_flac(
     Err(error) => raise DecodeError(error)
   }
   for packet in encoded.frames {
-    guard @libavcodec.flac_frame_samples(packet) is Ok(duration) else {
-      raise DecodeError("flac: truncated frame header")
+    if mux.write_packet(packet) is Err(error) {
+      raise DecodeError(error)
     }
-    mux.write_packet(packet, duration)
   }
   mux.finish()
 }

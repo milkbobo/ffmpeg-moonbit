@@ -629,20 +629,6 @@ fn pb_prefix(b : Bytes, tag : String) -> Bool {
 // ---------------------------------------------------------------------------
 
 ///|
-/// Copy bytes up to the first NUL (the C string view `av_stristr` sees). */
-fn probe_ascii(buf : Bytes) -> String {
-  let chars : Array[Char] = []
-  for i in 0..<buf.length() {
-    let c = buf[i].to_int()
-    if c == 0 {
-      break
-    }
-    chars.push(c.unsafe_to_char())
-  }
-  String::from_array(chars)
-}
-
-///|
 /// `av_stristr` over the C-string prefix of `buf`. */
 fn probe_stristr(buf : Bytes, needle : String) -> Bool {
   @libavutil.av_stristr(probe_ascii(buf), needle) is Some(_)

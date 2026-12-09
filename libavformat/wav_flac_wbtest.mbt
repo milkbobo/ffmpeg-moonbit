@@ -24,19 +24,19 @@ test "WAV and Wave64 FLAC index full frames and normalize STREAMINFO" {
     fmt.append(extra.to_array())
     let file : Array[Byte] = []
     if wave64 {
-      let fmt_size = w64_align8(24L + fmt.length().to_int64())
-      let data_size = w64_align8(24L + expected_size.to_int64())
+      let fmt_size = @format_shared.w64_align8(24L + fmt.length().to_int64())
+      let data_size = @format_shared.w64_align8(24L + expected_size.to_int64())
       file.append(w64_guid_riff.to_array())
-      w64_le64(file, 40L + fmt_size + data_size)
+      @format_encode.w64_le64(file, 40L + fmt_size + data_size)
       file.append(w64_guid_wave.to_array())
       file.append(w64_guid_fmt.to_array())
-      w64_le64(file, fmt_size)
+      @format_encode.w64_le64(file, fmt_size)
       file.append(fmt)
       while file.length() % 8 != 0 {
         file.push(0)
       }
       file.append(w64_guid_data.to_array())
-      w64_le64(file, data_size)
+      @format_encode.w64_le64(file, data_size)
       file.append(frames)
       while file.length() % 8 != 0 {
         file.push(0)

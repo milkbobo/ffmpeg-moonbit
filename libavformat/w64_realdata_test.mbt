@@ -183,7 +183,7 @@ test "w64: summarylist tags round-trip" {
   let samples : Array[Int32] = [1, -2, 3, -4]
   mux.write_samples(samples)
   mux.set_tags([
-    ("title", "W64 标题"),
+    ("title", "W64 标题 🎵"),
     ("artist", "Artist"),
     ("track", "7"),
     ("custom", "ignored"),
@@ -200,8 +200,25 @@ test "w64: summarylist tags round-trip" {
       track = pair.1
     }
   }
-  assert_eq(title, "W64 标题")
+  assert_eq(title, "W64 标题 🎵")
   assert_eq(track, "7")
+  // Reject a declared tag length that would overflow an absolute offset.
+  let corrupt = bytes.to_array()
+  let mut found_title = false
+  for i in 40..<(bytes.length() - 7) {
+    if bytes[i:i + 4] == b"INAM" {
+      corrupt[i + 4] = b'\xff'
+      corrupt[i + 5] = b'\xff'
+      corrupt[i + 6] = b'\xff'
+      corrupt[i + 7] = b'\x7f'
+      found_title = true
+      break
+    }
+  }
+  assert_true(found_title)
+  assert_true(
+    @libavformat.w64_read_tags(Bytes::from_array(corrupt)) is Err(_),
+  )
   // The audio payload is untouched by the summary list.
   let demux = @libavformat.av_w64_open(bytes).unwrap()
   assert_eq(demux.sample_count, 4L)

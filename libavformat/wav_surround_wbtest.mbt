@@ -53,17 +53,17 @@ test "Wave64 DTS excludes trailing alignment bytes and keeps decoder state" {
   let raw = playback_audit_dts_fixture()
   // Two bytes of inter-frame alignment lead to six bytes of Wave64 padding.
   let payload = raw[:1008].to_owned() + b"\x00\x00" + raw[1008:].to_owned()
-  let size = w64_align8(24L + payload.length().to_int64())
+  let size = @format_shared.w64_align8(24L + payload.length().to_int64())
   let out = w64_guid_riff.to_array()
-  w64_le64(out, 40L + 40L + size)
+  @format_encode.w64_le64(out, 40L + 40L + size)
   out.append(w64_guid_wave.to_array())
   out.append(w64_guid_fmt.to_array())
-  w64_le64(out, 40L)
+  @format_encode.w64_le64(out, 40L)
   out.append(
     b"\x01\x20\x02\x00\x80\xbb\x00\x00\x00\x00\x00\x00\x01\x00\x10\x00".to_array(),
   )
   out.append(w64_guid_data.to_array())
-  w64_le64(out, size)
+  @format_encode.w64_le64(out, size)
   out.append(payload.to_array())
   while out.length() % 8 != 0 {
     out.push(0)

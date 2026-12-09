@@ -15,7 +15,7 @@ fn aifc_test_audio(
   aiff_mux_u16be(out, channels)
   aiff_mux_u32be(out, count.reinterpret_as_uint())
   aiff_mux_u16be(out, bits)
-  out.append(aiff_mux_ext80(8000))
+  out.append(@format_encode.aiff_mux_ext80(8000))
   aiff_mux_tag(out, tag)
   out.append(b"\x00\x00SSND".to_array())
   aiff_mux_u32be(out, (8 + payload.length()).reinterpret_as_uint())

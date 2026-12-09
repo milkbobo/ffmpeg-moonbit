@@ -1,7 +1,5 @@
-// IEC 61937 MPEG-audio burst check and burst-kind selection, moved from
-// libavformat (spdif_mpeg.mbt) on 2026-12-09. Header decoding follows
-// FFmpeg `libavformat/spdifdec.c` / `spdifenc.c` on top of the shared MPEG
-// audio header parser.
+// IEC 61937 MPEG-audio burst check, moved from libavformat on 2026-12-09.
+// Based on FFmpeg libavformat/spdifdec.c, copyright (c) 2010 Anssi Hannula.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.
@@ -64,21 +62,4 @@ pub fn spdif_mpeg_burst(
 }
 
 ///|
-/// IEC 61937 burst data type for an MPEG audio frame header (`spdifenc.c`).
-pub fn spdif_mpeg_kind(payload : BytesView) -> Int32 {
-  let flags = payload[1].to_int()
-  let version = (flags >> 3) & 3
-  let layer = 4 - ((flags >> 1) & 3)
-  if version == 2 && (payload[2].to_int() & 1) != 0 {
-    // Match FFmpeg's MPEG-2 extended burst selection.
-    0x06
-  } else if version == 3 {
-    if layer == 1 {
-      0x04
-    } else {
-      0x05
-    }
-  } else {
-    0x07 + layer
-  }
-}
+pub using @format_shared { spdif_mpeg_kind }

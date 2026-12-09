@@ -82,7 +82,7 @@ test "wsd demux and decode FFmpeg 9.0.3 verified stereo DSD64 stream" {
 }
 
 ///|
-test "wsd v1.0 fixed offsets, 5.1 channel mask, and error rejection" {
+test "wsd legacy fixed offsets, 5.1 channel mask, and error rejection" {
   // Build WSD v0.9 (version < 0x10 -> fixed text=0x80, data=0x800) with 6ch mask
   let buf : Array[Byte] = Array::make(0x800 + 60, b'\x00')
   buf[0] = b'1'
@@ -105,7 +105,13 @@ test "wsd v1.0 fixed offsets, 5.1 channel mask, and error rejection" {
   for i = 0x80; i < 0x800; i = i + 1 {
     buf[i] = b' '
   }
-  let d = @libavformat.av_wsd_open(Bytes::from_array(buf)).unwrap()
+  let data = Bytes::from_array(buf)
+  assert_true(@libavformat.av_wsd_probe(data))
+  let (format, _) = @libavformat.av_probe_input_format(
+    @libavformat.ProbeData::new(data),
+  )
+  assert_true(format is Some(Wsd))
+  let d = @libavformat.av_wsd_open(data).unwrap()
   assert_eq(d.text_offset, 0x80)
   assert_eq(d.data_offset, 0x800)
   assert_eq(d.channels, 6)
