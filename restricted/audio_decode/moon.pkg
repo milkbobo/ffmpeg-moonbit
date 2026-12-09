@@ -1,0 +1,11 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/restricted/alacdsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/lossless_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/lossless_audiodsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/mlpdsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/vorbisdsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/wmavoice_tx_simd",
+  "moonbitlang/core/math",
+}
