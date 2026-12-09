@@ -164,6 +164,7 @@
 - 快照改用 `git archive master` 生成（git 入库形态、LF，与 CI 的 Linux 快照同源；上一节核对版取自 Windows 工作区 tar，为 CRLF 版）：374 白名单路径 + 模块级文件 + 根 `README.md`，孤儿提交 `3bce7bb` 共 381 个文件，提交信息注明基线 `master` 哈希与仅源码发布政策。
 - 其上追加 npm manifest 提交 `70ddff1`（`ffmpeg-moonbit-restricted@9.0.3`，`files: ["**"]`），tag `restricted-source-9.0.3` 指向该提交（仓库此前无任何 tag）。复验：`git archive restricted-source-9.0.3` 382 个文件与 npm pack 清单完全一致（源码 381 + `package.json`）；npm 包压缩包 988.2 kB / 解包 3.6 MB。
 - tag 已随 `master`（`44a535b..286b6c0`）推送 `origin`。npm 包名沿用草稿默认 `ffmpeg-moonbit-restricted`、版本 `9.0.3`；改名或改版只需重打 tag 强推。`npm publish` 本身待账号凭证与明确指令。
+- 注意：tag 树不含 `.github/workflows/`（白名单本就不含 CI 配置），因此 tag push 不触发 GitHub Actions；tag 内容的验证覆盖来自 `master` push 的全量 CI（其中受限快照三连构建每次都跑），发布前确认对应 `master` 提交的 CI 通过即可。
 
 ### 本轮提交序列
 
