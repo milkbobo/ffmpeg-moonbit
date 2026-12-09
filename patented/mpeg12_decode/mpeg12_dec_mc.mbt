@@ -62,7 +62,7 @@ pub fn M12Ctx::idct_put_at(
   blk : Array[Int32],
 ) -> Unit {
   let tmp = self.idct_tmp
-  @libavcodec.ff_simple_idct_put_int16_8bit(tmp, 8, blk)
+  @shared.ff_simple_idct_put_int16_8bit(tmp, 8, blk)
   for r in 0..<8 {
     for x in 0..<8 {
       plane[off + r * stride + x] = tmp[r * 8 + x]
@@ -85,7 +85,7 @@ pub fn M12Ctx::idct_add_at(
       tmp[r * 8 + x] = plane[off + r * stride + x]
     }
   }
-  @libavcodec.ff_simple_idct_add_int16_8bit(tmp, 8, blk)
+  @shared.ff_simple_idct_add_int16_8bit(tmp, 8, blk)
   for r in 0..<8 {
     for x in 0..<8 {
       plane[off + r * stride + x] = tmp[r * 8 + x]
