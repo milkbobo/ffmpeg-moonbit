@@ -846,7 +846,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --format webm_opus --output
 moon run --target wasm cmd/decode-audio -- input.wav --format mkv_opus --output track.mka
 ```
 
-支持单声道和立体声，自动重采样到 48 kHz。解码按 `CodecDelay` 和 `DiscardPadding` 裁掉启动延迟和末包填充。长音频会分成多个 Cluster，以保持时间戳连续。
+支持单声道和立体声，自动重采样到 48 kHz。解码按 `CodecDelay` 和 `DiscardPadding` 裁掉启动延迟和末包填充。长音频会分成多个 Cluster，以保持时间戳连续。已有 Opus 包可通过 `@libavformat.av_webm_mux_opus` 直接写入，`doctype="matroska"` 输出 Matroska，`valid_frames` 指定扣除 `pre_skip` 后每声道的 48 kHz 有效样本数。
 
 ### Ogg Vorbis
 

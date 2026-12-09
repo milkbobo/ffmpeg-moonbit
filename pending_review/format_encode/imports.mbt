@@ -2,7 +2,6 @@
 using @restricted_format_encode {
   mp4_box,
   mp4_language_code,
-  mp4_opus_entry,
   mp4_u16,
   mp4_u32,
   caf_mux_chunk,
@@ -12,8 +11,10 @@ using @restricted_format_encode {
   caf_mux_u32be,
   caf_mux_u64be,
   mkv_audio_document,
-  rm_audio_muxer_new,
   webm_float_elem,
   webm_uint_elem,
   type MkvAudioEvent,
 }
+
+///|
+pub using @opus_mp4_write { type Mp4OpusMuxer, mp4_opus_entry, mp4_opus_muxer_new }

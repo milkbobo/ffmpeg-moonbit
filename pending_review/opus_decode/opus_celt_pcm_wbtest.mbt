@@ -5,7 +5,7 @@ test "opus CELT: continuous 48 kHz PCM matches original FFmpeg synthesis" {
   let mut max_error = 0.0
   let mut tails = 0
   for corpus_index, corpus in opus_celt_spectrum_corpora {
-    let head = @shared.opus_parse_head(
+    let head = @opus_shared.opus_parse_head(
       @shared.av_base64_decode(corpus.head, 10000).unwrap(),
     ).unwrap()
     let decoders = [
@@ -103,7 +103,7 @@ test "opus CELT: continuous 48 kHz PCM matches original FFmpeg synthesis" {
 test "opus CELT: failed frames preserve synthesis state and reset reproduces a fresh decoder" {
   let corpus = opus_celt_spectrum_corpora[2]
   let first = @shared.av_base64_decode(corpus.packets[0], 10000).unwrap()
-  let packet = @shared.opus_parse_packet(first).unwrap()
+  let packet = @opus_shared.opus_parse_packet(first).unwrap()
   let begin = packet.frame_offsets[0]
   let data = first[begin:begin + packet.frame_sizes[0]].to_owned()
   let decoder = OpusCeltDecoder::new(2).unwrap()

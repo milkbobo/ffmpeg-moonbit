@@ -408,12 +408,12 @@ fn RealMediaState::parse_packet(
       // Variable bitrate AAC: a count, then the sub-packet lengths; the
       // payload follows and is read by ff_rm_retrieve_cache.
       self.audio_stream_num = si
-      let count = (io.rb16() & 0xF0) >> 4
+      let count = @patented_format_decode.rm_aac_subpacket_lengths(
+        st.sub_packet_lengths,
+        () => io.rb16(),
+      )
       st.sub_packet_cnt = count
       if count != 0 {
-        for x = 0; x < count; x = x + 1 {
-          st.sub_packet_lengths[x] = io.rb16()
-        }
         self.audio_pkt_cnt = count
         st.audiotimestamp = timestamp
       } else {
@@ -422,16 +422,7 @@ fn RealMediaState::parse_packet(
     } else {
       let (bytes, start) = io.take(len)
       let data = if st.codec == "ac3" {
-        // rm_ac3_swap_bytes
-        let swapped : Array[Byte] = Array::makei(bytes.length(), i => bytes[i])
-        let mut j = 0
-        while j + 1 < bytes.length() {
-          let t = swapped[j]
-          swapped[j] = swapped[j + 1]
-          swapped[j + 1] = t
-          j += 2
-        }
-        Bytes::from_array(swapped)
+        @ac3_shared.realmedia_dnet_packet(bytes)
       } else {
         bytes
       }

@@ -1,0 +1,7 @@
+import {
+  "milkbobo/ffmpeg-moonbit/patented/video_shared",
+  "milkbobo/ffmpeg-moonbit/patented/hevc",
+  "milkbobo/ffmpeg-moonbit/patented/video_decode",
+  "milkbobo/ffmpeg-moonbit/patented/av1",
+  "milkbobo/ffmpeg-moonbit/patented/mpeg12_decode",
+}

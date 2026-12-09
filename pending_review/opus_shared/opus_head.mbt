@@ -1,4 +1,5 @@
 // Moved to the restricted shared package on 2026-12-08.
+
 ///|
 /// Opus identification and channel mapping, ported from FFmpeg 9.0.3
 /// opus/parse.c (ff_opus_parse_extradata), vorbis_data.c and opus/dec.c.

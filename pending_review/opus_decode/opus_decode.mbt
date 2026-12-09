@@ -44,7 +44,7 @@ fn opus_silk_samplerate(config : Int32) -> Int32 {
 
 ///|
 /// Numeric bandwidth 0..4 from the TOC config, as `opus/parse.c` derives it
-/// (the MoonBit `@shared.OpusPacket` keeps the string form).
+/// (the MoonBit `@opus_shared.OpusPacket` keeps the string form).
 fn opus_bandwidth_index(config : Int32) -> Int32 {
   if config < 12 {
     config >> 2
@@ -178,7 +178,7 @@ priv struct OpusStream {
   dummy_buf : Array[Array[Float]]
   mut redundancy_pcm : Array[Array[Float]]
   mut redundancy_idx : Int32
-  mut current_packet : @shared.OpusPacket?
+  mut current_packet : @opus_shared.OpusPacket?
   // Output view for the current packet; `chans[c]` is the mapped output
   // channel's storage (or the dummy buffer), `pos` the write cursor.
   mut out_buf : AudioBuf
@@ -645,19 +645,19 @@ fn OpusStream::current_packet_mode(self : OpusStream) -> String {
 
 ///|
 /// The multistream Opus decoder (`OpusContext`), built from a parsed
-/// @shared.OpusHead. Output is channel-major float PCM at 48 kHz in FFmpeg's channel
+/// @opus_shared.OpusHead. Output is channel-major float PCM at 48 kHz in FFmpeg's channel
 /// order (the head's output_map).
 pub struct OpusDecoder {
-  priv head : @shared.OpusHead
+  priv head : @opus_shared.OpusHead
   priv streams : Array[OpusStream]
   priv gain : Float
 }
 
 ///|
-/// Create a decoder for the given @shared.OpusHead extradata. One stream decoder per
+/// Create a decoder for the given @opus_shared.OpusHead extradata. One stream decoder per
 /// logical stream; stereo streams come first, as in the C.
 pub fn OpusDecoder::new(
-  head : @shared.OpusHead,
+  head : @opus_shared.OpusHead,
   apply_phase_inv~ : Bool = true,
 ) -> Result[OpusDecoder, String] {
   let streams : Array[OpusStream] = []
@@ -702,7 +702,7 @@ pub fn OpusDecoder::decode_packet(
   let window = opus_celt_window2
   let mut coded_samples = 0
   let mut delayed_samples = 0
-  let spans : Array[@shared.OpusStreamPacket] = match data {
+  let spans : Array[@opus_shared.OpusStreamPacket] = match data {
     Some(buf) =>
       match self.head.parse_packet(buf) {
         Ok(value) => value

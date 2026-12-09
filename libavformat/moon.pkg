@@ -1,4 +1,10 @@
 import {
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_encode",
+  "milkbobo/ffmpeg-moonbit/patented/audio_decode" @patented_audio_decode,
+  "milkbobo/ffmpeg-moonbit/patented/format_decode/video_packet",
+  "milkbobo/ffmpeg-moonbit/patented/audio_encode" @patented_audio_encode,
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_encode",
+  "milkbobo/ffmpeg-moonbit/patented/format_decode/h264_raw",
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/libswresample" @swr,
   "milkbobo/ffmpeg-moonbit/libavcodec",

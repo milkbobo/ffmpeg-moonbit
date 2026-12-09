@@ -4662,21 +4662,6 @@ fn playback_g7231_frames(
 }
 
 ///|
-/// `aac_decode_frame_int` consumes an in-band ADTS header when a packet
-/// starts with the 12-bit syncword: 7 bytes, plus the 2-byte CRC when
-/// `protection_absent` is clear.
-fn aac_strip_adts(data : Bytes) -> Bytes {
-  if data.length() >= 7 &&
-    data[0].to_int() == 0xFF &&
-    (data[1].to_int() & 0xF0) == 0xF0 {
-    let header = if (data[1].to_int() & 1) != 0 { 7 } else { 9 }
-    data[header:].to_owned()
-  } else {
-    data
-  }
-}
-
-///|
 fn playback_integer_audio_frame(
   pcm : Array[Int32],
   channels : Int32,

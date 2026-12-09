@@ -11,6 +11,19 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 CHECKS = {
+    "pending_review/format_encode/realmedia_audio_write.mbt": [
+        "rmenc.c",
+        "Copyright (c) 2000, 2001 Fabrice Bellard",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "patented/format_decode/mov_cenc_boxes.mbt": [
+        "FFmpeg mov.c",
+        "2001 Fabrice Bellard",
+        "2009 Baptiste Coudurier",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "pending_review/format_decode/alp.mbt": [
         "libavformat/alp.c",
         "2020 Zane van Iperen",
@@ -299,7 +312,7 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
-    "libavformat/rawh264.mbt": [
+    "patented/format_decode/h264_raw/rawh264.mbt": [
         "Copyright (c) 2008 Michael Niedermayer",
         "Copyright (c) 2001 Fabrice Bellard",
         "Copyright (c) 2005 Alex Beregszaszi",

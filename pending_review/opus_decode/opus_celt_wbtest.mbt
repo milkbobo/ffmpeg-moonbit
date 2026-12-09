@@ -184,7 +184,7 @@ test "opus CELT: canonical silence setup matches C for all durations and channel
 
 ///|
 test "opus CELT: real 5.1 multistream frames reach PVQ with exact C state and energy" {
-  let head = @shared.opus_parse_head(
+  let head = @opus_shared.opus_parse_head(
     @shared.av_base64_decode(opus_celt_real_record_0, 10000).unwrap(),
   ).unwrap()
   let packets = [

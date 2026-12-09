@@ -225,7 +225,6 @@ pub using @shared {
   type HdrImage,
   type MpaDecodeHeader,
   type MpaStreamInfo,
-  type OpusHead,
   type PcxImage,
   type PnmImage,
   type QoiImage,
@@ -259,9 +258,6 @@ pub using @shared {
   ff_ref_idct,
   ff_mpa_check_header,
   ff_mpa_decode_header,
-  opus_parse_head,
-  opus_parse_packet,
-  opus_parse_packet_with,
   ff_simple_idct_add_int16_8bit,
   ff_simple_idct_add_int16_10bit,
   ff_simple_idct_add_int16_12bit,
@@ -319,3 +315,6 @@ pub using @opus_encode {
   opus_encoder_new,
   opus_encode_config,
 }
+
+///|
+pub using @opus_shared { type OpusHead, opus_parse_head, opus_parse_packet, opus_parse_packet_with }

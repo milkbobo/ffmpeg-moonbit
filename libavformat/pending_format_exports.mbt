@@ -172,3 +172,21 @@ using @ac3_shared {
 
 ///|
 using @pending_format_decode { alp_open, iss_open, probe_alp, probe_iss }
+
+///|
+pub using @pending_format_decode { type OggOpusDemux, type OggOpusPacket, av_ogg_opus_open, opus_wave_channel_mask }
+
+///|
+pub using @pending_format_encode { type Mp4OpusMuxer, type WebmOpusMuxer, mp4_opus_entry, mp4_opus_muxer_new, webm_opus_muxer_new, av_webm_mux_opus }
+
+///|
+using @pending_format_decode { realmedia_sipr_subpk_size, realmedia_reorder_sipr }
+
+///|
+pub using @pending_format_encode { type RmAudioMuxer, rm_audio_muxer_new }
+
+///|
+using @pending_format_decode { wav_probe_dts_cd }
+
+///|
+pub using @pending_format_encode { mp4_ac3_muxer_new, mp4_eac3_muxer_new }

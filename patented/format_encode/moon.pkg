@@ -1,4 +1,6 @@
 import {
+  "milkbobo/ffmpeg-moonbit/patented/video_shared" @patented_video_shared,
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_mp4_write",
   "moonbitlang/core/encoding/utf8",
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/restricted/shared",

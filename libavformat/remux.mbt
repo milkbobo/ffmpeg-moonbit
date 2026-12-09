@@ -226,33 +226,6 @@ pub fn av_matroska_remux(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Split ADTS-framed AAC bytes from a TS PES payload into access units.
-fn remux_ts_aac_units(payload : Bytes) -> Result[Array[Bytes], String] {
-  let units : Array[Bytes] = []
-  let mut pos = 0
-  while pos < payload.length() {
-    if pos + 7 > payload.length() ||
-      payload[pos] != 0xFF ||
-      (payload[pos + 1].to_int() & 0xF6) != 0xF0 {
-      return Err("remux: TS audio payload is not ADTS")
-    }
-    let header = @libavcodec.av_aac_adts_header_size
-    let frame_len = ((payload[pos + 3].to_int() & 3) << 11) |
-      (payload[pos + 4].to_int() << 3) |
-      (payload[pos + 5].to_int() >> 5)
-    if frame_len <= header || pos + frame_len > payload.length() {
-      return Err("remux: invalid ADTS frame length")
-    }
-    units.push(payload[pos + header:pos + frame_len].to_owned())
-    pos += frame_len
-  }
-  if units.length() == 0 {
-    return Err("remux: empty TS audio payload")
-  }
-  Ok(units)
-}
-
-///|
 fn remux_ts_mpeg_audio_info(
   payload : Bytes,
 ) -> Result[@libavcodec.MpaStreamInfo, String] {

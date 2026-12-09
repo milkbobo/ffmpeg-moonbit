@@ -89,6 +89,30 @@ test "webm muxer: Opus track language" {
 }
 
 ///|
+test "WebM and Matroska Opus remux with exact packet trimming" {
+  let packet = @libavutil.av_base64_decode(webm_opus_packet_b64, 10000).unwrap()
+  let packets = [packet, packet, packet]
+  for doctype in ["webm", "matroska"] {
+    let bytes = av_webm_mux_opus(
+      packets, channels=1, pre_skip=312, doctype~, valid_frames=1000L,
+    ).unwrap()
+    let mkv = av_matroska_open(bytes).unwrap()
+    assert_eq(mkv.is_webm, doctype == "webm")
+    assert_eq(mkv.packets.length(), 2)
+    assert_eq(mkv.packets[0].data, packet)
+    assert_eq(mkv.packets[1].data, packet)
+    assert_eq(decode_audio_file(bytes).samples()[0].length(), 1000)
+
+    let single = av_webm_mux_opus(
+      [packet], channels=1, pre_skip=312, doctype~, valid_frames=500L,
+    ).unwrap()
+    assert_eq(decode_audio_file(single).samples()[0].length(), 500)
+  }
+  assert_true(av_webm_mux_opus([], channels=1) is Err(_))
+  assert_true(av_webm_mux_opus([packet], channels=1, valid_frames=961L) is Err(_))
+}
+
+///|
 test "WebM and Matroska Opus preserve the presentation length" {
   for
     (channels, rate, count) in [

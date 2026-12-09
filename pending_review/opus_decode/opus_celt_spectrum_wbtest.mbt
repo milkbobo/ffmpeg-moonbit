@@ -15,7 +15,7 @@ test "opus CELT: real normalized spectrum, masks and entropy match original C" {
   let mut saw_rng = false
   let mut saw_phase_difference = false
   for corpus in opus_celt_spectrum_corpora {
-    let head = @shared.opus_parse_head(
+    let head = @opus_shared.opus_parse_head(
       @shared.av_base64_decode(corpus.head, 10000).unwrap(),
     ).unwrap()
     let mut ref_index = 0
@@ -106,7 +106,7 @@ test "opus CELT: continuous complete frequency-domain frames match original C" {
   let mut saw_transient = false
   let mut saw_postfilter = false
   for corpus in opus_celt_spectrum_corpora {
-    let head = @shared.opus_parse_head(
+    let head = @opus_shared.opus_parse_head(
       @shared.av_base64_decode(corpus.head, 10000).unwrap(),
     ).unwrap()
     let histories = [
@@ -276,7 +276,7 @@ test "opus CELT: complete silence state matches original C" {
 ///|
 test "opus CELT: invalid transient TF cannot grow the Hadamard stride beyond its table" {
   let data = @shared.av_base64_decode(opus_celt_real_record_1, 10000).unwrap()
-  let head = @shared.opus_parse_head(
+  let head = @opus_shared.opus_parse_head(
     @shared.av_base64_decode(opus_celt_real_record_0, 10000).unwrap(),
   ).unwrap()
   let streams = head.parse_packet(data).unwrap()

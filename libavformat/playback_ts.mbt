@@ -10,85 +10,11 @@ pub struct TsAudioPes {
   mut end_pts : Int64
 }
 
-///|
-/// Build the 2-byte AudioSpecificConfig from an ADTS header's raw fields:
-/// 5-bit audio object type, 4-bit sampling frequency index, 4-bit channel
-/// configuration, then the three zero GASpecificConfig bits.
-pub fn ts_adts_to_asc(
-  object_type : Int32,
-  sampling_index : Int32,
-  chan_config : Int32,
-) -> Bytes {
-  let v = ((object_type & 0x1F) << 11) |
-    ((sampling_index & 0xF) << 7) |
-    ((chan_config & 0xF) << 3)
-  Bytes::from_array([(v >> 8).to_byte(), (v & 0xFF).to_byte()])
-}
-
 // The TS keyframe checks for H.264 (IDR slice) and HEVC (IRAP NAL types)
 // moved to `patented/format_decode` (h264_hevc_probe.mbt) on 2026-12-09 and
 // stay visible here through `patented_format_exports.mbt`.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
-
-///|
-/// Read video dimensions from the first PES. TS has no codec configuration
-/// box, so H.264/HEVC parameter sets and VP9/AV1 uncompressed headers are the
-/// source of truth, just as FFmpeg's parser sees them.
-fn ts_video_parameters(
-  codec : String,
-  payload : Bytes,
-) -> (Bytes?, Int32, Int32) {
-  match codec {
-    "h264" => {
-      let ps = @libavcodec.new_h264_param_sets()
-      let _ = @libavcodec.ff_h264_decode_extradata(payload, ps)
-      for sps in ps.sps_list {
-        match sps {
-          Some(s) =>
-            return (
-              Some(payload),
-              16 * s.mb_width -
-              (s.crop_left + s.crop_right) *
-              (if s.chroma_format_idc == 1 { 2 } else { 1 }),
-              16 * s.mb_height * (2 - s.frame_mbs_only_flag) -
-              (s.crop_top + s.crop_bottom) *
-              (if s.chroma_format_idc == 1 { 2 } else { 1 }),
-            )
-          None => ()
-        }
-      }
-      (Some(payload), 0, 0)
-    }
-    "hevc" => {
-      let ps = @libavcodec.new_hevc_param_sets()
-      let _ = @libavcodec.ff_hevc_decode_extradata(payload, ps, true)
-      for sps in ps.sps_list {
-        match sps {
-          Some(s) => return (Some(payload), s.width, s.height)
-          None => ()
-        }
-      }
-      (Some(payload), 0, 0)
-    }
-    "vp9" =>
-      match @libavcodec.vp9_parse_frame_header(payload) {
-        Ok(h) => (None, h.width, h.height)
-        Err(_) => (None, 0, 0)
-      }
-    "av1" =>
-      match @libavcodec.av1_parse_sequence_header(payload) {
-        Ok(seq) => (None, seq.width, seq.height)
-        Err(_) => (None, 0, 0)
-      }
-    "mpeg1video" | "mpeg2video" =>
-      match @mpeg12.sequence_dimensions(payload) {
-        Some((width, height, _)) => (None, width, height)
-        None => (None, 0, 0)
-      }
-    _ => (None, 0, 0)
-  }
-}
 
 ///|
 /// Reassemble only MPEG-1/2 video PES payloads for the playback packet table.

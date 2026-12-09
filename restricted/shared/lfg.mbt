@@ -1,8 +1,7 @@
 // Moved to the restricted shared package on 2026-12-08.
 ///|
 /// Lagged Fibonacci PRNG (`AVLFG`), ported from FFmpeg `libavutil/lfg.c`
-/// (LGPL-2.1-or-later). Shared by AC-3/E-AC-3 (`restricted/audio_decode`) and
-/// AMR-WB/Cook (`libavcodec`).
+/// (LGPL-2.1-or-later). Generic arithmetic reused by AC-3, AMR-WB and Cook.
 pub struct Ac3Lfg {
   state : FixedArray[UInt32]
   mut index : Int32

@@ -1,4 +1,7 @@
 ///|
+using @patented_format_decode { probe_amr }
+
+///|
 /// `read_probe` callbacks for the elementary / raw demuxers this port
 /// implements: `aiff_probe` (aiffdec.c), `amr_probe` (amr.c), `png_probe`
 /// (img2dec.c), `asf_probe` (asfdec_f.c), `au_probe` (au.c), `probe`
@@ -79,16 +82,6 @@ fn probe_asf(pd : ProbeData) -> Int32 {
     }
   }
   probe_score_max
-}
-
-///|
-/// `amr_probe`: `#!AMR` (covers AMR-NB, AMR-WB and the multichannel headers). */
-fn probe_amr(pd : ProbeData) -> Int32 {
-  if pb_prefix(pd.buf, "#!AMR") {
-    probe_score_max
-  } else {
-    0
-  }
 }
 
 // ---------------------------------------------------------------------------

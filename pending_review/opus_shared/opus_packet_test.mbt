@@ -1,4 +1,5 @@
 // Moved to the restricted shared package on 2026-12-08.
+
 ///|
 test "opus framing: self-delimiting codes preserve frame spans and following stream" {
   let vectors : Array[(Bytes, Array[Int32], Array[Int32], Int32)] = [
@@ -29,12 +30,10 @@ test "opus framing: self-delimiting codes preserve frame spans and following str
 test "opus framing: reject oversized frames and negative CBR payload" {
   let huge = Bytes::from_array(Array::make(1277, b'\x00')[:])
   assert_true(
-    opus_parse_packet(huge)
-    is Err("opus: frame size exceeds 1275 bytes"),
+    opus_parse_packet(huge) is Err("opus: frame size exceeds 1275 bytes"),
   )
   assert_true(
-    opus_parse_packet(b"\x83\x41\x01")
-    is Err("opus: padding exceeds packet"),
+    opus_parse_packet(b"\x83\x41\x01") is Err("opus: padding exceeds packet"),
   )
   for
     data in [

@@ -212,7 +212,6 @@ restricted/format_encode/mkv_subtitle_mux.mbt
 restricted/format_encode/moon.pkg
 restricted/format_encode/mp4_box_core.mbt
 restricted/format_encode/mp4_faststart.mbt
-restricted/format_encode/mp4_opus_mux.mbt
 restricted/format_encode/mp4_still_mux.mbt
 restricted/format_encode/mp4_subtitle_mux.mbt
 restricted/format_encode/mxf_mux_tags.mbt
@@ -229,6 +228,7 @@ restricted/format_encode/webm_ebml_core.mbt
 restricted/format_encode/wv_mux.mbt
 restricted/format_encode/wve_write.mbt
 restricted/format_encode/y4m_encode.mbt
+restricted/format_shared/aptx_raw_index.mbt
 restricted/format_shared/byte_io.mbt
 restricted/format_shared/codec_tags.mbt
 restricted/format_shared/flac_tags.mbt
@@ -236,6 +236,7 @@ restricted/format_shared/format_helpers.mbt
 restricted/format_shared/id3v2_tags.mbt
 restricted/format_shared/media_type.mbt
 restricted/format_shared/moon.pkg
+restricted/format_shared/ogg_page_read.mbt
 restricted/format_shared/pcm_container_fields.mbt
 restricted/format_shared/raw_audio_types.mbt
 restricted/format_shared/rawvideo_core.mbt
@@ -349,10 +350,6 @@ restricted/shared/mp3_dsp.mbt
 restricted/shared/mp3_tables.mbt
 restricted/shared/mpa_headers.mbt
 restricted/shared/mpa_layer12_tables.mbt
-restricted/shared/opus_head.mbt
-restricted/shared/opus_head_test.mbt
-restricted/shared/opus_packet.mbt
-restricted/shared/opus_packet_test.mbt
 restricted/shared/pcm.mbt
 restricted/shared/pcx.mbt
 restricted/shared/png.mbt

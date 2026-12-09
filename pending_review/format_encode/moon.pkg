@@ -1,4 +1,5 @@
 import {
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_mp4_write",
   "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/restricted/shared",
   "milkbobo/ffmpeg-moonbit/restricted/format_shared",
@@ -9,5 +10,5 @@ import {
 }
 
 import {
-  "milkbobo/ffmpeg-moonbit/restricted/format_decode" @format_decode,
+  "milkbobo/ffmpeg-moonbit/pending_review/format_decode" @format_decode,
 } for "wbtest"

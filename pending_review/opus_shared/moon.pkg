@@ -1,1 +1,4 @@
 // Tables and helpers shared by the encoder and decoder.
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+}

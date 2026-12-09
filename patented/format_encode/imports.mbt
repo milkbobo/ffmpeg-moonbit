@@ -26,7 +26,6 @@ using @restricted_format_encode {
   mp4_full_box,
   mp4_language_code,
   mp4_matrix,
-  mp4_opus_entry,
   mp4_tag,
   mp4_u16,
   mp4_u32,
@@ -43,3 +42,6 @@ using @restricted_format_encode {
 using @patented_format_shared {
   type HlsByteRange,
 }
+
+///|
+using @opus_mp4_write { mp4_opus_entry }

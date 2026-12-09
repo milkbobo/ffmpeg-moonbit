@@ -6,4 +6,5 @@ warnings = "-alert_experimental"
 
 options(
   "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+  targets: { "ac3dsp_v128_wbtest.mbt": [ "native", "wasm" ] },
 )

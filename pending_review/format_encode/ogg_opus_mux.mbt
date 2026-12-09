@@ -89,7 +89,7 @@ pub fn OggOpusMuxer::write_packet(
   if packet.length() < 1 || packet.length() > 65024 {
     return Err("EINVAL: Opus packet size out of Ogg range")
   }
-  let parsed = match @shared.opus_parse_packet(packet) {
+  let parsed = match @opus_shared.opus_parse_packet(packet) {
     Ok(v) => v
     Err(e) => return Err(e)
   }

@@ -21,13 +21,11 @@ fn flv_audio_config(
         Ok((rate, channels, frames)) => (rate, channels, frames, 0, false)
         Err(e) => return Err(e)
       }
-    "opus" => {
-      let head = match @libavcodec.opus_parse_head(data) {
-        Ok(v) => v
-        Err(e) => return Err(e)
+    "opus" =>
+      match @pending_format_decode.flv_opus_sequence(data) {
+        Ok((channels, priming, self_delimiting)) => (48000, channels, 0, priming, self_delimiting)
+        Err(error) => return Err(error)
       }
-      (48000, head.channels, 0, head.pre_skip, head.stream_count > 1)
-    }
     "flac" => {
       if data.length() != 34 {
         return Err("invalid FLAC STREAMINFO")
@@ -58,15 +56,7 @@ fn FlvAudioConfig::samples(
   data : BytesView,
 ) -> Result[Int32, String] {
   match self.codec {
-    "opus" =>
-      match
-        @libavcodec.opus_parse_packet_with(
-          data.to_owned(),
-          self.self_delimiting,
-        ) {
-        Ok(packet) => Ok(packet.total_samples())
-        Err(e) => Err(e)
-      }
+    "opus" => @pending_format_decode.flv_opus_samples(data, self.self_delimiting)
     "flac" => @libavcodec.flac_frame_samples(data.to_owned())
     _ => Ok(self.frame_samples)
   }

@@ -13,9 +13,7 @@ pub(all) struct IvfMuxer {
   height : Int32
   time_base_num : Int32
   time_base_den : Int32
-  /// One AV1 packet needs a temporal delimiter, as FFmpeg's `av1_metadata`
-  /// bitstream filter (`td=insert`) adds before muxing when it is missing.
-  insert_td : Bool
+  prepare_packet : (Bytes) -> Bytes
   frames : Array[(Bytes, Int64)]
 }
 
@@ -28,6 +26,7 @@ pub fn ivf_muxer_new(
   height : Int32,
   time_base_num~ : Int32 = 1,
   time_base_den~ : Int32 = 30,
+  prepare_packet~ : (Bytes) -> Bytes = packet => packet,
 ) -> Result[IvfMuxer, String] {
   let fourcc = match codec {
     "vp8" => b"VP80"
@@ -49,7 +48,7 @@ pub fn ivf_muxer_new(
     height,
     time_base_num,
     time_base_den,
-    insert_td: codec == "av1",
+    prepare_packet,
     frames: [],
   })
 }
@@ -82,13 +81,7 @@ pub fn IvfMuxer::write_packet(
   if packet.length() == 0 {
     return Err("EINVAL: empty IVF frame")
   }
-  let has_td = ((packet[0].to_int() >> 3) & 0x0F) == 2
-  let data = if self.insert_td && !has_td {
-    Bytes::from_array([0x12, 0x00, ..packet.to_array()])
-  } else {
-    packet
-  }
-  self.frames.push((data, pts))
+  self.frames.push(((self.prepare_packet)(packet), pts))
   Ok(())
 }
 

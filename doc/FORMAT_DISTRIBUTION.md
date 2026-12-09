@@ -143,15 +143,15 @@
 
 | 物理目录 | 方向 | 覆盖格式与组件 |
 | --- | --- | --- |
-| `restricted/shared/` | 双向公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、MP1-3/Vorbis/ADPCM/G.711/G.722/G.726/GSM/ALAC/QOA/TTA/WavPack/DFPWM/SBC/WMA/经典 aptX 核心件与表、FLAC 帧头样本数、Opus 包头与时长解析、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
+| `restricted/shared/` | 双向公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、MP1-3/Vorbis/ADPCM/G.711/G.722/G.726/GSM/ALAC/QOA/TTA/WavPack/DFPWM/SBC/WMA/经典 aptX 核心件与表、FLAC 帧头样本数、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
 | `restricted/image_decode/` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
 | `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |
-| `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex/Opus）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
-| `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、IVF、SWF、WAV、Wave64、AIFF/AIFF-C、IRCAM/SoX/NIST SPHERE 文件头、DFPWM RIFF、WVE、Ogg/FLAC、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/Opus/静帧/字幕、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
+| `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
+| `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Wave64、AIFF/AIFF-C、IRCAM/SoX/NIST SPHERE 文件头、DFPWM RIFF、WVE、Ogg/FLAC、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
 | `restricted/*_v128/`、`wmavoice_tx_simd/` | 分方向 SIMD DSP | 解码侧：`alacdsp`、`float_dsp`、`lossless_audiodsp`、`mlpdsp`、`vorbisdsp`、`wmavoice_tx_simd`；编码侧：`sbcdsp`；双向：`g722_dsp`、`lossless_dsp`、`mpegaudiodsp`、`ttadsp` |
 | `restricted/cli/`、`cmd/restricted/` | 受限入口 | 独立 CLI 入口与快照白名单（`source-files.txt`、`compiled-packages.txt`、`decode-packages.txt`、`encode-packages.txt`） |
 
@@ -159,12 +159,12 @@
 
 | 物理目录 | 方向 | 覆盖格式 | 备注 |
 | --- | --- | --- | --- |
-| `pending_review/ac3_{decode,encode,shared}`、`pending_review/opus_{decode,encode,shared}` | 编解码分包 | AC-3 / E-AC-3 和 Opus | 专用 SIMD 一并移入待核目录 |
+| `pending_review/ac3_{decode,encode,shared}`、`pending_review/opus_{decode,encode,shared}` | 编解码分包 | AC-3 / E-AC-3 和 Opus | 专用 SIMD 一并移入待核目录。Opus 包头、声道映射与帧时长解析位于 `opus_shared` |
 | `pending_review/shared/` | 双向公共件 | aptX HD 表与核心、Nellymoser 公共表、CRI ADX 系数 | 仅放双向共用数据结构与纯数学 |
 | `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码的权项与授权范围仍待核 |
 | `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | 项目 aptX HD 编码源自 FFmpeg，AOSP 编码器的授权范围见第 2 节 |
-| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD、Funcom ISS、ALP 等）、(E-)AC-3 裸流开包与 IEC 61937 的 AC-3/E-AC-3/DTS 核心突发校验 | 纯读取，不进受限快照 |
-| `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、CAF/Opus 与 ALP 封装、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合 | AC-3/E-AC-3 帧头来自 `ac3_shared`，CAF OpusHead 生成在 `opus_shared`，IEC 61937 帧索引由门面传入。独立写入包无需读包或解码器。通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode`。 |
+| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、Ogg/Opus、MP4 `dOps` 和 DVB Opus 索引、DTS-CD 探测、RealMedia/SIPR 去交织、aptX HD 裸流索引、游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD、Funcom ISS、ALP 等）、(E-)AC-3 裸流开包与 IEC 61937 的 AC-3/E-AC-3/DTS 核心突发校验 | 纯读取，不进受限快照 |
+| `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、Opus 的 Ogg、MP4、CAF、WebM/Matroska 封装，RealMedia `dnet`、FLV/Nellymoser 与 ALP 封装、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合 | AC-3/E-AC-3 帧头来自 `ac3_shared`，CAF OpusHead 生成在 `opus_shared`，IEC 61937 帧索引由门面传入。独立写入包无需读包或解码器。通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode`。 |
 | `pending_review/dcadsp_v128/`、`takdsp_v128/` | 仅解码 SIMD DSP | DTS / TAK SIMD 核 | 跟随 `pending_review/audio_decode` |
 
 ### 5.3 有专利问题与区域例外：`patented/`
@@ -194,9 +194,15 @@ MP4 转 MPEG-TS 的 H.264/HEVC Annex B 重打包、音频流类型选择和 AAC 
 
 HLS VOD 的资源命名、AES-128 加密、初始化段打包和 M3U8 组装位于 `patented/format_encode`。完整构建门面负责从 MP4 选择样本并生成 TS 或 fMP4 分片，再交给 HLS 写入包。
 
-DASH VOD 的分片索引 `sidx`、资源命名、时间线统计和 MPD 组装位于 `patented/format_encode`。普通及 CENC fMP4 媒体分片也在写入包生成，共用 `styp`、`moof` 和 `mdat` 序列化代码。CENC 按样本执行 AES-CTR 加密并写入 `senc`、`saiz` 和 `saio`。CENC 的读取侧（`schm`/`tenc`/`senc`/`saiz`/`saio` 解析保留在门面 atom 遍历中）样本解密核心位于 `patented/format_decode`。完整构建门面负责读取 MP4、切分轨道样本与传递时间戳。
+DASH VOD 的分片索引 `sidx`、资源命名、时间线统计和 MPD 组装位于 `patented/format_encode`。普通及 CENC fMP4 媒体分片也在写入包生成，共用 `styp`、`moof` 和 `mdat` 序列化代码。CENC 按样本执行 AES-CTR 加密并写入 `senc`、`saiz` 和 `saio`。CENC 的 `tenc`、样本 IV、子样本表和 `saiz`/`saio` 辅助参数解析及样本处理位于 `patented/format_decode`。MOV 门面负责 atom 遍历、轨道绑定和偏移定位。完整构建门面负责读取 MP4、切分轨道样本与传递时间戳。
 
 MP4/MOV 的 AAC AudioSpecificConfig 和 PCE 解析、以及 CAF 的 AAC cookie 提取位于 `patented/format_decode`。通用 MP4 描述符遍历和 CAF 数据块读取由完整构建门面负责。
+
+通用 RealMedia 写入器接收已解析的 FourCC、样本长度和包转换函数。AC-3 `dnet` 的收发字节序转换放在 `pending_review/ac3_shared`，格式和默认帧长选择位于 `pending_review/format_encode`。受限源码保留通用写入器。
+
+AAC 的 ADTS 分包和 MP4 音轨写入分别位于 `patented/format_decode`、`patented/format_encode`。未压缩 PCM 转 AAC、AC-3、Opus 的分帧与编码调度随编码器归包。AAC 所用的 MDCT 实现位于 `patented/aac_mdct_tx`，也供 Nellymoser 编码复用。
+
+IVF 的容器头和分包保留在受限层。AV1/VP9 关键帧识别位于 `patented/format_decode`，AV1 时间分隔符补写位于 `patented/format_encode`。H.264 裸流轨道读取位于 `patented/format_decode/h264_raw`，MXF 的 H.264 索引标志和 SPS 解析位于 `patented/format_encode`。
 
 AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。MP4/MOV 和 Matroska/WebM 的轨道参数接口可复用这些解析器，MOV 的 `vpcC` 版本检查也由读取包负责。
 
@@ -227,7 +233,7 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 | 批次 | 内容 | 状态 | 物理落位 |
 | --- | --- | --- | --- |
 | 1 | 图像全家（PNG/APNG/QOI/PNM/BMP/TGA/PCX/TIFF/DPX/HDR/SGI/SunRaster/GIF/JPEG/MJPEG/JPEG-LS/J2K/DDS）+ WAV 整数 PCM | 已完成 | `restricted/image_{decode,encode}`, `wav_{decode,encode}`, `shared` |
-| 2 | FLAC、PCM 家族、MP1/MP2/MP3、Opus、Vorbis | 已完成 | `restricted/audio_{decode,encode}`, `shared` + 5 个 DSP 子包 |
+| 2 | FLAC、PCM 家族、MP1/MP2/MP3、Opus、Vorbis | 已完成 | `restricted/audio_{decode,encode}`, `shared` + 5 个 DSP 子包。Opus 已迁入 `pending_review/`。 |
 | 3 | G.711/G.722/G.726/G.723.1、GSM、Speex、MACE、通用 ADPCM/DPCM | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `g722_dsp_v128` |
 | 4 | ALAC、WavPack、TTA、Shorten、Musepack、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `alacdsp`/`ttadsp`/`mlpdsp`/`lossless_audiodsp` |
 | 5 | WMA 全家、MSN Siren、AC-3/E-AC-3、SBC/mSBC、**经典 aptX**、RealAudio 14.4/28.8 | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `sbcdsp`/`wmavoice_tx_simd` |

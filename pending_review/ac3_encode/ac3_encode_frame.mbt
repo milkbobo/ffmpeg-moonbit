@@ -1202,7 +1202,7 @@ fn ac3e_exponent_min_pair(
   src : FixedArray[Int32],
   len : Int32,
 ) -> Unit {
-  @lossless_dsp_v128.ac3_exponent_min_pair_v128(dst, src, len)
+  @ac3dsp_v128.ac3_exponent_min_pair_v128(dst, src, len)
 }
 
 ///|

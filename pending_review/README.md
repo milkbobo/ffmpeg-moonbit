@@ -12,9 +12,10 @@
 
 | 目录 | 方向 | 当前内容 | 审查备注 |
 | --- | --- | --- | --- |
-| `ac3_{decode,encode,shared}`、`opus_{decode,encode,shared}` | 编解码分别构建 | AC-3 / E-AC-3 和 Opus，以及专用 SIMD 子包 | 依据和适用范围见格式分发清单 |
+| `ac3_{decode,encode,shared}`、`opus_{decode,encode,shared}` | 编解码分别构建 | AC-3 / E-AC-3 和 Opus，以及专用 SIMD 子包。Opus 包头、声道映射与帧时长解析放在 `opus_shared` | 依据和适用范围见格式分发清单 |
 | `pending_review/shared/` | 双向公共件 | aptX HD 子带表/核心、Nellymoser 公共表、CRI ADX 系数 | 仅放双向共用数据结构与纯数学 |
 | `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码与高通商业池立场冲突，暂留待核 |
 | `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | aptX HD 编码器已于 2023-03 以 Apache-2.0 进入 AOSP（有条件免版税），与解码物理分离 |
-| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密审查）、DTS 核心解复用、TAK 解复用、10 个游戏/主机私有音频容器（AIX、BRSTM/BFSTM/BCSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD 等） | Audible AA/AAX 除专利外还需核对地区 DRM/技术保护措施法规 |
+| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密审查）、DTS 核心解复用、TAK 解复用、Ogg/Opus、RealMedia/SIPR 去交织及游戏/主机私有音频容器（AIX、BRSTM/BFSTM/BCSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD 等） | Audible AA/AAX 除专利外还需核对地区 DRM/技术保护措施法规 |
+| `format_encode/`、`opus_mp4_write/` | 仅复用 / 写入 | Opus 的 Ogg、MP4、CAF、WebM/Matroska 封装，FLV/Nellymoser 等 | 通用 Ogg、MP4 和 EBML 容器字节写入工具继续复用 `restricted/` |
 | `pending_review/dcadsp_v128/`、`takdsp_v128/` | 仅解码 SIMD DSP | DTS / TAK SIMD 核 | 跟随 `pending_review/audio_decode` |

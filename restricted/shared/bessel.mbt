@@ -1,5 +1,5 @@
 // Moved to the restricted shared package on 2026-12-08 (libavutil copy for
-// the restricted Opus resampler; the root libavutil keeps its own original
+// the Opus resampler; the root libavutil keeps its own original
 // for libswresample and AAC).
 
 ///|

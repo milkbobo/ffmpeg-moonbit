@@ -1,4 +1,5 @@
 // Moved to the restricted shared package on 2026-12-08.
+
 ///|
 fn opus_test_head(
   channels : Int32,
@@ -23,9 +24,7 @@ fn opus_test_head(
 ///|
 test "opus head: families, signed gain, rate metadata, duplicates and silence" {
   for channels in [1, 2] {
-    let head = opus_parse_head(
-      opus_test_head(channels, 0, 0, 0, []),
-    ).unwrap()
+    let head = opus_parse_head(opus_test_head(channels, 0, 0, 0, [])).unwrap()
     assert_eq(head.channels, channels)
     assert_eq(head.pre_skip, 312)
     assert_eq(head.input_sample_rate, 44100U)
@@ -35,18 +34,14 @@ test "opus head: families, signed gain, rate metadata, duplicates and silence" {
     assert_eq(head.channel_map, [ for i in 0..<channels => i ])
   }
   // Family 2 preserves ACN ordering; 4 = (1+1)^2.
-  let ambi = opus_parse_head(
-    opus_test_head(4, 2, 4, 0, [0, 1, 2, 3]),
-  ).unwrap()
+  let ambi = opus_parse_head(opus_test_head(4, 2, 4, 0, [0, 1, 2, 3])).unwrap()
   for i, map in ambi.output_map {
     assert_eq(map.stream_index, i)
     assert_eq(map.channel_index, 0)
     assert_true(!map.silence && map.copy_from is None)
   }
   // Unspecified layouts allow duplicate and silent output channels, as C does.
-  let custom = opus_parse_head(
-    opus_test_head(4, 255, 1, 1, [1, 0, 1, 255]),
-  ).unwrap()
+  let custom = opus_parse_head(opus_test_head(4, 255, 1, 1, [1, 0, 1, 255])).unwrap()
   assert_eq(custom.output_map[0].stream_index, 0)
   assert_eq(custom.output_map[0].channel_index, 1)
   assert_eq(custom.output_map[1].channel_index, 0)
@@ -60,8 +55,7 @@ test "opus head: invalid and truncated headers have specific errors" {
   let valid = opus_test_head(6, 1, 4, 2, [0, 4, 1, 2, 3, 5])
   for n in 0..<19 {
     assert_true(
-      opus_parse_head(valid[:n].to_owned())
-      is Err("opus: truncated OpusHead"),
+      opus_parse_head(valid[:n].to_owned()) is Err("opus: truncated OpusHead"),
     )
   }
   for n in 19..<27 {

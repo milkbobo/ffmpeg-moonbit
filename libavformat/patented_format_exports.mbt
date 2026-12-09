@@ -199,3 +199,24 @@ pub using @patented_format_encode {
   webm_av_muxer_new,
   webm_vp9_muxer_new,
 }
+
+///|
+pub using @patented_format_decode { ivf_is_keyframe }
+
+///|
+pub using @h264_raw { type RawH264Packet, type RawH264Track, av_h264_open }
+
+///|
+pub using @patented_format_decode { ts_adts_to_asc }
+
+///|
+using @patented_format_decode { aac_strip_adts, remux_ts_aac_units }
+
+///|
+using @video_packet { mpegps_hevc_units, ts_video_parameters, mpegvideo_is_codec, mpegvideo_reframe_tracks }
+
+///|
+pub using @patented_format_encode { type Mp4AacMuxer, mp4_aac_muxer_new, mp4_audio_muxer_new }
+
+///|
+using @patented_format_encode { mxf_mux_h264_container_ul, mxf_mux_h264_element_key }

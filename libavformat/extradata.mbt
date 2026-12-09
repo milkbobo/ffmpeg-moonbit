@@ -90,28 +90,8 @@ fn parse_dops(st : MovState, r : AvioContext, size : Int64) -> Unit {
     let _ = r.avio_skip(size - 1L)
     return
   }
-  let out : Array[Byte] = [
-    b'O', b'p', b'u', b's', b'H', b'e', b'a', b'd', b'\x01',
-  ]
-  for _ in 1..<size.to_int() {
-    out.push(r.avio_r8().to_byte())
-  }
-  // OpusSpecificBox is big-endian; OpusHead is little-endian.
-  let pre_skip = (out[10].to_int() << 8) | out[11].to_int()
-  out[10] = (pre_skip & 0xFF).to_byte()
-  out[11] = ((pre_skip >> 8) & 0xFF).to_byte()
-  let rate = (out[12].to_int() << 24) |
-    (out[13].to_int() << 16) |
-    (out[14].to_int() << 8) |
-    out[15].to_int()
-  out[12] = (rate & 0xFF).to_byte()
-  out[13] = ((rate >> 8) & 0xFF).to_byte()
-  out[14] = ((rate >> 16) & 0xFF).to_byte()
-  out[15] = ((rate >> 24) & 0xFF).to_byte()
-  let gain = (out[16].to_int() << 8) | out[17].to_int()
-  out[16] = (gain & 0xFF).to_byte()
-  out[17] = ((gain >> 8) & 0xFF).to_byte()
-  st.cur.extradata = Some(Bytes::from_array(out[:]))
+  let payload = Bytes::makei(size.to_int() - 1, _ => r.avio_r8().to_byte())
+  st.cur.extradata = @pending_format_decode.mov_opus_head(payload)
 }
 
 ///|

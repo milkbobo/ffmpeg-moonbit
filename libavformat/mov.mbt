@@ -2311,28 +2311,13 @@ fn parse_tenc(st : MovState, r : AvioContext, size : Int64) -> Unit {
   if size < 20 {
     return
   }
-  let version = r.avio_r8()
-  let _ = r.avio_rb24() // flags
-  let _ = r.avio_r8() // reserved
-  let pattern = r.avio_r8()
-  if version > 0 {
-    st.cur.cenc_crypt_byte_block = pattern >> 4
-    st.cur.cenc_skip_byte_block = pattern & 0xF
+  let defaults = @patented_format_decode.mov_cenc_read_defaults(() => r.avio_r8().reinterpret_as_int())
+  if defaults.pattern is Some((crypt, skip)) {
+    st.cur.cenc_crypt_byte_block = crypt.reinterpret_as_uint()
+    st.cur.cenc_skip_byte_block = skip.reinterpret_as_uint()
   }
-  let is_protected = r.avio_r8()
-  let iv_size = r.avio_r8().reinterpret_as_int()
-  st.cur.cenc_per_sample_iv_size = iv_size
-  for i = 0; i < 16; i = i + 1 {
-    // Default key ID; not needed when the key is supplied directly.
-    let _ = r.avio_r8()
-  }
-  if is_protected != 0 && iv_size == 0 {
-    let constant_size = r.avio_r8().reinterpret_as_int()
-    let iv = FixedArray::make(16, b'\x00')
-    let n = if constant_size < 16 { constant_size } else { 16 }
-    for i = 0; i < n; i = i + 1 {
-      iv[i] = r.avio_r8().to_byte()
-    }
+  st.cur.cenc_per_sample_iv_size = defaults.per_sample_iv_size
+  if defaults.constant_iv is Some(iv) {
     st.cur.cenc_default_iv = iv
   }
 }
@@ -2387,25 +2372,7 @@ fn parse_senc(
           raise InvalidData("EOF in senc")
         }
         if per_iv != 0 || use_subsamples {
-          let iv = FixedArray::make(16, b'\x00')
-          if per_iv != 0 {
-            for k = 0; k < per_iv; k = k + 1 {
-              iv[k] = r.avio_r8().to_byte()
-            }
-          }
-          let subs : Array[MovSubSample] = []
-          if use_subsamples {
-            let n = r.avio_rb16().reinterpret_as_int()
-            for k = 0; k < n; k = k + 1 {
-              if r.avio_feof() {
-                raise InvalidData("EOF in senc subsamples")
-              }
-              let clear = r.avio_rb16().reinterpret_as_int()
-              let prot = r.avio_rb32().reinterpret_as_int()
-              subs.push({ bytes_of_clear: clear, bytes_of_protected: prot, })
-            }
-          }
-          track.cenc_samples.push(Some({ iv, subsamples: subs, }))
+          track.cenc_samples.push(Some(read_sample_encryption_info(r, per_iv, use_subsamples)))
         } else {
           track.cenc_samples.push(None)
         }
@@ -2422,23 +2389,18 @@ fn read_sample_encryption_info(
   r : AvioContext,
   per_iv : Int32,
   use_subsamples : Bool,
-) -> MovEncSample {
-  let iv = FixedArray::make(16, b'\x00')
-  if per_iv != 0 {
-    for k = 0; k < per_iv; k = k + 1 {
-      iv[k] = r.avio_r8().to_byte()
-    }
+) -> MovEncSample raise MovError {
+  match @patented_format_decode.mov_cenc_read_sample(
+    per_iv,
+    use_subsamples,
+    () => r.avio_r8().reinterpret_as_int(),
+    () => r.avio_rb16().reinterpret_as_int(),
+    () => r.avio_rb32().reinterpret_as_int(),
+    () => r.avio_feof(),
+  ) {
+    Ok(sample) => sample
+    Err(error) => raise InvalidData(error)
   }
-  let subs : Array[MovSubSample] = []
-  if use_subsamples {
-    let n = r.avio_rb16().reinterpret_as_int()
-    for k = 0; k < n; k = k + 1 {
-      let clear = r.avio_rb16().reinterpret_as_int()
-      let prot = r.avio_rb32().reinterpret_as_int()
-      subs.push({ bytes_of_clear: clear, bytes_of_protected: prot, })
-    }
-  }
-  { iv, subsamples: subs, }
 }
 
 ///|
@@ -2493,22 +2455,16 @@ fn parse_saiz(st : MovState, r : AvioContext) -> Unit raise MovError {
       if track.aux_info_sample_count != 0 {
         raise InvalidData("duplicate saiz")
       }
-      let _ = r.avio_r8() // version
-      let flags = r.avio_rb24()
-      if (flags & 0x01) != 0 {
-        let _ = r.avio_rb32() // aux_info_type
-        let _ = r.avio_rb32() // aux_info_type_parameter
+      let (default_size, sample_count, sizes) = match
+        @patented_format_decode.mov_cenc_read_aux_sizes(
+          () => r.avio_r8(), () => r.avio_rb24(), () => r.avio_rb32(),
+          () => r.avio_feof(),
+        ) {
+        Ok(value) => value
+        Err(error) => raise InvalidData(error)
       }
-      track.aux_info_default_size = r.avio_r8().reinterpret_as_int()
-      let sample_count = r.avio_rb32().reinterpret_as_int()
-      if track.aux_info_default_size == 0 {
-        if sample_count == 0 {
-          raise InvalidData("saiz without sizes")
-        }
-        for i = 0; i < sample_count; i = i + 1 {
-          track.aux_info_sizes.push(r.avio_r8())
-        }
-      }
+      track.aux_info_default_size = default_size
+      track.aux_info_sizes.append(sizes)
       track.aux_info_sample_count = sample_count
       if track.aux_info_offsets.length() > 0 {
         mov_parse_auxiliary_info(track, r)
@@ -2530,24 +2486,21 @@ fn parse_saio(st : MovState, r : AvioContext) -> Unit raise MovError {
       if track.aux_info_offsets.length() > 0 {
         raise InvalidData("duplicate saio")
       }
-      let version = r.avio_r8().reinterpret_as_int()
-      let flags = r.avio_rb24()
-      if (flags & 0x01) != 0 {
-        let _ = r.avio_rb32() // aux_info_type
-        let _ = r.avio_rb32() // aux_info_type_parameter
+      let offsets = match
+        @patented_format_decode.mov_cenc_read_aux_offsets(
+          () => r.avio_r8(), () => r.avio_rb24(), () => r.avio_rb32(),
+          () => r.avio_rb64(), () => r.avio_feof(),
+        ) {
+        Ok(value) => value
+        Err(error) => raise InvalidData(error)
       }
-      let entry_count = r.avio_rb32().reinterpret_as_int()
-      for i = 0; i < entry_count && !r.avio_feof(); i = i + 1 {
-        let off = if version == 0 {
-          r.avio_rb32().to_int64()
+      for off in offsets {
+        let abs = if st.in_moof {
+          off + st.frag.base_data_offset
         } else {
-          r.avio_rb64().reinterpret_as_int64()
+          off
         }
-        let abs = if st.in_moof { off + st.frag.base_data_offset } else { off }
         track.aux_info_offsets.push(abs)
-      }
-      if r.avio_feof() {
-        raise InvalidData("EOF in saio")
       }
       if track.aux_info_sample_count > 0 {
         mov_parse_auxiliary_info(track, r)

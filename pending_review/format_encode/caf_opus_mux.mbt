@@ -30,7 +30,7 @@ pub fn av_caf_mux_opus(
   let mut size = 0L
   let mut count = 0
   for packet in packets {
-    let parsed = match @shared.opus_parse_packet(packet) {
+    let parsed = match @opus_shared.opus_parse_packet(packet) {
       Ok(value) => value
       Err(error) => return Err(error)
     }

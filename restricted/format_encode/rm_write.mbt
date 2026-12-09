@@ -10,7 +10,7 @@
 ///
 /// Writes `.RMF`, `PROP`, `CONT` (title/author/copyright/comment), `MDPR`
 /// (`audio/x-pn-realaudio` with the 73-byte `.ra4` codec info block), `DATA`
-/// packet stream (with 16-bit word-swapping for `dnet` AC-3), and the 8-byte
+/// packet stream and the 8-byte
 /// trailer.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
@@ -18,7 +18,7 @@
 ///|
 /// Stateful RealMedia (`.rm`) single-track audio container muxer.
 pub struct RmAudioMuxer {
-  priv codec : String
+  priv prepare_packet : (Bytes) -> Bytes
   priv codec_tag : Bytes
   priv sample_rate : Int32
   priv channels : Int32
@@ -73,23 +73,6 @@ fn rm_mux_put_str8(out : Array[Byte], s : Bytes) -> Unit {
 }
 
 ///|
-fn rm_mux_codec_tag_and_frame(
-  codec : String,
-  frame_size : Int32,
-) -> Result[(Bytes, Int32), String] {
-  match codec {
-    "ac3" | "dnet" =>
-      Ok((b"dnet", if frame_size > 0 { frame_size } else { 1536 }))
-    "ra_144" => Ok((b"14_4", if frame_size > 0 { frame_size } else { 160 }))
-    "ra_288" => Ok((b"28_8", if frame_size > 0 { frame_size } else { 320 }))
-    "cook" => Ok((b"cook", if frame_size > 0 { frame_size } else { 1024 }))
-    "sipr" => Ok((b"sipr", if frame_size > 0 { frame_size } else { 160 }))
-    "atrac3" => Ok((b"atrc", if frame_size > 0 { frame_size } else { 1024 }))
-    _ => Err("rm_mux: unsupported audio codec: " + codec)
-  }
-}
-
-///|
 fn rm_mux_find_tag(tags : Array[(String, String)], key : String) -> String {
   for kv in tags {
     if kv.0 == key {
@@ -109,16 +92,15 @@ fn rm_mux_fscode(sample_rate : Int32) -> Int32 {
 }
 
 ///|
-/// Create a RealMedia (`.rm`) audio container muxer (`codec` is typically
-/// `"ac3"`, which writes the `dnet` FourCC and swaps 16-bit words per
-/// FFmpeg `rmenc.c`).
-pub fn rm_audio_muxer_new(
-  codec : String,
+/// Create a RealMedia audio muxer from an opaque FourCC and packet adapter.
+pub fn rm_audio_muxer_new_tag(
+  codec_tag : Bytes,
   sample_rate : Int32,
   channels : Int32,
   bit_rate : Int32,
-  frame_size~ : Int32 = 0,
+  frame_size : Int32,
   tags~ : Array[(String, String)] = [],
+  prepare_packet~ : (Bytes) -> Bytes = packet => packet,
 ) -> Result[RmAudioMuxer, String] {
   if sample_rate <= 0 || sample_rate > 65535 {
     return Err("rm_mux: sample rate must be in 1..65535")
@@ -129,12 +111,10 @@ pub fn rm_audio_muxer_new(
   if bit_rate <= 0 {
     return Err("rm_mux: bit_rate must be positive")
   }
-  let (codec_tag, resolved_frame_size) = match
-    rm_mux_codec_tag_and_frame(codec, frame_size) {
-    Ok(v) => v
-    Err(e) => return Err(e)
+  if codec_tag.length() != 4 {
+    return Err("rm_mux: codec tag must contain four bytes")
   }
-  if resolved_frame_size <= 0 {
+  if frame_size <= 0 {
     return Err("rm_mux: frame_size must be positive")
   }
   let author = {
@@ -146,12 +126,12 @@ pub fn rm_audio_muxer_new(
     }
   }
   Ok({
-    codec,
+    prepare_packet,
     codec_tag,
     sample_rate,
     channels,
     bit_rate,
-    frame_size: resolved_frame_size,
+    frame_size,
     title: rm_mux_find_tag(tags, "title"),
     author,
     copyright: rm_mux_find_tag(tags, "copyright"),
@@ -165,13 +145,13 @@ pub fn rm_audio_muxer_new(
 }
 
 ///|
-/// Write one encoded audio packet into the `DATA` chunk. For AC-3 (`dnet`),
-/// 16-bit words are byte-swapped as required by RealMedia (`rmenc.c:375-382`).
+/// Write one encoded audio packet into the `DATA` chunk.
 pub fn RmAudioMuxer::write_packet(
   self : RmAudioMuxer,
   payload : Bytes,
   is_keyframe~ : Bool = true,
 ) -> Result[Unit, String] {
+  let payload = (self.prepare_packet)(payload)
   let len = payload.length()
   if len + 12 > 65535 {
     return Err("rm_mux: packet exceeds 16-bit RealMedia chunk limit")
@@ -191,20 +171,8 @@ pub fn RmAudioMuxer::write_packet(
   rm_mux_put_be32(self.data_packets, ts_ms)
   self.data_packets.push(b'\x00') // reserved
   self.data_packets.push(if is_keyframe { b'\x02' } else { b'\x00' })
-  if self.codec == "ac3" || self.codec == "dnet" {
-    let mut i = 0
-    while i + 1 < len {
-      self.data_packets.push(payload[i + 1])
-      self.data_packets.push(payload[i])
-      i += 2
-    }
-    if i < len {
-      self.data_packets.push(payload[i])
-    }
-  } else {
-    for b in payload {
-      self.data_packets.push(b)
-    }
+  for byte in payload {
+    self.data_packets.push(byte)
   }
   self.nb_frames += 1
   Ok(())

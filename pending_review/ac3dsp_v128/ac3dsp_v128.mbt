@@ -1,4 +1,4 @@
-// Moved to the restricted ac3dsp_v128 package on 2026-12-08.
+// Moved to the pending-review ac3dsp_v128 package on 2026-12-08.
 ///|
 /// AC-3 fixed-point SIMD (`@v128`) kernels, split from
 /// `libavcodec/aacenc_dsp_v128/aacenc_dsp_v128.mbt`.
@@ -176,6 +176,84 @@ pub fn ac3_apply_rematrixing_band_v128(
     let rt = c1[i]
     c0[i] = (lt + rt) >> 1
     c1[i] = (lt - rt) >> 1
+    i = i + 1
+  }
+}
+
+///|
+/// AC-3 `float_to_fixed24`: `av_clip_int24(lrintf(f * (1 << 24)))`.
+///
+/// The vector body scales in `f32x4`, rounds with `f32x4_nearest` (the
+/// `lrintf` default round-to-nearest-even), converts with
+/// `i32x4_trunc_sat_f32x4_s`, then clamps to `[-2^23, 2^23-1]` — the
+/// `cvtps2dq` + `packssdw` shape of `ac3dsp.asm`.
+#cfg(any(target="native", target="wasm"))
+pub fn ac3_float_to_fixed24_v128(
+  dst : Array[Int32],
+  src : Array[Float],
+  len : Int32,
+) -> Unit {
+  let scale = @simd.f32x4_splat(16777216.0)
+  let lo = @simd.i32x4_splat((0 - 8388608).reinterpret_as_uint())
+  let hi = @simd.i32x4_splat(8388607)
+  let mut i = 0
+  while i + 4 <= len {
+    let f = @simd.f32x4_const(src[i], src[i + 1], src[i + 2], src[i + 3])
+    let r = @simd.f32x4_nearest(@simd.f32x4_mul(f, scale))
+    let c = @simd.i32x4_trunc_sat_f32x4_s(r)
+    let clamped = @simd.i32x4_min_s(@simd.i32x4_max_s(c, lo), hi)
+    for k in 0..<4 {
+      dst[i + k] = @simd.i32x4_extract_lane(clamped, k).reinterpret_as_int()
+    }
+    i = i + 4
+  }
+  while i < len {
+    let r = Float::from_double(src[i].to_double() * 16777216.0)
+    let v = r.to_int()
+    dst[i] = if v < -8388608 {
+      -8388608
+    } else if v > 8388607 {
+      8388607
+    } else {
+      v
+    }
+    i = i + 1
+  }
+}
+
+///|
+/// `ac3_exponent_min` pair step (`libavcodec/ac3dsp.c`, against
+/// `libavcodec/x86/ac3dsp.asm` SSE2 `pmin*`): `dst[i] = min(dst[i], src[i])`.
+#cfg(any(target="native", target="wasm"))
+pub fn ac3_exponent_min_pair_v128(
+  dst : FixedArray[Int32],
+  src : FixedArray[Int32],
+  len : Int32,
+) -> Unit {
+  let mut i = 0
+  while i + 4 <= len {
+    let a = @simd.i32x4_const(
+      dst[i].reinterpret_as_uint(),
+      dst[i + 1].reinterpret_as_uint(),
+      dst[i + 2].reinterpret_as_uint(),
+      dst[i + 3].reinterpret_as_uint(),
+    )
+    let b = @simd.i32x4_const(
+      src[i].reinterpret_as_uint(),
+      src[i + 1].reinterpret_as_uint(),
+      src[i + 2].reinterpret_as_uint(),
+      src[i + 3].reinterpret_as_uint(),
+    )
+    let m = @simd.i32x4_min_s(a, b)
+    for k = 0; k < 4; k = k + 1 {
+      dst[i + k] = @simd.i32x4_extract_lane(m, k).reinterpret_as_int()
+    }
+    i = i + 4
+  }
+  while i < len {
+    if src[i] < dst[i] {
+      dst[i] = src[i]
+    }
     i = i + 1
   }
 }

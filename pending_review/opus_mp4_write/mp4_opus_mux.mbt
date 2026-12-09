@@ -1,4 +1,18 @@
-// Moved to the restricted format_encode package on 2026-12-08.
+// Opus-specific MP4 writer.
+
+///|
+using @format_encode {
+  mp4_box,
+  mp4_u16,
+  mp4_u32,
+  mp4_tag,
+  mp4_language_code,
+  mp4_full_box,
+  mp4_matrix,
+  mp4_edit_list,
+  mp4_cat,
+}
+
 ///|
 /// Minimal in-memory Opus-in-MP4 writer: one `Opus` sample entry with a
 /// `dOps` box and the same non-fragmented sample tables as the AAC writer.
@@ -50,7 +64,7 @@ pub fn Mp4OpusMuxer::write_packet(
   if packet.length() == 0 {
     return Err("EINVAL: empty Opus packet")
   }
-  let parsed = match @shared.opus_parse_packet(packet) {
+  let parsed = match @opus_shared.opus_parse_packet(packet) {
     Ok(v) => v
     Err(e) => return Err(e)
   }

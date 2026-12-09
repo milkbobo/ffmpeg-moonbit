@@ -1,6 +1,6 @@
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
-/// @shared.OpusHead `output_gain`: FFmpeg computes `ff_exp10(gain_i / (20*256))`
+/// @opus_shared.OpusHead `output_gain`: FFmpeg computes `ff_exp10(gain_i / (20*256))`
 /// (i.e. `exp2(M_LOG2_10 * x)`) and multiplies every decoded sample by that
 /// float. The embedded constants are glibc `exp2(M_LOG2_10 * x)` cast to
 /// float for +5 dB and -5 dB, matching FFmpeg's `c->gain`. Scaling is checked
@@ -22,7 +22,7 @@ fn opus_gain_bytes(s : String) -> Bytes {
 }
 
 ///|
-/// The gain-free @shared.OpusHead fixture with `output_gain` replaced (Q7.8 dB).
+/// The gain-free @opus_shared.OpusHead fixture with `output_gain` replaced (Q7.8 dB).
 fn opus_gain_head(gain_i : Int32) -> Bytes {
   let head = @shared.av_base64_decode(
     opus_gain_bytes("T3B1c0hlYWQBATgBgLsAAAAAAA=="),
@@ -39,7 +39,7 @@ fn opus_gain_head(gain_i : Int32) -> Bytes {
 
 ///|
 /// Decode the whole fixture (pre-skip and resampler drain included).
-fn opus_gain_decode(head : @shared.OpusHead) -> Array[Array[Float]] {
+fn opus_gain_decode(head : @opus_shared.OpusHead) -> Array[Array[Float]] {
   let decoder = OpusDecoder::new(head).unwrap()
   let media = @shared.av_base64_decode(
     opus_gain_bytes(opus_gain_media_b64),
@@ -75,7 +75,7 @@ fn opus_gain_decode(head : @shared.OpusHead) -> Array[Array[Float]] {
 ///|
 test "Opus output gain scales samples by the FFmpeg gain constant" {
   let plain = opus_gain_decode(
-    @shared.opus_parse_head(opus_gain_head(0)).unwrap(),
+    @opus_shared.opus_parse_head(opus_gain_head(0)).unwrap(),
   )
   let cases : Array[(Int32, UInt32)] = [
     (1280, 1071881897U),
@@ -83,7 +83,7 @@ test "Opus output gain scales samples by the FFmpeg gain constant" {
   ]
   for case in cases {
     let (gain_i, gain_bits) = case
-    let head = @shared.opus_parse_head(opus_gain_head(gain_i)).unwrap()
+    let head = @opus_shared.opus_parse_head(opus_gain_head(gain_i)).unwrap()
     assert_eq(head.output_gain, gain_i)
     let gained = opus_gain_decode(head)
     let gain = Float::reinterpret_from_uint(gain_bits)

@@ -3,7 +3,7 @@
 /// (`tx_float_v128.mbt`).
 ///
 /// The `tr_*` functions are verbatim transcriptions of the scalar port
-/// (`libavcodec/aac_mdct_tx/aac_mdct_tx.mbt`: `mtx_f32`, `aac_mtx_bf`,
+/// (`patented/aac_mdct_tx/aac_mdct_tx.mbt`: `mtx_f32`, `aac_mtx_bf`,
 /// `aac_mtx_butterflies`, `aac_mtx_transform`, `aac_mtx_combine`,
 /// `aac_mtx_fft4`) — the parent package's privates are not visible from a
 /// subpackage, so the reference is carried here. Every kernel must agree

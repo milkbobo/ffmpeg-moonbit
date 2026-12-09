@@ -30,41 +30,7 @@ fn DecodedAudio::encode_aac_adts(
   self : DecodedAudio,
   write : (Bytes) -> Result[Unit, String],
 ) -> Unit raise MediaError {
-  let frames = self.samples[0].length()
-  guard frames > 0 else { raise DecodeError("aac: no PCM samples") }
-  let encoder = match
-    @libavcodec.aac_encoder_new(
-      @libavcodec.aac_encode_config_perceptual(
-        self.sample_rate,
-        self.channels,
-        64000 * self.channels,
-      ),
-    ) {
-    Ok(value) => value
-    Err(error) => raise DecodeError(error)
-  }
-  for start = 0; start < frames; {
-    let count = (frames - start).min(1024)
-    let block = self.samples.map(plane => {
-      Array::makei(1024, i => if i < count { plane[start + i] } else { 0.0 })
-    })
-    match encoder.encode_frame(block) {
-      Ok(Some(packet)) =>
-        if write(packet) is Err(error) {
-          raise DecodeError(error)
-        }
-      Ok(None) => ()
-      Err(error) => raise DecodeError(error)
-    }
-    continue start + count
-  }
-  match encoder.flush() {
-    Ok(packets) =>
-      for packet in packets {
-        if write(packet) is Err(error) {
-          raise DecodeError(error)
-        }
-      }
-    Err(error) => raise DecodeError(error)
+  if @patented_audio_encode.aac_encode_pcm_adts(self.samples, self.sample_rate, write) is Err(error) {
+    raise DecodeError(error)
   }
 }

@@ -1,4 +1,4 @@
-# 门面专用逻辑迁移交接（第四至第九批）
+# 门面专用逻辑迁移交接（第四至第十一批）
 
 交接日期为 2026-12-09，北京时间。第 9 批从本地 `f1942d4` 接手。该提交以前的代码基线为 `5a3a0af`。工程位于 `D:\project\FFmpeg-n9.0.2\moonbit`，上游对照库为 `D:\project\FFmpeg` 的 `n9.0.3`。
 
@@ -49,6 +49,22 @@
 - 受限快照的 388 条源码路径与 Git 工作树一致。从独立快照构建的 CLI、只读、只写分别生成 11、16、11 个 `.core`，与各自白名单一致。
 - `pending_review` 的读取和写入包可分别构建，构建产物不含对向包。上游声明检查覆盖 48 个文件。
 
+## 第 10 批专用逻辑迁移
+
+- Ogg/Opus 解封装、Opus 包头和包时长解析、MP4/Opus 写入移出受限源码。通用 Ogg 页、MP4 box 和 EBML 工具由受限层提供。
+- `WebmOpusMuxer`、`av_webm_mux_opus` 和 FLV/Nellymoser 写入进入 `pending_review/format_encode`，RealMedia/SIPR 去交织进入 `pending_review/format_decode`。现有 PCM 导出经完整版门面接线。
+- AVC 裸流轨道读取、MXF 的 AVC 帧解析及 IVF 的 AV1/VP9 专用处理进入 `patented/format_decode` 和 `patented/format_encode`。AC-3 的两段 SIMD 逻辑及回归测试进入 `pending_review/ac3dsp_v128`。
+- 独立受限快照的 384 条源码路径、CLI/只读/只写编译包清单和待核容器读写包的方向隔离均已复验。
+- 完整 Wasm release 构建通过。容器和相关 Opus 包的 Wasm GC 回归通过 1423 项，最后针对 WebM/Matroska、MP4 Opus 和 IVF 定向复验 17 项。AC-3 与无损 DSP 的 Wasm 回归通过 14 项。
+
+## 第 11 批读写隔离收口
+
+- RealMedia 的编解码标签、默认帧长和 `dnet` 字节序处理已移出受限写入器。通用 RealMedia 包装继续由受限层提供。
+- 读取侧的 MP4 `dOps`、DVB/FLV Opus 读包、DTS-CD 探测、aptX HD 裸流索引，按现有归类放入 `pending_review/format_decode`。AAC ADTS 分包、RealMedia AAC 子包长度、AMR/MPEG-1/2 探测、MPEG-1/2 和 HEVC 分帧、TS 视频参数及 MOV CENC 元数据解析进入 `patented/format_decode`。
+- 写入侧的 MP4 AAC、AC-3/E-AC-3 构造器与编码准备移入各自的写入包。PCM 转 Opus、AAC、AC-3 的分帧与编码调度随各自编码器落位；AAC MDCT 从 `libavcodec` 移至 `patented/aac_mdct_tx`。
+- `libavformat` 保留统一入口、媒体类型组装和容器遍历；既有调用者仍可使用原公开入口。
+- 受限快照的 385 条源码路径和 CLI、独立读、独立写三份编译包清单均匹配。容器及相关编解码 Wasm GC 回归通过 1468 项。
+
 ## 剩余范围
 
 - Wave64 完整读取入口复用 WAV 混合码流分派。IRCAM、SoX、NIST SPHERE、DFPWM、AIFF、ALP 和 WVE 等由 `DecodedAudio` 提供的采样转换或重采样入口仍由完整门面提供。
@@ -57,5 +73,5 @@
 
 ## 交接注意
 
-- 第 4–8 批的六个提交及交接文档提交 `f1942d4` 在本地 `master`。
+- 第 4–8 批的六个提交及交接文档提交 `f1942d4` 已随 `ce9b892` 推送。
 - 第 9 批只格式化新增 MoonBit 文件。

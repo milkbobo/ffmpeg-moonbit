@@ -103,3 +103,34 @@ pub fn ts_opus_control(data : BytesView) -> Result[TsOpusControl, String] {
   }
   Ok({ payload_start: pos, payload_end: pos + size, trim_start, trim_end, })
 }
+
+///|
+/// Index DVB Opus units without depending on the TS playback layer.
+pub fn ts_opus_index(es : Bytes, extra : Bytes) -> Result[Array[(Int32, Int32, Int32)], String] {
+  let head = match @opus_shared.opus_parse_head(extra) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let frames : Array[(Int32, Int32, Int32)] = []
+  let mut pos = 0
+  while pos < es.length() {
+    let control = match ts_opus_control(es[pos:]) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    let end = pos + control.payload_end
+    let payload = es[pos + control.payload_start:end].to_owned()
+    let samples = match head.parse_packet(payload) {
+      Ok(v) => v[0].packet.total_samples
+      Err(e) => return Err("mpegts: " + e)
+    }
+    if control.trim_start + control.trim_end > samples {
+      return Err("mpegts: Opus trim exceeds packet duration")
+    }
+    // Keep the control header with this packet so the decoder can apply
+    // the trim to the exact frame, including trims at splice boundaries.
+    frames.push((pos, end, samples))
+    pos = end
+  }
+  Ok(frames)
+}
