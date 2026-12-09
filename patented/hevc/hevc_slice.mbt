@@ -139,31 +139,6 @@ pub let hevc_slice_p : Int32 = 1
 pub let hevc_slice_i : Int32 = 2
 
 ///|
-fn hevc_is_irap(nal_type : Int32) -> Bool {
-  nal_type >= 16 && nal_type <= 23
-}
-
-///|
-fn hevc_is_idr(nal_type : Int32) -> Bool {
-  nal_type == 19 || nal_type == 20
-}
-
-///|
-/// `av_ceil_log2`. */
-fn hevc_ceil_log2(v : Int32) -> Int32 {
-  if v <= 1 {
-    return 0
-  }
-  let mut n = 0
-  let mut x = v - 1
-  while x > 0 {
-    x = x >> 1
-    n = n + 1
-  }
-  n
-}
-
-///|
 /// `ff_hevc_frame_nb_refs`: number of RPS candidates available to this
 /// picture. Inter-layer candidates are unused in this port.
 fn hevc_frame_nb_refs(

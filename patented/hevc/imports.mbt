@@ -29,6 +29,9 @@ using @video_shared {
   hevc_diag_scan4x4_y,
   hevc_diag_scan8x8_x,
   hevc_diag_scan8x8_y,
+  hevc_ceil_log2,
+  hevc_is_idr,
+  hevc_is_irap,
   hevc_max_pps_count,
   hevc_max_sps_count,
   hevc_max_vps_count,
@@ -56,4 +59,11 @@ using @video_shared {
   type HevcVps,
   type HevcVui,
   type HevcWindow,
+}
+
+///|
+/// Access-unit grouping moved to the shared parser package on 2026-12-09.
+pub using @video_shared {
+  type HevcAccessUnit,
+  ff_hevc_split_access_units,
 }

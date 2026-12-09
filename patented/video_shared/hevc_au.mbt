@@ -1,4 +1,5 @@
-// Moved to patented/hevc on 2026-12-08.
+// Moved to patented/video_shared on 2026-12-09: access-unit grouping is a
+// read-only bitstream parse shared by the raw demuxers and the decoder.
 ///|
 /// HEVC access-unit assembly and POC tracking, following FFmpeg 9.0.3
 /// `libavcodec/hevc/parser.c` (`hevc_parse_slice_header`,
@@ -196,4 +197,29 @@ pub fn ff_hevc_split_access_units(
     })
   }
   Ok(out)
+}
+
+///|
+pub fn hevc_is_irap(nal_type : Int32) -> Bool {
+  nal_type >= 16 && nal_type <= 23
+}
+
+///|
+pub fn hevc_is_idr(nal_type : Int32) -> Bool {
+  nal_type == 19 || nal_type == 20
+}
+
+///|
+/// `av_ceil_log2`. */
+pub fn hevc_ceil_log2(v : Int32) -> Int32 {
+  if v <= 1 {
+    return 0
+  }
+  let mut n = 0
+  let mut x = v - 1
+  while x > 0 {
+    x = x >> 1
+    n = n + 1
+  }
+  n
 }

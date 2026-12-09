@@ -12,6 +12,7 @@ target
 # Local tooling / scratch directories
 .trash/
 .workbuddy/
+.workbuddy-ai/
 .codebuddy/
 .worktrees/
 # Scratch vectors / trace dumps (generation commands live in the test file headers)

@@ -32,7 +32,7 @@ fn mpegps_annexb_ranges(es : Bytes) -> Array[(Int32, Int32)] {
 pub fn mpegps_hevc_units(
   es : Bytes,
 ) -> Result[Array[(Int64, Bytes, Bool)], String] {
-  let aus = match @hevc.ff_hevc_split_access_units(es, false, 0) {
+  let aus = match @video_shared.ff_hevc_split_access_units(es, false, 0) {
     Ok(v) => v
     Err(e) => return Err("mpegps: " + e)
   }

@@ -44,7 +44,7 @@ pub fn ts_video_parameters(
         Err(_) => (None, 0, 0)
       }
     "av1" =>
-      match @av1.av1_parse_sequence_header(payload) {
+      match @video_shared.av1_parse_sequence_header(payload) {
         Ok(seq) => (None, seq.width, seq.height)
         Err(_) => (None, 0, 0)
       }
