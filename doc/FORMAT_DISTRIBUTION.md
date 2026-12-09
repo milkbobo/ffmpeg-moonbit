@@ -42,13 +42,13 @@
 | GSM 06.10 与 WAV49 | 解码 + 编码 | 核心专利到期，无活跃计划。 |
 | MACE 3:1 / 6:1 | 解码 | Apple 1990 年代简单压缩，无主张记录。 |
 | MP1 / MP2 / MP3 | 解码 + 编码 | [Fraunhofer 的历史资料](https://www.mp3-history.com/en/timeline.html)记录该计划最后一项核心专利 2017 年到期。 |
-| ATRAC3 / ATRAC3plus | 重封装（OMA 容器） | 索尼 ATRAC 族专利按 20 年期全部到期（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。仓库仅头解析与重封装，未实现编解码。 |
+| ATRAC3 / ATRAC3plus | 读取 + 写入（OMA 容器重封装） | 索尼 ATRAC 族专利按 20 年期全部到期（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。仓库仅 EA3 头解析与重封装，未实现编解码：读取覆盖 ATRAC3/ATRAC3+/AAC/MP3/LPCM 及 ATRAC3AL/PAL 识别，写入覆盖 ATRAC3/ATRAC3+/AAC/MP3/LPCM；OMA 容器文件归类见第 4 章待核容器行。 |
 | G.723.1 | 解码 | 池内专利到期后，2017-01-01 起剩余权利人（AudioCodes、Orange、Sherbrooke）改按免版税授权（[Wikipedia：G.723.1](https://en.wikipedia.org/wiki/G.723.1)）。 |
 | aptX 经典 | 解码 + 编码 | 核心专利（1980 年代末申请）到期；高通 2023 年开源了 aptX 与 aptX HD 编码器（[Android Police](https://www.androidpolice.com/qualcomm-aptx-hd-open-source)）。aptX HD 见第 2 章。 |
 | ALAC | 解码 + 编码 | Apple 参考实现以 Apache-2.0 开源，含专利授予（[alac LICENSE](https://github.com/macosforge/alac/blob/master/LICENSE)）；无第三方主张记录。 |
 | MLP / TrueHD | 解码；重封装为 Dolby MAT | 核心 MLP 压缩专利（[US 6,611,212](https://patents.google.com/patent/US6611212/en) 等）2010 年代中后期到期（[Wikipedia](https://en.wikipedia.org/wiki/Meridian_Lossless_Packing)）；Dolby 现存相关专利针对播放处理特性，不覆盖码流格式。 |
 | SBC / mSBC | 解码 + 编码 | 专利人对蓝牙应用免版税，蓝牙 SIG 采用者签 [PCLA](https://www.bluetooth.com/wp-content/uploads/2019/03/PCLA-ESign-Version-Version-11.pdf) 后免版税（[Wikipedia](https://en.wikipedia.org/wiki/SBC_%28codec%29)）。非蓝牙用途逐项核对。 |
-| WMA v1/v2 | 解码 + WMA v2 编码 | MSAudio 族专利 1996–1999 申请、20 年期全部到期（[逐件核查汇总](https://leo.wattenberg.dk/2026/codecs-patents/)）；微软仅有已停发的收费授权计划与 DRM 许可，与编解码专利无关。 |
+| WMA v1/v2 | 解码 + v1/v2 编码 | MSAudio 族专利 1996–1999 申请、20 年期全部到期（[逐件核查汇总](https://leo.wattenberg.dk/2026/codecs-patents/)）；微软仅有已停发的收费授权计划与 DRM 许可，与编解码专利无关。 |
 | WMA Pro、WMA Lossless、WMA Voice | 解码 | 各族按 20 年期到期：Pro 2002–2003 申请、Lossless 1998–2003、Voice 核心 US 6,658,383 约 2021 到期（[逐件核查汇总](https://leo.wattenberg.dk/2026/codecs-patents/)）。WMA10 Pro LBR 模式（约 2005–2007 申请）未逐件核实，落地前补查。 |
 | MSN Siren、Vivo v2（G.722.1 渊源） | 解码 | G.722.1 经 ITU 采纳时附免版税框架，Polycom 2008 年全面开放（[Wikipedia：G.722.1](https://en.wikipedia.org/wiki/G.722.1)）；核心专利 1995–1998 申请。 |
 | RealAudio 14.4 / 28.8 | 解码 | 1994–1996 申请按 20 年期到期，RA14.4 基于 1989 年 VSELP（[逐件核查汇总](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
@@ -147,7 +147,7 @@
 | `restricted/image_decode/` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
 | `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8 |
-| `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
+| `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |
 | `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
@@ -220,7 +220,7 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 | --- | --- |
 | `libavutil/`、`libswscale/`、`libswresample/`、`libavfilter/` | 通用工具、缩放、重采样与滤镜，无编解码格式主张 |
 | `libavformat/` 基础容器（aiff、au、caf、flac、ogg、matroska、nut、ivf、image2、pcm_wav、mp4/mov、asf、rm/rmvb 等；GIF 与 WAV 整数 PCM 已迁入 `restricted/`） | 按容器基础格式分类。专用封装、解封装、播放和导出由门面接入相应方向的实现 |
-| `libavformat/` 待核容器（oma、aa/aax、游戏与主机容器） | 待核 |
+| `libavformat/` 待核容器（oma、aa/aax、游戏与主机容器） | 待核；`oma` 的读取（ATRAC3/ATRAC3+/AAC/MP3/LPCM/ATRAC3AL/PAL）与 OMA 重封装写入都在门面、未入受限快照，所载编码按各自条目归类 |
 | `cmd/encode-h264`、`encode-hevc`、`encode-av1` | 有专利问题 |
 | `cmd/encode-image`、`remux*` | 无专利问题（容器级） |
 | `cmd/write-hls`、`write-dash` | 有第三方池主张，见 3.2 |
