@@ -1,3 +1,8 @@
+// pp_bnk, moved from libavformat on 2026-12-09 (game/console private
+// container; pending review per FORMAT_DISTRIBUTION chapter 4).
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// Pro Pinball soundbanks from FFmpeg 9.0.3 pp_bnk.c.
 /// Copyright (C) 2020 Zane van Iperen. LGPL-2.1-or-later.
@@ -8,7 +13,7 @@ pub struct PpBnk {
 }
 
 ///|
-fn probe_pp_bnk(pd : ProbeData) -> Int32 {
+pub fn probe_pp_bnk(pd : ProbeData) -> Int32 {
   let data = pd.buf[:]
   guard data.length() >= 40 else { return 0 }
   let rate = wav_u32(data, 4, false)
@@ -28,7 +33,7 @@ fn probe_pp_bnk(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn pp_bnk_open(data : Bytes) -> Result[PpBnk, String] {
+pub fn pp_bnk_open(data : Bytes) -> Result[PpBnk, String] {
   guard probe_pp_bnk(ProbeData::new(data)) > 0 else {
     return Err("pp_bnk: invalid header")
   }
@@ -64,23 +69,23 @@ fn pp_bnk_open(data : Bytes) -> Result[PpBnk, String] {
 }
 
 ///|
-fn PpBnk::next_packet(
-  self : PpBnk,
+pub fn pp_bnk_next_packet(
+  bank : PpBnk,
   data : Bytes,
   cursor : Array[Int32],
-) -> MediaPacket? {
-  let streams = if self.stereo { 1 } else { self.tracks.length() }
+) -> (Int32, Bytes, Int64, Bool)? {
+  let streams = if bank.stereo { 1 } else { bank.tracks.length() }
   for i in 0..<streams {
     let stream = ((cursor[0].to_int64() + i.to_int64()) % streams.to_int64()).to_int()
-    let (start, total) = self.tracks[stream]
+    let (start, total) = bank.tracks[stream]
     let offset = cursor[stream + 1]
     if offset == total {
       continue
     }
     let size = (total - offset).min(4096)
     let first = start + offset
-    let payload = if self.stereo {
-      let second = self.tracks[1].0 + offset
+    let payload = if bank.stereo {
+      let second = bank.tracks[1].0 + offset
       Bytes::makei(size * 2, i => {
         if i < size {
           data[first + i]
@@ -93,12 +98,12 @@ fn PpBnk::next_packet(
     }
     cursor[0] = (stream + 1) % streams
     cursor[stream + 1] = offset + size
-    return Some({
-      stream_index: stream,
-      data: payload,
-      pts: offset.to_int64() * 2L,
-      keyframe: offset == 0,
-    })
+    return Some((
+      stream,
+      payload,
+      offset.to_int64() * 2L,
+      offset == 0,
+    ))
   }
   None
 }

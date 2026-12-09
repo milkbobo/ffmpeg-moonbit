@@ -1,7 +1,12 @@
+// gdv_audio, moved from libavformat on 2026-12-09 (game/console private
+// container; pending review per FORMAT_DISTRIBUTION chapter 4).
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// Gremlin Digital Video audio indexing, from FFmpeg 9.0.3 gdv.c.
 /// Copyright (c) 2017 Paul B Mahol. LGPL-2.1-or-later.
-fn probe_gdv(pd : ProbeData) -> Int32 {
+pub fn probe_gdv(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 4 && pd.buf[:4] == b"\x94\x19\x11\x29" {
     probe_score_max
   } else {
@@ -10,7 +15,7 @@ fn probe_gdv(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn gdv_audio_open(data : Bytes) -> Result[RawAudioTrack, String] {
+pub fn gdv_audio_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard data.length() >= 24 && probe_gdv(ProbeData::new(data)) > 0 else {
     return Err("gdv: invalid header")
   }

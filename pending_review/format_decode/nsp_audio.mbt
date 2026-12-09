@@ -1,7 +1,12 @@
+// nsp_audio, moved from libavformat on 2026-12-09 (game/console private
+// container; pending review per FORMAT_DISTRIBUTION chapter 4).
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// Computerized Speech Lab NSP layout from FFmpeg 9.0.3 nspdec.c.
 /// Copyright (c) 2017 Paul B Mahol. LGPL-2.1-or-later.
-fn probe_nsp(pd : ProbeData) -> Int32 {
+pub fn probe_nsp(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 12 && pd.buf[:8] == b"FORMDS16" {
     probe_score_max
   } else {
@@ -10,7 +15,7 @@ fn probe_nsp(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn nsp_open(data : Bytes) -> Result[RawAudioTrack, String] {
+pub fn nsp_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard probe_nsp(ProbeData::new(data)) > 0 else {
     return Err("nsp: invalid signature")
   }

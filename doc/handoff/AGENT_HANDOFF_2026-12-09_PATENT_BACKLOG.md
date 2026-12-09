@@ -49,6 +49,14 @@
 
 验证：`moon test libavformat restricted/format_decode restricted/format_shared --target wasm-gc` **1380/1380**；`moon check --target wasm --no-render` 0 错误；快照三连通过（登记 12 个新文件，三份包清单零差异——全部容器依赖既有 restricted 包）。剩余同类：Wave64/IRCAM/SoX/SPHERE 的读写混合文件与 AU/AIFF/WavPack/SVX/VOC mux 侧、MXF/ASF/NUT/Matroska 通用层，以及第 4 章"待核"游戏容器（THP、IMA 游戏、Sega FILM、GDV、Westwood、AST、NSP、PP-BNK 等，应入 `pending_review/format_decode`）。
 
+## 第七批：待核游戏与主机私有容器（2026-12-09 续）
+
+基线 `1145268` 之后，按清单第 4 章"游戏与主机私有格式逐项核对"，10 个容器从门面迁入 `pending_review/format_decode`，与既有的 AIX/BRSTM/DCSTR/FSB/GENH/MSF-VAG/PSX/RSD/SCD 十个凑齐整组：Nintendo THP + MCA + RedSpark（`thp_mca_demux`，483 行）、Sega FILM（含内部 CRI ADX 载荷）、Gremlin GDV、IMA 游戏/KVAG/APM、Nintendo AST、NSP、Pro Pinball PP-BNK、Loki SMJPEG PCM、FWSE、CRI ADX（帧头解析引用 `pending_review/audio_decode`）。混合文件的 `DecodedAudio::to_*` 编码导出留在门面。
+
+一处接口调整：PP-BNK 的 `PpBnk::next_packet` 改为自由函数 `pp_bnk_next_packet` 返回四元组（`MediaPacket` 是门面播放层类型，待核包不可引用），门面在播放分派处组装并保持返回类型不变。
+
+验证：`moon test libavformat pending_review/format_decode --target wasm-gc` **1374/1374**；`moon check --target wasm --no-render` 0 错误、警告低于基线。剩余同类：Westwood（WSAUD/VQA/SIFF）、Yamaha SMAF（MMF）、MAUD、AVR 等清单第 1 章点名的 restricted 组，以及 Wave64/IRCAM/SoX/SPHERE 读写混合文件与 AU/AIFF/WavPack/SVX/VOC mux 侧。
+
 ## 涉及许可或待核，功能尚未移植
 
 | 格式 | 缺口与建议落位 | 上游路径或公开依据 |

@@ -1,7 +1,12 @@
+// film_audio, moved from libavformat on 2026-12-09 (game/console private
+// container; pending review per FORMAT_DISTRIBUTION chapter 4).
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// Sega FILM/CPK audio indexing based on FFmpeg 9.0.3 segafilm.c.
 /// LGPL-2.1-or-later.
-fn probe_film(pd : ProbeData) -> Int32 {
+pub fn probe_film(pd : ProbeData) -> Int32 {
   let data = pd.buf
   if data.length() >= 20 && data[:4] == b"FILM" && data[16:20] == b"FDSC" {
     probe_score_max
@@ -11,7 +16,7 @@ fn probe_film(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn film_audio_open(data : Bytes) -> Result[RawAudioTrack, String] {
+pub fn film_audio_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard probe_film(ProbeData::new(data)) > 0 else {
     return Err("film: invalid header")
   }
@@ -98,7 +103,7 @@ fn film_audio_open(data : Bytes) -> Result[RawAudioTrack, String] {
 ///|
 /// ADX blocks can span FILM sample records. Reassemble just the audio
 /// before passing it to the regular ADX header and frame parser.
-fn film_adx_payload(data : Bytes, track : RawAudioTrack) -> Bytes {
+pub fn film_adx_payload(data : Bytes, track : RawAudioTrack) -> Bytes {
   let bytes : Array[Byte] = []
   for frame in track.frames {
     let start = frame.pos.to_int()

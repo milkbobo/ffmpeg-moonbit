@@ -1,5 +1,8 @@
 ///|
 using @format_shared {
+  raw_pcm_track,
+  wav_fourcc,
+  wav_u16,
   wav_u32,
   av_mp3_open,
   pb_be16,
@@ -11,7 +14,7 @@ using @format_shared {
   probe_match_ext,
   probe_score_extension,
   probe_score_max,
-  tag,
+  type MediaType,
   type ProbeData,
   type RawAudioFrame,
   type RawAudioTrack,

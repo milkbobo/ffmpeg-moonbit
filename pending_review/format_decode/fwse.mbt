@@ -1,7 +1,12 @@
+// fwse, moved from libavformat on 2026-12-09 (game/console private
+// container; pending review per FORMAT_DISTRIBUTION chapter 4).
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// Capcom MT Framework sound from FFmpeg 9.0.3 fwse.c.
 /// Copyright (c) 2020 Paul B Mahol. LGPL-2.1-or-later.
-fn probe_fwse(pd : ProbeData) -> Int32 {
+pub fn probe_fwse(pd : ProbeData) -> Int32 {
   let data = pd.buf
   guard data.length() >= 20 && data[:4] == b"FWSE" else { return 0 }
   let version = wav_u32(data[:], 4, false)
@@ -14,7 +19,7 @@ fn probe_fwse(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn fwse_open(data : Bytes) -> Result[RawAudioTrack, String] {
+pub fn fwse_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard data.length() >= 28 && probe_fwse(ProbeData::new(data)) > 0 else {
     return Err("fwse: invalid header")
   }

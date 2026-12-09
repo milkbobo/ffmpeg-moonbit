@@ -2445,7 +2445,15 @@ pub fn MediaFile::next_packet(
         keyframe: sample.keyframe,
       })
     }
-    ProPinball(bank, data) => bank.next_packet(data, self.cursor)
+    ProPinball(bank, data) =>
+      pp_bnk_next_packet(bank, data, self.cursor).map(packet => {
+        {
+          stream_index: packet.0,
+          data: packet.1,
+          pts: packet.2,
+          keyframe: packet.3,
+        }
+      })
     RawH264(track) => {
       let index = self.cursor[0]
       guard index < track.packets.length() else { return None }

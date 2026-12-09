@@ -1,3 +1,8 @@
+// thp_mca_demux, moved from libavformat on 2026-12-09 (game/console private
+// container; pending review per FORMAT_DISTRIBUTION chapter 4).
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// MoonBit port of FFmpeg 9.0.3 Nintendo THP-ADPCM family containers:
 /// - `libavformat/thp.c`      (Nintendo GameCube/Wii THP movie: `THP\0`)
