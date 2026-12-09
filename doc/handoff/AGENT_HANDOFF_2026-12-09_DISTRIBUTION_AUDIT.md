@@ -159,11 +159,11 @@
 - 在快照内模拟「独立源码提交」：`git init` + 提交后 `git archive` 导出清单与快照 381 个文件一致；`npm pack --dry-run`（`files: ["**"]`）连同起草的 `package.json` 共 382 个文件与 archive 一致；374 个受限文件与工作区逐字节一致（`cmp` 全量），署名检查覆盖的 15 个 `restricted/` 文件全部在快照内，LICENSE/LEGAL/COPYING 齐全。核对产物只在 `.scratch/release_check_20261209/`，`package.json` 草稿未入主仓。
 - 剩余动作需要发布授权：定受限 npm 包名与版本号，把审查后的快照生成为孤儿提交，受限 tag 指向该提交；包名与版本未定前，`package.json` 保持核对草稿。
 
-### 已完成：受限快照孤儿提交与 tag（提交 `3bce7bb`，tag `restricted-source-9.0.3`）
+### 已完成：受限快照孤儿提交与 tag（tag `restricted-source-9.0.3` → 提交 `70ddff1`）
 
-- 快照改用 `git archive master` 生成（git 入库形态、LF，与 CI 的 Linux 快照同源；上一节核对版取自 Windows 工作区 tar，为 CRLF 版）：374 白名单路径 + 模块级文件 + 根 `README.md`，共 381 个文件，提交信息注明基线 `master` 哈希与仅源码发布政策。
-- 主仓库 `git fetch` 快照仓库 HEAD 后打本地 tag `restricted-source-9.0.3` 指向孤儿提交 `3bce7bb`（仓库此前无任何 tag）。复验：`git archive restricted-source-9.0.3` 清单与快照 381 个文件一致；npm pack 复验 = tag 清单 + `package.json`（草稿仅用于核对，不入 tag 树）。
-- tag 名暂定 `restricted-source-9.0.3`（对标 n9.0.3）；npm 包名与版本号仍待定，`package.json` 保持核对草稿。
+- 快照改用 `git archive master` 生成（git 入库形态、LF，与 CI 的 Linux 快照同源；上一节核对版取自 Windows 工作区 tar，为 CRLF 版）：374 白名单路径 + 模块级文件 + 根 `README.md`，孤儿提交 `3bce7bb` 共 381 个文件，提交信息注明基线 `master` 哈希与仅源码发布政策。
+- 其上追加 npm manifest 提交 `70ddff1`（`ffmpeg-moonbit-restricted@9.0.3`，`files: ["**"]`），tag `restricted-source-9.0.3` 指向该提交（仓库此前无任何 tag）。复验：`git archive restricted-source-9.0.3` 382 个文件与 npm pack 清单完全一致（源码 381 + `package.json`）；npm 包压缩包 988.2 kB / 解包 3.6 MB。
+- tag 已随 `master`（`44a535b..286b6c0`）推送 `origin`。npm 包名沿用草稿默认 `ffmpeg-moonbit-restricted`、版本 `9.0.3`；改名或改版只需重打 tag 强推。`npm publish` 本身待账号凭证与明确指令。
 
 ### 本轮提交序列
 
@@ -184,5 +184,5 @@
 
 ### 未完成（下一步）
 
-1. npm 包名与版本号定案后：把 `package.json` 补进快照（在孤儿提交之上追加一个提交并移动 tag，或并入首个快照提交重打），并随包核对的压缩包清单按同法复验。
+1. `npm publish` 待 npm 账号凭证与明确指令；发布前按同法复验 `npm pack --dry-run` 清单（tag 树与压缩包清单已核验一致）。
 2. 分发落地时按 [AGENT.md 发布约定](../../AGENT.md)为每次分发使用对应审查快照的 tag。
