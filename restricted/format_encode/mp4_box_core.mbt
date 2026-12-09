@@ -242,6 +242,8 @@ pub fn mp4_visual_entry(
 
 
 ///|
+/// Build one non-fragmented video MP4.  `brands` is the `ftyp` compatible
+/// brand list; callers writing a non-AVC track must not advertise `avc1`.
 pub fn mp4_video_document(
   width : Int32,
   height : Int32,
@@ -252,6 +254,7 @@ pub fn mp4_video_document(
   keyframes : Array[Bool],
   cts : Array[Int32],
   language : Int32,
+  brands~ : Array[String] = ["isom", "iso2", "avc1", "mp41"],
 ) -> Bytes {
   let sample_count = packets.length()
   let mut total_duration = 0
@@ -267,7 +270,7 @@ pub fn mp4_video_document(
   let ftyp_body : Array[Byte] = []
   mp4_tag(ftyp_body, "isom")
   mp4_u32(ftyp_body, 0x200U)
-  for brand in ["isom", "iso2", "avc1", "mp41"] {
+  for brand in brands {
     mp4_tag(ftyp_body, brand)
   }
   let ftyp = mp4_box("ftyp", ftyp_body)

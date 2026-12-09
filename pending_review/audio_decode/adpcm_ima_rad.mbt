@@ -1,4 +1,4 @@
-// Moved to the restricted image_decode package on 2026-12-08.
+// Moved to pending_review/audio_decode on 2026-12-09.
 ///|
 /// Decode a Radical Games IMA ADPCM block to interleaved s16 PCM.
 /// Each channel starts with a little-endian step index and predictor.

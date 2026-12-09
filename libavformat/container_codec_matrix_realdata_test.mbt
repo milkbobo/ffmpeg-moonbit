@@ -294,6 +294,23 @@ test "MKV MJPEG and PNG muxers round-trip and decode" {
 }
 
 ///|
+/// Read the `ftyp` major brand and compatible brands of a non-fragmented MP4.
+fn cmx_ftyp_brands(data : Bytes) -> (Bytes, Array[Bytes]) {
+  let size = (data[0].to_int() << 24) |
+    (data[1].to_int() << 16) |
+    (data[2].to_int() << 8) |
+    data[3].to_int()
+  if size < 16 || size > data.length() || data[4:8].to_owned() != b"ftyp" {
+    return (b"", [])
+  }
+  let brands : Array[Bytes] = []
+  for pos = 16; pos + 4 <= size; pos = pos + 4 {
+    brands.push(data[pos:pos + 4].to_owned())
+  }
+  (data[8:12].to_owned(), brands)
+}
+
+///|
 test "MP4 MJPEG and PNG muxers round-trip and decode" {
   let mjpeg_mov = @libavutil.av_base64_decode(cmx_mjpeg_mov, 200000).unwrap()
   let mj = cmx_mov_samples(mjpeg_mov, "mjpeg")
@@ -302,6 +319,11 @@ test "MP4 MJPEG and PNG muxers round-trip and decode" {
     mj_mux.write_packet(frame, duration=3000).unwrap()
   }
   let mj_bytes = mj_mux.finish()
+  // A JPEG still is not an AVC track: FFmpeg only advertises `avc1` when the
+  // file actually carries H.264, so the still writers must omit that brand.
+  let (mj_major, mj_brands) = cmx_ftyp_brands(mj_bytes)
+  assert_eq(mj_major, b"isom")
+  assert_eq(mj_brands, [b"isom", b"iso2", b"mp41"])
   let mj_movie = @libavformat.av_mov_open(mj_bytes).unwrap()
   assert_eq(mj_movie.tracks.length(), 1)
   let mj_track = mj_movie.tracks[0]
@@ -325,6 +347,9 @@ test "MP4 MJPEG and PNG muxers round-trip and decode" {
     pn_mux.write_packet(frame, duration=3000).unwrap()
   }
   let pn_bytes = pn_mux.finish()
+  let (pn_major, pn_brands) = cmx_ftyp_brands(pn_bytes)
+  assert_eq(pn_major, b"isom")
+  assert_eq(pn_brands, [b"isom", b"iso2", b"mp41"])
   let pn_movie = @libavformat.av_mov_open(pn_bytes).unwrap()
   let pn_track = pn_movie.tracks[0]
   assert_eq(
@@ -340,4 +365,16 @@ test "MP4 MJPEG and PNG muxers round-trip and decode" {
     assert_eq(frame, pn[i])
     cmx_check_png_frame(frame, cmx_png_refs[i])
   }
+}
+
+///|
+/// The H.264 writer keeps advertising `avc1`, which the still-image brands fix
+/// must not change.
+test "MP4 H.264 muxer keeps the avc1 compatible brand" {
+  let avcc : Bytes = b"\x01\x42\xc0\x1e\xff\xe1\x00\x04\x67\x42\xc0\x1e\x01\x00\x02\x68\xce"
+  let mux = @libavformat.mp4_h264_muxer_new(16, 16, avcc).unwrap()
+  mux.write_packet(b"\x00\x00\x00\x04\x65\x88\x84\x00", duration=3000, keyframe=true).unwrap()
+  let (major, brands) = cmx_ftyp_brands(mux.finish())
+  assert_eq(major, b"isom")
+  assert_eq(brands, [b"isom", b"iso2", b"avc1", b"mp41"])
 }

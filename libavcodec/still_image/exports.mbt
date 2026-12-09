@@ -58,7 +58,6 @@ pub using @audio_decode {
   type AdpcmAudio,
   type AdpcmDecoder,
   type AdpcmImaQtDecoder,
-  type CunningImaDecoder,
   type G722Decoder,
   type G726Decoder,
   type G7231Decoder,
@@ -69,7 +68,6 @@ pub using @audio_decode {
   type SbproDecoder,
   type SolDpcmDecoder,
   type DerfWadyDecoder,
-  type GremlinDpcmDecoder,
   decode_bluray_lpcm,
   decode_pcm_daud,
   decode_s302m_pcm,
@@ -92,8 +90,6 @@ pub using @audio_decode {
   decode_swf_adpcm,
   swf_adpcm_samples,
   decode_roq_dpcm,
-  decode_ima_smjpeg,
-  decode_ima_rad,
   pcm_alaw_decode,
   pcm_mulaw_decode,
   g722_decoder_new,
@@ -313,7 +309,15 @@ pub using @opus_encode {
 pub using @opus_shared { type OpusHead, opus_parse_head, opus_parse_packet, opus_parse_packet_with }
 
 ///|
-pub using @pending_audio_decode { type AlpDecoder, type ArgoAdpcmDecoder, decode_ima_iss }
+pub using @pending_audio_decode {
+  type AlpDecoder,
+  type ArgoAdpcmDecoder,
+  type CunningImaDecoder,
+  type GremlinDpcmDecoder,
+  decode_ima_iss,
+  decode_ima_rad,
+  decode_ima_smjpeg,
+}
 
 ///|
 pub using @pending_audio_encode { encode_ima_alp, encode_ima_game, encode_adpcm_argo }

@@ -5,9 +5,6 @@ restricted/alacdsp_v128/moon.pkg
 restricted/audio_decode/adpcm.mbt
 restricted/audio_decode/adpcm_crafted_test.mbt
 restricted/audio_decode/adpcm_duck.mbt
-restricted/audio_decode/adpcm_ima_cunning.mbt
-restricted/audio_decode/adpcm_ima_rad.mbt
-restricted/audio_decode/adpcm_ima_smjpeg.mbt
 restricted/audio_decode/adpcm_swf.mbt
 restricted/audio_decode/aiff_dpcm.mbt
 restricted/audio_decode/alac.mbt
@@ -26,7 +23,6 @@ restricted/audio_decode/g722_decode.mbt
 restricted/audio_decode/g7231.mbt
 restricted/audio_decode/g7231_tables.mbt
 restricted/audio_decode/g726.mbt
-restricted/audio_decode/gremlin_dpcm.mbt
 restricted/audio_decode/gsm.mbt
 restricted/audio_decode/imports.mbt
 restricted/audio_decode/mace.mbt

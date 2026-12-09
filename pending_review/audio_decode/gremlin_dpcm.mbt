@@ -1,4 +1,4 @@
-// Moved to the restricted image_decode package on 2026-12-08.
+// Moved to pending_review/audio_decode on 2026-12-09.
 ///|
 /// Gremlin DPCM delta table from FFmpeg 9.0.3 dpcm.c.
 /// Copyright (c) 2003 The FFmpeg project. LGPL-2.1-or-later.

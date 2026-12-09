@@ -1,4 +1,4 @@
-// Moved to the restricted image_decode package on 2026-12-08.
+// Moved to pending_review/audio_decode on 2026-12-09.
 ///|
 /// Decode a Loki SMJPEG APCM packet, with a fresh predictor per channel.
 /// FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.

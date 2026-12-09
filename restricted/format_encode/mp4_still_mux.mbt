@@ -76,6 +76,18 @@ pub fn Mp4StillMuxer::write_packet(
 }
 
 ///|
+/// `ftyp` compatible brands for one still-image sample entry.  FFmpeg only
+/// advertises `avc1` when the file carries an H.264 track, so JPEG and PNG
+/// stills keep the plain `isom`/`iso2`/`mp41` profile.
+fn mp4_still_brands(tag : String) -> Array[String] {
+  if tag == "jpeg" || tag == "png " {
+    ["isom", "iso2", "mp41"]
+  } else {
+    ["isom", "iso2", "avc1", "mp41"]
+  }
+}
+
+///|
 pub fn Mp4StillMuxer::finish(self : Mp4StillMuxer) -> Bytes {
   let entry = mp4_visual_entry(self.width, self.height, self.tag, "", b"")
   mp4_video_document(
@@ -88,5 +100,6 @@ pub fn Mp4StillMuxer::finish(self : Mp4StillMuxer) -> Bytes {
     self.keyframes,
     [],
     0x55C4,
+    brands = mp4_still_brands(self.tag),
   )
 }

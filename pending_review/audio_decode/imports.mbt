@@ -4,6 +4,8 @@ using @shared {
   type AdpcmChannel,
   adpcm_channel_new,
   adpcm_clip_int16,
+  adpcm_ima_expand,
+  adpcm_ima_expand_multiply,
   adpcm_sign16,
   clip_int16,
 }
