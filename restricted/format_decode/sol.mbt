@@ -1,7 +1,10 @@
+// sol demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
+// this port keeps the same license).
+
 ///|
 /// Sierra SOL from FFmpeg 9.0.3 sol.c, Copyright Konstantin Shishkov.
 /// LGPL-2.1-or-later.
-fn probe_sol(pd : ProbeData) -> Int32 {
+pub fn probe_sol(pd : ProbeData) -> Int32 {
   let data = pd.buf
   guard data.length() >= 6 && data[2:6] == b"SOL\x00" else { return 0 }
   match wav_u16(data[:], 0, false) {
@@ -11,7 +14,7 @@ fn probe_sol(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn sol_dpcm_mode(data : Bytes) -> Int32 {
+pub fn sol_dpcm_mode(data : Bytes) -> Int32 {
   let flags = data[8].to_int()
   let magic = wav_u16(data[:], 0, false)
   if (flags & 1) == 0 {
@@ -28,7 +31,7 @@ fn sol_dpcm_mode(data : Bytes) -> Int32 {
 }
 
 ///|
-fn sol_open(data : Bytes) -> Result[RawAudioTrack, String] {
+pub fn sol_open(data : Bytes) -> Result[RawAudioTrack, String] {
   guard probe_sol(ProbeData::new(data)) > 0 else {
     return Err("sol: invalid header")
   }

@@ -1,7 +1,10 @@
+// voc_demux demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
+// this port keeps the same license).
+
 ///|
 // Creative Voice block demuxing, based on FFmpeg vocdec.c and voc_packet.c
 // (copyright 2006 Aurelien Jacobs, LGPL-2.1-or-later).
-let voc_magic : Bytes = b"Creative Voice File\x1a"
+pub let voc_magic : Bytes = b"Creative Voice File\x1a"
 
 ///|
 fn voc_le16(data : Bytes, pos : Int32) -> Int32 {
@@ -29,7 +32,7 @@ fn voc_codec(tag : Int32) -> String {
 ///
 /// ```mbt check
 /// test {
-///   assert_true(@libavformat.av_voc_open(b"Creative Voice File") is Err(_))
+///   assert_true(@format_decode.av_voc_open(b"Creative Voice File") is Err(_))
 /// }
 /// ```
 pub fn av_voc_open(data : Bytes) -> Result[RawAudioTrack, String] {
@@ -169,7 +172,7 @@ pub fn av_voc_open(data : Bytes) -> Result[RawAudioTrack, String] {
 }
 
 ///|
-fn probe_voc(pd : ProbeData) -> Int32 {
+pub fn probe_voc(pd : ProbeData) -> Int32 {
   if pd.buf.length() < 26 || pd.buf[:20] != voc_magic {
     return 0
   }

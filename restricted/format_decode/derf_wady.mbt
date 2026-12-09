@@ -1,7 +1,10 @@
+// derf_wady demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
+// this port keeps the same license).
+
 ///|
 /// Xilam DERF and Marble WADY from FFmpeg 9.0.3 derf.c and wady.c.
 /// Copyright (c) 2020, 2023 Paul B Mahol. LGPL-2.1-or-later.
-fn probe_derf(pd : ProbeData) -> Int32 {
+pub fn probe_derf(pd : ProbeData) -> Int32 {
   let data = pd.buf
   if data.length() >= 8 &&
     data[:4] == b"DERF" &&
@@ -13,7 +16,7 @@ fn probe_derf(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn probe_wady(pd : ProbeData) -> Int32 {
+pub fn probe_wady(pd : ProbeData) -> Int32 {
   let data = pd.buf
   guard data.length() >= 12 && data[:4] == b"WADY" else { return 0 }
   let rate = wav_u32(data[:], 8, false)
@@ -29,7 +32,7 @@ fn probe_wady(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn derf_wady_open(data : Bytes, wady~ : Bool) -> Result[RawAudioTrack, String] {
+pub fn derf_wady_open(data : Bytes, wady~ : Bool) -> Result[RawAudioTrack, String] {
   let start = if wady { 48 } else { 12 }
   let probe = if wady { probe_wady } else { probe_derf }
   guard data.length() > start && probe(ProbeData::new(data)) > 0 else {

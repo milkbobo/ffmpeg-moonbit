@@ -1,3 +1,6 @@
+// musepack demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
+// this port keeps the same license).
+
 ///|
 /// Musepack SV7 demuxing, ported from FFmpeg libavformat/mpc.c
 /// (LGPL-2.1-or-later).
@@ -28,7 +31,7 @@ fn mpc7_signature(data : BytesView) -> Bool {
 }
 
 ///|
-fn probe_mpc7(pd : ProbeData) -> Int32 {
+pub fn probe_mpc7(pd : ProbeData) -> Int32 {
   if mpc7_signature(pd.buf[:]) {
     probe_score_max
   } else {

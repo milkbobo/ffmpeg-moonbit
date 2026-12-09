@@ -43,6 +43,12 @@
 
 验证：`moon test libavformat restricted/format_decode restricted/format_shared --target wasm-gc` **1380/1380**；`moon check --target wasm --no-render` 0 错误、警告维持基线；快照三连通过（登记 3 个新文件，decode/encode/compiled 包清单零差异）。
 
+## 第六批：清单点名的无专利音频容器 demux（2026-12-09 续）
+
+基线 `3b29c8d` 之后，按 [格式分发清单](../FORMAT_DISTRIBUTION.md) 第 1 章点名归属 `restricted/` 的音频容器，12 个 demux 从门面迁入 `restricted/format_decode`：VOC（Creative Voice）、Sierra SOL、DERF/WADY、Musepack SV7/SV8、GSM 裸流、8SVX、QOA、TTA、SBC/mSBC、RoQ 音频、DSD（DSF/DFF）。混合文件（QOA/TTA/SBC/RoQ/GSM）的 `DecodedAudio::to_*` 编码导出留在门面，demux 与 probe 随包迁移；`wav_fourcc`/`wav_u64` 两个通用 RIFF 工具下沉 `restricted/format_shared`。DSD 的 DST 帧计时与 QOA/TTA/SBC 的帧头解析分别引用 `audio_decode` 的既有实现。 probe 注册表与 playback 分派经 `restricted_format_exports.mbt` 的 re-export 保持裸调不变。
+
+验证：`moon test libavformat restricted/format_decode restricted/format_shared --target wasm-gc` **1380/1380**；`moon check --target wasm --no-render` 0 错误；快照三连通过（登记 12 个新文件，三份包清单零差异——全部容器依赖既有 restricted 包）。剩余同类：Wave64/IRCAM/SoX/SPHERE 的读写混合文件与 AU/AIFF/WavPack/SVX/VOC mux 侧、MXF/ASF/NUT/Matroska 通用层，以及第 4 章"待核"游戏容器（THP、IMA 游戏、Sega FILM、GDV、Westwood、AST、NSP、PP-BNK 等，应入 `pending_review/format_decode`）。
+
 ## 涉及许可或待核，功能尚未移植
 
 | 格式 | 缺口与建议落位 | 上游路径或公开依据 |

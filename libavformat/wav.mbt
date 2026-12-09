@@ -91,27 +91,7 @@ pub fn WavDemux::packet_data(
 
 
 ///|
-fn wav_u64(data : BytesView, off : Int32) -> Int64 {
-  if off < 0 || off + 8 > data.length() {
-    return 0L
-  }
-  let lo = wav_u32(data, off, false)
-  let hi = wav_u32(data, off + 4, false)
-  (hi << 32) | (lo & 0xFFFFFFFFL)
-}
 
-///|
-/// Four-character chunk id as a string (`MKTAG` order). */
-pub fn wav_fourcc(data : BytesView, off : Int32) -> String {
-  if off < 0 || off + 4 > data.length() {
-    return ""
-  }
-  let sb = StringBuilder()
-  for i in 0..<4 {
-    sb.write_char(data[off + i].to_int().unsafe_to_char())
-  }
-  sb.to_string()
-}
 
 ///|
 /// `wav_probe`: `RIFF`/`RIFX` + `WAVE`, or `RF64`/`BW64` + `ds64`. */

@@ -1,3 +1,6 @@
+// musepack8 demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
+// this port keeps the same license).
+
 ///|
 /// SV8 chunk framing follows FFmpeg libavformat/mpc8.c (LGPL-2.1-or-later).
 pub struct Mpc8Demux {
@@ -11,7 +14,7 @@ pub struct Mpc8Demux {
 }
 
 ///|
-fn probe_mpc8(pd : ProbeData) -> Int32 {
+pub fn probe_mpc8(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 4 && pd.buf[:4] == b"MPCK"[:] {
     probe_score_max
   } else {

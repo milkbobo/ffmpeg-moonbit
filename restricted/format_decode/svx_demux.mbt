@@ -1,10 +1,13 @@
+// svx_demux demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
+// this port keeps the same license).
+
 ///|
 /// Parse Amiga 8SVX/16SV audio IFF. Layout follows FFmpeg iff.c; BODY is
 /// passed whole because stereo samples (including compressed ones) are planar.
 ///
 /// ```mbt check
 /// test {
-///   assert_true(@libavformat.av_svx_open(b"FORM") is Err(_))
+///   assert_true(@format_decode.av_svx_open(b"FORM") is Err(_))
 /// }
 /// ```
 pub fn av_svx_open(data : Bytes) -> Result[RawAudioTrack, String] {
@@ -105,7 +108,7 @@ pub fn av_svx_open(data : Bytes) -> Result[RawAudioTrack, String] {
 }
 
 ///|
-fn probe_svx(pd : ProbeData) -> Int32 {
+pub fn probe_svx(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 12 &&
     pd.buf[:4] == b"FORM" &&
     (pd.buf[8:12] == b"8SVX" || pd.buf[8:12] == b"16SV") {

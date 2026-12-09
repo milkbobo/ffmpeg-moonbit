@@ -1,7 +1,13 @@
+// DSD (DSF / DFF) demuxer, moved from libavformat on 2026-12-09. DST frame
+// timing comes from the DSD/DST decoder core in restricted/audio_decode.
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// DSF planar DSD and uncompressed DSDIFF, following FFmpeg dsfdec.c
 /// (copyright 2014 Peter Ross) and iff.c (LGPL-2.1-or-later).
-pub struct DsdTrack {
+pub(all) struct DsdTrack {
   codec : String
   sample_rate : Int32
   channels : Int32
@@ -13,7 +19,7 @@ pub struct DsdTrack {
 }
 
 ///|
-fn dsd_index(
+pub fn dsd_index(
   start : Int32,
   count : Int64,
   channels : Int32,
@@ -35,7 +41,7 @@ fn dsd_index(
 ///
 /// ```mbt check
 /// test {
-///   assert_true(@libavformat.av_dsf_open(b"DSD ") is Err(_))
+///   assert_true(@format_decode.av_dsf_open(b"DSD ") is Err(_))
 /// }
 /// ```
 pub fn av_dsf_open(data : Bytes) -> Result[DsdTrack, String] {
@@ -179,7 +185,7 @@ fn dsdiff_dst_track(
   sample_rate : Int32,
   channels : Int32,
 ) -> Result[DsdTrack, String] {
-  let duration = @libavcodec.dst_frame_samples(sample_rate)
+  let duration = @audio_decode.dst_frame_samples(sample_rate)
   if duration == 0 || channels < 1 || channels > 6 {
     return Err("dff: unsupported DST stream parameters")
   }
@@ -234,7 +240,7 @@ fn dsdiff_dst_track(
 ///
 /// ```mbt check
 /// test {
-///   assert_true(@libavformat.av_dff_open(b"FRM8") is Err(_))
+///   assert_true(@format_decode.av_dff_open(b"FRM8") is Err(_))
 /// }
 /// ```
 pub fn av_dff_open(data : Bytes) -> Result[DsdTrack, String] {
@@ -298,7 +304,7 @@ pub fn av_dff_open(data : Bytes) -> Result[DsdTrack, String] {
 }
 
 ///|
-fn probe_dsf(pd : ProbeData) -> Int32 {
+pub fn probe_dsf(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 12 &&
     pd.buf[:4] == b"DSD " &&
     wav_u64(pd.buf[:], 4) == 28L {
@@ -309,7 +315,7 @@ fn probe_dsf(pd : ProbeData) -> Int32 {
 }
 
 ///|
-fn probe_dff(pd : ProbeData) -> Int32 {
+pub fn probe_dff(pd : ProbeData) -> Int32 {
   if pd.buf.length() >= 16 && pd.buf[:4] == b"FRM8" && pd.buf[12:16] == b"DSD " {
     probe_score_max
   } else {
