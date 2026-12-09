@@ -34,7 +34,7 @@ pub fn av_h264_open(data : Bytes) -> Result[RawH264Track, String] {
     Err(e) => return Err(e)
   }
   let extradata = units[0].data
-  let params = @format_decode.h264_container_params(extradata)
+  let params = @patented_video_shared.h264_container_params(extradata)
   let packets : Array[RawH264Packet] = []
   for i = 0; i < units.length(); i = i + 1 {
     let unit = units[i]

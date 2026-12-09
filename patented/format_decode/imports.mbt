@@ -25,3 +25,14 @@ using @patented_format_shared {
   type HlsByteRange,
   hls_iv_from_sequence,
 }
+
+///|
+/// H.264/HEVC container parameter extraction lives in `patented/video_shared`
+/// (it only walks the shared SPS parsers); re-exported so the facade and the
+/// read-only subpackages keep one import path.
+pub using @patented_video_shared {
+  type H264HevcContainerParams,
+  h264_container_params,
+  hevc_container_params,
+  pix_fmt_name,
+}

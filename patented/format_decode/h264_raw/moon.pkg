@@ -1,4 +1,4 @@
 import {
   "milkbobo/ffmpeg-moonbit/patented/h264",
-  "milkbobo/ffmpeg-moonbit/patented/format_decode",
+  "milkbobo/ffmpeg-moonbit/patented/video_shared" @patented_video_shared,
 }
