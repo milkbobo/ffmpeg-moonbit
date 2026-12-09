@@ -1,9 +1,6 @@
 import {
-  "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/restricted/format_shared" @format_shared,
   "milkbobo/ffmpeg-moonbit/restricted/format_encode" @restricted_format_encode,
-  "milkbobo/ffmpeg-moonbit/pending_review/audio_decode" @pending_audio_decode,
-  "milkbobo/ffmpeg-moonbit/pending_review/format_decode" @pending_format_decode,
-  "milkbobo/ffmpeg-moonbit/pending_review/ac3_decode" @ac3_decode,
+  "milkbobo/ffmpeg-moonbit/pending_review/ac3_shared" @ac3_shared,
   "milkbobo/ffmpeg-moonbit/patented/format_encode" @patented_format_encode,
 }

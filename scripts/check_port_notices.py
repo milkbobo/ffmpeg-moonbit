@@ -11,6 +11,25 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 CHECKS = {
+    "pending_review/ac3_shared/ac3_header.mbt": [
+        "libavcodec/ac3_parser.c",
+        "Copyright (c) 2003 Fabrice Bellard and (c) 2003 Michael Niedermayer",
+        "Copyright (c) 2006 Kartikey Mahendra BHATT",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "pending_review/format_encode/mov_ac3_mux.mbt": [
+        "Copyright (c) 2001 Fabrice Bellard, (c) 2003 Thomas Raivio",
+        "(c) 2004 Gildas Bazin, and (c) 2009 Baptiste Coudurier",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "patented/format_decode/mov_cenc.mbt": [
+        "libavformat/mov.c",
+        "Copyright (c) 2001 Fabrice Bellard and (c) 2009 Baptiste Coudurier",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "pending_review/ac3_decode/ac3.mbt": [
         "Copyright (c) 2006 Kartikey Mahendra BHATT",
         "Copyright (c) 2007-2008 Bartlomiej Wolowiec",

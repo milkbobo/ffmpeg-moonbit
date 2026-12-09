@@ -24,6 +24,9 @@ pub fn hls_vod_writer_new(
   iv~ : Bytes?,
   media_sequence~ : Int64,
 ) -> Result[HlsVodWriter, String] {
+  if media_sequence < 0L {
+    return Err("hls: media sequence must be nonnegative")
+  }
   if key is Some(material) {
     if material.length() != 16 {
       return Err("hls: AES-128 key must be 16 bytes")
@@ -39,9 +42,6 @@ pub fn hls_vod_writer_new(
     if iv is Some(value) && value.length() != 16 {
       return Err("hls: IV must be 16 bytes")
     }
-    if media_sequence < 0L {
-      return Err("hls: media sequence must be nonnegative")
-    }
   }
   Ok({ fmp4, key, key_uri, iv, media_sequence, files: [], specs: [], })
 }
@@ -54,6 +54,9 @@ pub fn HlsVodWriter::write_segment(
   data : Bytes,
 ) -> Result[Unit, String] {
   let i = self.specs.length()
+  guard self.media_sequence <= 0x7fffffffffffffffL - i.to_int64() else {
+    return Err("hls: media sequence exceeds the supported range")
+  }
   let uri = if self.fmp4 { "segment-\{i}.m4s" } else { "segment-\{i}.ts" }
   let (segment, segment_iv) = match self.key {
     Some(material) => {
@@ -122,6 +125,7 @@ pub fn HlsVodWriter::finish(
       files.push(("init.mp4", init_data))
       hls_write_media_playlist_specs(
         self.specs,
+        media_sequence=self.media_sequence,
         version=7,
         playlist_type="VOD",
         map_uri=Some("init.mp4"),
@@ -130,7 +134,12 @@ pub fn HlsVodWriter::finish(
       )
     }
     None =>
-      hls_write_media_playlist_specs(self.specs, version=3, playlist_type="VOD")
+      hls_write_media_playlist_specs(
+        self.specs,
+        media_sequence=self.media_sequence,
+        version=3,
+        playlist_type="VOD",
+      )
   }
   files.push((playlist_uri, @utf8.encode(playlist)))
   Ok(files)

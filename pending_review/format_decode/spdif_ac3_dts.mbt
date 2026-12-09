@@ -44,7 +44,7 @@ fn ac3_open(
       continue
     }
     let hdr = match
-      @ac3_decode.ac3_parse_header(
+      @ac3_shared.ac3_parse_header(
         data[pos:pos + (data.length() - pos).min(4096)].to_owned(),
       ) {
       Ok(h) => h

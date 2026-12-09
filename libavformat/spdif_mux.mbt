@@ -100,7 +100,7 @@ pub fn av_spdif_mux(
   // shared burst writer.
   if codec == "dts" {
     let out : Array[Byte] = []
-    return @pending_format_encode.spdif_mux_dts_core_stream(
+    return spdif_mux_dts_core_stream(
       data,
       write_burst=(payload, kind, payload_little_endian) =>
         spdif_write_burst(
@@ -114,7 +114,7 @@ pub fn av_spdif_mux(
   }
   if codec == "ac3" || codec == "eac3" {
     let out : Array[Byte] = []
-    return @pending_format_encode.spdif_mux_ac3_stream(
+    return spdif_mux_ac3_stream(
       data,
       codec~,
       write_burst=(payload, kind, _) =>
@@ -150,4 +150,43 @@ pub fn av_spdif_mux(
   }
   guard end == data.length() else { return Err("spdif: trailing coded data") }
   Ok(Bytes::from_array(out))
+}
+
+///|
+/// Wrap AC-3 or E-AC-3 frames using a caller-supplied burst writer.
+pub fn spdif_mux_ac3_stream(
+  data : Bytes,
+  codec~ : String,
+  write_burst~ : (BytesView, Int32, Bool) -> Result[Unit, String],
+) -> Result[Unit, String] {
+  let track = match av_ac3_open_fixed(data) {
+    Ok(track) => track
+    Err(e) => return Err(e)
+  }
+  guard track.codec == codec else {
+    return Err("spdif: stream does not match requested codec")
+  }
+  @pending_format_encode.spdif_mux_ac3_frames(
+    data,
+    track.frames[:],
+    codec~,
+    write_burst~,
+  )
+}
+
+///|
+/// Wrap DTS core frames using a caller-supplied burst writer.
+pub fn spdif_mux_dts_core_stream(
+  data : Bytes,
+  write_burst~ : (BytesView, Int32, Bool) -> Result[Unit, String],
+) -> Result[Unit, String] {
+  let track = match dts_open(data[:], max_tail_padding=0) {
+    Ok(track) => track
+    Err(e) => return Err(e)
+  }
+  @pending_format_encode.spdif_mux_dts_core_frames(
+    data,
+    track.frames[:],
+    write_burst~,
+  )
 }

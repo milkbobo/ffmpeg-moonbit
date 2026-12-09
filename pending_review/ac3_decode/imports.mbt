@@ -1,15 +1,21 @@
 ///|
+pub using @ac3_shared {
+  type Ac3Header,
+  ac3_find_syncword,
+  ac3_parse_header,
+}
+
+///|
 using @ac3_shared {
+  ac3_chmode_mono,
+  ac3_chmode_stereo,
+  ac3_parse_header_bits,
   ac3_critical_bands,
   ac3_max_coefs,
   ac3_bit_alloc_calc_psd,
   ac3_calc_lowcomp1,
   ac3_calc_lowcomp,
   ac3_bit_alloc_calc_bap,
-  ac3_frame_size_tab,
-  ac3_channels_tab,
-  ac3_sample_rate_tab,
-  ac3_bitrate_tab,
   ac3_rematrix_band_tab,
   ac3_default_cpl_band_struct,
   ac3_slow_decay_tab,

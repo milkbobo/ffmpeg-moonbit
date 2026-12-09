@@ -517,6 +517,7 @@ test "hls write: AES-128 TS uses per-segment sequence IVs" {
   let playlist = av_hls_parse(
     utf8_to_string(hls_test_file(pkg, "index.m3u8").to_array()),
   ).unwrap()
+  assert_eq(playlist.media_sequence, 7L)
   assert_eq(playlist.keys.length(), 2)
   assert_eq(playlist.segments.length(), 2)
   let mut video_count = 0
@@ -555,6 +556,7 @@ test "hls write: AES-128 fMP4 encrypts init and media with one explicit IV" {
   let text = utf8_to_string(hls_test_file(pkg, "index.m3u8").to_array())
   assert_true(text.find("#EXT-X-KEY:") < text.find("#EXT-X-MAP:"))
   let playlist = av_hls_parse(text).unwrap()
+  assert_eq(playlist.media_sequence, 42L)
   assert_eq(playlist.keys.length(), 1)
   assert_eq(playlist.maps.length(), 1)
   assert_eq(playlist.keys[0].iv, "0x000102030405060708090A0B0C0D0E0F")

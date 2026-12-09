@@ -93,6 +93,4 @@ pub using @pending_format_encode {
   fmp4_opus_init_segment,
   mp4_ac3_entry,
   mp4_eac3_entry,
-  spdif_mux_ac3_stream,
-  spdif_mux_dts_core_stream,
 }

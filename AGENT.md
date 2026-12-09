@@ -14,7 +14,7 @@
 | --- | --- |
 | 完整构建可纳入 | 来源明确且与项目分发许可相容的实现。完整 CLI 由 `moon build --target wasm --release --target-dir _build/full` 构建。`libavcodec`（纯兼容门面）与 `libavformat`（统一探测/播放/重封装门面）汇总 `restricted/`、`pending_review/` 与 `patented/` 三棵目录树。浏览器 Demo 的单文件版和分包版也使用完整功能。 |
 | 受限构建可纳入 | 源码物理集中在 `restricted/`，按介质与方向拆分为 `image_{decode,encode}`、`audio_{decode,encode}`、`wav_{decode,encode}`、`format_{shared,decode,encode}`、`shared` 及配套 SIMD DSP 子包，读取包与写入包互不依赖。`restricted/cmd/restricted` 是快照的独立入口，`cmd/restricted` 兼容原有本地构建命令。具体方向及公开资料见 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。 |
-| 待核目录（`pending_review/`） | 证据不足、存在立场冲突或涉及 DRM 审查的格式：编解码按 `shared`/`audio_decode`/`audio_encode` 方向隔离（含 aptX HD、AC-3/E-AC-3 和 Opus 的分方向包），容器按 `format_decode` 独立存放（Audible AA/AAX、DTS、TAK 与 10 个游戏私有容器），默认排除在受限快照之外。 |
+| 待核目录（`pending_review/`） | 证据不足、存在立场冲突或涉及 DRM 审查的格式。编解码按方向隔离，容器读取与写入分别位于 `format_decode`、`format_encode`。AC-3/E-AC-3 帧头解析位于 `ac3_shared`，IEC 61937 写入包接收完整构建门面提供的帧索引。待核目录默认排除在受限快照之外。 |
 | 有专利目录（`patented/`） | 活跃许可计划、第三方池主张或区域例外格式：`shared`/`audio_decode`/`audio_encode`（AMR-WB、AAC/HE-AAC 解/编分离，AAC ASC 与封装共享）、`video_decode`（VP9）、`mpeg12_decode`（MPEG-1/2 马来西亚例外）、`video_shared`/`h264`/`hevc`/`av1`、以及 `format_{shared,decode,encode}`（HLS/DASH、MPEG-PS/VOB/TS、AAC ADTS/LOAS、AMR 存储格式与 DTS-HD IEC 61937 Type IV 按读写分离，另含 AMR 3GP 与 AAC CAF 写入和专用视频封装）。 |
 | 两种构建均不纳入 | 分发条款与本项目不兼容或来源、许可尚未确认的代码、数据及依赖。构建拆包本身无法解决源码分发的许可问题。 |
 

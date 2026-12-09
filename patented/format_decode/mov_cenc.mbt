@@ -3,6 +3,7 @@
 // `libavformat/mov.c`; the box parsers (`sinf`/`schm`/`tenc`/`senc`/
 // `saiz`/`saio`) and the track wiring stay in the facade demuxer.
 //
+// Copyright (c) 2001 Fabrice Bellard and (c) 2009 Baptiste Coudurier.
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 // Distributed WITHOUT ANY WARRANTY.
 
@@ -64,9 +65,6 @@ fn cenc_ctr_decrypt(
   for i = 0; i < subs.length(); i = i + 1 {
     let clear = subs[i].bytes_of_clear
     let prot = subs[i].bytes_of_protected
-    if clear + prot > size - pos {
-      return Err("subsample exceeds packet")
-    }
     pos = pos + clear
     let enc = @libavutil.av_aes_ctr_crypt(
       ctx,
@@ -77,9 +75,6 @@ fn cenc_ctr_decrypt(
       out[pos + j] = enc[j]
     }
     pos = pos + prot
-  }
-  if pos != size {
-    return Err("leftover packet bytes")
   }
   Ok(())
 }
@@ -117,9 +112,6 @@ fn cenc_cbc_decrypt(
   for i = 0; i < subs.length(); i = i + 1 {
     let clear = subs[i].bytes_of_clear
     let prot = subs[i].bytes_of_protected
-    if clear + prot > size - pos {
-      return Err("subsample exceeds packet")
-    }
     if prot % 16 != 0 {
       return Err("subsample not a multiple of 16")
     }
@@ -137,9 +129,6 @@ fn cenc_cbc_decrypt(
       }
     }
     pos = pos + prot
-  }
-  if pos != size {
-    return Err("leftover packet bytes")
   }
   Ok(())
 }
@@ -177,9 +166,6 @@ fn cens_decrypt(
   for i = 0; i < subs.length(); i = i + 1 {
     let clear = subs[i].bytes_of_clear
     let prot = subs[i].bytes_of_protected
-    if clear + prot > size - pos {
-      return Err("subsample exceeds packet")
-    }
     pos = pos + clear
     let mut rem = prot
     let mut d = pos
@@ -202,9 +188,6 @@ fn cens_decrypt(
       rem = rem - sk
     }
     pos = pos + prot
-  }
-  if pos != size {
-    return Err("leftover packet bytes")
   }
   Ok(())
 }
@@ -249,9 +232,6 @@ fn cbcs_decrypt(
   for i = 0; i < subs.length(); i = i + 1 {
     let clear = subs[i].bytes_of_clear
     let prot = subs[i].bytes_of_protected
-    if clear + prot > size - pos {
-      return Err("subsample exceeds packet")
-    }
     pos = pos + clear
     let ivbuf : FixedArray[Byte] = iv.copy()
     let mut rem = prot
@@ -277,7 +257,28 @@ fn cbcs_decrypt(
     }
     pos = pos + prot
   }
-  if pos != size {
+  Ok(())
+}
+
+///|
+fn cenc_validate_subsamples(
+  subsamples : ArrayView[MovSubSample],
+  size : Int32,
+) -> Result[Unit, String] {
+  if subsamples.is_empty() {
+    return Ok(())
+  }
+  let mut remaining = size.to_int64()
+  for sub in subsamples {
+    let clear = sub.bytes_of_clear
+    // Protected length comes from an unsigned 32-bit MOV field.
+    let protected_size = sub.bytes_of_protected.reinterpret_as_uint().to_int64()
+    guard clear >= 0 && clear.to_int64() + protected_size <= remaining else {
+      return Err("subsample exceeds packet")
+    }
+    remaining -= clear.to_int64() + protected_size
+  }
+  if remaining != 0L {
     return Err("leftover packet bytes")
   }
   Ok(())
@@ -296,8 +297,14 @@ pub fn cenc_decrypt_sample(
   key : Bytes,
   payload : Bytes,
 ) -> Result[Bytes, String] {
-  if key.length() != 16 {
+  if key.length() != 16 || iv.length() != 16 {
     return Err("EINVAL")
+  }
+  if crypt_byte_block > 15U || skip_byte_block > 15U {
+    return Err("invalid encryption pattern")
+  }
+  if cenc_validate_subsamples(subsamples[:], payload.length()) is Err(error) {
+    return Err(error)
   }
   let out = payload.to_array()
   let size = out.length()

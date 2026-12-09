@@ -1,13 +1,15 @@
 // AC-3 / E-AC-3 MP4 and fMP4 writing, moved from libavformat (mp4_mux.mbt and
 // fmp4_mux.mbt) on 2026-12-09. Behavior follows the `dac3`/`dec3` and `ac-3`/
 // `ec-3` sample entry construction of FFmpeg 9.0.3 `libavformat/mov.c` and
-// `movenc.c`; the frame header parsing comes from `pending_review/ac3_decode`.
+// `movenc.c`; the frame header parser is shared with the decoder.
+// Copyright (c) 2001 Fabrice Bellard, (c) 2003 Thomas Raivio,
+// (c) 2004 Gildas Bazin, and (c) 2009 Baptiste Coudurier.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 // Distributed WITHOUT ANY WARRANTY.
 
 ///|
-using @ac3_decode {
+using @ac3_shared {
   type Ac3Header,
 }
 
@@ -139,7 +141,7 @@ pub fn fmp4_ac3_init_segment(
   priming~ : Int32 = 0,
   cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
-  let hdr = match @ac3_decode.ac3_parse_header(first_frame) {
+  let hdr = match @ac3_shared.ac3_parse_header(first_frame) {
     Ok(h) => h
     Err(e) => return Err("EINVAL: \{e}")
   }
@@ -170,7 +172,7 @@ pub fn fmp4_eac3_init_segment(
   priming~ : Int32 = 0,
   cenc_kid~ : Bytes? = None,
 ) -> Result[Bytes, String] {
-  let hdr = match @ac3_decode.ac3_parse_header(first_frame) {
+  let hdr = match @ac3_shared.ac3_parse_header(first_frame) {
     Ok(h) => h
     Err(e) => return Err("EINVAL: \{e}")
   }

@@ -77,26 +77,6 @@ fn fmp4_cenc_saio(offset : Int64) -> Array[Byte] {
 }
 
 ///|
-fn fmp4_cenc_find_tag(data : Array[Byte], tag : String) -> Int32? {
-  let bytes = @utf8.encode(tag)
-  if bytes.length() == 0 || data.length() < bytes.length() {
-    return None
-  }
-  for i in 0..<=(data.length() - bytes.length()) {
-    let mut found = true
-    for j in 0..<bytes.length() {
-      if data[i + j] != bytes[j] {
-        found = false
-      }
-    }
-    if found {
-      return Some(i)
-    }
-  }
-  None
-}
-
-///|
 fn fmp4_cenc_media_segment_impl(
   track_id : Int32,
   sequence_number : Int32,
@@ -137,28 +117,23 @@ fn fmp4_cenc_media_segment_impl(
   let senc = fmp4_cenc_senc(ivs)
   let saiz = fmp4_cenc_saiz(samples.length())
   let mfhd = fmp4_mfhd(sequence_number)
-  let build_traf = fn(
-    data_offset : UInt32,
-    saio_offset : Int64,
-  ) -> Array[Byte] {
-    fmp4_traf(track_id, base_decode_time, encrypted, data_offset, extra=[
-      senc,
-      fmp4_cenc_saio(saio_offset),
-      saiz,
-    ])
+  let traf = fmp4_traf(track_id, base_decode_time, encrypted, 0U)
+  let senc_start = 8L + mfhd.length().to_int64() + traf.length().to_int64()
+  // The first IV follows the senc box header, flags and sample count.
+  let saio = fmp4_cenc_saio(senc_start + 16L)
+  let data_offset = senc_start + senc.length().to_int64() +
+    saio.length().to_int64() + saiz.length().to_int64() + 8L
+  guard data_offset <= 0x7fffffffL else {
+    return Err("EINVAL: CENC fMP4 data offset exceeds the signed trun field")
   }
-  let traf_ph = build_traf(0U, 0L)
-  let moof_ph = mp4_box("moof", mp4_cat([mfhd, traf_ph]))
-  let senc_pos = match fmp4_cenc_find_tag(moof_ph, "senc") {
-    Some(v) => v
-    None => return Err("EINVAL: missing CENC senc box")
-  }
-  let saio_offset = senc_pos.to_int64() + 12L
-  let data_offset = (moof_ph.length() + 8).reinterpret_as_uint()
-  let moof = mp4_box(
-    "moof",
-    mp4_cat([mfhd, build_traf(data_offset, saio_offset)]),
+  let final_traf = fmp4_traf(
+    track_id,
+    base_decode_time,
+    encrypted,
+    data_offset.to_int().reinterpret_as_uint(),
+    extra=[senc, saio, saiz],
   )
+  let moof = mp4_box("moof", mp4_cat([mfhd, final_traf]))
   Ok(
     Bytes::from_array(
       mp4_cat([fmp4_styp(), moof, mp4_box("mdat", fmp4_payload(encrypted))]),
