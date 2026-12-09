@@ -66,6 +66,9 @@ test "MP4 to TS accepts video-only files and rejects a truncated NAL" {
   let ts = av_mpegts_open(av_mp4_to_mpegts(mux.finish()).unwrap()).unwrap()
   assert_eq(ts.streams.length(), 1)
   assert_eq(ts.packets.length(), 1)
-  let config = mp4_ts_video_config(video).unwrap()
+  let config = @patented_format_encode.mp4_ts_video_config(
+    mp4_remux_video_codec(video),
+    video.extradata,
+  ).unwrap()
   assert_true(config.annexb(b"\xff\xff\xff\xff\x65", true) is Err(_))
 }

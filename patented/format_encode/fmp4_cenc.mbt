@@ -1,78 +1,11 @@
-///|
-/// Common Encryption (CENC) helpers for fragmented MP4: AES-CTR full-sample
-/// encryption, encrypted sample entries (`encv`/`enca` + `sinf`), per-fragment
-/// `senc`/`saiz`/`saio`, and a minimal ISO CENC `pssh`.
+// CENC media segment writing moved from libavformat on 2026-12-09.
+// Box layout based on FFmpeg n9.0.3 libavformat/movenccenc.c.
+// Copyright (c) 2015 Eran Kornblau <erankor at gmail dot com>.
+// LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
 
 ///|
-fn fmp4_cenc_tag(data : Bytes, offset : Int32) -> String {
-  let chars : Array[Char] = []
-  for i in 0..<4 {
-    chars.push(data[offset + i].to_char())
-  }
-  String::from_array(chars[:])
-}
-
-///|
-fn fmp4_cenc_sinf(original_format : String, kid : Bytes) -> Array[Byte] {
-  let frma_body : Array[Byte] = []
-  mp4_tag(frma_body, original_format)
-  let frma = mp4_box("frma", frma_body)
-  let schm_body : Array[Byte] = []
-  mp4_tag(schm_body, "cenc")
-  mp4_u32(schm_body, 0x00010000U)
-  let schm = mp4_full_box("schm", 0, 0, schm_body)
-  let tenc_body : Array[Byte] = []
-  tenc_body.push(b'\x00') // reserved
-  tenc_body.push(b'\x00') // crypt/skip pattern
-  tenc_body.push(b'\x01') // is_protected
-  tenc_body.push(b'\x10') // per-sample IV size
-  for byte in kid {
-    tenc_body.push(byte)
-  }
-  let tenc = mp4_full_box("tenc", 0, 0, tenc_body)
-  let schi = mp4_box("schi", tenc)
-  mp4_box("sinf", mp4_cat([frma, schm, schi]))
-}
-
-///|
-fn fmp4_cenc_entry(
-  entry : Array[Byte],
-  kid : Bytes,
-  video : Bool,
-) -> Result[Array[Byte], String] {
-  if entry.length() < 8 || kid.length() != 16 {
-    return Err("EINVAL: invalid CENC sample entry parameters")
-  }
-  let size = (entry[0].to_int() << 24) |
-    (entry[1].to_int() << 16) |
-    (entry[2].to_int() << 8) |
-    entry[3].to_int()
-  if size != entry.length() {
-    return Err("EINVAL: invalid CENC sample entry size")
-  }
-  let original_format = fmp4_cenc_tag(Bytes::from_array(entry[:]), 4)
-  let body : Array[Byte] = []
-  for i in 8..<entry.length() {
-    body.push(entry[i])
-  }
-  body.append(fmp4_cenc_sinf(original_format, kid))
-  let out : Array[Byte] = []
-  mp4_u32(out, (8 + body.length()).reinterpret_as_uint())
-  mp4_tag(out, if video { "encv" } else { "enca" })
-  out.append(body)
-  Ok(out)
-}
-
-///|
-fn fmp4_cenc_pssh() -> Array[Byte] {
-  let body : Array[Byte] = []
-  for
-    byte in b"\x10\x77\xef\xec\xc0\xb2\x4d\x02\xac\xe3\x3c\x1e\x52\xe2\xfb\x4b" {
-    body.push(byte)
-  }
-  mp4_u32(body, 0U) // empty data
-  mp4_full_box("pssh", 0, 0, body)
-}
+/// Common Encryption (CENC) helpers for fragmented MP4 media segments:
+/// AES-CTR full-sample encryption and per-fragment `senc`/`saiz`/`saio`.
 
 ///|
 fn fmp4_cenc_iv(track_id : Int32, sample_index : Int32) -> Bytes {
@@ -262,7 +195,7 @@ pub fn fmp4_cenc_media_segment(
 
 ///|
 /// Signed-DTS variant used by DASH for negative source decode timestamps.
-fn fmp4_cenc_media_segment_signed(
+pub fn fmp4_cenc_media_segment_signed(
   track_id : Int32,
   sequence_number : Int32,
   base_decode_time : Int64,

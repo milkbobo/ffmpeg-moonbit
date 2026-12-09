@@ -72,85 +72,6 @@ pub fn mp4_audio_muxer_new(
 }
 
 ///|
-fn mp4_mux_rates() -> Array[Int32] {
-  [
-    96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025,
-    8000, 7350,
-  ]
-}
-
-///|
-fn mp4_mux_rate_index(rate : Int32) -> Int32 {
-  let rates = mp4_mux_rates()
-  for i in 0..<rates.length() {
-    if rates[i] == rate {
-      return i
-    }
-  }
-  0
-}
-
-///|
-fn mp4_asc(sample_rate : Int32, channels : Int32) -> Array[Byte] {
-  let sr = mp4_mux_rate_index(sample_rate)
-  [
-    ((2 << 3) | (sr >> 1)).to_byte(),
-    (((sr & 1) << 7) | (channels << 3)).to_byte(),
-  ]
-}
-
-///|
-fn mp4_esds(sample_rate : Int32, channels : Int32) -> Array[Byte] {
-  let asc = mp4_asc(sample_rate, channels)
-  let dcd_len = 15 + asc.length()
-  let es_len = 8 + dcd_len
-  let body : Array[Byte] = []
-  mp4_u32(body, 0U) // version/flags
-  body.push(b'\x03') // ES_Descriptor
-  body.push(es_len.to_byte())
-  mp4_u16(body, 1) // ES_ID
-  body.push(b'\x00') // flags
-  body.push(b'\x04') // DecoderConfigDescriptor
-  body.push(dcd_len.to_byte())
-  body.push(b'\x40') // MPEG-4 Audio
-  body.push(b'\x15') // audio stream type
-  body.push(b'\x00')
-  body.push(b'\x00')
-  body.push(b'\x00') // buffer size
-  for _ in 0..<8 {
-    body.push(b'\x00') // max/avg bitrate
-  }
-  body.push(b'\x05') // DecoderSpecificInfo
-  body.push(asc.length().to_byte())
-  body.append(asc)
-  body.push(b'\x06')
-  body.push(b'\x01')
-  body.push(b'\x02') // SLConfigDescriptor
-  mp4_box("esds", body)
-}
-
-///|
-/// `AudioSampleEntry` with an `esds` child, shared by the plain and
-/// fragmented AAC writers.
-fn mp4_aac_entry(sample_rate : Int32, channels : Int32) -> Array[Byte] {
-  let entry_body : Array[Byte] = []
-  for _ in 0..<6 {
-    entry_body.push(b'\x00')
-  }
-  mp4_u16(entry_body, 1) // data_reference_index
-  mp4_u16(entry_body, 0) // version
-  mp4_u16(entry_body, 0) // revision
-  mp4_u32(entry_body, 0U) // vendor
-  mp4_u16(entry_body, channels)
-  mp4_u16(entry_body, 16) // sample size
-  mp4_u16(entry_body, 0) // compression id
-  mp4_u16(entry_body, 0) // packet size
-  mp4_u32(entry_body, (sample_rate << 16).reinterpret_as_uint())
-  entry_body.append(mp4_esds(sample_rate, channels))
-  mp4_box("mp4a", entry_body)
-}
-
-///|
 /// Append one raw AAC access unit. `duration` is in the media timescale
 /// (typically 1024 samples).
 pub fn Mp4AacMuxer::write_packet(
@@ -352,119 +273,11 @@ pub fn Mp4AacMuxer::finish(self : Mp4AacMuxer) -> Bytes {
 }
 
 ///|
-/// `ff_ac3_bitrate_tab` in kbit/s, for the `dac3` bit_rate_code.
-let mp4_ac3_bitrates : FixedArray[Int32] = [
-  32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576,
-  640,
-]
-
-///|
-fn mp4_bits_push(bits : Array[Int32], value : Int32, count : Int32) -> Unit {
-  for i = 0; i < count; i = i + 1 {
-    bits.push((value >> (count - 1 - i)) & 1)
-  }
-}
-
-///|
-fn mp4_bits_to_bytes(bits : Array[Int32]) -> Array[Byte] {
-  let out : Array[Byte] = []
-  let mut acc = 0
-  let mut n = 0
-  for bit in bits {
-    acc = (acc << 1) | bit
-    n = n + 1
-    if n == 8 {
-      out.push(acc.to_byte())
-      acc = 0
-      n = 0
-    }
-  }
-  if n > 0 {
-    out.push((acc << (8 - n)).to_byte())
-  }
-  out
-}
-
-///|
-/// `dac3` (AC3SpecificBox) from the parsed frame header. */
-fn mp4_dac3(hdr : @libavcodec.Ac3Header) -> Array[Byte] {
-  let mut bit_rate_code = 0
-  for i = 0; i < mp4_ac3_bitrates.length(); i = i + 1 {
-    if mp4_ac3_bitrates[i] * 1000 == hdr.bit_rate {
-      bit_rate_code = i
-    }
-  }
-  let bits : Array[Int32] = []
-  mp4_bits_push(bits, hdr.sr_code, 2)
-  mp4_bits_push(bits, hdr.bitstream_id, 5)
-  mp4_bits_push(bits, hdr.bitstream_mode, 3)
-  mp4_bits_push(bits, hdr.channel_mode, 3)
-  mp4_bits_push(bits, if hdr.lfe_on { 1 } else { 0 }, 1)
-  mp4_bits_push(bits, bit_rate_code, 5)
-  mp4_bits_push(bits, 0, 5)
-  mp4_box("dac3", mp4_bits_to_bytes(bits))
-}
-
-///|
-/// `dec3` (EC3SpecificBox) for one independent substream, no dependent
-/// substreams and no type-A extension.
-fn mp4_dec3(hdr : @libavcodec.Ac3Header) -> Array[Byte] {
-  let bits : Array[Int32] = []
-  mp4_bits_push(bits, hdr.bit_rate / 1000, 13)
-  mp4_bits_push(bits, 0, 3) // num_ind_sub - 1
-  mp4_bits_push(bits, hdr.sr_code, 2)
-  mp4_bits_push(bits, hdr.bitstream_id, 5)
-  mp4_bits_push(bits, 0, 1) // reserved
-  mp4_bits_push(bits, 0, 1) // asvc
-  mp4_bits_push(bits, hdr.bitstream_mode, 3)
-  mp4_bits_push(bits, hdr.channel_mode, 3)
-  mp4_bits_push(bits, if hdr.lfe_on { 1 } else { 0 }, 1)
-  mp4_bits_push(bits, 0, 3) // reserved
-  mp4_bits_push(bits, 0, 4) // num_dep_sub
-  mp4_bits_push(bits, 0, 1) // reserved
-  mp4_box("dec3", mp4_bits_to_bytes(bits))
-}
-
-///|
-fn mp4_audio_sample_entry(
-  fourcc : String,
-  sample_rate : Int32,
-  channels : Int32,
-  child : Array[Byte],
-) -> Array[Byte] {
-  let body : Array[Byte] = []
-  for i = 0; i < 6; i = i + 1 {
-    body.push(b'\x00')
-  }
-  mp4_u16(body, 1) // data_reference_index
-  mp4_u16(body, 0) // version
-  mp4_u16(body, 0) // revision
-  mp4_u32(body, 0U) // vendor
-  mp4_u16(body, channels)
-  mp4_u16(body, 16) // sample size
-  mp4_u16(body, 0) // compression id
-  mp4_u16(body, 0) // packet size
-  mp4_u32(body, (sample_rate << 16).reinterpret_as_uint())
-  body.append(child)
-  mp4_box(fourcc, body)
-}
-
-///|
-/// `ac-3` sample entry with a `dac3` child. */
-pub fn mp4_ac3_entry(hdr : @libavcodec.Ac3Header) -> Array[Byte] {
-  mp4_audio_sample_entry("ac-3", hdr.sample_rate, hdr.channels, mp4_dac3(hdr))
-}
-
-///|
-/// `ec-3` sample entry with a `dec3` child. */
-pub fn mp4_eac3_entry(hdr : @libavcodec.Ac3Header) -> Array[Byte] {
-  mp4_audio_sample_entry("ec-3", hdr.sample_rate, hdr.channels, mp4_dec3(hdr))
-}
-
-///|
 /// One-track AC-3-in-MP4 muxer.  `first_frame` supplies the sample rate,
 /// channel count and `dac3` fields; the caller writes every frame (including
-/// this one) with a 1536-sample duration.
+/// this one) with a 1536-sample duration. The `ac-3`/`dac3` entry lives in
+/// `pending_review/format_encode`; this slice only wires the shared audio
+/// muxer.
 pub fn mp4_ac3_muxer_new(
   first_frame : Bytes,
   language~ : String = "und",
@@ -485,7 +298,8 @@ pub fn mp4_ac3_muxer_new(
 }
 
 ///|
-/// One-track E-AC-3-in-MP4 muxer (independent frames, one substream). */
+/// One-track E-AC-3-in-MP4 muxer (independent frames, one substream); the
+/// `ec-3`/`dec3` entry lives in `pending_review/format_encode`. */
 pub fn mp4_eac3_muxer_new(
   first_frame : Bytes,
   language~ : String = "und",

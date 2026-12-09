@@ -1,4 +1,16 @@
-// Moved to patented/audio_decode on 2026-12-08.
+// Moved LOAS/LATM framing to patented/format_decode on 2026-12-09.
+// Copyright (c) 2005-2006 Oded Shimon, (c) 2006-2007 Maxim Gavrilov,
+// (c) 2008-2013 Alex Converse, (c) 2008-2010 Paul Kendall, and
+// (c) 2010 Janne Grunau (aacdec_latm.h).
+// Copyright (c) 2008 Michael Niedermayer (loasdec.c).
+// LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
+
+///|
+using @shared {type BitReader}
+
+///|
+using @patented_shared {aac_parse_asc, aac_parse_audio_specific_config}
+
 ///|
 /// LOAS/LATM reader (ISO/IEC 14496-3 AudioMuxElement), following FFmpeg
 /// 9.0.2 `libavcodec/aac/aacdec_latm.h::read_audio_mux_element` and

@@ -1,3 +1,4 @@
 import {
   "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/patented/shared" @patented_shared,
 }

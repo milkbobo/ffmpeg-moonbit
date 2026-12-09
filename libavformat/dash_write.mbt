@@ -13,54 +13,6 @@ pub struct DashPackage {
 }
 
 ///|
-fn dash_hex2(value : Int32) -> String {
-  let digits = "0123456789ABCDEF"
-  let sb = StringBuilder()
-  sb.write_char(digits.get_char((value >> 4) & 15).unwrap())
-  sb.write_char(digits.get_char(value & 15).unwrap())
-  sb.to_string()
-}
-
-///|
-fn dash_h264_codec(avcc : Bytes) -> String {
-  if avcc.length() < 8 {
-    return "avc1"
-  }
-  let mut p = 6
-  let num_sps = avcc[5].to_int() & 0x1F
-  if num_sps == 0 || p + 2 > avcc.length() {
-    return "avc1"
-  }
-  let len = (avcc[p].to_int() << 8) | avcc[p + 1].to_int()
-  p += 2
-  if len < 4 || p + len > avcc.length() {
-    return "avc1"
-  }
-  "avc1." +
-  dash_hex2(avcc[p + 1].to_int()) +
-  dash_hex2(avcc[p + 2].to_int()) +
-  dash_hex2(avcc[p + 3].to_int())
-}
-
-///|
-fn dash_hevc_codec(_hvcc : Bytes) -> String {
-  "hvc1.1.6.L93.B0"
-}
-
-///|
-fn dash_bandwidth(bytes : Int64, seconds : Double) -> Int64 {
-  if seconds <= 0.0 {
-    return 1L
-  }
-  let value = (bytes.to_double() * 8.0 / seconds).to_int64()
-  if value < 1L {
-    1L
-  } else {
-    value
-  }
-}
-
-///|
 fn dash_video_samples(
   data : Bytes,
   video : Mp4Track,
@@ -149,43 +101,6 @@ fn dash_audio_start(audio : Mp4Track) -> Result[Int32, String] {
 }
 
 ///|
-fn dash_prepend_sidx(
-  media : Bytes,
-  timescale : Int32,
-  earliest : Int64,
-  duration : Int64,
-) -> Result[Bytes, String] {
-  if media.length() < 8 {
-    return Err("dash: truncated fMP4 segment")
-  }
-  let styp_size = (media[0].to_int() << 24) |
-    (media[1].to_int() << 16) |
-    (media[2].to_int() << 8) |
-    media[3].to_int()
-  if styp_size <= 0 || styp_size >= media.length() {
-    return Err("dash: invalid fMP4 styp size")
-  }
-  let sidx = match
-    fmp4_sidx(1, timescale, earliest, [
-      Fmp4SidxRef::new(media.length() - styp_size, duration),
-    ]) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
-  let out : Array[Byte] = []
-  for i in 0..<styp_size {
-    out.push(media[i])
-  }
-  for byte in sidx {
-    out.push(byte)
-  }
-  for i in styp_size..<media.length() {
-    out.push(media[i])
-  }
-  Ok(Bytes::from_array(out))
-}
-
-///|
 /// Package an H.264/HEVC+AAC/Opus/AC-3/E-AC-3 MP4 as a static DASH VOD
 /// presentation. AAC retains complete-frame priming trimming; Opus keeps all
 /// coded samples and stores its pre-skip in `dOps`; AC-3/E-AC-3 use `dac3` /
@@ -268,7 +183,6 @@ pub fn av_dash_write(
   if audio_start >= audio.samples.length() {
     return Err("dash: audio track is fully consumed by priming")
   }
-  let files : Array[(String, Bytes)] = []
   let video_init = if video_codec == "hevc" {
     match
       fmp4_hevc_init_segment(
@@ -347,14 +261,12 @@ pub fn av_dash_write(
       Err(e) => return Err(e)
     }
   }
-  files.push(("init-stream0.m4s", video_init))
-  files.push(("init-stream1.m4s", audio_init))
-  let video_timeline : Array[DashTimelineSegment] = []
-  let audio_timeline : Array[DashTimelineSegment] = []
-  let mut video_time = 0L
-  let mut audio_time = 0L
-  let mut video_bytes = 0L
-  let mut audio_bytes = 0L
+  let writer = @patented_format_encode.dash_vod_writer_new(
+    video_init,
+    audio_init,
+    video_timescale=video.timescale.reinterpret_as_int(),
+    audio_timescale=audio.timescale.reinterpret_as_int(),
+  )
   let mut audio_cursor = audio_start
   let mut first = true
   for i, range in ranges {
@@ -427,99 +339,37 @@ pub fn av_dash_write(
           Err(e) => return Err(e)
         }
     }
-    let video_media = match
-      dash_prepend_sidx(
-        video_media,
-        video.timescale.reinterpret_as_int(),
-        video_time,
-        vduration,
-      ) {
-      Ok(v) => v
-      Err(e) => return Err(e)
+    if writer.write_segment(
+      video_media,
+      vduration,
+      audio_media,
+      audio_presentation_duration,
+    ) is Err(e) {
+      return Err(e)
     }
-    let audio_media = match
-      dash_prepend_sidx(
-        audio_media,
-        audio.timescale.reinterpret_as_int(),
-        audio_time,
-        audio_presentation_duration,
-      ) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    files.push(("chunk-stream0-\{sequence}.m4s", video_media))
-    files.push(("chunk-stream1-\{sequence}.m4s", audio_media))
-    video_timeline.push(DashTimelineSegment::new(vduration, start=video_time))
-    audio_timeline.push(
-      DashTimelineSegment::new(audio_presentation_duration, start=audio_time),
-    )
-    video_time += vduration
-    audio_time += audio_presentation_duration
-    video_bytes += video_media.length().to_int64()
-    audio_bytes += audio_media.length().to_int64()
     audio_cursor = aend
     first = false
   }
   if audio_cursor != audio.samples.length() {
     return Err("dash: not all audio samples were assigned to segments")
   }
-  let video_seconds = video_time.to_double() / video.timescale.to_double()
-  let audio_seconds = audio_time.to_double() / audio.timescale.to_double()
   let duration = if movie.timescale > 0U && movie.duration > 0UL {
-    movie.duration.to_double() / movie.timescale.to_double()
-  } else if video_seconds > audio_seconds {
-    video_seconds
+    Some(movie.duration.to_double() / movie.timescale.to_double())
   } else {
-    audio_seconds
+    None
   }
-  let codecs = if video_codec == "hevc" {
-    dash_hevc_codec(extradata)
-  } else {
-    dash_h264_codec(extradata)
-  }
-  let video_adaptation = DashTimelineAdaptation::new(
-    "video",
-    "video/mp4",
-    codecs,
-    "0",
-    dash_bandwidth(video_bytes, video_seconds),
-    video.timescale.to_int64(),
-    1L,
-    "init-stream0.m4s",
-    "chunk-stream0-$Number$.m4s",
-    video_timeline,
-    width=video.width,
-    height=video.height,
-    lang=video.language,
-    content_protection=if key is Some(_) { "cenc" } else { "" },
+  let files = writer.finish(
+    mpd_uri,
+    duration,
+    video_codec~,
+    video_extradata=extradata,
+    video_width=video.width,
+    video_height=video.height,
+    video_language=video.language,
+    audio_codec~,
+    audio_rate=audio.sample_rate.reinterpret_as_int(),
+    audio_language=audio.language,
+    encrypted=key is Some(_),
   )
-  let audio_adaptation = DashTimelineAdaptation::new(
-    "audio",
-    "audio/mp4",
-    if audio_codec == "opus" {
-      "opus"
-    } else if audio_codec == "ac3" {
-      "ac-3"
-    } else if audio_codec == "eac3" {
-      "ec-3"
-    } else {
-      "mp4a.40.2"
-    },
-    "1",
-    dash_bandwidth(audio_bytes, audio_seconds),
-    audio.timescale.to_int64(),
-    1L,
-    "init-stream1.m4s",
-    "chunk-stream1-$Number$.m4s",
-    audio_timeline,
-    sample_rate=audio.sample_rate.reinterpret_as_int(),
-    lang=audio.language,
-    content_protection=if key is Some(_) { "cenc" } else { "" },
-  )
-  let mpd = dash_write_timeline_mpd(
-    [video_adaptation, audio_adaptation],
-    media_duration_seconds=duration,
-  )
-  files.push((mpd_uri, @utf8.encode(mpd)))
   Ok({ mpd_uri, files, })
 }

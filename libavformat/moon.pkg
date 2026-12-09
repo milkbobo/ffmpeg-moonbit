@@ -9,6 +9,7 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/format_decode",
   "milkbobo/ffmpeg-moonbit/restricted/format_encode",
   "milkbobo/ffmpeg-moonbit/pending_review/format_decode" @pending_format_decode,
+  "milkbobo/ffmpeg-moonbit/pending_review/format_encode" @pending_format_encode,
   "milkbobo/ffmpeg-moonbit/patented/format_shared" @patented_format_shared,
   "milkbobo/ffmpeg-moonbit/patented/format_decode" @patented_format_decode,
   "milkbobo/ffmpeg-moonbit/patented/format_encode" @patented_format_encode,

@@ -359,7 +359,7 @@ pub fn av_rm_mux_ac3(
   data : Bytes,
   tags~ : Array[(String, String)] = [],
 ) -> Result[Bytes, String] {
-  let track = match ac3_open(data, fixed_format=true) {
+  let track = match av_ac3_open_fixed(data) {
     Ok(v) => v
     Err(e) => return Err(e)
   }

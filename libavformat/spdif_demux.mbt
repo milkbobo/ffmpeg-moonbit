@@ -6,46 +6,17 @@ fn spdif_swap_words(data : BytesView, size : Int32) -> Bytes {
 }
 
 ///|
+/// Burst payload validation for AC-3/E-AC-3 and DTS core lives in
+/// `pending_review/format_decode`; this is the facade dispatch only.
 fn spdif_frames(
   codec : String,
   coded : Bytes,
   burst_samples : Int32,
 ) -> (Int32, Int32, Array[RawAudioFrame])? {
   if codec == "dts" {
-    guard @libavcodec.parse_dca_core_header(coded[:]) is Ok(header) &&
-      ((header.frame_size + 1) & -2) == coded.length() &&
-      header.samples == burst_samples else {
-      return None
-    }
-    return Some(
-      (
-        header.sample_rate,
-        header.channels,
-        [
-          {
-            pos: 0L,
-            size: header.frame_size,
-            pts: 0L,
-            duration: header.samples,
-            is_keyframe: true,
-          },
-        ],
-      ),
-    )
+    return @pending_format_decode.spdif_dts_burst_frames(coded, burst_samples)
   }
-  guard ac3_open(coded, fixed_format=true) is Ok(track) &&
-    track.codec == codec &&
-    track.total_samples == burst_samples.to_int64() &&
-    (codec != "ac3" || track.frames.length() == 1) else {
-    return None
-  }
-  let mut end = 0L
-  for frame in track.frames {
-    guard frame.pos == end else { return None }
-    end += frame.size.to_int64()
-  }
-  guard end == coded.length().to_int64() else { return None }
-  Some((track.sample_rate, track.channels, track.frames))
+  @pending_format_decode.spdif_ac3_burst_frames(codec, coded, burst_samples)
 }
 
 ///|
@@ -71,14 +42,7 @@ fn spdif_burst_period(data_type : Int32) -> Int32? {
     0x0b => Some(2048)
     0x0c => Some(4096)
     0x0d => Some(8192)
-    0x11 => {
-      let subtype = (data_type >> 8) & 0x1f
-      if subtype <= 5 {
-        Some(2048 << subtype)
-      } else {
-        None
-      }
-    }
+    0x11 => @patented_format_shared.spdif_dtshd_period(data_type)
     0x13 => Some(8192)
     0x15 => Some(24576)
     0x33 => Some(16384)
@@ -123,8 +87,33 @@ fn spdif_read_burst(payload : BytesView, pos : Int32) -> SpdifBurst? {
     0x04 | 0x05 | 0x06 | 0x08 | 0x09 | 0x0a =>
       return spdif_mpeg_burst(coded, kind, period, big_endian)
     0x07 | 0x13 | 0x33 =>
-      return spdif_aac_burst(coded, kind, period, big_endian)
-    0x11 => return spdif_dtshd_core_burst(coded[:], period, big_endian)
+      return @patented_format_decode.spdif_aac_frame(coded, kind).map(info => {
+        let (sample_rate, channels, frame) = info
+        {
+          codec: "aac",
+          sample_rate,
+          channels,
+          period,
+          big_endian,
+          samples: frame.duration,
+          frames: [frame],
+        }
+      })
+    0x11 =>
+      return @patented_format_decode.spdif_dtshd_frame(coded[:], spdif_dts_core).map(
+        info => {
+          let (sample_rate, channels, frame) = info
+          {
+            codec: "dts",
+            sample_rate,
+            channels,
+            period,
+            samples: frame.duration,
+            frames: [frame],
+            big_endian,
+          }
+        },
+      )
     _ => ()
   }
   let (codec, samples) = match kind {
@@ -137,6 +126,17 @@ fn spdif_read_burst(payload : BytesView, pos : Int32) -> SpdifBurst? {
     return None
   }
   Some({ codec, sample_rate, channels, period, samples, frames, big_endian, })
+}
+
+///|
+fn spdif_dts_core(src : BytesView) -> @patented_format_shared.SpdifDtsCore? {
+  guard @libavcodec.parse_dca_core_header(src) is Ok(core) else { return None }
+  Some({
+    frame_size: core.frame_size,
+    samples: core.samples,
+    sample_rate: core.sample_rate,
+    channels: core.channels,
+  })
 }
 
 ///|

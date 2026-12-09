@@ -23,176 +23,6 @@ fn hls_mp4_sample(data : Bytes, sample : Mp4Sample) -> Result[Bytes, String] {
 }
 
 ///|
-fn hls_annexb_nal(
-  out : Array[Byte],
-  data : Bytes,
-  start : Int32,
-  len : Int32,
-  zero_byte~ : Bool = false,
-) -> Unit {
-  if zero_byte {
-    out.push(b'\x00')
-  }
-  out.push(b'\x00')
-  out.push(b'\x00')
-  out.push(b'\x01')
-  for i in 0..<len {
-    out.push(data[start + i])
-  }
-}
-
-///|
-/// SPS/PPS records from an avcC, converted to Annex B.
-fn hls_avcc_params(avcc : Bytes, zero_byte~ : Bool = false) -> Result[Bytes, String] {
-  if avcc.length() < 7 {
-    return Err("hls: invalid avcC")
-  }
-  let out : Array[Byte] = []
-  let mut p = 6
-  let num_sps = avcc[5].to_int() & 0x1F
-  for _ in 0..<num_sps {
-    if p + 2 > avcc.length() {
-      return Err("hls: truncated avcC SPS length")
-    }
-    let len = (avcc[p].to_int() << 8) | avcc[p + 1].to_int()
-    p += 2
-    if len <= 0 || p + len > avcc.length() {
-      return Err("hls: truncated avcC SPS")
-    }
-    hls_annexb_nal(out, avcc, p, len, zero_byte~)
-    p += len
-  }
-  if p >= avcc.length() {
-    return Err("hls: missing avcC PPS count")
-  }
-  let num_pps = avcc[p].to_int()
-  p += 1
-  for _ in 0..<num_pps {
-    if p + 2 > avcc.length() {
-      return Err("hls: truncated avcC PPS length")
-    }
-    let len = (avcc[p].to_int() << 8) | avcc[p + 1].to_int()
-    p += 2
-    if len <= 0 || p + len > avcc.length() {
-      return Err("hls: truncated avcC PPS")
-    }
-    hls_annexb_nal(out, avcc, p, len, zero_byte~)
-    p += len
-  }
-  Ok(Bytes::from_array(out))
-}
-
-///|
-/// Convert one length-prefixed H.264 access unit to Annex B and prepend the
-/// parameter sets so every TS segment is independently decodable.
-fn hls_h264_annexb(avcc : Bytes, sample : Bytes) -> Result[Bytes, String] {
-  let params = match hls_avcc_params(avcc) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
-  let out = params.to_array()
-  let nalu_len = (avcc[4].to_int() & 3) + 1
-  let mut p = 0
-  while p < sample.length() {
-    if p + nalu_len > sample.length() {
-      return Err("hls: truncated H.264 NAL length")
-    }
-    let mut len = 0
-    for k in 0..<nalu_len {
-      len = (len << 8) | sample[p + k].to_int()
-    }
-    p += nalu_len
-    if len <= 0 || p + len > sample.length() {
-      return Err("hls: invalid H.264 NAL length")
-    }
-    hls_annexb_nal(out, sample, p, len)
-    p += len
-  }
-  Ok(Bytes::from_array(out))
-}
-
-///|
-/// Parameter-set NALs from an hvcC, converted to Annex B.
-fn hls_hvcc_params(hvcc : Bytes, zero_byte~ : Bool = false) -> Result[Bytes, String] {
-  if hvcc.length() < 23 {
-    return Err("hls: invalid hvcC")
-  }
-  let out : Array[Byte] = []
-  let mut has_vps = false
-  let mut has_sps = false
-  let mut has_pps = false
-  let mut p = 23
-  let arrays = hvcc[22].to_int()
-  for _ in 0..<arrays {
-    if p + 3 > hvcc.length() {
-      return Err("hls: truncated hvcC array header")
-    }
-    let nal_type = hvcc[p].to_int() & 0x3F
-    let count = (hvcc[p + 1].to_int() << 8) | hvcc[p + 2].to_int()
-    p += 3
-    for _ in 0..<count {
-      if p + 2 > hvcc.length() {
-        return Err("hls: truncated hvcC NAL length")
-      }
-      let len = (hvcc[p].to_int() << 8) | hvcc[p + 1].to_int()
-      p += 2
-      if len <= 0 || p + len > hvcc.length() {
-        return Err("hls: invalid hvcC NAL length")
-      }
-      if nal_type >= 32 {
-        hls_annexb_nal(out, hvcc, p, len, zero_byte~)
-        if nal_type == 32 {
-          has_vps = true
-        }
-        if nal_type == 33 {
-          has_sps = true
-        }
-        if nal_type == 34 {
-          has_pps = true
-        }
-      }
-      p += len
-    }
-  }
-  if !has_vps || !has_sps || !has_pps {
-    return Err("hls: hvcC is missing VPS/SPS/PPS")
-  }
-  Ok(Bytes::from_array(out))
-}
-
-///|
-/// Convert one length-prefixed HEVC access unit to Annex B and prepend the
-/// parameter sets so every TS segment is independently decodable.
-fn hls_hevc_annexb(hvcc : Bytes, sample : Bytes) -> Result[Bytes, String] {
-  let params = match hls_hvcc_params(hvcc) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
-  let out = params.to_array()
-  let nalu_len = (hvcc[21].to_int() & 3) + 1
-  let mut p = 0
-  while p < sample.length() {
-    if p + nalu_len > sample.length() {
-      return Err("hls: truncated HEVC NAL length")
-    }
-    let mut len = 0
-    for k in 0..<nalu_len {
-      len = (len << 8) | sample[p + k].to_int()
-    }
-    p += nalu_len
-    if len <= 0 || p + len > sample.length() {
-      return Err("hls: invalid HEVC NAL length")
-    }
-    let nal_type = (sample[p].to_int() >> 1) & 0x3F
-    if nal_type < 32 {
-      hls_annexb_nal(out, sample, p, len)
-    }
-    p += len
-  }
-  Ok(Bytes::from_array(out))
-}
-
-///|
 fn hls_mp4_tracks(
   movie : Mp4Movie,
 ) -> Result[(Mp4Track, Mp4Track, String, String), String] {
@@ -493,42 +323,6 @@ fn hls_fmp4_segment(
 }
 
 ///|
-fn hls_validate_encryption(
-  key : Bytes?,
-  key_uri : String,
-  iv : Bytes?,
-  media_sequence : Int64,
-) -> Result[Unit, String] {
-  match key {
-    None => Ok(())
-    Some(material) => {
-      if material.length() != 16 {
-        return Err("hls: AES-128 key must be 16 bytes")
-      }
-      if key_uri == "" ||
-        key_uri.contains("/") ||
-        key_uri.contains("\\") ||
-        key_uri.contains("\"") ||
-        key_uri.contains("\r") ||
-        key_uri.contains("\n") {
-        return Err("hls: key URI must be a safe file name")
-      }
-      match iv {
-        Some(value) =>
-          if value.length() != 16 {
-            return Err("hls: IV must be 16 bytes")
-          }
-        None => ()
-      }
-      if media_sequence < 0L {
-        return Err("hls: media sequence must be nonnegative")
-      }
-      Ok(())
-    }
-  }
-}
-
-///|
 fn hls_package(
   data : Bytes,
   format : String,
@@ -539,9 +333,17 @@ fn hls_package(
   iv : Bytes?,
   media_sequence : Int64,
 ) -> Result[HlsPackage, String] {
-  match hls_validate_encryption(key, key_uri, iv, media_sequence) {
+  let fmp4 = format == "fmp4"
+  let writer = match
+    @patented_format_encode.hls_vod_writer_new(
+      fmp4~,
+      key~,
+      key_uri~,
+      iv~,
+      media_sequence~,
+    ) {
+    Ok(v) => v
     Err(e) => return Err(e)
-    Ok(_) => ()
   }
   let movie = match av_mov_open(data) {
     Ok(v) => v
@@ -551,13 +353,13 @@ fn hls_package(
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  if format != "fmp4" &&
+  if !fmp4 &&
     audio_codec != "aac" &&
     audio_codec != "ac3" &&
     audio_codec != "eac3" {
     return Err("hls: MPEG-TS segments require AAC, AC-3 or E-AC-3 audio")
   }
-  if format == "fmp4" &&
+  if fmp4 &&
     audio_codec != "aac" &&
     audio_codec != "opus" &&
     audio_codec != "ac3" &&
@@ -575,8 +377,6 @@ fn hls_package(
     Err(e) => return Err(e)
   }
   let (video_offset, audio_offset) = hls_time_offsets(video, audio)
-  let files : Array[(String, Bytes)] = []
-  let specs : Array[HlsMediaSegmentSpec] = []
   let mut audio_cursor = 0
   let mut first = true
   for i, range in ranges {
@@ -592,12 +392,7 @@ fn hls_package(
       first,
     )
     let duration = hls_range_duration(video, vstart, vend)
-    let uri = if format == "fmp4" {
-      "segment-\{i}.m4s"
-    } else {
-      "segment-\{i}.ts"
-    }
-    let segment_result = if format == "fmp4" {
+    let segment_result = if fmp4 {
       hls_fmp4_segment(
         data,
         video,
@@ -616,39 +411,17 @@ fn hls_package(
         aend, video_offset, audio_offset,
       )
     }
-    let mut segment = match segment_result {
+    let segment = match segment_result {
       Ok(v) => v
       Err(e) => return Err(e)
     }
-    let mut segment_iv : Bytes? = None
-    segment = match key {
-      Some(material) => {
-        let actual_iv = if format == "fmp4" || iv is Some(_) {
-          iv.unwrap_or(hls_iv_from_sequence(media_sequence))
-        } else {
-          hls_iv_from_sequence(media_sequence + i.to_int64())
-        }
-        segment_iv = Some(actual_iv)
-        match hls_encrypt_aes128(material, actual_iv, segment) {
-          Ok(v) => v
-          Err(e) => return Err(e)
-        }
-      }
-      None => segment
+    if writer.write_segment(duration, segment) is Err(e) {
+      return Err(e)
     }
-    files.push((uri, segment))
-    specs.push(
-      HlsMediaSegmentSpec::new(
-        uri,
-        duration,
-        key_uri=if key is Some(_) { Some(key_uri) } else { None },
-        key_iv=segment_iv,
-      ),
-    )
     audio_cursor = aend
     first = false
   }
-  let playlist = if format == "fmp4" {
+  let init = if fmp4 {
     let audio_entry = if audio_codec == "ac3" || audio_codec == "eac3" {
       let first_frame = match hls_mp4_sample(data, audio.samples[0]) {
         Ok(v) => v
@@ -668,7 +441,7 @@ fn hls_package(
     } else {
       None
     }
-    let mut init = match
+    match
       fmp4_av_init_segment(
         video.width,
         video.height,
@@ -687,39 +460,13 @@ fn hls_package(
         },
         audio_entry~,
       ) {
-      Ok(v) => v
+      Ok(v) => Some(v)
       Err(e) => return Err(e)
     }
-    let map_iv : Bytes? = if key is Some(_) {
-      Some(iv.unwrap_or(hls_iv_from_sequence(media_sequence)))
-    } else {
-      None
-    }
-    if key is Some(material) {
-      let actual_iv = map_iv.unwrap()
-      init = match hls_encrypt_aes128(material, actual_iv, init) {
-        Ok(v) => v
-        Err(e) => return Err(e)
-      }
-      files.push((key_uri, material))
-    }
-    files.push(("init.mp4", init))
-    hls_write_media_playlist_specs(
-      specs,
-      version=7,
-      playlist_type="VOD",
-      map_uri=Some("init.mp4"),
-      key_uri=if key is Some(_) { Some(key_uri) } else { None },
-      key_iv=map_iv,
-    )
   } else {
-    if key is Some(material) {
-      files.push((key_uri, material))
-    }
-    hls_write_media_playlist_specs(specs, version=3, playlist_type="VOD")
+    None
   }
-  files.push((playlist_uri, @utf8.encode(playlist)))
-  Ok({ playlist_uri, files, })
+  writer.finish(playlist_uri, init).map(files => { playlist_uri, files, })
 }
 
 ///|

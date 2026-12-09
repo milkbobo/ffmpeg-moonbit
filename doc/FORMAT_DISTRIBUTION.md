@@ -100,7 +100,7 @@
 | AAC-HE / HE-AAC v1/v2（SBR、PS） | 有专利问题（美国、巴西） | 有专利问题（美国、巴西） | 解码已实现，编码未实现 | [VIA LA AAC 计划](https://www.via-la.com/licensing-programs/aac/)活跃（2026Q3 清单 580 件美国专利，以 2005 年后世代为主）；逐件核查：v1 美国专利到 2027-10-24、v2 到 2027-12-27，巴西到 2027-11/12，欧洲与日本已 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。xHE-AAC 未实现，同计划核对。 |
 | AMR-WB（G.722.2） | 有专利问题 | 有专利问题 | 解码已实现；编码未实现，支持重封装 | [VoiceAge 的 AMR-WB 组合页](https://voiceage.com/Patent-Portfolio-Essential.html)（© 2026 在线）列 150 件授权专利、6 个专利族；2020 年诉 Apple、2025 年再诉 OnePlus。[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)判 FREE，证据冲突期按有专利问题处理。 |
 | VC-1 | 有专利问题 | 有专利问题 | 仅解封装（ASF 视频标签） | [VIA LA VC-1 计划](https://www.via-la.com/licensing-programs/vc-1/)活跃（专利清单 2026-11 更新）；逐件核查：美国专利到 2028-05-19、巴西到 2030-11-10，欧洲日本已 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
-| DTS-HD 扩展 | 有专利问题 | 有专利问题 | 仅解封装并解出核心 | DTS 自营许可计划。 |
+| DTS-HD 扩展 | 有专利问题 | 有专利问题 | IEC 61937 Type IV 读取时提取核心，写入时可携带已有扩展子流（EXSS） | DTS 自营许可计划。 |
 
 ### 3.2 名义免版税但有第三方池主张
 
@@ -160,25 +160,44 @@
 | `pending_review/shared/` | 双向公共件 | aptX HD 表与核心、Nellymoser 公共表、CRI ADX 系数 | 仅放双向共用数据结构与纯数学 |
 | `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码因高通商业池与逐件核查冲突暂留待核 |
 | `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | aptX HD 编码器 2023-03 已以 Apache-2.0 进入 AOSP，与解码物理分离 |
-| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、10 个游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD 等） | 纯读取，不进受限快照 |
+| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、10 个游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD 等）、(E-)AC-3 裸流开包与 IEC 61937 的 AC-3/E-AC-3/DTS 核心突发校验 | 纯读取，不进受限快照 |
+| `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合（**零依赖 `pending_review/format_decode` 的解复用入口**） | 通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode` |
 | `pending_review/dcadsp_v128/`、`takdsp_v128/` | 仅解码 SIMD DSP | DTS / TAK SIMD 核 | 跟随 `pending_review/audio_decode` |
 
 ### 5.3 有专利问题与区域例外：`patented/`
 
 | 物理目录 | 方向 | 覆盖格式 | 专利池 / 区域说明 |
 | --- | --- | --- | --- |
-| `patented/shared/` | 音频双向公共件 | AAC 码表、MPEG-4 Audio Config、ADTS 头、窗口/PNS 常量 | 仅放头解析与码表 |
+| `patented/shared/` | 音频双向公共件 | AAC 码表、MPEG-4 Audio Config、AAC-LC ASC/PCE 声道配置、ADTS 头、窗口/PNS 常量 | ASC/PCE 供解码与封装共用 |
 | `patented/audio_decode/` | 仅解码 | **AMR-WB 解码**、**AAC-LC + HE-AAC v1/v2（SBR/PS）解码** | AMR-WB 有 VoiceAge 活跃诉讼；HE-AAC v1/v2 美/巴专利至 2027-10/12；AAC-LC 仍被 VIA LA 名义列管 |
 | `patented/audio_encode/` | 仅编码 | **AAC-LC 编码**（**零依赖 `audio_decode`**） | VIA LA 计划页仍名义列入 LC，与解码物理分离 |
 | `patented/video_decode/` | 仅解码 | **VP9 解码**（无编码器） | Sisvel 第三方 VP9 专利池活跃 |
 | `patented/mpeg12_decode/` | 仅解码（区域例外） | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 全球无专利；MPEG-2 除马来西亚个别专利（TS 专利至 2035-09-08）外全球无专利，面向全球市场保守留在 `restricted/` 外 |
-| `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用 |
+| `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、**H.264 SPS/PPS 与 HEVC VPS/SPS/PPS 参数集解析及 avcC/hvcC extradata 入口**、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用；容器读取包可直接依赖而不拉入编解码器 |
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
 | `patented/format_shared/` | 容器双向公共件 | HLS ByteRange / AES-128 / IV 公共件 | 供流媒体读/写共用 |
-| `patented/format_decode/` | 仅解复用 / 读取 | **HLS 读取**、**MPEG-DASH 读取**（MPD/XML/分片）、**DTS-HD 解复用**、**MPEG-TS 解复用** | Sisvel HLS & DASH 池；Xperi DTS-HD；MPEG-TS 马来西亚专利至 2035-09 |
-| `patented/format_encode/` | 仅复用 / 写入 | **HLS 写入**、**MPEG-DASH 写入**、**H.264/HEVC/AV1/VP9 MP4/MKV/WebM 专属复用**、**MPEG-TS 复用**、H.264/HEVC/AAC 专用 FLV 和 VP9 专用 WebM 写入（**零依赖 `format_decode`**） | 与 `format_decode` 互不依赖 |
+| `patented/format_decode/` | 仅解复用 / 读取 | **HLS**、**MPEG-DASH**（MPD/XML/分片）、**DTS-HD**、**MPEG-PS/VOB 与 MPEG-TS**、**AAC ADTS 与 LOAS/LATM**、FLV 的 H.264/HEVC/AV1/VP9 视频标签、H.264/HEVC 裸流探测、H.264/HEVC 容器参数桥接（首个 SPS 的 profile/尺寸/帧率/SAR）、CENC 读取侧样本解密（`cenc`/`cbc1`/`cens`/`cbcs`） | MPEG-PS 与 TS 归入项目的 MPEG-2 Systems 保守分发范围。FLV 视频标签随所载编码归类 |
+| `patented/format_encode/` | 仅复用 / 写入 | **HLS**、**MPEG-DASH**、**MPEG-PS/VOB 与 MPEG-TS**、**AAC ADTS、LOAS/LATM 与 CAF**、AAC 专用 MP4 sample entry、**H.264/HEVC/AV1/VP9 MP4/MKV/WebM 专属复用**、H.264/HEVC/AAC 专用 FLV、Matroska A/V 组合轨的默认 AAC CodecPrivate（**零依赖 `format_decode`**） | 与 `format_decode` 互不依赖 |
 | `patented/*_v128/`、`av1_mc_core/` | SIMD / 核心子包 | AAC/HE-AAC、VP9、AV1、HEVC、H.264 的 21 个 SIMD/核心子包 | 分别跟随各自编解码包 |
 | `libavcodec/`（根包） | 纯兼容门面 | 仅保留 `still_image/`、`pending_exports.mbt`、`patented_exports.mbt`、`aptx.mbt` 分发与黑盒回归测试（及已下线的 `x264/` 桩） | 无未归类编解码本体 |
+
+H.264、HEVC、AV1、VP9、AAC 以及 H.264/HEVC 音视频组合的 fMP4 初始化段位于 `patented/format_encode`，包括初始化段的 CENC sample entry 和 `pssh`。AAC 的 FLV 标签解析与写入分别位于 `patented/format_decode` 和 `patented/format_encode`。通用 FLV 音频标签写入位于 `restricted/format_encode`，供 ADPCM、FLAC 等音频写入共用。
+
+AAC 的 IEC 61937（S/PDIF）突发包按读写方向放在 `patented/format_decode` 和 `patented/format_encode`，AAC 专用包头规则位于 `patented/format_shared`。AAC 的 Matroska 单音轨写入位于 `patented/format_encode`，与 FLAC、ALAC 等共用的 Matroska 音频序列化位于 `restricted/format_encode`。AC-3/E-AC-3/DTS 核心的 IEC 61937 突发校验、类型选择与帧组合同样按读写方向拆分，落在 `pending_review/format_decode` 和 `pending_review/format_encode`；共用的前导码、载体字序与外层分发仍由完整构建门面负责。
+
+DTS-HD 的 IEC 61937 Type IV 读取、写入和共用包头规则分别位于 `patented/format_decode`、`patented/format_encode` 和 `patented/format_shared`。DTS 核心仍按待核归类，共用帧边界规则位于 `pending_review/shared`。写入包通过完整构建门面取得核心帧信息，可独立于核心解码包编译。
+
+MP4 转 MPEG-TS 的 H.264/HEVC Annex B 重打包、音频流类型选择和 AAC ADTS 配置位于 `patented/format_encode`。HLS 的 MPEG-TS 分片在同一包中复用 Annex B 参数集转换。完整构建门面负责读取 MP4 轨道、提取样本与调度时间戳。
+
+HLS VOD 的资源命名、AES-128 加密、初始化段打包和 M3U8 组装位于 `patented/format_encode`。完整构建门面负责从 MP4 选择样本并生成 TS 或 fMP4 分片，再交给 HLS 写入包。
+
+DASH VOD 的分片索引 `sidx`、资源命名、时间线统计和 MPD 组装位于 `patented/format_encode`。普通及 CENC fMP4 媒体分片也在写入包生成，共用 `styp`、`moof` 和 `mdat` 序列化代码。CENC 按样本执行 AES-CTR 加密并写入 `senc`、`saiz` 和 `saio`。CENC 的读取侧（`schm`/`tenc`/`senc`/`saiz`/`saio` 解析保留在门面 atom 遍历中）样本解密核心位于 `patented/format_decode`。完整构建门面负责读取 MP4、切分轨道样本与传递时间戳。
+
+MP4/MOV 的 AAC AudioSpecificConfig 和 PCE 解析、以及 CAF 的 AAC cookie 提取位于 `patented/format_decode`。通用 MP4 描述符遍历和 CAF 数据块读取由完整构建门面负责。
+
+AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。MP4/MOV 和 Matroska/WebM 的轨道参数接口可复用这些解析器，MOV 的 `vpcC` 版本检查也由读取包负责。
+
+`.awb` 的 AMR-WB 裸流读取和 AMR 专用 `.3gp` 写入分别位于 `patented/format_decode` 和 `patented/format_encode`。`.amr` 的 AMR-NB 路径与 AMR-WB 共用存储格式代码。AMR-NB 解码仍按第 4 章归类。
 
 ### 5.4 libavformat 与其他目录
 
@@ -189,7 +208,7 @@
 | 位置 | 归类 |
 | --- | --- |
 | `libavutil/`、`libswscale/`、`libswresample/`、`libavfilter/` | 通用工具、缩放、重采样与滤镜，无编解码格式主张 |
-| `libavformat/` 基础容器（aiff、au、caf、flac、ogg、matroska、nut、ivf、image2、pcm_wav、mp4/mov、asf、rm/rmvb、mpegps/mpegts 系统层等；GIF 与 WAV 整数 PCM 已迁入 `restricted/`） | 无专利问题（MPEG-2 TS 有马来西亚专利到 2035-09） |
+| `libavformat/` 基础容器（aiff、au、caf、flac、ogg、matroska、nut、ivf、image2、pcm_wav、mp4/mov、asf、rm/rmvb 等；GIF 与 WAV 整数 PCM 已迁入 `restricted/`） | 按容器基础格式分类。专用封装、解封装、播放和导出由门面接入相应方向的实现 |
 | `libavformat/` 待核容器（oma、aa/aax、游戏与主机容器） | 待核 |
 | `cmd/encode-h264`、`encode-hevc`、`encode-av1` | 有专利问题 |
 | `cmd/encode-image`、`remux*` | 无专利问题（容器级） |

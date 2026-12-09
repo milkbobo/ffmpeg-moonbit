@@ -43,9 +43,8 @@ fn mp4_obj_type_codec(object_type_id : Int32) -> String? {
     0x21 => Some("h264")
     0x23 => Some("hevc")
     0x33 => Some("vvc")
-    0x40 => Some("aac")
+    id if @patented_format_decode.mp4_aac_object_type(id) => Some("aac")
     0x60 | 0x61 | 0x62 | 0x63 | 0x64 | 0x65 => Some("mpeg2video")
-    0x66 | 0x67 | 0x68 => Some("aac")
     0x69 => Some("mp3")
     0x6A => Some("mpeg1video")
     0x6B => Some("mp3")
@@ -68,21 +67,6 @@ fn mp4_obj_type_codec(object_type_id : Int32) -> String? {
     _ => None
   }
 }
-
-///|
-/// `mp4_audio_types` from isom.c: AudioSpecificConfig object types that
-/// override the AAC codec id.
-fn mp4_audio_type_codec(object_type : Int32) -> String? {
-  match object_type {
-    29 | 32 | 33 | 34 => Some("mp3on4") // AOT_PS (old mp3on4 draft) / Layer 1-3
-    36 => Some("mp4als") // AOT_ALS
-    _ => None
-  }
-}
-
-///|
-/// `ff_mpa_freq_tab` from libavcodec/mpegaudiotabs.h. */
-let mpa_freq_tab : FixedArray[Int32] = [44100, 48000, 32000]
 
 ///|
 /// `mov_read_dops`: convert an OpusSpecificBox into an `OpusHead`-shaped
@@ -146,21 +130,15 @@ fn parse_vpcc(st : MovState, r : AvioContext, size : Int64) -> Unit {
     let _ = r.avio_skip(size)
     return
   }
-  let version = r.avio_r8()
+  let version = r.avio_r8().to_byte()
   let _ = r.avio_skip(3L)
-  let profile = r.avio_r8()
-  let level = r.avio_r8()
-  let packed = r.avio_r8()
+  let profile = r.avio_r8().to_byte()
+  let level = r.avio_r8().to_byte()
+  let packed = r.avio_r8().to_byte()
   let _ = r.avio_skip(size - 7L)
-  if version == 1U {
-    st.cur.extradata = Some(
-      Bytes::from_array([
-        version.to_byte(),
-        profile.to_byte(),
-        level.to_byte(),
-        packed.to_byte(),
-      ]),
-    )
+  if @patented_format_decode.mov_vpcc_extradata(version, profile, level, packed)
+    is Some(extra) {
+    st.cur.extradata = Some(extra)
   }
 }
 
@@ -387,49 +365,19 @@ fn mp4_read_dec_config_descr(
     for i = 0; i < len; i = i + 1 {
       bytes.push(r.avio_r8().to_byte())
     }
-    st.cur.extradata = Some(Bytes::from_array(bytes[:]))
+    let extradata = Bytes::from_array(bytes[:])
+    st.cur.extradata = Some(extradata)
     if st.cur.codec_id == "aac" {
-      let mut cfg = @libavcodec.new_mpeg4_audio_config()
-      match
-        @libavcodec.ff_mpeg4audio_get_config(
-          cfg,
-          st.cur.extradata.unwrap(),
-          true,
-        ) {
-        Err(_) => raise InvalidData("invalid audio specific config")
-        Ok(_) => ()
+      let cfg = match @patented_format_decode.mov_aac_config(extradata) {
+        Ok(v) => v
+        Err(e) => raise InvalidData(e)
       }
-      if cfg.object_type == 2 && cfg.chan_config == 0 {
-        match
-          @libavcodec.aac_parse_audio_specific_config(st.cur.extradata.unwrap()) {
-          Ok(parsed) => cfg = parsed.config
-          Err(_) =>
-            raise InvalidData("invalid AAC PCE in audio specific config")
-        }
+      st.cur.channels = cfg.channels
+      st.cur.sample_rate = cfg.sample_rate
+      if cfg.frame_length is Some(frame_length) {
+        st.cur.frame_length = frame_length
       }
-      if cfg.channels != st.cur.channels.reinterpret_as_int() {
-        st.cur.channels = cfg.channels.reinterpret_as_uint()
-      }
-      // Old mp3on4 carries an MPEG layer sampling index; otherwise the
-      // extension (SBR) rate wins when present.
-      if cfg.object_type == 29 && cfg.sampling_index < 3 {
-        // AOT_PS with a low sampling index
-        st.cur.sample_rate = mpa_freq_tab[cfg.sampling_index].reinterpret_as_uint()
-      } else if cfg.ext_sample_rate != 0 {
-        st.cur.sample_rate = cfg.ext_sample_rate.reinterpret_as_uint()
-      } else {
-        st.cur.sample_rate = cfg.sample_rate.reinterpret_as_uint()
-      }
-      match cfg.object_type {
-        1 | 2 | 3 | 4 | 17 | 23 | 39 | 42 =>
-          // AAC object types with a defined frame length
-          st.cur.frame_length = cfg.frame_length
-        _ => ()
-      }
-      match mp4_audio_type_codec(cfg.object_type) {
-        Some(id) => st.cur.codec_id = id
-        None => st.cur.codec_id = "aac"
-      }
+      st.cur.codec_id = cfg.codec_id
     }
   }
 }

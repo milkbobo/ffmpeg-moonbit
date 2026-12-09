@@ -157,11 +157,6 @@ pub fn MkvAvMuxer::write_audio(
 }
 
 ///|
-fn mkv_av_aac_private(mux : MkvAvMuxer) -> Bytes {
-  Bytes::from_array(mp4_av_asc(mux.sample_rate, mux.channels))
-}
-
-///|
 /// Set the container-level `Tags` (SimpleTag name/value pairs).
 pub fn MkvAvMuxer::set_tags(
   self : MkvAvMuxer,
@@ -434,7 +429,7 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
   let private = if self.audio_private.length() > 0 {
     self.audio_private
   } else if self.audio_codec_id == "A_AAC" {
-    mkv_av_aac_private(self)
+    mkv_av_aac_asc(self.sample_rate, self.channels)
   } else {
     b""
   }

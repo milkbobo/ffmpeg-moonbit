@@ -7,6 +7,7 @@ import {
   "milkbobo/ffmpeg-moonbit/pending_review/audio_decode" @pending_audio_decode,
   "milkbobo/ffmpeg-moonbit/pending_review/audio_encode" @pending_audio_encode,
   "milkbobo/ffmpeg-moonbit/patented/shared" @patented_shared,
+  "milkbobo/ffmpeg-moonbit/patented/format_decode/latm",
   "milkbobo/ffmpeg-moonbit/patented/audio_decode" @patented_audio_decode,
   "milkbobo/ffmpeg-moonbit/patented/audio_encode" @patented_audio_encode,
   "milkbobo/ffmpeg-moonbit/patented/video_decode" @patented_video_decode,

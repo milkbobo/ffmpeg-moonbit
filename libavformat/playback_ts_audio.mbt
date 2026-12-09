@@ -116,7 +116,7 @@ fn playback_ts_index_raw_audio(
   let opened = if codec == "mp1" || codec == "mp2" || codec == "mp3" {
     mpa_open(es, for_transport=true)
   } else {
-    ac3_open(es, fixed_format=true)
+    av_ac3_open_fixed(es)
   }
   let track = match opened {
     Ok(v) => v

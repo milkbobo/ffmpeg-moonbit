@@ -24,8 +24,7 @@ fn spdif_write_burst(
     return Err("spdif: payload exceeds burst capacity")
   }
   let length_code = match data_type {
-    // Align the preamble plus the type IV payload to 16 bytes.
-    0x11 => ((size + 8 + 15) & -16) - 8
+    0x11 => @patented_format_encode.spdif_dtshd_length_code(size)
     0x15 | 0x16 => size
     _ => aligned_size * 8
   }
@@ -72,20 +71,57 @@ pub fn av_spdif_mux(
         "spdif: DTS type IV requires DTS and a carrier rate of 1 to 768000 Hz",
       )
     }
-    return spdif_mux_dtshd(data, dtshd_rate, big_endian)
+    let out : Array[Byte] = []
+    return @patented_format_encode.spdif_mux_dtshd(
+      data[:],
+      dtshd_rate,
+      spdif_dts_core,
+      (payload, kind) => spdif_write_burst(out, payload, kind, big_endian~),
+    ).map(_ => Bytes::from_array(out))
   }
   if codec == "truehd" {
     return spdif_mux_truehd(data, big_endian)
   }
+  if codec == "aac" {
+    let track = match adts_open(data, for_playback=false) {
+      Ok(track) => track
+      Err(error) => return Err(error)
+    }
+    let out : Array[Byte] = []
+    return @patented_format_encode.spdif_mux_aac_frames(data, track.frames, (
+      payload,
+      kind,
+    ) => spdif_write_burst(out, payload, kind, big_endian~)).map(_ => {
+      Bytes::from_array(out)
+    })
+  }
+  // AC-3/E-AC-3/DTS-core stream handling lives in
+  // `pending_review/format_encode`; the facade keeps the MPEG path and the
+  // shared burst writer.
+  if codec == "dts" {
+    let out : Array[Byte] = []
+    return @pending_format_encode.spdif_mux_dts_core_stream(
+      data,
+      write_burst=(payload, kind, payload_little_endian) =>
+        spdif_write_burst(
+          out,
+          payload,
+          kind,
+          big_endian~,
+          payload_little_endian~,
+        ),
+    ).map(_ => Bytes::from_array(out))
+  }
+  if codec == "ac3" || codec == "eac3" {
+    let out : Array[Byte] = []
+    return @pending_format_encode.spdif_mux_ac3_stream(
+      data,
+      codec~,
+      write_burst=(payload, kind, _) =>
+        spdif_write_burst(out, payload, kind, big_endian~),
+    ).map(_ => Bytes::from_array(out))
+  }
   let indexed = match codec {
-    "dts" => dts_open(data[:], max_tail_padding=0).map(track => track.frames)
-    "aac" => adts_open(data, for_playback=false).map(track => track.frames)
-    "ac3" | "eac3" =>
-      match ac3_open(data, fixed_format=true) {
-        Ok(track) if track.codec == codec => Ok(track.frames)
-        Ok(_) => Err("spdif: stream does not match requested codec")
-        Err(e) => Err(e)
-      }
     "mp1" | "mp2" | "mp3" =>
       match mpa_open(data, for_transport=true) {
         Ok(track) if track.codec == codec => Ok(track.frames)
@@ -100,9 +136,6 @@ pub fn av_spdif_mux(
   }
   let out : Array[Byte] = []
   let mut end = 0
-  let mut burst_start = 0
-  let mut burst_samples = 0
-  let mut aac_config = None
   for frame in frames {
     let start = end
     guard frame.pos == start.to_int64() else {
@@ -110,74 +143,11 @@ pub fn av_spdif_mux(
     }
     end += frame.size
     let payload = data[start:end]
-    let written = match codec {
-      "ac3" => {
-        let bitstream_mode = payload[5].to_int() & 7
-        spdif_write_burst(
-          out,
-          payload,
-          0x01 | (bitstream_mode << 8),
-          big_endian~,
-        )
-      }
-      "dts" => {
-        let kind = match frame.duration {
-          512 => 0x0b
-          1024 => 0x0c
-          2048 => 0x0d
-          _ => return Err("spdif: unsupported DTS frame duration")
-        }
-        let payload_little_endian = match payload {
-          [0xfe, 0x7f, 0x01, 0x80, ..] | [0xff, 0x1f, 0x00, 0xe8, ..] => true
-          _ => false
-        }
-        spdif_write_burst(
-          out,
-          payload,
-          kind,
-          big_endian~,
-          payload_little_endian~,
-        )
-      }
-      "eac3" => {
-        burst_samples += frame.duration
-        guard burst_samples <= 1536 else {
-          return Err("spdif: E-AC-3 frames exceed burst duration")
-        }
-        if burst_samples < 1536 {
-          continue
-        }
-        let written = spdif_write_burst(
-          out,
-          data[burst_start:end],
-          0x15,
-          big_endian~,
-        )
-        burst_samples = 0
-        burst_start = end
-        written
-      }
-      "aac" => {
-        let prefix = payload[:@libavcodec.av_aac_adts_header_size].to_owned()
-        guard spdif_adts_header(prefix) is Some(header) &&
-          spdif_aac_kind(header.num_aac_frames) is Some(kind) else {
-          return Err("spdif: unsupported ADTS header")
-        }
-        let config = (header.sample_rate, header.chan_config)
-        if aac_config is Some(first) && config != first {
-          return Err("spdif: changing ADTS stream format")
-        }
-        aac_config = Some(config)
-        spdif_write_burst(out, payload, kind, big_endian~)
-      }
-      _ =>
-        spdif_write_burst(out, payload, spdif_mpeg_kind(payload), big_endian~)
-    }
-    if written is Err(e) {
+    if spdif_write_burst(out, payload, spdif_mpeg_kind(payload), big_endian~)
+      is Err(e) {
       return Err(e)
     }
   }
   guard end == data.length() else { return Err("spdif: trailing coded data") }
-  guard burst_samples == 0 else { return Err("spdif: incomplete E-AC-3 burst") }
   Ok(Bytes::from_array(out))
 }

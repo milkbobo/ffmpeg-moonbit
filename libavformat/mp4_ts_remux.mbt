@@ -1,163 +1,4 @@
 ///|
-/// MP4 to MPEG-TS stream copy, following the H.264/HEVC and AAC
-/// packetization in FFmpeg 9.0.3's `mpegtsenc.c`, `h264_mp4toannexb.c`,
-/// `hevc_mp4toannexb.c`, and `adtsenc.c`.
-///
-/// The original FFmpeg code and this port are LGPL-2.1-or-later.
-
-///|
-priv struct Mp4TsVideoConfig {
-  hevc : Bool
-  length_size : Int32
-  parameter_sets : Bytes
-}
-
-///|
-fn mp4_ts_video_config(track : Mp4Track) -> Result[Mp4TsVideoConfig, String] {
-  let hevc = match mp4_remux_video_codec(track) {
-    "h264" => false
-    "hevc" => true
-    _ => return Err("remux: MP4 to MPEG-TS requires H.264 or HEVC video")
-  }
-  guard track.extradata is Some(extra) &&
-    extra.length() > 0 &&
-    extra[0] == b'\x01' else {
-    return Err("remux: MP4 video has no valid avcC or hvcC")
-  }
-  let parameter_sets = match
-    (if hevc {
-      hls_hvcc_params(extra, zero_byte=true)
-    } else {
-      hls_avcc_params(extra, zero_byte=true)
-    }) {
-    Ok(sets) => sets
-    Err(error) => return Err(error)
-  }
-  let length_size = (extra[if hevc { 21 } else { 4 }].to_int() & 3) + 1
-  Ok({ hevc, length_size, parameter_sets, })
-}
-
-///|
-fn Mp4TsVideoConfig::annexb(
-  self : Mp4TsVideoConfig,
-  data : Bytes,
-  random_access : Bool,
-) -> Result[Bytes, String] {
-  let nals : Array[(Int32, Int32)] = []
-  let mut aud : (Int32, Int32)? = None
-  let mut parameter_mask = 0
-  let mut before_vcl = true
-  let mut offset = 0
-  while offset < data.length() {
-    guard self.length_size <= data.length() - offset else {
-      return Err("remux: truncated MP4 video NAL length")
-    }
-    let mut length = 0U
-    for i in 0..<self.length_size {
-      length = (length << 8) | data[offset + i].to_uint()
-    }
-    offset += self.length_size
-    let header_size = if self.hevc { 2U } else { 1U }
-    guard length >= header_size &&
-      length <= (data.length() - offset).reinterpret_as_uint() else {
-      return Err("remux: invalid MP4 video NAL length")
-    }
-    let size = length.reinterpret_as_int()
-    let header = data[offset].to_int()
-    let kind = if self.hevc { (header >> 1) & 63 } else { header & 31 }
-    let aud_kind = if self.hevc { 35 } else { 9 }
-    if kind == aud_kind && aud is None {
-      aud = Some((offset, size))
-    } else {
-      nals.push((offset, size))
-    }
-    if before_vcl {
-      if self.hevc {
-        if kind >= 32 && kind <= 34 {
-          parameter_mask = parameter_mask | (1 << (kind - 32))
-        }
-        before_vcl = kind >= 32
-      } else {
-        if kind == 7 || kind == 8 {
-          parameter_mask = parameter_mask | (1 << (kind - 7))
-        }
-        before_vcl = kind < 1 || kind > 5
-      }
-    }
-    offset += size
-  }
-  guard !nals.is_empty() else { return Err("remux: empty video access unit") }
-  // Annex B access units start with an AUD. Keep any in-band parameter sets
-  // and SEI, and fill in configuration at random-access points if necessary.
-  let out : Array[Byte] = []
-  match aud {
-    Some((start, size)) =>
-      hls_annexb_nal(out, data, start, size, zero_byte=true)
-    None =>
-      if self.hevc {
-        hls_annexb_nal(out, b"\x46\x01\x50", 0, 3, zero_byte=true)
-      } else {
-        hls_annexb_nal(out, b"\x09\xf0", 0, 2, zero_byte=true)
-      }
-  }
-  if random_access && parameter_mask != (if self.hevc { 7 } else { 3 }) {
-    out.append(self.parameter_sets.to_array()[:])
-  }
-  for nal in nals {
-    let (start, size) = nal
-    hls_annexb_nal(out, data, start, size, zero_byte=true)
-  }
-  Ok(Bytes::from_array(out))
-}
-
-///|
-fn mp4_ts_muxer(
-  video : Mp4TsVideoConfig,
-  audio : Mp4Track?,
-) -> Result[TsMuxer, String] {
-  let video_stream_type = if video.hevc { 0x24 } else { 0x1b }
-  guard audio is Some(track) else {
-    return Ok(ts_muxer_new(video_stream_type~, audio=false))
-  }
-  let audio_stream_type = match mp4_remux_audio_codec(track) {
-    "aac" => 0x0f
-    "ac3" => 0x81
-    "eac3" => 0x87
-    _ =>
-      return Err("remux: MP4 to MPEG-TS accepts AAC-LC, AC-3 or E-AC-3 audio")
-  }
-  let mux = ts_muxer_new(
-    video_stream_type~,
-    audio_stream_type~,
-    audio_language=if track.language == "und" { "" } else { track.language },
-  )
-  if audio_stream_type == 0x0f {
-    guard track.extradata is Some(asc) && asc.length() >= 2 else {
-      return Err("remux: MP4 AAC track has no AudioSpecificConfig")
-    }
-    let config = @libavcodec.new_mpeg4_audio_config()
-    match @libavcodec.ff_mpeg4audio_get_config(config, asc, true) {
-      Err(error) =>
-        return Err("remux: invalid AAC AudioSpecificConfig: \{error}")
-      Ok(_) => ()
-    }
-    guard config.object_type == 2 &&
-      config.sbr != 1 &&
-      config.ps != 1 &&
-      !config.frame_length_short &&
-      config.sampling_index < 13 &&
-      config.chan_config >= 1 &&
-      config.chan_config <= 7 else {
-      return Err("remux: AAC needs an ADTS-compatible AAC-LC configuration")
-    }
-    if mux.enable_adts(config.sample_rate, config.chan_config) is Err(error) {
-      return Err(error)
-    }
-  }
-  Ok(mux)
-}
-
-///|
 fn mp4_ts_time(timestamp : Int64, timescale : UInt32) -> Int64 {
   @libavutil.av_rescale(timestamp, 90000L, timescale.to_int64())
 }
@@ -275,11 +116,18 @@ pub fn av_mp4_to_mpegts(data : Bytes) -> Result[Bytes, String] {
       Err(error) => return Err(error)
     }
   }
-  let config = match mp4_ts_video_config(video) {
+  let config = match
+    @patented_format_encode.mp4_ts_video_config(
+      mp4_remux_video_codec(video),
+      video.extradata,
+    ) {
     Ok(config) => config
     Err(error) => return Err(error)
   }
-  let mux = match mp4_ts_muxer(config, audio) {
+  let audio_config = audio.map(track => {
+    (mp4_remux_audio_codec(track), track.language, track.extradata)
+  })
+  let mux = match @patented_format_encode.mp4_ts_muxer(config, audio_config) {
     Ok(mux) => mux
     Err(error) => return Err(error)
   }

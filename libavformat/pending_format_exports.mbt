@@ -2,6 +2,8 @@
 /// Preserve libavformat API for pending-review demuxers (`pending_review/format_decode`).
 pub using @pending_format_decode {
   av_aa_open,
+  av_ac3_open,
+  av_ac3_open_fixed,
   av_aa_probe,
   av_aax_open,
   av_aax_probe,
@@ -80,4 +82,17 @@ pub using @pending_format_decode {
   type SimpleAudioPacket,
   type TakTrack,
   type VagDemux,
+}
+
+///|
+/// Preserve libavformat API for pending-review MP4/fMP4 AC-3 writing
+/// (`pending_review/format_encode`).
+pub using @pending_format_encode {
+  fmp4_ac3_init_segment,
+  fmp4_eac3_init_segment,
+  fmp4_opus_init_segment,
+  mp4_ac3_entry,
+  mp4_eac3_entry,
+  spdif_mux_ac3_stream,
+  spdif_mux_dts_core_stream,
 }

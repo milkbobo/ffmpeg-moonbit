@@ -16,13 +16,11 @@ fn flv_audio_config(
 ) -> Result[FlvAudioConfig, String] {
   let (sample_rate, channels, frame_samples, priming, self_delimiting) = match
     codec {
-    "aac" => {
-      let config = match @libavcodec.aac_parse_audio_specific_config(data) {
-        Ok(v) => v.config
+    "aac" =>
+      match flv_aac_sequence(data) {
+        Ok((rate, channels, frames)) => (rate, channels, frames, 0, false)
         Err(e) => return Err(e)
       }
-      (config.sample_rate, config.channels, config.frame_length, 0, false)
-    }
     "opus" => {
       let head = match @libavcodec.opus_parse_head(data) {
         Ok(v) => v

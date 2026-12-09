@@ -1,6 +1,7 @@
 ///|
 /// Preserve libavformat API & shared container helpers from `restricted/format_shared`.
 pub using @format_shared {
+  type MediaType,
   aiff_mux_tag,
   aiff_mux_u16be,
   aiff_mux_u32be,

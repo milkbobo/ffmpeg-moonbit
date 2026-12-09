@@ -1,4 +1,4 @@
-// Moved to patented/h264 on 2026-12-08.
+// Moved to patented/video_shared on 2026-12-09 (from patented/h264, 2026-12-08).
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/h264_ps.c`, `h264_ps.h` and the
 /// extradata walker of `libavcodec/h264_parse.c`
@@ -41,7 +41,7 @@ let h264_max_dpb_frames : Int32 = 16
 
 ///|
 /// `MAX_LOG2_MAX_FRAME_NUM`. */
-let max_log2_max_frame_num : Int32 = 16
+pub let max_log2_max_frame_num : Int32 = 16
 
 ///|
 /// `MIN_LOG2_MAX_FRAME_NUM`. */
@@ -114,7 +114,7 @@ let level_max_dpb_mbs : Array[(Int32, Int32)] = [
 ///|
 /// `SPS` from h264_ps.h. All decoder-visible syntax fields are present; the
 /// derived dequant tables live on `PPS` in the C and are omitted here.
-pub struct H264Sps {
+pub(all) struct H264Sps {
   mut sps_id : Int32
   mut profile_idc : Int32
   mut level_idc : Int32
@@ -176,7 +176,7 @@ pub struct H264Sps {
 
 ///|
 /// `PPS` from h264_ps.h (decoder-derived tables omitted, see file header). */
-pub struct H264Pps {
+pub(all) struct H264Pps {
   mut pps_id : Int32
   mut sps_id : Int32
   /// `profile_idc` of the referenced SPS (244 selects the pred_add bypass
@@ -293,7 +293,7 @@ fn new_h264_sps() -> H264Sps {
 
 ///|
 /// One PPS with the C's zero initialisers. */
-fn new_h264_pps() -> H264Pps {
+pub fn new_h264_pps() -> H264Pps {
   {
     pps_id: 0,
     sps_id: 0,

@@ -1,8 +1,10 @@
 import {
   "moonbitlang/core/encoding/utf8",
+  "milkbobo/ffmpeg-moonbit/libavutil",
   "milkbobo/ffmpeg-moonbit/restricted/shared",
   "milkbobo/ffmpeg-moonbit/restricted/format_shared",
   "milkbobo/ffmpeg-moonbit/restricted/format_encode" @restricted_format_encode,
   "milkbobo/ffmpeg-moonbit/patented/shared" @patented_shared,
   "milkbobo/ffmpeg-moonbit/patented/format_shared" @patented_format_shared,
+  "milkbobo/ffmpeg-moonbit/pending_review/shared" @pending_shared,
 }

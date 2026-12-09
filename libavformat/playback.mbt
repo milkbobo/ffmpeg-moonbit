@@ -63,18 +63,6 @@ pub fn MediaError::code(self : MediaError) -> String {
 }
 
 ///|
-/// The kind of an elementary stream.
-#derive(Eq)
-pub(all) enum MediaType {
-  Audio
-  Video
-  Subtitle
-}
-
-///|
-pub extend MediaType with Eq::{not_equal, equal}
-
-///|
 /// One elementary stream's parameters, the subset the facade's consumers
 /// need (the per-codec decoders read the rest from `extradata`).
 #derive(Eq)

@@ -1,8 +1,10 @@
 ///|
 using @format_shared {
+  type MediaType,
   type ProbeData,
   type RawAudioFrame,
   probe_score_max,
+  probe_score_extension,
   pb_u8,
   pb_be16,
   pb_be24,

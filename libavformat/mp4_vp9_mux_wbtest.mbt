@@ -32,6 +32,17 @@ test "mp4 muxer: VP9 samples and vpcC round-trip" {
 }
 
 ///|
+test "MOV ignores the configuration from an unsupported vpcC version" {
+  let vpcc : Bytes = b"\x02\x00\x00\x00\x02\x33\xa2\x02\x02\x02\x00\x00"
+  let mux = mp4_vp9_muxer_new(64, 48, vpcc).unwrap()
+  mux.write_packet(b"\x82\x00\x01", keyframe=true).unwrap()
+  let track = av_mov_open(mux.finish()).unwrap().tracks[0]
+  assert_eq(track.codec, "vp09")
+  assert_true(track.extradata is None)
+  assert_eq(track.samples.length(), 1)
+}
+
+///|
 test "mp4 muxer: real VP9 frames decode round-trip" {
   let frames : Array[Bytes] = []
   for f in webm_av_vp9_frames_b64 {

@@ -152,12 +152,11 @@ pub fn av_flv_audio_open(data : Bytes) -> Result[FlvAudioDemux, String] {
           Ok(v) => v
           Err(e) => return Err(e)
         }
-      10 => {
-        if end - body < 2 {
-          return Err("flv: truncated AAC tag")
+      10 =>
+        match flv_aac_tag(data, body, end) {
+          Ok(v) => v
+          Err(e) => return Err(e)
         }
-        ("aac", data[body + 1].to_int(), body + 2)
-      }
       1 => ("adpcm_swf", 1, body + 1)
       2 => ("mp3", 1, body + 1)
       4 | 5 | 6 => ("nellymoser", 1, body + 1)

@@ -9,10 +9,14 @@ pub using @patented_format_shared {
 ///|
 pub using @patented_format_decode {
   type MediaFetch,
+  av_adts_open,
+  av1c_parse,
   av_dash_parse,
   av_dtshd_open,
   av_dtshd_probe,
   av_hls_parse,
+  av_mpegps_open,
+  av_mpegps_probe,
   av_mpegts_open,
   dash_fill_template,
   dash_parse_duration,
@@ -63,6 +67,9 @@ pub using @patented_format_decode {
   type HlsVttDocument,
   type HlsVttTimestampMap,
   type MediaSegmentData,
+  type MpegPsDemux,
+  type MpegPsPacket,
+  type MpegPsStream,
   type Rendition,
   type SubtitleTrack,
   type TsDemux,
@@ -71,11 +78,34 @@ pub using @patented_format_decode {
   type TsProgram,
   type TsStream,
   type XmlNode,
+  vp9_parse_vpcc,
   xml_parse,
 }
 
 ///|
 pub using @patented_format_encode {
+  type AdtsMuxer,
+  type AmrMuxer,
+  type Fmp4Sample,
+  type Fmp4SidxRef,
+  type LoasAacMuxer,
+  adts_muxer_new,
+  av_3gp_mux_amr,
+  av_amr_mux,
+  av_caf_mux_aac,
+  av_loas_from_adts,
+  av_mpegps_mux_audio,
+  fmp4_aac_init_segment,
+  fmp4_av1_init_segment,
+  fmp4_av_init_segment,
+  fmp4_av_media_segment,
+  fmp4_cenc_media_segment,
+  fmp4_h264_init_segment,
+  fmp4_hevc_init_segment,
+  fmp4_media_segment,
+  fmp4_sample,
+  fmp4_sidx,
+  fmp4_vp9_init_segment,
   dash_write_segment_base_mpd,
   dash_write_segment_list_mpd,
   dash_write_segment_template_mpd,
@@ -86,6 +116,7 @@ pub using @patented_format_encode {
   hls_write_media_playlist_byterange,
   hls_write_media_playlist_specs,
   mkv_h264_muxer_new,
+  mkv_aac_muxer_new,
   mkv_hevc_muxer_new,
   mp4_av1_entry,
   mp4_av1_muxer_new,
@@ -110,6 +141,10 @@ pub using @patented_format_encode {
   type HlsMasterVariant,
   type HlsMediaSegmentSpec,
   type MkvH264Muxer,
+  type MkvAacMuxer,
+  type MpegPsMuxer,
+  type MpegPsStreamConfig,
+  type MpegPsVideoConfig,
   type MkvHevcMuxer,
   type Mp4Av1Muxer,
   type Mp4H264Muxer,
@@ -118,6 +153,35 @@ pub using @patented_format_encode {
   type TsMuxer,
   type WebmAv1Muxer,
   webm_av1_muxer_new,
+}
+
+///|
+using @patented_format_decode {
+  adts_open,
+  flv_aac_sequence,
+  flv_aac_tag,
+  flv_video_head,
+  mpegps_has_pack_header,
+  probe_adts_aac,
+  probe_h264,
+  probe_hevc,
+  probe_loas,
+  type MovEncSample,
+  type MovSubSample,
+}
+
+///|
+using @patented_format_encode {
+  type Mp4TsVideoConfig,
+  fmp4_cenc_media_segment_signed,
+  fmp4_media_segment_signed,
+  hls_h264_annexb,
+  hls_hevc_annexb,
+  mp4_aac_entry,
+  mp4_av_aac_entry,
+  mkv_av_aac_asc,
+  mp4_av_asc,
+  mp4_mux_rates,
 }
 
 ///|

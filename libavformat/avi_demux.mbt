@@ -1489,7 +1489,7 @@ fn avi_playback_open(
           Err(e) => raise DemuxError("avi: " + e)
         }
       "ac3" | "eac3" =>
-        match ac3_open(es, fixed_format=true) {
+        match av_ac3_open_fixed(es) {
           Ok(t) => t.frames
           Err(e) => raise DemuxError("avi: " + e)
         }

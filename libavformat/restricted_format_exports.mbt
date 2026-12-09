@@ -175,3 +175,19 @@ pub using @format_encode {
   webm_uint_body,
   webm_uint_elem,
 }
+///|
+using @format_encode {
+  caf_mux_chunk,
+  caf_mux_descr_len,
+  caf_mux_double,
+  caf_mux_tag,
+  caf_mux_u32be,
+  caf_mux_u64be,
+  flv_audio_header,
+  flv_write_audio_tag,
+  mkv_audio_clusters,
+  mkv_audio_document,
+}
+
+///|
+pub using @format_encode { type MkvAudioEvent }

@@ -21,7 +21,7 @@ pub fn av_caf_mux_ac3(
   priming~ : Int32 = 0,
   valid_frames? : Int64,
 ) -> Result[Bytes, String] {
-  let track = match ac3_open(data, fixed_format=true) {
+  let track = match av_ac3_open_fixed(data) {
     Ok(value) => value
     Err(error) => return Err(error)
   }

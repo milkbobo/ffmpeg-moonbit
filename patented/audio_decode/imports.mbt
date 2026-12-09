@@ -6,6 +6,12 @@ using @shared {
 
 ///|
 using @patented_shared {
+  type AacLayoutChannel,
+  type AacLayoutElement,
+  aac_decode_pce,
+  aac_default_layout,
+  aac_layout_from_elements,
+  aac_parse_audio_specific_config,
   aac_bits1,
   aac_bits10,
   aac_bits11,

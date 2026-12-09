@@ -11,7 +11,7 @@ fn wav_surround_demux(
       wav_dts_demux(track, fmt, data_offset)
     })
   }
-  let track = match ac3_open(payload.to_owned(), fixed_format=true) {
+  let track = match av_ac3_open_fixed(payload.to_owned()) {
     Ok(track) => track
     Err(e) => return Err("wav: invalid AC-3/E-AC-3 payload: " + e)
   }

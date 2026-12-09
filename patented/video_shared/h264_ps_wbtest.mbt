@@ -1,4 +1,4 @@
-// Moved to patented/h264 on 2026-12-08.
+// Moved to patented/video_shared on 2026-12-09 (from patented/h264, 2026-12-08).
 ///|
 /// White-box tests for the H.264 parameter set parser.
 ///

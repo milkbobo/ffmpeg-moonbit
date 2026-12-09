@@ -1,4 +1,4 @@
-// Moved to patented/hevc on 2026-12-08.
+// Moved to patented/video_shared on 2026-12-09 (from patented/hevc, 2026-12-08).
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/hevc/ps.c` (+ `ps.h`), the HEVC
 /// VPS/SPS/PPS parameter set parser, and the extradata walker of
@@ -67,7 +67,7 @@ let hevc_max_cpb_cnt : Int32 = 32
 
 ///|
 /// `AV_PROFILE_HEVC_REXT`. */
-let av_profile_hevc_rext : Int32 = 4
+pub let av_profile_hevc_rext : Int32 = 4
 
 ///|
 /// `HEVC_MAX_PALETTE_PREDICTOR_SIZE`. */
@@ -97,27 +97,27 @@ let default_scaling_list_inter : Array[Int32] = [
 
 ///|
 /// `hevc_sub_width_c[4]`. */
-let hevc_sub_width_c : Array[Int32] = [1, 2, 2, 1]
+pub let hevc_sub_width_c : Array[Int32] = [1, 2, 2, 1]
 
 ///|
 /// `hevc_sub_height_c[4]`. */
-let hevc_sub_height_c : Array[Int32] = [1, 2, 1, 1]
+pub let hevc_sub_height_c : Array[Int32] = [1, 2, 1, 1]
 
 ///|
 /// `ff_hevc_diag_scan4x4_x`. */
-let hevc_diag_scan4x4_x : Array[Int32] = [
+pub let hevc_diag_scan4x4_x : Array[Int32] = [
   0, 0, 1, 0, 1, 2, 0, 1, 2, 3, 1, 2, 3, 2, 3, 3,
 ]
 
 ///|
 /// `ff_hevc_diag_scan4x4_y`. */
-let hevc_diag_scan4x4_y : Array[Int32] = [
+pub let hevc_diag_scan4x4_y : Array[Int32] = [
   0, 1, 0, 2, 1, 0, 3, 2, 1, 0, 3, 2, 1, 3, 2, 3,
 ]
 
 ///|
 /// `ff_hevc_diag_scan8x8_x`. */
-let hevc_diag_scan8x8_x : Array[Int32] = [
+pub let hevc_diag_scan8x8_x : Array[Int32] = [
   0, 0, 1, 0, 1, 2, 0, 1, 2, 3, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5,
   6, 0, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 2, 3, 4, 5, 6, 7, 3, 4, 5, 6, 7,
   4, 5, 6, 7, 5, 6, 7, 6, 7, 7,
@@ -125,7 +125,7 @@ let hevc_diag_scan8x8_x : Array[Int32] = [
 
 ///|
 /// `ff_hevc_diag_scan8x8_y`. */
-let hevc_diag_scan8x8_y : Array[Int32] = [
+pub let hevc_diag_scan8x8_y : Array[Int32] = [
   0, 1, 0, 2, 1, 0, 3, 2, 1, 0, 4, 3, 2, 1, 0, 5, 4, 3, 2, 1, 0, 6, 5, 4, 3, 2, 1,
   0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 7, 6, 5, 4, 3, 2, 7, 6, 5, 4, 3,
   7, 6, 5, 4, 7, 6, 5, 7, 6, 7,
@@ -232,8 +232,8 @@ fn new_hevc_window() -> HevcWindow {
 
 ///|
 /// `ShortTermRPS`. */
-pub struct HevcStRps {
-  mut delta_poc : Array[Int32]
+pub(all) struct HevcStRps {
+  delta_poc : Array[Int32]
   mut used : UInt32
   mut delta_idx : Int32
   mut num_negative_pics : Int32
@@ -247,7 +247,7 @@ pub struct HevcStRps {
 
 ///|
 /// Zero `ShortTermRPS`. */
-fn new_hevc_st_rps() -> HevcStRps {
+pub fn new_hevc_st_rps() -> HevcStRps {
   {
     delta_poc: Array::make(32, 0),
     used: 0U,
@@ -2294,7 +2294,7 @@ pub struct HevcExtradataInfo {
 
 ///|
 /// Decode VPS/SPS/PPS NALs from an extradata packet (SEI is skipped). */
-fn hevc_decode_extradata_nals(
+pub fn hevc_decode_extradata_nals(
   pkt : H2645Packet,
   ps : HevcParamSets,
   apply_defdispwin : Bool,

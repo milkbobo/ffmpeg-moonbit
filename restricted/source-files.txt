@@ -172,9 +172,12 @@ restricted/format_decode/swf_demux.mbt
 restricted/format_decode/wv_demux.mbt
 restricted/format_decode/xwma_demux.mbt
 restricted/format_decode/y4m_decode.mbt
+restricted/format_encode/caf_write_helpers.mbt
+restricted/format_encode/flv_audio_write.mbt
 restricted/format_encode/imports.mbt
 restricted/format_encode/ivf_mux.mbt
 restricted/format_encode/matroska_index_mux.mbt
+restricted/format_encode/mkv_audio_write.mbt
 restricted/format_encode/mkv_still_mux.mbt
 restricted/format_encode/mkv_subtitle_mux.mbt
 restricted/format_encode/moon.pkg
@@ -194,6 +197,7 @@ restricted/format_shared/codec_tags.mbt
 restricted/format_shared/flac_tags.mbt
 restricted/format_shared/format_helpers.mbt
 restricted/format_shared/id3v2_tags.mbt
+restricted/format_shared/media_type.mbt
 restricted/format_shared/moon.pkg
 restricted/format_shared/raw_audio_types.mbt
 restricted/format_shared/rawvideo_core.mbt

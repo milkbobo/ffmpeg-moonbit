@@ -266,7 +266,8 @@ pub fn av_caf_open(data : Bytes) -> Result[CafDemux, String] {
         )
       }
       "aac " | "aacl" => {
-        guard caf_aac_cookie(kuki) is Some(asc) else {
+        guard @patented_format_decode.caf_aac_cookie(kuki, caf_descr_len)
+          is Some(asc) else {
           return Err("caf: invalid AAC magic cookie")
         }
         let parsed = match @libavcodec.aac_parse_audio_specific_config(asc) {

@@ -460,7 +460,10 @@ pub fn ff_hevc_decode_slice_header(
         st_idx = gb.read(bits).reinterpret_as_int()
       }
       let src = sps.st_rps[st_idx]
-      st_rps.delta_poc = src.delta_poc
+      // delta_poc is not writable across packages; copy the array contents.
+      for i in 0..<src.delta_poc.length() {
+        st_rps.delta_poc[i] = src.delta_poc[i]
+      }
       st_rps.used = src.used
       st_rps.num_negative_pics = src.num_negative_pics
       st_rps.num_delta_pocs = src.num_delta_pocs

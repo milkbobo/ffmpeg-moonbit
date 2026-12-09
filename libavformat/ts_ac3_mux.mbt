@@ -7,7 +7,7 @@
 /// }
 /// ```
 pub fn av_ts_mux_ac3(data : Bytes) -> Result[Bytes, String] {
-  let track = match ac3_open(data, fixed_format=true) {
+  let track = match av_ac3_open_fixed(data) {
     Ok(value) => value
     Err(error) => return Err(error)
   }

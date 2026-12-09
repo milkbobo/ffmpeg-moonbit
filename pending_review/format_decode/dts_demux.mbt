@@ -16,7 +16,7 @@ pub struct DtsTrack {
 
 ///|
 pub fn dts_has_extension(src : BytesView) -> Bool {
-  src is [0x64, 0x58, 0x20, 0x25, ..]
+  @pending_shared.dts_has_extension(src)
 }
 
 ///|
@@ -39,15 +39,7 @@ fn dts_find_start(
 
 ///|
 pub fn dts_next_boundary(data : BytesView, end : Int32) -> Int32 {
-  // Some streams align packets to a 32-bit boundary. Do not include padding in
-  // the packet and never skip a nonzero byte (including a partial sync word).
-  let limit = (data.length() - end).min(3)
-  for i in 0..<limit {
-    if data[end + i] != 0 {
-      return end + i
-    }
-  }
-  end + limit
+  @pending_shared.dts_next_boundary(data, end)
 }
 
 ///|

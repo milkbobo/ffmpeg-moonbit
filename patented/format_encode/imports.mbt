@@ -1,12 +1,23 @@
 ///|
 using @format_shared {
   aiff_mux_u32be,
+  id3_skip,
   tag,
   utf8_from_string,
 }
 
 ///|
 using @restricted_format_encode {
+  caf_mux_chunk,
+  caf_mux_descr_len,
+  caf_mux_double,
+  caf_mux_tag,
+  caf_mux_u32be,
+  caf_mux_u64be,
+  flv_audio_header,
+  flv_write_audio_tag,
+  type MkvAudioEvent,
+  mkv_audio_document,
   mkv_sint_elem,
   mkv_seekhead_cues,
   mp4_box,
@@ -15,6 +26,7 @@ using @restricted_format_encode {
   mp4_full_box,
   mp4_language_code,
   mp4_matrix,
+  mp4_opus_entry,
   mp4_tag,
   mp4_u16,
   mp4_u32,

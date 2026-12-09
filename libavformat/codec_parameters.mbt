@@ -3,12 +3,11 @@
 ///
 /// This is the MoonBit equivalent of what `mov_read_trak` / `matroska_parse_tracks`
 /// hand to `avcodec_parameters_from_context`: it combines the container's
-/// declared geometry/sample rate with the codec-specific extradata parser
-/// (`avcC`/`hvcC`/AudioSpecificConfig) from libavcodec. MP4/MOV and Matroska
-/// therefore expose the same `CodecParameters` shape used by this port.
-///
-/// `H264Sps`/`HevcSps` are parsed copies: the parameter-set store lives in
-/// libavcodec and is not retained in `CodecParameters`.
+/// declared geometry/sample rate with the codec-specific extradata parsers.
+/// The H.264/HEVC SPS walk lives in `patented/format_decode`, the AV1/VP9
+/// configuration records too; the audio parsers stay behind the libavcodec
+/// facade. MP4/MOV and Matroska therefore expose the same `CodecParameters`
+/// shape used by this port.
 
 ///|
 /// Codec parameters as far as the demuxing slices need them. */
@@ -69,74 +68,7 @@ fn new_codec_parameters(codec : String) -> CodecParameters {
 ///|
 /// FFmpeg's native-endian pixel-format names for 4:2:0/4:2:2/4:4:4/gray. */
 fn pix_fmt_name(chroma : Int32, depth : Int32) -> String {
-  let base = match chroma {
-    0 => "gray"
-    1 => "yuv420p"
-    2 => "yuv422p"
-    3 => "yuv444p"
-    _ => ""
-  }
-  if base == "" {
-    return ""
-  }
-  if depth == 8 {
-    base
-  } else {
-    let suffix = "le"
-    base + depth.to_string() + suffix
-  }
-}
-
-///|
-/// AV1 `av1C` record: profile, level, bit depth and chroma format. */
-pub fn av1c_parse(extra : Bytes) -> (Int32, Int32, Int32, Int32)? {
-  if extra.length() < 4 {
-    return None
-  }
-  if (extra[0].to_int() & 0x80) == 0 {
-    return None
-  }
-  let profile = extra[1].to_int() >> 5
-  let level = extra[1].to_int() & 0x1F
-  let high_bitdepth = (extra[2].to_int() >> 6) & 1
-  let twelve_bit = (extra[2].to_int() >> 5) & 1
-  let monochrome = (extra[2].to_int() >> 4) & 1
-  let sx = (extra[2].to_int() >> 3) & 1
-  let sy = (extra[2].to_int() >> 2) & 1
-  let depth = if high_bitdepth != 0 {
-    if twelve_bit != 0 {
-      12
-    } else {
-      10
-    }
-  } else {
-    8
-  }
-  let chroma = if monochrome != 0 {
-    0
-  } else if sx != 0 && sy != 0 {
-    1
-  } else if sx != 0 {
-    2
-  } else {
-    3
-  }
-  Some((profile, level, depth, chroma))
-}
-
-///|
-/// VP9 `vpcC` (ISO/IEC 14496-15) record: version, profile, level,
-/// bit depth and chroma subsampling. */
-pub fn vp9_parse_vpcc(extra : Bytes) -> (Int32, Int32, Int32, Int32)? {
-  if extra.length() < 4 {
-    return None
-  }
-  let profile = extra[1].to_int()
-  let level = extra[2].to_int()
-  let packed = extra[3].to_int()
-  let depth = (packed >> 4) & 0x0F
-  let chroma = (packed >> 1) & 0x07
-  Some((profile, level, depth, chroma))
+  @patented_format_decode.pix_fmt_name(chroma, depth)
 }
 
 ///|
@@ -154,30 +86,6 @@ pub fn opus_head_parse(extra : Bytes) -> (Int32, Int32, Int32)? {
       )
     Err(_) => None
   }
-}
-
-///|
-/// Find the first SPS in the id-indexed store (C's `ps->sps_list` walk). */
-fn first_h264_sps(ps : @libavcodec.H264ParamSets) -> @libavcodec.H264Sps? {
-  for i = 0; i < @libavcodec.max_sps_count; i = i + 1 {
-    match ps.sps_list[i] {
-      Some(sps) => return Some(sps)
-      None => ()
-    }
-  }
-  None
-}
-
-///|
-/// Find the first HEVC SPS. */
-fn first_hevc_sps(ps : @libavcodec.HevcParamSets) -> @libavcodec.HevcSps? {
-  for i = 0; i < @libavcodec.hevc_max_sps_count; i = i + 1 {
-    match ps.sps_list[i] {
-      Some(sps) => return Some(sps)
-      None => ()
-    }
-  }
-  None
 }
 
 ///|
@@ -205,86 +113,56 @@ pub fn codec_parameters_from_extradata(
     return p
   }
   if codec == "h264" {
-    let ps = @libavcodec.new_h264_param_sets()
-    match @libavcodec.ff_h264_decode_extradata(extra, ps) {
-      Err(_) => return p
-      Ok(_) => ()
-    }
-    match first_h264_sps(ps) {
+    match @patented_format_decode.h264_container_params(extra) {
       None => return p
-      Some(sps) => {
-        p.profile = sps.profile_idc
-        p.level = sps.level_idc
-        p.chroma_format = sps.chroma_format_idc
-        p.bit_depth = sps.bit_depth_luma
-        p.pix_fmt = pix_fmt_name(sps.chroma_format_idc, sps.bit_depth_luma)
-        let w = 16 * sps.mb_width - sps.crop_left - sps.crop_right
-        let h = 16 * sps.mb_height - sps.crop_top - sps.crop_bottom
-        if w > 0 {
-          p.width = w
+      Some(v) => {
+        p.profile = v.profile
+        p.level = v.level
+        p.chroma_format = v.chroma_format
+        p.bit_depth = v.bit_depth
+        p.pix_fmt = v.pix_fmt
+        if v.width > 0 {
+          p.width = v.width
         }
-        if h > 0 {
-          p.height = h
+        if v.height > 0 {
+          p.height = v.height
         }
-        if sps.timing_info_present_flag != 0 && sps.num_units_in_tick > 0 {
-          p.fps_num = sps.time_scale
-          p.fps_den = 2 * sps.num_units_in_tick
-        }
-        p.sar_num = sps.vui.sar_num
-        p.sar_den = sps.vui.sar_den
+        p.fps_num = v.fps_num
+        p.fps_den = v.fps_den
+        p.sar_num = v.sar_num
+        p.sar_den = v.sar_den
         p.extradata_parsed = true
       }
     }
   } else if codec == "hevc" {
-    let ps = @libavcodec.new_hevc_param_sets()
-    match @libavcodec.ff_hevc_decode_extradata(extra, ps, true) {
-      Err(_) => return p
-      Ok(_) => ()
-    }
-    match first_hevc_sps(ps) {
+    match @patented_format_decode.hevc_container_params(extra) {
       None => return p
-      Some(sps) => {
-        p.profile = sps.ptl.general_ptl.profile_idc
-        p.level = sps.ptl.general_ptl.level_idc
-        p.chroma_format = sps.chroma_format_idc
-        p.bit_depth = sps.bit_depth
-        p.pix_fmt = sps.pix_fmt
-        let w = sps.width -
-          sps.output_window.left_offset -
-          sps.output_window.right_offset
-        let h = sps.height -
-          sps.output_window.top_offset -
-          sps.output_window.bottom_offset
-        if w > 0 {
-          p.width = w
+      Some(v) => {
+        p.profile = v.profile
+        p.level = v.level
+        p.chroma_format = v.chroma_format
+        p.bit_depth = v.bit_depth
+        p.pix_fmt = v.pix_fmt
+        if v.width > 0 {
+          p.width = v.width
         }
-        if h > 0 {
-          p.height = h
+        if v.height > 0 {
+          p.height = v.height
         }
-        if sps.vui.vui_timing_info_present_flag != 0 &&
-          sps.vui.vui_num_units_in_tick > 0 {
-          p.fps_num = sps.vui.vui_time_scale
-          p.fps_den = sps.vui.vui_num_units_in_tick
-        }
-        p.sar_num = sps.vui.common.sar_num
-        p.sar_den = sps.vui.common.sar_den
+        p.fps_num = v.fps_num
+        p.fps_den = v.fps_den
+        p.sar_num = v.sar_num
+        p.sar_den = v.sar_den
         p.extradata_parsed = true
       }
     }
-  } else if codec == "av1" {
-    match av1c_parse(extra) {
-      Some((profile, level, depth, chroma)) => {
-        p.profile = profile
-        p.level = level
-        p.bit_depth = depth
-        p.chroma_format = chroma
-        p.pix_fmt = pix_fmt_name(chroma, depth)
-        p.extradata_parsed = true
-      }
-      None => ()
+  } else if codec == "av1" || codec == "vp9" {
+    let config = if codec == "av1" {
+      av1c_parse(extra)
+    } else {
+      vp9_parse_vpcc(extra)
     }
-  } else if codec == "vp9" {
-    match vp9_parse_vpcc(extra) {
+    match config {
       Some((profile, level, depth, chroma)) => {
         p.profile = profile
         p.level = level
@@ -328,16 +206,9 @@ pub fn codec_parameters_from_extradata(
       None => ()
     }
   } else if codec == "aac" {
-    let mut cfg = @libavcodec.new_mpeg4_audio_config()
-    match @libavcodec.ff_mpeg4audio_get_config(cfg, extra, true) {
+    let cfg = match @patented_format_decode.aac_container_config(extra) {
+      Ok(v) => v
       Err(_) => return p
-      Ok(_) => ()
-    }
-    if cfg.object_type == 2 && cfg.chan_config == 0 {
-      match @libavcodec.aac_parse_audio_specific_config(extra) {
-        Ok(parsed) => cfg = parsed.config
-        Err(_) => return p
-      }
     }
     p.profile = cfg.object_type
     if cfg.sample_rate > 0 {
