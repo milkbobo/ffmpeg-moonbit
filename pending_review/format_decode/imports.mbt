@@ -19,3 +19,8 @@ using @format_shared {
   type RawAudioFrame,
   type RawAudioTrack,
 }
+
+///|
+/// The SMJPEG signature moved to `pending_review/shared` on 2026-12-09 so the
+/// write package can emit it without depending on this read package.
+pub using @pending_shared { smjpeg_magic }

@@ -18,3 +18,17 @@ using @restricted_format_encode {
 
 ///|
 pub using @opus_mp4_write { type Mp4OpusMuxer, mp4_opus_entry, mp4_opus_muxer_new }
+
+///|
+using @format_shared {
+  aiff_mux_tag,
+  aiff_mux_u16be,
+  aiff_mux_u32be,
+}
+
+///|
+using @restricted_format_encode {
+  wav_mux_tag,
+  wav_mux_u16,
+  wav_mux_u32,
+}

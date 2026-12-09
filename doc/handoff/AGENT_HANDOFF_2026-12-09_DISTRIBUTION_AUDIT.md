@@ -82,6 +82,20 @@
 - `h264_raw` 维持 15 个：访问单元分组要与解码器共用切片头指纹，`H264SliceHeader`/`ff_h264_decode_slice_header` 位于 `h264_slice.mbt`（解码器核心），按审计「编码器内部对重建核的复用是独立的设计约束」保留双向包依赖。
 - 验证：`moon check --target wasm` 0 errors；`patented/hevc` 204/204、`patented/av1` 27/27、`patented/video_shared` 35/35、`patented/format_decode` 5/5、`libavformat` 1374/1374；署名检查 51 个文件通过。
 
+### 已完成：容器归位表第 1 行（游戏容器写入）
+
+| 实体 | 原位置 | 现位置 |
+| --- | --- | --- |
+| CRI ADX 头（54 字节）与结束块 | `libavformat/adx_demux.mbt` 的 `DecodedAudio::to_adx` | `pending_review/format_encode/game_container_write.mbt` 的 `adx_write_container` |
+| Nintendo AST `STRM`/`BLCK` 写入 | `libavformat/ast_audio.mbt` | 同文件的 `ast_write_container`（带本地 round-to-nearest-even 量化，字节不变） |
+| Loki SMJPEG `_SND`/`sndD` 写入 | `libavformat/smjpeg_audio.mbt` | 同文件的 `smjpeg_pcm_write` |
+| Argonaut CVG 头、校验和与载荷 | `pending_review/format_decode/dcstr_musx_cvg_demux.mbt` | 同文件的 `av_argo_cvg_mux`（读取包不再持有写入器） |
+
+- 三个 `DecodedAudio::to_*` 方法留在门面（类型归属门面，方法不能跨包）：保留原有的声道/采样率校验与 `@swr` 转换，ADX 仍在门面调用 `@libavcodec.encode_adx_blocks`，其余把参数交给写入包。错误文本原样透传。
+- SMJPEG 文件签名下沉 `pending_review/shared/smjpeg_shared.mbt`，读包用 `pub using @pending_shared` 继续导出，写包直接引用，两个方向包互不依赖。
+- `libavformat/pending_format_exports.mbt` 新增 `@pending_format_encode` 导出块，`av_argo_cvg_mux` 从读包块移入，公开入口名不变。
+- 验证：`moon check --target wasm` 0 errors；`libavformat` 1374/1374（含 ADX/AST/SMJPEG/CVG 与 FFmpeg 样本的逐字节回环）、`pending_review/format_encode` 2/2、`pending_review/format_decode` 3/3；两个方向包独立构建闭包互不包含对方；署名检查 51 个文件通过。
+
 ### 未完成（下一步）
 
 1. 第 3 条容器归位表五行：游戏容器写入（ADX/AST/SMJPEG/CVG）、MXF/TS/AVI/FLV 视频读取、WAV/AVI/CAF 的 AAC 读取、FLV/RealMedia 待核音频读取、Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。

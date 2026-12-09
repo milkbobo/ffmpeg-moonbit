@@ -17,7 +17,6 @@ pub using @pending_format_decode {
   av_ads_probe,
   av_aix_open,
   av_aix_probe,
-  av_argo_cvg_mux,
   av_argo_cvg_open,
   av_argo_cvg_probe,
   av_bfstm_open,
@@ -187,6 +186,15 @@ pub using @pending_format_encode { type RmAudioMuxer, rm_audio_muxer_new }
 
 ///|
 using @pending_format_decode { wav_probe_dts_cd }
+
+///|
+/// Game/console private container writers (`pending_review/format_encode`).
+pub using @pending_format_encode {
+  av_argo_cvg_mux,
+  adx_write_container,
+  ast_write_container,
+  smjpeg_pcm_write,
+}
 
 ///|
 pub using @pending_format_encode { mp4_ac3_muxer_new, mp4_eac3_muxer_new }

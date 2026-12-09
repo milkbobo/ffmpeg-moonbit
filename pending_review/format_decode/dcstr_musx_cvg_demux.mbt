@@ -42,14 +42,6 @@ fn ca_be32(data : Bytes, off : Int32) -> UInt32 {
 }
 
 ///|
-fn ca_push_le32(out : Array[Byte], v : UInt32) -> Unit {
-  out.push((v & 0xffU).to_byte())
-  out.push(((v >> 8) & 0xffU).to_byte())
-  out.push(((v >> 16) & 0xffU).to_byte())
-  out.push(((v >> 24) & 0xffU).to_byte())
-}
-
-///|
 fn ca_match(data : Bytes, off : Int32, tag : String) -> Bool {
   let n = tag.length()
   if off < 0 || off + n > data.length() {
@@ -344,40 +336,4 @@ pub fn av_argo_cvg_open(data : Bytes) -> Result[ConsoleAudioDemux, String] {
     metadata,
     packets,
   })
-}
-
-///|
-/// Mux mono `adpcm_psx` blocks (multiples of 16 bytes) into an Argonaut Games
-/// CVG container with exact byte-sum checksum (`argo_cvg.c: ff_argo_cvg_muxer`).
-pub fn av_argo_cvg_mux(
-  adpcm_psx_blocks : Bytes,
-  loop_flag~ : Bool = false,
-  reverb~ : Bool = true,
-) -> Result[Bytes, String] {
-  let len = adpcm_psx_blocks.length()
-  if len % 16 != 0 {
-    return Err("argo_cvg: payload size must be a multiple of 16")
-  }
-  let lp : UInt32 = if loop_flag { 1U } else { 0U }
-  let rv : UInt32 = if reverb { 1U } else { 0U }
-  let size : UInt32 = (len + 8).reinterpret_as_uint()
-  let mut checksum : UInt32 = lp + rv
-  for i = 0; i < len; i = i + 1 {
-    checksum = checksum + adpcm_psx_blocks[i].to_uint()
-  }
-  checksum = checksum +
-    (size & 0xffU) +
-    ((size >> 8) & 0xffU) +
-    ((size >> 16) & 0xffU) +
-    ((size >> 24) & 0xffU)
-
-  let out : Array[Byte] = Array(capacity=12 + len + 4)
-  ca_push_le32(out, size)
-  ca_push_le32(out, lp)
-  ca_push_le32(out, rv)
-  for i = 0; i < len; i = i + 1 {
-    out.push(adpcm_psx_blocks[i])
-  }
-  ca_push_le32(out, checksum)
-  Ok(Bytes::from_array(out))
 }
