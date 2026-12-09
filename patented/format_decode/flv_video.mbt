@@ -83,3 +83,22 @@ pub fn flv_video_head(
     }),
   )
 }
+
+///|
+/// Legacy H.264/HEVC video tags carry a signed 24-bit composition time offset
+/// before every payload, sequence headers included
+/// (`flvdec.c: flv_read_packet`). Returns the offset and the payload
+/// position after it.
+pub fn flv_video_cts(
+  data : Bytes,
+  pos : Int32,
+  end : Int32,
+) -> Result[(Int32, Int32), String] {
+  if end - pos < 3 {
+    return Err("flv: truncated video tag")
+  }
+  let raw = (data[pos].to_int() << 16) |
+    (data[pos + 1].to_int() << 8) |
+    data[pos + 2].to_int()
+  Ok(((raw << 8) >> 8, pos + 3))
+}

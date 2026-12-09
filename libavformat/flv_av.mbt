@@ -400,13 +400,12 @@ pub fn av_flv_open(data : Bytes) -> Result[FlvFile, String] {
     if head.has_cts {
       // Legacy H.264/HEVC tags carry a composition time before every payload,
       // sequence headers included.
-      if end - payload < 3 {
-        return Err("flv: truncated video tag")
+      let (cts, next) = match flv_video_cts(data, payload, end) {
+        Ok(v) => v
+        Err(e) => return Err(e)
       }
-      // Composition time offset is a signed 24-bit value.
-      let cts = (flv_u24be(data, payload) << 8) >> 8
       pts = dts + cts.to_int64()
-      payload += 3
+      payload = next
     }
     if head.pkt_type == 0 {
       // Later sequence headers only refresh in-band parameter sets.

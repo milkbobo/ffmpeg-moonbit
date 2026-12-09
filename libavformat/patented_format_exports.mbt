@@ -165,6 +165,8 @@ using @patented_format_decode {
   flv_aac_sequence,
   flv_aac_tag,
   flv_video_head,
+  flv_video_cts,
+  avi_h264_annexb_payload,
   mpegps_has_pack_header,
   probe_adts_aac,
   probe_h264,

@@ -1541,8 +1541,7 @@ fn avi_playback_open(
             Ok(b) => b
             Err(e) => raise DemuxError(e)
           }
-          let annexb = payload[0] == 0 && payload[1] == 0 &&
-            (payload[2] == 1 || (payload[2] == 0 && payload[3] == 1))
+          let annexb = avi_h264_annexb_payload(payload)
           if annexb {
             annexb_seed[track.index] = payload
           }
