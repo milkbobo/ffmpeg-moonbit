@@ -136,6 +136,29 @@
 - 新增 `flv_audio_read_wbtest.mbt`（Nellymoser 四种速率、残块、AC-3 头错误）与 `realmedia_genr_wbtest.mbt`（整除校验、y=0/1/2 三行落位）。`libavformat` 的 Cook 端到端解码与 Nellymoser 用例保留；尚未找到 ATRAC3 载荷的端到端素材，只有共享落位公式的单元回归。
 - 验证：`moon check --target wasm` 0 errors（225 warnings）；`libavformat` 1375/1375、`pending_review/format_decode` 8/8；署名检查 51 个文件通过。
 
+### 已完成：容器归位表最后一行（Opus 封装，提交 `c93c904`）
+
+| 实体 | 原位置 | 现位置 |
+| --- | --- | --- |
+| PMT 的 DVB Opus 扩展描述符（0x7F／0x80 通道配置）读取 | `patented/format_decode/mpegts.mbt` 的 `ts_parse_descriptors` 0x7F 分支 | `pending_review/opus_shared/ts_pmt.mbt` 的 `ts_opus_descriptor_config` |
+| PMT 的 DVB Opus 扩展描述符合成 | `patented/format_encode/ts_mux.mbt` 的内联 4 字节 | 同上 `ts_pmt.mbt` 的 `ts_opus_pmt_descriptor` |
+| Opus 专用 80 ms `SeekPreRoll`（0x56BB） | `libavformat/mkv_av_mux.mbt` 的内联写入 | `pending_review/format_encode/webm_opus_write.mbt` 的 `webm_opus_seek_preroll`，独立 Opus 写入器与 A/V Matroska 门面共用 |
+
+- 描述符读写成对落 `pending_review/opus_shared`（Opus 整组共享层）：`patented/format_encode` 不能反向依赖 `pending_review/format_encode`（现有依赖是待核写侧引专利 TS 写入器），读写两方向共用一份布局定义；patented 的 TS 读写包各加 `opus_shared` 导入接入。
+- `av_ts_mux_opus`（待核 TS 写入）经 `audio_opus_config: Some(channels)` 复用同一合成，行为不变。
+- 验证：`moon check --target wasm` 0 errors（225 warnings，与基线一致）；`opus_shared` 6/6（新增描述符读写往返用例）、`patented/format_decode` 10/10、`patented/format_encode` 1/1、`pending_review/format_encode` 2/2、`pending_review/format_decode` 8/8、`libavformat` 1375/1375（含 TS Opus 读→写→读往返与 Matroska Opus 重封装）；空目录独立构建：`patented/format_decode` 28 个 `.core`（新增 `opus_shared`，无任何 `*_encode`）、`patented/format_encode` 17、`pending_review/format_encode` 19、`pending_review/format_decode` 23；署名检查 51 个文件通过。
+
+### 已完成：分发清单补记（提交 `fad8bbb`）
+
+- WMA：第 1.2 章 WMA v1/v2 行改「解码 + v1/v2 编码」，`restricted/audio_encode/` 行补 `WMA v1/v2`（`wma_encode_wbtest.mbt` 已有与 FFmpeg wmav1 逐字节对照的测试）；第 5.2 章 `audio_{decode,encode}` 与 WMA v1/v2 归位行口径本就一致，未动。
+- OMA：ATRAC3/ATRAC3plus 行改「读取 + 写入（OMA 容器重封装）」，写明读侧 7 种 codec 识别、写侧 5 种重封装；第 4 章待核容器行注明 oma 的读写实现都在门面、未入受限快照，所载编码按各自条目归类。
+
+### 已完成：发布侧本地核对
+
+- 白名单一致性复验通过（374 路径与 `git ls-files -- restricted` 逐项一致；Windows 本地需 `--strip-trailing-cr`，CI 的 Linux diff 无此问题）。按 CI 步骤复现快照：381 个文件 = 374 白名单 + `moon.mod`、`LICENSE.md`、`LEGAL.md`、`COPYING.LGPLv2.1`、`COPYING.LGPLv3`、`doc/FORMAT_DISTRIBUTION.md` + 根 `README.md`。
+- 在快照内模拟「独立源码提交」：`git init` + 提交后 `git archive` 导出清单与快照 381 个文件一致；`npm pack --dry-run`（`files: ["**"]`）连同起草的 `package.json` 共 382 个文件与 archive 一致；374 个受限文件与工作区逐字节一致（`cmp` 全量），署名检查覆盖的 15 个 `restricted/` 文件全部在快照内，LICENSE/LEGAL/COPYING 齐全。核对产物只在 `.scratch/release_check_20261209/`，`package.json` 草稿未入主仓。
+- 剩余动作需要发布授权：定受限 npm 包名与版本号，把审查后的快照生成为孤儿提交，受限 tag 指向该提交；包名与版本未定前，`package.json` 保持核对草稿。
+
 ### 本轮提交序列
 
 | 提交 | 内容 |
@@ -148,12 +171,12 @@
 | `64ca6a3` | MXF 与 TS 的视频关键帧判定 |
 | `afb2054` | AAC 容器读取的识别与配置合成 |
 | `f1d17df` | FLV 与 RealMedia 的待核音频读取 |
+| `c93c904` | Opus 的 PMT 描述符与 MKV SeekPreRoll 移入 Opus 组 |
+| `fad8bbb` | 分发清单补记 WMA v1 编码与 OMA 读写路径 |
 
 全部在本地 `master`，尚未推送。
 
 ### 未完成（下一步）
 
-1. 第 3 条容器归位表最后一行（Opus 封装）：Matroska A/V 门面 `mkv_av_mux.mbt` 的 80 ms `SeekPreRoll` 归待核写入包（独立 Opus 写入器 `pending_review/format_encode/webm_opus_write.mbt` 已实现同一规则）；PMT 的 Opus 描述符按方向从 `patented/format_decode/mpegts.mbt` 与 `patented/format_encode/ts_mux.mbt` 提取，通过 TS 容器接入。
-2. 分发清单补记 WMA v1 编码、OMA 读写路径归属。
-3. 发布侧：从审查后的受限快照生成独立源码提交，让受限 tag 指向该提交；核对 `git archive` 与 `npm pack --dry-run` 的实际文件清单，并附上适用许可证与上游声明。
-4. 经尧哥确认后推送本地 `master`。
+1. 经尧哥确认后推送本地 `master`（迁移与清单工作至此全部完成）。
+2. 发布授权：定受限 npm 包名与版本号，从审查后的快照生成孤儿源码提交，受限 tag 指向该提交；`git archive` 与 `npm pack --dry-run` 的清单一致性已本地核验（见上节），届时只需按同法复验。
