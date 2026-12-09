@@ -71,8 +71,18 @@
 - `h264_raw` 现有闭包 15 个，已无 `format_decode`、`pending_review/audio_decode`、`ac3_shared`、`opus_shared`；余下为 `patented/h264` 及其 SIMD（编码器复用的双向包）。
 - 验证：`moon check --target wasm` 0 errors（223 warnings，与改动前一致）；`patented/video_shared` 35/35、`patented/format_decode` 5/5、`patented/mpeg12_decode` 3/3、`libavformat` 1374/1374；受限快照 CLI/只读/只写 11/16/11 逐项匹配；署名检查 51 个文件通过。
 
+### 已完成：视频读取包的双向依赖（提交 `17ba32f`）
+
+| 包 | 基线 `.core` | 现在 | 处理 |
+| --- | --- | --- | --- |
+| `patented/format_decode/video_packet` | 66 | 13 | HEVC 访问单元分组整文件迁入 `patented/video_shared/hevc_au.mbt`（连 `hevc_is_irap`/`hevc_is_idr`/`hevc_ceil_log2` 三个帮手）；AV1 序列头解析从 `av1.mbt` 抽成 `video_shared/av1_seq.mbt`（`Av1SequenceParameters`、`av1_leb128`、颜色配置、OBU 遍历、`av1_parse_sequence_header`）；两个双向包依赖删除 |
+
+- `hevc`、`av1` 各以 `pub using @video_shared` 继续导出原符号，`hevc_slice.mbt` 与 av1 编解码器改用公共包实现；`libavcodec/patented_exports.mbt`、`wasm_probe` 表面与 `libavformat` 调用点零改动。
+- `video_packet` 现有闭包只剩 `video_shared`、`video_decode`、`mpeg12_decode` 与 VP9 解码 SIMD。
+- `h264_raw` 维持 15 个：访问单元分组要与解码器共用切片头指纹，`H264SliceHeader`/`ff_h264_decode_slice_header` 位于 `h264_slice.mbt`（解码器核心），按审计「编码器内部对重建核的复用是独立的设计约束」保留双向包依赖。
+- 验证：`moon check --target wasm` 0 errors；`patented/hevc` 204/204、`patented/av1` 27/27、`patented/video_shared` 35/35、`patented/format_decode` 5/5、`libavformat` 1374/1374；署名检查 51 个文件通过。
+
 ### 未完成（下一步）
 
-1. `video_packet` 对 `patented/hevc`、`patented/av1` 的双向依赖，以及 `h264_raw` 对 `patented/h264` 的双向依赖：按实际读取入口拆出 NAL 分包、SPS/PPS 解析与关键帧判定到读取或公共包，再复验闭包。
-2. 第 3 条容器归位表五行：游戏容器写入（ADX/AST/SMJPEG/CVG）、MXF/TS/AVI/FLV 视频读取、WAV/AVI/CAF 的 AAC 读取、FLV/RealMedia 待核音频读取、Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。
-3. 分发清单补记 WMA v1 编码、OMA 读写路径归属；发布侧建立受限快照 tag 与 npm 源码包清单校验。
+1. 第 3 条容器归位表五行：游戏容器写入（ADX/AST/SMJPEG/CVG）、MXF/TS/AVI/FLV 视频读取、WAV/AVI/CAF 的 AAC 读取、FLV/RealMedia 待核音频读取、Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。
+2. 分发清单补记 WMA v1 编码、OMA 读写路径归属；发布侧建立受限快照 tag 与 npm 源码包清单校验。
