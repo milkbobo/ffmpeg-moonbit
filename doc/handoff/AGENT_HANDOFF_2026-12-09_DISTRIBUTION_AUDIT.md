@@ -96,7 +96,23 @@
 - `libavformat/pending_format_exports.mbt` 新增 `@pending_format_encode` 导出块，`av_argo_cvg_mux` 从读包块移入，公开入口名不变。
 - 验证：`moon check --target wasm` 0 errors；`libavformat` 1374/1374（含 ADX/AST/SMJPEG/CVG 与 FFmpeg 样本的逐字节回环）、`pending_review/format_encode` 2/2、`pending_review/format_decode` 3/3；两个方向包独立构建闭包互不包含对方；署名检查 51 个文件通过。
 
+### 已完成：容器归位表第 2 行（视频读取）
+
+| 实体 | 原位置 | 现位置 |
+| --- | --- | --- |
+| FLV H.264／HEVC 有符号 24 位组成时间偏移 | `libavformat/flv_av.mbt` | `patented/format_decode/flv_video.mbt` 的 `flv_video_cts` |
+| AVI H.264 Annex B 首包识别 | `libavformat/avi_demux.mbt` | `patented/format_decode/avi_video.mbt` 的 `avi_h264_annexb_payload` |
+| MXF 首个 VCL NAL 关键帧判定（H.264／HEVC）与 MPEG-1/2 图像类型 | `libavformat/mxf_demux.mbt` 的 `mxf_is_keyframe` | `patented/format_decode/video_packet/video_keyframe.mbt` 的 `mxf_essence_keyframe` |
+| TS 的 H.264 IDR、HEVC IRAP 判定 | `patented/format_decode/h264_hevc_probe.mbt` | 同上的 `ts_h264_is_idr`、`ts_hevc_is_irap` |
+| TS 的 VP9／AV1 关键帧判定 | `libavformat/playback_ts.mbt` 直接调 `@libavcodec` | 同上的 `ts_video_keyframe` |
+
+- TS 视频包的关键帧规则集中到 `ts_video_keyframe`：H.264 查 IDR、HEVC 查 IRAP、VP9 用 `patented/video_decode` 的帧头解析、AV1 用新增的 `patented/video_shared` 的 `av1_frame_is_keyframe`。MPEG-1/2 仍取解复用器自身的 `is_keyframe`，这段索引数据留门面。
+- AV1 帧类型读取放进共享包而不是 `patented/av1`：`av1_frame_is_keyframe` 只读 `uncompressed_header` 的头两个字段（reduced still-picture 序列恒为关键帧、`show_existing_frame` 与解码器解析一致按帧类型 0 处理、其余看 `frame_type == KEY_FRAME`）。`video_packet` 闭包维持 13 个 `.core`，没有把 AV1 编解码包拉回读取侧，此前「删除两个双向包依赖」的结论不被回退。
+- `patented/format_decode` 只剩 `hevc_hvcc_paramsets`、`hevc_is_annexb` 两个纯码流帮手，不再持有任何关键帧判定。
+- 回归：`patented/format_decode/video_packet` 新增 `video_keyframe_wbtest.mbt`（H.264 IDR／非 IDR、HEVC IRAP／TRAIL、MXF 首个 VCL NAL 与「其余编解码一律关键帧」）；`libavformat/codec_headers_wbtest.mbt` 新增 VP9（IVF 参考流首帧）与 AV1（WebM 首帧／次帧）的 TS 规则用例。
+- 验证：`moon check --target wasm` 0 errors（223 warnings，与改动前一致）；`libavformat` 1375/1375、`patented/format_decode` 5/5、`patented/format_decode/video_packet` 5/5、`patented/video_shared` 35/35、`patented/av1` 27/27；`video_packet` 独立构建 13 个 `.core`；署名检查 51 个文件通过。
+
 ### 未完成（下一步）
 
-1. 第 3 条容器归位表五行：游戏容器写入（ADX/AST/SMJPEG/CVG）、MXF/TS/AVI/FLV 视频读取、WAV/AVI/CAF 的 AAC 读取、FLV/RealMedia 待核音频读取、Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。
+1. 第 3 条容器归位表余下三行：WAV／Wave64 与 AVI 的 AAC 读取、CAF 的 AAC 包时长校验；FLV 的 AC-3／E-AC-3 与 Nellymoser 判定、RealMedia 的 Cook／ATRAC3 `genr` 去交织；Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。
 2. 分发清单补记 WMA v1 编码、OMA 读写路径归属；发布侧建立受限快照 tag 与 npm 源码包清单校验。

@@ -382,3 +382,54 @@ pub fn av1_parse_sequence_header(
   }
   Err("av1: no sequence header OBU")
 }
+
+///|
+/// True when the first frame header OBU (type 3 or 6) of `data` opens a
+/// random-access point. The container readers only need the first two fields
+/// of `uncompressed_header`, so this stays in the shared package instead of
+/// pulling the AV1 codec into a read-only closure: a reduced still-picture
+/// sequence has no inter frames at all, `show_existing_frame` re-displays a
+/// reference slot (the codec parser reports those as frame type 0), and
+/// otherwise `frame_type == KEY_FRAME` decides.
+pub fn av1_frame_is_keyframe(
+  data : Bytes,
+  seq : Av1SequenceParameters,
+) -> Bool {
+  if seq.reduced_still_picture_header {
+    return true
+  }
+  let mut pos = 0
+  while pos < data.length() {
+    let header = data[pos].to_int()
+    if (header & 0x80) != 0 {
+      return false
+    }
+    let obu_type = (header >> 3) & 0x0F
+    let extension = (header & 0x04) != 0
+    let has_size = (header & 0x02) != 0
+    let p_ref = Ref(pos + 1)
+    if extension {
+      p_ref.val = p_ref.val + 1
+    }
+    if !has_size {
+      return false
+    }
+    let size = av1_leb128(data, p_ref)
+    let p = p_ref.val
+    if size < 0 || p + size > data.length() {
+      return false
+    }
+    if obu_type == 3 || obu_type == 6 {
+      if size < 1 {
+        return false
+      }
+      let br = BitReader::with_size(data[p:p + size].to_owned(), size * 8)
+      if br.read(1) != 0 {
+        return true
+      }
+      return br.read(2) == 0
+    }
+    pos = p + size
+  }
+  false
+}

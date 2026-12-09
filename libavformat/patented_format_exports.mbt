@@ -22,8 +22,6 @@ pub using @patented_format_decode {
   dash_parse_duration,
   hevc_hvcc_paramsets,
   hevc_is_annexb,
-  ts_h264_is_idr,
-  ts_hevc_is_irap,
   dash_parse_sidx,
   dash_resource_range,
   dash_segment_reader_new,
@@ -216,6 +214,14 @@ using @patented_format_decode { aac_strip_adts, remux_ts_aac_units }
 
 ///|
 using @video_packet { mpegps_hevc_units, ts_video_parameters, mpegvideo_is_codec, mpegvideo_reframe_tracks }
+
+///|
+pub using @video_packet {
+  mxf_essence_keyframe,
+  ts_h264_is_idr,
+  ts_hevc_is_irap,
+  ts_video_keyframe,
+}
 
 ///|
 pub using @patented_format_encode { type Mp4AacMuxer, mp4_aac_muxer_new, mp4_audio_muxer_new }

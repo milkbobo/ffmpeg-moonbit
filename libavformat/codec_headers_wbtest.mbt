@@ -369,3 +369,23 @@ test "av1: film grain parameters" {
   assert_false(fh.overlap_flag)
   assert_true(fh.clip_to_restricted_range)
 }
+
+///|
+test "container keyframe: TS payload rule for VP9 and AV1" {
+  // `av_read_frame` never marks TS video packets, so the payload decides. The
+  // rule now lives in `patented/format_decode/video_packet`; the inputs are the
+  // reference streams the codec-header tests above already use, so the expected
+  // answers are the ones the demuxers themselves report.
+  let vp9 = ivf_ref_frames(ivf_ref("vp9"))
+  assert_eq(vp9.length(), 5)
+  assert_true(@libavcodec.vp9_parse_frame_header(vp9[0].0).unwrap().keyframe)
+  assert_true(ts_video_keyframe("vp9", vp9[0].0))
+  assert_false(ts_video_keyframe("vp9", vp9[1].0))
+  let av1 = av_matroska_open(
+    @libavutil.av_base64_decode(webm_av1_b64, 100000).unwrap(),
+  ).unwrap()
+  assert_true(av1.packets[0].is_keyframe)
+  assert_true(ts_video_keyframe("av1", av1.packets[0].data))
+  assert_false(av1.packets[1].is_keyframe)
+  assert_false(ts_video_keyframe("av1", av1.packets[1].data))
+}

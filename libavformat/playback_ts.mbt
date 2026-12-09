@@ -10,9 +10,10 @@ pub struct TsAudioPes {
   mut end_pts : Int64
 }
 
-// The TS keyframe checks for H.264 (IDR slice) and HEVC (IRAP NAL types)
-// moved to `patented/format_decode` (h264_hevc_probe.mbt) on 2026-12-09 and
-// stay visible here through `patented_format_exports.mbt`.
+// The TS keyframe checks for H.264 (IDR slice), HEVC (IRAP NAL types) and
+// VP9/AV1 (uncompressed frame header) live in
+// `patented/format_decode/video_packet/video_keyframe.mbt` and stay visible
+// here through `patented_format_exports.mbt`.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -267,25 +268,12 @@ fn ts_video_packet(
   }
   let p = demux.packets[index]
   let codec = media.streams[p.stream_index].codec_id
-  let keyframe = match codec {
-    "mpeg1video" | "mpeg2video" => p.is_keyframe
-    "h264" => ts_h264_is_idr(p.payload)
-    "hevc" => ts_hevc_is_irap(p.payload)
-    "vp9" =>
-      match @libavcodec.vp9_parse_frame_header(p.payload) {
-        Ok(h) => h.keyframe
-        Err(_) => false
-      }
-    "av1" =>
-      match @libavcodec.av1_parse_sequence_header(p.payload) {
-        Ok(seq) =>
-          match @libavcodec.av1_parse_frame_header(p.payload, seq) {
-            Ok(h) => h.frame_type == @libavcodec.av1_frame_key
-            Err(_) => false
-          }
-        Err(_) => false
-      }
-    _ => false
+  // MPEG-1/2 keep the demuxer's own flag; every other codec is decided from
+  // the payload by the video read package.
+  let keyframe = if mpegvideo_is_codec(codec) {
+    p.is_keyframe
+  } else {
+    ts_video_keyframe(codec, p.payload)
   }
   let pts = if p.pts != ts_nopts {
     p.pts

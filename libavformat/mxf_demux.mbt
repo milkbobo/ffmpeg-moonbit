@@ -749,51 +749,11 @@ pub fn av_mxf_probe(buf : Bytes) -> Int32 {
 }
 
 ///|
-/// Key frame flag of an essence element. Like FFmpeg's parser, Annex B
-/// H.264/HEVC pictures are classified by their first VCL NAL unit,
-/// MPEG-1/2 pictures are classified by their picture coding type, and
-/// everything else counts as a key frame.
-fn mxf_is_keyframe(data : Bytes, codec : String) -> Bool {
-  if mpegvideo_is_codec(codec) {
-    return @mpeg12.first_picture_is_intra(data)
-  }
-  if codec != "h264" && codec != "hevc" {
-    return true
-  }
-  let n = data.length()
-  let mut pos = 0
-  let mut vcl_seen = false
-  // Parameter sets, SEI and AUD come first; a dozen NAL units is plenty.
-  for _i in 0..<12 {
-    while pos + 4 <= n &&
-      !(data[pos] == b'\x00' &&
-      data[pos + 1] == b'\x00' &&
-      data[pos + 2] == b'\x01') {
-      pos = pos + 1
-    }
-    if pos + 4 > n {
-      break
-    }
-    let b0 = data[pos + 3].to_int()
-    if codec == "h264" {
-      let nal_type = b0 & 0x1F
-      if nal_type == 1 || nal_type == 5 {
-        vcl_seen = true
-        return nal_type == 5
-      }
-    } else {
-      let hevc_type = (b0 >> 1) & 0x3F
-      if hevc_type < 32 {
-        vcl_seen = true
-        return hevc_type == 19 || hevc_type == 20
-      }
-    }
-    pos = pos + 3
-  }
-  ignore(vcl_seen)
-  // No VCL NAL unit found in a coded stream: not a key frame.
-  false
-}
+/// Key frame flag of an essence element. The Annex B H.264/HEVC first-VCL-NAL
+/// rule and the MPEG-1/2 picture coding type live in
+/// `patented/format_decode/video_packet/video_keyframe.mbt`
+/// (`mxf_essence_keyframe`) and stay visible here through
+/// `patented_format_exports.mbt`.
 
 ///|
 /// Open an in-memory MXF (OP1a) file and index its essence elements.
@@ -1000,7 +960,7 @@ fn mxf_resolve(
     let mut keyframe = true
     let end = (offset + length.to_int64()).to_int()
     if end <= data.length() {
-      keyframe = mxf_is_keyframe(data[offset.to_int():end].to_owned(), stream.codec)
+      keyframe = mxf_essence_keyframe(data[offset.to_int():end].to_owned(), stream.codec)
     }
     if frames[stream_index] > 0 {
       counts[stream_index] = counts[stream_index] +

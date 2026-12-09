@@ -1,14 +1,14 @@
 // H.264 / HEVC pure-bitstream playback helpers, moved from libavformat
-// (playback.mbt and playback_ts.mbt) on 2026-12-09: hvcC parameter-set
-// extraction, the Annex B private-data check and the TS keyframe checks
-// (H.264 IDR slice, HEVC IRAP NAL types). NAL splitting follows the shared
-// `patented/video_shared` parsers; no codec `.core` is pulled in.
+// (playback.mbt) on 2026-12-09: hvcC parameter-set extraction and the Annex B
+// private-data check. NAL splitting follows the shared `patented/video_shared`
+// parsers; no codec `.core` is pulled in.
+//
+// The TS keyframe checks (H.264 IDR slice, HEVC IRAP NAL types) moved on to
+// `patented/format_decode/video_packet/video_keyframe.mbt`, where they share a
+// home with the MXF essence rule.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.
-
-///|
-using @patented_video_shared {ff_hevc5_packet_split_annexb}
 
 ///|
 /// Unroll the parameter-set NALs embedded in an hvcC record (VPS/SPS/PPS
@@ -79,45 +79,4 @@ pub fn hevc_is_annexb(extradata : Bytes) -> Bool {
     extradata[2] == b'\x00' &&
     extradata[3] == b'\x01'
   )
-}
-
-///|
-/// True when an Annex B access unit holds an IDR slice (nal_unit_type 5) -
-/// what the C's h264 parser turns into AV_PKT_FLAG_KEY, since the TS layer
-/// itself does not mark keyframes. Every NAL is inspected: an IDR normally
-/// follows an AUD, SPS, PPS or SEI inside the PES. (The parser also keys on
-/// recovery-point SEIs, which open-GOP streams rely on; that case is not
-/// covered here.)
-pub fn ts_h264_is_idr(payload : Bytes) -> Bool {
-  let n = payload.length()
-  let mut i = 0
-  while i + 3 < n {
-    if payload[i].to_int() == 0 &&
-      payload[i + 1].to_int() == 0 &&
-      payload[i + 2].to_int() == 1 {
-      if (payload[i + 3].to_int() & 0x1F) == 5 {
-        return true
-      }
-      i = i + 3
-    } else {
-      i = i + 1
-    }
-  }
-  false
-}
-
-///|
-/// HEVC IRAP NAL types (BLA, IDR and CRA) are random-access points.
-pub fn ts_hevc_is_irap(payload : Bytes) -> Bool {
-  match ff_hevc5_packet_split_annexb(payload) {
-    Ok(packet) => {
-      for nal in packet.nals {
-        if nal.nal_type >= 16 && nal.nal_type <= 23 {
-          return true
-        }
-      }
-      false
-    }
-    Err(_) => false
-  }
 }
