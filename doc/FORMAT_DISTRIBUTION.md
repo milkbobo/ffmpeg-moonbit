@@ -1,6 +1,6 @@
 # 格式与功能分发清单
 
-公开资料核对日期为 2026-12-08。本文面向全球市场，把仓库涉及的技术按
+基础资料核对日期为 2026-12-08，第 2–4 节重点条目于 2026-12-09 复核。本文面向全球市场，把仓库涉及的技术按
 「专利问题 × 方向」分类。仓库实现情况以 README 的支持范围表为准。
 
 - 「无专利问题」：有公开依据支持全球分发的方向。依据是权利人的公开免版税
@@ -20,7 +20,6 @@
 | 格式 | 仓库方向 | 公开依据 |
 | --- | --- | --- |
 | MPEG-1 视频 | 解码 | 专利池早已全部到期，无活跃许可计划。 |
-| MPEG-2 视频、MPEG-2 Systems（PS/TS） | 解码已实现；封装可原样写入 | 池已基本终结：最后一件美国专利 2018-02-13 到期；[VIA LA 页面](https://www.via-la.com/licensing-programs/mpeg-2/)仍声明个别专利在马来西亚活跃（视频 $0.35/台、系统层 $0.25/台），[逐件核查](https://leo.wattenberg.dk/2026/codecs-patents/)给出马来西亚一件 TS 专利到 2035-09-08。除马来西亚外无专利问题。 |
 | PNG / APNG | 解码 + 编码 | [W3C PNG 第三版](https://www.w3.org/TR/png-3/)说明格式设计的免专利背景。 |
 | JPEG / MJPEG（baseline） | 解码 + 编码 | 基础 JPEG 专利在 1990 年代到期；编码器为原创实现。 |
 | JPEG-LS | 解码 | HP 的核心专利已到期。 |
@@ -79,15 +78,14 @@
 
 ## 2 方向不对称与跨代差异
 
-「同一技术解码无版权问题、编码就有」的已知案例集中在这里。仓库中
-未发现「编码自由、解码受限」的案例；若今后出现，按待核处理。
+本节分别记录解码、编码与分发的证据。跨代和不同实现按各自授权范围评估。
 
 | 格式 | 解码 | 编码 | 说明 |
 | --- | --- | --- | --- |
-| AAC-LC | 无 | 无（附注） | 解码：最后一批美国专利 2022-04 到期（[Mozilla 提案](https://connect.mozilla.org/t5/ideas/native-aac-lc-decoding-patents-expired/idi-p/33929)、[法律社区分析](https://law.stackexchange.com/questions/96133/when-will-the-baseline-patents-for-encoding-decoding-the-aac-format-expire)）。编码：两份独立逐件核查均判 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)；[VIA LA 2026Q3 池清单](https://www.via-la.com/licensing-programs/aac)内已无 1996–2002 年代 LC 核心专利），但 VIA LA 计划页仍名义列入 LC、无官方清空声明——分发前与计划方核对。曾是最典型的「解码自由、编码收费」案例。 |
+| AAC-LC | 核心到期证据较强，受限分发仍排除 | 核心到期证据较强，受限分发仍排除 | 历史分析指向部分核心专利到期。Via LA 当前仍将 AAC-LC 列在计划范围内。项目现有实现留在 `patented`，按实现、市场、交付形态和专利权项复核。 [AAC-LC 历史讨论](https://law.stackexchange.com/questions/96133/when-will-the-baseline-patents-for-encoding-decoding-the-aac-format-expire) · [Via LA AAC 计划](https://www.via-la.com/licensing-programs/aac/) |
 | MP3 | 无问题 | 无问题（历史上有问题） | 解码一直自由；编码授权计划随最后一件核心专利 2017-04-23 终止（[Fraunhofer 官方博客](https://www.audioblog.iis.fraunhofer.com/mp3-software-patents-licenses)）。历史案例注记。 |
-| DTS 核心 → DTS-HD | 待核（偏自由）→ 有专利问题 | 重封装为主 | 核心（DCA）证据冲突：[Wattenberg 逐件核查](https://leo.wattenberg.dk/2026/codecs-patents/)判全地区 FREE，但社区另有美国专利 2027-02-06 到期的主张（[doom9 讨论](https://forum.doom9.org/showthread.php?t=175103)），且 Xperi 在全球持续主张 DTS 专利。DTS-HD 扩展仍在 [Xperi/DTS 专利计划](https://xperi.com/dts-patents)内。仓库只解出内嵌核心。 |
-| aptX 经典 → aptX HD | 无 → 待核（偏自由） | 无 → 有条件免版税 | 经典 aptX 核心专利（1988 年申请，欧洲件被异议撤销）到期，高通 2023 年开源编码器（[Android Police](https://www.androidpolice.com/qualcomm-aptx-hd-open-source)）。aptX HD：编码器 2023-03 以 Apache-2.0 进入 AOSP；解码高通仍按计划收费，而 [Wattenberg 逐件核查](https://leo.wattenberg.dk/2026/codecs-patents/)判 Classic 与 HD 全地区 FREE——立场冲突，解码默认受限。 |
+| DTS 核心 → DTS-HD | 核心待核，扩展排除在受限版之外 | 两者目前均仅重封装 | Xperi 的公开 DTS 清单覆盖多项技术及司法辖区。本次未取得能逐项区分本仓库核心路径和 HD 扩展的权项映射。仓库目前只将内嵌核心解码为 PCM。 [Xperi DTS 专利清单](https://xperi.com/dts-patents/) |
+| aptX 经典 → aptX HD | 经典维持现有归类，HD 待核 | 经典维持现有归类，HD 待核 | AOSP 的 aptX HD 编码器包声明 Apache-2.0。该许可第 3 节的专利授予限于贡献者可许可且因贡献必然涉及的权项。仓库 HD 编码器的源码声明指向 FFmpeg `aptxenc.c`，其分发授权需独立确认。 [AOSP 编码包](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/system/embdrv/encoder_for_aptxhd/Android.bp) · [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
 ## 3 有专利问题
 
@@ -97,10 +95,13 @@
 | --- | --- | --- | --- | --- |
 | AVC/H.264 | 有专利问题 | 有专利问题 | 双向均已实现 | [VIA LA AVC 计划](https://www.via-la.com/licensing-programs/avc-h-264/)活跃（专利清单 2026-11 更新），解码器与编码器合并计费；美国最后专利约 2030-11-26（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
 | HEVC/H.265 | 有专利问题 | 有专利问题 | 双向均已实现 | HEVC 多池收费：[VIA LA HEVC](https://www.via-la.com/licensing-programs/hevc) 池 2025-12-15 起移交 Access Advance 子公司继续运营，与 Access Advance 主池并存。 |
-| AAC-HE / HE-AAC v1/v2（SBR、PS） | 有专利问题（美国、巴西） | 有专利问题（美国、巴西） | 解码已实现，编码未实现 | [VIA LA AAC 计划](https://www.via-la.com/licensing-programs/aac/)活跃（2026Q3 清单 580 件美国专利，以 2005 年后世代为主）；逐件核查：v1 美国专利到 2027-10-24、v2 到 2027-12-27，巴西到 2027-11/12，欧洲与日本已 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。xHE-AAC 未实现，同计划核对。 |
-| AMR-WB（G.722.2） | 有专利问题 | 有专利问题 | 解码已实现；编码未实现，支持重封装 | [VoiceAge 的 AMR-WB 组合页](https://voiceage.com/Patent-Portfolio-Essential.html)（© 2026 在线）列 150 件授权专利、6 个专利族；2020 年诉 Apple、2025 年再诉 OnePlus。[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)判 FREE，证据冲突期按有专利问题处理。 |
+| VVC / H.266 | 有公开许可计划 | 有公开许可计划 | 部分容器能识别流类型，编解码均未移植 | 许可方公开方案分别覆盖 VVC 解码器与编码器。 [Access Advance VVC 许可范围](https://accessadvance.com/vvc-advance-patent-pool-what-and-whom-do-we-license/) |
+| MPEG-2 Video 与 MPEG-2 Systems | 马来西亚例外分别核对 | 马来西亚例外分别核对 | Video 解码已实现，编码未移植；PS/TS 支持读取和写入 | Via LA 的两个公开页面均将当前池内活跃专利指向马来西亚，项目维持全球受限快照排除。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) |
+| HE-AAC v1/v2（SBR、PS） | 有公开许可计划 | 有公开许可计划 | 解码已实现，编码未移植 | Via LA 分别列出两个 profile。具体市场和有效期按权项逐件核对。 [Via LA AAC 计划](https://www.via-la.com/licensing-programs/aac/) |
+| xHE-AAC / USAC | 有公开许可计划 | 有公开许可计划 | 编解码均未移植 | Via LA 在 AAC 计划中单列 xHE-AAC。 [Via LA AAC 计划](https://www.via-la.com/aac/) |
+| AMR-WB（G.722.2） | 保守排除 | 保守排除 | 解码和重封装已实现，编码未移植 | VoiceAge 的 AMR-WB 组合公开了专利编号，按标准的表另列预计到期年，目标市场的权项与有效状态仍须核查。2025 年 OnePlus 案诉状所列六件专利针对 EVS，已从本条 AMR-WB 依据中移除。 [AMR-WB 组合](https://voiceage.com/Patent-Portfolio-Essential.html) · [按标准列示](https://voiceage.com/Patent-Portfolio.html) · [起诉状](https://ai-lab.exparte.com/documents/dct/4569357/2-25-cv-00460_txed_complaint_exparte.pdf#page=1) |
 | VC-1 | 有专利问题 | 有专利问题 | 仅解封装（ASF 视频标签） | [VIA LA VC-1 计划](https://www.via-la.com/licensing-programs/vc-1/)活跃（专利清单 2026-11 更新）；逐件核查：美国专利到 2028-05-19、巴西到 2030-11-10，欧洲日本已 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
-| DTS-HD 扩展 | 有专利问题 | 有专利问题 | IEC 61937 Type IV 读取时提取核心，写入时可携带已有扩展子流（EXSS） | DTS 自营许可计划。 |
+| DTS-HD 扩展 | 按 DTS 的公开主张保守排除 | 按 DTS 的公开主张保守排除 | 只解码内嵌核心，可重封装已有 EXSS；扩展编解码未移植 | 权利人 DTS 技术清单提供后续逐件核查线索。 [Xperi DTS 专利清单](https://xperi.com/dts-patents/) |
 
 ### 3.2 名义免版税但有第三方池主张
 
@@ -116,16 +117,18 @@
 
 | 格式 | 仓库方向 | 待核范围 |
 | --- | --- | --- |
-| AC-3 / E-AC-3 | AC-3 解码与定点编码，E-AC-3 解码 | Dolby 2026 年 10-K 披露 DD/DD+ 仍有相关专利适用。按实现功能、市场与分发用途核对，编解码实现移入 `pending_review/ac3_{decode,encode,shared}`。[Dolby 10-K](https://www.sec.gov/Archives/edgar/data/1308547/000130854726000017/dlb-20260925.htm) |
-| Opus | 解码与编码 | IETF 实现许可与 Vectis 专利池分别评估。Vectis 表示其计划不针对脱离硬件独立分发的开源软件、应用和内容。编解码实现移入 `pending_review/opus_{decode,encode,shared}`，容器所需的包头、包时长解析与复用仍按容器方向登记。[Opus 项目许可](https://opus-codec.org/license/) · [Vectis 专利池](https://www.opuspool.com/home) |
-| DTS 核心 | 仅解码 + 重封装 | 证据冲突：[Wattenberg 逐件核查](https://leo.wattenberg.dk/2026/codecs-patents/)判全地区 FREE；社区另有美国专利 2027-02-06 到期主张（[doom9](https://forum.doom9.org/showthread.php?t=175103)），Sonos 曾引用 2019 年到期说法；Xperi 持续全球主张。冲突期默认受限。 |
-| AMR-NB | 解码已实现；编码未实现，支持重封装 | [VoiceAge 许可总览页](https://voiceage.com/Overview-lic.html)仍将 AMR-NB 列为可授权 IPR，但无公开在效专利清单；核心专利 1996–1999 申请、理论 2016–2019 到期，[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)判全地区 FREE。与 AMR-WB 分开登记。 |
-| Nellymoser | 解码 + 编码已实现 | 专有格式，曾商业授权给 Macromedia/Flash（[Wikipedia](https://en.wikipedia.org/wiki/Asao_%28codec%29)）；2006 年公开询问无果、2011–2012 年仍有商业解码许可报价，按申请期推算约 2020–2021 到期但无公开专利清单（[FFmpeg 邮件列表](https://ffmpeg.org/pipermail/ffmpeg-user/2012-June/006861.html)）。 |
-| aptX HD | 解码 + 编码已实现 | 编码：有条件免版税——2023-03 编码器以 Apache-2.0 进入 AOSP（[Android Police](https://www.androidpolice.com/qualcomm-aptx-hd-open-source)）。解码：待核——高通对耳机侧仍按计划收费，[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)判 Classic 与 HD 全地区 FREE，立场冲突。 |
-| Cook、SIPR | 仅解码 | Cook 1997–2000 申请推算约 2017–2020 到期，但 RealNetworks 从未公开专利清单；SIPR（ACELP.NET）的 [VoiceAge 组合页](https://voiceage.com/Patent-Portfolio.html)已不含 ACELP.NET。[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)对 RealAudio 全族判「美国 Probably free?、其余 FREE」。均为「无主张记录」而非已证实。 |
-| TAK | 仅解码 | 作者仅 freeware 分发（[TAK 官网](http://thbeck.de/Tak/Tak.html)），无官方专利声明、无主张记录、未做逐件检索，默认受限。 |
-| 游戏与主机私有格式 | 解码为主，个别双向 | CRI ADX、Sony VAG/PSX ADPCM、Nintendo THP/AFC/RSD、FMOD FSB、AIX/AAX、MCA、RedSpark、STR/MUSX/CVG 等及其容器。无公开专利主张记录，逐项核对成本高，默认留在受限快照之外。 |
-| Audible AA | 仅解复用（含 TEA 解密） | 除专利外还涉及技术保护措施法规（如绕过 DRM 的地区性限制），单独核对。 |
+| AC-3 / E-AC-3 | AC-3 解码与定点编码，E-AC-3 解码，E-AC-3 编码未移植 | Dolby 2026 年 10-K 表示 DD/DD+ 部分相关专利已到期或将到期，仍有其他专利适用。按 AC-3 基础码流、E-AC-3 功能、目标市场和分发方式核对。保留 `pending_review/ac3_{decode,encode,shared}`。 [Dolby 10-K](https://www.sec.gov/Archives/edgar/data/1308547/000130854726000017/dlb-20260925.htm) |
+| Opus | 解码与编码 | Opus 项目公布有条件免版税授予。Vectis 的计划公告面向硬件，载明其公开目标范围不针对开源软件等。Via 另于 2026-09-10 宣布拟在云端媒体处理计划涵盖 Opus，公告所述场景是服务端。独立 npm 软件、含硬件产品和云服务分别核对，现有编解码留在 `pending_review/opus_{decode,encode,shared}`。 [Opus 项目许可](https://opus-codec.org/license/) · [Vectis 公告](https://www.vectis.com/media/vectis-ip-announces-call-for-patents-essential-to-the-opus-codec) · [Via 公告](https://www.via-la.com/via-licensing-alliance-formally-launches-first-patent-pool-in-the-datacenter-space-with-signed-licensors-in-its-dram-memory-program-announces-plans-for-another/) |
+| DTS 核心 | 解码、重封装已实现，编码未移植 | Xperi 列有 DTS 技术可能适用的专利，目前缺少针对 DCA 核心、具体权项状态与目标市场的映射。过往到期日期说法留作检索线索。 [Xperi 清单](https://xperi.com/dts-patents/) |
+| AMR-NB | 解码与重封装已实现，编码未移植 | VoiceAge 的 AMR-NB 独立页面仍列有 IPR 授权联系人，本次未找到按市场列出的在效权项清单。AMR-WB 和 EVS 的资料分别处理。 [VoiceAge AMR-NB](https://voiceage.com/AMR-NB.AMR.html) |
+| Nellymoser | 解码与编码已实现 | 目前可核实的是历史商业许可讨论，尚缺权利人的现行专利清单、有效期或覆盖项目实现的授权声明。 [FFmpeg 历史邮件](https://ffmpeg.org/pipermail/ffmpeg-user/2012-June/006861.html) |
+| aptX HD | 解码与编码已实现 | AOSP 公开编码器包的 Apache-2.0 声明已核对。项目的 FFmpeg 来源实现及解码方向仍分别核对，继续保留在待核目录。 [AOSP 编码包](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/system/embdrv/encoder_for_aptxhd/Android.bp) · [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) · [仓库编码器来源](../pending_review/audio_encode/aptx_hd_encode.mbt) |
+| Cook、SIPR | 仅解码 | 美国国会图书馆将 Cook 和 ACELP-NET/SIPR 记录为不同的 RealAudio 编码。RealNetworks 历史文档载有 ACELP-NET 授权声明。本次未找到可确认两者现行权项状态的资料，分别保留待核。 [LoC RealAudio](https://www.loc.gov/preservation/digital/formats/fdd/fdd000055.shtml) · [RealNetworks 历史文档](https://homepages.cwi.nl/~dcab/TPG/G2/prodguideg2b1.pdf#page=2) |
+| TAK | 仅解码 | 社区资料记录作者的闭源 freeware 与 FFmpeg 解码器。仍缺专利授予或有效期的权威依据。 [Hydrogenaudio TAK](https://wiki.hydrogenaudio.org/index.php?title=TAK) |
+| 游戏与主机私有格式 | 解码为主，个别双向 | FMOD 文档将 FSB 描述为承载编码样本的专有容器。FSB、ADX、VAG、THP 等按容器与内部编码逐项核对。当前资料未覆盖该组逐格式的专利权项。 [FMOD FSB 术语](https://fmod.com/docs/2.04/api/glossary.html) |
+| Audible AA / AAX | 解复用；部分读取路径处理受保护内容 | 继续待核。分别登记容器、所载编码、服务许可和目标市场的技术保护措施规则。 [Audible 使用许可](https://www.audible.com/legal/license-agreement) · [美国版权局 §1201 周期审查](https://www.copyright.gov/1201/2024/) |
+
+2026-12-09 复核后，以上项目继续按全球市场保守归类。本次复核更新公开证据及分发边界。实际剩余迁移任务见 [专利相关功能交接](handoff/AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md)。
 
 ## 5 物理目录分类映射（专利归类 × 解码 / 编码）
 
@@ -158,8 +161,8 @@
 | --- | --- | --- | --- |
 | `pending_review/ac3_{decode,encode,shared}`、`pending_review/opus_{decode,encode,shared}` | 编解码分包 | AC-3 / E-AC-3 和 Opus | 专用 SIMD 一并移入待核目录 |
 | `pending_review/shared/` | 双向公共件 | aptX HD 表与核心、Nellymoser 公共表、CRI ADX 系数 | 仅放双向共用数据结构与纯数学 |
-| `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码因高通商业池与逐件核查冲突暂留待核 |
-| `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | aptX HD 编码器 2023-03 已以 Apache-2.0 进入 AOSP，与解码物理分离 |
+| `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码的权项与授权范围仍待核 |
+| `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | 项目 aptX HD 编码源自 FFmpeg，AOSP 编码器的授权范围见第 2 节 |
 | `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、10 个游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD 等）、(E-)AC-3 裸流开包与 IEC 61937 的 AC-3/E-AC-3/DTS 核心突发校验 | 纯读取，不进受限快照 |
 | `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合 | AC-3/E-AC-3 帧头来自 `ac3_shared`，IEC 61937 帧索引由门面传入。独立写入包无需读包或解码器。通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode`。 |
 | `pending_review/dcadsp_v128/`、`takdsp_v128/` | 仅解码 SIMD DSP | DTS / TAK SIMD 核 | 跟随 `pending_review/audio_decode` |
@@ -169,10 +172,10 @@
 | 物理目录 | 方向 | 覆盖格式 | 专利池 / 区域说明 |
 | --- | --- | --- | --- |
 | `patented/shared/` | 音频双向公共件 | AAC 码表、MPEG-4 Audio Config、AAC-LC ASC/PCE 声道配置、ADTS 头、窗口/PNS 常量 | ASC/PCE 供解码与封装共用 |
-| `patented/audio_decode/` | 仅解码 | **AMR-WB 解码**、**AAC-LC + HE-AAC v1/v2（SBR/PS）解码** | AMR-WB 有 VoiceAge 活跃诉讼；HE-AAC v1/v2 美/巴专利至 2027-10/12；AAC-LC 仍被 VIA LA 名义列管 |
+| `patented/audio_decode/` | 仅解码 | **AMR-WB 解码**、**AAC-LC + HE-AAC v1/v2（SBR/PS）解码** | AMR-WB 维持保守归类；AAC-LC 和 HE-AAC 仍列于 Via LA 计划。证据见第 2、3 节。 |
 | `patented/audio_encode/` | 仅编码 | **AAC-LC 编码**（**零依赖 `audio_decode`**） | VIA LA 计划页仍名义列入 LC，与解码物理分离 |
 | `patented/video_decode/` | 仅解码 | **VP9 解码**（无编码器） | Sisvel 第三方 VP9 专利池活跃 |
-| `patented/mpeg12_decode/` | 仅解码（区域例外） | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 全球无专利；MPEG-2 除马来西亚个别专利（TS 专利至 2035-09-08）外全球无专利，面向全球市场保守留在 `restricted/` 外 |
+| `patented/mpeg12_decode/` | 仅解码（区域例外） | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 与 MPEG-2 共用现有包。MPEG-2 按第 3 节的马来西亚例外保留在全球受限快照之外。 |
 | `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、**H.264 SPS/PPS 与 HEVC VPS/SPS/PPS 参数集解析及 avcC/hvcC extradata 入口**、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用；容器读取包可直接依赖而不拉入编解码器 |
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
 | `patented/format_shared/` | 容器双向公共件 | HLS ByteRange / AES-128 / IV 公共件 | 供流媒体读/写共用 |
