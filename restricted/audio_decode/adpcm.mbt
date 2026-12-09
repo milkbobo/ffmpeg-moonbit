@@ -15,6 +15,7 @@ pub struct AdpcmDecoder {
   /// IMA WAV code width in bits (2..=5); unused by the other codecs.
   bits_per_coded_sample : Int32
   status : Array[@shared.AdpcmChannel]
+  priv decode_payload : ((Bytes) -> Result[AdpcmAudio, String])?
 }
 
 ///|
@@ -23,7 +24,7 @@ pub struct AdpcmDecoder {
 /// `block_align` caps each block's byte
 /// count when nonzero; `bits_per_coded_sample` is the IMA WAV code width
 /// (`WAVEFORMAT`'s bits per sample, normally 4).
-/// The optional `extradata` supplies initial predictor state for APM or APC.
+/// The optional `extradata` supplies initial predictor state for APC.
 pub fn adpcm_decoder_new(
   codec : String,
   channels : Int32,
@@ -36,10 +37,7 @@ pub fn adpcm_decoder_new(
     codec != "adpcm_yamaha" &&
     codec != "adpcm_ima_oki" &&
     codec != "adpcm_ct" &&
-    codec != "adpcm_ima_ssi" &&
-    codec != "adpcm_ima_apm" &&
     codec != "adpcm_ima_apc" &&
-    codec != "adpcm_ima_mtf" &&
     codec != "adpcm_ima_ws" &&
     codec != "adpcm_ima_dk3" &&
     codec != "adpcm_ima_dk4" {
@@ -52,10 +50,7 @@ pub fn adpcm_decoder_new(
       codec == "adpcm_yamaha" ||
       codec == "adpcm_ima_oki" ||
       codec == "adpcm_ct" ||
-      codec == "adpcm_ima_ssi" ||
-      codec == "adpcm_ima_apm" ||
       codec == "adpcm_ima_apc" ||
-      codec == "adpcm_ima_mtf" ||
       codec == "adpcm_ima_ws" ||
       codec == "adpcm_ima_dk4"
     ) &&
@@ -83,21 +78,6 @@ pub fn adpcm_decoder_new(
     }
     status.push(state)
   }
-  if codec == "adpcm_ima_apm" && extradata is Some(data) && data.length() >= 28 {
-    for c in 0..<channels {
-      let offset = if c == 0 { 16 } else { 4 }
-      status[c].predictor = @shared.adpcm_clip(
-        adpcm_predictor_le32(data, offset),
-        -262144,
-        262143,
-      )
-      status[c].step_index = @shared.adpcm_clip(
-        adpcm_predictor_le32(data, offset + 4),
-        0,
-        88,
-      )
-    }
-  }
   if codec == "adpcm_ima_apc" && extradata is Some(data) && data.length() >= 8 {
     for c in 0..<channels {
       status[c].predictor = @shared.adpcm_clip(
@@ -107,7 +87,7 @@ pub fn adpcm_decoder_new(
       )
     }
   }
-  Ok({ codec, channels, block_align, bits_per_coded_sample, status, })
+  Ok({ codec, channels, block_align, bits_per_coded_sample, status, decode_payload: None })
 }
 
 ///|
@@ -421,23 +401,35 @@ fn AdpcmDecoder::decode_ms_planar(
 }
 
 ///|
-/// OKI, Creative, SSI and APC ADPCM store sample pairs high nibble first (and
+/// OKI, Creative and APC ADPCM store sample pairs high nibble first (and
 /// for stereo the low nibble is the second channel's).
 fn AdpcmDecoder::decode_high_nibble_first(
   self : AdpcmDecoder,
   block : Bytes,
   expand : (@shared.AdpcmChannel, Int32) -> Int32,
 ) -> Result[AdpcmAudio, String] {
+  adpcm_decode_hi_nibbles(self.codec, self.status, block, expand)
+}
+
+///|
+/// Decode high-nibble-first mono or stereo IMA-compatible payloads.
+pub fn adpcm_decode_hi_nibbles(
+  codec : String,
+  states : Array[@shared.AdpcmChannel],
+  block : Bytes,
+  expand : (@shared.AdpcmChannel, Int32) -> Int32,
+) -> Result[AdpcmAudio, String] {
   guard block.length() <= 0x3fffffff else {
     return Err("adpcm: packet too large")
   }
-  let ch = self.channels
+  let ch = states.length()
+  guard ch == 1 || ch == 2 else { return Err("adpcm: only 1-2 channels are supported") }
   let nb_samples = block.length() * 2 / ch
   if nb_samples < 1 {
-    return Err("adpcm: \{self.codec} block too short")
+    return Err("adpcm: \{codec} block too short")
   }
   let samples : Array[Int32] = Array::make(nb_samples * ch, 0)
-  let cs0 = self.status[0]
+  let cs0 = states[0]
   if ch == 1 {
     for n = 0; n < nb_samples / 2; n = n + 1 {
       let byte = block[n].to_int()
@@ -445,7 +437,7 @@ fn AdpcmDecoder::decode_high_nibble_first(
       samples[n * 2 + 1] = expand(cs0, byte & 0x0F)
     }
   } else {
-    let cs1 = self.status[1]
+    let cs1 = states[1]
     for n = 0; n < nb_samples; n = n + 1 {
       let byte = block[n].to_int()
       samples[n * 2] = expand(cs0, byte >> 4)
@@ -469,17 +461,16 @@ pub fn AdpcmDecoder::decode_block(
   } else {
     block
   }
+  if self.decode_payload is Some(decode) {
+    return decode(usable)
+  }
   match self.codec {
     "adpcm_ima_wav" => self.decode_ima_wav(usable)
     "adpcm_ms" => self.decode_ms(usable)
     "adpcm_ima_oki" => self.decode_high_nibble_first(usable, adpcm_oki_expand)
     "adpcm_ct" => self.decode_high_nibble_first(usable, adpcm_ct_expand)
-    "adpcm_ima_ssi" => self.decode_high_nibble_first(usable, adpcm_ima_expand)
     "adpcm_ima_apc" =>
       self.decode_high_nibble_first(usable, adpcm_ima_expand_multiply)
-    "adpcm_ima_apm" => self.decode_ima_channel_pairs(usable, adpcm_ima_expand)
-    "adpcm_ima_mtf" =>
-      self.decode_ima_channel_pairs(usable, adpcm_ima_mtf_expand)
     "adpcm_ima_ws" => self.decode_ima_ws(usable)
     "adpcm_ima_dk3" | "adpcm_ima_dk4" => self.decode_duck(usable)
     _ => self.decode_yamaha(usable)
@@ -591,4 +582,38 @@ pub fn AdpcmImaQtDecoder::decode_block(
     }
   }
   Ok(samples)
+}
+
+///|
+/// Wrap a continuous payload decoder with the generic ADPCM packet interface.
+pub fn adpcm_decoder_with_payload(
+  codec : String,
+  block_align : Int32,
+  bits_per_coded_sample : Int32,
+  status : Array[@shared.AdpcmChannel],
+  decode : (Bytes) -> Result[AdpcmAudio, String],
+) -> AdpcmDecoder {
+  {
+    codec,
+    channels: status.length(),
+    block_align,
+    bits_per_coded_sample,
+    status,
+    decode_payload: Some(decode),
+  }
+}
+
+///|
+/// APC stores their initial predictors as signed 32-bit words.
+fn adpcm_predictor_le32(data : Bytes, offset : Int32) -> Int32 {
+  data[offset].to_int() |
+  (data[offset + 1].to_int() << 8) |
+  (data[offset + 2].to_int() << 16) |
+  (data[offset + 3].to_int() << 24)
+}
+
+///|
+/// Construct interleaved decoded PCM for an ADPCM payload adapter.
+pub fn adpcm_audio_from_samples(channels : Int32, samples : Array[Int32]) -> AdpcmAudio {
+  { channels, samples }
 }

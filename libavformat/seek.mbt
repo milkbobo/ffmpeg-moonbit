@@ -96,10 +96,9 @@ fn can_seek_to_key_sample(
   let key_sample_pts = key_sample_dts +
     track.sample_offsets[sample].to_int64() +
     track.dts_shift.to_int64()
-  if is_open_key_sample(track, sample) && key_sample_pts > requested_pts {
-    return false
-  }
-  true
+  @patented_format_decode.mov_hevc_can_seek(
+    track.open_key_samples, sample, key_sample_pts, requested_pts,
+  )
 }
 
 ///|

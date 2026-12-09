@@ -1,23 +1,3 @@
-// Moved to the restricted image_encode package on 2026-12-08.
-
-///|
-/// Greedy IMA QuickTime quantization used by SSI and APM in adpcmenc.c.
-fn adpcm_ima_qt_quantize(state : @shared.AdpcmChannel, sample : Int32) -> Int32 {
-  let delta = @shared.adpcm_clip_int16(sample) - state.predictor
-  let step = @shared.adpcm_step_table[state.step_index]
-  let mut remaining = delta.abs()
-  let mut code = if delta < 0 { 8 } else { 0 }
-  for shift in 0..<3 {
-    let part = step >> shift
-    if remaining >= part {
-      code = code | (4 >> shift)
-      remaining = remaining - part
-    }
-  }
-  ignore(@shared.adpcm_ima_expand(state, code))
-  code
-}
-
 ///|
 /// Encode mono or stereo PCM as continuous SSI IMA ADPCM (`apm=false`)
 /// or APM IMA ADPCM. A missing low nibble in the final pair is zero-filled.
@@ -40,9 +20,9 @@ pub fn encode_ima_game(
       Bytes::makei(pairs * 2, i => {
         let pos = i / 2 * 4 + i % 2
         let channel = state[i % 2]
-        let high = adpcm_ima_qt_quantize(channel, samples[pos])
+        let high = @shared.adpcm_ima_qt_quantize(channel, samples[pos])
         let low = if pos + 2 < samples.length() {
-          adpcm_ima_qt_quantize(channel, samples[pos + 2])
+          @shared.adpcm_ima_qt_quantize(channel, samples[pos + 2])
         } else {
           0
         }
@@ -53,9 +33,9 @@ pub fn encode_ima_game(
   Ok(
     Bytes::makei(samples.length() / 2 + samples.length() % 2, i => {
       let pos = i * 2
-      let high = adpcm_ima_qt_quantize(state[0], samples[pos])
+      let high = @shared.adpcm_ima_qt_quantize(state[0], samples[pos])
       let low = if pos + 1 < samples.length() {
-        adpcm_ima_qt_quantize(state[channels - 1], samples[pos + 1])
+        @shared.adpcm_ima_qt_quantize(state[channels - 1], samples[pos + 1])
       } else {
         0
       }

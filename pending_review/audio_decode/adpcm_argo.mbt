@@ -1,4 +1,3 @@
-// Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// Argonaut Games ADPCM from FFmpeg 9.0.3 adpcm.c and adpcmenc.c.
 /// LGPL-2.1-or-later.
@@ -42,8 +41,13 @@ pub fn ArgoAdpcmDecoder::decode(
       for i in 0..<16 {
         let codes = packet[offset + 1 + i].to_int()
         let pos = (block * 32 + i * 2) * channels + ch
-        pcm[pos] = argo_expand(state, codes >> 4, shift, second_order)
-        pcm[pos + channels] = argo_expand(
+        pcm[pos] = @pending_shared.argo_expand(
+          state,
+          codes >> 4,
+          shift,
+          second_order,
+        )
+        pcm[pos + channels] = @pending_shared.argo_expand(
           state,
           codes & 15,
           shift,

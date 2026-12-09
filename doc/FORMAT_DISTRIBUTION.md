@@ -161,10 +161,10 @@
 | --- | --- | --- | --- |
 | `pending_review/ac3_{decode,encode,shared}`、`pending_review/opus_{decode,encode,shared}` | 编解码分包 | AC-3 / E-AC-3 和 Opus | 专用 SIMD 一并移入待核目录。Opus 包头、声道映射与帧时长解析位于 `opus_shared` |
 | `pending_review/shared/` | 双向公共件 | aptX HD 表与核心、Nellymoser 公共表、CRI ADX 系数 | 仅放双向共用数据结构与纯数学 |
-| `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX） | aptX HD 解码的权项与授权范围仍待核 |
-| `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser 编码、CRI ADX 编码（**零依赖 `audio_decode`**） | 项目 aptX HD 编码源自 FFmpeg，AOSP 编码器的授权范围见第 2 节 |
-| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、Ogg/Opus、MP4 `dOps` 和 DVB Opus 索引、DTS-CD 探测、RealMedia/SIPR 去交织、aptX HD 裸流索引、游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD、Funcom ISS、ALP 等）、(E-)AC-3 裸流开包与 IEC 61937 的 AC-3/E-AC-3/DTS 核心突发校验 | 纯读取，不进受限快照 |
-| `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、Opus 的 Ogg、MP4、CAF、WebM/Matroska 封装，RealMedia `dnet`、FLV/Nellymoser 与 ALP 封装、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合 | AC-3/E-AC-3 帧头来自 `ac3_shared`，CAF OpusHead 生成在 `opus_shared`，IEC 61937 帧索引由门面传入。独立写入包无需读包或解码器。通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode`。 |
+| `pending_review/audio_decode/` | 仅解码 | DTS 核心（DCA）、AMR-NB、**aptX HD 解码**、Nellymoser 解码、Cook、SIPR、TAK、游戏私有 ADPCM/ADX（PSX/THP/AFC/RSD/ADX、ISS、ALP、APM/KVAG、MTF、Argonaut） | aptX HD 解码的权项与授权范围仍待核 |
+| `pending_review/audio_encode/` | 仅编码 | **aptX HD 编码**、Nellymoser、CRI ADX、ALP、APM/KVAG 和 Argonaut 编码（**零依赖 `audio_decode`**） | 项目 aptX HD 编码源自 FFmpeg，AOSP 编码器的授权范围见第 2 节 |
+| `pending_review/format_decode/` | 仅解复用 / 读取 | **Audible AA / AAX**（含 TEA 加密/DRM 审查）、DTS 核心解复用、TAK 解复用、Ogg/Opus、MP4 `dOps` 和 DVB Opus 索引、DTS-CD 探测、SWF/Nellymoser 提取、CAF 的 AC-3 与 Opus 包校验、RealMedia/SIPR 去交织、aptX HD 裸流索引、游戏/主机私有容器（AIX、BRSTM、DCSTR/MUSX/CVG、FSB、GENH、MSF/VAG、PSX、RSD、SCD、Funcom ISS、ALP 等）、(E-)AC-3 裸流开包与 IEC 61937 的 AC-3/E-AC-3/DTS 核心突发校验 | 纯读取，不进受限快照 |
+| `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、Opus 的 Ogg、MP4、CAF、WebM/Matroska 封装，RealMedia `dnet`、FLV/Nellymoser、DVB Opus、ALP、APM/KVAG 与 Argonaut ASF 封装、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合 | AC-3/E-AC-3 帧头来自 `ac3_shared`，CAF OpusHead 生成在 `opus_shared`，IEC 61937 帧索引由门面传入。独立写入包无需读包或解码器。通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode`。 |
 | `pending_review/dcadsp_v128/`、`takdsp_v128/` | 仅解码 SIMD DSP | DTS / TAK SIMD 核 | 跟随 `pending_review/audio_decode` |
 
 ### 5.3 有专利问题与区域例外：`patented/`
@@ -201,6 +201,8 @@ MP4/MOV 的 AAC AudioSpecificConfig 和 PCE 解析、以及 CAF 的 AAC cookie �
 通用 RealMedia 写入器接收已解析的 FourCC、样本长度和包转换函数。AC-3 `dnet` 的收发字节序转换放在 `pending_review/ac3_shared`，格式和默认帧长选择位于 `pending_review/format_encode`。受限源码保留通用写入器。
 
 AAC 的 ADTS 分包和 MP4 音轨写入分别位于 `patented/format_decode`、`patented/format_encode`。未压缩 PCM 转 AAC、AC-3、Opus 的分帧与编码调度随编码器归包。AAC 所用的 MDCT 实现位于 `patented/aac_mdct_tx`，也供 Nellymoser 编码复用。
+
+MOV 的 AVC 重排序估算、HEVC CRA 样本选择和开放 GOP 寻址判定位于 `patented/format_decode`。受限 SWF 读取器支持 PCM、Flash ADPCM 和 MP3。完整版在待核读取包中为通用 SWF 读取器接入 Nellymoser 音轨，保留原有调用入口。
 
 IVF 的容器头和分包保留在受限层。AV1/VP9 关键帧识别位于 `patented/format_decode`，AV1 时间分隔符补写位于 `patented/format_encode`。H.264 裸流轨道读取位于 `patented/format_decode/h264_raw`，MXF 的 H.264 索引标志和 SPS 解析位于 `patented/format_encode`。
 

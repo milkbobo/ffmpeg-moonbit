@@ -1,12 +1,10 @@
-// Moved to the restricted image_encode package on 2026-12-08.
-
 ///|
 fn alp_quantize(state : @shared.AdpcmChannel, sample : Int32) -> Int32 {
   let diff = @shared.adpcm_clip_int16(sample) - state.predictor
   let step = @shared.adpcm_step_table[state.step_index]
   let magnitude = (diff.abs() * 4 / step).min(7)
   let code = magnitude | (if diff < 0 { 8 } else { 0 })
-  let _ = @shared.alp_expand(state, code)
+  let _ = @pending_shared.alp_expand(state, code)
   code
 }
 

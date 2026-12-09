@@ -10,8 +10,6 @@ using @shared {
   adpcm_ima_expand_multiply,
   adpcm_ms_expand,
   adpcm_yamaha_expand,
-  alp_expand,
-  argo_expand,
   type VorbisFloor1Entry,
   vorbis_nth_root,
   vorbis_len2vlc,

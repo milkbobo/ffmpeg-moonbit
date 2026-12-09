@@ -3,13 +3,9 @@ restricted/alacdsp_v128/alacdsp_v128.mbt
 restricted/alacdsp_v128/alacdsp_v128_wbtest.mbt
 restricted/alacdsp_v128/moon.pkg
 restricted/audio_decode/adpcm.mbt
-restricted/audio_decode/adpcm_alp.mbt
-restricted/audio_decode/adpcm_argo.mbt
 restricted/audio_decode/adpcm_crafted_test.mbt
 restricted/audio_decode/adpcm_duck.mbt
 restricted/audio_decode/adpcm_ima_cunning.mbt
-restricted/audio_decode/adpcm_ima_game.mbt
-restricted/audio_decode/adpcm_ima_iss.mbt
 restricted/audio_decode/adpcm_ima_rad.mbt
 restricted/audio_decode/adpcm_ima_smjpeg.mbt
 restricted/audio_decode/adpcm_swf.mbt
@@ -100,9 +96,6 @@ restricted/audio_decode/wmavoice_tx.mbt
 restricted/audio_decode/wmavoice_tx_rdft.mbt
 restricted/audio_decode/ws_snd1.mbt
 restricted/audio_decode/xan_dpcm.mbt
-restricted/audio_encode/adpcm_alp_encode.mbt
-restricted/audio_encode/adpcm_argo_encode.mbt
-restricted/audio_encode/adpcm_ima_game_encode.mbt
 restricted/audio_encode/adpcm_ima_qt_encode.mbt
 restricted/audio_encode/adpcm_ima_ws_encode.mbt
 restricted/audio_encode/adpcm_swf_encode.mbt

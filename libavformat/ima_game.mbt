@@ -24,32 +24,5 @@ pub fn DecodedAudio::to_ima_game(
     Ok(data) => data
     Err(error) => raise DecodeError(error)
   }
-  let out : Array[Byte] = []
-  let size = payload.length().reinterpret_as_uint()
-  if apm {
-    wav_mux_u16(out, 0x2000)
-    wav_mux_u16(out, self.channels)
-    wav_mux_u32(out, rate.reinterpret_as_uint())
-    wav_mux_u32(out, (rate * self.channels * 2).reinterpret_as_uint())
-    wav_mux_u16(out, 1024)
-    wav_mux_u16(out, 4)
-    wav_mux_u32(out, 80U)
-    wav_mux_tag(out, "vs12")
-    wav_mux_u32(out, size + 100U)
-    wav_mux_u32(out, size)
-    wav_mux_u32(out, 0xffffffffU)
-    for _ in 0..<60 {
-      out.push(0)
-    }
-    wav_mux_tag(out, "DATA")
-  } else {
-    wav_mux_tag(out, "KVAG")
-    wav_mux_u32(out, size)
-    wav_mux_u32(out, rate.reinterpret_as_uint())
-    wav_mux_u16(out, self.channels - 1)
-  }
-  for b in payload {
-    out.push(b)
-  }
-  Bytes::from_array(out)
+  @pending_format_encode.ima_game_wrap(payload, rate, self.channels, apm~)
 }

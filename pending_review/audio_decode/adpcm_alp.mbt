@@ -1,4 +1,3 @@
-// Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// IMA ALP from FFmpeg 9.0.3 `adpcm.c` and `adpcmenc.c` (LGPL-2.1-or-later).
 pub struct AlpDecoder {
@@ -29,8 +28,11 @@ pub fn AlpDecoder::decode(
     for ch in 0..<channels {
       let code = data[pos + ch].to_int()
       let state = self.states[ch]
-      pcm[pos * 2 + ch] = alp_expand(state, code >> 4)
-      pcm[pos * 2 + ch + channels] = alp_expand(state, code & 15)
+      pcm[pos * 2 + ch] = @pending_shared.alp_expand(state, code >> 4)
+      pcm[pos * 2 + ch + channels] = @pending_shared.alp_expand(
+        state,
+        code & 15,
+      )
     }
   }
   Ok(pcm)

@@ -404,19 +404,12 @@ pub fn av_caf_open(data : Bytes) -> Result[CafDemux, String] {
       if codec == "ac3" {
         let start = offset.to_int()
         let prefix = data[start:start + size.min(128)].to_owned()
-        guard @libavcodec.ac3_parse_header(prefix) is Ok(header) &&
-          header.bitstream_id <= 10 &&
-          header.frame_size == size &&
-          header.sample_rate == rate &&
-          header.channels == channel_count &&
-          frames == 1536 else {
-          return Err("caf: AC-3 frame does not match its packet description")
+        match @pending_format_decode.caf_ac3_packet_mask(
+          prefix, size, rate, channel_count, frames, ac3_mask,
+        ) {
+          Ok(mask) => ac3_mask = mask
+          Err(error) => return Err(error)
         }
-        let mask = ac3_channel_mask(header)
-        guard ac3_mask == 0U || ac3_mask == mask else {
-          return Err("caf: changing AC-3 channel layout")
-        }
-        ac3_mask = mask
       }
       if codec == "flac" {
         let frame = flac_frames[i]
@@ -429,9 +422,8 @@ pub fn av_caf_open(data : Bytes) -> Result[CafDemux, String] {
       if codec == "opus" {
         let start = offset.to_int()
         let packet = data[start:start + size].to_owned()
-        guard @libavcodec.opus_parse_packet(packet) is Ok(parsed) &&
-          parsed.total_samples() == frames else {
-          return Err("caf: Opus packet duration does not match its description")
+        if @pending_format_decode.caf_check_opus_packet(packet, frames) is Err(error) {
+          return Err(error)
         }
       }
       if aac_frame_length > 0 && frames % aac_frame_length != 0 {

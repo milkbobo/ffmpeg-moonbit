@@ -1,4 +1,5 @@
 import {
+  "milkbobo/ffmpeg-moonbit/restricted/audio_decode" @restricted_audio_decode,
   "moonbitlang/core/math",
   "milkbobo/ffmpeg-moonbit/restricted/shared",
   "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",

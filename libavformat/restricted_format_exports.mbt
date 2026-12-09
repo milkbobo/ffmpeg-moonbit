@@ -120,7 +120,6 @@ pub using @format_decode {
   av_srt_parse,
   av_srt_probe,
   av_sunrast_probe,
-  av_swf_open,
   av_swf_probe,
   av_tiff_probe,
   av_truehd_open,

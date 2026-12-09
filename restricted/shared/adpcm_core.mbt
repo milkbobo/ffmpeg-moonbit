@@ -272,43 +272,19 @@ pub fn adpcm_yamaha_expand(cs : AdpcmChannel, nibble : Int32) -> Int32 {
 }
 
 ///|
-/// IMA ALP nibble expander shared by decoder and encoder.
-pub fn alp_expand(state : AdpcmChannel, code : Int32) -> Int32 {
+/// Greedy IMA QuickTime quantization from FFmpeg adpcmenc.c (LGPL-2.1-or-later).
+pub fn adpcm_ima_qt_quantize(state : AdpcmChannel, sample : Int32) -> Int32 {
+  let delta = adpcm_clip_int16(sample) - state.predictor
   let step = adpcm_step_table[state.step_index]
-  let magnitude = (step * (code & 7)) >> 2
-  let delta = if code < 8 { magnitude } else { -magnitude }
-  state.predictor = adpcm_clip_int16(state.predictor + delta)
-  state.step_index = adpcm_clip(
-    state.step_index + adpcm_index_table[code],
-    0,
-    88,
-  )
-  state.predictor
-}
-
-///|
-/// Argonaut Games ADPCM predictor shared by decoder and encoder.
-pub fn argo_predict(state : AdpcmChannel, second_order : Bool) -> Int32 {
-  if second_order {
-    2 * state.sample1 - state.sample2
-  } else {
-    state.sample1
+  let mut remaining = delta.abs()
+  let mut code = if delta < 0 { 8 } else { 0 }
+  for shift in 0..<3 {
+    let part = step >> shift
+    if remaining >= part {
+      code = code | (4 >> shift)
+      remaining = remaining - part
+    }
   }
-}
-
-///|
-/// Argonaut Games ADPCM expander shared by decoder and encoder.
-pub fn argo_expand(
-  state : AdpcmChannel,
-  code : Int32,
-  shift : Int32,
-  second_order : Bool,
-) -> Int32 {
-  let signed = if code < 8 { code } else { code - 16 }
-  let sample = adpcm_clip_int16(
-    argo_predict(state, second_order) + (signed << (shift - 2)),
-  )
-  state.sample2 = state.sample1
-  state.sample1 = sample
-  sample
+  ignore(adpcm_ima_expand(state, code))
+  code
 }

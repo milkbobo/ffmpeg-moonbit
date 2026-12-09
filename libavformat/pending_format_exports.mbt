@@ -190,3 +190,12 @@ using @pending_format_decode { wav_probe_dts_cd }
 
 ///|
 pub using @pending_format_encode { mp4_ac3_muxer_new, mp4_eac3_muxer_new }
+
+///|
+pub using @pending_format_decode { av_swf_open }
+
+///|
+pub using @pending_format_encode { av_ts_mux_opus }
+
+///|
+using @pending_format_decode { argo_asf_open, probe_argo_asf }

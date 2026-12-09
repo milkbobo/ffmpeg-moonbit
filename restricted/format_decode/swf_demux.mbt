@@ -5,8 +5,7 @@
 ///
 /// Supports both uncompressed (`FWS`) and zlib-compressed (`CWS`) SWF files,
 /// extracting audio from `SoundStreamHead`/`SoundStreamHead2` + `SoundStreamBlock`
-/// and `DefineSound` tags for PCM (`pcm_u8`/`pcm_s16le`), `adpcm_swf`, `mp3`,
-/// and `nellymoser`.
+/// and `DefineSound` tags for PCM (`pcm_u8`/`pcm_s16le`), `adpcm_swf` and MP3.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -96,6 +95,7 @@ pub fn av_swf_probe(buf : Bytes) -> Int32 {
 ///|
 fn swf_parse_audio_flags(
   info : Int32,
+  extra_codec : (Int32) -> String?,
 ) -> Result[(String, Int32, Int32), String] {
   let channels = 1 + (info & 1)
   let sample_size_16 = (info >> 1) & 1
@@ -106,8 +106,11 @@ fn swf_parse_audio_flags(
     0 | 3 => if sample_size_16 != 0 { "pcm_s16le" } else { "pcm_u8" }
     1 => "adpcm_swf"
     2 => "mp3"
-    6 => "nellymoser"
-    _ => return Err("swf: unsupported audio codec")
+    _ =>
+      match extra_codec(codec_tag) {
+        Some(codec) => codec
+        None => return Err("swf: unsupported audio codec")
+      }
   }
   Ok((codec, sample_rate, channels))
 }
@@ -115,6 +118,15 @@ fn swf_parse_audio_flags(
 ///|
 /// Open and demux audio from a Flash SWF (`FWS` / `CWS`) file.
 pub fn av_swf_open(data : Bytes) -> Result[SwfDemux, String] {
+  swf_open_with_audio_codec(data, _ => None)
+}
+
+///|
+/// Read a SWF with an optional caller-provided mapping for additional audio tags.
+pub fn swf_open_with_audio_codec(
+  data : Bytes,
+  extra_codec : (Int32) -> String?,
+) -> Result[SwfDemux, String] {
   if data.length() < 12 {
     return Err("swf: truncated header")
   }
@@ -188,7 +200,7 @@ pub fn av_swf_open(data : Bytes) -> Result[SwfDemux, String] {
       if !has_stream_audio && tlen >= 4 {
         let info = body[pos + 1].to_int()
         samples_per_frame = swf_le16(body, pos + 2)
-        match swf_parse_audio_flags(info) {
+        match swf_parse_audio_flags(info, extra_codec) {
           Ok((c, sr, ch)) => {
             codec = c
             sample_rate = sr
@@ -228,7 +240,7 @@ pub fn av_swf_open(data : Bytes) -> Result[SwfDemux, String] {
       if !has_stream_audio && !has_define_sound && tlen >= 7 {
         let info = body[pos + 2].to_int()
         let sound_samples = pb_le32(body, pos + 3).to_int64()
-        match swf_parse_audio_flags(info) {
+        match swf_parse_audio_flags(info, extra_codec) {
           Ok((c, sr, ch)) => {
             codec = c
             sample_rate = sr

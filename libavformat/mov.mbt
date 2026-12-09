@@ -2693,37 +2693,6 @@ fn mov_merge_tts_data(track : Mp4Track) -> Unit raise MovError {
 /// is flagged with `unsupported_audio_chunk_demux` and produces no samples.
 
 ///|
-/// `HEVC_NAL_CRA_NUT` (libavcodec/hevc.h): Clean Random Access NAL type. */
-let hevc_nal_cra_nut : UInt32 = 21
-
-///|
-/// `get_sgpd_sync_index`: the 1-based index of the first 'sync' entry whose
-/// NAL unit type matches, 0 when absent.
-fn get_sgpd_sync_index(track : Mp4Track, nal_unit_type : UInt32) -> UInt32 {
-  for i = 0; i < track.sgpd_sync.length(); i = i + 1 {
-    if track.sgpd_sync[i] == nal_unit_type {
-      return (i + 1).reinterpret_as_uint()
-    }
-  }
-  0
-}
-
-///|
-/// `is_open_key_sample`: linear scan with the C's monotonic early break. */
-fn is_open_key_sample(track : Mp4Track, sample : Int32) -> Bool {
-  for i = 0; i < track.open_key_samples.length(); i = i + 1 {
-    let oks = track.open_key_samples[i]
-    if oks == sample {
-      return true
-    }
-    if oks > sample {
-      break // list is monotonically increasing so we can stop early
-    }
-  }
-  false
-}
-
-///|
 /// `get_edit_list_entry`: fetch edit `edit_list_index` (media time, duration
 /// rescaled from the movie to the track timescale). `None` ends the walk.
 fn get_edit_list_entry(
@@ -3137,45 +3106,11 @@ fn mov_estimate_video_delay(track : Mp4Track) -> Unit {
   if track.video_delay > 0 || track.has_ctts == false || track.codec != "avc1" {
     return
   }
-  let pts_buf : FixedArray[Int64] = FixedArray::make(17, av_nopts_value)
-  let mut buf_start = 0
-  let mut ctts_ind = 0
-  let mut ctts_sample = 0
-  track.video_delay = 0
-  let mut ind = 0
-  while ind < track.samples.length() && ctts_ind < track.tts.length() {
-    let mut j = buf_start
-    buf_start = buf_start + 1
-    if buf_start == 17 {
-      buf_start = 0
-    }
-    pts_buf[j] = track.samples[ind].dts + track.tts[ctts_ind].offset.to_int64()
-    let mut num_swaps = 0
-    while j != buf_start {
-      let mut r = j - 1
-      if r < 0 {
-        r = 16
-      }
-      if pts_buf[j] < pts_buf[r] {
-        let tmp = pts_buf[j]
-        pts_buf[j] = pts_buf[r]
-        pts_buf[r] = tmp
-        num_swaps = num_swaps + 1
-      } else {
-        break
-      }
-      j = r
-    }
-    if num_swaps > track.video_delay {
-      track.video_delay = num_swaps
-    }
-    ctts_sample = ctts_sample + 1
-    if ctts_sample == track.tts[ctts_ind].count {
-      ctts_ind = ctts_ind + 1
-      ctts_sample = 0
-    }
-    ind = ind + 1
-  }
+  track.video_delay = @patented_format_decode.mov_avc_reorder_delay(
+    track.samples.length(),
+    index => track.samples[index].dts,
+    track.tts.map(run => (run.count, run.offset)),
+  )
 }
 
 ///|
@@ -3194,22 +3129,12 @@ fn build_open_gop_key_points(track : Mp4Track) -> Unit {
       track.sample_offsets.push(track.ctts[i].offset)
     }
   }
-  let cra_index = get_sgpd_sync_index(track, hevc_nal_cra_nut)
-  if cra_index == 0 {
-    return
-  }
-  // Build a list of open-GOP key samples.
+  guard @patented_format_decode.mov_hevc_cra_samples(
+    track.sgpd_sync,
+    track.sync_group.map(run => (run.count, run.index)),
+  ) is Some(cra_samples) else { return }
   track.open_key_samples.clear()
-  let mut sample_id = 0
-  for i = 0; i < track.sync_group.length(); i = i + 1 {
-    let sg = track.sync_group[i]
-    if sg.index == cra_index {
-      for j = 0; j < sg.count.reinterpret_as_int(); j = j + 1 {
-        track.open_key_samples.push(sample_id)
-      }
-    }
-    sample_id = sample_id + sg.count.reinterpret_as_int()
-  }
+  track.open_key_samples.append(cra_samples)
   // Identify the minimal time step between samples.
   let mut min_dur : UInt32 = 4294967295
   for i = 0; i < track.stts.length(); i = i + 1 {

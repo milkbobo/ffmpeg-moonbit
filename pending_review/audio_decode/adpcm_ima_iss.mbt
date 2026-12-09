@@ -1,4 +1,3 @@
-// Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// Decode one Funcom ISS IMA ADPCM packet to interleaved s16 PCM.
 /// FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.
@@ -31,8 +30,11 @@ pub fn decode_ima_iss(
     } else {
       (code >> 4, code & 15)
     }
-    pcm[i * 2] = adpcm_ima_expand_multiply(states[0], first)
-    pcm[i * 2 + 1] = adpcm_ima_expand_multiply(states[channels - 1], second)
+    pcm[i * 2] = @shared.adpcm_ima_expand_multiply(states[0], first)
+    pcm[i * 2 + 1] = @shared.adpcm_ima_expand_multiply(
+      states[channels - 1],
+      second,
+    )
   }
   Ok(pcm)
 }

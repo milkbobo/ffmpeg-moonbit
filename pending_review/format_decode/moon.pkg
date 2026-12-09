@@ -1,4 +1,5 @@
 import {
+  "milkbobo/ffmpeg-moonbit/restricted/format_decode" @restricted_format_decode,
   "milkbobo/ffmpeg-moonbit/pending_review/opus_shared",
   "moonbitlang/core/string",
   "milkbobo/ffmpeg-moonbit/libavutil",

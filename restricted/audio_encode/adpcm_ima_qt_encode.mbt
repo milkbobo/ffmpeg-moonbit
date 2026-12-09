@@ -36,8 +36,8 @@ pub fn encode_adpcm_ima_qt(
         } else {
           0
         }
-        let low = adpcm_ima_qt_quantize(state, sample0)
-        let high = adpcm_ima_qt_quantize(state, sample1)
+        let low = @shared.adpcm_ima_qt_quantize(state, sample0)
+        let high = @shared.adpcm_ima_qt_quantize(state, sample1)
         out.push(((high << 4) | low).to_byte())
       }
     }

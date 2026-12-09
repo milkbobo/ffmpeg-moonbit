@@ -29,3 +29,49 @@ pub fn ts_opus_access_unit(packet : Bytes, start : Int32, end : Int32) -> Bytes 
   }
   Bytes::from_array(out)
 }
+
+///|
+/// Write mono or stereo Opus packets to MPEG-TS with sample-accurate trims.
+pub fn av_ts_mux_opus(
+  packets : Array[Bytes],
+  channels : Int32,
+  priming : Int32,
+  valid_frames : Int64,
+) -> Result[Bytes, String] {
+  guard (channels == 1 || channels == 2) && priming >= 0 &&
+    valid_frames > 0L && valid_frames <= 0x7fffffffffffffffL - priming.to_int64() else {
+    return Err("mpegts: invalid Opus presentation")
+  }
+  let mux = {
+    ..@patented_format_encode.ts_muxer_new(
+      video=false,
+      service_type=0x02,
+      audio_stream_type=0x06,
+      audio_registration=b"Opus",
+    ),
+    audio_opus_config: Some(channels),
+  }
+  let valid_end = valid_frames + priming.to_int64()
+  let mut offset = 0L
+  let mut skip = priming
+  for packet in packets {
+    let samples = match @opus_shared.opus_parse_packet(packet) {
+      Ok(parsed) => parsed.total_samples()
+      Err(error) => return Err(error)
+    }
+    let stop = offset + samples.to_int64()
+    let start_trim = skip.min(samples)
+    let end_trim = (stop - valid_end).max(0L).to_int()
+    let pts = @libavutil.av_rescale(offset, 90000L, 48000L)
+    mux.write_audio(pts, ts_opus_access_unit(packet, start_trim, end_trim))
+    skip -= start_trim
+    offset = stop
+    if offset >= valid_end {
+      break
+    }
+  }
+  guard offset >= valid_end else {
+    return Err("mpegts: insufficient Opus samples for presentation")
+  }
+  Ok(mux.finish())
+}

@@ -1,5 +1,3 @@
-// Moved to the restricted image_encode package on 2026-12-08.
-
 ///|
 fn argo_quantize(
   state : @shared.AdpcmChannel,
@@ -7,9 +5,9 @@ fn argo_quantize(
   shift : Int32,
   second_order : Bool,
 ) -> Int32 {
-  let delta = sample - @shared.argo_predict(state, second_order)
+  let delta = sample - @pending_shared.argo_predict(state, second_order)
   let code = (delta >> (shift - 2)) & 15
-  ignore(@shared.argo_expand(state, code, shift, second_order))
+  ignore(@pending_shared.argo_expand(state, code, shift, second_order))
   code
 }
 

@@ -11,6 +11,13 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 CHECKS = {
+    "patented/format_decode/mov_video_seek.mbt": [
+        "libavformat/mov.c",
+        "2001 Fabrice Bellard",
+        "2009 Baptiste Coudurier",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "pending_review/format_encode/realmedia_audio_write.mbt": [
         "rmenc.c",
         "Copyright (c) 2000, 2001 Fabrice Bellard",

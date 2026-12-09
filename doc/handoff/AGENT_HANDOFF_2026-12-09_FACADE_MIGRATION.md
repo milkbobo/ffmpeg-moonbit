@@ -1,4 +1,4 @@
-# 门面专用逻辑迁移交接（第四至第十一批）
+# 门面专用逻辑迁移交接（第四至第十二批）
 
 交接日期为 2026-12-09，北京时间。第 9 批从本地 `f1942d4` 接手。该提交以前的代码基线为 `5a3a0af`。工程位于 `D:\project\FFmpeg-n9.0.2\moonbit`，上游对照库为 `D:\project\FFmpeg` 的 `n9.0.3`。
 
@@ -64,6 +64,13 @@
 - 写入侧的 MP4 AAC、AC-3/E-AC-3 构造器与编码准备移入各自的写入包。PCM 转 Opus、AAC、AC-3 的分帧与编码调度随各自编码器落位；AAC MDCT 从 `libavcodec` 移至 `patented/aac_mdct_tx`。
 - `libavformat` 保留统一入口、媒体类型组装和容器遍历；既有调用者仍可使用原公开入口。
 - 受限快照的 385 条源码路径和 CLI、独立读、独立写三份编译包清单均匹配。容器及相关编解码 Wasm GC 回归通过 1468 项。
+
+## 第 12 批游戏音频与剩余容器专用逻辑
+
+- Funcom ISS 解码、ALP 编解码及其共用预测器归入 `pending_review`。APM/KVAG 编解码和封装、MTF 解码，以及 Argonaut ASF 读写与 ADPCM 编解码一并调整。通用 IMA 和 QuickTime 量化仍位于受限公共层。
+- SWF/Nellymoser 音轨提取由待核读取包接入。DVB Opus 的 MPEG-TS 写入和首尾样本裁剪位于待核写入包。CAF 的 AC-3 声道布局和 Opus 时长校验位于待核读取包。
+- MOV 的 AVC 重排序估计、HEVC CRA 索引和开放 GOP 寻址判定归入 `patented/format_decode`。门面负责读取容器和组装轨道，完整版公开入口保持兼容。
+- 完整 Wasm release 构建通过。相关 Wasm GC 回归 1458 项全部通过，覆盖 SWF 默认读取器与待核适配器的 Nellymoser 分发边界。独立受限快照包含 378 条源码路径，CLI、只读和只写分别生成 11、16、11 个白名单包。待核读写包分别构建成功，构建产物不含相反方向的待核包。
 
 ## 剩余范围
 
