@@ -159,7 +159,9 @@ pub using @patented_format_encode {
 
 ///|
 using @patented_format_decode {
+  adts_frame_asc,
   adts_open,
+  caf_check_aac_packet,
   flv_aac_sequence,
   flv_aac_tag,
   flv_video_head,
@@ -170,6 +172,7 @@ using @patented_format_decode {
   probe_h264,
   probe_hevc,
   probe_loas,
+  wav_aac_layout,
   type MovEncSample,
   type MovSubSample,
 }

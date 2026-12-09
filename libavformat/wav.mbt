@@ -563,28 +563,16 @@ fn wav_build_demux(
   let mut raw_aac_whole = false
   let blob = data[data_ofs.to_int():(data_ofs + data_size).to_int()].to_owned()
   let framed : RawAudioTrack? = if fmt.codec == "aac" && data_size > 8L {
-    // Genuine ADTS-in-WAV starts with a parseable ADTS header. RAW_AAC1
-    // (how ffmpeg itself writes AAC in WAV: raw frames, ASC in the fmt
-    // cbSize tail) has none - the C parser only cuts the byte run at
-    // accidental sync words there, and the decoder saves it by iterating
-    // frames inside one packet, so the whole data blob stays one packet.
-    let sniff = data
-      .clamped_view(
-        start=data_ofs.to_int(),
-        end=(data_ofs + @libavcodec.av_aac_adts_header_size.to_int64()).to_int(),
-      )
-      .to_owned()
-    match @libavcodec.ff_adts_header_parse_buf(sniff) {
-      Ok(_) =>
-        match av_adts_open(blob) {
-          Ok(t) => Some(t)
-          Err(_) => None
-        }
-      Err(_) => {
-        raw_aac_whole = true
-        None
-      }
+    // The ADTS-versus-raw-frame sniff and the ASC synthesis live in
+    // `patented/format_decode`; `raw_whole` marks RAW_AAC1, where the C parser
+    // only cuts the byte run at accidental sync words and the decoder saves it
+    // by iterating frames inside one packet.
+    let (track, asc, raw_whole) = wav_aac_layout(data, data_ofs, data_size)
+    raw_aac_whole = raw_whole
+    if asc.length() > 0 && fmt.extradata.length() == 0 {
+      fmt = { ..fmt, extradata: asc }
     }
+    track
   } else if (fmt.codec == "mp3" || fmt.codec == "mp2" || fmt.codec == "mp1") &&
     data_size > 8L {
     match av_mp3_open(blob) {
@@ -618,35 +606,12 @@ fn wav_build_demux(
       }
       // The frame headers are the authority: real-world files disagree with
       // their fmt chunk (block_align means "max frame bytes" here), and the
-      // decoder needs a rate/channels pair. AAC without an ASC in the fmt
-      // tail gets one built from the first ADTS header, exactly like the
-      // MPEG-TS facade path.
-      let mut extradata = fmt.extradata
-      if fmt.codec == "aac" &&
-        extradata.length() == 0 &&
-        track.frames.length() > 0 {
-        let hdr = data
-          .clamped_view(
-            start=(data_ofs + track.frames[0].pos).to_int(),
-            end=(data_ofs + track.frames[0].pos).to_int() +
-              @libavcodec.av_aac_adts_header_size,
-          )
-          .to_owned()
-        match @libavcodec.ff_adts_header_parse_buf(hdr) {
-          Ok(h) =>
-            extradata = ts_adts_to_asc(
-              h.object_type,
-              h.sampling_index,
-              h.chan_config,
-            )
-          Err(_) => ()
-        }
-      }
+      // decoder needs a rate/channels pair. The ASC, when the fmt tail had
+      // none, was already synthesized by `wav_aac_layout`.
       fmt = {
         ..fmt,
         sample_rate: track.sample_rate,
         channels: track.channels,
-        extradata,
       }
     }
     None =>

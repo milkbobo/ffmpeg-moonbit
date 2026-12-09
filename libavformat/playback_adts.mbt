@@ -42,18 +42,16 @@ fn playback_adts_packet_config(
   duration : Int32,
   asc? : Bytes,
 ) -> (Bytes, Int32, Int32) raise MediaError {
-  let header = match @libavcodec.ff_adts_header_parse_buf(packet) {
-    Ok(v) => v
-    Err(e) => raise DemuxError(e)
-  }
+  // The ADTS header parse and the ASC synthesis live in
+  // `patented/format_decode`; the SBR/PS presentation analysis stays a codec
+  // call.
   let asc = match asc {
     Some(asc) => asc
     None =>
-      ts_adts_to_asc(
-        header.object_type,
-        header.sampling_index,
-        header.chan_config,
-      )
+      match adts_frame_asc(packet) {
+        Ok(asc) => asc
+        Err(e) => raise DemuxError(e)
+      }
   }
   match @patented_audio_decode.aac_adts_presentation(asc, aac_strip_adts(packet), duration) {
     Ok((scale, channels)) => (asc, scale, channels)

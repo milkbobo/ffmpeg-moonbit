@@ -426,10 +426,10 @@ pub fn av_caf_open(data : Bytes) -> Result[CafDemux, String] {
           return Err(error)
         }
       }
-      if aac_frame_length > 0 && frames % aac_frame_length != 0 {
-        return Err(
-          "caf: AAC packet duration does not match AudioSpecificConfig",
-        )
+      if codec == "aac" &&
+        @patented_format_decode.caf_check_aac_packet(frames, aac_frame_length)
+        is Err(error) {
+        return Err(error)
       }
       if mpeg_audio {
         guard caf_mpeg_header(data, offset.to_int(), size) is Some(info) &&
