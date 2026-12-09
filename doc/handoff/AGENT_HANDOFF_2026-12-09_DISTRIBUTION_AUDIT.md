@@ -112,7 +112,48 @@
 - 回归：`patented/format_decode/video_packet` 新增 `video_keyframe_wbtest.mbt`（H.264 IDR／非 IDR、HEVC IRAP／TRAIL、MXF 首个 VCL NAL 与「其余编解码一律关键帧」）；`libavformat/codec_headers_wbtest.mbt` 新增 VP9（IVF 参考流首帧）与 AV1（WebM 首帧／次帧）的 TS 规则用例。
 - 验证：`moon check --target wasm` 0 errors（223 warnings，与改动前一致）；`libavformat` 1375/1375、`patented/format_decode` 5/5、`patented/format_decode/video_packet` 5/5、`patented/video_shared` 35/35、`patented/av1` 27/27；`video_packet` 独立构建 13 个 `.core`；署名检查 51 个文件通过。
 
+### 已完成：容器归位表第 3 行（AAC 容器读取）
+
+| 实体 | 原位置 | 现位置 |
+| --- | --- | --- |
+| WAV／Wave64 的 ADTS 与裸帧（RAW_AAC1）识别、ADTS 重分帧 | `libavformat/wav.mbt` 的 `wav_read_header` 分支 | `patented/format_decode/container_aac_read.mbt` 的 `wav_aac_layout` |
+| WAV／AVI 的 AudioSpecificConfig 合成 | `libavformat/wav.mbt` 与 `libavformat/playback_adts.mbt` 直接调 `@libavcodec.ff_adts_header_parse_buf` + `ts_adts_to_asc` | 同文件的 `adts_frame_asc` |
+| CAF 的 AAC 包时长校验 | `libavformat/caf.mbt` 的内联取模判断 | 同文件的 `caf_check_aac_packet` |
+
+- `wav_aac_layout` 一次返回 `(track, asc, raw_whole)`：ADTS 头可解析时把数据块交给 `av_adts_open` 重分帧，并用首帧头合成 ASC；`RAW_AAC1` 无 ADTS 头时整块仍是一包。AVI 的 `adts_open(for_playback=true)` 与 SBR/PS 呈现分析、WAV 的容器索引与类型转换都留在门面。
+- 新增 `container_aac_read_wbtest.mbt`：ASC 合成、带偏移的 ADTS 重分帧、无 ADTS 头的 RAW_AAC1 分支、CAF 时长校验。`libavformat` 的 WAV/ADTS、AVI、CAF 用例保持原状。
+- 验证：`moon check --target wasm` 0 errors；`libavformat` 1375/1375、`patented/format_decode` 10/10；署名检查 51 个文件通过。
+
+### 已完成：容器归位表第 4 行（待核音频读取）
+
+| 实体 | 原位置 | 现位置 |
+| --- | --- | --- |
+| FLV 的 AC-3／E-AC-3 帧大小、bitstream_id 类型与时长 | `libavformat/flv_audio.mbt` | `pending_review/format_decode/flv_audio_read.mbt` 的 `flv_dolby_parameters` |
+| FLV 的 Nellymoser 采样率与块时长 | `libavformat/flv_audio.mbt` | 同文件的 `flv_nellymoser_parameters` |
+| RealMedia 的 `genr` 参数校验与子包落位 | `libavformat/realmedia_header.mbt`、`realmedia_packets.mbt` | `pending_review/format_decode/realmedia_genr.mbt` 的 `rm_check_genr_params`、`rm_deinterleave_genr` |
+
+- `genr` 是 Cook 与 ATRAC3 共用的去交织：落位公式只写一份，通过 `read_full(dest_offset, size)` 回调承接 I/O；轨道状态、序列头记账与通用遍历留在门面。错误文本逐字保持原样。
+- 新增 `flv_audio_read_wbtest.mbt`（Nellymoser 四种速率、残块、AC-3 头错误）与 `realmedia_genr_wbtest.mbt`（整除校验、y=0/1/2 三行落位）。`libavformat` 的 Cook 端到端解码与 Nellymoser 用例保留；尚未找到 ATRAC3 载荷的端到端素材，只有共享落位公式的单元回归。
+- 验证：`moon check --target wasm` 0 errors（225 warnings）；`libavformat` 1375/1375、`pending_review/format_decode` 8/8；署名检查 51 个文件通过。
+
+### 本轮提交序列
+
+| 提交 | 内容 |
+| --- | --- |
+| `8987c6f` | 迁出受限快照的游戏音频解码、修正静帧 MP4 品牌 |
+| `b74a8e1` / `80b2272` / `750b088` | 切断 MPEG-1/2 对 `libavcodec` 的依赖、H.264/HEVC 容器参数下沉、进度记录 |
+| `17ba32f` / `37e9439` | HEVC/AV1 读取侧解析下沉、双向依赖收敛记录 |
+| `81dec29` | 游戏容器写入迁入待核写入包 |
+| `6458a81` | FLV 组成时间偏移与 AVI Annex B 首包识别 |
+| `64ca6a3` | MXF 与 TS 的视频关键帧判定 |
+| `afb2054` | AAC 容器读取的识别与配置合成 |
+| `f1d17df` | FLV 与 RealMedia 的待核音频读取 |
+
+全部在本地 `master`，尚未推送。
+
 ### 未完成（下一步）
 
-1. 第 3 条容器归位表余下三行：WAV／Wave64 与 AVI 的 AAC 读取、CAF 的 AAC 包时长校验；FLV 的 AC-3／E-AC-3 与 Nellymoser 判定、RealMedia 的 Cook／ATRAC3 `genr` 去交织；Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。
-2. 分发清单补记 WMA v1 编码、OMA 读写路径归属；发布侧建立受限快照 tag 与 npm 源码包清单校验。
+1. 第 3 条容器归位表最后一行（Opus 封装）：Matroska A/V 门面 `mkv_av_mux.mbt` 的 80 ms `SeekPreRoll` 归待核写入包（独立 Opus 写入器 `pending_review/format_encode/webm_opus_write.mbt` 已实现同一规则）；PMT 的 Opus 描述符按方向从 `patented/format_decode/mpegts.mbt` 与 `patented/format_encode/ts_mux.mbt` 提取，通过 TS 容器接入。
+2. 分发清单补记 WMA v1 编码、OMA 读写路径归属。
+3. 发布侧：从审查后的受限快照生成独立源码提交，让受限 tag 指向该提交；核对 `git archive` 与 `npm pack --dry-run` 的实际文件清单，并附上适用许可证与上游声明。
+4. 经尧哥确认后推送本地 `master`。
