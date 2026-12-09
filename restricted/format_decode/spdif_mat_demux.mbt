@@ -1,30 +1,26 @@
-///|
-/// Byte offsets from the IEC preamble to each MAT data band.
-let spdif_mat_first_data : Int32 = 28
+// TrueHD MAT (Dolby Metro) burst demuxer, moved from libavformat
+// (spdif_mat_demux.mbt) on 2026-12-09. Unwraps the two MAT data bands of
+// each IEC 61937 type-0x16 burst and reassembles TrueHD access units; the
+// MLP decoder is used only to locate access-unit boundaries. Shared MAT
+// geometry lives in `restricted/format_shared/spdif_burst.mbt`.
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
 
 ///|
-let spdif_mat_second_data : Int32 = 30728
+using @audio_decode {
+  type MlpDecoder,
+}
 
 ///|
-let spdif_mat_band_size : Int32 = 30688
-
-///|
-fn spdif_mat_endian(data : BytesView, pos : Int32) -> Bool? {
-  guard data.length() - pos >= 8 + spdif_mat_payload_size &&
-    spdif_preamble_endian(data, pos) is Some(big_endian) &&
-    (wav_u16(data, pos + 4, big_endian) & 0xff) == 0x16 &&
-    wav_u16(data, pos + 6, big_endian) == spdif_mat_payload_size else {
-    return None
-  }
-  let swap = if big_endian { 0 } else { 1 }
-  for (offset, marker) in spdif_mat_markers {
-    for i in 0..<marker.length() {
-      if data[pos + 8 + offset + (i ^ swap)] != marker[i] {
-        return None
-      }
-    }
-  }
-  Some(big_endian)
+using @format_shared {
+  spdif_mat_band_size,
+  spdif_mat_burst_size,
+  spdif_mat_endian,
+  spdif_mat_first_data,
+  spdif_mat_second_data,
+  spdif_swap_words,
+  wav_u16,
 }
 
 ///|
@@ -88,7 +84,7 @@ fn SpdifMatData::read(
 }
 
 ///|
-fn spdif_mat_packet_data(
+pub fn spdif_mat_packet_data(
   source : BytesView,
   start : Int32,
   big_endian : Bool,
@@ -137,7 +133,7 @@ fn SpdifMatData::find_sync(
     if self.major_sync(offset) {
       let size = self.unit_size(offset)
       if size >= 10 && size <= limit - offset {
-        let decoder = @libavcodec.MlpDecoder::new(true)
+        let decoder = MlpDecoder::new(true)
         if decoder.decode_packet(self.read(offset, size)) is Ok(Some(audio)) {
           return Some(
             (
@@ -155,12 +151,16 @@ fn SpdifMatData::find_sync(
 }
 
 ///|
-fn spdif_index_mat(
+/// Index the TrueHD MAT bursts of one stream: validate every burst
+/// boundary, locate the major sync and collect the access-unit frames.
+/// Returns `(sample_rate, channels, frames, total_samples, data_end)`; the facade assembles
+/// its track type from these values.
+pub fn spdif_mat_index(
   source : BytesView,
   start : Int32,
   big_endian : Bool,
   wave_padding~ : Int32?,
-) -> Result[SpdifTrack, String] {
+) -> Result[(Int32, Int32, Array[RawAudioFrame], Int64, Int32), String] {
   let mut bursts = 0
   let mut end = start
   while end < source.length() {
@@ -208,14 +208,5 @@ fn spdif_index_mat(
     pts += samples.to_int64()
     continue offset + size
   }
-  Ok({
-    codec: "truehd",
-    sample_rate,
-    channels,
-    frames,
-    total_samples: pts,
-    big_endian,
-    data_end: end,
-    mat_start: Some(start),
-  })
+  Ok((sample_rate, channels, frames, pts, end))
 }

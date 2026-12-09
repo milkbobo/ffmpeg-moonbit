@@ -168,6 +168,8 @@ restricted/format_decode/ogg_flac.mbt
 restricted/format_decode/ogg_speex.mbt
 restricted/format_decode/ogg_vorbis.mbt
 restricted/format_decode/pcm_containers_demux.mbt
+restricted/format_decode/spdif_mat_demux.mbt
+restricted/format_decode/spdif_mpeg.mbt
 restricted/format_decode/subtitle_decode.mbt
 restricted/format_decode/swf_demux.mbt
 restricted/format_decode/wv_demux.mbt
@@ -206,6 +208,7 @@ restricted/format_shared/media_type.mbt
 restricted/format_shared/moon.pkg
 restricted/format_shared/raw_audio_types.mbt
 restricted/format_shared/rawvideo_core.mbt
+restricted/format_shared/spdif_burst.mbt
 restricted/format_shared/subtitle_core.mbt
 restricted/format_shared/vorbis_comment.mbt
 restricted/format_shared/wav_bext.mbt

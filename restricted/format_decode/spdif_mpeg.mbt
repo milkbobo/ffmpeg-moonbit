@@ -1,12 +1,34 @@
+// IEC 61937 MPEG-audio burst check and burst-kind selection, moved from
+// libavformat (spdif_mpeg.mbt) on 2026-12-09. Header decoding follows
+// FFmpeg `libavformat/spdifdec.c` / `spdifenc.c` on top of the shared MPEG
+// audio header parser.
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
-fn spdif_mpeg_burst(
+using @shared {
+  avpriv_mpegaudio_decode_header,
+  ff_mpa_decode_header,
+}
+
+///|
+using @format_shared {
+  rb32,
+  type SpdifBurst,
+}
+
+///|
+/// Validate one MPEG audio frame as an IEC 61937 burst payload of the given
+/// burst kind (`spdifdec.c`).
+pub fn spdif_mpeg_burst(
   coded : Bytes,
   kind : Int32,
   period : Int32,
   big_endian : Bool,
 ) -> SpdifBurst? {
   let word = rb32(coded, 0)
-  guard @libavcodec.avpriv_mpegaudio_decode_header(word) is Ok(header) &&
+  guard avpriv_mpegaudio_decode_header(word) is Ok(header) &&
     !header.free_format &&
     ((header.frame_size + 1) & -2) == coded.length() else {
     return None
@@ -18,7 +40,7 @@ fn spdif_mpeg_burst(
     0x06 => version == 2
     _ => header.lsf != 0 && header.layer == kind - 7
   }
-  guard matches && @libavcodec.ff_mpa_decode_header(word) is Ok(info) else {
+  guard matches && ff_mpa_decode_header(word) is Ok(info) else {
     return None
   }
   let samples = info.samples_per_frame
@@ -42,7 +64,8 @@ fn spdif_mpeg_burst(
 }
 
 ///|
-fn spdif_mpeg_kind(payload : BytesView) -> Int32 {
+/// IEC 61937 burst data type for an MPEG audio frame header (`spdifenc.c`).
+pub fn spdif_mpeg_kind(payload : BytesView) -> Int32 {
   let flags = payload[1].to_int()
   let version = (flags >> 3) & 3
   let layer = 4 - ((flags >> 1) & 3)

@@ -1,8 +1,31 @@
 ///|
 /// IEC 61937 burst framing adapted from FFmpeg `libavformat/spdifdec.c`
 /// (LGPL-2.1-or-later, copyright 2010 Anssi Hannula).
-fn spdif_swap_words(data : BytesView, size : Int32) -> Bytes {
-  Bytes::makei(size, i => data[i ^ 1])
+/// The shared burst description lives in `restricted/format_shared`; the
+/// MPEG-audio burst check and the TrueHD MAT demuxer in
+/// `restricted/format_decode` (moved on 2026-12-09).
+///|
+fn spdif_index_mat(
+  source : BytesView,
+  start : Int32,
+  big_endian : Bool,
+  wave_padding~ : Int32?,
+) -> Result[SpdifTrack, String] {
+  let (sample_rate, channels, frames, total_samples, data_end) = match
+    @format_decode.spdif_mat_index(source, start, big_endian, wave_padding~) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  Ok({
+    codec: "truehd",
+    sample_rate,
+    channels,
+    frames,
+    total_samples,
+    big_endian,
+    data_end,
+    mat_start: Some(start),
+  })
 }
 
 ///|
@@ -17,17 +40,6 @@ fn spdif_frames(
     return @pending_format_decode.spdif_dts_burst_frames(coded, burst_samples)
   }
   @pending_format_decode.spdif_ac3_burst_frames(codec, coded, burst_samples)
-}
-
-///|
-priv struct SpdifBurst {
-  codec : String
-  sample_rate : Int32
-  channels : Int32
-  period : Int32
-  samples : Int32
-  frames : Array[RawAudioFrame]
-  big_endian : Bool
 }
 
 ///|
@@ -46,15 +58,6 @@ fn spdif_burst_period(data_type : Int32) -> Int32? {
     0x13 => Some(8192)
     0x15 => Some(24576)
     0x33 => Some(16384)
-    _ => None
-  }
-}
-
-///|
-fn spdif_preamble_endian(payload : BytesView, pos : Int32) -> Bool? {
-  match payload[pos:] {
-    [0x72, 0xf8, 0x1f, 0x4e, _, _, _, _, ..] => Some(false)
-    [0xf8, 0x72, 0x4e, 0x1f, _, _, _, _, ..] => Some(true)
     _ => None
   }
 }
@@ -85,7 +88,7 @@ fn spdif_read_burst(payload : BytesView, pos : Int32) -> SpdifBurst? {
   }
   match kind {
     0x04 | 0x05 | 0x06 | 0x08 | 0x09 | 0x0a =>
-      return spdif_mpeg_burst(coded, kind, period, big_endian)
+      return @format_decode.spdif_mpeg_burst(coded, kind, period, big_endian)
     0x07 | 0x13 | 0x33 =>
       return @patented_format_decode.spdif_aac_frame(coded, kind).map(info => {
         let (sample_rate, channels, frame) = info
@@ -137,14 +140,6 @@ fn spdif_dts_core(src : BytesView) -> @patented_format_shared.SpdifDtsCore? {
     sample_rate: core.sample_rate,
     channels: core.channels,
   })
-}
-
-///|
-fn SpdifBurst::same_format(self : SpdifBurst, other : SpdifBurst) -> Bool {
-  self.codec == other.codec &&
-  self.sample_rate == other.sample_rate &&
-  self.channels == other.channels &&
-  self.big_endian == other.big_endian
 }
 
 ///|

@@ -1,23 +1,10 @@
 ///|
 /// TrueHD MAT assembly adapted from FFmpeg `libavformat/spdifenc.c`
 /// (LGPL-2.1-or-later, copyright Bartlomiej Wolowiec, Anssi Hannula,
-/// and Carl Eugen Hoyos).
-let spdif_mat_burst_size : Int32 = 61440
-
-///|
-let spdif_mat_payload_size : Int32 = 61424
-
-///|
-let spdif_mat_markers : Array[(Int32, Bytes)] = [
-  (
-    0, b"\x07\x9e\x00\x03\x84\x01\x01\x01\x80\x00\x56\xa5\x3b\xf4\x81\x83\x49\x80\x77\xe0",
-  ),
-  (30708, b"\xc3\xc1\x42\x49\x3b\xfa\x82\x83\x49\x80\x77\xe0"),
-  (
-    spdif_mat_payload_size - 16,
-    b"\xc3\xc2\xc0\xc4\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x97\x11",
-  ),
-]
+/// and Carl Eugen Hoyos). The MAT geometry constants live in
+/// `restricted/format_shared`; the demuxer in `restricted/format_decode`
+/// (moved on 2026-12-09). This facade file keeps the write path because the
+/// burst writer and the MLP access-unit size check are shared here.
 
 ///|
 fn spdif_mux_truehd(data : Bytes, big_endian : Bool) -> Result[Bytes, String] {

@@ -33,6 +33,10 @@ pub using @format_decode {
   av_lxf_probe,
   av_ogg_flac_open,
   av_mlp_open,
+  spdif_mat_index,
+  spdif_mat_packet_data,
+  spdif_mpeg_burst,
+  spdif_mpeg_kind,
   av_mlp_probe,
   av_ogg_opus_open,
   av_ogg_speex_open,
@@ -201,3 +205,16 @@ using @format_encode {
 
 ///|
 pub using @format_encode { type MkvAudioEvent }
+
+///|
+/// Facade-internal IEC 61937 burst helpers from `restricted/format_shared`
+/// (kept out of the public facade surface).
+using @format_shared {
+  type SpdifBurst,
+  spdif_mat_burst_size,
+  spdif_mat_endian,
+  spdif_mat_markers,
+  spdif_mat_payload_size,
+  spdif_preamble_endian,
+  spdif_swap_words,
+}

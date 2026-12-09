@@ -30,6 +30,19 @@
 
 验证：第 4 批相关包 `moon test … --target wasm-gc` **1382/1382**；`moon check --target wasm --no-render` 0 错误；快照三连复现通过（`source-files.txt` 登记 4 个新文件，encode/decode 方向包清单零变化）；`pending_review` 读写包互不依赖复验通过。
 
+## 第五批：SPDIF/IEC 61937 残留（2026-12-09 续）
+
+基线 `b60824c` 之后：
+
+| 项 | 迁移结果 |
+| --- | --- |
+| 共享 burst 描述 | `SpdifBurst`（pub(all)）、`spdif_preamble_endian`、`spdif_mat_endian`、`spdif_swap_words` 与 TrueHD MAT 几何常量入 `restricted/format_shared/spdif_burst.mbt`；门面经私有 `using` 引入，公共 API 面不变。 |
+| MPEG 音频 burst | `spdif_mpeg_burst`（读侧校验）与 `spdif_mpeg_kind`（写侧类型判定）入 `restricted/format_decode/spdif_mpeg.mbt`，基于 `restricted/shared` 的 MPEG 音频头解析。 |
+| TrueHD MAT demux | `SpdifMatData` 视图、`spdif_mat_packet_data` 与 burst 索引入 `restricted/format_decode/spdif_mat_demux.mbt`；索引函数改名 `spdif_mat_index` 返回五元组（不再依赖门面 `SpdifTrack`），门面留薄壳组装轨道类型并透传错误文本。 |
+| 留门面 | `spdif_mat.mbt` 的 TrueHD MAT 写路径（依赖门面私有 burst 写入器与 audio_decode 的 MLP 访问单元长度解析，迁移净收益为负）与 `av_spdif_mux` 跨类别调度；`mpegps_mux.mbt` 确认为纯 `DecodedAudio` 壳（PS 通用 muxer 已在 `patented/format_encode`），无需迁移。 |
+
+验证：`moon test libavformat restricted/format_decode restricted/format_shared --target wasm-gc` **1380/1380**；`moon check --target wasm --no-render` 0 错误、警告维持基线；快照三连通过（登记 3 个新文件，decode/encode/compiled 包清单零差异）。
+
 ## 涉及许可或待核，功能尚未移植
 
 | 格式 | 缺口与建议落位 | 上游路径或公开依据 |
