@@ -1,0 +1,5 @@
+{
+  "name": "ffmpeg-moonbit-restricted",
+  "version": "9.0.3",
+  "files": ["**"]
+}
