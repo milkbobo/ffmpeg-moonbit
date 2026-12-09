@@ -1,0 +1,78 @@
+# 受限源码、读写隔离与发布审计交接
+
+审计日期为 2026-12-09，北京时间。基线为 `master` 的 `44a535b`（隔离游戏音频与容器专用逻辑）。工程位于 `D:/project/FFmpeg-n9.0.2/moonbit`，移植对照为 `D:/project/FFmpeg` 的 `n9.0.3`。本轮完成代码与构建审计，下面的迁移、修复和发布工作仍待执行。分发判断沿用现有仓库规则，涉及目标市场、用途和方向的授权结论以分发清单中的证据为准。 [项目约定](../../AGENT.md) · [格式分发清单](../FORMAT_DISTRIBUTION.md)
+
+本文汇总已实现代码的遗漏。历史迁移结果和真正尚未实现的编解码功能见原有交接。 [门面迁移交接](AGENT_HANDOFF_2026-12-09_FACADE_MIGRATION.md) · [容器迁移交接](AGENT_HANDOFF_2026-12-09_CONTAINER_MIGRATION.md) · [专利资料与未移植功能](AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md)
+
+## 优先修复受限源码快照
+
+四个游戏音频解码器已进入受限源码白名单，对应容器读取已放在 `pending_review/format_decode`。按现有归类，将这四个实际解码实现迁入 `pending_review/audio_decode`，更新完整版的导出与调用，再从受限源码白名单移除原路径。保留公开 API 和原有播放入口。 [源码白名单](../../restricted/source-files.txt) · [完整版导出](../../libavcodec/still_image/exports.mbt) · [播放分派](../../libavformat/playback.mbt)
+
+| 功能 | 当前实现 | 已在待核包的读取入口 |
+| --- | --- | --- |
+| RSD RADP IMA ADPCM 解码 | [adpcm_ima_rad.mbt](../../restricted/audio_decode/adpcm_ima_rad.mbt) | [rsd.mbt](../../pending_review/format_decode/rsd.mbt) |
+| Loki SMJPEG IMA ADPCM 解码 | [adpcm_ima_smjpeg.mbt](../../restricted/audio_decode/adpcm_ima_smjpeg.mbt) | [smjpeg_audio.mbt](../../pending_review/format_decode/smjpeg_audio.mbt) |
+| Pro Pinball Cunning IMA 解码 | [adpcm_ima_cunning.mbt](../../restricted/audio_decode/adpcm_ima_cunning.mbt) | [pp_bnk.mbt](../../pending_review/format_decode/pp_bnk.mbt) |
+| Gremlin GDV DPCM 解码 | [gremlin_dpcm.mbt](../../restricted/audio_decode/gremlin_dpcm.mbt) | [gdv_audio.mbt](../../pending_review/format_decode/gdv_audio.mbt) |
+
+受限版 JPEG／PNG 静帧 MP4 的通用构造器固定写入 `avc1` 兼容品牌。按实际轨道选择品牌，或由调用方提供品牌。回归检查应验证 JPEG／PNG 静帧输出的 `ftyp` 和轨道格式，并保留 AVC 输出的既有识别行为。 [静帧调用点](../../restricted/format_encode/mp4_still_mux.mbt) · [`mp4_video_document`](../../restricted/format_encode/mp4_box_core.mbt) · [完整版视频调用点](../../patented/format_encode/mp4_video_mux.mbt)
+
+## 拆除只读构建的编码依赖
+
+`patented/mpeg12_decode` 为两个 IDCT 调用导入整个 `libavcodec`。在空目录单独编译这个解码包得到 65 个 `.core`，包含 `patented/audio_encode`、`pending_review/ac3_encode`、`pending_review/opus_encode` 等。`restricted/shared` 已提供同名的 `ff_simple_idct_put_int16_8bit` 和 `ff_simple_idct_add_int16_8bit`。先让 MPEG-1/2 解码直接引用公共实现，再独立构建并验证 MPEG-1/2 解码回归和包闭包。 [MPEG-1/2 依赖](../../patented/mpeg12_decode/moon.pkg) · [IDCT 调用点](../../patented/mpeg12_decode/mpeg12_dec_mc.mbt) · [公共 IDCT](../../restricted/shared/idct.mbt)
+
+`patented/format_decode/video_packet` 经 `mpeg12_decode` 继承上述依赖，基线独立构建得到 66 个 `.core`。它还直接依赖 HEVC／AV1 双向包，`h264_raw` 直接依赖 H.264 双向包。分别核对这些读取入口实际调用的分包、码流解析和参数计算，将读取所需逻辑下沉到读取或公共包后复验。编码器内部对重建核的复用是独立的设计约束。 [video_packet 依赖](../../patented/format_decode/video_packet/moon.pkg) · [h264_raw 依赖](../../patented/format_decode/h264_raw/moon.pkg) · [视频目录归类](../FORMAT_DISTRIBUTION.md)
+
+## 完整版中的容器归位清单
+
+保留 `libavformat` 的公共入口、轨道组装与通用容器遍历。将下表中的专用实现和实际字节处理按方向归位。`DecodedAudio::to_*` 方法继续由类型所属包公开，内部调用迁移后的写入实现。
+
+| 方向 | 已实现的剩余工作 | 建议归位 |
+| --- | --- | --- |
+| 游戏容器写入 | CRI ADX 写头、补齐和结束标记；Nintendo AST 的 `STRM`／`BLCK` 写入；Loki SMJPEG PCM 的 `sndD` 等块写入；Argonaut CVG 写头、校验与载荷。目前前三项在门面，CVG 在待核读取包。 [ADX](../../libavformat/adx_demux.mbt) · [AST](../../libavformat/ast_audio.mbt) · [SMJPEG](../../libavformat/smjpeg_audio.mbt) · [CVG](../../pending_review/format_decode/dcstr_musx_cvg_demux.mbt) | `pending_review/format_encode` |
+| 视频读取 | MXF 的 H.264／HEVC NAL 与关键帧判定；TS 的 VP9／AV1 关键帧判定；AVI 的 H.264 Annex B 首包识别；FLV 的 H.264／HEVC 有符号 24 位组成时间偏移读取。FLV 视频标签头已有独立解析器。 [MXF](../../libavformat/mxf_demux.mbt) · [TS](../../libavformat/playback_ts.mbt) · [AVI](../../libavformat/avi_demux.mbt) · [FLV 门面](../../libavformat/flv_av.mbt) · [FLV 视频头](../../patented/format_decode/flv_video.mbt) | `patented/format_decode` 或对应的专用读取子包 |
+| AAC 容器读取 | WAV／Wave64 的 ADTS 与裸帧识别、配置合成；AVI 的 AAC 重分帧与配置合成；CAF 的 AAC 包时长校验。 [WAV／Wave64](../../libavformat/wav.mbt) · [AVI](../../libavformat/avi_demux.mbt) · [CAF](../../libavformat/caf.mbt) | `patented/format_decode`。保留门面的容器索引和类型转换 |
+| 待核音频读取 | FLV 的 AC-3／E-AC-3 帧大小、类型和时长判定，以及 Nellymoser 的采样率与块时长；RealMedia 的 Cook／ATRAC3 `genr` 去交织及所需轨道参数。`genr` 是两种载荷共用的去交织，需保留两种路径的回归。 [FLV](../../libavformat/flv_audio.mbt) · [RealMedia 载荷](../../libavformat/realmedia_packets.mbt) · [RealMedia 轨道头](../../libavformat/realmedia_header.mbt) | `pending_review/format_decode`，通用轨道遍历留门面 |
+| Opus 封装 | Matroska A/V 门面直接写入 Opus 专用 80 ms `SeekPreRoll`，独立 Opus 写入器也实现了该规则。DVB Opus 载荷读写已在待核包，PMT 的 Opus 描述符仍在 `patented` 的 TS 读写包。 [Matroska A/V](../../libavformat/mkv_av_mux.mbt) · [独立 Opus 写入](../../pending_review/format_encode/webm_opus_write.mbt) · [TS 读取](../../patented/format_decode/mpegts.mbt) · [TS 写入](../../patented/format_encode/ts_mux.mbt) | Matroska 专用写入归待核写入包。按 Opus 整组开关时，将 Opus 描述符按方向提取，通过 TS 容器接入 |
+
+## 分发清单与发布交接
+
+- WMA v1 已有可用编码器和与 FFmpeg 逐字节对照的测试。分发清单只登记了 v2 编码，应补记 v1 的实际能力。 [编码实现](../../restricted/audio_encode/wma_encode.mbt) · [测试](../../restricted/audio_encode/wma_encode_wbtest.mbt) · [格式分发清单](../FORMAT_DISTRIBUTION.md)
+- Sony OMA 读写都在受限快照外。分发清单分别登记了可分发的 ATRAC3／ATRAC3plus OMA 重封装和待核的 OMA 容器，需要明确各条目覆盖的读写路径。Cryo APC 已被清单明确允许受限读取，本次未列为迁移项。 [OMA 实现](../../libavformat/oma.mbt) · [分发清单](../FORMAT_DISTRIBUTION.md)
+- 当前 CI 已从白名单生成临时源码快照并独立构建。审计时本地和 `origin` 无 tag，仓库内也未找到受限 npm 包配置或 `npm pack` 内容校验流程。先处理受限白名单问题，再从审查后的快照生成独立源码提交，让受限 tag 指向该快照提交。核对 `git archive` 与 `npm pack --dry-run` 的实际文件清单，并随包附上适用的许可证和上游声明。 [快照 CI](../../.github/workflows/moonbit.yml) · [项目发布约定](../../AGENT.md) · [源码分发政策](../../LICENSE.md)
+
+## 验证基线与验收
+
+基线实际核对了 378 个受限源码路径，独立快照的 CLI、只读、只写构建分别生成 11、16、11 个 `.core`，路径逐项匹配白名单。相关包的 Wasm GC 回归有 1,401 项通过。最后一轮重新跑了 FLV A/V 与 Matroska Opus 重封装定向测试，共 10 项通过。移植署名脚本检查了其覆盖的 51 个文件。白名单通过只验证当前记录与实际构建一致，这正是四个已列入白名单的解码器能够通过 CI 的原因。 [CI 命令与包清单比对](../../.github/workflows/moonbit.yml) · [署名检查](../../scripts/check_port_notices.py)
+
+1. 优先迁出四个受限解码器，修正静帧 MP4 品牌。复验完整版的对应公开入口，并从独立快照重新执行受限 CLI、只读和只写三次 Wasm 构建。根据实际变化更新源码和 `.core` 白名单。
+2. 切断 `mpeg12_decode` 对 `libavcodec` 的依赖。分别用空的构建输出目录编译 `patented/mpeg12_decode`、`patented/format_decode/video_packet` 和 `patented/format_decode/h264_raw`，逐项验收生成的包。第一步应消除通过 `libavcodec` 拉入的音频编码包，视频读取包自身的双向依赖另行验收。
+3. 按表迁移容器读写逻辑，使用现有测试覆盖播放、重封装和公开入口。对于写入迁移，比较输出容器头、包时长和重封装后的码流与原行为。补齐分发清单后，核对最终 Git 快照与 npm 源码包内容。
+
+## 执行进度（2026-12-09 后续会话）
+
+### 已完成：验收第 1 条（提交 `8987c6f`）
+
+- 四个解码器迁入 `pending_review/audio_decode`（`adpcm_ima_rad`、`adpcm_ima_smjpeg`、`adpcm_ima_cunning`、`gremlin_dpcm`），文件头标注 `// Moved to pending_review/audio_decode on 2026-12-09.`。`pending_review/audio_decode/imports.mbt` 增补 `adpcm_ima_expand`/`adpcm_ima_expand_multiply`（两文件仍用受限公共层的 IMA 展开）。
+- 完整版导出：`libavcodec/still_image/exports.mbt` 四个符号从 `@audio_decode` 块移到 `@pending_audio_decode` 块；根桥 `libavcodec/still_image_exports.mbt`、`libavformat/playback.mbt`（RSD/SMJPEG/PP-BNK/GDV 分派）与 `wasm_probe` 表面零改动。
+- `restricted/source-files.txt` 移除四条路径，378 → 374，与 `git ls-files -- restricted` 逐项一致；`compiled-packages.txt` 无需改动。
+- 静帧 MP4 品牌：`mp4_video_document` 新增 `brands~` 参数（默认 `isom/iso2/avc1/mp41`），`mp4_still_mux` 按样本条目选 `isom/iso2/mp41`。回归在 `libavformat/container_codec_matrix_realdata_test.mbt`：JPEG/PNG 断言 `ftyp` 主品牌与兼容品牌不含 `avc1`，新增用例断言 H.264 输出仍写 `avc1`。
+- 分发清单第 5.2 章 `pending_review/audio_decode` 行补记 RADP/SMJPEG APCM/PP-BNK/GDV DPCM。
+
+### 已完成：验收第 2 条前半（提交 `b74a8e1`、`80b2272`）
+
+| 包 | 基线 `.core` | 现在 | 处理 |
+| --- | --- | --- | --- |
+| `patented/mpeg12_decode` | 65 | 5 | 两个 IDCT 调用改引 `restricted/shared` 同名实现，`moon.pkg` 不再导入 `libavcodec` |
+| `patented/format_decode/h264_raw` | 37 | 15 | `h264_hevc_config.mbt` 整文件下沉 `patented/video_shared`（只走共享 SPS 解析器），`format_decode` 用 `pub using` 继续导出；`h264_raw` 改导 `video_shared` |
+| `patented/format_decode/video_packet` | 66 | 23 | 仅因上游 `mpeg12_decode` 修复而下降，自身双向依赖未动 |
+
+- `mpeg12_decode` 现有闭包：`mpeg12_decode`、`restricted/shared`、`g722_dsp_v128`、`mpegaudiodsp_v128`、`ttadsp_v128`（后三者随 `shared` 的 SIMD 导入），不再出现任何 `*_encode`。
+- `h264_raw` 现有闭包 15 个，已无 `format_decode`、`pending_review/audio_decode`、`ac3_shared`、`opus_shared`；余下为 `patented/h264` 及其 SIMD（编码器复用的双向包）。
+- 验证：`moon check --target wasm` 0 errors（223 warnings，与改动前一致）；`patented/video_shared` 35/35、`patented/format_decode` 5/5、`patented/mpeg12_decode` 3/3、`libavformat` 1374/1374；受限快照 CLI/只读/只写 11/16/11 逐项匹配；署名检查 51 个文件通过。
+
+### 未完成（下一步）
+
+1. `video_packet` 对 `patented/hevc`、`patented/av1` 的双向依赖，以及 `h264_raw` 对 `patented/h264` 的双向依赖：按实际读取入口拆出 NAL 分包、SPS/PPS 解析与关键帧判定到读取或公共包，再复验闭包。
+2. 第 3 条容器归位表五行：游戏容器写入（ADX/AST/SMJPEG/CVG）、MXF/TS/AVI/FLV 视频读取、WAV/AVI/CAF 的 AAC 读取、FLV/RealMedia 待核音频读取、Matroska Opus `SeekPreRoll` 与 DVB Opus 描述符。
+3. 分发清单补记 WMA v1 编码、OMA 读写路径归属；发布侧建立受限快照 tag 与 npm 源码包清单校验。
