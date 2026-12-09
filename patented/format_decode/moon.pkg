@@ -4,6 +4,7 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/format_shared",
   "milkbobo/ffmpeg-moonbit/restricted/shared",
   "milkbobo/ffmpeg-moonbit/pending_review/format_decode" @pending_format_decode,
+  "milkbobo/ffmpeg-moonbit/pending_review/opus_shared",
   "milkbobo/ffmpeg-moonbit/pending_review/shared" @pending_shared,
   "milkbobo/ffmpeg-moonbit/patented/format_shared" @patented_format_shared,
   "milkbobo/ffmpeg-moonbit/patented/shared" @patented_shared,

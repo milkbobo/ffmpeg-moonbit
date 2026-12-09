@@ -333,7 +333,7 @@ pub fn TsMuxer::pmt(self : TsMuxer) -> Unit {
       }
     }
     if self.audio_opus_config is Some(config) {
-      descriptors.append([b'\x7f', 2, b'\x80', config.to_byte()])
+      descriptors.append(@opus_shared.ts_opus_pmt_descriptor(config))
     }
     descriptors
   } else {

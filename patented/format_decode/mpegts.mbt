@@ -255,8 +255,10 @@ fn ts_parse_descriptors(
         desc_type.val = "audio"
       }
       0x7F =>
-        if len >= 2 && data[body] == b'\x80' {
-          opus_channel_config.val = Some(data[body + 1].to_int())
+        if @opus_shared.ts_opus_descriptor_config(data, body, len) is Some(
+          config,
+        ) {
+          opus_channel_config.val = Some(config)
         }
       _ => ()
     }

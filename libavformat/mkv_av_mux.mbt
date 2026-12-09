@@ -424,7 +424,7 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
     webm_uint_elem(atrack, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
   }
   if self.audio_codec_id == "A_OPUS" {
-    webm_uint_elem(atrack, 0x56BB, 2, 80000000UL) // Opus SeekPreRoll
+    @pending_format_encode.webm_opus_seek_preroll(atrack)
   }
   let private = if self.audio_private.length() > 0 {
     self.audio_private

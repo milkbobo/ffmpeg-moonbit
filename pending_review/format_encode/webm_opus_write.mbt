@@ -92,6 +92,14 @@ fn WebmOpusMuxer::opus_head(self : WebmOpusMuxer) -> Bytes {
 }
 
 ///|
+/// Write the Opus SeekPreRoll (80 ms in ns), required on every A_OPUS
+/// Matroska/WebM track; `matroskaenc.c` emits it unconditionally. Shared
+/// with the A/V Matroska facade writer.
+pub fn webm_opus_seek_preroll(track : Array[Byte]) -> Unit {
+  webm_uint_elem(track, 0x56BB, 2, 80000000UL)
+}
+
+///|
 pub fn WebmOpusMuxer::finish(self : WebmOpusMuxer) -> Bytes {
   self.serialize()
 }
@@ -173,7 +181,7 @@ fn WebmOpusMuxer::serialize(
     let delay_ns = @libavutil.av_rescale(priming, 1000000000L, 48000L)
     webm_uint_elem(track, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
   }
-  webm_uint_elem(track, 0x56BB, 2, 80000000UL) // SeekPreRoll (80 ms)
+  webm_opus_seek_preroll(track)
   webm_elem(track, 0xE1, 1, audio)
   webm_elem(track, 0xEC, 1, []) // Void keeps nested levels from ending together
 
