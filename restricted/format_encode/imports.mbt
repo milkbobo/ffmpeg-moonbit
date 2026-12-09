@@ -7,3 +7,8 @@ using @format_shared {
   y4m_colorspace,
   y4m_reduce,
 }
+///|
+using @format_shared {
+  av_wv_parse_header,
+  WV_HEADER_SIZE,
+}

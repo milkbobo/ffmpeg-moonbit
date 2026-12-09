@@ -1,3 +1,10 @@
+// Westwood VQA / SIFF demuxers, moved from libavformat on 2026-12-09.
+// Westwood ADPCM and the containers are patent-free (FORMAT_DISTRIBUTION
+// chapter 1.2/1.3).
+//
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
+// license. Distributed WITHOUT ANY WARRANTY.
+
 ///|
 /// MoonBit port of FFmpeg 9.0.3 classic game multimedia/audio demuxers:
 /// - `libavformat/westwood_vqa.c` (Westwood Studios VQA: `SND0`/`SND1`/`SND2` + `VQFR`)

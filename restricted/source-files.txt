@@ -155,6 +155,7 @@ restricted/format_decode/aiff.mbt
 restricted/format_decode/apc.mbt
 restricted/format_decode/ape_demux.mbt
 restricted/format_decode/au.mbt
+restricted/format_decode/avr_audio.mbt
 restricted/format_decode/derf_wady.mbt
 restricted/format_decode/dsd_demux.mbt
 restricted/format_decode/flac.mbt
@@ -164,7 +165,9 @@ restricted/format_decode/image2.mbt
 restricted/format_decode/imports.mbt
 restricted/format_decode/ivf_demux.mbt
 restricted/format_decode/lxf_demux.mbt
+restricted/format_decode/maud_audio.mbt
 restricted/format_decode/mlp_shn_demux.mbt
+restricted/format_decode/mmf_audio.mbt
 restricted/format_decode/moon.pkg
 restricted/format_decode/musepack.mbt
 restricted/format_decode/musepack8.mbt
@@ -184,9 +187,11 @@ restricted/format_decode/svx_demux.mbt
 restricted/format_decode/swf_demux.mbt
 restricted/format_decode/tta_demux.mbt
 restricted/format_decode/voc_demux.mbt
+restricted/format_decode/wsvqa_siff_demux.mbt
 restricted/format_decode/wv_demux.mbt
 restricted/format_decode/xwma_demux.mbt
 restricted/format_decode/y4m_decode.mbt
+restricted/format_encode/au_mux.mbt
 restricted/format_encode/caf_write_helpers.mbt
 restricted/format_encode/flv_audio_write.mbt
 restricted/format_encode/imports.mbt
@@ -210,6 +215,7 @@ restricted/format_encode/subtitle_encode.mbt
 restricted/format_encode/swf_mux.mbt
 restricted/format_encode/wav_mux.mbt
 restricted/format_encode/webm_ebml_core.mbt
+restricted/format_encode/wv_mux.mbt
 restricted/format_encode/y4m_encode.mbt
 restricted/format_shared/byte_io.mbt
 restricted/format_shared/codec_tags.mbt
@@ -225,6 +231,7 @@ restricted/format_shared/subtitle_core.mbt
 restricted/format_shared/vorbis_comment.mbt
 restricted/format_shared/wav_bext.mbt
 restricted/format_shared/wav_tags.mbt
+restricted/format_shared/wv_header.mbt
 restricted/g722_dsp_v128/g722_dsp_v128.mbt
 restricted/g722_dsp_v128/g722_dsp_v128_wbtest.mbt
 restricted/g722_dsp_v128/moon.pkg
