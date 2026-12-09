@@ -89,4 +89,4 @@
 | 游戏及主机私有格式 | FMOD 资料证实 FSB 是承载编码样本的专有容器。具体权项仍需按 FSB、ADX、VAG、THP 等及其负载逐项查。 [FMOD 文档](https://fmod.com/docs/2.04/api/glossary.html) | 继续待核 |
 | Audible AA / AAX | 按容器、所载编码、服务许可和技术保护措施分项核对。美国版权局的周期性豁免有具体适用范围，各分发市场需单独判断。 [Audible 使用许可](https://www.audible.com/legal/license-agreement) · [美国版权局 §1201](https://www.copyright.gov/1201/2024/) | 继续待核 |
 
-本轮未调整 `restricted/` 源码和编译白名单。后续若某一方向取得新的授权依据，记录对应的国家、专利编号及状态、实现和分发形态后更新 [分发清单](../FORMAT_DISTRIBUTION.md)。代码目录拆分以新包独立构建、原入口回归和受限快照比对为验收条件。 [项目约定](../../AGENT.md) · [CI 快照检查](../../.github/workflows/moonbit.yml)
+本轮未调整 `restricted/` 源码和编译白名单。此后同一日的第五至第八批门面迁移（IEC 61937 残留、无专利音频容器、待核游戏容器、Westwood 与 AU/WavPack 写入）调整了 `restricted/` 白名单并全部通过快照三连，见 [门面迁移交接](AGENT_HANDOFF_2026-12-09_FACADE_MIGRATION.md)。后续若某一方向取得新的授权依据，记录对应的国家、专利编号及状态、实现和分发形态后更新 [分发清单](../FORMAT_DISTRIBUTION.md)。代码目录拆分以新包独立构建、原入口回归和受限快照比对为验收条件。 [项目约定](../../AGENT.md) · [CI 快照检查](../../.github/workflows/moonbit.yml)
