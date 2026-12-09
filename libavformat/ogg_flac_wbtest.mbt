@@ -53,7 +53,7 @@ test "ogg flac: demux, assemble and decode" {
     demux.total_samples,
   ).unwrap()
   for frame in demux.frames {
-    mux.write_packet(frame.data).unwrap()
+    mux.write_packet(frame.data, @libavcodec.flac_frame_samples(frame.data).unwrap())
   }
   let bytes = mux.finish()
   let again = match av_ogg_flac_open(bytes) {

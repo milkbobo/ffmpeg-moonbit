@@ -27,8 +27,8 @@ test "Ogg Vorbis rejects a backward granule on the final page" {
   let track = av_ogg_vorbis_open(file).unwrap()
   let cut = track.packets[0].pos.to_int()
   let out = file[:cut].to_owned().to_array()
-  ogg_mux_page(out, track.serial, 3, 0, 1024L, track.packets[0].data)
-  ogg_mux_page(out, track.serial, 4, 4, 512L, track.packets[1].data)
+  @format_encode.ogg_write_page(out, track.serial, 3, 0, 1024L, track.packets[0].data)
+  @format_encode.ogg_write_page(out, track.serial, 4, 4, 512L, track.packets[1].data)
   assert_true(
     av_ogg_vorbis_open(Bytes::from_array(out))
     is Err("ogg: invalid final Vorbis granule"),

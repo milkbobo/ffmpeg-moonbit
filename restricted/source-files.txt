@@ -164,6 +164,7 @@ restricted/format_decode/lxf_demux.mbt
 restricted/format_decode/mlp_shn_demux.mbt
 restricted/format_decode/moon.pkg
 restricted/format_decode/ogg.mbt
+restricted/format_decode/ogg_flac.mbt
 restricted/format_decode/ogg_speex.mbt
 restricted/format_decode/ogg_vorbis.mbt
 restricted/format_decode/pcm_containers_demux.mbt
@@ -187,6 +188,9 @@ restricted/format_encode/mp4_opus_mux.mbt
 restricted/format_encode/mp4_still_mux.mbt
 restricted/format_encode/mp4_subtitle_mux.mbt
 restricted/format_encode/mxf_mux_tags.mbt
+restricted/format_encode/ogg_flac_write.mbt
+restricted/format_encode/ogg_vorbis_mux.mbt
+restricted/format_encode/ogg_write.mbt
 restricted/format_encode/rm_write.mbt
 restricted/format_encode/subtitle_encode.mbt
 restricted/format_encode/swf_mux.mbt

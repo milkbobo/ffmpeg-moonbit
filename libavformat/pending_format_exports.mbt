@@ -89,8 +89,10 @@ pub using @pending_format_decode {
 /// (`pending_review/format_encode`).
 pub using @pending_format_encode {
   av_caf_mux_ac3,
+  av_caf_mux_opus,
   av_rm_mux_ac3,
   av_ts_mux_ac3,
+  caf_opus_head,
   fmp4_ac3_init_segment,
   fmp4_eac3_init_segment,
   fmp4_opus_init_segment,
@@ -99,8 +101,11 @@ pub using @pending_format_encode {
   mkv_mp3_muxer_new,
   mp4_ac3_entry,
   mp4_eac3_entry,
+  ogg_opus_muxer_new,
+  ogg_opus_tags,
   ts_opus_access_unit,
   type MkvAc3Muxer,
+  type OggOpusMuxer,
 }
 
 ///|

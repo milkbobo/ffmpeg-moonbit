@@ -1,7 +1,12 @@
 import {
   "milkbobo/ffmpeg-moonbit/libavutil",
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
   "milkbobo/ffmpeg-moonbit/restricted/format_shared",
   "milkbobo/ffmpeg-moonbit/restricted/format_encode" @restricted_format_encode,
   "milkbobo/ffmpeg-moonbit/pending_review/ac3_shared",
   "milkbobo/ffmpeg-moonbit/patented/format_encode" @patented_format_encode,
 }
+
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/format_decode" @format_decode,
+} for "wbtest"

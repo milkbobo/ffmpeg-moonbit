@@ -16,6 +16,20 @@
 
 验证：`moon check`（0 错误，警告为既有基线）；`moon test libavformat patented/format_decode{,/latm} pending_review/format_decode pending_review/format_encode restricted/format_encode patented/video_shared pending_review/ac3_shared --target wasm-gc` **1423 通过 / 0 失败**；CI 快照三连通过（`source-files.txt` 一致、受限 CLI 构建与 `compiled-packages.txt` 一致、decode/encode 方向独立构建与包清单一致）；`pending_review/format_decode` 与 `format_encode` 独立构建互不拉入对方 `.core`。
 
+## 第四批：Opus / Ogg 容器剩余专用逻辑（2026-12-09 续）
+
+基线 `6f63249` 之后：
+
+| 项 | 迁移结果 |
+| --- | --- |
+| Ogg 页写入层 | `ogg_mux_*` 页封装（CRC、页头、lacing、续页）改名 `ogg_write_*` 入 `restricted/format_encode/ogg_write.mbt`（pub），三个 codec writer 共享。 |
+| Ogg/Opus writer | `OggOpusMuxer` 全家与 `ogg_opus_tags` 入 `pending_review/format_encode/ogg_opus_mux.mbt`；`serialize` 留私有，backward-EOS 白盒测试随迁该包（test-only 导入读取包）。 |
+| CAF Opus | `av_caf_mux_opus` 与 `caf_opus_head` cookie 入 `pending_review/format_encode/caf_opus_mux.mbt`（CAF 读取侧同样使用 cookie，经 re-export 可见）。 |
+| Ogg/Vorbis writer | `OggVorbisMuxer` 入 `restricted/format_encode/ogg_vorbis_mux.mbt`；编码驱动 `av_ogg_encode_vorbis` 留门面（调 Vorbis 编码器）。 |
+| Ogg/FLAC | demux（`av_ogg_flac_open`/`OggFlacDemux`/`ogg_flac_bits`）入 `restricted/format_decode/ogg_flac.mbt`；writer（`OggFlacMuxer`）入 `restricted/format_encode/ogg_flac_write.mbt`。`write_packet` 改为调用方传帧样本数（与 Vorbis writer 模式一致），避免写入包依赖 audio_decode 拉入 8 个解码侧 `.core`。 |
+
+验证：第 4 批相关包 `moon test … --target wasm-gc` **1382/1382**；`moon check --target wasm --no-render` 0 错误；快照三连复现通过（`source-files.txt` 登记 4 个新文件，encode/decode 方向包清单零变化）；`pending_review` 读写包互不依赖复验通过。
+
 ## 涉及许可或待核，功能尚未移植
 
 | 格式 | 缺口与建议落位 | 上游路径或公开依据 |

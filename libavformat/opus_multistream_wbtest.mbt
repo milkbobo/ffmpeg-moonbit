@@ -87,11 +87,11 @@ test "Ogg Opus multistream preserves channel order and trims the closing page" {
   let encoded = mkv.packets.map(packet => packet.data)
   let out : Array[Byte] = []
   let serial = 37
-  ogg_mux_page(out, serial, 0, 2, 0L, header)
-  ogg_mux_page(out, serial, 1, 0, 0L, ogg_mux_opus_tags([]))
+  @format_encode.ogg_write_page(out, serial, 0, 2, 0L, header)
+  @format_encode.ogg_write_page(out, serial, 1, 0, 0L, ogg_opus_tags([]))
   let prefix = Bytes::from_array(out)
-  ogg_mux_page_multi(out, serial, 2, 0, 1920L, [encoded[0], encoded[1]])
-  ogg_mux_page_multi(out, serial, 3, 4, 3300L, [encoded[2], encoded[3]])
+  @format_encode.ogg_write_page_multi(out, serial, 2, 0, 1920L, [encoded[0], encoded[1]])
+  @format_encode.ogg_write_page_multi(out, serial, 3, 4, 3300L, [encoded[2], encoded[3]])
   let file = Bytes::from_array(out)
   let demux = av_ogg_opus_open(file).unwrap()
   assert_eq(demux.input_sample_rate, 44100)
@@ -128,7 +128,7 @@ test "Ogg Opus multistream preserves channel order and trims the closing page" {
 
   let first_span = head.parse_packet(encoded[0]).unwrap()[1].offset
   let bad = prefix.to_array()
-  ogg_mux_page(bad, serial, 2, 4, 960L, encoded[0][:first_span].to_owned())
+  @format_encode.ogg_write_page(bad, serial, 2, 4, 960L, encoded[0][:first_span].to_owned())
   assert_true(av_ogg_opus_open(Bytes::from_array(bad)) is Err(_))
 }
 

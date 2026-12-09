@@ -11,16 +11,5 @@ fn caf_flac_cookie(cookie : Bytes) -> Bytes? {
   Some(cookie[16:50].to_owned())
 }
 
-///|
-/// FFmpeg synthesizes a family-0 OpusHead from CAF stream parameters.
-fn caf_opus_head(channels : Int32, rate : Int32, priming : Int32) -> Bytes {
-  let head = b"OpusHead\x01".to_array()
-  head.push(channels.to_byte())
-  head.push(priming.to_byte())
-  head.push((priming >> 8).to_byte())
-  for byte in 0..<4 {
-    head.push((rate >> (8 * byte)).to_byte())
-  }
-  head.append([0, 0, 0]) // output gain and channel mapping family
-  Bytes::from_array(head)
-}
+// The CAF Opus cookie (`caf_opus_head`) and the packet-table remux moved to
+// `pending_review/format_encode` (caf_opus_mux.mbt) on 2026-12-09.
