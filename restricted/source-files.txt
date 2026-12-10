@@ -130,6 +130,10 @@ restricted/audio_encode/wavpack_encode.mbt
 restricted/audio_encode/wma_encode.mbt
 restricted/audio_encode/wma_encode_interop_wbtest.mbt
 restricted/audio_encode/wma_encode_wbtest.mbt
+restricted/browser/api.mbt
+restricted/browser/api_wbtest.mbt
+restricted/browser/client.mjs
+restricted/browser/moon.pkg
 restricted/cli/cli.mbt
 restricted/cli/moon.pkg
 restricted/cmd/restricted/main.mbt

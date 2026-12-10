@@ -15,6 +15,12 @@
 //                               importedStringConstants: "_" })
 
 ///|
+#export_name("ff_edition")
+pub fn ff_edition() -> String {
+  "full"
+}
+
+///|
 /// U+0100 编码 String（每码元 0x100..0x1FF）→ Bytes。
 fn u0100_to_bytes(s : String) -> Bytes {
   let n = s.length()

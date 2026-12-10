@@ -49,6 +49,29 @@ moon build --target wasm --release --target-dir _build/encode \
 发布快照以 `restricted/source-files.txt` 为准，CI 在独立源码快照中构建并逐项比对
 `compiled-packages.txt`、`decode-packages.txt` 与 `encode-packages.txt`。
 
+## 浏览器 Wasm
+
+从受限源码构建 `restricted/browser`，完整仓库则可构建 `demo/api`。两种单模块产物都能用同一个 [JavaScript 加载器](browser/client.mjs) 调用，需要支持 WasmGC 和 JS String Builtins 的运行时。
+
+```sh
+moon build --target wasm-gc --release restricted/browser
+moon build --target wasm-gc --release demo/api
+```
+
+部署时为加载器传入构建输出里的 `browser.wasm` 或 `api.wasm`。用 `edition` 和 `supports(operation)` 决定界面开放项。操作名对应 Wasm 导出名去掉 `ff_` 前缀。
+
+```js
+import { loadMediaWasm, decodeMediaBytes } from "./client.mjs";
+
+const media = await loadMediaWasm("./browser.wasm");
+const input = new Uint8Array(await file.arrayBuffer());
+const { probe } = media.call("probe", input);
+const { wav } = media.call("decode_audio", input, 0);
+const output = decodeMediaBytes(wav);
+```
+
+受限浏览器入口目前提供整数 PCM WAV 探测和 16 位 WAV 导出，以及 PCM、IEEE 浮点和 G.711 Wave64 探测。受限 WAV 导出保留源采样率，`0` 表示源采样率。完整版会列出当前模块的浏览器导出操作。成功输出中的二进制字段用 `decodeMediaBytes` 还原。
+
 其余专利归类目录：
 - **待核（证据不足或立场冲突，含 aptX HD 解/编拆包、Audible AA/AAX DRM 容器与游戏私有容器）**：见 [pending_review/README.md](../pending_review/README.md)
 - **有专利问题（AMR-WB、AAC/HE-AAC 解/编拆包、VP9/MPEG-1&2 纯解码、H.264/HEVC/AV1、HLS/DASH 读写拆包、MPEG-TS 与专利编码封装）**：见 [patented/README.md](../patented/README.md)

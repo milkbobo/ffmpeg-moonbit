@@ -37,6 +37,7 @@ moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
 | 完整 | `moon build --target wasm --release --target-dir _build/full` | `_build/full/wasm/release/build/cmd/` 下各 CLI 的 Wasm，包含常见音视频编解码、封装和图像处理 |
 | 受限 | `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted` | `_build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm`，使用下表的显式功能清单 |
 | 浏览器 Demo | `bash scripts/build_demo.sh --split` | `demo/wasm/` 下的五个 WasmGC 模块，按需加载 |
+| 浏览器单模块 | `moon build --target wasm-gc --release demo/api restricted/browser` | 生成完整 `api.wasm` 和受限 `browser.wasm`，两者使用同一个加载器。 [浏览器调用说明](restricted/README.md#浏览器-wasm) |
 
 受限入口的仓库源码集中在 `restricted/`，图像和 PCM WAV 的读写分属独立包。CI 从受限源码白名单导出快照后构建。完整构建提供通用 `libavcodec`、`libavformat` 与播放层，覆盖 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 及 MP4、MKV、MPEG-TS 等功能。
 

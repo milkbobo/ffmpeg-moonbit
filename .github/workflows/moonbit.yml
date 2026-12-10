@@ -49,6 +49,8 @@ jobs:
             diff -u "restricted/${direction}-packages.txt" \
               <(find "_build/$direction/wasm/release/build" -type f -name '*.core' -printf '%P\n' | sort)
           done
+          moon build --target wasm-gc --release --target-dir _build/restricted-browser restricted/browser
+          moon test --target wasm-gc --target-dir _build/restricted-browser restricted/browser
 
       - name: MoonBit test (other packages)
         run: |
@@ -56,7 +58,7 @@ jobs:
           find . -name moon.pkg -not -path "./_build/*" -not -path "./.worktrees/*" \
             -not -path "./_ref/*" -not -path "./.trash/*" -not -path "./.scratch/*" \
             -not -path "./scripts/_build/*" -not -path "./.mooncakes/*" -not -path "./demo/wasm/*" \
-            | sed 's|/moon.pkg||; s|^\./||' | grep -v '^libavcodec$' | sort \
+            | sed 's|/moon.pkg||; s|^\./||' | grep -vE '^(libavcodec|restricted/browser)$' | sort \
             > /tmp/moon-pkgs.txt
           bash scripts/_run_pkg_tests.sh /tmp/moon-pkgs.txt /tmp/moon-pkg-tests.log || true
           cat /tmp/moon-pkg-tests.log
