@@ -164,7 +164,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | DST | 支持 `.dff` 中采用共享分段的算术编码 DST，复用 DSD 滤波器输出 PCM | 未实现 |
 | MLP、TrueHD | 支持独立 `.mlp`/`.thd` 探测与按访问单元解复用（接入统一 `MediaFile::open`），以及 Matroska、MPEG-PS 和蓝光 M2TS 解码；读取裸 `.spdif`、WAV、Wave64 和 RIFX 中的 Dolby MAT TrueHD | 可将从主同步单元开始的 TrueHD 裸流封装为 Dolby MAT `.spdif` |
 | Vorbis | 支持 Ogg 解码 | 支持实验性立体声 Ogg 导出，首包与 FFmpeg 原生编码器逐字节一致 |
-| AC-3、E-AC-3 | 支持裸码流、Matroska、MPEG-TS、RealMedia（`dnet`）、WAV 和 Wave64 解码。IEC 61937（S/PDIF）支持裸 `.spdif` 及 WAV 和 Wave64 封装。E-AC-3 支持部分独立子流模式 | AC-3 定点编码支持裸码流、CAF、MPEG-TS 与 RealMedia（`.rm` `dnet`，`RmAudioMuxer` / `av_rm_mux_ac3` / `DecodedAudio::to_rm_ac3`）。48 kHz 双声道参考流与 FFmpeg `ac3_fixed` 位级一致。支持将 AC-3 和独立 E-AC-3 帧重封装为 `.spdif` |
+| AC-3、E-AC-3 | 支持裸码流、Matroska、MPEG-TS、RealMedia（`dnet`）、WAV 和 Wave64 解码。IEC 61937（S/PDIF）支持裸 `.spdif` 及 WAV 和 Wave64 封装。E-AC-3 支持部分独立子流模式 | AC-3 定点编码支持裸码流、CAF、MPEG-TS 与 RealMedia（`.rm` `dnet`，`RmAudioMuxer` / `av_rm_mux_ac3` / `DecodedAudio::to_rm_ac3`）。E-AC-3 浮点编码支持裸码流与 MPEG-TS（`decode-audio --format eac3` / `ts_eac3`）。Docker 对拍覆盖 32/44.1/48 kHz、1/2/3/6 块及单声道、立体声、5.1，八组 E-AC-3 和三组 AC-3 定点向量与 FFmpeg 逐字节一致。支持将 AC-3 和独立 E-AC-3 帧重封装为 `.spdif` |
 | WavPack | 支持原生 `.wv` 容器探测与块级解复用（含多声道拼块、自定义采样率、APEv2 标签），单声道和立体声 16/24/32 位无损整数解码 | 支持 16、24、32 位单声道和立体声无损编码及 `.wv` 容器封装写入（含首块总样本数回填与 APEv2 标签），重封装与 FFmpeg 9.0.3 逐字节一致 |
 | Shorten | 支持独立 `.shn` 探测与头解析（接入统一 `MediaFile::open`）及无损整数解码，可用 `decode-audio` 转 WAV | 未实现 |
 | Musepack | 支持 SV7 立体声和 SV8 单声道、立体声 `.mpc` 解码，可用 `decode-audio` 转 WAV | 未实现 |

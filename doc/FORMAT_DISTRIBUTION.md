@@ -117,7 +117,7 @@
 
 | 格式 | 仓库方向 | 待核范围 |
 | --- | --- | --- |
-| AC-3 / E-AC-3 | AC-3 解码与定点编码，E-AC-3 解码，E-AC-3 编码未移植 | Dolby 2026 年 10-K 表示 DD/DD+ 部分相关专利已到期或将到期，仍有其他专利适用。按 AC-3 基础码流、E-AC-3 功能、目标市场和分发方式核对。保留 `pending_review/ac3_{decode,encode,shared}`。 [Dolby 10-K](https://www.sec.gov/Archives/edgar/data/1308547/000130854726000017/dlb-20260925.htm) |
+| AC-3 / E-AC-3 | AC-3 解码与定点编码，E-AC-3 解码与浮点编码，支持 E-AC-3 裸流和 MPEG-TS 输出 | Dolby 2026 年 10-K 表示 DD/DD+ 部分相关专利已到期或将到期，仍有其他专利适用。按 AC-3 基础码流、E-AC-3 功能、目标市场和分发方式核对。保留 `pending_review/ac3_{decode,encode,shared}`，专用封装保留在 `pending_review/format_encode`。 [Dolby 10-K](https://www.sec.gov/Archives/edgar/data/1308547/000130854726000017/dlb-20260925.htm) |
 | Opus | 解码与编码 | Opus 项目公布有条件免版税授予。Vectis 的计划公告面向硬件，载明其公开目标范围不针对开源软件等。Via 另于 2026-09-10 宣布拟在云端媒体处理计划涵盖 Opus，公告所述场景是服务端。独立 npm 软件、含硬件产品和云服务分别核对，现有编解码留在 `pending_review/opus_{decode,encode,shared}`。 [Opus 项目许可](https://opus-codec.org/license/) · [Vectis 公告](https://www.vectis.com/media/vectis-ip-announces-call-for-patents-essential-to-the-opus-codec) · [Via 公告](https://www.via-la.com/via-licensing-alliance-formally-launches-first-patent-pool-in-the-datacenter-space-with-signed-licensors-in-its-dram-memory-program-announces-plans-for-another/) |
 | DTS 核心 | 解码、重封装已实现，编码未移植 | Xperi 列有 DTS 技术可能适用的专利，目前缺少针对 DCA 核心、具体权项状态与目标市场的映射。过往到期日期说法留作检索线索。 [Xperi 清单](https://xperi.com/dts-patents/) |
 | AMR-NB | 解码与重封装已实现，编码未移植 | VoiceAge 的 AMR-NB 独立页面仍列有 IPR 授权联系人，本次未找到按市场列出的在效权项清单。AMR-WB 和 EVS 的资料分别处理。 [VoiceAge AMR-NB](https://voiceage.com/AMR-NB.AMR.html) |

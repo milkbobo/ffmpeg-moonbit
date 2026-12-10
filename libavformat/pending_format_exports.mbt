@@ -126,6 +126,7 @@ pub using @pending_format_encode {
   av_caf_mux_opus,
   av_rm_mux_ac3,
   av_ts_mux_ac3,
+  av_ts_mux_eac3,
   fmp4_ac3_init_segment,
   fmp4_eac3_init_segment,
   fmp4_opus_init_segment,

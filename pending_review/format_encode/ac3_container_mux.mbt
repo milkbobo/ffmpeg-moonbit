@@ -109,24 +109,41 @@ pub fn av_caf_mux_ac3(
 /// }
 /// ```
 pub fn av_ts_mux_ac3(data : Bytes) -> Result[Bytes, String] {
+  ts_mux_dolby_audio(data, "ac3", 0x81, b"AC-3")
+}
+
+///|
+/// Remux an independent E-AC-3 elementary stream into audio-only MPEG-TS.
+pub fn av_ts_mux_eac3(data : Bytes) -> Result[Bytes, String] {
+  ts_mux_dolby_audio(data, "eac3", 0x87, b"EAC3")
+}
+
+///|
+fn ts_mux_dolby_audio(
+  data : Bytes,
+  codec : String,
+  stream_type : Int32,
+  registration : Bytes,
+) -> Result[Bytes, String] {
   let track = match @ac3_shared.av_ac3_open_fixed(data) {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  guard track.codec == "ac3" else {
-    return Err("mpegts: expected AC-3 syncframes")
+  let codec_name = if codec == "ac3" { "AC-3" } else { "E-AC-3" }
+  guard track.codec == codec else {
+    return Err("mpegts: expected \{codec_name} syncframes")
   }
   let mux = @patented_format_encode.ts_muxer_new(
     video=false,
     service_type=0x02,
-    audio_stream_type=0x81,
-    audio_registration=b"AC-3",
+    audio_stream_type=stream_type,
+    audio_registration=registration,
   )
   let rate = track.sample_rate.to_int64()
   let mut end = track.id3v2_size
   for frame in track.frames {
     guard frame.pos == end.to_int64() else {
-      return Err("mpegts: AC-3 syncframes must be contiguous")
+      return Err("mpegts: \{codec_name} syncframes must be contiguous")
     }
     let next = end + frame.size
     let pts = @libavutil.av_rescale(frame.pts, 90000L, rate)
@@ -134,7 +151,7 @@ pub fn av_ts_mux_ac3(data : Bytes) -> Result[Bytes, String] {
     end = next
   }
   guard end == data.length() else {
-    return Err("mpegts: incomplete AC-3 stream")
+    return Err("mpegts: incomplete \{codec_name} stream")
   }
   Ok(mux.finish_with_probe_padding())
 }

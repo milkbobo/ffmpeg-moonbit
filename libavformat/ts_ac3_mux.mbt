@@ -22,3 +22,29 @@ pub fn DecodedAudio::to_ts_ac3(self : DecodedAudio) -> Bytes raise MediaError {
     Err(error) => raise DecodeError(error)
   }
 }
+
+///|
+/// Encode planar PCM as raw E-AC-3 syncframes at the source sample rate.
+pub fn DecodedAudio::to_eac3(self : DecodedAudio) -> Bytes raise MediaError {
+  guard self.channels >= 1 && self.channels <= 6 else {
+    raise UnsupportedCodec("E-AC-3 export requires 1–6 channels")
+  }
+  match
+    @ac3_encode.eac3_encode_planar_pcm(
+      self.samples,
+      self.sample_rate,
+      self.channel_mask,
+    ) {
+    Ok(value) => value
+    Err(error) => raise DecodeError(error)
+  }
+}
+
+///|
+/// Encode PCM as E-AC-3 in audio-only MPEG-TS at the source sample rate.
+pub fn DecodedAudio::to_ts_eac3(self : DecodedAudio) -> Bytes raise MediaError {
+  match av_ts_mux_eac3(self.to_eac3()) {
+    Ok(value) => value
+    Err(error) => raise DecodeError(error)
+  }
+}

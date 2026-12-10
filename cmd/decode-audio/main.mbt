@@ -7,6 +7,7 @@ fn decode_audio_integer_output(format : String) -> Bool {
     "mp3", "mp2", "loas", "adts", "ts_aac", "ts_latm", "caf_aac", "mp4_aac",
     "mkv_aac", "flv_aac", "caf_mp2", "caf_mp3", "caf_opus", "ogg_opus",
     "webm_opus", "mkv_opus", "ogg_vorbis", "wma", "wma1", "ac3", "ts_ac3",
+    "eac3", "ts_eac3",
     "caf_ac3", "caf_f32le", "caf_f32be", "caf_f64le", "caf_f64be", "w64_f64",
   ]
   !floating.contains(format)
@@ -125,6 +126,7 @@ fn main raise {
     println("  --format caf_alaw or caf_mulaw writes G.711 in CAF")
     println("  --format caf_ac3 writes AC-3 in CAF")
     println("  --format ac3|ts_ac3 writes raw AC-3 or AC-3 in MPEG-TS")
+    println("  --format eac3|ts_eac3 writes raw E-AC-3 or E-AC-3 in MPEG-TS")
     println("  --format caf_aac writes mono or stereo AAC-LC in CAF")
     println("  --format mp4_aac writes mono or stereo AAC-LC in MP4")
     println("  --format mkv_aac writes mono or stereo AAC-LC in Matroska")
@@ -420,6 +422,8 @@ fn main raise {
     | "caf_ac3"
     | "ac3"
     | "ts_ac3"
+    | "eac3"
+    | "ts_eac3"
     | "caf_aac"
     | "mp4_aac"
     | "mkv_aac"
@@ -601,6 +605,8 @@ fn main raise {
         "caf_ac3" => audio.to_caf_ac3()
         "ac3" => audio.to_ac3()
         "ts_ac3" => audio.to_ts_ac3()
+        "eac3" => audio.to_eac3()
+        "ts_eac3" => audio.to_ts_eac3()
         "caf_aac" => audio.to_caf_aac()
         "mp4_aac" => audio.to_mp4_aac()
         "mkv_aac" => audio.to_mkv_aac()

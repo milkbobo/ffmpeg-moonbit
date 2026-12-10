@@ -279,6 +279,7 @@ pub using @still_image {
   encode_aptx_classic,
   encode_sbc,
   ff_ac3_fixed_encode_stream,
+  ff_eac3_encode_stream,
   ff_aptx_classic_decode,
   parse_sbc_header,
   sbc_decoder_new,

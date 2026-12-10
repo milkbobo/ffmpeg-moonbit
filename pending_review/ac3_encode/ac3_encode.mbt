@@ -36,6 +36,9 @@ let ac3e_chmode_mono : Int32 = 1
 let ac3e_chmode_stereo : Int32 = 2
 
 ///|
+let ac3e_chmode_2f2r : Int32 = 6
+
+///|
 /// SMPTE to AC-3 channel map (`ac3_enc_channel_map[acmode][lfe_on]`): the
 /// output channel i takes the encoder input plane channel_map[i]. Flattened
 /// as [acmode * 2 + lfe_on] with 6 entries each. */
@@ -228,6 +231,38 @@ priv struct Ac3FixedEncoder {
   mdct : Ac3Mdct
   cpl_coords : FixedArray[Int64] // [blk][ch][16]
   energy : FixedArray[Int64] // [blk][ch][16]
+  // E-AC-3 (eac3enc.c): unused by the fixed AC-3 path.
+  eac3 : Bool
+  mut use_frame_exp_strategy : Bool
+  frame_exp_strategy : FixedArray[Int32]
+  dialogue_level : Int32
+  eac3_mixing_metadata : Bool
+  eac3_info_metadata : Bool
+  audio_production_info : Bool
+  copyright : Int32
+  original : Int32
+  preferred_stereo_downmix : Int32
+  dolby_surround_mode : Int32
+  dolby_headphone_mode : Int32
+  dolby_surround_ex_mode : Int32
+  mixing_level : Int32
+  room_type : Int32
+  ad_converter_type : Int32
+  mut frame_num : Int32
+  has_center : Bool
+  has_surround : Bool
+  ltrt_center_mix_level : Int32
+  loro_center_mix_level : Int32
+  ltrt_surround_mix_level : Int32
+  loro_surround_mix_level : Int32
+  // E-AC-3 float front-end (eac3enc.c float template).
+  planar_samples_f : Array[FixedArray[Float]]
+  window_f : FixedArray[Float]
+  windowed_samples_f : FixedArray[Float]
+  mdct_f : Ac3MdctF
+  mdct_coef_f : FixedArray[Float]
+  cpl_coords_f : FixedArray[Float]
+  energy_f : FixedArray[Float]
 }
 
 ///|
@@ -318,6 +353,8 @@ fn Ac3FixedEncoder::new(
   sample_rate : Int32,
   layout_mask : Int32,
   bit_rate_in : Int32,
+  eac3~ : Bool = false,
+  dialogue_level~ : Int32 = -31,
 ) -> Result[Ac3FixedEncoder, String] {
   let lfe_on = (layout_mask & 0x8) != 0 // AV_CH_LOW_FREQUENCY
   let channels_in = ac3e_popcount(layout_mask)
@@ -369,29 +406,72 @@ fn Ac3FixedEncoder::new(
   } else {
     bit_rate_in
   }
-  let mut best_code = 0
-  let mut best_diff : Int64 = 0x7FFFFFFFFFFFFFFFL
-  for i = 0; i < 19; i = i + 1 {
-    let br = ac3_bitrate_tab[i] * 1000
-    let diff = (br - bit_rate).to_int64().abs()
-    if diff < best_diff {
-      best_code = i
-      best_diff = diff
+  let (num_blks_code, num_blocks, frame_size_code, frame_size_min) = if eac3 {
+    // E-AC-3 branch (ac3enc.c init): pick the largest block count whose
+    // maximum bit rate still fits, then derive words-per-frame from the
+    // requested bit rate.
+    let mut nb_code = 3
+    let mut br_min = 0
+    let mut br_max = 0
+    let mut fs = 0
+    while nb_code >= 0 {
+      fs = match nb_code {
+        3 => 6
+        2 => 3
+        1 => 2
+        _ => 1
+      }
+      let frame_samples = ac3e_block_size * fs
+      br_max = 2048 * sample_rate / frame_samples * 16
+      br_min = (sample_rate + frame_samples - 1) / frame_samples * 16
+      if bit_rate <= br_max {
+        break
+      }
+      nb_code -= 1
     }
-    if best_diff == 0L {
-      break
+    guard bit_rate >= br_min && bit_rate <= br_max else {
+      return Err("ac3: invalid bit rate. must be in range for this sample rate")
     }
+    let frame_samples = ac3e_block_size * fs
+    let mut wpf = bit_rate / 16 * frame_samples / sample_rate
+    guard wpf > 0 && wpf <= 2048 else { return Err("ac3: invalid bit rate") }
+    let mut min_br_code = 0
+    let mut min_br_dist : Int64 = 0x7FFFFFFFFFFFFFFFL
+    for i = 0; i < 19; i = i + 1 {
+      let dist = (ac3_bitrate_tab[i] * 1000 - bit_rate).to_int64().abs()
+      if dist < min_br_dist {
+        min_br_code = i
+        min_br_dist = dist
+      }
+    }
+    while wpf > 1 && wpf * sample_rate / ac3e_frame_size * 16 > bit_rate {
+      wpf -= 1
+    }
+    (nb_code, fs, min_br_code * 2, 2 * wpf)
+  } else {
+    let mut best_code = 0
+    let mut best_diff : Int64 = 0x7FFFFFFFFFFFFFFFL
+    for i = 0; i < 19; i = i + 1 {
+      let br = ac3_bitrate_tab[i] * 1000
+      let diff = (br - bit_rate).to_int64().abs()
+      if diff < best_diff {
+        best_code = i
+        best_diff = diff
+      }
+      if best_diff == 0L {
+        break
+      }
+    }
+    (0x3, 6, best_code * 2, 2 * ac3e_frame_words(best_code * 2, sr_code))
   }
-  let frame_size_code = best_code * 2
-  let frame_size_min = 2 * ac3e_frame_words(frame_size_code, sr_code)
   // --- metadata validation (defaults: no production info, no bsi) ---
   let center_mix_level = if has_center {
-    2 // default LEVEL_MINUS_4POINT5DB (0.594) -> cmixlev code 2
+    1 // default LEVEL_MINUS_4POINT5DB (0.594)
   } else {
     0
   }
   let surround_mix_level = if has_surround {
-    3 // default LEVEL_MINUS_6DB (0.500) -> surmixlev code 3
+    1 // default LEVEL_MINUS_6DB (0.500)
   } else {
     0
   }
@@ -410,7 +490,6 @@ fn Ac3FixedEncoder::new(
       cpl_enabled = false
     }
   }
-  let num_blocks = ac3e_max_blocks
   let ch_count = fbw_channels + (if lfe_on { 1 } else { 0 })
   let end_freq_default = bandwidth_code * 3 + 73
   let start_freq : FixedArray[Int32] = FixedArray::make(7, 0)
@@ -471,6 +550,41 @@ fn Ac3FixedEncoder::new(
   for _ch = 0; _ch < channels_in; _ch = _ch + 1 {
     planar_samples.push(FixedArray::make(ac3e_block_size, 0))
   }
+  let planar_samples_f : Array[FixedArray[Float]] = []
+  let window_f : FixedArray[Float] = if eac3 {
+    let arr : Array[FixedArray[Float]] = []
+    for _ch = 0; _ch < channels_in; _ch = _ch + 1 {
+      arr.push(FixedArray::make(ac3e_block_size, 0.0))
+    }
+    for ch = 0; ch < channels_in; ch = ch + 1 {
+      planar_samples_f.push(arr[ch])
+    }
+    ac3_kbd_window_float(5.0, ac3e_block_size)
+  } else {
+    FixedArray::make(1, 0.0)
+  }
+  let windowed_samples_f : FixedArray[Float] = if eac3 {
+    FixedArray::make(2 * ac3e_block_size, 0.0)
+  } else {
+    FixedArray::make(1, 0.0)
+  }
+  let mdct_coef_f : FixedArray[Float] = if eac3 {
+    // mdct_coef_buffer: [(channels + 1) * chan_size] linear layout with
+    // slot 0 = coupling channel, matching the C float template.
+    FixedArray::make((ch_count + 1) * ac3e_max_coefs * num_blocks, 0.0)
+  } else {
+    FixedArray::make(1, 0.0)
+  }
+  let cpl_coords_f : FixedArray[Float] = if eac3 {
+    FixedArray::make(ac3e_max_blocks * 7 * 16, 0.0)
+  } else {
+    FixedArray::make(1, 0.0)
+  }
+  let energy_f : FixedArray[Float] = if eac3 {
+    FixedArray::make(ac3e_max_blocks * 7 * 16, 0.0)
+  } else {
+    FixedArray::make(1, 0.0)
+  }
   let exp_strategy : Array[FixedArray[Int32]] = []
   let exp_ref_block : Array[FixedArray[Int32]] = []
   let ref_bap : Array[Array[FixedArray[Int32]]] = []
@@ -494,12 +608,16 @@ fn Ac3FixedEncoder::new(
     center_mix_level,
     surround_mix_level,
     channel_map,
-    num_blks_code: 0x3,
+    num_blks_code,
     num_blocks,
     frame_size_min,
     frame_size: frame_size_min,
     frame_size_code,
-    bitstream_id: 8,
+    bitstream_id: if eac3 {
+      16
+    } else {
+      8
+    },
     bitstream_mode: 0,
     bandwidth_code,
     start_freq,
@@ -513,12 +631,16 @@ fn Ac3FixedEncoder::new(
     slow_decay_code: 2,
     fast_decay_code: 1,
     slow_gain_code: 1,
-    db_per_bit_code: 3,
+    db_per_bit_code: if eac3 {
+      2
+    } else {
+      3
+    },
     floor_code: 7,
     ba_slow_decay: ac3_slow_decay_tab[2],
     ba_fast_decay: ac3_fast_decay_tab[1],
     ba_slow_gain: ac3_slow_gain_tab[1],
-    ba_db_per_bit: ac3_db_per_bit_tab[3],
+    ba_db_per_bit: ac3_db_per_bit_tab[if eac3 { 2 } else { 3 }],
     ba_floor: ac3_floor_tab[7],
     sr_code,
     coarse_snr_offset: 40,
@@ -543,6 +665,36 @@ fn Ac3FixedEncoder::new(
     mdct: Ac3Mdct::new(),
     cpl_coords: FixedArray::make(ac3e_max_blocks * 7 * 16, 0L),
     energy: FixedArray::make(ac3e_max_blocks * 7 * 16, 0L),
+    eac3,
+    dialogue_level,
+    use_frame_exp_strategy: false,
+    frame_exp_strategy: FixedArray::make(7, 0),
+    eac3_mixing_metadata: false,
+    eac3_info_metadata: false,
+    audio_production_info: false,
+    copyright: 0,
+    original: 0,
+    preferred_stereo_downmix: 0,
+    dolby_surround_mode: 0,
+    dolby_headphone_mode: 0,
+    dolby_surround_ex_mode: 0,
+    mixing_level: 0,
+    room_type: 0,
+    ad_converter_type: 0,
+    frame_num: 0,
+    has_center,
+    has_surround,
+    ltrt_center_mix_level: 0,
+    loro_center_mix_level: 0,
+    ltrt_surround_mix_level: 0,
+    loro_surround_mix_level: 0,
+    planar_samples_f,
+    window_f,
+    windowed_samples_f,
+    mdct_f: Ac3MdctF::new(),
+    mdct_coef_f,
+    cpl_coords_f,
+    energy_f,
   }
   // --- crc_inv ---
   let mut frame_size_58 = ((enc.frame_size >> 2) + (enc.frame_size >> 4)) << 1
@@ -576,14 +728,14 @@ fn Ac3FixedEncoder::new(
     enc.num_cpl_subbands = cpl_end_band - cpl_start_band
     enc.num_cpl_bands = 1
     enc.cpl_band_sizes[0] = 12
-    let mut nb = 1
+    let mut nb = 0
     for i = cpl_start_band + 1; i < cpl_end_band; i = i + 1 {
       if ac3_enc_cpl_band_struct[i] != 0 {
-        enc.cpl_band_sizes[0] += 12
+        enc.cpl_band_sizes[nb] += 12
       } else {
         enc.num_cpl_bands += 1
-        enc.cpl_band_sizes[nb] = 12
         nb += 1
+        enc.cpl_band_sizes[nb] = 12
       }
     }
     enc.start_freq[0] = cpl_start_band * 12 + 37
@@ -598,6 +750,48 @@ fn Ac3FixedEncoder::new(
 ///|
 /// `count_frame_bits_fixed` (fixed parameters only, AC-3 branch). */
 fn Ac3FixedEncoder::count_frame_bits_fixed(self : Ac3FixedEncoder) -> Unit {
+  if self.eac3 {
+    // E-AC-3 branch (ac3enc.c count_frame_bits_fixed). Metadata is limited
+    // to the two flag bits here; the conditional payload is counted in
+    // `count_frame_bits`.
+    let mut frame_bits = 16
+    frame_bits += 35 // bitstream info header
+    frame_bits += 1 + 1 // mixing & info metadata flags
+    if self.num_blocks != 6 {
+      frame_bits += 1 // converter sync flag
+    }
+    frame_bits += 1 // no additional bit stream info
+    if self.num_blocks == 6 {
+      frame_bits += 2 // exponent strategy syntax + aht id
+    }
+    frame_bits += 10 // snr offset strategy + 8 syntax flags
+    if self.use_frame_exp_strategy {
+      frame_bits += 5 * self.fbw_channels
+    } else {
+      frame_bits += self.num_blocks * 2 * self.fbw_channels
+    }
+    if self.lfe_on {
+      frame_bits += self.num_blocks
+    }
+    if self.num_blks_code != 3 {
+      frame_bits += 1 // converter exponent strategy
+    } else {
+      frame_bits += self.fbw_channels * 5
+    }
+    frame_bits += 10 // snr offsets
+    if self.num_blocks != 1 {
+      frame_bits += 1 // block start info
+    }
+    for _blk = 0; _blk < self.num_blocks; _blk = _blk + 1 {
+      frame_bits += 1 // dynamic range
+      frame_bits += 1 // spectral extension
+      frame_bits += 1 // converter snr offset
+    }
+    frame_bits += 1 // aux data
+    frame_bits += 1 + 16 // CRC
+    self.frame_bits_fixed = frame_bits
+    return
+  }
   let frame_bits_inc : FixedArray[Int32] = FixedArray::from_array([
     0, 0, 2, 2, 2, 4, 2, 4,
   ])
@@ -627,7 +821,8 @@ fn Ac3FixedEncoder::count_frame_bits_fixed(self : Ac3FixedEncoder) -> Unit {
 }
 
 ///|
-/// `ac3_adjust_frame_size` — only used when sr_code == 1 (44.1 kHz). */
+/// `ac3_adjust_frame_size`: used for 44.1 kHz (sr_code == 1) and for every
+/// E-AC-3 frame. */
 fn Ac3FixedEncoder::adjust_frame_size(self : Ac3FixedEncoder) -> Unit {
   while self.bits_written >= self.bit_rate.to_int64() &&
         self.samples_written >= self.sample_rate.to_int64() {

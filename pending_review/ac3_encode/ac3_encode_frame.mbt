@@ -120,19 +120,14 @@ fn ac3e_isqrt(v : Int32) -> Int32 {
     return if v < 0 { 0 } else { v }
   }
   // Newton iterations from an initial guess via leading zeros
-  let mut g = 1 << ((ac3e_log2(v) + 1) / 2)
-  let target = v
+  let mut g = 1 << (ac3e_log2(v) / 2 + 1)
   // refine
   while true {
-    let ng = (g + target / g) >> 1
+    let ng = (g + v / g) >> 1
     if ng >= g {
       break
     }
     g = ng
-  }
-  // ensure floor semantics
-  while g * g > target {
-    g -= 1
   }
   g
 }
@@ -170,10 +165,11 @@ fn Ac3FixedEncoder::apply_channel_coupling(self : Ac3FixedEncoder) -> Unit {
       }
       let ch_coef = block.mdct_coef[ch]
       for i = 0; i < num_cpl_coefs; i = i + 1 {
-        cpl_coef[cpl_start + i] = ac3e_clip_i32(
-          cpl_coef[cpl_start + i].to_int64() + ch_coef[cpl_start + i].to_int64(),
-        )
+        cpl_coef[cpl_start + i] += ch_coef[cpl_start + i]
       }
+    }
+    for i = cpl_start; i < cap; i = i + 1 {
+      cpl_coef[i] = ac3e_clip_i32(cpl_coef[i].to_int64())
     }
   }
   // calculate energy in each band
@@ -331,14 +327,19 @@ fn Ac3FixedEncoder::apply_channel_coupling(self : Ac3FixedEncoder) -> Unit {
       for b = 0; b < self.num_cpl_bands; b = b + 1 {
         let cpl_exp = block.cpl_coord_exp[ch][b]
         let shift = 5 + cpl_exp + master_exp * 3
-        let raw = (self.cpl_coords[(blk * 7 + ch) * 16 + b] << shift).to_int()
-        let mut cpl_mant = if cpl_exp == 15 { raw >> 1 } else { raw - 16 }
-        if cpl_mant < 0 {
-          cpl_mant = 0
+        let coord = self.cpl_coords[(blk * 7 + ch) * 16 + b].to_int()
+        let raw = coord << shift >> 24
+        block.cpl_coord_mant[ch][b] = if cpl_exp == 15 {
+          raw >> 1
+        } else {
+          raw - 16
         }
-        block.cpl_coord_mant[ch][b] = cpl_mant
       }
     }
+  }
+  // mark first-coupling coordinate/leak blocks for the E-AC-3 syntax
+  if self.eac3 {
+    self.eac3_set_cpl_states()
   }
 }
 
@@ -630,6 +631,10 @@ fn Ac3FixedEncoder::compute_exp_strategy(self : Ac3FixedEncoder) -> Unit {
     for blk = 1; blk < self.num_blocks; blk = blk + 1 {
       self.exp_strategy[ch][blk] = ac3e_exp_reuse
     }
+  }
+  // for E-AC-3, determine frame exponent strategy
+  if self.eac3 {
+    self.eac3_get_frame_exp_strategy()
   }
 }
 
@@ -983,26 +988,99 @@ fn Ac3FixedEncoder::bit_alloc_masking(self : Ac3FixedEncoder) -> Unit {
 }
 
 ///|
-/// count_frame_bits (AC-3 branch, dynamic part). */
+/// count_frame_bits (dynamic part; AC-3 and E-AC-3 branches). */
 fn Ac3FixedEncoder::count_frame_bits(self : Ac3FixedEncoder) -> Unit {
   let mut frame_bits = 0
+  if self.eac3 {
+    // E-AC-3 frame-header parts that depend on parameters chosen during
+    // encoding (ac3enc.c count_frame_bits).
+    if self.eac3_mixing_metadata {
+      if self.channel_mode > ac3e_chmode_stereo {
+        frame_bits += 2
+      }
+      if self.has_center {
+        frame_bits += 6
+      }
+      if self.has_surround {
+        frame_bits += 6
+      }
+      if self.lfe_on {
+        frame_bits += 1
+      }
+      frame_bits += 1 + 1 + 2
+      if self.channel_mode < ac3e_chmode_stereo {
+        frame_bits += 1
+      }
+      frame_bits += 1
+    }
+    if self.eac3_info_metadata {
+      frame_bits += 3 + 1 + 1
+      if self.channel_mode == ac3e_chmode_stereo {
+        frame_bits += 2 + 2
+      }
+      if self.channel_mode >= ac3e_chmode_2f2r {
+        frame_bits += 2
+      }
+      frame_bits += 1
+      if self.audio_production_info {
+        frame_bits += 5 + 2 + 1
+      }
+      frame_bits += 1
+    }
+    // coupling strategy use flags
+    if self.channel_mode > ac3e_chmode_mono {
+      frame_bits += 1
+      for blk = 1; blk < self.num_blocks; blk = blk + 1 {
+        let block = self.blocks[blk]
+        frame_bits += 1
+        if block.new_cpl_strategy {
+          frame_bits += 1
+        }
+      }
+    }
+    // coupling exponent strategy
+    if self.cpl_on {
+      if self.use_frame_exp_strategy {
+        frame_bits += 5
+      } else {
+        for blk = 0; blk < self.num_blocks; blk = blk + 1 {
+          if self.blocks[blk].cpl_in_use {
+            frame_bits += 2
+          }
+        }
+      }
+    }
+  }
   for blk = 0; blk < self.num_blocks; blk = blk + 1 {
     let block = self.blocks[blk]
     if block.new_cpl_strategy {
-      frame_bits += 1
+      if !self.eac3 {
+        frame_bits += 1
+      }
       if block.cpl_in_use {
-        frame_bits += self.fbw_channels
+        if self.eac3 {
+          frame_bits += 1 // enhanced coupling flag
+        }
+        if !self.eac3 || self.channel_mode != ac3e_chmode_stereo {
+          frame_bits += self.fbw_channels
+        }
         if self.channel_mode == ac3e_chmode_stereo {
           frame_bits += 1
         }
         frame_bits += 4 + 4
-        frame_bits += self.num_cpl_subbands - 1
+        if self.eac3 {
+          frame_bits += 1 // default coupling band structure
+        } else {
+          frame_bits += self.num_cpl_subbands - 1
+        }
       }
     }
     if block.cpl_in_use {
       for ch = 1; ch <= self.fbw_channels; ch = ch + 1 {
         if block.channel_in_cpl[ch] != 0 {
-          frame_bits += 1
+          if !self.eac3 || block.new_cpl_coords[ch] != 2 {
+            frame_bits += 1
+          }
           if block.new_cpl_coords[ch] != 0 {
             frame_bits += 2
             frame_bits += 8 * self.num_cpl_bands
@@ -1011,7 +1089,9 @@ fn Ac3FixedEncoder::count_frame_bits(self : Ac3FixedEncoder) -> Unit {
       }
     }
     if self.channel_mode == ac3e_chmode_stereo {
-      frame_bits += 1
+      if !self.eac3 || blk > 0 {
+        frame_bits += 1
+      }
       if block.new_rematrixing_strategy {
         frame_bits += block.num_rematrixing_bands
       }
@@ -1024,15 +1104,17 @@ fn Ac3FixedEncoder::count_frame_bits(self : Ac3FixedEncoder) -> Unit {
         frame_bits += 2
       }
     }
-    if block.cpl_in_use {
+    if !self.eac3 && block.cpl_in_use {
       frame_bits += 2
     }
-    if block.new_snr_offsets {
+    if !self.eac3 && block.new_snr_offsets {
       frame_bits += 6 +
         (self.channels + (if block.cpl_in_use { 1 } else { 0 })) * 7
     }
     if block.cpl_in_use {
-      frame_bits += 1
+      if !self.eac3 || block.new_cpl_leak != 2 {
+        frame_bits += 1
+      }
       if block.new_cpl_leak != 0 {
         frame_bits += 3 + 3
       }

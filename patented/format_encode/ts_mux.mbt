@@ -560,6 +560,7 @@ pub fn TsMuxer::write_audio(
       self.audio_stream_type == 0x06 && self.audio_registration.length() == 4
     ) ||
     (self.audio_stream_type == 0x81 && self.audio_registration == b"AC-3") ||
+    (self.audio_stream_type == 0x87 && self.audio_registration == b"EAC3") ||
     (self.audio_stream_type == 0x80 && self.program_registration == b"HDMV") {
     0xbd
   } else {

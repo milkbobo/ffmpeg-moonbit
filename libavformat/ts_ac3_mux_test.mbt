@@ -48,3 +48,30 @@ test "raw and MPEG-TS AC-3 preserve syncframes and 5.1 speaker layout" {
     )
   }
 }
+
+///|
+test "raw and MPEG-TS E-AC-3 exports preserve syncframes and timestamps" {
+  let rate = 44100
+  let count = 3701
+  let wav = @libavformat.wav_muxer_new(rate, 2, 16).unwrap()
+  wav.write_samples(Array::makei(count * 2, i => (i % 73 - 36) * 400)[:])
+  let source = @libavformat.decode_audio_file(wav.finish())
+  let raw = source.to_eac3()
+  let track = @libavformat.av_ac3_open(raw).unwrap()
+  assert_eq(track.codec, "eac3")
+  assert_eq(track.sample_rate, rate)
+  assert_eq(track.total_samples, 4608L)
+  let ts = source.to_ts_eac3()
+  let transport = @libavformat.av_mpegts_open(ts).unwrap()
+  assert_eq(transport.streams[0].codec, "eac3")
+  assert_eq(transport.packets.length(), track.frames.length())
+  for i, frame in track.frames {
+    let start = frame.pos.to_int()
+    let packet = transport.packets[i]
+    assert_eq(packet.payload, raw[start:start + frame.size].to_owned())
+    assert_eq(packet.pts, (frame.pts * 90000L + 22050L) / 44100L)
+  }
+  let raw_audio = @libavformat.decode_audio_file(raw)
+  let ts_audio = @libavformat.decode_audio_file(ts)
+  assert_true(raw_audio.samples() == ts_audio.samples())
+}

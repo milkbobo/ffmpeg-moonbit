@@ -1,4 +1,5 @@
 // Moved to the restricted audio_encode package on 2026-12-08.
+
 ///|
 /// sym_quant: symmetric quantization on 'levels' levels. */
 fn ac3e_sym_quant(c : Int32, e : Int32, levels : Int32) -> Int32 {
@@ -231,37 +232,60 @@ fn Ac3FixedEncoder::output_audio_block(
 ) -> Unit {
   let block = self.blocks[blk]
   // block switching flags
-  for _ch = 0; _ch < self.fbw_channels; _ch = _ch + 1 {
-    pb.put(1, 0)
-  }
-  // dither flags
-  for _ch = 0; _ch < self.fbw_channels; _ch = _ch + 1 {
-    pb.put(1, 1)
+  if !self.eac3 {
+    for _ch = 0; _ch < self.fbw_channels; _ch = _ch + 1 {
+      pb.put(1, 0)
+    }
+    // dither flags
+    for _ch = 0; _ch < self.fbw_channels; _ch = _ch + 1 {
+      pb.put(1, 1)
+    }
   }
   pb.put(1, 0) // dynamic range codes
-  pb.put(1, if block.new_cpl_strategy { 1 } else { 0 })
+  // spectral extension
+  if self.eac3 {
+    pb.put(1, 0)
+  }
+  // channel coupling
+  if !self.eac3 {
+    pb.put(1, if block.new_cpl_strategy { 1 } else { 0 })
+  }
   if block.new_cpl_strategy {
-    pb.put(1, if block.cpl_in_use { 1 } else { 0 })
+    if !self.eac3 {
+      pb.put(1, if block.cpl_in_use { 1 } else { 0 })
+    }
     if block.cpl_in_use {
-      for ch = 1; ch <= self.fbw_channels; ch = ch + 1 {
-        pb.put(1, block.channel_in_cpl[ch])
+      if self.eac3 {
+        pb.put(1, 0) // enhanced coupling
+      }
+      if !self.eac3 || self.channel_mode != ac3e_chmode_stereo {
+        for ch = 1; ch <= self.fbw_channels; ch = ch + 1 {
+          pb.put(1, block.channel_in_cpl[ch])
+        }
       }
       if self.channel_mode == ac3e_chmode_stereo {
-        pb.put(1, 0)
+        pb.put(1, 0) // phase flags in use
       }
       let start_sub = (self.start_freq[0] - 37) / 12
       let end_sub = (self.cpl_end_freq - 37) / 12
       pb.put(4, start_sub)
       pb.put(4, end_sub - 3)
-      for bnd = start_sub + 1; bnd < end_sub; bnd = bnd + 1 {
-        pb.put(1, ac3_enc_cpl_band_struct[bnd])
+      // coupling band structure
+      if self.eac3 {
+        pb.put(1, 0) // use default
+      } else {
+        for bnd = start_sub + 1; bnd < end_sub; bnd = bnd + 1 {
+          pb.put(1, ac3_enc_cpl_band_struct[bnd])
+        }
       }
     }
   }
   if block.cpl_in_use {
     for ch = 1; ch <= self.fbw_channels; ch = ch + 1 {
       if block.channel_in_cpl[ch] != 0 {
-        pb.put(1, block.new_cpl_coords[ch])
+        if !self.eac3 || block.new_cpl_coords[ch] != 2 {
+          pb.put(1, block.new_cpl_coords[ch])
+        }
         if block.new_cpl_coords[ch] != 0 {
           pb.put(2, block.cpl_master_exp[ch])
           for bnd = 0; bnd < self.num_cpl_bands; bnd = bnd + 1 {
@@ -273,7 +297,9 @@ fn Ac3FixedEncoder::output_audio_block(
     }
   }
   if self.channel_mode == ac3e_chmode_stereo {
-    pb.put(1, if block.new_rematrixing_strategy { 1 } else { 0 })
+    if !self.eac3 || blk > 0 {
+      pb.put(1, if block.new_rematrixing_strategy { 1 } else { 0 })
+    }
     if block.new_rematrixing_strategy {
       for bnd = 0; bnd < block.num_rematrixing_bands; bnd = bnd + 1 {
         pb.put(1, block.rematrixing_flags[bnd])
@@ -281,12 +307,14 @@ fn Ac3FixedEncoder::output_audio_block(
     }
   }
   // exponent strategy
-  let ch_start_exp = if block.cpl_in_use { 0 } else { 1 }
-  for ch = ch_start_exp; ch <= self.fbw_channels; ch = ch + 1 {
-    pb.put(2, self.exp_strategy[ch][blk])
-  }
-  if self.lfe_on {
-    pb.put(1, self.exp_strategy[self.lfe_channel][blk])
+  if !self.eac3 {
+    let ch_start_exp = if block.cpl_in_use { 0 } else { 1 }
+    for ch = ch_start_exp; ch <= self.fbw_channels; ch = ch + 1 {
+      pb.put(2, self.exp_strategy[ch][blk])
+    }
+    if self.lfe_on {
+      pb.put(1, self.exp_strategy[self.lfe_channel][blk])
+    }
   }
   // bandwidth
   for ch = 1; ch <= self.fbw_channels; ch = ch + 1 {
@@ -316,35 +344,45 @@ fn Ac3FixedEncoder::output_audio_block(
     }
   }
   // bit allocation info
-  let baie = if blk == 0 { 1 } else { 0 }
-  pb.put(1, baie)
-  if baie != 0 {
-    pb.put(2, self.slow_decay_code)
-    pb.put(2, self.fast_decay_code)
-    pb.put(2, self.slow_gain_code)
-    pb.put(2, self.db_per_bit_code)
-    pb.put(3, self.floor_code)
+  if !self.eac3 {
+    let baie = if blk == 0 { 1 } else { 0 }
+    pb.put(1, baie)
+    if baie != 0 {
+      pb.put(2, self.slow_decay_code)
+      pb.put(2, self.fast_decay_code)
+      pb.put(2, self.slow_gain_code)
+      pb.put(2, self.db_per_bit_code)
+      pb.put(3, self.floor_code)
+    }
   }
   // snr offsets
-  pb.put(1, if block.new_snr_offsets { 1 } else { 0 })
-  if block.new_snr_offsets {
-    pb.put(6, self.coarse_snr_offset)
-    let ch_start3 = if block.cpl_in_use { 0 } else { 1 }
-    for ch = ch_start3; ch <= self.channels; ch = ch + 1 {
-      pb.put(4, self.fine_snr_offset[ch])
-      pb.put(3, self.fast_gain_code[ch])
+  if !self.eac3 {
+    pb.put(1, if block.new_snr_offsets { 1 } else { 0 })
+    if block.new_snr_offsets {
+      pb.put(6, self.coarse_snr_offset)
+      let ch_start3 = if block.cpl_in_use { 0 } else { 1 }
+      for ch = ch_start3; ch <= self.channels; ch = ch + 1 {
+        pb.put(4, self.fine_snr_offset[ch])
+        pb.put(3, self.fast_gain_code[ch])
+      }
     }
+  } else {
+    pb.put(1, 0) // no converter snr offset
   }
   // coupling leak
   if block.cpl_in_use {
-    pb.put(1, block.new_cpl_leak)
+    if !self.eac3 || block.new_cpl_leak != 2 {
+      pb.put(1, block.new_cpl_leak)
+    }
     if block.new_cpl_leak != 0 {
       pb.put(3, 0)
       pb.put(3, 0)
     }
   }
-  pb.put(1, 0) // no delta bit allocation
-  pb.put(1, 0) // no data to skip
+  if !self.eac3 {
+    pb.put(1, 0) // no delta bit allocation
+    pb.put(1, 0) // no data to skip
+  }
   // mantissas
   let mut got_cpl = !block.cpl_in_use
   let mut ch = 1
@@ -403,6 +441,19 @@ fn Ac3FixedEncoder::output_frame_end(
   for i = end_byte; i < self.frame_size; i = i + 1 {
     pb.buf[i] = b'\x00'
   }
+  if self.eac3 {
+    // E-AC-3: no CRC1; CRC2 covers everything between the syncword and the
+    // CRC2 itself (ac3enc.c output_frame_end).
+    let mut crc2 = ac3_av_crc16_ansi(pb.buf, 2, self.frame_size - 4)
+    if crc2 == 0x0b77 {
+      let last = self.frame_size - 3
+      pb.buf[last] = (pb.buf[last].to_int() ^ 1).to_byte()
+      crc2 = crc2 ^ 0x8005
+    }
+    pb.buf[self.frame_size - 2] = ((crc2 >> 8) & 0xFF).to_byte()
+    pb.buf[self.frame_size - 1] = (crc2 & 0xFF).to_byte()
+    return
+  }
   // crc1 over bytes 4..frame_size_58. C's av_crc(AV_CRC_16_ANSI) register
   // matches the plain msb-first poly-0x8005 value, and the bswap16 in the C
   // source cancels against its table layout: the net result is the raw
@@ -457,7 +508,11 @@ fn ac3_av_crc16_ansi(buf : FixedArray[Byte], off : Int32, len : Int32) -> Int32 
 /// ac3_output_frame. */
 fn Ac3FixedEncoder::output_frame(self : Ac3FixedEncoder) -> Bytes {
   let pb = Ac3Pb::new(self.frame_size)
-  self.output_frame_header(pb)
+  if self.eac3 {
+    self.eac3_output_frame_header(pb)
+  } else {
+    self.output_frame_header(pb)
+  }
   for blk = 0; blk < self.num_blocks; blk = blk + 1 {
     self.output_audio_block(pb, blk)
   }
@@ -476,6 +531,20 @@ fn Ac3FixedEncoder::encode_frame(
   self : Ac3FixedEncoder,
   samples : Array[FixedArray[Int32]],
 ) -> Result[Bytes, String] {
+  if self.eac3 {
+    // The float frame path is the E-AC-3 `ff_ac3_encode_frame` and adjusts
+    // its own frame size.
+    return self.encode_frame_float(
+      Array::makei(samples.length(), i => {
+        // The fixed caller passes 24-bit-domain int32 planes; the float
+        // E-AC-3 entry point takes float planes directly, so this bridge
+        // only serves tests that reuse the fixed sample encoding.
+        FixedArray::makei(samples[i].length(), j => {
+          Float::from_int(samples[i][j]) / Float::from_int(1 << 24)
+        })
+      }),
+    )
+  }
   if self.sr_code == 1 {
     self.adjust_frame_size()
   }
@@ -523,6 +592,58 @@ pub fn ff_ac3_fixed_encode_stream(
       let frame_len = ac3e_frame_size
       if total % frame_len != 0 {
         return Err("ac3: input length must be a multiple of 1536 samples")
+      }
+      let out : Array[Byte] = []
+      let frame_ch = Array::makei(enc.channels, _ => {
+        FixedArray::make(frame_len, 0)
+      })
+      for off = 0; off < total; off = off + frame_len {
+        for ch = 0; ch < samples.length(); ch = ch + 1 {
+          let part = frame_ch[ch]
+          for i = 0; i < frame_len; i = i + 1 {
+            part[i] = samples[ch][off + i]
+          }
+        }
+        match enc.encode_frame(frame_ch) {
+          Ok(bytes) =>
+            for b in bytes {
+              out.push(b)
+            }
+          Err(e) => return Err(e)
+        }
+      }
+      Ok(Bytes::from_array(out))
+    }
+  }
+}
+
+///|
+/// Encode planar signed 32-bit PCM as an E-AC-3 stream (independent
+/// substream 0). Same channel-order and padding rules as the AC-3 entry;
+/// the frame length is 256 samples times the block count chosen from the
+/// bit rate (1/2/3/6 blocks). The input is normalized to float PCM for
+/// the same encoding pipeline used by `ff_eac3_encode_stream`.
+pub fn ff_eac3_fixed_encode_stream(
+  samples : Array[FixedArray[Int32]],
+  sample_rate : Int32,
+  bit_rate : Int32,
+  layout_mask : Int32,
+) -> Result[Bytes, String] {
+  match Ac3FixedEncoder::new(sample_rate, layout_mask, bit_rate, eac3=true) {
+    Err(e) => Err(e)
+    Ok(enc) => {
+      if samples.length() != enc.channels {
+        return Err("ac3: input channel count does not match layout")
+      }
+      let total = samples[0].length()
+      if samples.any(fn(plane) { plane.length() != total }) {
+        return Err("ac3: input planes must have equal lengths")
+      }
+      let frame_len = ac3e_block_size * enc.num_blocks
+      if total % frame_len != 0 {
+        return Err(
+          "ac3: input length must be a multiple of \{frame_len} samples",
+        )
       }
       let out : Array[Byte] = []
       let frame_ch = Array::makei(enc.channels, _ => {

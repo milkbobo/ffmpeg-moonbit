@@ -21001,3 +21001,10 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **未做**：错误隐藏（坏 slice 丢弃，`error_count` 报数）、A.53 / SCTE-20 / DVD 字幕、AFD、立体 3D side data、slice 线程、硬件加速、`lowres`；4:4:4 无样本；裸 `.m2v` 没有解封装器，AVI / MXF / LXF / GXF 里的 MPEG 轨没接到解码器。
 - **回归**：`moon test libavformat --target wasm-gc --no-render` **1381/1381**；`moon test libavcodec/mpeg12_vectors` **14/14**；libavcodec 的 77 个子包共 509 项全部通过；`moon check`（默认与 `wasm-gc`）**0 error**，mpeg12 相关文件无 warning；`python scripts/check_port_notices.py` 通过。`libavcodec` 根包自身的测试在本机启动不了（`moon test` 给 moonrun 的参数列出整包文件，超出 Windows 命令行长度，把新文件移出根包后依然如此），本轮没有跑到。
 - 交接文档：`doc/handoff/AGENT_HANDOFF_2026-12-08_MPEG12.md`。本轮改动未提交。
+
+## §772 E-AC-3 浮点编码与 MPEG-TS 输出（2026-12-10）
+
+- `pending_review/ac3_encode` 移植 FFmpeg `eac3` 编码器的浮点 KBD 窗、MDCT、耦合和重矩阵决策，复用 AC-3 的定点位分配和量化。编码独立子流 0，支持 32/44.1/48 kHz，以及按码率选择的 1/2/3/6 块帧。对拍使用 Docker 默认的 x86 FFT 运算顺序，包括 FFT16 与较大合并阶段的 FMA 舍入。
+- 同批向量在 `master` 上复现三个 AC-3 定点偏差。修复共享耦合频带划分，以及定点路径的耦合坐标尾数、平方根初值、耦合累加裁剪和默认混音字段。11 组矩阵向量全部与 Docker 的 `eac3` / `ac3_fixed` 输出逐字节一致。
+- `DecodedAudio::to_eac3` / `to_ts_eac3` 和 CLI 的 `eac3` / `ts_eac3` 接入 PCM 编码。MPEG-TS 写入 `0x87` 音轨，按帧的采样时间戳换算 PTS。导出保留 256 个起始延迟样本与末帧填充。
+- 全仓 wasm 类型检查通过，编码包在 wasm / wasm-gc 各 16/16，AC-3 定点原有向量 3/3，`libavformat` wasm-gc 1376/1376，`cmd/decode-audio` wasm 29/29。Docker FFmpeg 能从 CLI 生成的 TS 提取逐字节相同的 E-AC-3 裸流。

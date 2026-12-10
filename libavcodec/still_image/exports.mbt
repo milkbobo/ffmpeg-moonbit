@@ -279,6 +279,7 @@ pub using @ac3_decode {
 ///|
 pub using @ac3_encode {
   ff_ac3_fixed_encode_stream,
+  ff_eac3_encode_stream,
 }
 
 ///|
