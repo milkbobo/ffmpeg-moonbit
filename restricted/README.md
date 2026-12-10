@@ -1,0 +1,78 @@
+# MoonFFmpeg 受限源码
+
+本目录是受限构建的物理源码边界：仓库内所有传递依赖均位于 `restricted/` 下，
+不依赖 `libavcodec/`、`libavformat/`、`libavutil/`、`pending_review/` 或 `patented/`。
+完整构建通过 `libavcodec/still_image` 与 `libavformat/restricted_format_exports.mbt`
+等兼容桥复用这些包。
+
+## 目录与方向隔离
+
+读取（解码 / 解复用）包与写入（编码 / 复用）包**严格互不依赖**，双向共用的数据结构、
+码表和纯算法集中在 `restricted/shared/` 与 `restricted/format_shared/`。任一方向都可
+独立编译，不会夹带另一方向的代码。
+
+| 包 | 方向 | 覆盖格式 |
+| --- | --- | --- |
+| `image_decode` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF（解复用与解码）、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
+| `image_encode` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩 |
+| `audio_decode` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM、S302M、DAUD、planar s16be/s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM 家族、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、经典 aptX、RealAudio 14.4/28.8 |
+| `audio_encode` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、SBC/mSBC、经典 aptX |
+| `wav_decode`、`wav_encode` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
+| `format_shared` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 元数据、RIFF/MOV 标签表、RawVideo/Y4M 与文本字幕数据结构 |
+| `format_decode` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF（PCM、Flash ADPCM、MP3）、image2、Y4M 读取、SRT/WebVTT 解析 |
+| `format_encode` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成 |
+| `shared` | 双向编解码公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、各音频核心件与码表、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
+| `alacdsp_v128`、`float_dsp_v128`、`lossless_audiodsp_v128`、`mlpdsp_v128`、`vorbisdsp_v128`、`wmavoice_tx_simd` | 仅解码 SIMD DSP | 跟随 `audio_decode` |
+| `sbcdsp_v128` | 仅编码 SIMD DSP | 跟随 `audio_encode` |
+| `g722_dsp_v128`、`lossless_dsp_v128`、`mpegaudiodsp_v128`、`ttadsp_v128` | 双向 SIMD DSP | 编解码共用 |
+| `cli`、`cmd/restricted` | 受限入口 | 受限命令行工具 |
+
+## 独立构建与方向校验
+
+库调用可通过 `format_decode.w64_pcm_open` 独立读取 Wave64 的整数 PCM、浮点 PCM 和 G.711。已有编码载荷可通过 `format_encode` 的 `ircam_write_pcm`、`sox_write_pcm` 和 `sphere_write_pcm` 生成完整文件。这些接口属于库，CLI 入口见 `restricted --help`。
+
+在模块根目录执行：
+
+```sh
+# 完整受限 CLI
+moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted
+
+# 仅解码 / 解复用方向（零编码/复用 .core）
+moon build --target wasm --release --target-dir _build/decode \
+  restricted/image_decode restricted/audio_decode restricted/wav_decode restricted/format_decode
+
+# 仅编码 / 复用方向（零解码/解复用 .core）
+moon build --target wasm --release --target-dir _build/encode \
+  restricted/image_encode restricted/audio_encode restricted/wav_encode restricted/format_encode
+```
+
+发布快照以 `restricted/source-files.txt` 为准，CI 在独立源码快照中构建并逐项比对
+`compiled-packages.txt`、`decode-packages.txt` 与 `encode-packages.txt`。
+
+## 浏览器 Wasm
+
+从受限源码构建 `restricted/browser`，完整仓库则可构建 `demo/api`。两种单模块产物都能用同一个 [JavaScript 加载器](browser/client.mjs) 调用，需要支持 WasmGC 和 JS String Builtins 的运行时。
+
+```sh
+moon build --target wasm-gc --release restricted/browser
+moon build --target wasm-gc --release demo/api
+```
+
+部署时为加载器传入构建输出里的 `browser.wasm` 或 `api.wasm`。用 `edition` 和 `supports(operation)` 决定界面开放项。操作名对应 Wasm 导出名去掉 `ff_` 前缀。
+
+```js
+import { loadMediaWasm, decodeMediaBytes } from "./client.mjs";
+
+const media = await loadMediaWasm("./browser.wasm");
+const input = new Uint8Array(await file.arrayBuffer());
+const { probe } = media.call("probe", input);
+const { wav } = media.call("decode_audio", input, 0);
+const output = decodeMediaBytes(wav);
+```
+
+受限浏览器入口目前提供整数 PCM WAV 探测和 16 位 WAV 导出，以及 PCM、IEEE 浮点和 G.711 Wave64 探测。受限 WAV 导出保留源采样率，`0` 表示源采样率。完整版会列出当前模块的浏览器导出操作。成功输出中的二进制字段用 `decodeMediaBytes` 还原。
+
+其余专利归类目录：
+- **待核（证据不足或立场冲突，含 aptX HD 解/编拆包、Audible AA/AAX DRM 容器与游戏私有容器）**：见 [pending_review/README.md](../pending_review/README.md)
+- **有专利问题（AMR-WB、AAC/HE-AAC 解/编拆包、VP9/MPEG-1&2 纯解码、H.264/HEVC/AV1、HLS/DASH 读写拆包、MPEG-TS 与专利编码封装）**：见 [patented/README.md](../patented/README.md)
+- **全量专利与方向核查依据**：见 [doc/FORMAT_DISTRIBUTION.md](../doc/FORMAT_DISTRIBUTION.md)

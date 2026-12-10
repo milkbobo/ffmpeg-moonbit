@@ -1,0 +1,11 @@
+.mooncakes/moonbitlang/x/fs/fs.core
+restricted/cli/cli.core
+restricted/cmd/restricted/restricted.core
+restricted/g722_dsp_v128/g722_dsp_v128.core
+restricted/image_decode/image_decode.core
+restricted/image_encode/image_encode.core
+restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.core
+restricted/shared/shared.core
+restricted/ttadsp_v128/ttadsp_v128.core
+restricted/wav_decode/wav_decode.core
+restricted/wav_encode/wav_encode.core
