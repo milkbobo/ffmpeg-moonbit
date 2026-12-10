@@ -16,20 +16,23 @@ texts govern if either language version conflicts with them.
 和 [LGPL 3](COPYING.LGPLv3)。选择 LGPL 3 时，还须遵守其纳入的 GPL 3 条款，
 并随适用的再分发附上所需许可证全文。
 
-**维护者仅以源代码形式开源发布本项目，不对外提供或分发以下制品：**
+**维护者以两种形态发布本项目：**
 
-- WebAssembly（WASM）编译产物；
-- 二进制文件、可执行程序、目标文件、静态库或动态库；
-- `bin/` 目录中的编译产物、预编译包及其他预构建制品。
+- **精简版**：`restricted/` 源码编译为 WASM 后发布到 npm，不含 H.264、HEVC、
+  AV1、VP9、AAC、Opus、AC-3 编解码。对应源代码是本仓库与 npm 版本相同的
+  git tag，随包附许可证全文。
+- **完整版**：仅以源代码形式发布，不对外提供或分发以下制品：WebAssembly
+  （WASM）编译产物、二进制文件、可执行程序、目标文件、静态库或动态库、
+  `bin/` 目录中的编译产物、预编译包及其他预构建制品。
 
-本政策适用于维护者管理的仓库、发布附件、软件包渠道、公开 CI 构建产物及网页演示。
-目录名称或扩展名不改变产物性质；网页向浏览器交付 WASM 也属于本政策不提供的情形。
-构建脚本、源码示例和测试说明供使用者自行本地构建，并不表示提供预编译下载。
+完整版政策适用于维护者管理的仓库、发布附件、公开 CI 构建产物及网页演示。
+目录名称或扩展名不改变产物性质；完整构建的 WASM 不向浏览器或 npm 交付。
+构建脚本、源码示例和测试说明供使用者自行本地构建，并不表示提供完整版预编译下载。
 测试码流和参考数据不是可执行编译产物，其权利问题另见 §4、§6。
 
-仅分发源码可减少与预编译产物分发相关的合规负担，但**不免除源码分发义务，不消除
-专利或其他法律风险，也不撤销既有分发行为可能产生的义务**。本政策约束维护者的
-发布方式，不禁止使用者按适用许可证自行编译、修改或再分发，不构成附加许可限制。
+发布精简版 WASM 不免除该包的对应源码义务，也不消除专利或其他法律风险，也不撤销
+既有分发行为可能产生的义务。本政策约束维护者的发布方式，不禁止使用者按适用
+许可证自行编译、修改或再分发，不构成附加许可限制。
 
 This project ports parts of FFmpeg to MoonBit under **LGPL-2.1-or-later**, as
 specified in `moon.mod`. File-specific and third-party notices remain applicable.
@@ -39,21 +42,29 @@ do not replace the original authors' rights. See [LICENSE.md](LICENSE.md),
 requires compliance with the GPL 3 terms it incorporates and inclusion of required
 license texts when redistributing.
 
-**The maintainers release source code only. They do not publicly provide or distribute
-WASM build artifacts, binaries, executables, object files, static or shared libraries,
-compiled artifacts under `bin/`, precompiled packages, or other prebuilt artifacts.**
-This policy covers maintainer-controlled repositories, release attachments, package
-channels, public CI artifacts, and web demos. Names and extensions do not change an
-artifact's nature; delivering WASM to a browser is also excluded by this policy.
-Build scripts, source examples, and testing instructions enable local builds; they
-are not offers of precompiled downloads. Test bitstreams and reference data are not
-executable build artifacts; see §§4 and 6 for their rights considerations.
+**The maintainers publish the project in two forms:**
 
-Source-only distribution can reduce compliance burdens associated with prebuilt
-artifacts. It does **not** remove source-distribution obligations, eliminate patent
-or other legal risks, or discharge obligations arising from earlier distributions.
-This is a maintainer publishing policy, not an additional restriction on recipients'
-rights to compile, modify, or redistribute under applicable licenses.
+- **Lite build.** The `restricted/` source tree is compiled to WASM and published
+  to npm. That package does not include H.264, HEVC, AV1, VP9, AAC, Opus, or
+  AC-3 codecs. Corresponding source is this repository at the git tag matching
+  the npm version, with the full license text included in the package.
+- **Full build.** Source code only. The maintainers do not publicly provide or
+  distribute WASM build artifacts, binaries, executables, object files, static or
+  shared libraries, compiled artifacts under `bin/`, precompiled packages, or
+  other prebuilt artifacts of the full build.
+
+The full-build policy covers maintainer-controlled repositories, release
+attachments, public CI artifacts, and web demos. Names and extensions do not
+change an artifact's nature; full-build WASM is not delivered to browsers or npm.
+Build scripts, source examples, and testing instructions enable local builds; they
+are not offers of precompiled full-build downloads. Test bitstreams and reference
+data are not executable build artifacts; see §§4 and 6 for their rights considerations.
+
+Publishing the lite WASM package does **not** remove corresponding-source
+obligations for that package, eliminate patent or other legal risks, or discharge
+obligations arising from earlier distributions. This is a maintainer publishing
+policy, not an additional restriction on recipients' rights to compile, modify,
+or redistribute under applicable licenses.
 
 ## 2. 源码与下游分发义务 / Source and downstream distribution
 
@@ -136,9 +147,9 @@ not automatically establish licensing rights or resolve patent issues.
 可能受第三方专利保护。** 此处提示专利风险，不宣称维护者拥有这些专利，也不认定
 任何特定专利有效、必要或已被本项目侵犯。所列格式不是完整的专利风险清单。
 
-源码公开、采用 LGPL、仅提供解码功能或不提供预编译包，均不代表已取得相关专利许可，
-也不保证免许可、免版税或不侵权。除适用许可证明确授予的专利权利外，本声明不授予
-额外专利许可，也不削减适用许可证已经授予的权利。
+源码公开、采用 LGPL、把 H.264/HEVC/AAC 排除在精简版 WASM 之外，均不代表已取得
+相关专利许可，也不保证免许可、免版税或不侵权。除适用许可证明确授予的专利权利外，
+本声明不授予额外专利许可，也不削减适用许可证已经授予的权利。
 
 专利评估取决于具体权利要求、有效性、期限、司法辖区、实施方式及使用场景。
 不能仅凭个人、研究、教学、非商业用途或某个国家/地区认定没有风险或当然豁免。
@@ -152,8 +163,8 @@ patents.** This notice identifies a risk; it does not claim maintainer ownership
 those patents or determine that any particular patent is valid, essential, or infringed.
 The listed formats are not an exhaustive patent-risk inventory.
 
-Source availability, LGPL licensing, decoding-only functionality, and the absence
-of precompiled packages do not establish patent clearance or guarantee license-free,
+Source availability, LGPL licensing, and excluding H.264/HEVC/AAC from the lite
+WASM package do not establish patent clearance or guarantee license-free,
 royalty-free, or non-infringing use. Except for patent rights expressly granted under
 applicable licenses, this notice grants no additional patent license and does not
 reduce any rights already granted by those licenses.
@@ -169,12 +180,12 @@ legal responsibilities to users or represent that all relevant patents have been
 
 ## 7. 发布维护与无担保 / Release maintenance and warranty
 
-发布源码前应检查实际发布内容，包括仓库跟踪文件、压缩包、软件包、CI 附件和网页资源，
-确保符合 §1 的分发政策；声明和忽略规则本身不能阻止误发布。
+发布前应检查实际发布内容，包括仓库跟踪文件、压缩包、npm pack 清单、CI 附件和网页资源，
+确保符合 §1 的发布政策；声明和忽略规则本身不能阻止误发布。
 新增源文件应记录真实来源、适用许可证、原作者版权及修改说明，不能把不同来源一律标为 FFmpeg LGPL。
 本软件的无担保和责任限制以适用许可证及法律为准；本说明不提供适销性、特定用途适用性或不侵权保证。
 
-Before releasing source, inspect the actual tracked files, archives, packages, CI
+Before releasing, inspect the actual tracked files, archives, npm pack contents, CI
 attachments, and web assets for compliance with §1. Notices and ignore rules alone
 do not prevent accidental publication. New source files should record their actual
 origin, license, original copyrights, and modifications; do not label every source
@@ -193,4 +204,4 @@ merchantability, fitness for a particular purpose, or non-infringement.
   use the relevant version and file headers for each port）
 - [GNU 许可证常见问题 / GNU license FAQ](https://www.gnu.org/licenses/gpl-faq.html)
 
-更新于 / Updated: 2026-10-29.
+更新于 / Updated: 2026-12-10.

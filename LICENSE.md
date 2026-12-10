@@ -34,31 +34,49 @@ ffmpeg/moonbit 贡献者所有。须保留原始版权、许可、署名和无�
 除文件另有说明外，本项目源码、开发工具和文档采用上述许可；第三方通知仍须遵守。
 测试数据应单独核对来源和权利，不能仅凭生成工具的许可证确定其许可。
 
-## Source-only distribution / 仅分发源码
+## Distribution policy / 发布政策
 
-The maintainers release source code only and do not publicly provide or distribute
-WASM build artifacts, binaries, executables, object files, static or shared libraries,
-compiled artifacts under `bin/`, precompiled packages, or other prebuilt artifacts.
+The maintainers publish the project in two forms that share this notice.
+
+**Lite build.** The `restricted/` source tree is compiled to WebAssembly and
+published to npm. That package does not include H.264, HEVC, AV1, VP9, AAC,
+Opus, or AC-3 codecs. Corresponding source is this repository at the git tag
+matching the npm version. The package ships with the full license text.
+
+**Full build.** Source code only. The maintainers do not publicly provide or
+distribute WASM build artifacts, binaries, executables, object files, static or
+shared libraries, compiled artifacts under `bin/`, precompiled packages, or
+other prebuilt artifacts of the full build. GitHub Releases carry source
+archives only.
+
 This policy governs the maintainers' releases; it does not restrict recipients'
 rights to compile, modify, or redistribute under applicable open-source licenses.
 
-维护者仅发布源码，不对外提供或分发 WASM 编译产物、二进制文件、可执行程序、
-目标文件、静态库、动态库、`bin/` 目录中的编译产物、预编译包或其他预构建制品。
+维护者以两种形态发布本项目，共用本声明。
+
+**精简版。** `restricted/` 源码编译为 WebAssembly 后发布到 npm。该包不包含
+H.264、HEVC、AV1、VP9、AAC、Opus、AC-3 编解码。对应源代码是本仓库与
+npm 版本相同的 git tag。随包附许可证全文。
+
+**完整版。** 仅提供源码。维护者不对外提供或分发完整版的 WASM 编译产物、
+二进制文件、可执行程序、目标文件、静态库、动态库、`bin/` 目录中的编译产物、
+预编译包或其他预构建制品。GitHub Releases 只挂源码包。
+
 这是维护者的发布政策，不限制接收者按适用开源许可证自行编译、修改或再分发的权利。
 
 ## Decoder patents / 解码器专利
 
 **The project includes decoder implementations such as H.264/AVC, HEVC/H.265,
-and AAC, whose technologies may be covered by third-party patents.** Source-only
-distribution can reduce compliance burdens associated with prebuilt artifacts;
-it does not remove source-distribution obligations, establish patent clearance,
-or guarantee royalty-free or non-infringing use. Except for patent rights expressly
-granted under applicable licenses, this notice grants no additional patent license.
+and AAC, whose technologies may be covered by third-party patents.** These codecs
+are excluded from the lite npm WASM and remain only in the full source tree.
+Publishing a lite WASM package does not establish patent clearance or guarantee
+royalty-free or non-infringing use. Except for patent rights expressly granted
+under applicable licenses, this notice grants no additional patent license.
 
 **本项目包含 H.264/AVC、HEVC/H.265、AAC 等解码器实现，相关技术可能受第三方
-专利保护。** 仅分发源码可减少与预编译产物相关的合规负担，但不免除源码分发义务，
-不代表已取得专利许可，也不保证免版税或不侵权。除适用许可证明确授予的专利权利外，
-本声明不授予额外专利许可。具体说明见 [LEGAL.md](LEGAL.md)。
+专利保护。** 这些编解码器不进入精简版 npm WASM，仅保留在完整版源码中。
+发布精简版 WASM 不代表已取得专利许可，也不保证免版税或不侵权。除适用许可证
+明确授予的专利权利外，本声明不授予额外专利许可。具体说明见 [LEGAL.md](LEGAL.md)。
 
 ## Distribution obligations / 分发义务
 
@@ -90,4 +108,4 @@ FFmpeg 是 Fabrice Bellard 的商标。本项目为独立移植，不暗示与 F
 This notice does not amend the licenses. Applicable license texts govern.
 本声明不修改许可证；存在冲突时以适用许可证正文为准。
 
-Updated / 更新：2026-10-29.
+Updated / 更新：2026-12-10.

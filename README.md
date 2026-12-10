@@ -1,6 +1,6 @@
 # MoonFFmpeg
 
-用 MoonBit 移植 FFmpeg 9.0.3 的常用媒体处理功能，面向 WebAssembly。可以读取媒体信息、解码音视频、转码和封装文件。
+用 MoonBit 移植 FFmpeg 9.0.3 的常用媒体处理功能，面向 WebAssembly。可以读取媒体信息、解码音视频、转码和封装文件。精简版以预编译 WASM 发布到 npm，完整版只提供源码；两种形态共用这份 README。
 
 当前上游对标基线为 `D:\project\FFmpeg`（官方 `n9.0.3`）。历史章节中的 `D:\project\FFmpeg-n9.0.2` 路径保留为当时记录，不再作为现行迁移依据。
 
@@ -16,9 +16,20 @@
 
 `moon` 没有依赖锁文件，版本由 `moon.mod` 里的精确版本号固定；工具链本身也没有版本 pin 字段，需要复现构建时请对照上表。
 
+## 两种发布形态
+
+本仓库同时对应两种发布物，共用这份 README。
+
+| 形态 | 发布物 | 编解码器 |
+| --- | --- | --- |
+| 精简版 | 从 `restricted/` 源码编译的 WASM，发布到 npm | 不含 H.264、HEVC、AV1、VP9、AAC、Opus、AC-3 等 |
+| 完整版 | 仅源码，不提供编译产物 | 含本仓库移植的全部编解码器 |
+
+npm 包的对应源代码是本仓库与包版本相同的 git tag。完整源码在本仓库，构建命令见[本地构建](#本地构建)。专利说明见文末。
+
 ## 五分钟上手
 
-在仓库根目录执行。仓库自带的 `demo/sample.mp4` 是一段 4 秒的 H.264 + AAC 样片。
+在仓库根目录执行。仓库自带的 `demo/sample.mp4` 是一段 4 秒的 H.264 + AAC 样片。以下命令使用完整构建。精简版 WASM 不含 H.264、AAC，无法解这个样片的音视频轨。
 
 ```sh
 moon run --target wasm cmd/probe -- demo/sample.mp4
@@ -34,12 +45,12 @@ moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
 
 | 构建 | 命令 | 产物与用途 |
 | --- | --- | --- |
-| 完整 | `moon build --target wasm --release --target-dir _build/full` | `_build/full/wasm/release/build/cmd/` 下各 CLI 的 Wasm，包含常见音视频编解码、封装和图像处理 |
-| 受限 | `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted` | `_build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm`，使用下表的显式功能清单 |
+| 完整 | `moon build --target wasm --release --target-dir _build/full` | `_build/full/wasm/release/build/cmd/` 下各 CLI 的 Wasm，包含常见音视频编解码、封装和图像处理。仅本地构建，不随项目发布 |
+| 受限（精简版） | `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted` | `_build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm`，即发布到 npm 的精简版 WASM，使用下表的显式功能清单 |
 | 浏览器 Demo | `bash scripts/build_demo.sh --split` | `demo/wasm/` 下的五个 WasmGC 模块，按需加载 |
 | 浏览器单模块 | `moon build --target wasm-gc --release demo/api restricted/browser` | 生成完整 `api.wasm` 和受限 `browser.wasm`，两者使用同一个加载器。 [浏览器调用说明](restricted/README.md#浏览器-wasm) |
 
-受限入口的仓库源码集中在 `restricted/`，图像和 PCM WAV 的读写分属独立包。CI 从受限源码白名单导出快照后构建。完整构建提供通用 `libavcodec`、`libavformat` 与播放层，覆盖 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 及 MP4、MKV、MPEG-TS 等功能。
+受限入口的仓库源码集中在 `restricted/`，图像和 PCM WAV 的读写分属独立包。CI 从受限源码白名单导出快照后构建，精简版 npm 包由这份快照编译。完整构建提供通用 `libavcodec`、`libavformat` 与播放层，覆盖 H.264、HEVC、AV1、VP9、AAC、MP3、Opus、JPEG 2000 及 MP4、MKV、MPEG-TS 等功能，只在本地产出，不随项目发布编译产物。
 
 | 功能 | 受限命令 | 独立 MoonBit 包 |
 | --- | --- | --- |
@@ -56,7 +67,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm encode-wav 1 48000 16 audio.pcm roundtrip.wav
 ```
 
-受限构建的技术范围及编解码方向见[格式分发清单](doc/FORMAT_DISTRIBUTION.md)。专利评估按目标市场和用途记录。两套命令均用于本地构建，项目发布按[源码分发政策](LICENSE.md)执行。
+受限构建的技术范围及编解码方向见[格式分发清单](doc/FORMAT_DISTRIBUTION.md)。精简版 WASM 由受限构建产出并发布到 npm；完整构建只在本地产出，不随项目发布编译产物。发布形态与专利说明见文末。
 
 ## 编解码支持范围
 
@@ -1048,29 +1059,41 @@ Demo 支持单文件最多 64 MiB，拼接最多 8 段、合计 96 MiB。耗时�
 
 项目目标与后续计划见[项目申报书](doc/项目申报书.md)。
 
-## 源码分发与专利声明 / Source-only distribution and patent notice
+## 发布形态与专利说明 / Distribution and patent notice
 
-**本项目仅以源代码形式开源发布。** 维护者不对外提供或分发 WASM 编译产物、二进制文件、可执行程序、静态库、动态库、`bin/` 目录中的编译产物、预编译包或其他预构建制品。下文构建和测试命令供使用者自行在本地构建。
+本仓库采用单仓库、两种发布形态，共用这份 README。
 
-**本项目包含 H.264/AVC、HEVC/H.265、AAC 等解码器实现，相关技术可能受第三方专利保护。** 源码公开不代表已取得专利许可，也不保证免许可、免版税或不侵权。仅分发源码可减少与预编译产物分发相关的合规负担，但不免除源码分发的许可证义务，也不消除专利或其他法律风险。
+**精简版**从 `restricted/` 源码编译为 WebAssembly 后发布到 npm。本包不包含 H.264、HEVC、AV1、VP9、AAC、Opus、AC-3 编解码。对应源代码见本仓库与 npm 版本相同的 git tag。随包附许可证全文。
 
-**This project is released as source code only.** The maintainers do not publicly provide or distribute WASM build artifacts, binaries, executables, static or shared libraries, compiled artifacts under `bin/`, precompiled packages, or other prebuilt artifacts. The build and test commands below are for local builds by users.
+**完整版**只提供源代码，不提供编译产物。维护者不对外提供或分发完整版的 WASM 编译产物、二进制文件、可执行程序、静态库、动态库、`bin/` 目录中的编译产物、预编译包或其他预构建制品。GitHub Releases 只挂源码包。下文完整构建命令供使用者自行在本地构建。
 
-**This project includes decoder implementations such as H.264/AVC, HEVC/H.265, and AAC, whose technologies may be covered by third-party patents.** Source availability does not establish patent clearance or guarantee license-free, royalty-free, or non-infringing use. Source-only distribution can reduce compliance burdens associated with prebuilt artifacts, but does not remove source-distribution obligations or eliminate patent or other legal risks.
+**The maintainers release the full build as source code only.** They do not publicly provide or distribute WASM build artifacts, binaries, executables, static or shared libraries, compiled artifacts under `bin/`, precompiled packages, or other prebuilt artifacts of the full build. The build commands below are for local builds by users.
 
-本政策不限制适用开源许可证授予的权利。除适用许可证明确授予的专利权利外，本声明不授予额外专利许可。详见 [LICENSE.md](LICENSE.md) 与 [LEGAL.md](LEGAL.md)。
+### 专利说明
 
-This policy does not restrict rights granted under applicable open-source licenses. Except for patent rights expressly granted under applicable licenses, this notice grants no additional patent license. See [LICENSE.md](LICENSE.md) and [LEGAL.md](LEGAL.md).
+除适用许可证明确授予的权利外，本声明不授予额外专利许可。本说明是事实陈述，不修改许可证，不构成使用条件。
+
+H.264、HEVC、AAC 等编解码标准在一些司法辖区可能受专利池（如 Via LA）约束。是否需要专利许可、向谁取得，取决于你的使用方式和所在地区。
+
+如果你把本项目编译成二进制并分发，专利许可问题由你自行评估。项目作者没有从专利池取得许可，也没有能力把这种许可传递给你。Cisco 对 openh264 的免费专利授权是另外的合同，不随源代码传递。
+
+精简版 WASM 不包含 H.264、HEVC、AV1、VP9、AAC、Opus、AC-3 编解码。完整版仅提供源码。是否编译、是否使用特定编解码器，由你自行评估。
+
+npm 包不承诺重建出逐位相同的二进制；时间戳与编译器版本不同都会导致哈希不同。构建命令见[本地构建](#本地构建)。
+
+**Except for rights expressly granted under the applicable license, this notice grants no additional patent license.** It is a statement of fact, does not amend the license, and is not a condition of use. Whether a patent license is needed, and from whom, depends on how you use the software and where. If you compile and distribute binaries, you evaluate patent licensing yourself. The authors have not obtained a license from any patent pool and cannot pass one to you.
+
+详见 [LICENSE.md](LICENSE.md) 与 [LEGAL.md](LEGAL.md)。
 
 ### ⚠️ 历史版本提示 / Historical version notice
 
-本仓库早期开发提交未包含专利风险提示。截至本声明更新之日（2026-10-29），所有历史提交快照仅为开发过程中的中间版本，不作为项目正式发行版本。
+本仓库早期开发提交未包含专利风险提示。截至本声明更新之日（2026-12-10），所有历史提交快照仅为开发过程中的中间版本，不作为项目正式发行版本。
 
 无论检出任何版本代码，使用者均应自行评估编译、分发及运行相关产物涉及的专利与许可要求，并承担其自身行为依法产生的相应责任。**商用前请自行进行专利与许可证合规评估，并在必要时取得授权。**
 
 历史版本未包含提示，不表示不存在专利风险或已获得相关授权。“非正式发行版本”的描述不否认代码曾被公开或分发，也不撤销既有义务；本声明不免除维护者依法承担的责任，不修改适用开源许可证。
 
-Early development commits in this repository did not include a patent-risk notice. As of this notice's update date (2026-10-29), all historical commit snapshots are intermediate development versions and are not designated as formal project releases.
+Early development commits in this repository did not include a patent-risk notice. As of this notice's update date (2026-12-10), all historical commit snapshots are intermediate development versions and are not designated as formal project releases.
 
 Regardless of which version is checked out, users should independently assess the patent and licensing requirements associated with compiling, distributing, and running the resulting artifacts, and bear the responsibilities arising under applicable law from their own activities. **Before commercial use, conduct a patent and license compliance assessment and obtain authorization where required.**
 

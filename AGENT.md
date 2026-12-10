@@ -25,6 +25,6 @@
 3. 按包放置受限实现。解码及解封装放入读取包，编码及封装放入写入包；两边只共享经过审查的数据结构与基础算法。读取包和写入包互不依赖，受限包的仓库内传递依赖全部位于 `restricted/`。某格式只通过解码审查时，只引入该格式的读取实现及必要依赖。专用容器代码也按方向归类，例如 fMP4 的编码专用初始化段，以及 FLV 和 IEC 61937 的 AAC 读写。AAC 专用包头规则放在同级 `format_shared`，通用容器序列化可独立保留在 `restricted/format_encode`。
 4. 扩大受限范围时，同时更新格式记录、`moon.pkg`、[源码白名单](restricted/source-files.txt) 和 [编译包白名单](restricted/compiled-packages.txt)。从独立源码快照执行 `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted`，核对实际源码与 `.core` 产物。CI 白名单检查负责构建范围，市场审查负责分发结论。
    检查受限包内的专用路径时，也要看源码中的包头解析、访问单元处理、封装和 SIMD 辅助函数。Opus 写入和包解析的落位见[格式分发清单](doc/FORMAT_DISTRIBUTION.md#52-待核目录pending_review排除在受限快照外)。
-5. 为每次分发使用已审查的源码快照及其 Git tag。项目当前采用仅源码发布政策。npm 打包也沿用此政策并核对压缩包清单，构建验证产生的 Wasm、二进制和中间文件留在本地或 CI 构建目录。[发布政策](LICENSE.md#source-only-distribution--仅分发源码)
+5. 为每次分发使用已审查的源码快照及其 Git tag。精简版从 `restricted/` 快照编译 WASM 发 npm 并核对压缩包清单；完整版仅发源码，构建验证产生的 Wasm、二进制和中间文件留在本地或 CI 构建目录。[发布政策](LICENSE.md#distribution-policy--发布政策)
 
 跨容器重封装时，统一门面负责读取输入并选择样本，目标写入包负责目标格式的专用打包。例如，MP4 转 MPEG-TS 与 HLS 分片共用 `patented/format_encode` 的 H.264/HEVC Annex B 参数集转换。

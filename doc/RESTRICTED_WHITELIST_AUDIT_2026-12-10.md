@@ -15,7 +15,7 @@
 | 只读库 | 16 个 `.core`。根包为 `image_decode`、`audio_decode`、`wav_decode`、`format_decode`，其余是共享及读取所需 DSP。 [只读清单](../restricted/decode-packages.txt) |
 | 只写库 | 11 个 `.core`。四个根包分别是 `image_encode`、`audio_encode`、`wav_encode`、`format_encode`。 [只写清单](../restricted/encode-packages.txt) |
 | CLI 可执行功能 | `probe`、`decode` 接受 PNG、QOI、PNM 和 RIFF/WAVE 整数 PCM。`encode-image` 接受 PNG、QOI。`encode-wav` 写整数 PCM。APNG 库支持多帧，CLI 没有单独的多帧导入、逐帧导出或 APNG 编码命令。 [CLI 实现](../restricted/cli/cli.mbt) |
-| npm 包 | `ffmpeg-moonbit-restricted@9.0.3` 的 tag 提供 MoonBit 源码。仓库发布约定是仅发布源码；只读、只写和 CLI 三组构建仍由下游按需执行。 [发布交接](handoff/AGENT_HANDOFF_2026-12-09_DISTRIBUTION_AUDIT.md) · [发布政策](../LICENSE.md) |
+| npm 包 | `ffmpeg-moonbit-restricted@9.0.3` 的 tag 提供 MoonBit 源码。仓库发布约定是精简版编译 WASM 发 npm、完整版仅发源码；只读、只写和 CLI 三组构建仍由下游按需执行。 [发布交接](handoff/AGENT_HANDOFF_2026-12-09_DISTRIBUTION_AUDIT.md) · [发布政策](../LICENSE.md) |
 
 ## 音视频编解码与字幕
 

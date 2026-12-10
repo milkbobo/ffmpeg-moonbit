@@ -282,5 +282,5 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 4. 源码版权与专利是两项记录。新增受限方向时，记录源码来源与许可、实现包、
    目标市场、分发形态、公开依据和审查日期，再更新两份白名单。
    上游声明要求见 [AGENT.md](../AGENT.md)。
-5. 为每次分发使用已审查的源码快照及其 Git tag。项目当前采用仅源码发布政策，
-   见 [README 的分发声明](../README.md#源码分发与专利声明--source-only-distribution-and-patent-notice)。
+5. 为每次分发使用已审查的源码快照及其 Git tag。精简版编译为 WASM 发 npm，完整版仅发源码，
+   见 [README 的发布形态与专利说明](../README.md#发布形态与专利说明--distribution-and-patent-notice)。
