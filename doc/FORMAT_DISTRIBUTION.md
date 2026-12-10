@@ -204,7 +204,7 @@ AAC 的 ADTS 分包和 MP4 音轨写入分别位于 `patented/format_decode`、`
 
 MOV 的 AVC 重排序估算、HEVC CRA 样本选择和开放 GOP 寻址判定位于 `patented/format_decode`。受限 SWF 读取器支持 PCM、Flash ADPCM 和 MP3。完整版在待核读取包中为通用 SWF 读取器接入 Nellymoser 音轨，保留原有调用入口。
 
-IVF 的容器头和分包保留在受限层。AV1/VP9 关键帧识别位于 `patented/format_decode`，AV1 时间分隔符补写位于 `patented/format_encode`。H.264 裸流轨道读取位于 `patented/format_decode/h264_raw`，MXF 的 H.264 索引标志和 SPS 解析位于 `patented/format_encode`。
+IVF 的容器头和分包保留在受限层。TS 的 AV1/VP9 关键帧识别与 MXF 的读侧关键帧识别位于 `patented/format_decode/video_packet`。AV1 时间分隔符补写与 MXF 写侧 H.264 索引和 SPS 处理位于 `patented/format_encode`。H.264 裸流轨道读取位于 `patented/format_decode/h264_raw`，依赖 `patented/video_shared` 中的切片头解析和访问单元分组。
 
 AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。MP4/MOV 和 Matroska/WebM 的轨道参数接口可复用这些解析器，MOV 的 `vpcC` 版本检查也由读取包负责。
 

@@ -187,3 +187,11 @@
 
 1. `npm publish` 待 npm 账号凭证与明确指令；发布前按同法复验 `npm pack --dry-run` 清单（tag 树与压缩包清单已核验一致）。
 2. 分发落地时按 [AGENT.md 发布约定](../../AGENT.md)为每次分发使用对应审查快照的 tag。
+
+## 2026-12-10 续办与回审
+
+- 基线 `3ab95ca`。上面各容器归位已有提交，`master` 与 `origin/master` 一致。E-AC-3 最新进展见对应交接的「续办结果」，早期差异记录保留为排查历史。本轮重新运行了 AC-3／E-AC-3 编码包的 16 项测试。 [E-AC-3 交接](AGENT_HANDOFF_2026-12-09_EAC3_ENCODE.md)
+- 完成剩余的 H.264 裸流读取隔离。把切片头 parser、访问单元分组及解码器共用的访问单元比较移到 `patented/video_shared`。原 H.264 公开符号通过重导出保留。独立 Wasm release 构建从 15 降至 7 个 `.core`，产物包括读取入口、视频公共包、`libavutil` 及其受限公共依赖。 [裸流依赖](../../patented/format_decode/h264_raw/moon.pkg) · [分组](../../patented/video_shared/h264_access_unit.mbt) · [切片头](../../patented/video_shared/h264_slice.mbt)
+- 修复 MXF 关键帧识别的 12 个 NAL 扫描上限。以前，当 IDR 前有 13 个非 VCL NAL 时会漏标。现在扫描到首个受支持的 VCL NAL 或输入末尾，并测试长前缀后的 IDR 与非 IDR。 [实现](../../patented/format_decode/video_packet/video_keyframe.mbt) · [回归](../../patented/format_decode/video_packet/video_keyframe_wbtest.mbt)
+- 本地对照树位于 FFmpeg `n9.0.3` 的 `76c070aa05`。回核了 H.264 Annex B 分帧、MXF 读侧索引、RealMedia `genr` 去交织和 TS 的 E-AC-3／Opus 类型与描述符路径。H.264 现有访问单元分组规则随迁保留。测试通过 229 项 H.264、42 项视频公共和裸流相关用例、1,421 项容器与命令行用例，以及 16 项 Dolby 编码用例。
+- 全仓 Wasm 类型检查和 release 构建通过，移植署名检查覆盖的 51 个文件通过。远端 `restricted-source-9.0.3` 仍指向 `70ddff1`。重新从该 tag 导出归档，受限 CLI、只读、只写构建分别匹配 11、16、11 个白名单包，`npm pack --dry-run` 的 382 个路径与 tag 树逐项一致，当前主分支的 `restricted/` 与 tag 树内容一致。npm 发布仍待授权。

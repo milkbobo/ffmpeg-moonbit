@@ -331,7 +331,7 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Modified for MoonBit on 2026-12-04",
     ],
-    "patented/h264/h264_access_unit.mbt": [
+    "patented/video_shared/h264_access_unit.mbt": [
         "Copyright (c) 2003 Michael Niedermayer",
         "LGPL-2.1-or-later",
         "Modified for MoonBit on 2026-12-04",

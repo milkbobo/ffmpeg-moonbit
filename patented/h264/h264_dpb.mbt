@@ -565,52 +565,6 @@ fn H264Decoder::decode_picture_with_gaps(
 /// Decode an Annex B stream (parameter sets plus an I/P/B picture sequence)
 /// into frames in decoding order, grouping multiple slices per picture.
 /// Complementary PAFF fields are paired before a frame is returned.
-/// Slice header fields that delimit a picture. `h264_decode_picture_ex` rejects
-/// a group whose slices disagree on them, so the Annex B grouper compares the
-/// same set: a slice that differs starts a new picture even when
-/// `first_mb_in_slice` is not zero, which happens when the first slices of the
-/// picture were lost.
-fn h264_same_picture(
-  a : H264SliceHeader,
-  a_type : Int32,
-  a_ref_idc : Int32,
-  b : H264SliceHeader,
-  b_type : Int32,
-  b_ref_idc : Int32,
-) -> Bool {
-  a.pps_id == b.pps_id &&
-  a.frame_num == b.frame_num &&
-  a.pic_order_cnt_lsb == b.pic_order_cnt_lsb &&
-  a.idr_pic_id == b.idr_pic_id &&
-  a.delta_pic_order_cnt_bottom == b.delta_pic_order_cnt_bottom &&
-  a.delta_pic_order_cnt == b.delta_pic_order_cnt &&
-  a.mmco == b.mmco &&
-  a.long_term_reference == b.long_term_reference &&
-  a.adaptive_ref_marking == b.adaptive_ref_marking &&
-  a.no_output_of_prior_pics == b.no_output_of_prior_pics &&
-  a.field_pic_flag == b.field_pic_flag &&
-  a.bottom_field_flag == b.bottom_field_flag &&
-  a_type == b_type &&
-  a_ref_idc == b_ref_idc
-}
-
-///|
-/// Parse a slice header only to fingerprint its picture. `None` means the
-/// header could not be parsed yet (parameter sets still pending), in which case
-/// the caller falls back to `first_mb_in_slice == 0`.
-fn h264_probe_slice_header(
-  nal : H2645Nal,
-  ps : H264ParamSets,
-) -> H264SliceHeader? {
-  let gb = BitReader::with_size(nal.data, nal.size_bits)
-  gb.skip(8)
-  match ff_h264_decode_slice_header(gb, nal.nal_type, nal.ref_idc, ps) {
-    Ok(value) => Some(value)
-    Err(_) => None
-  }
-}
-
-///|
 pub fn H264Decoder::decode_annexb(
   self : H264Decoder,
   data : Bytes,

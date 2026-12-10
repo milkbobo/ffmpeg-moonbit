@@ -1,4 +1,5 @@
-// Moved to patented/h264 on 2026-12-08.
+// Moved to patented/video_shared on 2026-12-10.
+
 ///|
 /// H.264 slice header parsing (FFmpeg 9.0.3 `h264_slice.c`,
 /// `ff_h264_decode_slice_header`): I/P/B/SP/SI header syntax. Pixel decoding
@@ -12,7 +13,7 @@
 
 ///|
 /// Explicit prediction weights for L0/L1; implicit B weights are derived later.
-pub struct H264PredWeight {
+pub(all) struct H264PredWeight {
   mut luma_log2_weight_denom : Int32
   mut chroma_log2_weight_denom : Int32
   mut use_weight : Int32
@@ -62,7 +63,7 @@ pub fn new_h264_pred_weight() -> H264PredWeight {
 
 ///|
 /// Decoded fields of an H.264 slice header. */
-pub struct H264SliceHeader {
+pub(all) struct H264SliceHeader {
   first_mb_in_slice : Int32
   /// Raw `slice_type` (I = 2 or 7, SI = 4 or 9).
   slice_type : Int32

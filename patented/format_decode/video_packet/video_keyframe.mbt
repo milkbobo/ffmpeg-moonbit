@@ -92,12 +92,12 @@ pub fn mxf_essence_keyframe(data : Bytes, codec : String) -> Bool {
   }
   let n = data.length()
   let mut pos = 0
-  // Parameter sets, SEI and AUD come first; a dozen NAL units is plenty.
-  for _i in 0..<12 {
+  // An access unit can contain multiple parameter sets and SEI NALs.
+  while pos + 4 <= n {
     while pos + 4 <= n &&
-      !(data[pos] == b'\x00' &&
-      data[pos + 1] == b'\x00' &&
-      data[pos + 2] == b'\x01') {
+          !(data[pos] == b'\x00' &&
+          data[pos + 1] == b'\x00' &&
+          data[pos + 2] == b'\x01') {
       pos = pos + 1
     }
     if pos + 4 > n {

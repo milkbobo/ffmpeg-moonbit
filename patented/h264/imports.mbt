@@ -1,11 +1,10 @@
 ///|
-using @shared {
-  type BitReader,
-  type BitWriter,
-}
+using @shared {type BitReader, type BitWriter}
 
 ///|
 using @video_shared {
+  h264_probe_slice_header,
+  h264_same_picture,
   h264_hex,
   type SeiByteCursor,
   sei_cur_new,
@@ -31,7 +30,6 @@ using @video_shared {
   itut_t35_parse_payload,
   itut_t35_unref,
   max_log2_max_frame_num,
-  max_pps_count,
   new_h264_param_sets,
   new_h264_pps,
   new_itut_t35_meta,
@@ -45,4 +43,14 @@ using @video_shared {
   type H264Sps,
   type ItutT35,
   type ItutT35Meta,
+}
+
+///|
+pub using @video_shared {
+  type H264AccessUnit,
+  type H264PredWeight,
+  type H264SliceHeader,
+  ff_h264_decode_slice_header,
+  ff_h264_split_access_units,
+  new_h264_pred_weight,
 }

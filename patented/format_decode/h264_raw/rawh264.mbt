@@ -29,7 +29,7 @@ pub struct RawH264Track {
 ///|
 /// Split a raw Annex B stream into access units and recover its SPS geometry.
 pub fn av_h264_open(data : Bytes) -> Result[RawH264Track, String] {
-  let units = match @h264.ff_h264_split_access_units(data) {
+  let units = match @patented_video_shared.ff_h264_split_access_units(data) {
     Ok(v) => v
     Err(e) => return Err(e)
   }

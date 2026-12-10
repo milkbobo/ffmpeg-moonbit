@@ -54,5 +54,26 @@ test "mxf essence: other codecs count as key frames" {
   assert_true(mxf_essence_keyframe(b"\x89PNG\r\n\x1a\n", "png"))
   assert_true(mxf_essence_keyframe(b"", "s302m"))
   // A coded stream without a VCL NAL unit is not a key frame.
-  assert_false(mxf_essence_keyframe(b"\x00\x00\x00\x01\x67\x42\x00\x1e", "h264"))
+  assert_false(
+    mxf_essence_keyframe(b"\x00\x00\x00\x01\x67\x42\x00\x1e", "h264"),
+  )
+}
+
+///|
+test "mxf essence: a long non-VCL prefix does not hide the first slice" {
+  let prefix : Bytes = b"\x00\x00\x01\x06\x80"
+  let prefix_len = prefix.length() * 13
+  let h264_idr = b"\x00\x00\x01\x65\x88\x84"
+  let h264_trail = b"\x00\x00\x01\x41\x9a"
+  let make_essence = fn(vcl : Bytes) -> Bytes {
+    Bytes::makei(prefix_len + vcl.length(), i => {
+      if i < prefix_len {
+        prefix[i % prefix.length()]
+      } else {
+        vcl[i - prefix_len]
+      }
+    })
+  }
+  assert_true(mxf_essence_keyframe(make_essence(h264_idr), "h264"))
+  assert_false(mxf_essence_keyframe(make_essence(h264_trail), "h264"))
 }
