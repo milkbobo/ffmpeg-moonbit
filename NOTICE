@@ -1,0 +1,5 @@
+This work includes portions of FFmpeg n9.0.3 ported to MoonBit.
+Original copyright remains with the respective FFmpeg authors.
+MoonBit translation contributions are copyright (c) 2026 the ffmpeg/moonbit contributors.
+The project is distributed under LGPL-2.1-or-later, subject to the applicable file-level notices.
+See the corresponding source file headers and upstream history for attributions and modification records.
