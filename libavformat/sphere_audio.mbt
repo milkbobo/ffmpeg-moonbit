@@ -4,15 +4,7 @@ pub fn DecodedAudio::to_sphere(
   self : DecodedAudio,
   codec~ : String = "pcm_s16le",
 ) -> Bytes raise MediaError {
-  let mut encoding = None
-  for (little, name, order, width, big) in sphere_encodings {
-    if codec == little || codec == big {
-      let be = codec != little
-      encoding = Some((name, if be { "10" } else { order }, width, be))
-      break
-    }
-  }
-  guard encoding is Some((name, order, width, be)) else {
+  guard @format_encode.sphere_pcm_encoding(codec) is Some((name, _, width, be)) else {
     raise UnsupportedCodec("SPHERE export: " + codec)
   }
   guard self.channels > 0 && self.channels <= 512 && self.sample_rate > 0 else {
@@ -23,10 +15,7 @@ pub fn DecodedAudio::to_sphere(
   guard payload <= 0x7fffffffL - 1024L else {
     raise DecodeError("sphere: PCM exceeds output buffer limit")
   }
-  let out : Array[Byte] = Array(capacity=1024 + payload.to_int())
-  @format_encode.sphere_write_header(
-    out, self.channels, frames, self.sample_rate, width, order~, name~,
-  )
+  let out : Array[Byte] = Array(capacity=payload.to_int())
   if name == "pcm" {
     for frame in 0..<frames {
       for plane in self.samples {
@@ -50,5 +39,14 @@ pub fn DecodedAudio::to_sphere(
       out.push(byte)
     }
   }
-  Bytes::from_array(out)
+  match
+    @format_encode.sphere_write_pcm(
+      Bytes::from_array(out[:])[:],
+      self.sample_rate,
+      self.channels,
+      codec~,
+    ) {
+    Ok(data) => data
+    Err(error) => raise DecodeError(error)
+  }
 }

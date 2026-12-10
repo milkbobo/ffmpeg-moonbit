@@ -4,17 +4,9 @@ pub fn DecodedAudio::to_ircam(
   self : DecodedAudio,
   codec~ : String = "pcm_s16le",
 ) -> Bytes raise MediaError {
-  let mut tag = 0L
-  let mut width = 0
-  for entry in ircam_codecs {
-    let (code, le, _, bytes) = entry
-    if codec == le {
-      tag = code
-      width = bytes
-      break
-    }
+  guard @format_encode.ircam_pcm_encoding(codec) is Some((_, width)) else {
+    raise UnsupportedCodec("IRCAM export: " + codec)
   }
-  guard width > 0 else { raise UnsupportedCodec("IRCAM export: " + codec) }
   let rate = Float::from_int(self.sample_rate)
   guard rate >= 1.0F &&
     rate.to_double() <= 2147483647.0 &&
@@ -27,8 +19,7 @@ pub fn DecodedAudio::to_ircam(
   guard payload <= 0x7fffffffL - ircam_header_size.to_int64() else {
     raise DecodeError("ircam: PCM exceeds output buffer limit")
   }
-  let out : Array[Byte] = Array(capacity=ircam_header_size + payload.to_int())
-  @format_encode.ircam_write_header(out, rate, self.channels, tag)
+  let out : Array[Byte] = Array(capacity=payload.to_int())
   if codec == "pcm_alaw" || codec == "pcm_mulaw" {
     let samples = @swr.swr_flt_planar_to_s16(self.samples, self.channels) catch {
       error => raise DecodeError(error.to_string())
@@ -63,5 +54,14 @@ pub fn DecodedAudio::to_ircam(
       }
     }
   }
-  Bytes::from_array(out)
+  match
+    @format_encode.ircam_write_pcm(
+      Bytes::from_array(out[:])[:],
+      self.sample_rate,
+      self.channels,
+      codec~,
+    ) {
+    Ok(data) => data
+    Err(error) => raise DecodeError(error)
+  }
 }

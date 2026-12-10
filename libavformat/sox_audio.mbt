@@ -15,10 +15,7 @@ pub fn DecodedAudio::to_sox(
   guard samples <= (0x7fffffffL - 32L) / 4L else {
     raise DecodeError("sox: PCM exceeds output buffer limit")
   }
-  let out : Array[Byte] = Array(capacity=32 + samples.to_int() * 4)
-  @format_encode.sox_write_header(
-    out, samples, self.sample_rate, self.channels, big_endian,
-  )
+  let out : Array[Byte] = Array(capacity=samples.to_int() * 4)
   for frame in 0..<frames {
     for plane in self.samples {
       wav_mux_w32(
@@ -28,5 +25,14 @@ pub fn DecodedAudio::to_sox(
       )
     }
   }
-  Bytes::from_array(out)
+  match
+    @format_encode.sox_write_pcm(
+      Bytes::from_array(out[:])[:],
+      self.sample_rate,
+      self.channels,
+      big_endian~,
+    ) {
+    Ok(data) => data
+    Err(error) => raise DecodeError(error)
+  }
 }

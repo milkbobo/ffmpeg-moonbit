@@ -59,3 +59,134 @@ pub fn sphere_write_header(
     out.push(b' ')
   }
 }
+
+///|
+fn pcm_file_bytes(header : Array[Byte], payload : BytesView) -> Bytes {
+  let prefix = header.length()
+  Bytes::makei(prefix + payload.length(), i => {
+    if i < prefix {
+      header[i]
+    } else {
+      payload[i - prefix]
+    }
+  })
+}
+
+///|
+/// Return the IRCAM tag and sample width for a little-endian output codec.
+pub fn ircam_pcm_encoding(codec : String) -> (Int64, Int32)? {
+  for (tag, little, _, width) in @format_shared.ircam_codecs {
+    if codec == little {
+      return Some((tag, width))
+    }
+  }
+  None
+}
+
+///|
+/// Wrap interleaved PCM or G.711 bytes in a little-endian IRCAM file.
+pub fn ircam_write_pcm(
+  payload : BytesView,
+  sample_rate : Int32,
+  channels : Int32,
+  codec~ : String = "pcm_s16le",
+) -> Result[Bytes, String] {
+  guard ircam_pcm_encoding(codec) is Some((tag, width)) else {
+    return Err("IRCAM export: " + codec)
+  }
+  let header_size = @format_shared.ircam_header_size
+  let rate = Float::from_int(sample_rate)
+  guard rate >= 1.0F &&
+    rate.to_double() <= 2147483647.0 &&
+    channels >= 1 &&
+    channels <= 512 else {
+    return Err("ircam: invalid sample rate or channel count")
+  }
+  guard payload.length() <= 0x7fffffff - header_size else {
+    return Err("ircam: PCM exceeds output buffer limit")
+  }
+  guard payload.length() % (channels * width) == 0 else {
+    return Err("ircam: partial PCM sample frame")
+  }
+  let out : Array[Byte] = Array(capacity=header_size)
+  ircam_write_header(out, rate, channels, tag)
+  Ok(pcm_file_bytes(out, payload))
+}
+
+///|
+/// Wrap interleaved signed 32-bit PCM bytes in a native SoX file.
+/// The payload must already use the requested byte order.
+pub fn sox_write_pcm(
+  payload : BytesView,
+  sample_rate : Int32,
+  channels : Int32,
+  big_endian~ : Bool = false,
+) -> Result[Bytes, String] {
+  guard sample_rate > 0 &&
+    channels >= 1 &&
+    channels <= 65535 &&
+    payload.length() > 0 else {
+    return Err("sox: invalid stream parameters or no audio samples")
+  }
+  guard payload.length() <= 0x7fffffff - 32 else {
+    return Err("sox: PCM exceeds output buffer limit")
+  }
+  guard payload.length() % (channels * 4) == 0 else {
+    return Err("sox: partial PCM sample frame")
+  }
+  let out : Array[Byte] = Array(capacity=32)
+  sox_write_header(
+    out,
+    (payload.length() / 4).to_int64(),
+    sample_rate,
+    channels,
+    big_endian,
+  )
+  Ok(pcm_file_bytes(out, payload))
+}
+
+///|
+/// Return the SPHERE coding name, byte order and sample width.
+pub fn sphere_pcm_encoding(codec : String) -> (String, String, Int32, Bool)? {
+  for (little, name, order, width, big) in @format_shared.sphere_encodings {
+    if codec == little || codec == big {
+      let be = codec != little
+      return Some((name, if be { "10" } else { order }, width, be))
+    }
+  }
+  None
+}
+
+///|
+/// Wrap interleaved signed PCM or G.711 bytes in a NIST SPHERE file.
+pub fn sphere_write_pcm(
+  payload : BytesView,
+  sample_rate : Int32,
+  channels : Int32,
+  codec~ : String = "pcm_s16le",
+) -> Result[Bytes, String] {
+  guard sphere_pcm_encoding(codec) is Some((name, order, width, _)) else {
+    return Err("SPHERE export: " + codec)
+  }
+  guard channels > 0 && channels <= 512 && sample_rate > 0 else {
+    return Err("sphere: invalid stream parameters")
+  }
+  guard payload.length() <= 0x7fffffff - 1024 else {
+    return Err("sphere: PCM exceeds output buffer limit")
+  }
+  let align = channels * width
+  guard payload.length() % align == 0 else {
+    return Err("sphere: partial PCM sample frame")
+  }
+  let out : Array[Byte] = Array(capacity=1024)
+  sphere_write_header(
+    out,
+    channels,
+    payload.length() / align,
+    sample_rate,
+    width,
+    order~,
+    name~,
+  )
+  Ok(pcm_file_bytes(out, payload))
+}

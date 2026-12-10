@@ -180,6 +180,7 @@ restricted/format_decode/svx_demux.mbt
 restricted/format_decode/swf_demux.mbt
 restricted/format_decode/tta_demux.mbt
 restricted/format_decode/voc_demux.mbt
+restricted/format_decode/w64_audio.mbt
 restricted/format_decode/w64_tags.mbt
 restricted/format_decode/wsd_demux.mbt
 restricted/format_decode/wsvqa_siff_demux.mbt

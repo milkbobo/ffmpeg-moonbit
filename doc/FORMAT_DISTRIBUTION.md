@@ -150,8 +150,8 @@
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |
-| `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
-| `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Wave64、AIFF/AIFF-C、IRCAM/SoX/NIST SPHERE 文件头、DFPWM RIFF、WVE、Ogg/FLAC、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
+| `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 PCM/G.711 读取、chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
+| `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Wave64、AIFF/AIFF-C、IRCAM/SoX/NIST SPHERE 完整 PCM 文件写入、DFPWM RIFF、WVE、Ogg/FLAC、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
 | `restricted/*_v128/`、`wmavoice_tx_simd/` | 分方向 SIMD DSP | 解码侧：`alacdsp`、`float_dsp`、`lossless_audiodsp`、`mlpdsp`、`vorbisdsp`、`wmavoice_tx_simd`；编码侧：`sbcdsp`；双向：`g722_dsp`、`lossless_dsp`、`mpegaudiodsp`、`ttadsp` |
 | `restricted/cli/`、`cmd/restricted/` | 受限入口 | 独立 CLI 入口与快照白名单（`source-files.txt`、`compiled-packages.txt`、`decode-packages.txt`、`encode-packages.txt`） |
 

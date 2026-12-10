@@ -82,6 +82,13 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
+    "restricted/format_decode/w64_audio.mbt": [
+        "libavformat/wavdec.c",
+        "2009 Daniel Verkamp",
+        "2001, 2002 Fabrice Bellard",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "restricted/format_decode/w64_tags.mbt": [
         "libavformat/w64.c",
         "wavdec.c",

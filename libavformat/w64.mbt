@@ -31,71 +31,39 @@ fn w64_adpcm_tail(demux : WavDemux, frames : Int32) -> Int32 {
 ///|
 /// Parse a Wave64 file into the shared WAV demux structure.
 pub fn av_w64_open(data : Bytes) -> Result[WavDemux, String] {
-  if data.length() < 40 {
-    return Err("EINVAL: file too short")
-  }
-  if data[0:16] != w64_guid_riff {
-    return Err("EINVAL: missing Wave64 riff GUID")
-  }
-  // riff + wave + fmt GUID and both sizes must fit (FFmpeg's 72-byte check).
-  if wav_u64(data, 16) < 72L {
-    return Err("EINVAL: invalid Wave64 size")
-  }
-  if data[24:40] != w64_guid_wave {
-    return Err("EINVAL: missing Wave64 wave GUID")
-  }
   let mut format : WavFormat? = None
-  let mut data_ofs = -1L
-  let mut data_size = 0L
-  let mut sample_count = 0L
-  if @format_decode.w64_visit_chunks(data, (guid, body, payload) => {
-    if guid == w64_guid_fmt {
-      match wav_parse_fmt(data, body, payload, false) {
-        Ok(parsed) => format = Some(parsed)
-        Err(e) => return Err(e)
-      }
-    } else if guid == w64_guid_fact {
-      if payload >= 8 {
-        sample_count = wav_u64(data, body)
-      }
-    } else if guid == w64_guid_data {
-      data_ofs = body.to_int64()
-      data_size = payload.to_int64()
-    }
-    Ok(())
-  }) is Err(error) {
-    return Err(error)
+  let (data_ofs, data_size, sample_count) = match
+    @format_decode.w64_read_audio_chunks(data, (body, payload) => {
+      wav_parse_fmt(data, body, payload, false).map(parsed => {
+        format = Some(parsed)
+      })
+    }) {
+    Ok(chunks) => chunks
+    Err(error) => return Err(error)
   }
   let fmt = match format {
     Some(f) => f
     None => return Err("EINVAL: no Wave64 fmt chunk")
   }
-  if data_ofs < 0L {
-    return Err("EINVAL: no Wave64 data chunk")
+  let data_size = match fmt.codec {
+    "pcm_f32le" | "pcm_f64le" | "pcm_alaw" | "pcm_mulaw" =>
+      @format_decode.w64_pcm_data_size(
+        data,
+        data_ofs,
+        data_size,
+        fmt.block_align,
+        sample_count,
+      )
+    _ => data_size
   }
-  // FFmpeg includes alignment padding in the data chunk's size. The fact
-  // count distinguishes those bytes from valid float or G.711 samples.
-  if sample_count > 0L &&
-    fmt.block_align > 0 &&
-    (
-      fmt.codec == "pcm_f32le" ||
-      fmt.codec == "pcm_f64le" ||
-      fmt.codec == "pcm_alaw" ||
-      fmt.codec == "pcm_mulaw"
-    ) {
-    let align = fmt.block_align.to_int64()
-    if sample_count <= data_size / align {
-      let sample_bytes = sample_count * align
-      if data_size - sample_bytes < 8L {
-        let from = (data_ofs + sample_bytes).to_int()
-        let to = (data_ofs + data_size).to_int()
-        if data[from:to].iter().all(byte => byte == 0) {
-          data_size = sample_bytes
-        }
-      }
-    }
-  }
-  wav_build_demux(data, fmt, data_ofs, data_size, sample_count, wave64=true)
+  wav_build_demux(
+    data,
+    fmt,
+    data_ofs.to_int64(),
+    data_size.to_int64(),
+    sample_count,
+    wave64=true,
+  )
 }
 
 ///|

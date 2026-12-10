@@ -29,6 +29,8 @@
 
 ## 独立构建与方向校验
 
+库调用可通过 `format_decode.w64_pcm_open` 独立读取 Wave64 的整数 PCM、浮点 PCM 和 G.711。已有编码载荷可通过 `format_encode` 的 `ircam_write_pcm`、`sox_write_pcm` 和 `sphere_write_pcm` 生成完整文件。这些接口属于库，CLI 入口见 `restricted --help`。
+
 在模块根目录执行：
 
 ```sh

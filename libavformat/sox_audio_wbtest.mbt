@@ -25,3 +25,25 @@ test "native SoX matches FFmpeg for both byte orders with full 32-bit precision"
     )
   }
 }
+
+///|
+test "restricted PCM container writers package complete frames without a facade" {
+  let payload = b"\x01\x02\x03\x04"
+  let ircam = @format_encode.ircam_write_pcm(payload[:], 8000, 2).unwrap()
+  let sphere = @format_encode.sphere_write_pcm(
+    payload[:],
+    8000,
+    2,
+    codec="pcm_s16be",
+  ).unwrap()
+  let sox = @format_encode.sox_write_pcm(payload[:], 8000, 1, big_endian=true).unwrap()
+  assert_eq(ircam_open(ircam).unwrap().total_samples, 1L)
+  assert_eq(sphere_open(sphere).unwrap().codec, "pcm_s16be")
+  assert_eq(sox_open(sox).unwrap().codec, "pcm_s32be")
+  assert_eq(ircam[1024:], payload[:])
+  assert_eq(sphere[1024:], payload[:])
+  assert_eq(sox[32:], payload[:])
+  assert_true(@format_encode.ircam_write_pcm(payload[:3], 8000, 2) is Err(_))
+  assert_true(@format_encode.sphere_write_pcm(payload[:3], 8000, 2) is Err(_))
+  assert_true(@format_encode.sox_write_pcm(payload[:3], 8000, 1) is Err(_))
+}
