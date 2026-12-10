@@ -130,10 +130,13 @@ restricted/audio_encode/wavpack_encode.mbt
 restricted/audio_encode/wma_encode.mbt
 restricted/audio_encode/wma_encode_interop_wbtest.mbt
 restricted/audio_encode/wma_encode_wbtest.mbt
+restricted/browser/README.md
 restricted/browser/api.mbt
 restricted/browser/api_wbtest.mbt
 restricted/browser/client.mjs
+restricted/browser/index.mjs
 restricted/browser/moon.pkg
+restricted/browser/node.mjs
 restricted/cli/cli.mbt
 restricted/cli/moon.pkg
 restricted/cmd/restricted/main.mbt
@@ -298,6 +301,8 @@ restricted/lossless_audiodsp_v128/moon.pkg
 restricted/lossless_dsp_v128/lossless_dsp_v128.mbt
 restricted/lossless_dsp_v128/lossless_dsp_v128_wbtest.mbt
 restricted/lossless_dsp_v128/moon.pkg
+restricted/media/media.mbt
+restricted/media/moon.pkg
 restricted/mlpdsp_v128/mlpdsp_v128.mbt
 restricted/mlpdsp_v128/mlpdsp_v128_wbtest.mbt
 restricted/mlpdsp_v128/moon.pkg

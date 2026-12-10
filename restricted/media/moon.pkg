@@ -1,0 +1,7 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/restricted/image_decode" @image,
+  "milkbobo/ffmpeg-moonbit/restricted/image_encode" @encoder,
+  "milkbobo/ffmpeg-moonbit/restricted/wav_decode" @wav,
+  "milkbobo/ffmpeg-moonbit/restricted/wav_encode" @wav_encoder,
+}

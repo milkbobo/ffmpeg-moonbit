@@ -1,9 +1,14 @@
 import {
+  "milkbobo/ffmpeg-moonbit/restricted/media",
   "milkbobo/ffmpeg-moonbit/restricted/wav_decode",
   "milkbobo/ffmpeg-moonbit/restricted/wav_encode",
   "milkbobo/ffmpeg-moonbit/restricted/format_decode",
   "milkbobo/ffmpeg-moonbit/restricted/format_shared",
 }
+
+import {
+  "moonbitlang/core/json",
+} for "wbtest"
 
 pkgtype(kind: "foreign_library")
 

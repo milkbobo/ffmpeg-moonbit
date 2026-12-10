@@ -4,6 +4,7 @@ restricted/cmd/restricted/restricted.core
 restricted/g722_dsp_v128/g722_dsp_v128.core
 restricted/image_decode/image_decode.core
 restricted/image_encode/image_encode.core
+restricted/media/media.core
 restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.core
 restricted/shared/shared.core
 restricted/ttadsp_v128/ttadsp_v128.core

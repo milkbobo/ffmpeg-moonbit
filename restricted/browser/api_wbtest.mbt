@@ -22,3 +22,15 @@ test "restricted browser PCM quantization rounds to nearest even" {
   assert_eq(wav_sample_s16(b"\x01\x80\x00\x00"[:], 0, 4), 1)
   assert_eq(wav_sample_s16(b"\xff\xff\x7f"[:], 0, 3), 32767)
 }
+
+///|
+test "restricted browser probes and decodes QOI" {
+  let payload = b"\x0c\x22\x38"
+  let response = ff_encode_image(media_string(payload), "qoi", "rgb24", 1, 1)
+  guard @json.parse(response) is Object(fields) &&
+    fields.get("data") is Some(String(image)) else {
+    fail("missing encoded QOI")
+  }
+  assert_true(ff_probe(image).contains("\"codec_name\":\"qoi\""))
+  assert_true(ff_decode(image).contains(media_string(payload)))
+}

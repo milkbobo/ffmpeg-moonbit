@@ -94,8 +94,96 @@ pub fn ff_probe(data : String) -> String {
         frames.to_int64(),
       )
     }
-    Err(error) => media_error("DECODE_ERROR", error)
+    Err(error) =>
+      if bytes.has_prefix(b"RIFF") {
+        media_error("DECODE_ERROR", error)
+      } else {
+        let (info, _) = @media.decode(bytes) catch {
+          failure => return media_error("DECODE_ERROR", failure.to_string())
+        }
+        guard info is Object(fields) else {
+          return media_error("DECODE_ERROR", "Missing image metadata")
+        }
+        guard (
+            fields.get("format"),
+            fields.get("width"),
+            fields.get("height"),
+            fields.get("pixel_format"),
+          )
+          is (Some(codec), Some(width), Some(height), Some(pixel_format)) else {
+          return media_error("DECODE_ERROR", "Incomplete image metadata")
+        }
+        let stream : Json = {
+          "index": 0,
+          "codec_type": "video",
+          "codec_name": codec,
+          "width": width,
+          "height": height,
+          "pix_fmt": pixel_format,
+        }
+        let format : Json = {
+          "format_name": codec,
+          "nb_streams": 1,
+          "duration": 0,
+        }
+        let envelope : Json = {
+          "ok": true,
+          "probe": { "format": format, "streams": [stream] },
+        }
+        envelope.stringify()
+      }
   }
+}
+
+///|
+#export_name("ff_decode")
+pub fn ff_decode(data : String) -> String {
+  let (info, bytes) = @media.decode(media_bytes(data)) catch {
+    failure => return media_error("DECODE_ERROR", failure.to_string())
+  }
+  let envelope : Json = {
+    "ok": true,
+    "info": info,
+    "data": media_string(bytes.to_owned()),
+  }
+  envelope.stringify()
+}
+
+///|
+#export_name("ff_encode_image")
+pub fn ff_encode_image(
+  data : String,
+  format : String,
+  pixel_format : String,
+  width : Int32,
+  height : Int32,
+) -> String {
+  let bytes = @media.encode_image(
+    format,
+    pixel_format,
+    width,
+    height,
+    media_bytes(data),
+  ) catch {
+    failure => return media_error("ENCODE_ERROR", failure.to_string())
+  }
+  let envelope : Json = { "ok": true, "data": media_string(bytes) }
+  envelope.stringify()
+}
+
+///|
+#export_name("ff_encode_wav")
+pub fn ff_encode_wav(
+  data : String,
+  channels : Int32,
+  rate : Int32,
+  bits : Int32,
+) -> String {
+  let bytes = @media.encode_wav(channels, rate, bits, media_bytes(data)) catch {
+    failure => return media_error("ENCODE_ERROR", failure.to_string())
+  }
+  let envelope : Json = { "ok": true, "data": media_string(bytes) }
+  envelope.stringify()
 }
 
 ///|
