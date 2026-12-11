@@ -138,7 +138,10 @@ test "remap: identical layouts, copies and rejections" {
 
 ///|
 test "channel layouts: names, defaults and counts" {
-  assert_eq(@libavfilter.av_channel_layout_from_name("5.1"), Some(0x60FU))
+  // FFmpeg names the back layouts `5.1` and `5.0`; the side ones need a suffix.
+  assert_eq(@libavfilter.av_channel_layout_from_name("5.1"), Some(0x3FU))
+  assert_eq(@libavfilter.av_channel_layout_from_name("5.1(side)"), Some(0x60FU))
+  assert_eq(@libavfilter.av_channel_layout_from_name("5.0"), Some(0x37U))
   assert_eq(@libavfilter.av_channel_layout_from_name("quad"), Some(0x33U))
   assert_eq(@libavfilter.av_channel_layout_from_name("mono"), Some(0x4U))
   assert_eq(@libavfilter.av_channel_layout_from_name("FL+FR+FC"), None)

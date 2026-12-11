@@ -100,7 +100,7 @@ test "aformat takes the first layout and aresample takes a rate" {
     "aformat=channel_layouts=5.1|stereo,aformat=cl=quad,aresample=16000,aresample=sample_rate=8000,aresample=r=48000,aresample",
   )[:] {
     [Remap(five), Remap(quad), Resample(a), Resample(b), Resample(c), Resample(d)] => {
-      assert_eq(five, 0x60FU)
+      assert_eq(five, 0x3FU)
       assert_eq(quad, 0x33U)
       assert_eq([a, b, c, d], [16000, 8000, 48000, 0])
     }

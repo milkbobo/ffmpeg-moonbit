@@ -36,6 +36,7 @@ fn main raise {
     println("  --crossfade FILE SECONDS[:OUT_CURVE[:IN_CURVE]] joins two audio files")
     println("  --crossfade-no-overlap fades both tracks without overlapping them")
     println("  --mix FILE adds a track to the mix, and can be repeated")
+    println("  --mix FILE also supplies the extra inputs of amerge and join in --af")
     println("  --amix OPTIONS sets duration, weights, normalize and dropout_transition")
     println("  --sidechain FILE supplies the detector for sidechaincompress and sidechaingate in --af")
     println("  --silencedetect SECONDS[:NOISE] reports silence in the JSON summary")
@@ -51,7 +52,7 @@ fn main raise {
     println("             plus equalizer, bandpass, bandreject, allpass, bass and treble")
     println("             plus acompressor, agate, alimiter, extrastereo and stereowiden")
     println("             and silenceremove, pan, dcshift, asoftclip, tremolo and vibrato")
-    println("             plus chorus, flanger, aphaser and haas")
+    println("             plus chorus, flanger, aphaser, haas, compand, amerge and join")
     println(
       "  --format adpcm_ima_wav, adpcm_ms or adpcm_yamaha writes mono/stereo ADPCM WAV",
     )
@@ -409,6 +410,20 @@ fn main raise {
   if mix_inputs is Some(count) && count != overlays.length() + 1 {
     fail("decode-audio: amix inputs must match the main file and --mix files")
   }
+  // amerge and join take the main file and the --mix files as their inputs.
+  let merge_edit = edits.get(0).bind(edit =>
+    if edit is Merge(_, _) || edit is Join(_, _, _) {
+      Some(edit)
+    } else {
+      None
+    })
+  if merge_edit is Some(_) && mix_options is Some(_) {
+    fail("decode-audio: --amix cannot be combined with amerge or join in --af")
+  }
+  if merge_edit is None &&
+    edits.any(edit => edit is Merge(_, _) || edit is Join(_, _, _)) {
+    fail("decode-audio: amerge and join must be the first filter in --af")
+  }
   let alp_pcm = format == "alp" && output.to_lower().has_suffix(".pcm")
   let raw_rate = match format {
     "wav" => 0
@@ -564,13 +579,30 @@ fn main raise {
   } else {
     audio
   }
-  let has_mix = !overlays.is_empty() || mix_options is Some(_)
+  let has_mix = !overlays.is_empty() ||
+    mix_options is Some(_) ||
+    merge_edit is Some(_)
   let audio = if has_mix {
     let tracks = []
     for overlay in overlays {
       tracks.push(decode_audio_input(overlay, g726_bits~, g722_bits~, aptx_rate~, tta_verify_crc~, seek=None))
     }
-    decode_audio_mix_tracks(joined, tracks, mix)
+    match merge_edit {
+      Some(edit) => {
+        let (count, name) = match edit {
+          Merge(count, _) => (count, "amerge")
+          Join(count, _, _) => (count, "join")
+          _ => (0, "")
+        }
+        if count != tracks.length() + 1 {
+          fail(
+            "decode-audio: \{name} inputs must match the main file and --mix files",
+          )
+        }
+        decode_audio_merge_tracks(joined, tracks, edit)
+      }
+      None => decode_audio_mix_tracks(joined, tracks, mix)
+    }
   } else {
     joined
   }
@@ -587,7 +619,7 @@ fn main raise {
     audio,
     edits,
     integer_output=decode_audio_integer_output(format),
-    source_domain=if has_mix { Some(Floating) } else { None },
+    source_domain=if has_mix && merge_edit is None { Some(Floating) } else { None },
     sidechain~,
   )
   let audio = decode_audio_apply_fades(edited, fade_in, fade_out)

@@ -21036,3 +21036,14 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 与 FFmpeg 9.0.3 逐字节对拍 26 条命令行，24 条 s16 完全一致（立体声、单声道、5.1、8 位与 24 位输入，含串联链）。两条差异：24 位输入经 `aphaser` 有 88589 / 176400 个值各差 1 LSB，原因同 §769 第 3 节第 2 条（FFmpeg 的 s32 到 s16 是截断，本实现取整）；一条五个滤镜串联的浮点链有 1 / 90052 个值差 1 LSB。
 - 保真度上的两个要点：`chorus` 的摆动表长度是「int 除以 float」，商为单精度（44100 / 0.4f 得 110250，双精度会得 110249）；`flanger` 的最小延迟用 `rint`，半数取偶。`aphaser` 的反馈缓冲保存的是未乘 `out_gain` 的值。
 - 测试：`libavfilter/audio_delay_effects_vectors_test.mbt` 由 `scratch/delay_fx/gen_vec.py` 生成，输入为 8000 Hz 的 400 个立体声样本，五组向量含 `aphaser` 的 s16 回绕；另有选项解析与非法参数测试。对拍脚本在 `scratch/delay_fx/`（`gen.sh` + `compare.py`）。本轮改动未提交。
+
+## §776 动态范围与多输入合并：compand、amerge、join（2026-12-11）
+
+- 从 FFmpeg n9.0.3 移植 `af_compand.c`、`af_amerge.c` 和 `af_join.c`，接入 `decode-audio --af`。`compand` 按双精度处理整段 PCM，支持 `attacks`、`decays`、`points`、`soft-knee`、`gain`、`volume` 和 `delay`；带 `delay` 时用环形缓冲做前瞻，流结束后用检测器最终达到的音量把残留样本排空，输出长度等于输入；`points` 接受 `-inf`、`inf` 和 `nan`，也接受空格分隔。
+- `amerge` 把多路输入的声道拼成一路多声道，三种 `layout_mode` 都实现。`legacy` 按声道编号排序，编号重复时改用声道数的默认布局；`reset` 不指定输出布局；`normal` 保留输入顺序，只有声道编号递增时才给出原生布局，否则输出保持无掩码的自定义布局。`join` 按 `map` 把各路输入的声道送到指定输出声道，未映射的输出先找同名的未用声道，再取第一个未用声道；声道可写名字（`FR`）或序号（`1`），`channel_layout` 接受布局名或 `FL+FR+FC`。
+- 命令行约定：主文件是第 1 路输入，每个 `--mix` 文件依次是第 2、3… 路；`amerge` 和 `join` 必须写在 `--af` 的第一位，`inputs` 的数目要等于主文件加 `--mix` 文件的总数，不能和 `--amix` 同时用。多出来的输入先重采样到主文件的采样率。
+- **修正了原有的一处布局偏差**：FFmpeg 里布局名 `5.0`、`5.1` 指后置环绕（`AV_CH_LAYOUT_5POINT0_BACK` = 0x37、`5POINT1_BACK` = 0x3F），侧环绕要写成 `5.0(side)`、`5.1(side)`（0x607、0x60F）；5、6 声道的默认布局也是后置那两种。来源是 `libavutil/channel_layout.c` 的 `channel_layout_map`，表里同声道数的第一项就是默认值；docker 实测也确认 6 声道无布局输入的推断布局是 5.1，FFmpeg 的 verbose 日志写 `Guessed Channel Layout: 5.1`。仓库原来把 `5.0`/`5.1` 映射成侧环绕，默认布局也是侧环绕；下混矩阵对前置后置一视同仁所以以前的下混对拍没暴露，但 `join` 按声道名映射、`amerge` 输出的声道掩码都会受影响，这一片改了 `libavfilter/audio_remap.mbt` 两处共 6 行。
+- 与 FFmpeg 9.0.3 逐字节对拍：`scratch/merge_fx/` 的 17 条命令行有 16 条 s16 完全一致；新增的 13 组向量（`scratch/merge_fx/gen_vec.py` 生成，docker `gen_vec.sh` 出参考）逐字节一致，覆盖 `legacy`/`reset`/`normal` 三种布局模式、多路输入、`join` 的映射与 5.1 输出布局，并逐一核对输出声道掩码。
+- **已知差异**：`amerge_u8` 一条（22050 Hz 的 8 位单声道输入重采样到 44100 Hz 后再拼接）有 18033 / 198450 个值差最多 3 LSB。原因不在 `amerge`：把重采样单独拆出来比对，我们的输出与 FFmpeg 的浮点重采样路径逐样本完全一致（0 / 66150），差异来自 FFmpeg 默认的 s16 整数重采样路径（系数按 15 位定点量化），与 §769 第 3 节记录的是同一类差异。
+- 测试：`libavfilter/audio_merge_vectors_test.mbt` 是 13 组 FFmpeg 真实向量（含输出掩码），`libavfilter/audio_merge_test.mbt` 是布局模式与错误路径的单元测试，`cmd/decode-audio/audio_compand_merge_options_wbtest.mbt` 是三个滤镜的选项解析与非法参数测试，`libavfilter/audio_compand_vectors_test.mbt` 是 `compand` 的 4 组向量。对拍脚本在 `scratch/merge_fx/`（`gen.sh`、`gen_vec.py`、`compare.py`、`compare_vec.py`）。
+- 回归：`libavfilter` wasm-gc 125/125、wasm 126/126；`cmd/decode-audio` wasm-gc 42/42、wasm 42/42；`libavformat` wasm-gc 1428/1428；`moon check` 的 wasm 与 wasm-gc 两个目标都是 0 error。

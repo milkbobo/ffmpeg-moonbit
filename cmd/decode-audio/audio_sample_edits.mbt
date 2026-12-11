@@ -61,6 +61,17 @@ priv enum PcmEdit {
     side_gain~ : Double,
     middle_phase~ : Bool,
   )
+  Compand(
+    Array[Double],
+    Array[Double],
+    Array[(Double, Double)],
+    soft_knee~ : Double,
+    gain~ : Double,
+    volume~ : Double,
+    delay~ : Double,
+  )
+  Merge(Int32, @avfilter.AudioMergeLayout)
+  Join(Int32, UInt32, Array[@avfilter.AudioJoinMap])
   Volume(Double)
   SetRate(Int32)
   Tempo(Double)
@@ -484,7 +495,10 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "chorus" ||
       name == "flanger" ||
       name == "aphaser" ||
-      name == "haas" {
+      name == "haas" ||
+      name == "compand" ||
+      name == "amerge" ||
+      name == "join" {
       (name, "")
     } else {
       pcm_filter_option(name)
@@ -512,6 +526,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "flanger" => pcm_parse_flanger(options)
       "aphaser" => pcm_parse_phaser(options)
       "haas" => pcm_parse_haas(options)
+      "compand" => pcm_parse_compand(options)
+      "amerge" | "join" => pcm_parse_merge(name, options)
       "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
@@ -680,6 +696,20 @@ fn decode_audio_apply_edits(
           left~,
           right~,
         )
+      // The inputs were combined before the chain ran.
+      Merge(_, _) | Join(_, _, _) => Ok(samples)
+      Compand(attacks, decays, points, soft_knee~, gain~, volume~, delay~) =>
+        @avfilter.audio_compand(
+          samples,
+          points,
+          sample_rate=rate,
+          attacks~,
+          decays~,
+          soft_knee~,
+          gain~,
+          volume~,
+          delay~,
+        )
       ExtraStereo(multiplier, clip~) =>
         @avfilter.audio_extra_stereo(samples, multiplier~, clip~)
       StereoWiden(delay~, feedback~, crossfeed~, drymix~) =>
@@ -727,6 +757,7 @@ fn decode_audio_apply_edits(
             later is Tremolo(_, _) ||
             later is Vibrato(_, _) ||
             later is Chorus(_, ..) ||
+            later is Compand(_, _, _, ..) ||
             later is Haas(_, _, _, ..)
           )
           let normalize = integer_output && !float_after
@@ -765,7 +796,7 @@ fn decode_audio_apply_edits(
     match edit {
       // These filters use floating-point PCM, as does a real rate change.
       Volume(_) | Biquad(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..)
-      | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) =>
+      | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
       DcShift(..) => domain = Signed32
       Resample(next) => if next != 0 && next != previous_rate { domain = Floating }

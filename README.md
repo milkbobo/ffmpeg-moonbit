@@ -339,6 +339,9 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `flanger=delay=5:depth=5:regen=50:width=71:speed=2:shape=t:phase=50:interp=quadratic` 用带反馈的摆动延迟做镶边。`regen` 和 `width` 为百分比，`phase` 是相邻声道的相位差百分比，`shape` 取 `t` 或 `s`，`interp` 取 `linear` 或 `quadratic`。全程双精度。
 - `aphaser=in_gain=0.9:out_gain=0.74:delay=3:decay=0.4:speed=0.5:type=s` 让一系列陷波在频谱上移动。`delay` 单位为毫秒，`type` 取 `t` 或 `s`。整数 PCM 的输出按 FFmpeg 的做法在整数单位上截断，反馈过强溢出时回绕到采样格式的范围。
 - `haas=middle_source=mid:middle_phase=0:level_in=1:level_out=1:side_gain=1` 延迟两侧信号来加宽立体声，输入会先转换为双声道。`middle_source` 取 `left`、`right`、`mid`、`side`；左右各有 `delay`（毫秒）、`balance`、`gain`、`phase` 四个选项可调，前缀为 `left_` 和 `right_`。五声道输入先按浮点下混到双声道，与 FFmpeg 自动插入的重采样一致。
+- `compand=attacks=0.05:decays=0.2:points=-80/-80|-15.1/-15.1|0/-3.3:soft-knee=6:gain=-3.1:delay=0.005` 按传输函数压缩或扩展动态范围。`points` 是以 dB 表示的输入电平到输出电平的对应关系，用 `|` 分隔（也可用空格），输入电平必须递增，最外侧的点可写成 `-inf` 或 `inf`。`attacks` 和 `decays` 是各声道的启动与释放时间，单位为秒，长度必须相同，最后一个值覆盖其余声道。`soft-knee` 是拐点宽度，`gain` 是整体增益（dB），`volume` 是检测器的初始电平（dB），`delay` 是前瞻延迟（秒）。带 `delay` 时输出长度与输入相同。
+- `amerge=inputs=2:layout_mode=legacy` 把多路输入的声道拼成一路多声道。`layout_mode` 取 `legacy`、`reset` 或 `normal`：`legacy` 按声道编号排序，编号重复时改用声道数的默认布局；`reset` 不指定输出布局；`normal` 保留输入顺序，只有声道编号递增时才给出原生布局，否则输出是无掩码的自定义布局。主文件是第 1 路输入，每个 `--mix` 文件依次是第 2、3… 路，`inputs` 必须与输入总数相等。
+- `join=inputs=2:channel_layout=5.1:map=1.0-BL|1.1-BR` 按映射把各路输入的声道送到指定输出声道。`map` 的每一项写成 `输入流.输入声道-输出声道`，声道可用名字（`FR`）或序号（`1`），多项用 `|` 分隔；没有映射的输出声道先找同名的未用声道，再取第一个未用声道。`channel_layout` 接受布局名或 `FL+FR+FC` 这样的写法，布局名与 FFmpeg 一致：`5.1` 指后置环绕，侧环绕写作 `5.1(side)`。`amerge` 和 `join` 必须写在 `--af` 的第一位，且不能与 `--amix` 同时使用。
 
 ### 音量、变速变调、声道转换与重采样
 

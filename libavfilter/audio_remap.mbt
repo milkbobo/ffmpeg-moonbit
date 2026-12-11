@@ -108,8 +108,8 @@ pub fn av_channel_layout_default(channels : Int32) -> UInt32 {
     2 => AV_CH_LAYOUT_STEREO
     3 => AV_CH_LAYOUT_2POINT1
     4 => AV_CH_LAYOUT_4POINT0
-    5 => AV_CH_LAYOUT_5POINT0
-    6 => AV_CH_LAYOUT_5POINT1
+    5 => AV_CH_LAYOUT_5POINT0_BACK
+    6 => AV_CH_LAYOUT_5POINT1_BACK
     7 => AV_CH_LAYOUT_6POINT1
     8 => AV_CH_LAYOUT_7POINT1
     _ => 0U
@@ -129,10 +129,11 @@ pub fn av_channel_layout_from_name(name : String) -> UInt32? {
     "4.0" => Some(AV_CH_LAYOUT_4POINT0)
     "quad" => Some(AV_CH_LAYOUT_QUAD)
     "quad(side)" => Some(AV_CH_LAYOUT_QUAD_SIDE)
-    "5.0" => Some(AV_CH_LAYOUT_5POINT0)
-    "5.0(back)" => Some(AV_CH_LAYOUT_5POINT0_BACK)
-    "5.1" => Some(AV_CH_LAYOUT_5POINT1)
-    "5.1(back)" => Some(AV_CH_LAYOUT_5POINT1_BACK)
+    // FFmpeg's bare `5.0` and `5.1` are the back layouts.
+    "5.0" => Some(AV_CH_LAYOUT_5POINT0_BACK)
+    "5.0(side)" => Some(AV_CH_LAYOUT_5POINT0)
+    "5.1" => Some(AV_CH_LAYOUT_5POINT1_BACK)
+    "5.1(side)" => Some(AV_CH_LAYOUT_5POINT1)
     "6.0" => Some(AV_CH_LAYOUT_6POINT0)
     "6.1" => Some(AV_CH_LAYOUT_6POINT1)
     "6.1(back)" => Some(AV_CH_LAYOUT_6POINT1_BACK)
