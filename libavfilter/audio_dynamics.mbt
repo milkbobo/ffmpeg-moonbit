@@ -3,8 +3,8 @@
 // Copyright (c) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen,
 // Damien Zammit (af_agate.c), and others (af_sidechaincompress.c).
 // Copyright (c) 2015 Paul B Mahol (af_sidechaincompress.c).
-// MoonBit port by the project contributors, 2026-12-08: process complete
-// planar PCM using the same audio as the signal and detector input.
+// MoonBit port by the project contributors: process complete planar PCM
+// using either the main signal or a separate detector input.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
@@ -96,9 +96,45 @@ pub fn AudioDynamics::apply(
   samples : Array[Array[Double]],
   sample_rate~ : Int32,
 ) -> Result[Array[Array[Double]], String] {
-  guard audio_plane_length(samples) is Some(length) else {
+  self.apply_sidechain(
+    samples,
+    samples,
+    sample_rate~,
+    detector_gain=self.level_in,
+  )
+}
+
+///|
+/// Compress or gate the main signal using a separate, time-aligned detector
+/// at the same sample rate. The detector can have a different channel count,
+/// and output ends when either input runs out.
+///
+/// ```mbt check
+/// test {
+///   let compressor = @libavfilter.AudioDynamics::new(Compressor)
+///   compressor.rms = false
+///   compressor.attack = 0.01
+///   compressor.knee = 1.0
+///   compressor.ratio = 2.0
+///   compressor.threshold = 0.25
+///   let pcm = compressor
+///     .apply_sidechain([[0.5, 0.5]], [[1.0]], sample_rate=8000)
+///     .unwrap()
+///   assert_eq(pcm, [[0.25]])
+/// }
+/// ```
+pub fn AudioDynamics::apply_sidechain(
+  self : AudioDynamics,
+  samples : Array[Array[Double]],
+  detector : Array[Array[Double]],
+  sample_rate~ : Int32,
+  detector_gain~ : Double = 1.0,
+) -> Result[Array[Array[Double]], String] {
+  guard audio_plane_length(samples) is Some(main_length) &&
+    audio_plane_length(detector) is Some(detector_length) else {
     return Err("Dynamics require equally sized PCM planes")
   }
+  let length = main_length.min(detector_length)
   let compressor = self.kind is Compressor
   let min_threshold = if compressor { 0.000976563 } else { 0.0 }
   let max_ratio = if compressor { 20.0 } else { 9000.0 }
@@ -106,6 +142,8 @@ pub fn AudioDynamics::apply(
   guard sample_rate > 0 &&
     self.level_in >= 0.015625 &&
     self.level_in <= 64.0 &&
+    detector_gain >= 0.015625 &&
+    detector_gain <= 64.0 &&
     self.threshold >= min_threshold &&
     self.threshold <= 1.0 &&
     self.ratio >= 1.0 &&
@@ -147,16 +185,17 @@ pub fn AudioDynamics::apply(
   let detector_edge = if compressor && self.rms { edge * edge } else { edge }
   let slope = if compressor { 1.0 / self.ratio } else { self.ratio }
   let channels = samples.length()
+  let detector_channels = detector.length()
   let output = Array::makei(channels, _ => Array::make(length, 0.0))
   let mut envelope = 0.0
   for i in 0..<length {
-    let mut peak = (samples[0][i] * self.level_in).abs()
-    for c in 1..<channels {
-      let level = (samples[c][i] * self.level_in).abs()
+    let mut peak = (detector[0][i] * detector_gain).abs()
+    for c in 1..<detector_channels {
+      let level = (detector[c][i] * detector_gain).abs()
       peak = if self.maximum { peak.max(level) } else { peak + level }
     }
     if !self.maximum {
-      peak /= channels.to_double()
+      peak /= detector_channels.to_double()
     }
     if self.rms {
       peak *= peak

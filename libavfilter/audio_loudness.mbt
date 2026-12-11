@@ -59,25 +59,13 @@ pub fn integrated_loudness(
   samples : Array[Array[Double]],
   rate : Int32,
 ) -> Double? {
-  guard samples.get(0) is Some(first) else { return None }
-  let length = first.length()
-  // PCM here has a channel count but no per-channel layout for BS.1770 weights.
-  guard samples.length() <= 2 &&
-    rate >= 8000 &&
-    samples.all(plane => plane.length() == length) else {
-    return None
-  }
-  let step = rate / 10 + (rate % 10 + 5) / 10
-  guard length / step >= 4 else { return None }
-  let filters = samples.map(_ => {
-    (loudness_filter(rate, true), loudness_filter(rate, false))
-  })
+  guard loudness_blocks(samples, rate) is Some(blocks) else { return None }
+  let (step, blocks) = blocks
   let recent = Array::make(4, 0.0)
   let energies : Array[Double] = []
   let mut total = 0.0
   let absolute_gate = @math.pow(10.0, (-70.0 + 0.691) / 10.0)
-  for block in 0..<(length / step) {
-    let energy = loudness_block_energy(samples, filters, block * step, (block + 1) * step)
+  for block, energy in blocks {
     recent[block % 4] = energy
     if block >= 3 {
       let mean = (recent[0] + recent[1] + recent[2] + recent[3]) /
@@ -99,6 +87,23 @@ pub fn integrated_loudness(
     }
   }
   Some(energy_lufs(gated_total / count.to_double()))
+}
+
+///|
+fn loudness_blocks(
+  samples : Array[Array[Double]], rate : Int,
+) -> (Int, Array[Double])? {
+  guard audio_plane_length(samples) is Some(length) &&
+    samples.length() <= 2 && rate >= 8000 else {
+    return None
+  }
+  let step = rate / 10 + (rate % 10 + 5) / 10
+  let filters = samples.map(_ => {
+    (loudness_filter(rate, true), loudness_filter(rate, false))
+  })
+  Some((step, Array::makei(length / step, block => {
+    loudness_block_energy(samples, filters, block * step, (block + 1) * step)
+  })))
 }
 
 ///|

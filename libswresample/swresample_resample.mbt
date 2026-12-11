@@ -357,29 +357,33 @@ pub fn SwrResampler::process(
     }
   }
   if !self.primed {
-    // invert_initial_buffer: wait for filter_length + 1 samples, then
-    // mirror s[-n] = s[n] for n = 1..filter_length and start the clock
-    // at s[-K], K = (filter_length-1)/2, with index = 0.
     if self.hist[0].length() < self.filter_length + 1 {
       return []
     }
-    let k = (self.filter_length - 1) / 2
-    for ch in 0..<self.hist.length() {
-      let h = self.hist[ch]
-      let rebuilt : Array[Float] = []
-      for n = k; n >= 1; n = n - 1 {
-        rebuilt.push(h[n])
-      }
-      for v in h {
-        rebuilt.push(v)
-      }
-      self.hist[ch] = rebuilt
-    }
-    self.primed = true
-    self.index = 0
-    self.frac = 0
+    self.prime()
   }
   self.swr_resample_drain()
+}
+
+///|
+/// Mirror s[-n] = s[n] and start the phase clock at the first tap.
+/// Callers wait for the filter_length + 1 samples used by the C reader.
+fn SwrResampler::prime(self : SwrResampler) -> Unit {
+  let k = (self.filter_length - 1) / 2
+  for ch in 0..<self.hist.length() {
+    let h = self.hist[ch]
+    let rebuilt : Array[Float] = []
+    for n = k; n >= 1; n = n - 1 {
+      rebuilt.push(h[n])
+    }
+    for v in h {
+      rebuilt.push(v)
+    }
+    self.hist[ch] = rebuilt
+  }
+  self.primed = true
+  self.index = 0
+  self.frac = 0
 }
 
 ///|
@@ -388,12 +392,6 @@ pub fn SwrResampler::process(
 /// remaining output.  Must be called exactly once, after the last
 /// `process`.
 pub fn SwrResampler::flush(self : SwrResampler) -> Array[Array[Double]] {
-  // Never primed (fewer than filter_length + 1 samples ever seen): the
-  // C keeps waiting inside invert_initial_buffer forever, so even the
-  // flush emits nothing.
-  if !self.primed {
-    return []
-  }
   let hist_len = self.hist[0].length()
   let shorter = if hist_len < self.filter_length {
     hist_len
@@ -406,6 +404,14 @@ pub fn SwrResampler::flush(self : SwrResampler) -> Array[Array[Double]] {
       let h = self.hist[ch]
       h.push(h[hist_len - 1 - j])
     }
+  }
+  // resample_flush reflects the tail before invert_initial_buffer runs
+  // again, so EOF can supply enough data to start a short stream.
+  if !self.primed {
+    if hist_len + reflection < self.filter_length + 1 {
+      return []
+    }
+    self.prime()
   }
   self.swr_resample_drain()
 }

@@ -22,6 +22,8 @@ priv enum PcmEdit {
   Echo(Array[(Float, Float)], in_gain~ : Float, out_gain~ : Float)
   Biquad(PcmBiquad)
   Dynamics(@avfilter.AudioDynamics)
+  SidechainDynamics(@avfilter.AudioDynamics, Double)
+  Loudnorm(PcmLoudnorm)
   Limit(@avfilter.AudioLimiter)
   RemoveSilence(PcmSilenceRemove)
   Pan(PcmPan)
@@ -430,6 +432,9 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "treble" ||
       name == "acompressor" ||
       name == "agate" ||
+      name == "sidechaincompress" ||
+      name == "sidechaingate" ||
+      name == "loudnorm" ||
       name == "alimiter" ||
       name == "silenceremove" ||
       name == "dcshift" ||
@@ -450,7 +455,9 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aloop" => pcm_parse_loop(options)
       "afade" => pcm_parse_fade(options)
       "aecho" => pcm_parse_echo(options)
-      "acompressor" | "agate" => pcm_parse_dynamics(name, options)
+      "acompressor" | "agate" | "sidechaincompress" | "sidechaingate" =>
+        pcm_parse_dynamics(name, options)
+      "loudnorm" => pcm_parse_loudnorm(options)
       "alimiter" => pcm_parse_limiter(options)
       "silenceremove" => pcm_parse_silence_remove(options)
       "pan" => pcm_parse_pan(options)
@@ -487,6 +494,8 @@ fn decode_audio_apply_edits(
   audio : @avf.DecodedAudio,
   edits : Array[PcmEdit],
   integer_output~ : Bool,
+  source_domain~ : PcmDomain? = None,
+  sidechain~ : @avf.DecodedAudio? = None,
 ) -> @avf.DecodedAudio raise {
   if edits.is_empty() {
     return audio
@@ -497,7 +506,7 @@ fn decode_audio_apply_edits(
   }
   let mut samples = audio.samples()
   // The format, rate and layout the chain is at, as FFmpeg negotiates them.
-  let mut domain = pcm_source_domain(audio.codec_id())
+  let mut domain = source_domain.unwrap_or(pcm_source_domain(audio.codec_id()))
   let mut rate = audio.sample_rate()
   let mut mask = audio.channel_mask()
   // A source without a layout is mixed as the default layout of its count.
@@ -550,6 +559,25 @@ fn decode_audio_apply_edits(
       Echo(taps, in_gain~, out_gain~) =>
         @avfilter.audio_echo(samples, taps, sample_rate=rate, in_gain~, out_gain~)
       Dynamics(effect) => effect.apply(samples, sample_rate=rate)
+      Loudnorm(options) => {
+        let input = audio.with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
+        match options.apply(input) {
+          Ok((output, output_rate)) => {
+            rate = output_rate
+            Ok(output)
+          }
+          Err(error) => Err(error)
+        }
+      }
+      SidechainDynamics(effect, detector_gain) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
+        }
+        let detector = track.resample_to(rate)
+        effect.apply_sidechain(
+          samples, detector.samples(), sample_rate=rate, detector_gain~,
+        )
+      }
       Limit(limiter) => limiter.apply(samples, sample_rate=rate)
       RemoveSilence(edit) => edit.apply(samples, rate)
       DcShift(shift~, limiter_gain~) => @avfilter.audio_dcshift(samples, shift~, limiter_gain~)
@@ -606,7 +634,8 @@ fn decode_audio_apply_edits(
           // that already went through a rate change is float (swr's
           // internal FLTP), so the mix itself runs in float.
           let float_after = edits[index + 1:].any(later =>
-            later is Volume(_) || later is Biquad(_) || later is Dynamics(_) || later is Limit(_) ||
+            later is Volume(_) || later is Biquad(_) || later is Dynamics(_) ||
+            later is SidechainDynamics(_, _) || later is Loudnorm(_) || later is Limit(_) ||
             later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..) ||
             later is Tremolo(_, _) || later is Vibrato(_, _)
           )
@@ -645,7 +674,7 @@ fn decode_audio_apply_edits(
     }
     match edit {
       // These filters use floating-point PCM, as does a real rate change.
-      Volume(_) | Biquad(_) | Dynamics(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..)
+      Volume(_) | Biquad(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..)
       | Tremolo(_, _) | Vibrato(_, _) =>
         domain = Floating
       DcShift(..) => domain = Signed32
@@ -656,5 +685,16 @@ fn decode_audio_apply_edits(
       _ => ()
     }
   }
-  audio.with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
+  let result = audio.with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
+  if sidechain is Some(track) && track.read_error() != "" {
+    let message = "sidechain: " + track.read_error()
+    let read_error = if result.read_error() == "" {
+      message
+    } else {
+      result.read_error() + "\n" + message
+    }
+    result.with_pcm_samples(samples, read_error~)
+  } else {
+    result
+  }
 }

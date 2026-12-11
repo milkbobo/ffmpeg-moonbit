@@ -278,6 +278,36 @@ moon run --target wasm cmd/decode-audio -- intro.wav --crossfade track.wav 1:qsi
 moon run --target wasm cmd/decode-audio -- input.wav --silencedetect "0.5:-60dB" --silencedetect-mono
 ```
 
+### 响度测量与标准化
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --loudness
+moon run --target wasm cmd/decode-audio -- input.wav --af "loudnorm=I=-20:TP=-1:LRA=12" --loudness --output normalized.wav
+```
+
+`--loudness` 在 JSON 摘要中输出整体响度（LUFS）、响度范围（LU）、相对门限（LUFS）和估算真实峰值（dBTP）。测量针对执行完滤镜后的 PCM，支持单声道和立体声，真实峰值通过升采样到 192 kHz 估算。没有通过门限的音频会报告 `integrated_lufs: null`。
+
+`loudnorm` 默认先测量当前音频，符合峰值和响度范围约束时，在原采样率施加恒定增益。也可直接传入 FFmpeg 的 `measured_I`、`measured_TP`、`measured_LRA` 和 `measured_thresh`。`dual_mono=1` 按双扬声器播放的方式计量单声道输入。
+
+恒定增益无法满足约束时，会切换到动态增益和真峰限制。也可用 `linear=0` 直接进入动态模式。动态模式支持单声道和立体声，输出采样率为 192 kHz，可通过后续的 `aresample` 改写：
+
+```sh
+moon run --target wasm cmd/decode-audio -- input.wav --af "loudnorm=I=-16:TP=-2:LRA=7:linear=0,aresample=48000" --output normalized.wav
+```
+
+### 多轨混音
+
+```sh
+moon run --target wasm cmd/decode-audio -- voice.wav --mix music.wav --mix room.wav --amix "weights=1 0.25 0.15:duration=first" --output mix.wav
+```
+
+`--mix` 可以重复使用。附加音轨从第一个样本开始与主轨对齐，并转换为主轨的采样率与声道布局。混音在交叉淡化之后、`--af` 之前执行。
+
+- `duration` 默认取最长音轨，也可以用 `shortest` 取最短音轨，或用 `first` 跟随主轨。
+- `weights` 按输入顺序用空格分隔，主轨在前。未逐一指定时，后续轨道沿用最后一个权重。默认各轨权重为 1。
+- 默认按有效权重归一化，负权重反相。`normalize=0` 按权重的绝对值直接相加，与 FFmpeg 的行为一致。
+- `dropout_transition` 默认 2 秒，设为 0 可在音轨结束时立即重新分配增益。非零过渡按样本平滑更新，FFmpeg 按输出帧更新，因此过渡区的 PCM 可能有差异。
+
 ### 音频裁切、延迟与补静音
 
 `decode-audio --af` 按顺序执行逗号分隔的音频滤镜。每项以当前 PCM 的起点和采样率为准，滤镜链在交叉淡化之后、首尾淡化和静音检测之前执行。
@@ -298,6 +328,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `bandpass=f=1500:t=h:w=800` 保留中心频率附近的频段，`csg=1` 可启用固定裙边增益。`allpass=f=1000:order=1` 调整相位，默认 `mix=1` 时保持各频率的幅度，支持一阶和二阶。两个滤镜均使用双精度直接 I 型，处理全部声道。
 - `bass=f=120:g=4,treble=f=3500:g=-3` 提升低频并削减高频。`f` 指定搁架的过渡频率，`g` 指定增益（dB）。默认使用二阶滤波，可用 `p=1` 切换为一阶。
 - `acompressor=threshold=-18dB:ratio=3:attack=10:release=150` 压缩超过阈值的音量峰值。`agate=threshold=-40dB:range=0.05` 衰减阈值以下的底噪。两者使用当前音频作检测输入，所有声道共用同一个增益包络，`attack` 和 `release` 的单位为毫秒。`agate` 的 `mode=upward` 需要正的线性阈值。
+- `--sidechain voice.wav --af "sidechaincompress=threshold=-24dB:ratio=4:attack=10:release=200"` 用旁白控制主轨音量。`sidechaingate` 用同一输入方式控制门限。`level_sc` 只调整检测音轨的增益。检测音轨保留自身声道布局，自动转换到滤镜当前采样率，从第一个样本与主轨对齐。输出保留两路重叠的全部样本，FFmpeg 的流式滤镜有时会在输入结束时提前截断。
 - `extrastereo=m=1.5` 放大左右声道的差异，`m=0` 消除声道差异，`m=-1` 交换左右声道。`stereowiden=delay=20:feedback=0.3:crossfeed=0.3:drymix=0.8` 使用延迟和交叉馈送拓宽声场，`delay` 的单位是毫秒。两个滤镜都将输入转换为双声道后处理。
 - `alimiter=limit=0.8:attack=5:release=50:level=0:latency=1` 使用前瞻限制各声道的采样峰值。`level=0` 关闭自动增益，`latency=1` 补偿前瞻延迟并保留尾部样本。`attack` 和 `release` 的单位是毫秒。
 - `silenceremove=start_periods=1:start_threshold=-50dB:stop_periods=-1:stop_duration=0.25:stop_threshold=-50dB` 去掉开头静音，并在检测到持续静音时停止输出，恢复有声后继续。支持 `rms`、`avg`、`peak` 三种检测方式，以及 `any`、`all` 声道判定。输出使用连续时间轴。

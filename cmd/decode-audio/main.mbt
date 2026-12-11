@@ -35,8 +35,12 @@ fn main raise {
     println("  --fade-in SECONDS[:CURVE] and --fade-out SECONDS[:CURVE] fade the result")
     println("  --crossfade FILE SECONDS[:OUT_CURVE[:IN_CURVE]] joins two audio files")
     println("  --crossfade-no-overlap fades both tracks without overlapping them")
+    println("  --mix FILE adds a track to the mix, and can be repeated")
+    println("  --amix OPTIONS sets duration, weights, normalize and dropout_transition")
+    println("  --sidechain FILE supplies the detector for sidechaincompress and sidechaingate in --af")
     println("  --silencedetect SECONDS[:NOISE] reports silence in the JSON summary")
     println("  --silencedetect-mono reports separate intervals for each channel")
+    println("  --loudness reports integrated loudness, range, threshold and true peak")
     println(
       "  --af FILTERS applies comma-separated atrim, adelay, apad, volume, asetrate,",
     )
@@ -200,8 +204,12 @@ fn main raise {
   let mut fade_out : (Double, @avfilter.FadeCurve)? = None
   let mut crossfade : (String, (Double, @avfilter.FadeCurve, @avfilter.FadeCurve))? = None
   let mut overlap = true
+  let overlays : Array[String] = []
+  let mut mix_options = None
+  let mut sidechain_path = None
   let mut silence : (Double, Double)? = None
   let mut silence_mono = false
+  let mut loudness = false
   let mut edits : Array[PcmEdit] = []
   let mut i = 1
   while i < args.length() {
@@ -229,6 +237,22 @@ fn main raise {
       }
       crossfade = Some((args[i + 1], decode_audio_parse_crossfade(args[i + 2])))
       i += 3
+    } else if a == "--mix" || a == "--amix" {
+      guard i + 1 < args.length() else {
+        fail("decode-audio: \{a} requires a value")
+      }
+      if a == "--mix" {
+        overlays.push(args[i + 1])
+      } else {
+        mix_options = Some(decode_audio_parse_mix(args[i + 1]))
+      }
+      i += 2
+    } else if a == "--sidechain" {
+      guard i + 1 < args.length() else {
+        fail("decode-audio: --sidechain requires a file")
+      }
+      sidechain_path = Some(args[i + 1])
+      i += 2
     } else if a == "--silencedetect" {
       if i + 1 >= args.length() {
         fail("decode-audio: --silencedetect requires SECONDS[:NOISE]")
@@ -237,6 +261,9 @@ fn main raise {
       i += 2
     } else if a == "--silencedetect-mono" {
       silence_mono = true
+      i += 1
+    } else if a == "--loudness" {
+      loudness = true
       i += 1
     } else if a == "--crossfade-no-overlap" {
       overlap = false
@@ -369,6 +396,17 @@ fn main raise {
   }
   if silence_mono && silence is None {
     fail("decode-audio: --silencedetect-mono requires --silencedetect")
+  }
+  let uses_sidechain = edits.any(edit => edit is SidechainDynamics(_, _))
+  if uses_sidechain && sidechain_path is None {
+    fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
+  }
+  if !uses_sidechain && sidechain_path is Some(_) {
+    fail("decode-audio: --sidechain requires sidechaincompress or sidechaingate in --af")
+  }
+  let (mix_inputs, mix) = mix_options.unwrap_or((None, @avfilter.AudioMixOptions::new()))
+  if mix_inputs is Some(count) && count != overlays.length() + 1 {
+    fail("decode-audio: amix inputs must match the main file and --mix files")
   }
   let alp_pcm = format == "alp" && output.to_lower().has_suffix(".pcm")
   let raw_rate = match format {
@@ -525,13 +563,39 @@ fn main raise {
   } else {
     audio
   }
+  let has_mix = !overlays.is_empty() || mix_options is Some(_)
+  let audio = if has_mix {
+    let tracks = []
+    for overlay in overlays {
+      tracks.push(decode_audio_input(overlay, g726_bits~, g722_bits~, aptx_rate~, tta_verify_crc~, seek=None))
+    }
+    decode_audio_mix_tracks(joined, tracks, mix)
+  } else {
+    joined
+  }
+  let sidechain = match sidechain_path {
+    Some(path) =>
+      Some(
+        decode_audio_input(
+          path, g726_bits~, g722_bits~, aptx_rate~, tta_verify_crc~, seek=None,
+        ),
+      )
+    None => None
+  }
   let edited = decode_audio_apply_edits(
-    joined,
+    audio,
     edits,
     integer_output=decode_audio_integer_output(format),
+    source_domain=if has_mix { Some(Floating) } else { None },
+    sidechain~,
   )
   let audio = decode_audio_apply_fades(edited, fade_in, fade_out)
   let summary = decode_audio_silence_summary(audio, silence, silence_mono)
+  let summary = if loudness {
+    decode_audio_loudness_summary(summary, audio)
+  } else {
+    summary
+  }
   if output != "" {
     let bytes = try {
       match format {

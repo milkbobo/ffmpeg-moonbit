@@ -11,9 +11,15 @@
 ///|
 fn pcm_dynamics_number(key : String, text : String) -> Double raise {
   let decibels = match key {
-    "level_in" | "level_out" | "limit" | "threshold" | "makeup" | "range" | "level_sc"
-    | "start_threshold" | "stop_threshold" =>
-      text.has_suffix("dB")
+    "level_in"
+    | "level_out"
+    | "limit"
+    | "threshold"
+    | "makeup"
+    | "range"
+    | "level_sc"
+    | "start_threshold"
+    | "stop_threshold" => text.has_suffix("dB")
     _ => false
   }
   let number = if decibels { text[:text.length() - 2].to_owned() } else { text }
@@ -32,7 +38,9 @@ fn pcm_dynamics_number(key : String, text : String) -> Double raise {
 
 ///|
 fn pcm_parse_dynamics(filter : String, options : String) -> PcmEdit raise {
-  let compressor = filter == "acompressor"
+  let compressor = filter == "acompressor" || filter == "sidechaincompress"
+  let sidechain = filter == "sidechaincompress" || filter == "sidechaingate"
+  let mut detector_gain = 1.0
   let effect = @avfilter.AudioDynamics::new(
     if compressor {
       Compressor
@@ -86,10 +94,14 @@ fn pcm_parse_dynamics(filter : String, options : String) -> PcmEdit raise {
         guard gain >= 0.015625 && gain <= 64.0 else {
           fail("decode-audio: level_sc must be between 0.015625 and 64")
         }
-        // FFmpeg accepts this option but uses level_in for its single input.
+        detector_gain = gain
       }
       _ => fail("decode-audio: unsupported \{filter} option \{key}")
     }
   }
-  Dynamics(effect)
+  if sidechain {
+    SidechainDynamics(effect, detector_gain)
+  } else {
+    Dynamics(effect)
+  }
 }
