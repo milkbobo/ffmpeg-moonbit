@@ -7,5 +7,6 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/float_dsp_v128",
   "milkbobo/ffmpeg-moonbit/restricted/vorbisdsp_v128",
   "milkbobo/ffmpeg-moonbit/restricted/wmavoice_tx_simd",
+  "milkbobo/ffmpeg-moonbit/restricted/tx_float",
   "moonbitlang/core/math",
 }

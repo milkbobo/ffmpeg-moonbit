@@ -516,6 +516,12 @@ fn probe_oma(pd : ProbeData) -> Int32 {
   av_oma_probe(pd.buf)
 }
 
+///|
+/// MD STUDIO AEA (aeadec.c: aea_read_probe)
+fn probe_aea(pd : ProbeData) -> Int32 {
+  av_aea_probe(pd.buf)
+}
+
 // ---------------------------------------------------------------------------
 // Wideband Single-bit Data (wsddec.c: wsd_probe)
 // ---------------------------------------------------------------------------

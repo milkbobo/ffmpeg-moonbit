@@ -179,10 +179,11 @@ pub fn vector_fmul_reverse_v128(
 ///|
 /// `vector_fmul_window`: the MDCT window product.
 ///
-/// The C walks `i` from `-len` to `-1` with `j = len-1-i`; each iteration
-/// produces two outputs. The vector body computes four `(i, j)` pairs per
-/// step in two `f32x4` products, keeping the C's exact expression order
-/// (`s0*wj - s1*wi` and `s0*wi + s1*wj`).
+/// The C advances `dst`, `win` and `src0` by `len` and walks `i` from `-len`
+/// to `-1` with `j = len-1-i`; each iteration produces two outputs:
+/// `s0 = src0[k]`, `s1 = src1[len-1-k]`, `wi = win[k]`, `wj = win[2*len-1-k]`,
+/// `dst[k] = s0*wj - s1*wi`, `dst[2*len-1-k] = s0*wi + s1*wj`. Every step
+/// keeps the C's exact expression order.
 #cfg(any(target="native", target="wasm"))
 pub fn vector_fmul_window_v128(
   dst : Array[Float],
@@ -208,7 +209,7 @@ pub fn vector_fmul_window_v128(
       let s0 = src0[s0_off + len + ic]
       let s1 = src1[s1_off + jc]
       let wi = win[w_off + len + ic]
-      let wj = win[w_off + jc]
+      let wj = win[w_off + len + jc]
       lo = @simd.f32x4_replace_lane(
         lo,
         Float::from_double(
@@ -227,13 +228,15 @@ pub fn vector_fmul_window_v128(
       )
       k = k + 1
     }
-    // dst[len + ic] = lo[k], dst[jc] = hi[k]
+    // dst[len + ic] = lo[k], dst[len + jc] = hi[k]: the C's dst[j] with
+    // j = len-1-i lands on dst_abs[len + j] — the second half of the
+    // 2*len output.
     let mut k2 = 0
     while k2 < 4 {
       let ic = 0 - len + i + k2
       let jc = len - 1 - (i + k2)
       dst[dst_off + len + ic] = @simd.f32x4_extract_lane(lo, k2)
-      dst[dst_off + jc] = @simd.f32x4_extract_lane(hi, k2)
+      dst[dst_off + len + jc] = @simd.f32x4_extract_lane(hi, k2)
       k2 = k2 + 1
     }
     i = i + 4
@@ -244,9 +247,9 @@ pub fn vector_fmul_window_v128(
     let s0 = src0[s0_off + len + ic]
     let s1 = src1[s1_off + jc]
     let wi = win[w_off + len + ic]
-    let wj = win[w_off + jc]
+    let wj = win[w_off + len + jc]
     dst[dst_off + len + ic] = s0 * wj - s1 * wi
-    dst[dst_off + jc] = s0 * wi + s1 * wj
+    dst[dst_off + len + jc] = s0 * wi + s1 * wj
     i = i + 1
   }
 }

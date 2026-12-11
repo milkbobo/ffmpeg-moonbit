@@ -130,6 +130,7 @@ pub(all) enum FormatId {
   Nuv
   Ogg
   Oma
+  Aea
   RedSpark
   RealMedia
   Roq
@@ -281,6 +282,7 @@ pub fn FormatId::name(self : FormatId) -> String {
     Nuv => "nuv"
     Ogg => "ogg"
     Oma => "oma"
+    Aea => "aea"
     RedSpark => "redspark"
     RealMedia => "rm"
     Roq => "roq"
@@ -432,6 +434,7 @@ pub fn FormatId::extensions(self : FormatId) -> String {
     Nut => "nut"
     Ogg => "ogg,oga,ogv,ogx,opus,spx"
     Oma => "oma,omg,aa3"
+    Aea => "aea"
     RedSpark => "rsd"
     RealMedia => ""
     Roq => "roq"
@@ -578,6 +581,7 @@ pub fn FormatId::mime_type(self : FormatId) -> String {
     Nut => ""
     Ogg => "application/ogg"
     Oma => "audio/x-oma"
+    Aea => ""
     RealMedia => ""
     Qoa => ""
     Roq => ""
@@ -776,6 +780,7 @@ fn probe_registry() -> Array[ProbeEntry] {
     { id: Nuv, probe: probe_nuv, },
     { id: Ogg, probe: probe_ogg, },
     { id: Oma, probe: probe_oma, },
+    { id: Aea, probe: probe_aea, },
     { id: RedSpark, probe: probe_redspark, },
     { id: RealMedia, probe: probe_realmedia, },
     { id: Qoa, probe: probe_qoa, },

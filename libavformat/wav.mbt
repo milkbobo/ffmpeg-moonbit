@@ -545,7 +545,7 @@ fn wav_build_demux(
     fmt.channels,
     fmt.bit_rate,
   )
-  let max_size = if swf || duck {
+  let max_size = if swf || duck || fmt.codec == "atrac3" {
     fmt.block_align
   } else if wav49 {
     65
@@ -698,6 +698,8 @@ fn wav_build_demux(
             size * 2 / fmt.channels
           } else if fmt.codec == "msnsiren" && fmt.block_align > 0 {
             size / fmt.block_align * 320
+          } else if fmt.codec == "atrac3" && fmt.block_align > 0 {
+            size / fmt.block_align * 1024
           } else if fmt.block_align > 0 {
             size / fmt.block_align
           } else if fmt.channels > 0 && exact_bits > 0 {
@@ -720,7 +722,8 @@ fn wav_build_demux(
           pts = pts + duration.to_int64()
           left = left - size.to_int64()
         }
-        if (swf || duck || block_adpcm || xan) && sample_count == 0L {
+        if (swf || duck || block_adpcm || xan || fmt.codec == "atrac3") &&
+          sample_count == 0L {
           sample_count = pts
         }
       }

@@ -1,6 +1,6 @@
 # 格式与功能分发清单
 
-基础资料核对日期为 2026-12-08，第 2–4 节重点条目于 2026-12-09 复核。本文面向全球市场，把仓库涉及的技术按
+基础资料核对日期为 2026-12-08，第 2–4 节重点条目于 2026-12-09 复核，ATRAC1 与 ATRAC3 解码条目于 2026-12-11 登记。本文面向全球市场，把仓库涉及的技术按
 「专利问题 × 方向」分类。仓库实现情况以 README 的支持范围表为准。
 
 - 「无专利问题」：有公开依据支持全球分发的方向。依据是权利人的公开免版税
@@ -42,7 +42,7 @@
 | GSM 06.10 与 WAV49 | 解码 + 编码 | 核心专利到期，无活跃计划。 |
 | MACE 3:1 / 6:1 | 解码 | Apple 1990 年代简单压缩，无主张记录。 |
 | MP1 / MP2 / MP3 | 解码 + 编码 | [Fraunhofer 的历史资料](https://www.mp3-history.com/en/timeline.html)记录该计划最后一项核心专利 2017 年到期。 |
-| ATRAC3 / ATRAC3plus | 读取 + 写入（OMA 容器重封装） | 索尼 ATRAC 族专利按 20 年期全部到期（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。仓库仅 EA3 头解析与重封装，未实现编解码：读取覆盖 ATRAC3/ATRAC3+/AAC/MP3/LPCM 及 ATRAC3AL/PAL 识别，写入覆盖 ATRAC3/ATRAC3+/AAC/MP3/LPCM；OMA 容器文件归类见第 4 章待核容器行。 |
+| ATRAC1 / ATRAC3 / ATRAC3plus | ATRAC1 解码与 AEA 读取；ATRAC3 解码与 OMA 重封装；ATRAC3plus 的 OMA 读取与重封装 | 索尼 ATRAC 族专利按 20 年期全部到期。[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)把 1992 / 1999 / 2003 年推出的 ATRAC1 / ATRAC3 / ATRAC3plus 列为各地区 FREE（所引同族专利 WO1995016333A1 / EP0612159B1）。ATRAC1 和 ATRAC3 解码器位于 `restricted/`。ATRAC3 的 WAV、OMA、RealMedia 解封装接线位于完整门面，OMA 容器归类见第 4 章待核容器行。 |
 | G.723.1 | 解码 | 池内专利到期后，2017-01-01 起剩余权利人（AudioCodes、Orange、Sherbrooke）改按免版税授权（[Wikipedia：G.723.1](https://en.wikipedia.org/wiki/G.723.1)）。 |
 | aptX 经典 | 解码 + 编码 | 核心专利（1980 年代末申请）到期；高通 2023 年开源了 aptX 与 aptX HD 编码器（[Android Police](https://www.androidpolice.com/qualcomm-aptx-hd-open-source)）。aptX HD 见第 2 章。 |
 | ALAC | 解码 + 编码 | Apple 参考实现以 Apache-2.0 开源，含专利授予（[alac LICENSE](https://github.com/macosforge/alac/blob/master/LICENSE)）；无第三方主张记录。 |
@@ -146,13 +146,13 @@
 | `restricted/shared/` | 双向公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、MP1-3/Vorbis/ADPCM/G.711/G.722/G.726/GSM/ALAC/QOA/TTA/WavPack/DFPWM/SBC/WMA/经典 aptX 核心件与表、FLAC 帧头样本数、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
 | `restricted/image_decode/` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
-| `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8 |
+| `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8、ATRAC1、ATRAC3、ATRAC3AL 基础层 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |
-| `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 PCM/G.711 读取、chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
+| `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 PCM/G.711 读取、chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、AEA（ATRAC1）、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
 | `restricted/format_encode/` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Wave64、AIFF/AIFF-C、IRCAM/SoX/NIST SPHERE 完整 PCM 文件写入、DFPWM RIFF、WVE、Ogg/FLAC、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成（**零依赖 `format_decode`**） |
-| `restricted/*_v128/`、`wmavoice_tx_simd/` | 分方向 SIMD DSP | 解码侧：`alacdsp`、`float_dsp`、`lossless_audiodsp`、`mlpdsp`、`vorbisdsp`、`wmavoice_tx_simd`；编码侧：`sbcdsp`；双向：`g722_dsp`、`lossless_dsp`、`mpegaudiodsp`、`ttadsp` |
+| `restricted/*_v128/`、`wmavoice_tx_simd/` | 分方向 SIMD DSP | 解码侧：`alacdsp`、`float_dsp`、`lossless_audiodsp`、`mlpdsp`、`vorbisdsp`、`wmavoice_tx_simd`、`tx_float`（浮点 FFT 与逆 MDCT）；编码侧：`sbcdsp`；双向：`g722_dsp`、`lossless_dsp`、`mpegaudiodsp`、`ttadsp` |
 | `restricted/cli/`、`cmd/restricted/` | 受限入口 | 独立 CLI 入口与快照白名单（`source-files.txt`、`compiled-packages.txt`、`decode-packages.txt`、`encode-packages.txt`） |
 
 ### 5.2 待核目录：`pending_review/`（排除在受限快照外）
@@ -240,6 +240,8 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 | 4 | ALAC、WavPack、TTA、Shorten、Musepack、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `alacdsp`/`ttadsp`/`mlpdsp`/`lossless_audiodsp` |
 | 5 | WMA 全家、MSN Siren、AC-3/E-AC-3、SBC/mSBC、**经典 aptX**、RealAudio 14.4/28.8 | 已完成 | `restricted/audio_{decode,encode}`, `shared` + `sbcdsp`/`wmavoice_tx_simd` |
 | 6 | 待核与有专利物理分区（含 aptX HD 解/编拆包、AAC/HE-AAC 解/编拆包、VP9 纯解码） | 已完成 | `pending_review/{shared,audio_decode,audio_encode}`、`patented/{shared,audio_decode,audio_encode,video_decode}` |
+| 7 | ATRAC1 解码 + AEA 读取 + 共用浮点变换（`tx_float`） | 已完成 | `restricted/audio_decode`、`restricted/format_decode`、`restricted/tx_float` |
+| 8 | ATRAC3 解码及 WAV / OMA / RealMedia 门面接线 | 已完成 | `restricted/audio_decode`、`libavformat` |
 
 ## 6 受限源码范围
 
@@ -266,6 +268,8 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 | Shorten / Musepack / APE / MLP & TrueHD / DSD & DST | `restricted/audio_decode` | 未纳入（仅实现解码） | 开放实现、核心 MLP 专利到期、Philips SACD/DST 专利 2019 年底全部到期。 |
 | WMA v1/v2 / SBC & mSBC / 经典 aptX | `restricted/audio_decode` | `restricted/audio_encode` | 核心专利全部到期或蓝牙 SIG PCLA 免版税；**aptX HD 已物理剥离至 `pending_review/`**。 |
 | WMA Pro / Lossless / Voice / MSN Siren / RealAudio 14.4 & 28.8 | `restricted/audio_decode` | 未纳入（仅实现解码） | 逐件核查专利均已到期（WMA10 Pro LBR 落地前补查）。 |
+| ATRAC1（AEA 读取） | `restricted/audio_decode` + `restricted/format_decode` | 未纳入（仅实现解码） | 索尼 ATRAC 族专利按 20 年期全部到期（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
+| ATRAC3（含 ATRAC3AL 基础层） | `restricted/audio_decode` | 未纳入（仅实现解码） | 沿用本表的 ATRAC3 分类，WAV / OMA / RealMedia 门面位于 `libavformat`。 |
 
 ## 7 新增格式与更新流程
 

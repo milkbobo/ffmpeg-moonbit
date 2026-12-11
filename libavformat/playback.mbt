@@ -159,6 +159,7 @@ pub(all) enum Source {
   RawShorten(ShortenDemux, Bytes)
   Xwma(XwmaDemux, Bytes)
   Oma(OmaDemux, Bytes)
+  RawAea(AeaTrack, Bytes)
   Brstm(BrstmDemux)
   Fsb(FsbDemux)
   Msf(MsfDemux)
@@ -1601,6 +1602,29 @@ pub fn MediaFile::open(
       ]
       { format_name: "oma", streams, source: Oma(demux, data), cursor: [0], }
     }
+    Aea => {
+      let track = match av_aea_open(data) {
+        Ok(v) => v
+        Err(e) => raise DemuxError(e)
+      }
+      {
+        format_name: format.name(),
+        streams: [
+          {
+            index: 0,
+            media_type: Audio,
+            codec_id: "atrac1",
+            sample_rate: 44100,
+            channels: track.channels,
+            width: 0,
+            height: 0,
+            extradata: None,
+          },
+        ],
+        source: RawAea(track, data),
+        cursor: [0],
+      }
+    }
     Brstm | Bfstm => {
       let demux = match
         (if format is Bfstm {
@@ -2996,6 +3020,7 @@ pub fn MediaFile::next_packet(
     | RawDts({ frames, .. }, data)
     | RawTak({ frames, .. }, data)
     | RawTta({ frames, .. }, data)
+    | RawAea({ frames, .. }, data)
     | RawAdx({ frames, .. }, data)
     | RetroAudio({ frames, .. }, data)
     | SmjpegAudio({ frames, .. }, data, _)
@@ -3124,6 +3149,9 @@ pub(all) enum AudioDec {
   /// G.723.1; a WAV packet or a merged Vivo packet can hold several frames,
   /// so the queue holds what one `decode` call has not returned yet.
   G7231(@libavcodec.G7231Decoder, Ref[Array[AudioFrame]])
+  /// ATRAC1: one 212 * channels sound unit per packet.
+  Atrac1(@libavcodec.Atrac1Decoder)
+  Atrac3(@libavcodec.Atrac3Decoder)
   MonkeyAudio(@libavcodec.ApeDecoder)
   Cook(@libavcodec.CookDecoder)
   Sipr(@libavcodec.SiprDecoder)
@@ -3195,6 +3223,16 @@ priv enum PlaybackPcmEncoding {
   SignedPcm
   UnsignedPcm
   FloatPcm
+}
+
+///|
+fn playback_open_atrac3(info : StreamInfo, block_align : Int, extra : Bytes) -> AudioDec raise MediaError {
+  match @libavcodec.Atrac3Decoder::new(
+    info.channels, block_align, extra, advanced_lossless=info.codec_id == "atrac3al",
+  ) {
+    Ok(decoder) => Atrac3(decoder)
+    Err(error) => raise DecodeError(error)
+  }
 }
 
 ///|
@@ -3325,6 +3363,21 @@ pub fn AudioDecoder::open(info : StreamInfo) -> AudioDecoder raise MediaError {
           info.sample_rate
         } else {
           8000
+        },
+      }
+    "atrac1" =>
+      {
+        dec: Atrac1(
+          match @libavcodec.Atrac1Decoder::new(info.channels) {
+            Ok(dec) => dec
+            Err(e) => raise DecodeError(e)
+          },
+        ),
+        channels: info.channels,
+        sample_rate: if info.sample_rate > 0 {
+          info.sample_rate
+        } else {
+          44100
         },
       }
     "ra_144" =>
@@ -4022,6 +4075,7 @@ pub fn MediaFile::audio_decoder(
               bit_rate=track.bit_rate,
             ),
           )
+        "atrac3" => playback_open_atrac3(info, track.block_align, track.extradata)
         "ra_144" => RealAudio144(@libavcodec.Ra144Decoder::new())
         "ra_288" =>
           match @libavcodec.Ra288Decoder::new(track.block_align) {
@@ -4109,9 +4163,15 @@ pub fn MediaFile::audio_decoder(
           }
         Err(e) => raise DecodeError(e)
       }
-    // WMA Pro in a WAV: the format chunk carries the same WAVEFORMATEX
-    // extension as the ASF stream properties, and the packets are the
-    // `block_align` chunks the demuxer cut.
+    Wav(demux, _) if info.codec_id == "atrac3" => {
+      let dec = playback_open_atrac3(info, demux.format.block_align, demux.format.extradata)
+      { dec, channels: info.channels, sample_rate: info.sample_rate, }
+    }
+    Oma(demux, _) if info.codec_id == "atrac3" || info.codec_id == "atrac3al" => {
+      let dec = playback_open_atrac3(info, demux.block_align, demux.extradata)
+      { dec, channels: info.channels, sample_rate: info.sample_rate, }
+    }
+    // WMA Pro's WAVEFORMATEX extension carries the decoder configuration.
     Wav(demux, _) if info.codec_id == "wmapro" => {
       let dec = match
         @libavcodec.wmapro_decoder_new(
@@ -5231,6 +5291,30 @@ pub fn AudioDecoder::decode(
         ),
       )
     }
+    Atrac1(dec) => {
+      let rows = match dec.decode_frame(pkt.data) {
+        Ok(value) => value
+        Err(e) => raise DecodeError(e)
+      }
+      Some({
+        samples: rows,
+        nb_samples: rows[0].length(),
+        sample_rate: self.sample_rate,
+        pts: Some(pkt.pts),
+      })
+    }
+    Atrac3(dec) => {
+      let rows = match dec.decode_frame(pkt.data) {
+        Ok(value) => value
+        Err(e) => raise DecodeError(e)
+      }
+      Some({
+        samples: rows,
+        nb_samples: rows[0].length(),
+        sample_rate: self.sample_rate,
+        pts: Some(pkt.pts),
+      })
+    }
     Dsd(_) | Dst(_) => {
       let decoded = match self.dec {
         Dsd(dec) => dec.decode_packet(pkt.data)
@@ -5951,6 +6035,13 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
       } else {
         None
       }
+    RawAea(track, _) => {
+      guard !track.frames.is_empty() else { None }
+      let last = track.frames[track.frames.length() - 1]
+      let total = last.pts.to_int() + last.duration
+      let samples = (total.to_int64() + 1L).to_int()
+      Some(samples.to_double() / 44100.0)
+    }
     Brstm(demux) =>
       if demux.sample_rate > 0 && demux.total_samples > 0L {
         Some(demux.total_samples.to_double() / demux.sample_rate.to_double())

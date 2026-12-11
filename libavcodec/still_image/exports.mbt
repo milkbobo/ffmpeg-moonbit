@@ -61,6 +61,8 @@ pub using @audio_decode {
   type G722Decoder,
   type G726Decoder,
   type G7231Decoder,
+  type Atrac1Decoder,
+  type Atrac3Decoder,
   type GsmDecoder,
   type MaceDecoder,
   type SpeexDecoder,

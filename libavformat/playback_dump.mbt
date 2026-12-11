@@ -100,6 +100,7 @@ fn MediaFile::stream_timebase(
       } else {
         None
       }
+    RawAea(_, _) => Some((44100.0, 0.0))
     Brstm(demux) =>
       if demux.sample_rate > 0 {
         Some((demux.sample_rate.to_double(), 0.0))

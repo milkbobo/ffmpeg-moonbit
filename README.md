@@ -107,7 +107,9 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | NUT 音视频 | 支持 FFmpeg 原生 `.nut` 解复用（视频 H.264/HEVC/MJPEG/VP9 经 `MediaFile::open` 播放），含 main/stream/info/index/syncpoint 解析、CRC-32 校验、frame_code 表与 header elision 还原，覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus、AAC、WavPack 等音频流 | 支持视频（H.264/HEVC/MJPEG/VP9，`NutVideoStreamConfig`）+ 单/多音轨 NUT v3 封装写入（MAIN/STREAM/INFO/SYNCPOINT/INDEX + CRC-32 + `DecodedAudio::to_nut_pcm`），覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus 等，输出经 FFmpeg 9.0.3 反向解码零报错且逐字节一致 |
 | MXF（OP1a） | 支持 KLV 遍历、Preface→素材包→源包→描述符元数据链、通用容器本质元素与索引表解复用，H.264 视频与 PCM 音频接入统一 `MediaFile::open`；索引表给出画面类型、按时间偏移重排的 PTS 和寻址起点（`MxfDemux::seek_offset`）；不支持加密、OPAtom、时间码与数据轨 | `MxfMuxer` 可写 OP1a 单文件：一条 H.264 视频 + 可选 48 kHz 16/24 位 PCM，每个 GOP 一个体分区并带索引表，输出与 FFmpeg 9.0.3 `-bitexact` 的结果逐字节一致 |
 | Microsoft xWMA | 支持 RIFF `XWMA`（`.xwm`）解复用，含 `fmt `、`dpds` 累计解码字节索引表、WMAv2 假码率规范化与 WMAv2/WMAPro 缺省 extradata 合成，接入 `MediaFile::open` 端到端解码 | 未实现 |
-| Sony OMA（OpenMG Audio） | 支持未加密 `.oma`/`.omg`/`.aa3` 解复用，含 `ea3`（ID3v2 变体）标签解析与 96 字节 `EA3` 头，支持 ATRAC3/ATRAC3+/ATRAC3AL/ATRAC3PAL、AAC、MP3 与 LPCM（44.1 kHz 立体声 `pcm_s16be`），后三者接入 `MediaFile::open` 端到端解码 | 支持写入 `ea3`（ID3v2.3）+ 96 字节 `EA3` 头与音频负载，覆盖 ATRAC3/ATRAC3+、AAC、MP3 与 LPCM（`DecodedAudio::to_oma_lpcm`），重封装及 LPCM 导出经 FFmpeg 9.0.3 校验逐字节一致 |
+| Sony OMA（OpenMG Audio） | 支持未加密 `.oma`/`.omg`/`.aa3` 解复用，含 `ea3`（ID3v2 变体）标签解析与 96 字节 `EA3` 头。ATRAC3、ATRAC3AL 基础层、AAC、MP3 与 LPCM 可经门面解码，ATRAC3+ 和 ATRAC3PAL 可解复用 | 支持写入 `ea3`（ID3v2.3）+ 96 字节 `EA3` 头与音频负载，覆盖 ATRAC3/ATRAC3+、AAC、MP3 与 LPCM（`DecodedAudio::to_oma_lpcm`），重封装及 LPCM 导出经 FFmpeg 9.0.3 校验逐字节一致 |
+| ATRAC1 | 支持原生 `.aea`（MD STUDIO）解复用与 1–8 声道解码（32/128/256 点逆 MDCT 与 QMF 合成）；FATE `test_tones_small.aea` 与 `chirp_tone_10-16000.aea` 的 s16 输出与 FFmpeg 9.0.3 参考最大相差 1 LSB | 未实现 |
+| ATRAC3 | 支持 WAV/AT3、未加密 OMA 和 RealMedia 解码，含独立声道与联合立体声。每帧每声道输出 1024 个样本 | 未实现 |
 | FLV 音轨 | 支持传统 FLV 的 AAC-LC、MP3、Nellymoser、8/16 位 PCM、G.711 和 Flash ADPCM，以及单音轨 Enhanced FLV 的 AAC-LC、MP3、Opus、FLAC、AC-3 和 E-AC-3 | 支持纯音频 Flash ADPCM、AAC-LC、Nellymoser 和 Enhanced FLV FLAC |
 | FLV 视频轨 | 支持音视频 FLV 解复用：传统 H.264 与 Enhanced FLV 的 `avc1` / `hvc1` / `av01` / `vp09`，含 AAC 等音轨，经统一 `MediaFile::open` 播放；包边界、时间戳与 FFmpeg 9.0.3 的 `ffprobe` 逐包一致 | 支持 H.264 或 HEVC 视频轨加 AAC-LC 音轨的 FLV 封装（`FlvAvMuxer`），把 FFmpeg 生成的文件解复用后重写，输出逐字节一致 |
 | Flash ADPCM | 支持 FLV 和 WAV（标签 `0x5346`）中的 2/3/4/5 位单声道及立体声音轨 | 支持写入单声道和立体声 4 位 Flash ADPCM FLV |
@@ -185,7 +187,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | SIPR（RealAudio SIPR / ACELP.NET） | 支持从 RealMedia 容器解码 5k0、6k5、8k5、16k 四种模式 | 未实现 |
 | ADPCM（MS、IMA WAV、IMA OKI、Yamaha、IMA QuickTime） | 已实现：WAV 中的 MS（1–6 声道）、IMA WAV（2/3/4/5 位码）、Dialogic OKI、Yamaha，MOV/MP4 中的 `ms\x00\x02` / `ms\x00\x11` / `ima4`。解码输出与 FFmpeg 9.0.3 的 `adpcm.c` 位级一致 | 未实现 |
 
-**容器和工具**　支持读取 MP4/MOV/3GP、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、NUT、MXF（OP1a，H.264）、IVF（AV1、VP9）、Y4M、GIF、SRT / WebVTT、image2pipe（PNG/JPEG 序列）、ffconcat 虚拟拼接清单、GXF、LXF、Audible AA（`.aa` TEA 解密）、MythTV/NuppelVideo NUV（`.nuv`）、SGI MV（`.mv`）、Westwood VQA（`.vqa`）、Beam SIFF（`.son`/`.vb`）、WavPack（`.wv`）、MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`）、Sony OMA（`.oma`/`.aa3`）、WSD（`.wsd` 1-bit DSD）、Nintendo BRSTM/BFSTM/BCSTM/THP、Capcom MCA（`.mca`）、RedSpark（`.rsd`）、Sega Dreamcast STR（`.str`）、Eurocom MUSX（`.musx`）、Argonaut CVG（`.cvg`，支持读写）、FMOD FSB（`.fsb`）、GENH（`.genh`）、CRI AIX/AAX（`.aix`/`.aax`）、Square Enix SCD/SVS、Black Ops BOA、Sony MSF/VAG/ADS/VPK/SVAG/XVAG、DTS-HD（`.dtshd`）、Flash SWF（`.swf` `FWS`/`CWS`）、EPAF（`.paf`/`.fap`）、PVF（`.pvf`）、MIDI SDS/SDX（`.sds`/`.sdx`）、WAV、FLAC、Ogg、ASF/WMA/WMV、RealMedia（RM/RA）等容器，可写入 MP4/3GP、WebM、MPEG-TS、MPEG-PS/VOB（H.264/HEVC + 音频）、FLV（H.264/HEVC + AAC）、AVI（音视频）、NUT（视频 + 音频）、MXF（OP1a，H.264 + PCM）、FLAC（原生 `.flac` 含封面/评论/寻址表）、RealMedia（`.rm` 音频）、Flash SWF（`.swf` MP3 音频）、WavPack（`.wv`）、Sony OMA（`.oma`）、Argonaut CVG（`.cvg`）、AMR（`.amr`/`.awb`）、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
+**容器和工具**　支持读取 MP4/MOV/3GP、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、NUT、MXF（OP1a，H.264）、IVF（AV1、VP9）、Y4M、GIF、SRT / WebVTT、image2pipe（PNG/JPEG 序列）、ffconcat 虚拟拼接清单、GXF、LXF、Audible AA（`.aa` TEA 解密）、MythTV/NuppelVideo NUV（`.nuv`）、SGI MV（`.mv`）、Westwood VQA（`.vqa`）、Beam SIFF（`.son`/`.vb`）、WavPack（`.wv`）、MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`）、Sony OMA（`.oma`/`.aa3`）、MD STUDIO AEA（`.aea`）、WSD（`.wsd` 1-bit DSD）、Nintendo BRSTM/BFSTM/BCSTM/THP、Capcom MCA（`.mca`）、RedSpark（`.rsd`）、Sega Dreamcast STR（`.str`）、Eurocom MUSX（`.musx`）、Argonaut CVG（`.cvg`，支持读写）、FMOD FSB（`.fsb`）、GENH（`.genh`）、CRI AIX/AAX（`.aix`/`.aax`）、Square Enix SCD/SVS、Black Ops BOA、Sony MSF/VAG/ADS/VPK/SVAG/XVAG、DTS-HD（`.dtshd`）、Flash SWF（`.swf` `FWS`/`CWS`）、EPAF（`.paf`/`.fap`）、PVF（`.pvf`）、MIDI SDS/SDX（`.sds`/`.sdx`）、WAV、FLAC、Ogg、ASF/WMA/WMV、RealMedia（RM/RA）等容器，可写入 MP4/3GP、WebM、MPEG-TS、MPEG-PS/VOB（H.264/HEVC + 音频）、FLV（H.264/HEVC + AAC）、AVI（音视频）、NUT（视频 + 音频）、MXF（OP1a，H.264 + PCM）、FLAC（原生 `.flac` 含封面/评论/寻址表）、RealMedia（`.rm` 音频）、Flash SWF（`.swf` MP3 音频）、WavPack（`.wv`）、Sony OMA（`.oma`）、Argonaut CVG（`.cvg`）、AMR（`.amr`/`.awb`）、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
 
 ### concat 虚拟拼接
 
@@ -406,6 +408,14 @@ moon run --target wasm cmd/decode-audio -- msnsiren.wav --output audio.wav
 ```
 
 支持 WAV 标签 `0x028E` 的 16 kHz 单声道 MSN Siren。FATE `msnsiren2.wav` 的 65,280 个样本与 FFmpeg 9.0.3 参考 PCM 最大相差 1 LSB；标准 Siren 核心可解码，编码器尚未接入。
+
+### ATRAC1 解码
+
+```sh
+moon run --target wasm cmd/decode-audio -- tone.aea --output audio.wav
+```
+
+支持原生 `.aea`（MD STUDIO）的 1–8 声道 ATRAC1：每个声道一个 212 字节 sound unit，解码为 512 个样本（32/128/256 点逆 MDCT、32 点重叠窗和 48 抽头 QMF 合成）。FATE `test_tones_small.aea` 与 `chirp_tone_10-16000.aea` 的 s16 输出与 FFmpeg 9.0.3 参考最大相差 1 LSB（分别有 144 / 236544 与 866 / 974848 个样本各差 1）：参考构建的逆 MDCT 走 AVX2 汇编核，舍入顺序与 `restricted/tx_float` 的 float32 实现不同。编码器未实现。
 
 ### WMA Voice 解码
 

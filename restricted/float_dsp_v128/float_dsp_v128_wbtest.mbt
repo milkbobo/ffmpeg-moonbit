@@ -95,9 +95,9 @@ fn fr_vector_fmul_window(
     let s0 = src0[s0_off + len + i]
     let s1 = src1[s1_off + j]
     let wi = win[w_off + len + i]
-    let wj = win[w_off + j]
+    let wj = win[w_off + len + j]
     dst[dst_off + len + i] = s0 * wj - s1 * wi
-    dst[dst_off + j] = s0 * wi + s1 * wj
+    dst[dst_off + len + j] = s0 * wi + s1 * wj
     i = i + 1
     j = j - 1
   }
@@ -315,7 +315,8 @@ test "float dsp v128: butterflies and window" {
     butterflies_float_v128(b1, b2, len)
     assert_true(fr_same(a1, b1))
     assert_true(fr_same(a2, b2))
-    // window: dst has len slots after the offset; src0/win need 2*len
+    // window: dst/src0/src1/win all hold 2*len slots (src0 reads [0, len),
+    // src1 reads [0, len), win reads [0, 2*len), dst is fully written)
     let s0 = fr_gen(seed + 11U, 2 * len)
     let s1 = fr_gen(seed + 19U, 2 * len)
     let win = fr_gen(seed + 23U, 2 * len)

@@ -11,6 +11,7 @@ restricted/mlpdsp_v128/mlpdsp_v128.core
 restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.core
 restricted/shared/shared.core
 restricted/ttadsp_v128/ttadsp_v128.core
+restricted/tx_float/tx_float.core
 restricted/vorbisdsp_v128/vorbisdsp_v128.core
 restricted/wav_decode/wav_decode.core
 restricted/wmavoice_tx_simd/wmavoice_tx_simd.core

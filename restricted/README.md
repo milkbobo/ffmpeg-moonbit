@@ -15,14 +15,15 @@
 | --- | --- | --- |
 | `image_decode` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF（解复用与解码）、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `image_encode` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩 |
-| `audio_decode` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM、S302M、DAUD、planar s16be/s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM 家族、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、经典 aptX、RealAudio 14.4/28.8 |
+| `audio_decode` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM、S302M、DAUD、planar s16be/s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM 家族、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、经典 aptX、RealAudio 14.4/28.8、ATRAC1、ATRAC3、ATRAC3AL 基础层 |
 | `audio_encode` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v2、SBC/mSBC、经典 aptX |
 | `wav_decode`、`wav_encode` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `format_shared` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 元数据、RIFF/MOV 标签表、RawVideo/Y4M 与文本字幕数据结构 |
-| `format_decode` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、通用 IVF、LXF、SWF（PCM、Flash ADPCM、MP3）、image2、Y4M 读取、SRT/WebVTT 解析 |
+| `format_decode` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、AEA（ATRAC1）、通用 IVF、LXF、SWF（PCM、Flash ADPCM、MP3）、image2、Y4M 读取、SRT/WebVTT 解析 |
 | `format_encode` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成 |
 | `shared` | 双向编解码公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、各音频核心件与码表、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
 | `alacdsp_v128`、`float_dsp_v128`、`lossless_audiodsp_v128`、`mlpdsp_v128`、`vorbisdsp_v128`、`wmavoice_tx_simd` | 仅解码 SIMD DSP | 跟随 `audio_decode` |
+| `tx_float` | 仅解码 DSP | 浮点 FFT 与逆 MDCT（ATRAC 族共用），跟随 `audio_decode` |
 | `sbcdsp_v128` | 仅编码 SIMD DSP | 跟随 `audio_encode` |
 | `g722_dsp_v128`、`lossless_dsp_v128`、`mpegaudiodsp_v128`、`ttadsp_v128` | 双向 SIMD DSP | 编解码共用 |
 | `cli`、`cmd/restricted` | 受限入口 | 受限命令行工具 |

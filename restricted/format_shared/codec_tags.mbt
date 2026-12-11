@@ -178,6 +178,7 @@ pub fn ff_wav_codec_id(tag : Int32, bits : Int32) -> String {
     0x0162 => "wmapro"
     0x0163 => "wmalossless"
     0x0200 => "adpcm_ct"
+    0x0270 => "atrac3"
     0x2000 => "ac3"
     0x2001 => "dts"
     0x5346 => "adpcm_swf"

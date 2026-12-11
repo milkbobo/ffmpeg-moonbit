@@ -11,6 +11,13 @@ restricted/audio_decode/alac.mbt
 restricted/audio_decode/ape.mbt
 restricted/audio_decode/ape_wbtest.mbt
 restricted/audio_decode/aptx_classic.mbt
+restricted/audio_decode/atrac1.mbt
+restricted/audio_decode/atrac3.mbt
+restricted/audio_decode/atrac3_stereo.mbt
+restricted/audio_decode/atrac3_syntax.mbt
+restricted/audio_decode/atrac3_tables.mbt
+restricted/audio_decode/atrac3_test.mbt
+restricted/audio_decode/atrac_common.mbt
 restricted/audio_decode/bluray_lpcm.mbt
 restricted/audio_decode/derf_wady_dpcm.mbt
 restricted/audio_decode/dfpwm.mbt
@@ -147,9 +154,11 @@ restricted/encode-packages.txt
 restricted/float_dsp_v128/float_dsp_v128.mbt
 restricted/float_dsp_v128/float_dsp_v128_wbtest.mbt
 restricted/float_dsp_v128/moon.pkg
+restricted/format_decode/aea.mbt
 restricted/format_decode/aiff.mbt
 restricted/format_decode/apc.mbt
 restricted/format_decode/ape_demux.mbt
+restricted/format_decode/atrac1_realdata_test.mbt
 restricted/format_decode/au.mbt
 restricted/format_decode/avr_audio.mbt
 restricted/format_decode/derf_wady.mbt
@@ -372,6 +381,9 @@ restricted/source-files.txt
 restricted/ttadsp_v128/moon.pkg
 restricted/ttadsp_v128/ttadsp_v128.mbt
 restricted/ttadsp_v128/ttadsp_v128_wbtest.mbt
+restricted/tx_float/moon.pkg
+restricted/tx_float/tx_float.mbt
+restricted/tx_float/tx_float_wbtest.mbt
 restricted/vorbisdsp_v128/moon.pkg
 restricted/vorbisdsp_v128/vorbisdsp_v128.mbt
 restricted/vorbisdsp_v128/vorbisdsp_v128_wbtest.mbt

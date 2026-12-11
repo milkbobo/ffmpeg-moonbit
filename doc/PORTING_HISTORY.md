@@ -21008,3 +21008,24 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 同批向量在 `master` 上复现三个 AC-3 定点偏差。修复共享耦合频带划分，以及定点路径的耦合坐标尾数、平方根初值、耦合累加裁剪和默认混音字段。11 组矩阵向量全部与 Docker 的 `eac3` / `ac3_fixed` 输出逐字节一致。
 - `DecodedAudio::to_eac3` / `to_ts_eac3` 和 CLI 的 `eac3` / `ts_eac3` 接入 PCM 编码。MPEG-TS 写入 `0x87` 音轨，按帧的采样时间戳换算 PTS。导出保留 256 个起始延迟样本与末帧填充。
 - 全仓 wasm 类型检查通过，编码包在 wasm / wasm-gc 各 16/16，AC-3 定点原有向量 3/3，`libavformat` wasm-gc 1376/1376，`cmd/decode-audio` wasm 29/29。Docker FFmpeg 能从 CLI 生成的 TS 提取逐字节相同的 E-AC-3 裸流。
+
+## §773 ATRAC1 解码与 AEA 读取（2026-12-11）
+
+- **解码器**：`restricted/audio_decode/atrac1.mbt` 移植 n9.0.3 `libavcodec/atrac1.c` + `atrac1data.h`，`Atrac1Decoder::new(channels)`（1–8 声道）+ `decode_frame(buf)`，每包 `212 * channels` 字节解出 512 样本/声道的 ±1 刻度浮点平面行。三个逆 MDCT（32/128/256，scale −1/32768）走新子包 `restricted/tx_float`（split-radix FFT 的 float32 移植，`TxMdctInv`，自洽测试对逆 MDCT 定义和与朴素 DFT 误差 ≤ 1e-6×峰值）；32 点重叠窗走 `float_dsp_v128.vector_fmul_window_v128`；48 抽头 QMF 与 sf 表在 `atrac_common.mbt`（`atrac.c` 移植，ATRAC3/3+ 将复用）。
+- **AEA 容器**：`restricted/format_decode/aea.mbt` 移植 `aeadec.c`：`av_aea_probe` + `av_aea_open`（2048 字节头、title/artist Latin-1、1–8 声道）+ `packet_data`。门面接入 `libavformat/probe*.mbt` / `playback.mbt`（codec `atrac1`、format `aea`），`cmd/decode-audio` 可直接 `tone.aea --output audio.wav`。
+- **对拍定位的两个真 bug**：① `at1_imdct_block` 的谱读取位置 `pos` 在 C 里定义在频带循环外跨三带累加，初版写进了循环内 → 中/高频带从谱头重读，端到端最大偏差 49102；把它提到循环外后收敛。② 门面 `playback.mbt` 对已 ±1 刻度的行又除了一次 32768，测试抓出后修正。
+- **顺带修掉 `float_dsp_v128.vector_fmul_window_v128` 的移植错位**：`wj` 应取 `win[len + jc]`（原 `win[jc]`）、hi 输出应写 `dst[len + jc]`（原 `dst[jc]`）。该内核此前无真实调用方（各解码器用的都是 dedicated 变体），ATRAC1 是第一个消费者；包内对拍 C 参考的测试 10/10 复跑通过。
+- **保真度**：参考构建逆 MDCT 走 AVX2 汇编核（`mdct_inv_float_avx2` + FMA3），舍入顺序与 float32 标量移植不同，按仓库先例以 s16 ≤ 1 LSB 验收：FATE `test_tones_small.aea` 全样本 144/236544、`chirp_tone_10-16000.aea` 全样本 866/974848，各恰差 1，wasm 与 wasm-gc 一致。
+- **测试固化**：生成器 `scripts/emit_atrac1_vectors.py`（docker 参考 stdin base64 喂入，零转录）产出两个测试文件：`restricted/format_decode/atrac1_realdata_test.mbt`（AEA 读 → 解码，整样本 + chirp 单元 706..905）、`libavformat/atrac1_realdata_test.mbt`（播放 API `samples()` 与 `to_wav_s16()` 双路径，单元 58..97 与 860..899）。每个检查取每 stride 个交错值 ≤ 1 LSB + 每帧 |x| 和 ≤ 512×channels。chirp 末尾 46 个单元扫频已过 11 kHz 高带边缘解出静音，测试截段避开。
+- **署名**：4 个新源文件带上游声明（atrac1.c/atrac1data.h：2009 Maxim Poliakovski、2009 Benjamin Larsson；atrac.c：2006-2013/2006-2008；aeadec.c：2009 Benjamin Larsson；tx_template.c：Lynne、2008 Loren Merritt、2002 Fabrice Bellard、libdjbfft D. J. Bernstein），`check_port_notices.py` 增 4 条 CHECKS，56 文件通过。
+- **白名单与文档**：`source-files.txt` +7（391 项）、`decode-packages.txt` +1（`restricted/tx_float/tx_float.core`）、`compiled-packages.txt` 不变；`restricted/README.md`、`doc/FORMAT_DISTRIBUTION.md`（§1.2/§5.1/§5.5 批次 7/§6，引 Wattenberg 到期表）、`README.md`（支持表 + 容器清单 + 用法小节）已更新。
+- **回归**：隔离快照回放（CI 步骤本地复刻）三项全过——source-files 与 git 交付清单一致、compiled/decode/encode 三清单与实际 `.core` 逐项吻合（12/17/11）、`restricted/browser` wasm-gc 构建 + 3/3 测试；受影响包 CI 式测试 `ok=7 bad=0`（`tx_float` 2、`float_dsp_v128` 10、`format_decode` 10、`audio_decode` 42、`still_image` 0、`cmd/decode-audio` 29、`libavformat` wasm-gc **1423/1423**）；两个目标 `moon check` 0 error、新文件 0 warning。
+- 下一片：ATRAC3 解码（`atrac3.c`，OMA/WAV/RM 接线，FATE `mc_sich_at3_*.wav`）→ ATRAC3+ → ATRAC9（pending_review）。本轮改动未提交。
+
+## §774 ATRAC3 解码与容器接线（2026-12-11）
+
+- 从 FFmpeg n9.0.3 移植 ATRAC3 的音调与频谱解码、增益补偿、联合立体声和 QMF 合成。复用受限包的 VLC、浮点逆 MDCT 和 ATRAC 公共代码。解码器在更新重叠及声道历史前验证本帧全部声道。
+- 完整门面支持 RIFF/WAVE 标签 `0x0270`、未加密 OMA 和 RealMedia，RM 读取后按 `0x537F6103` 解扰。ATRAC3AL 接入 FFmpeg 的基础层解码路径，并用合成声道单元覆盖帧内同步。
+- 与 FFmpeg 9.0.3 逐样本对拍。三个 FATE WAV 的完整数据块有 340 / 1,134,592 个交错 s16 值各差 1 LSB，完整 RealMedia `DearJohn.rm` 有 16,106 / 16,465,920 个，完整 OMA `01-Untitled(1).oma` 有 12,399 / 23,302,144 个。回归另外覆盖由 FATE WAV 重封装的联合立体声 OMA。
+- `DearJohn.rm` 有频谱 VLC 跨过独立声道的逻辑终点。为匹配参考位读取器，允许最多 8 位有界前读，入口仍检查物理包长，解扰缓冲区以外按零填充。
+- 向量生成器为 `scripts/emit_atrac3_vectors.mbtx`。受限源码清单增加 5 个文件，构建包清单继续复用 ATRAC1 引入的 `tx_float`。
