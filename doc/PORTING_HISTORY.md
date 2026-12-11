@@ -21029,3 +21029,10 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 与 FFmpeg 9.0.3 逐样本对拍。三个 FATE WAV 的完整数据块有 340 / 1,134,592 个交错 s16 值各差 1 LSB，完整 RealMedia `DearJohn.rm` 有 16,106 / 16,465,920 个，完整 OMA `01-Untitled(1).oma` 有 12,399 / 23,302,144 个。回归另外覆盖由 FATE WAV 重封装的联合立体声 OMA。
 - `DearJohn.rm` 有频谱 VLC 跨过独立声道的逻辑终点。为匹配参考位读取器，允许最多 8 位有界前读，入口仍检查物理包长，解扰缓冲区以外按零填充。
 - 向量生成器为 `scripts/emit_atrac3_vectors.mbtx`。受限源码清单增加 5 个文件，构建包清单继续复用 ATRAC1 引入的 `tx_float`。
+
+## §775 延迟线类音频滤镜：chorus、flanger、aphaser、haas（2026-12-11）
+
+- 从 FFmpeg n9.0.3 移植 `af_chorus.c`、`af_flanger.c`、`af_aphaser.c`、`af_haas.c` 和共用的 `generate_wave_table.c`，接入 `decode-audio --af`。`chorus` 按单精度处理并在末尾补最长摆动长度的静音尾音；`flanger` 支持三角/正弦 LFO 与线性/二次插值；`aphaser` 按 FFmpeg 的做法把输出写回输入采样格式（整数在整数单位上截断并回绕，浮点舍到单精度）；`haas` 只接双声道，多声道输入先按浮点下混，与 FFmpeg 自动插入的重采样一致。
+- 与 FFmpeg 9.0.3 逐字节对拍 26 条命令行，24 条 s16 完全一致（立体声、单声道、5.1、8 位与 24 位输入，含串联链）。两条差异：24 位输入经 `aphaser` 有 88589 / 176400 个值各差 1 LSB，原因同 §769 第 3 节第 2 条（FFmpeg 的 s32 到 s16 是截断，本实现取整）；一条五个滤镜串联的浮点链有 1 / 90052 个值差 1 LSB。
+- 保真度上的两个要点：`chorus` 的摆动表长度是「int 除以 float」，商为单精度（44100 / 0.4f 得 110250，双精度会得 110249）；`flanger` 的最小延迟用 `rint`，半数取偶。`aphaser` 的反馈缓冲保存的是未乘 `out_gain` 的值。
+- 测试：`libavfilter/audio_delay_effects_vectors_test.mbt` 由 `scratch/delay_fx/gen_vec.py` 生成，输入为 8000 Hz 的 400 个立体声样本，五组向量含 `aphaser` 的 s16 回绕；另有选项解析与非法参数测试。对拍脚本在 `scratch/delay_fx/`（`gen.sh` + `compare.py`）。本轮改动未提交。

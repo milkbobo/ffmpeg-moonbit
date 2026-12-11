@@ -51,6 +51,7 @@ fn main raise {
     println("             plus equalizer, bandpass, bandreject, allpass, bass and treble")
     println("             plus acompressor, agate, alimiter, extrastereo and stereowiden")
     println("             and silenceremove, pan, dcshift, asoftclip, tremolo and vibrato")
+    println("             plus chorus, flanger, aphaser and haas")
     println(
       "  --format adpcm_ima_wav, adpcm_ms or adpcm_yamaha writes mono/stereo ADPCM WAV",
     )

@@ -33,6 +33,34 @@ priv enum PcmEdit {
   Vibrato(Double, Double)
   ExtraStereo(Float, clip~ : Bool)
   StereoWiden(delay~ : Float, feedback~ : Float, crossfeed~ : Float, drymix~ : Float)
+  Chorus(Array[@avfilter.AudioChorusTap], in_gain~ : Float, out_gain~ : Float)
+  Flanger(
+    delay~ : Double,
+    depth~ : Double,
+    regen~ : Double,
+    width~ : Double,
+    speed~ : Double,
+    shape~ : @avfilter.AudioWaveShape,
+    channel_phase~ : Double,
+    interpolation~ : @avfilter.AudioDelayInterp,
+  )
+  Phaser(
+    in_gain~ : Double,
+    out_gain~ : Double,
+    delay~ : Double,
+    decay~ : Double,
+    speed~ : Double,
+    shape~ : @avfilter.AudioWaveShape,
+  )
+  Haas(
+    @avfilter.AudioHaasSource,
+    @avfilter.AudioHaasSide,
+    @avfilter.AudioHaasSide,
+    level_in~ : Double,
+    level_out~ : Double,
+    side_gain~ : Double,
+    middle_phase~ : Bool,
+  )
   Volume(Double)
   SetRate(Int32)
   Tempo(Double)
@@ -90,6 +118,16 @@ fn PcmDomain::rematrix_domain(self : PcmDomain) -> @avfilter.RematrixDomain {
     Unsigned8 | Signed16 => Int16
     Signed32 => Int32
     Floating => Float
+  }
+}
+
+///|
+/// The integer unit `aphaser` truncates its output to; 0 for float PCM.
+fn PcmDomain::phaser_scale(self : PcmDomain) -> Double {
+  match self {
+    Unsigned8 | Signed16 => 32768.0
+    Signed32 => 2147483648.0
+    Floating => 0.0
   }
 }
 
@@ -442,7 +480,11 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "tremolo" ||
       name == "vibrato" ||
       name == "extrastereo" ||
-      name == "stereowiden" {
+      name == "stereowiden" ||
+      name == "chorus" ||
+      name == "flanger" ||
+      name == "aphaser" ||
+      name == "haas" {
       (name, "")
     } else {
       pcm_filter_option(name)
@@ -466,6 +508,10 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "tremolo" | "vibrato" => pcm_parse_modulation(name, options)
       "extrastereo" => pcm_parse_extra_stereo(options)
       "stereowiden" => pcm_parse_stereo_widen(options)
+      "chorus" => pcm_parse_chorus(options)
+      "flanger" => pcm_parse_flanger(options)
+      "aphaser" => pcm_parse_phaser(options)
+      "haas" => pcm_parse_haas(options)
       "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
@@ -481,7 +527,9 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aresample" => pcm_parse_resample(options)
       _ => fail("decode-audio: unsupported audio filter \{filter}")
     }
-    if edit is ExtraStereo(_, ..) || edit is StereoWiden(..) {
+    if edit is ExtraStereo(_, ..) ||
+      edit is StereoWiden(..) ||
+      edit is Haas(_, _, _, ..) {
       edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
     edits.push(edit)
@@ -593,6 +641,45 @@ fn decode_audio_apply_edits(
         }
         pan.apply(samples, source, kind)
       }
+      Chorus(taps, in_gain~, out_gain~) =>
+        @avfilter.audio_chorus(samples, taps, sample_rate=rate, in_gain~, out_gain~)
+      Flanger(delay~, depth~, regen~, width~, speed~, shape~, channel_phase~, interpolation~) =>
+        @avfilter.audio_flanger(
+          samples,
+          sample_rate=rate,
+          delay~,
+          depth~,
+          regen~,
+          width~,
+          speed~,
+          shape~,
+          channel_phase~,
+          interpolation~,
+        )
+      Phaser(in_gain~, out_gain~, delay~, decay~, speed~, shape~) =>
+        @avfilter.audio_phaser(
+          samples,
+          sample_rate=rate,
+          in_gain~,
+          out_gain~,
+          delay~,
+          decay~,
+          speed~,
+          shape~,
+          integer_scale=domain.phaser_scale(),
+        )
+      Haas(source, left, right, level_in~, level_out~, side_gain~, middle_phase~) =>
+        @avfilter.audio_haas(
+          samples,
+          sample_rate=rate,
+          level_in~,
+          level_out~,
+          side_gain~,
+          middle_source=source,
+          middle_phase~,
+          left~,
+          right~,
+        )
       ExtraStereo(multiplier, clip~) =>
         @avfilter.audio_extra_stereo(samples, multiplier~, clip~)
       StereoWiden(delay~, feedback~, crossfeed~, drymix~) =>
@@ -637,7 +724,10 @@ fn decode_audio_apply_edits(
             later is Volume(_) || later is Biquad(_) || later is Dynamics(_) ||
             later is SidechainDynamics(_, _) || later is Loudnorm(_) || later is Limit(_) ||
             later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..) ||
-            later is Tremolo(_, _) || later is Vibrato(_, _)
+            later is Tremolo(_, _) ||
+            later is Vibrato(_, _) ||
+            later is Chorus(_, ..) ||
+            later is Haas(_, _, _, ..)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -675,7 +765,7 @@ fn decode_audio_apply_edits(
     match edit {
       // These filters use floating-point PCM, as does a real rate change.
       Volume(_) | Biquad(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..)
-      | Tremolo(_, _) | Vibrato(_, _) =>
+      | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) =>
         domain = Floating
       DcShift(..) => domain = Signed32
       Resample(next) => if next != 0 && next != previous_rate { domain = Floating }

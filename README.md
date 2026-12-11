@@ -335,6 +335,10 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `pan=stereo|FL=FR|FR=FL` 交换左右声道，`pan=mono|c0<FL+FR` 将左右声道等权混合成单声道。`=` 使用指定增益，`<` 按该行增益绝对值之和归一化。可用声道名或 `c0`、`c1` 等索引指定输入，分配的输出声道布局会随音频导出。16 位加权混音使用 FFmpeg 标量路径的系数精度，增益较大时可能与 FFmpeg 的 SIMD 路径产生低位差异。
 - `dcshift=shift=-0.05` 将所有声道的采样值下移 0.05，用于修正已知的直流偏移。`asoftclip=type=tanh:threshold=0.8:oversample=4` 使用双精度软削波平滑峰值，并做 4 倍过采样。支持 `hard`、`tanh`、`atan`、`cubic`、`exp`、`alg`、`quintic`、`sin` 和 `erf` 曲线。
 - `tremolo=f=5:d=0.6` 让音量以 5 Hz 周期起伏。`vibrato=f=6:d=0.4` 用周期变化的分数延迟产生音高颤动。两者的 `f` 单位为 Hz，`d` 取 0 至 1。`vibrato` 以静音填充起始延迟，深度为 0 时延迟保持固定。
+- `chorus=0.6:0.9:40|60:0.4|0.3:0.25|0.4:2|3` 叠加两路缓慢摆动的回声。两组 `in_gain`、`out_gain` 之后，`delays`、`decays`、`speeds`、`depths` 四个列表用 `|` 分隔，长度必须相同，单位依次为毫秒、系数、Hz、毫秒。输出保留最长摆动长度的尾音。摆动长度按 FFmpeg 的单精度除法计算。
+- `flanger=delay=5:depth=5:regen=50:width=71:speed=2:shape=t:phase=50:interp=quadratic` 用带反馈的摆动延迟做镶边。`regen` 和 `width` 为百分比，`phase` 是相邻声道的相位差百分比，`shape` 取 `t` 或 `s`，`interp` 取 `linear` 或 `quadratic`。全程双精度。
+- `aphaser=in_gain=0.9:out_gain=0.74:delay=3:decay=0.4:speed=0.5:type=s` 让一系列陷波在频谱上移动。`delay` 单位为毫秒，`type` 取 `t` 或 `s`。整数 PCM 的输出按 FFmpeg 的做法在整数单位上截断，反馈过强溢出时回绕到采样格式的范围。
+- `haas=middle_source=mid:middle_phase=0:level_in=1:level_out=1:side_gain=1` 延迟两侧信号来加宽立体声，输入会先转换为双声道。`middle_source` 取 `left`、`right`、`mid`、`side`；左右各有 `delay`（毫秒）、`balance`、`gain`、`phase` 四个选项可调，前缀为 `left_` 和 `right_`。五声道输入先按浮点下混到双声道，与 FFmpeg 自动插入的重采样一致。
 
 ### 音量、变速变调、声道转换与重采样
 
