@@ -465,3 +465,24 @@ test "compand vector matches FFmpeg: infinite" {
     ],
   ])
 }
+///|
+test "compand compares attack and decay counts after discarding extras" {
+  let input = [[0.25, 0.5]]
+  let points = [(-60.0, -60.0), (0.0, 0.0)]
+  let expected = @libavfilter.audio_compand(input, points, sample_rate=8000).unwrap()
+  let actual = @libavfilter.audio_compand(
+    input,
+    points,
+    sample_rate=8000,
+    attacks=[0.0, 0.125],
+  ).unwrap()
+  assert_eq(actual, expected)
+  assert_true(
+    @libavfilter.audio_compand(
+      [[0.25], [0.5]],
+      points,
+      sample_rate=8000,
+      attacks=[0.0, 0.125],
+    ) is Err(_),
+  )
+}

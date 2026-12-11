@@ -49,10 +49,14 @@ fn main raise {
       "             atempo, aformat, aresample, areverse and finite aloop filters",
     )
     println("             also supports afade, aecho, highpass and lowpass")
-    println("             plus equalizer, bandpass, bandreject, allpass, bass and treble")
-    println("             plus acompressor, agate, alimiter, extrastereo and stereowiden")
+    println("             plus equalizer, bandpass, bandreject, allpass, bass, treble, lowshelf and highshelf")
+    println(
+      "             plus acompressor, agate, alimiter, extrastereo, stereowiden, stereotools",
+    )
+    println("             and crossfeed, deesser, lowshelf, highshelf, speechnorm, dynaudnorm,")
+    println("             anull, acopy and asetnsamples")
     println("             and silenceremove, pan, dcshift, asoftclip, tremolo and vibrato")
-    println("             plus chorus, flanger, aphaser, haas, compand, amerge and join")
+    println("             plus chorus, flanger, aphaser, haas, compand, amerge, join and channelmap")
     println(
       "  --format adpcm_ima_wav, adpcm_ms or adpcm_yamaha writes mono/stereo ADPCM WAV",
     )

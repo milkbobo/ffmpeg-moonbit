@@ -15,6 +15,10 @@ priv struct PcmBiquad {
   width_type : @avfilter.AudioPassWidth
   mix : Double
   normalize : Bool
+  /// `None` follows the upstream `auto` rule at apply time.
+  precision : @avfilter.AudioBiquadPrecision?
+  transform : @avfilter.AudioBiquadTransform
+  block_size : Int
 }
 
 ///|
@@ -23,11 +27,14 @@ fn pcm_parse_biquad(filter : String, options : String) -> PcmEdit raise {
     "lowpass" => (500.0, 0.707)
     "highpass" => (3000.0, 0.707)
     "equalizer" => (0.0, 1.0)
-    "bass" => (100.0, 0.5)
+    "bass" | "lowshelf" => (100.0, 0.5)
     "allpass" => (3000.0, 0.707)
     _ => (3000.0, 0.5)
   }
-  let shelf = filter == "bass" || filter == "treble"
+  let shelf = filter == "bass" ||
+    filter == "treble" ||
+    filter == "lowshelf" ||
+    filter == "highshelf"
   let has_poles = shelf || filter == "lowpass" || filter == "highpass"
   let has_gain = shelf || filter == "equalizer"
   let bandpass = filter == "bandpass"
@@ -39,6 +46,9 @@ fn pcm_parse_biquad(filter : String, options : String) -> PcmEdit raise {
   let mut width_type : @avfilter.AudioPassWidth = QFactor
   let mut mix = 1.0
   let mut normalize = false
+  let mut precision : @avfilter.AudioBiquadPrecision? = None
+  let mut transform : @avfilter.AudioBiquadTransform = DirectFormI
+  let mut block_size = 0
   let mut constant_skirt_gain = false
   let keys = ["frequency", "width_type", "width"]
   if has_gain {
@@ -105,9 +115,36 @@ fn pcm_parse_biquad(filter : String, options : String) -> PcmEdit raise {
           _ => fail("decode-audio: \{filter} normalize expects 0 or 1")
         }
       "c" | "channels" if value == "all" => ()
-      "a" | "transform" if value == "di" || value == "0" => ()
-      "r" | "precision" if value == "f64" || value == "3" => ()
-      "b" | "blocksize" if !allpass && value == "0" => ()
+      "a" | "transform" =>
+        transform = match value {
+          "di" | "0" => DirectFormI
+          "dii" | "1" => DirectFormII
+          "tdi" | "2" => TransposedDirectFormI
+          "tdii" | "3" => TransposedDirectFormII
+          "latt" | "4" => Lattice
+          "svf" | "5" => StateVariable
+          "zdf" | "6" => ZeroDelay
+          _ => fail("decode-audio: unsupported \{filter} transform \{value}")
+        }
+      "r" | "precision" =>
+        precision = match value {
+          "auto" | "-1" => None
+          "s16" | "i16" | "0" => Some(Int16)
+          "s32" | "i32" | "1" => Some(Int32)
+          "f32" | "2" => Some(Float)
+          "f64" | "3" => Some(Double)
+          _ => fail("decode-audio: unsupported \{filter} precision \{value}")
+        }
+      "b" | "blocksize" if !allpass => {
+        block_size = @string.parse_int(value) catch {
+          _ => fail("decode-audio: \{filter} blocksize expects a sample count, got \{value}")
+        }
+        guard block_size >= 0 && block_size <= 32768 else {
+          fail(
+            "decode-audio: \{filter} blocksize must be between 0 and 32768, got \{block_size}",
+          )
+        }
+      }
       _ => fail("decode-audio: unsupported \{filter} option \{key}=\{value}")
     }
   }
@@ -117,9 +154,21 @@ fn pcm_parse_biquad(filter : String, options : String) -> PcmEdit raise {
     "equalizer" => Peaking(gain)
     "bass" => Bass(poles, gain)
     "treble" => Treble(poles, gain)
+    "lowshelf" => LowShelf(poles, gain)
+    "highshelf" => HighShelf(poles, gain)
     "bandpass" => BandPass(constant_skirt_gain~)
     "allpass" => AllPass(poles)
     _ => BandReject
   }
-  Biquad({ kind, frequency, width, width_type, mix, normalize, })
+  Biquad({
+    kind,
+    frequency,
+    width,
+    width_type,
+    mix,
+    normalize,
+    precision,
+    transform,
+    block_size,
+  })
 }

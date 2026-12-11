@@ -68,11 +68,6 @@ fn pcm_parse_compand(options : String) -> PcmEdit raise {
   }
   let attack_values = times(attacks, "attacks")
   let decay_values = times(decays, "decays")
-  guard attack_values.length() == decay_values.length() else {
-    fail(
-      "decode-audio: compand needs as many attacks (\{attack_values.length()}) as decays (\{decay_values.length()})",
-    )
-  }
   let curve = []
   for item in items(points) {
     let halves = item.split("/").map(item => item.to_owned()).collect()

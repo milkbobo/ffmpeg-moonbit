@@ -65,11 +65,27 @@ test "equalizer gain and bandreject use their own positional options" {
 }
 
 ///|
+test "lowshelf and highshelf parse like bass and treble" {
+  guard decode_audio_parse_edits("lowshelf=g=-6:p=1,highshelf=f=2500:w=0.7:g=3")[:]
+    is [Biquad(low), Biquad(high)] else {
+    fail("expected two shelf filters")
+  }
+  guard low.kind is LowShelf(1, low_gain) &&
+    high.kind is HighShelf(2, high_gain) else {
+    fail("expected a low and a high shelf")
+  }
+  assert_eq(low_gain, -6.0)
+  assert_eq(high.frequency, 2500.0)
+  assert_eq(high.width, 0.7)
+  assert_eq(high_gain, 3.0)
+}
+
+///|
 test "pass filters reject unsupported transforms and invalid parameters" {
   for
     spec in [
-      "lowpass=f=-1", "lowpass=t=foo", "highpass=p=3", "highpass=m=2", "lowpass=r=s16",
-      "highpass=b=32", "highpass=a=tdii", "equalizer=g=901", "equalizer=p=1", "bandreject=g=2",
+      "lowpass=f=-1", "lowpass=t=foo", "highpass=p=3", "highpass=m=2", "lowpass=r=s8", "lowpass=r=4",
+      "highpass=b=-1", "highpass=b=40000", "allpass=b=16", "highpass=a=foo", "equalizer=g=901", "equalizer=p=1", "bandreject=g=2",
     ] {
     let invalid = try {
       ignore(decode_audio_parse_edits(spec))
@@ -79,4 +95,89 @@ test "pass filters reject unsupported transforms and invalid parameters" {
     }
     assert_true(invalid, msg=spec)
   }
+}
+
+///|
+test "biquads parse their precision" {
+  let cases : Array[(String, @avfilter.AudioBiquadPrecision?)] = [
+    ("lowpass=r=auto", None),
+    ("lowpass=r=-1", None),
+    ("lowpass=r=s16", Some(Int16)),
+    ("lowpass=r=i16", Some(Int16)),
+    ("lowpass=r=0", Some(Int16)),
+    ("lowpass=r=s32", Some(Int32)),
+    ("lowpass=r=i32", Some(Int32)),
+    ("lowpass=r=1", Some(Int32)),
+    ("lowpass=r=f32", Some(Float)),
+    ("lowpass=r=2", Some(Float)),
+    ("lowpass=r=f64", Some(Double)),
+    ("lowpass=r=3", Some(Double)),
+  ]
+  for entry in cases {
+    let (spec, expected) = entry
+    guard decode_audio_parse_edits(spec)[:] is [Biquad(filter)] else {
+      fail("expected one biquad for \{spec}")
+    }
+    assert_eq(filter.precision, expected)
+  }
+  // Unset means auto.
+  guard decode_audio_parse_edits("highshelf=g=3")[:] is [Biquad(filter)] else {
+    fail("expected one biquad")
+  }
+  assert_eq(filter.precision, None)
+}
+
+///|
+test "biquads parse their transform" {
+  let cases : Array[(String, @avfilter.AudioBiquadTransform)] = [
+    ("lowpass=a=di", DirectFormI),
+    ("lowpass=a=0", DirectFormI),
+    ("lowpass=a=dii", DirectFormII),
+    ("lowpass=a=1", DirectFormII),
+    ("lowpass=a=tdi", TransposedDirectFormI),
+    ("lowpass=a=2", TransposedDirectFormI),
+    ("lowpass=a=tdii", TransposedDirectFormII),
+    ("lowpass=a=3", TransposedDirectFormII),
+    ("lowpass=a=latt", Lattice),
+    ("lowpass=a=4", Lattice),
+    ("lowpass=a=svf", StateVariable),
+    ("lowpass=a=5", StateVariable),
+    ("lowpass=a=zdf", ZeroDelay),
+    ("lowpass=a=6", ZeroDelay),
+    ("lowpass=transform=zdf:r=s16", ZeroDelay),
+  ]
+  for entry in cases {
+    let (spec, expected) = entry
+    guard decode_audio_parse_edits(spec)[:] is [Biquad(filter)] else {
+      fail("expected one biquad for \{spec}")
+    }
+    assert_eq(filter.transform, expected)
+  }
+  // The default of FFmpeg.
+  guard decode_audio_parse_edits("highshelf=g=3")[:] is [Biquad(filter)] else {
+    fail("expected one biquad")
+  }
+  assert_eq(filter.transform, DirectFormI)
+}
+
+///|
+test "biquads parse their block size" {
+  for
+    entry in [
+      ("lowpass=b=256", 256),
+      ("lowpass=blocksize=256", 256),
+      ("bass=g=3:b=0", 0),
+      ("highshelf=g=3:b=32768", 32768),
+    ] {
+    let (spec, expected) = entry
+    guard decode_audio_parse_edits(spec)[:] is [Biquad(filter)] else {
+      fail("expected one biquad for \{spec}")
+    }
+    assert_eq(filter.block_size, expected)
+  }
+  // The default of FFmpeg.
+  guard decode_audio_parse_edits("highshelf=g=3")[:] is [Biquad(filter)] else {
+    fail("expected one biquad")
+  }
+  assert_eq(filter.block_size, 0)
 }

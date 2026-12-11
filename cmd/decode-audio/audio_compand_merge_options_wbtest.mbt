@@ -144,8 +144,6 @@ test "amerge and join parse their options" {
 test "compand, amerge and join reject invalid parameters" {
   for
     spec in [
-      "compand=attacks=0.1|0.2",
-      "compand=decays=0.1|0.2",
       "compand=points=0",
       "compand=points=1/2/3",
       "compand=soft-knee=0",
@@ -167,6 +165,10 @@ test "compand, amerge and join reject invalid parameters" {
       "join=map=1.0",
       "join=map=x.0-FL",
       "join=unknown=1",
+      "join=layout_mode=reset",
+      "amerge=map=0.0-FL",
+      "join=map=4294967296.0-FL",
+      "channelmap",
     ] {
     let invalid = try {
       ignore(decode_audio_parse_edits(spec))
@@ -175,5 +177,28 @@ test "compand, amerge and join reject invalid parameters" {
       _ => true
     }
     assert_true(invalid, msg=spec)
+  }
+}
+
+///|
+test "channelmap parses in a filter chain" {
+  match decode_audio_parse_edits("channelmap=1|0:stereo,volume=0.5")[:] {
+    [ChannelMap(map, mask), Volume(_)] => {
+      assert_eq(map, "1|0")
+      assert_eq(mask, @avfilter.AV_CH_LAYOUT_STEREO)
+    }
+    _ => fail("expected channelmap and volume")
+  }
+  match decode_audio_parse_edits("channelmap=channel_layout=FC")[:] {
+    [ChannelMap("", mask)] => assert_eq(mask, @avfilter.AV_CH_LAYOUT_MONO)
+    _ => fail("expected front-center layout")
+  }
+}
+
+///|
+test "join and amerge use their own option order" {
+  match decode_audio_parse_edits("join=2:stereo:0.0-FL|1.0-FR")[:] {
+    [Join(2, 3U, map)] => assert_eq(map.length(), 2)
+    _ => fail("expected positional join options")
   }
 }

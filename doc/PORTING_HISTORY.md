@@ -21047,3 +21047,101 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **已知差异**：`amerge_u8` 一条（22050 Hz 的 8 位单声道输入重采样到 44100 Hz 后再拼接）有 18033 / 198450 个值差最多 3 LSB。原因不在 `amerge`：把重采样单独拆出来比对，我们的输出与 FFmpeg 的浮点重采样路径逐样本完全一致（0 / 66150），差异来自 FFmpeg 默认的 s16 整数重采样路径（系数按 15 位定点量化），与 §769 第 3 节记录的是同一类差异。
 - 测试：`libavfilter/audio_merge_vectors_test.mbt` 是 13 组 FFmpeg 真实向量（含输出掩码），`libavfilter/audio_merge_test.mbt` 是布局模式与错误路径的单元测试，`cmd/decode-audio/audio_compand_merge_options_wbtest.mbt` 是三个滤镜的选项解析与非法参数测试，`libavfilter/audio_compand_vectors_test.mbt` 是 `compand` 的 4 组向量。对拍脚本在 `scratch/merge_fx/`（`gen.sh`、`gen_vec.py`、`compare.py`、`compare_vec.py`）。
 - 回归：`libavfilter` wasm-gc 125/125、wasm 126/126；`cmd/decode-audio` wasm-gc 42/42、wasm 42/42；`libavformat` wasm-gc 1428/1428；`moon check` 的 wasm 与 wasm-gc 两个目标都是 0 error。
+
+## §777 声道路由与音频滤镜复核（2026-12-11）
+
+- 从 FFmpeg n9.0.3 的 `libavfilter/af_channelmap.c` 移植 `audio_channelmap`，接入 `decode-audio --af`。整数或声道名可用于简写和输入—输出配对，匹配后的 PCM 按输出顺序复制。布局沿用现有 32 位掩码。
+- 对照 `af_join.c` 修正自动映射顺序。先为所有输出保留同名输入，再用剩余声道填空。修正超大序号回绕、缺失声道时的索引处理，以及 `join` 位置参数的顺序。超过 32 个声道的 `amerge` 结果用 0 表示无可用掩码。
+- `compand` 按 `af_compand.c` 先裁去超过输入声道数的 attack、decay 值，再校验两组有效值的数量。滤镜链中需要推断布局时，以当前 PCM 的声道数为准。
+- 与 FFmpeg 9.0.3 逐字节对拍：`scratch/channelmap_fx/`（`chains.txt`、`gen.sh`、`compare.py`）的 10 条命令行 s16 全部一致，覆盖名字、序号、`输入-输出` 配对、简写末尾带 `|`、只给 `channel_layout`、单声道复制成双声道、5.1 重排，以及接 `volume` 的串联链。三声道输出的声道掩码为 0x7，5.1 为 0x3F，与参考一致；单声道和双声道的参考 WAV 不写掩码。FR、FC 两路 `join` 以及带多余 attack 值的单声道 `compand` 也逐字节一致。
+- `moon check` 的 wasm 和 wasm-gc 目标都是 0 error。`libavfilter` wasm-gc 133/133、wasm 134/134；`cmd/decode-audio` 两个目标各 44/44。移植署名检查通过 63 个文件。
+
+## §778 搁架、立体声工具、交叉馈送与齿音衰减：lowshelf、highshelf、stereotools、crossfeed、deesser（2026-12-11）
+
+- `lowshelf` 和 `highshelf` 作为 biquad 框架的新类型 `LowShelf`、`HighShelf` 接入 `decode-audio --af`，选项与 `bass`、`treble` 相同。两者的搁架边缘系数不同：`bass`、`treble` 用 `sqrt(2A)`（上游写作 `sqrt((A*A+1)-(A-1)*(A-1))`），`lowshelf`、`highshelf` 用 `2*sqrt(A)`。按上游公式展开即可看出，不是别名。
+- 从 FFmpeg n9.0.3 的 `af_stereotools.c` 移植 `stereotools`：11 种 `mode`、三种平衡方式（`balance`、`amplitude`、`power`）、电平、静音、反相、声场基准、延迟和相位依次处理，`softclip` 用 `atan` 软削波。延迟线是长度 `(采样率+9)/10` 向上取偶的环形缓冲，与逐帧行为无关。从 `af_crossfeed.c` 移植 `crossfeed` 的默认路径：侧信号过一个高通搁架（衰减 `strength×30` dB，过渡频率 `2100×(1-range)` Hz），按上游的转置直接 II 型逐样本计算。`block_size` 非 0 的分块零相位路径依赖逐帧的块缓冲，命令行遇到时明确报错。
+- 从 `af_deesser.c` 移植 `deesser`。每个声道的采样历史 `s1/s2/s3` 由两个检测器共用，只有比例和 IIR 状态按样本交替。`af_deesser.c` 在上游是 **MIT 许可**（2018 Chris Johnson），移植文件和选项文件保留原样的 MIT 声明，不标成 LGPL。
+- 命令行：三个新滤镜都把输入先转换为双声道（`deesser` 处理全部声道），之后按浮点 PCM 处理，与 §776 的 `haas`、`compand` 约定一致。
+- 与 FFmpeg 9.0.3 逐字节对拍（`scratch/stereo_tools_fx/`，`chains.txt` + `gen.sh` + `compare.py`，55 条命令行）：`stereotools` 20 条、`crossfeed` 12 条、`deesser` 8 条全部 s16 完全一致，覆盖 5.1、单声道、24 位、8 位输入和串联链；6 条 `precision=f64` 的搁架命令行完全一致。
+- **已知差异**：8 条默认 `precision=auto` 的搁架命令行有 1～3 LSB 的差异，1 条 `highshelf` 接 `volume` 的链有 359 / 176400 个值差 1 LSB。原因在参考一侧：单独的 biquad 滤镜默认选 s16 整数系数路径，后面接浮点滤镜时选 f32 路径，本实现始终是双精度。`bass` 的默认路径同样如此（实测与双精度输出相差最多 2 LSB），不是搁架特有。
+- 测试：`libavfilter/audio_stereo_tools_vectors_test.mbt` 是 9 组 FFmpeg 真实向量（由 `scratch/stereo_tools_fx/gen_vec.py` 转录，检查体在同目录的 `vector_tests.part`，重新生成不会丢）；`cmd/decode-audio/audio_stereo_tools_options_wbtest.mbt` 是三个滤镜的选项解析与非法参数测试，`audio_pass_options_wbtest.mbt` 增加 `lowshelf`/`highshelf` 的解析测试；`audio_deesser.mbt` 和 `audio_stereo_tools.mbt` 各带文档示例。
+- 回归：`libavfilter` wasm-gc 140/140、wasm 141/141；`cmd/decode-audio` wasm-gc 48/48、wasm 48/48；`libavformat` wasm-gc 1428/1428；`moon check` 的 wasm 与 wasm-gc 两个目标都是 0 error；移植署名检查通过 66 个文件。本轮改动未提交。
+- 没做的：`surround` 是基于 STFT 的上混滤镜（加窗实数 FFT + 重叠相加），`libavfilter` 里没有能对齐 `av_tx` 浮点 FFT 的实现，需要单独一片。`dynaudnorm`（1051 行）和 `speechnorm`（605 行）不依赖 FFT，留到下一片。
+
+## §779 语音与动态响度归一化：speechnorm、dynaudnorm（2026-12-11）
+
+- 从 FFmpeg n9.0.3 的 `libavfilter/af_speechnorm.c` 移植 `audio_speechnorm`，接入 `decode-audio --af`。输入按符号相同的连续采样分成「周期项」，同号且长度不超过 `max_period`（采样率 / 10）的采样归为一项；峰值低于 1/32768 的短项不结束，并入后一项。每项由 `next_gain` 给出增益：需要压低时不超过 `state - fall` 且不低于 `1/compression`，需要抬高时不超过 `state + raise`，两者都以 `min(max_expansion, peak/峰值)` 为上限，设了 `rms` 时再以 `rms_value / 均方根` 为限。
+- **参考实现默认走单精度路径。** 实测 `speechnorm` 与 `aformat=sample_fmts=flt,speechnorm` 的输出逐字节相同，与 `dbl` 的不同。所以分析（峰值、平方和）和输出乘法都用 `Float`，增益状态和插值参数用 `Double`，与上游一致。选项名 `raise` 在 MoonBit 里是关键字，库里叫 `raise_amount`，命令行仍是 `raise` / `r`。
+- 从 `libavfilter/af_dynaudnorm.c` 移植 `audio_dynaudnorm`，只用双精度（上游也只接受 DBLP）。帧长是 `llrint(采样率 × 毫秒 / 1000)` 再补成偶数，步进是 `lrint(帧长 × (1 - overlap))`；每个输入帧先排空可输出的帧，再做直流校正、压缩和增益分析；输入结束后上游送入等幅的填充帧（幅值 `peak`，或 `targetrms` 与 `peak` 的较小值），直到所有排队的帧都被放大，输出长度等于输入长度。未做 `curve` 表达式和 `channels` 选择（命令行只接受 `all`）。
+- 移植时踩到并修掉的四处，都与上游逐字对照才找到：
+  - 高斯窗的 `sigma` 用 `filter_size / 2.0`（31 时是 15.5），不是整数除法。
+  - 联动压缩的标准差在声道循环**之前**算一次，阈值平滑也在循环之前更新一次。写进循环里会让后面的声道用到已被压缩的数据。
+  - `setup_compress_thresh` 用 `llrint(x * 2^63) > llrint(...)` 判断还能不能继续加。乘积到 2^63 − 512 起 `llrint` 溢出成负数，循环停止。用双精度直接比较乘积会让阈值越过 1 后停不下来（实测被推到 6.9）。
+  - 分析窗口的长度是 `frame_len × 2`，后半段恒为 0。只有开了 `overlap` 且设了 `targetrms` 时才看得出来：均方根把这串 0 也算进去了。
+- `erf` 核心库没有，复用 `audio_softclip.mbt` 里已有的 `softclip_erf` 级数实现，在这两个滤镜用到的区间（0 到约 1.2）与 glibc 的结果足够接近，s16 输出没有出现差异。
+- 与 FFmpeg 9.0.3 逐字节对拍：`speechnorm`（`scratch/speechnorm_fx/`，25 条命令行）19 条一致；`dynaudnorm`（`scratch/dynaudnorm_fx/`，43 条命令行）42 条一致。覆盖单声道、立体声、5.1、s24、突发和扫描信号，每个选项和短别名，位置参数，以及接 `volume`、`speechnorm` 的串联链。
+- **已知差异**：
+  - `speechnorm=link=1` 的 6 条命令行有少量采样相差最多 72 LSB（例如 30 / 176400、464 / 264600 个值）。联动模式在每段内对增益做线性渐变，渐变的分段点就是参考实现被喂入的帧边界。实测同一个输入用 `asetnsamples` 换 10 种帧长（32 到 16384）得到 10 种不同输出，默认分帧的长度查不到。本实现按整段处理，没有帧边界。
+  - `dynaudnorm,speechnorm` 有 177 / 176400 个值差 1 LSB。原因是格式协商：`dynaudnorm` 只输出双精度，参考在这个链里给 `speechnorm` 选了双精度路径。实测我们的输出与强制单精度的参考（`dynaudnorm,aformat=sample_fmts=flt,speechnorm`）的 MD5 完全相同。
+- 测试：`libavfilter/audio_normalizers_vectors_test.mbt` 是 13 组 FFmpeg 真实向量（`speechnorm` 5 组、`dynaudnorm` 8 组，8000 Hz 的 64 个立体声样本；由 `scratch/normalizers_fx/gen_vec.py` 转录，检查体在同目录的 `vector_tests.part`）。联动模式没有向量，原因同上。`cmd/decode-audio/audio_normalizers_options_wbtest.mbt` 是两个滤镜的选项解析、位置参数顺序、默认值和非法参数。
+- 回归：`libavfilter` wasm-gc 143/143、wasm 144/144；`cmd/decode-audio` 两个目标各 51/51；`libavformat` wasm-gc 1428/1428；`moon check` 的 wasm 与 wasm-gc 两个目标都是 0 error，新文件 0 warning；移植署名检查通过 68 个文件。本轮改动未提交。
+- 对拍脚本注意：docker 里的 `ffmpeg` 会读走循环的标准输入，把 `chains.txt` 的下一行吃掉一部分，要在 `gen.sh` 里加 `-nostdin`。
+- 没做的：`surround` 要先有能对齐 `av_tx` 的实数 FFT；`anull`、`acopy`、`asetnsamples` 可以直接做；`speechnorm` 的双精度路径、biquad 的 s16/f32 路径可以把上面的已知差异对齐。
+
+## §780 直通滤镜：anull、acopy、asetnsamples（2026-12-11）
+
+- `anull` 和 `acopy` 接入 `decode-audio --af`，都是原样输出（本工具只有一个输出，`acopy` 的「复制」等于直通）。两者不带选项，写了选项会报错。
+- `asetnsamples` 接入 `decode-audio --af`。上游按 `n`（默认 1024）把输入重新分帧，`p`（`pad`，**默认是 1**）决定末尾不足一帧的采样是否补零到整帧。本实现按整段 PCM 处理，帧边界不保留，所以只有补零有效果：`p=1` 时在输入末尾补静音到 `n` 的整数倍，`p=0` 时原样输出。输出长度因此可能大于输入。
+- 这个限制只影响依赖帧边界的滤镜。目前只有 `speechnorm=link=1` 依赖（见 §779 的已知差异）。
+- 与 FFmpeg 9.0.3 逐字节对拍（`scratch/passthru_fx/`，9 条命令行）全部一致：单独使用、默认补零、`p=0`、恰好整除、位置参数，以及接 `volume` 和 `anull`、`acopy` 的串联链。
+- 测试：`cmd/decode-audio/audio_normalizers_options_wbtest.mbt` 增加三个滤镜的解析、默认值和非法参数。回归：`cmd/decode-audio` 两个目标各 52/52；`libavfilter` wasm-gc 143/143、wasm 144/144；`libavformat` wasm-gc 1428/1428；`moon check` 两个目标都是 0 error。本轮改动未提交。
+- 没做的：`surround` 要先有能对齐 `av_tx` 的实数 FFT；`channelsplit`、`astats`、`volumedetect` 要改命令行设计。
+
+## §781 biquad 的 s16、s32、f32 精度路径（2026-12-11）
+
+- `audio_biquad_filter` 增加 `precision` 参数（`AudioBiquadPrecision`：`Int16`、`Int32`、`Float`、`Double`，默认 `Double`）。移植 `af_biquads.c` 默认的直接 I 型在另外三种采样格式下的运算：`s16` 是单精度的系数、状态和累加，输入输出是 int16，超出 ±32767/−32768 时削波；`s32` 是双精度运算，输入输出是 int32；`f32` 全程单精度。上游的循环按两个样本展开，奇数长度的最后一个样本用另一种加法顺序，照此实现。
+- 命令行的 `r`/`precision` 接受 `auto`/`-1`、`s16`/`i16`/`0`、`s32`/`i32`/`1`、`f32`/`2`、`f64`/`3`。原来只接受 `f64`。
+- **`auto` 的规则没法简单照搬。** 参考实现里 `auto` 的结果由整条链的格式协商决定（`avfiltergraph.c` 的 `pick_format`、`swap_sample_fmts` 等）：每个滤镜的格式列表先取交集，再按输入格式给输出打分。实测 `treble=g=6` 后面接 `alimiter`、`stereotools`、`aphaser` 等时参考仍走 `s16`，接 `volume`、`speechnorm` 时走 `f32`，接 `vibrato`、`deesser`、`flanger`、`compand`、`dynaudnorm` 时走 `f64`；前面接浮点滤镜时多数走 `f64`。三个以上滤镜串联时还依赖图里的顺序。所以本实现只对简单的链照做：整条链只有 biquad 和接受全部采样格式的滤镜时，按输入位深走 `s16`（`s32` 输入走 `s32`）；再加上 `volume` 时走 `f32`；其余走 `f64`，与原来相同。用户可以用 `precision=` 显式指定。
+- 两个连带修正：
+  - `s32` 路径的结果输出到 s16 时是算术右移 16 位（向负无穷取整），不是四舍五入。实测按截断算与参考 0 个差异，按四舍五入有 66491 / 176400 个值差 1 LSB。只有「最后一个改动的编辑是 `s32` 路径的 biquad」时才这样做：一开始对所有 32 位整数 PCM 输出都截断，结果 s24 输入的 `flanger_s24` 出现了新差异。
+  - `s32` 输入显式走 `s16` 路径时，输入先右移 16 位（同样是向负无穷取整）。
+- biquad 之后的 PCM 域现在是它实际运算的格式（`Signed16`、`Signed32` 或 `Floating`），不再一律记成浮点。
+- **§778 的 9 条已知差异全部对齐**：`scratch/stereo_tools_fx/` 的 55 条命令行现在全部一致。
+- 新的对拍套件 `scratch/biquad_fx/`（`make_chains.py` 生成 `chains.txt`，共 107 条）：11 种 biquad 各自的 `auto`、`f64`、`f32`、`s16`、`s32`，单声道、5.1、s24、突发、扫描、8 位输入，单极点，`t=k`/`t=o` 宽度，`mix`，`normalize`，`csg`，biquad 串联，奇数长度的尾部，位置参数。98 条一致。
+- **已知差异（9 条）**：
+  - 紧邻 `stereotools`、`alimiter` 的 2 条：参考走 `s16`，本实现走 `f64`，属于上面未建模的协商。显式写 `r=s16` 后 `treble,stereotools` 一致（实测），`bass,alimiter` 一致（探针）。
+  - 紧邻 `aresample`、`pan`、`dcshift` 的 5 条，以及 `bass:r=f64,dcshift`、`treble:r=f64,aresample` 2 条：用 `f64` 也同样差，原因在这些滤镜自身，与精度路径无关。
+- 回归对照：用 `git worktree` 检出 HEAD 做基线，`delay_fx` 的 2 条、`merge_fx` 的 2 条失败在基线上同样失败（`aphaser_s24`、`chain_delay`、`amerge_u8`、`amerge_three`），`audio_fx` 的失败集中在 aac、mp3 解码和变速链。本轮没有引入新的失败。
+- 测试：`libavfilter/audio_biquad_vectors_test.mbt` 是 10 组 FFmpeg 真实向量（8000 Hz，64 和 63 个立体声样本，覆盖三种精度的偶数、奇数长度，`mix`，以及一个 s32 输入文件），由 `scratch/biquad_fx/gen_vec.py` 转录。`cmd/decode-audio/audio_pass_options_wbtest.mbt` 增加 `precision` 的解析测试。
+- 回归：`libavfilter` wasm-gc 153/153、wasm 154/154；`cmd/decode-audio` 两个目标各 53/53；`libavformat` wasm-gc 1428/1428；`moon check` 两个目标都是 0 error；移植署名检查通过 68 个文件。本轮改动未提交。
+- 没做的：格式协商的完整移植；`transform` 的另外六种形式（`dii`、`tdi`、`tdii`、`latt`、`svf`、`zdf`）和 `blocksize`，命令行仍只接受 `di` 和 `0`。
+
+## §782 speechnorm 的双精度路径（2026-12-11）
+
+- `audio_speechnorm` 增加 `double_precision` 参数（默认 `false`），移植 `af_speechnorm.c` 的 `dbl` 分支。与单精度分支的差别：周期项的峰值和平方和用双精度累加；符号翻转时新段的峰值起点是 `DBL_MIN`（单精度下它下溢成 0）；增益和联动模式的插值用双精度。
+- 参考实现什么时候选双精度，取决于格式协商。用分别固定成单精度和双精度的两个构建对 52 条命令行取证（`scratch/speechnorm_fx/probe.py`），结果：链里出现 biquad、`alimiter`、`acompressor`、`tremolo`、`vibrato`、`stereotools`、`crossfeed`、`deesser`、`flanger`、`haas`、`compand`、`dynaudnorm` 之一且在 `speechnorm` **之前**，或者 `speechnorm` **之后**跟着 biquad、`vibrato`、`deesser`、`flanger`、`compand`、`dynaudnorm`，就走双精度；其余走单精度。命令行按这条规则选择。52 条里 43 条与参考一致，这 43 条并入了 `scratch/speechnorm_fx/chains.txt`（共 68 条）。
+- 剩下 9 条不一致，原因都不在 `speechnorm` 的精度选择：4 条是 biquad 的 `auto`（§781），2 条是 `loudnorm` 自身，1 条是 `speechnorm,asoftclip`（没有取证），1 条是 `dynaudnorm,speechnorm`（见下），还有 1 条同时含 biquad。
+- **`dynaudnorm,speechnorm` 从 177 个值差 1 LSB 降到 54 个，没有完全对齐。** `speechnorm` 的双精度输出与参考逐位相同（`stereotools,speechnorm` 的 176400 个双精度值完全一致）。残留来自 `dynaudnorm`：它的双精度输出与参考有 167583 / 176400 个值相差约 3 ulp（相对 6.6e-16），是 `softclip_erf` 的级数实现（以及可能的高斯窗 `exp`）与 glibc 的 `erf`/`exp` 之间的舍入差异。`dynaudnorm` 单独输出 s16 时碰巧看不出来，乘上 `speechnorm` 的增益后这些差异在 54 个样本上越过了取整边界。要对齐就得让 `erf` 与参考的 C 库逐位一致。
+- 重构时引入并修掉的一个错误：把 `rms_sum` 改成双精度变量后，单精度路径的累加也变成了双精度，`speechnorm=rms=0.05` 因此差了 1 LSB。单精度路径必须每一步都舍入到 `Float`。
+- 测试：`libavfilter/audio_normalizers_vectors_test.mbt` 增加 2 组双精度向量（共 15 组），参考命令行用 `aformat=sample_fmts=dbl,speechnorm` 强制双精度。`libavfilter` wasm-gc 154/154；`cmd/decode-audio` wasm-gc 53/53。本轮改动未提交。
+- 没做的：`surround` 要先有实数 FFT；biquad 的 `transform` 另外六种形式和 `blocksize`；格式协商的完整移植。
+
+## §783 biquad 的另外六种 transform（2026-12-11）
+
+- `audio_biquad_filter` 增加 `transform` 参数（`AudioBiquadTransform`），移植 `af_biquads.c` 的 `dii`（直接 II 型）、`tdi`（转置直接 I 型）、`tdii`（转置直接 II 型）、`latt`（格型）、`svf`（状态变量）、`zdf`（零延迟）。前五种建立在同一组归一化系数上：`latt` 用 `convert_dir2latt` 的换算，`svf` 用 `convert_dir2svf` 的换算；`zdf` 不用这组系数，按 `convert_dir2zdf` 从频率、增益、宽度直接算，宽度先经 `convert_width2qfactor` 换成 Q。所有形式共用同一套输出逻辑：干湿混合后按采样格式削波。
+- 每种形式有单精度和双精度两份循环，与精度的对应同 §781：`s16`、`f32` 用单精度的系数和状态，`s32`、`f64` 用双精度。循环里乘加的顺序和结合方式照上游的宏逐字移植，包括 `tdii` 里 `b1 * in + w2 + a1 * out` 的加法次序。
+- 连带改动：`f64` 的直接 I 型原来用的是另一种等价写法，现在也改走上游按两个样本展开的写法，与 `s32` 共用同一个循环。s16 输出没有变化。
+- 命令行的 `a`/`transform` 接受 `di`/`0`、`dii`/`1`、`tdi`/`2`、`tdii`/`3`、`latt`/`4`、`svf`/`5`、`zdf`/`6`，原来只接受 `di` 和 `0`。
+- 对拍：`scratch/biquad_fx/` 扩到 374 条命令行（11 种滤镜 × 6 种形式 × `auto`、`f64`、`s16`、`f32`，加上单极点的 `zdf`、混合形式和 `mix`），363 条一致。
+- **已知差异（11 条）**：§781 的 9 条不变；新增 2 条是 `auto` 的未建模情况，参考在 `lowpass=p=1:a=zdf,highpass=p=1:a=zdf` 和 `lowshelf:a=latt:r=f64,bass:a=svf` 这两条链里选了 `f64`，规则给的是 `s16`，各差 1～2 LSB。
+- 测试：`libavfilter/audio_biquad_vectors_test.mbt` 扩到 20 组向量（新增 10 组覆盖六种形式和各档精度）；`cmd/decode-audio/audio_pass_options_wbtest.mbt` 增加 `transform` 的解析测试。本轮改动未提交。
+- 没做的：`blocksize`（分块、正反向滤波和延迟）；格式协商的完整移植，它决定 `auto` 在所有链上的结果。
+
+## §784 biquad 的 blocksize（2026-12-11）
+
+- `audio_biquad_filter` 增加 `block_size` 参数，移植 `af_biquads.c` 的分块模式（`filter_channel` 里的 `block_samples` 分支）。每块的处理是：历史块和当前块拼成 2N 个样本，先用持续的缓存正向滤历史块，把缓存拷一份再正向滤当前块，结果倒序后用清零的缓存反向滤 2N 个样本，再倒回来；只输出前 N 个，最后一块在流结束时输出它的后 N 个里的有效部分。只有一块时直接输出后半段，样本数仍与输入相同。
+- 每档精度先把输入换到自己的量程（`s16`、`s32` 是整数，`f32`、`f64` 是 −1 到 1 的浮点），正向结果按格式削波取整后再参与反向滤波，这与上游把中间结果存回采样缓冲一致。六种形式共用 §783 的循环，状态在调用之间保留（`biquad_run_float`/`biquad_run_double` 增加了起始下标和状态参数）。
+- 命令行的 `b`/`blocksize` 接受 0 到 32768 的整数（上游的选项范围），`allpass` 没有这个选项。
+- 对拍：`scratch/biquad_fx/` 扩到 427 条命令行，新增 53 条 `bq_b_*`（5 种滤镜 × `di`/`zdf`/`latt` × `auto`/`s16`/`f32`，加上 `b=7`、`b=100`、`b=1024`、`b=32768`、单声道、`mix`、`s32` 输入、s24 输入），全部一致；全量 416/427，差的 11 条就是 §783 的已知差异。
+- 测试：`libavfilter/audio_biquad_vectors_test.mbt` 扩到 25 组向量（新增 5 组，其中一组是块比输入还长的单块情况）；`cmd/decode-audio/audio_pass_options_wbtest.mbt` 增加 `blocksize` 的解析测试。本轮改动未提交。
+- 没做的：格式协商的完整移植，它决定 `auto` 在所有链上的结果。

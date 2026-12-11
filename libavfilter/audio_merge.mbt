@@ -164,8 +164,8 @@ pub fn audio_merge(
         }
       } else {
         out_mask = av_channel_layout_default(channels.to_int())
-        if out_mask == 0U && channels > 0 {
-          out_mask = if channels >= 32 {
+        if out_mask == 0U && channels <= 32 {
+          out_mask = if channels == 32 {
             0xffffffffU
           } else {
             (1U << channels) - 1U
@@ -205,18 +205,27 @@ fn merge_channel_from_name(name : String) -> Int {
 
 ///|
 fn merge_channel_index(input_mask : UInt32, input_channels : Int, channel : String) -> Result[Int, String] {
-  if channel.length() > 0 && channel.all(char => char >= '0' && char <= '9') {
-    let index = channel.fold(init=0, (value, digit) => value * 10 + digit.to_int() - 48)
-    if index < 0 || index >= input_channels {
-      return Err("invalid input channel index: \{channel}")
+  if channel_is_index(channel) {
+    let mut index = 0
+    for digit in channel {
+      index = index * 10 + digit.to_int() - 48
+      if index >= input_channels {
+        return Err("invalid channel index: \{channel}")
+      }
     }
     return Ok(index)
   }
   let id = merge_channel_from_name(channel)
-  if id < 0 || input_mask == 0U || ((input_mask >> id) & 1U) != 1U {
-    return Err("invalid input channel: \{channel}")
+  let index = merge_index(merge_channel_ids(input_mask, input_channels), id)
+  if id < 0 || index < 0 {
+    return Err("invalid channel: \{channel}")
   }
-  Ok(merge_index(merge_channel_ids(input_mask, input_channels), id))
+  Ok(index)
+}
+
+///|
+fn channel_is_index(channel : String) -> Bool {
+  !channel.is_empty() && channel.all(char => char >= '0' && char <= '9')
 }
 
 ///|
@@ -275,21 +284,12 @@ pub fn audio_join(
   // The channel ids of each input that no mapping uses, in index order.
   // An input without a layout has no named channels to guess from.
   let unused = Array::makei(inputs.length(), i => {
-    if masks[i] == 0U { [] } else { ids[i].copy() }
+    if ids[i].contains(-1) { [] } else { ids[i].copy() }
   })
   // Remove the channel an input still holds at `position`.
   let take = fn(input : Int, position : Int) -> Unit {
     unused[input] = unused[input][:position].to_owned() +
       unused[input][position + 1:].to_owned()
-  }
-  // The first index of `id` among the unused ids of `input`, -1 if absent.
-  let holding = fn(input : Int, id : Int) -> Int {
-    let position = merge_index(unused[input], id)
-    if position < 0 {
-      -1
-    } else {
-      merge_index(ids[input], id)
-    }
   }
   for source in sources {
     if source is Some((input, index)) {
@@ -299,35 +299,33 @@ pub fn audio_join(
       }
     }
   }
+  // Reserve every same-name match before falling back to arbitrary channels.
   for channel in 0..<outputs {
     if sources[channel] is None {
-      // First an unused channel with the output's name, in input order,
-      // then the first unused channel.
-      let mut found = None
       for input in 0..<inputs.length() {
-        let index = holding(input, output_ids[channel])
-        if index >= 0 {
-          found = Some((input, index))
-          take(input, unused[input].search(output_ids[channel]).unwrap_or(0).to_int())
+        let id = output_ids[channel]
+        if unused[input].search(id) is Some(position) {
+          sources[channel] = Some((input, merge_index(ids[input], id)))
+          take(input, position)
           break
         }
       }
-      if found is None {
-        for input in 0..<inputs.length() {
-          if !unused[input].is_empty() {
-            let index = holding(input, unused[input][0])
-            found = Some((input, index))
-            take(input, 0)
-            break
-          }
+    }
+  }
+  for channel in 0..<outputs {
+    if sources[channel] is None {
+      for input in 0..<inputs.length() {
+        if unused[input].get(0) is Some(id) {
+          sources[channel] = Some((input, merge_index(ids[input], id)))
+          take(input, 0)
+          break
         }
       }
-      guard found is Some(_) else {
+      guard sources[channel] is Some(_) else {
         return Err(
-          "join: could not find input channel for output channel \{merge_channel_names[output_ids[channel]]}",
+          "join: could not find input channel for output channel id \{output_ids[channel]}",
         )
       }
-      sources[channel] = found
     }
   }
   let mut length = inputs[0][0].length()

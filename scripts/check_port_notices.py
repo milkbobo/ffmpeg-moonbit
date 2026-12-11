@@ -11,6 +11,59 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 CHECKS = {
+    "libavfilter/audio_stereo_tools.mbt": [
+        "libavfilter/af_stereotools.c",
+        "libavfilter/af_crossfeed.c",
+        "2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_deesser.mbt": [
+        "libavfilter/af_deesser.c",
+        "MIT licensed and not under the LGPL",
+        "Copyright (c) 2018 Chris Johnson",
+        "Permission is hereby granted, free of charge",
+        'THE SOFTWARE IS PROVIDED "AS IS"',
+    ],
+    "libavfilter/audio_speechnorm.mbt": [
+        "libavfilter/af_speechnorm.c",
+        "Copyright (c) 2020 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_dynaudnorm.mbt": [
+        "libavfilter/af_dynaudnorm.c",
+        "Copyright (c) 2015 LoRd_MuldeR <mulder2@gmx.de>. Some rights reserved.",
+        "Copyright (c) 2020 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_pass_filter.mbt": [
+        "libavfilter/af_biquads.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_channelmap.mbt": [
+        "libavfilter/af_channelmap.c",
+        "Copyright (c) 2012 Google, Inc.",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_compand.mbt": [
+        "libavfilter/af_compand.c",
+        "2007-2010 Rob Sykes",
+        "2012-2013 Andrew Kelly",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_merge.mbt": [
+        "libavfilter/af_amerge.c",
+        "libavfilter/af_join.c",
+        "2011-2012 Mina Naguib",
+        "2012 Marton Balint",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "patented/format_decode/mov_video_seek.mbt": [
         "libavformat/mov.c",
         "2001 Fabrice Bellard",

@@ -73,6 +73,17 @@ test "amerge stops at the shortest input" {
 }
 
 ///|
+test "amerge leaves the mask unspecified when it cannot hold every output" {
+  let (merged, mask) = @libavfilter.audio_merge(
+    [Array::make(32, [0.25]), [[0.5]]],
+    masks=[0U, @libavfilter.AV_CH_LAYOUT_MONO],
+  ).unwrap()
+  assert_eq(merged.length(), 33)
+  assert_eq(merged[32], [0.5])
+  assert_eq(mask, 0U)
+}
+
+///|
 test "amerge rejects broken inputs" {
   assert_true(
     @libavfilter.audio_merge(
@@ -182,4 +193,28 @@ test "join rejects broken maps" {
       out_mask=0x7U,
     ) is Err(_),
   )
+}
+
+///|
+test "join reserves named matches before choosing fallback channels" {
+  let (joined, _) = @libavfilter.audio_join(
+    [[[0.25]], [[0.75]]],
+    masks=[0x2U, 0x4U],
+  ).unwrap()
+  assert_eq(joined, [[0.75], [0.25]])
+}
+
+///|
+test "join rejects absent planes and overflowing channel indices" {
+  for channel in ["FR", "4294967296"] {
+    assert_true(
+      @libavfilter.audio_join(
+        [[[0.25]]],
+        masks=[0x3U],
+        out_mask=0x4U,
+        map=[{ input: 0, channel, output: "FC" }],
+      ) is Err(_),
+    )
+  }
+  assert_true(@libavfilter.audio_join([[[0.0]]], masks=[0U], out_mask=0x80000000U) is Err(_))
 }

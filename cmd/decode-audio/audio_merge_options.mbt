@@ -8,34 +8,34 @@
 // MERCHANTABILITY, FITNESS FOR THE PARTICULAR PURPOSE.
 
 ///|
-/// The bit of a channel name in a layout mask, in `join`'s order.
-fn pcm_channel_bit(name : String) -> Int raise {
+/// The bit of a channel name in the PCM layout mask.
+fn pcm_channel_bit(filter : String, name : String) -> Int raise {
   let names = [
     "FL", "FR", "FC", "LFE", "BL", "BR", "FLC", "FRC", "BC", "SL", "SR", "TC",
     "TFL", "TFC", "TFR", "TBL", "TBC", "TBR",
   ]
   let position = names.search(name.to_upper())
   guard position is Some(bit) else {
-    fail("decode-audio: unsupported join channel \{name}")
+    fail("decode-audio: unsupported \{filter} channel \{name}")
   }
   bit.to_int()
 }
 
 ///|
-/// A layout as FFmpeg spells it: a name such as `5.1`, or channels joined
-/// with `+` such as `FL+FR+FC`.
+/// Parse a layout name such as `5.1` or a list of speakers such as `FL+FR+FC`.
 fn pcm_parse_channel_mask(filter : String, value : String) -> UInt32 raise {
-  if value.contains("+") {
-    let mut mask = 0U
-    for name in value.split("+") {
-      mask = mask | (1U << pcm_channel_bit(name.to_owned()))
-    }
+  if @avfilter.av_channel_layout_from_name(value) is Some(mask) {
     mask
   } else {
-    match @avfilter.av_channel_layout_from_name(value) {
-      Some(mask) => mask
-      None => fail("decode-audio: unsupported \{filter} channel layout \{value}")
+    let mut mask = 0U
+    for name in value.split("+") {
+      let bit = 1U << pcm_channel_bit(filter, name.to_owned())
+      guard (mask & bit) == 0U else {
+        fail("decode-audio: duplicate \{filter} channel \{name}")
+      }
+      mask = mask | bit
     }
+    mask
   }
 }
 
@@ -46,10 +46,12 @@ fn pcm_parse_merge(filter : String, options : String) -> PcmEdit raise {
   let mut layout = ""
   let mut map = ""
   let mappings : Array[@avfilter.AudioJoinMap] = []
-  for
-    pair in pcm_effect_options(filter, options, [
-      "inputs", "layout_mode", "channel_layout", "map",
-    ]) {
+  let keys = if filter == "amerge" {
+    ["inputs", "layout_mode"]
+  } else {
+    ["inputs", "channel_layout", "map"]
+  }
+  for pair in pcm_effect_options(filter, options, keys) {
     let (key, value) = pair
     match key {
       "inputs" => {
@@ -59,9 +61,9 @@ fn pcm_parse_merge(filter : String, options : String) -> PcmEdit raise {
         }
         inputs = count.to_int()
       }
-      "layout_mode" => mode = value
-      "channel_layout" => layout = value
-      "map" => map = value
+      "layout_mode" if filter == "amerge" => mode = value
+      "channel_layout" if filter == "join" => layout = value
+      "map" if filter == "join" => map = value
       _ => fail("decode-audio: unsupported \{filter} option \{key}")
     }
   }
@@ -95,14 +97,35 @@ fn pcm_parse_merge(filter : String, options : String) -> PcmEdit raise {
         stream.all(char => char >= '0' && char <= '9') else {
         fail("decode-audio: invalid join input stream \{stream}")
       }
+      let input = pcm_count(stream.to_owned())
+      guard input < 64L else {
+        fail("decode-audio: invalid join input stream \{stream}")
+      }
       mappings.push({
-        input: stream.fold(init=0, (value, digit) => value * 10 + digit.to_int() - 48),
+        input: input.to_int(),
         channel: channel.to_owned(),
         output: output.to_owned(),
       })
     }
     Join(inputs, mask, mappings)
   }
+}
+
+///|
+fn pcm_parse_channelmap(options : String) -> PcmEdit raise {
+  let mut map = ""
+  let mut mask = 0U
+  for (key, value) in pcm_effect_options("channelmap", options, ["map", "channel_layout"]) {
+    match key {
+      "map" => map = value
+      "channel_layout" => mask = pcm_parse_channel_mask("channelmap", value)
+      _ => fail("decode-audio: unsupported channelmap option \{key}")
+    }
+  }
+  guard map != "" || mask != 0U else {
+    fail("decode-audio: channelmap requires map or channel_layout")
+  }
+  ChannelMap(map, mask)
 }
 
 ///|

@@ -150,8 +150,9 @@ fn compand_segments(
 ///|
 /// Compress or expand the dynamic range. `points` are the transfer function
 /// in dB, with increasing input levels; `attacks` and `decays` are seconds
-/// per channel, the last value covering the remaining channels. `volume` is
-/// the initial detector level in dB and `delay` a look-ahead in seconds.
+/// per channel. Extra values are ignored, and the last pair covers the
+/// remaining channels. `volume` is the initial detector level in dB and
+/// `delay` a look-ahead in seconds.
 ///
 /// ```mbt check
 /// test {
@@ -191,13 +192,14 @@ pub fn audio_compand(
     delay <= 20.0 else {
     return Err("Compand option out of range")
   }
-  guard attacks.length() == decays.length() &&
-    !attacks.is_empty() &&
-    attacks.length() <= samples.length() &&
-    attacks.all(value => value >= 0.0) &&
-    decays.all(value => value >= 0.0) else {
+  let attack_count = attacks.length().min(samples.length())
+  let decay_count = decays.length().min(samples.length())
+  guard attack_count > 0 &&
+    attack_count == decay_count &&
+    attacks[:attack_count].all(value => value >= 0.0) &&
+    decays[:decay_count].all(value => value >= 0.0) else {
     return Err(
-      "Compand needs as many non-negative attacks as decays, at most one pair per channel",
+      "Compand needs as many non-negative attacks as decays for the input channels",
     )
   }
   let segments = match compand_segments(points, soft_knee~, gain~) {
@@ -211,7 +213,7 @@ pub fn audio_compand(
   let frame = 1.0 / sample_rate.to_double()
   Ok(
     samples.mapi((channel, plane) => {
-    let index = channel.min(attacks.length() - 1)
+    let index = channel.min(attack_count - 1)
     let seconds = if attacks[index] > frame {
       1.0 - @math.exp(-1.0 / (sample_rate.to_double() * attacks[index]))
     } else {

@@ -13,6 +13,8 @@ priv enum PcmTrimEnd {
 
 ///|
 priv enum PcmEdit {
+  Null
+  SetSamples(count~ : Int64, pad~ : Bool)
   Trim(PcmEditAmount?, PcmTrimEnd?)
   Delay(Array[PcmEditAmount], repeat_last~ : Bool)
   Pad(PcmEditAmount, minimum~ : Bool)
@@ -33,6 +35,17 @@ priv enum PcmEdit {
   Vibrato(Double, Double)
   ExtraStereo(Float, clip~ : Bool)
   StereoWiden(delay~ : Float, feedback~ : Float, crossfeed~ : Float, drymix~ : Float)
+  StereoTools(PcmStereoTools)
+  Deesser(Double, Double, Double, @avfilter.AudioDeesserMode)
+  SpeechNorm(PcmSpeechNorm)
+  Dynaudnorm(PcmDynaudnorm)
+  Crossfeed(
+    strength~ : Double,
+    range~ : Double,
+    slope~ : Double,
+    level_in~ : Double,
+    level_out~ : Double,
+  )
   Chorus(Array[@avfilter.AudioChorusTap], in_gain~ : Float, out_gain~ : Float)
   Flanger(
     delay~ : Double,
@@ -72,6 +85,7 @@ priv enum PcmEdit {
   )
   Merge(Int32, @avfilter.AudioMergeLayout)
   Join(Int32, UInt32, Array[@avfilter.AudioJoinMap])
+  ChannelMap(String, UInt32)
   Volume(Double)
   SetRate(Int32)
   Tempo(Double)
@@ -479,6 +493,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "allpass" ||
       name == "bass" ||
       name == "treble" ||
+      name == "lowshelf" ||
+      name == "highshelf" ||
       name == "acompressor" ||
       name == "agate" ||
       name == "sidechaincompress" ||
@@ -498,7 +514,15 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "haas" ||
       name == "compand" ||
       name == "amerge" ||
-      name == "join" {
+      name == "join" ||
+      name == "stereotools" ||
+      name == "crossfeed" ||
+      name == "deesser" ||
+      name == "speechnorm" ||
+      name == "dynaudnorm" ||
+      name == "anull" ||
+      name == "acopy" ||
+      name == "asetnsamples" {
       (name, "")
     } else {
       pcm_filter_option(name)
@@ -522,13 +546,26 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "tremolo" | "vibrato" => pcm_parse_modulation(name, options)
       "extrastereo" => pcm_parse_extra_stereo(options)
       "stereowiden" => pcm_parse_stereo_widen(options)
+      "stereotools" => pcm_parse_stereo_tools(options)
+      "crossfeed" => pcm_parse_crossfeed(options)
+      "deesser" => pcm_parse_deesser(options)
+      "speechnorm" => pcm_parse_speechnorm(options)
+      "dynaudnorm" => pcm_parse_dynaudnorm(options)
+      "anull" | "acopy" => {
+        guard options == "" else {
+          fail("decode-audio: \{name} takes no options")
+        }
+        Null
+      }
+      "asetnsamples" => pcm_parse_set_samples(options)
       "chorus" => pcm_parse_chorus(options)
       "flanger" => pcm_parse_flanger(options)
       "aphaser" => pcm_parse_phaser(options)
       "haas" => pcm_parse_haas(options)
       "compand" => pcm_parse_compand(options)
       "amerge" | "join" => pcm_parse_merge(name, options)
-      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" =>
+      "channelmap" => pcm_parse_channelmap(options)
+      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" | "lowshelf" | "highshelf" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
       "asetrate" =>
@@ -545,6 +582,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
     }
     if edit is ExtraStereo(_, ..) ||
       edit is StereoWiden(..) ||
+      edit is StereoTools(_) ||
+      edit is Crossfeed(..) ||
       edit is Haas(_, _, _, ..) {
       edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
@@ -574,11 +613,68 @@ fn decode_audio_apply_edits(
   let mut rate = audio.sample_rate()
   let mut mask = audio.channel_mask()
   // A source without a layout is mixed as the default layout of its count.
-  let assumed = @avfilter.av_channel_layout_default(audio.channels())
+  let mut int32_biquad = false
   for index in 0..<edits.length() {
     let edit = edits[index]
     let previous_rate = rate
+    let assumed = @avfilter.av_channel_layout_default(samples.length())
+    // Upstream's `precision=auto` is settled by the format negotiation of
+    // the whole graph. Only the simple chains are modeled here, as measured
+    // against the reference: biquads and filters that accept every sample
+    // format run in the input depth; adding `volume` makes them float. Any
+    // other neighbor makes the choice depend on that filter's formats, so
+    // the filter keeps double precision there. `precision=` overrides it.
+    let mut biquad_precision : @avfilter.AudioBiquadPrecision = Double
+    match edit {
+      Biquad(filter) =>
+        biquad_precision = filter.precision.unwrap_or(
+          if domain is Floating ||
+            !edits.all(later => later is Biquad(_) || pcm_keeps_sample_format(later)) {
+            if edits.all(later =>
+              later is Biquad(_) ||
+              later is Volume(_) ||
+              pcm_keeps_sample_format(later)) {
+              Float
+            } else {
+              Double
+            }
+          } else if domain is Signed32 {
+            Int32
+          } else {
+            Int16
+          },
+        )
+      _ => ()
+    }
+    // Only a biquad that just ran in s32 leaves a value the output shifts.
+    int32_biquad = edit is Biquad(_) && biquad_precision is Int32
     let result = match edit {
+      Null => Ok(samples)
+      SetSamples(count~, pad~) => {
+        // Whole PCM is one stretch here, so only padding to full frames shows.
+        let length = samples[0].length().to_int64()
+        let missing = if pad && count > 0L {
+          (count - length % count) % count
+        } else {
+          0L
+        }
+        if missing > 0L {
+          let padded = []
+          for plane in samples {
+            let extended = Array::makei(plane.length() + missing.to_int(), i => {
+              if i < plane.length() {
+                plane[i]
+              } else {
+                0.0
+              }
+            })
+            padded.push(extended)
+          }
+          Ok(padded)
+        } else {
+          Ok(samples)
+        }
+      }
       Trim(from, until) => {
         let start = match from {
           Some(amount) => amount.samples(rate)
@@ -698,6 +794,16 @@ fn decode_audio_apply_edits(
         )
       // The inputs were combined before the chain ran.
       Merge(_, _) | Join(_, _, _) => Ok(samples)
+      ChannelMap(map, out_mask) => {
+        let in_mask = if mask == 0U { assumed } else { mask }
+        match @avfilter.audio_channelmap(samples, in_mask~, out_mask~, map~) {
+          Ok((mapped, new_mask)) => {
+            mask = new_mask
+            Ok(mapped)
+          }
+          Err(error) => Err(error)
+        }
+      }
       Compand(attacks, decays, points, soft_knee~, gain~, volume~, delay~) =>
         @avfilter.audio_compand(
           samples,
@@ -714,9 +820,96 @@ fn decode_audio_apply_edits(
         @avfilter.audio_extra_stereo(samples, multiplier~, clip~)
       StereoWiden(delay~, feedback~, crossfeed~, drymix~) =>
         @avfilter.audio_stereo_widen(samples, sample_rate=rate, delay~, feedback~, crossfeed~, drymix~)
-      Biquad(filter) =>
-        @avfilter.audio_biquad_filter(
+      Deesser(intensity, max, frequency, mode) =>
+        @avfilter.audio_deesser(
           samples,
+          sample_rate=rate,
+          intensity~,
+          max~,
+          frequency~,
+          mode~,
+        )
+      StereoTools(tools) =>
+        @avfilter.audio_stereotools(
+          samples,
+          sample_rate=rate,
+          mode=tools.mode,
+          level_in=tools.level_in,
+          level_out=tools.level_out,
+          balance_in=tools.balance_in,
+          balance_out=tools.balance_out,
+          balance_mode_in=tools.balance_mode_in,
+          balance_mode_out=tools.balance_mode_out,
+          softclip=tools.softclip,
+          mute_left=tools.mutel,
+          mute_right=tools.muter,
+          phase_left=tools.phasel,
+          phase_right=tools.phaser,
+          slev=tools.slev,
+          sbal=tools.sbal,
+          mlev=tools.mlev,
+          mpan=tools.mpan,
+          base=tools.base,
+          delay=tools.delay,
+          sclevel=tools.sclevel,
+          phase=tools.phase,
+        )
+      Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
+        @avfilter.audio_crossfeed(
+          samples,
+          sample_rate=rate,
+          strength~,
+          range~,
+          slope~,
+          level_in~,
+          level_out~,
+        )
+      SpeechNorm(norm) =>
+        @avfilter.audio_speechnorm(
+          samples,
+          sample_rate=rate,
+          peak=norm.peak,
+          expansion=norm.expansion,
+          compression=norm.compression,
+          threshold=norm.threshold,
+          raise_amount=norm.raise_amount,
+          fall=norm.fall,
+          invert=norm.invert,
+          link=norm.link,
+          rms=norm.rms,
+          double_precision=pcm_speechnorm_double(edits, index),
+        )
+      Dynaudnorm(norm) =>
+        @avfilter.audio_dynaudnorm(
+          samples,
+          sample_rate=rate,
+          frame_length=norm.frame_length,
+          gaussian_size=norm.gaussian_size,
+          peak=norm.peak,
+          max_gain=norm.max_gain,
+          target_rms=norm.target_rms,
+          coupling=norm.coupling,
+          dc_correction=norm.dc_correction,
+          alt_boundary=norm.alt_boundary,
+          compress=norm.compress,
+          threshold=norm.threshold,
+          overlap=norm.overlap,
+        )
+      Biquad(filter) => {
+        // s32 PCM entering the s16 path is shifted down, which rounds to
+        // minus infinity, not to the nearest sample.
+        let input = if biquad_precision is Int16 && domain is Signed32 {
+          samples.map(plane =>
+            plane.map(value => {
+              let shifted = biquad_shift_s32(value) >> 16
+              shifted.to_double() / 32768.0
+            })
+          )
+        } else {
+          samples
+        }
+        @avfilter.audio_biquad_filter(
+          input,
           filter.kind,
           sample_rate=rate,
           frequency=filter.frequency,
@@ -724,7 +917,11 @@ fn decode_audio_apply_edits(
           width_type=filter.width_type,
           mix=filter.mix,
           normalize=filter.normalize,
+          precision=biquad_precision,
+          transform=filter.transform,
+          block_size=filter.block_size,
         )
+      }
       Volume(gain) => {
         @avfilter.audio_volume(samples, gain)
         Ok(samples)
@@ -740,7 +937,7 @@ fn decode_audio_apply_edits(
       Remap(mask_next) => {
         let source = if mask == 0U { assumed } else { mask }
         guard source != 0U else {
-          Err("aformat needs a channel layout for the \{audio.channels()} input channels")
+          Err("aformat needs a channel layout for the \{samples.length()} input channels")
         }
         if source == mask_next {
           Ok(samples)
@@ -758,7 +955,12 @@ fn decode_audio_apply_edits(
             later is Vibrato(_, _) ||
             later is Chorus(_, ..) ||
             later is Compand(_, _, _, ..) ||
-            later is Haas(_, _, _, ..)
+            later is Haas(_, _, _, ..) ||
+            later is StereoTools(_) ||
+            later is Crossfeed(..) ||
+            later is SpeechNorm(_) ||
+            later is Dynaudnorm(_) ||
+            later is Deesser(_, _, _, _)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -795,7 +997,14 @@ fn decode_audio_apply_edits(
     }
     match edit {
       // These filters use floating-point PCM, as does a real rate change.
-      Volume(_) | Biquad(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | SoftClip(_, ..)
+      // A biquad leaves the PCM in the format it ran in.
+      Biquad(_) =>
+        domain = match biquad_precision {
+          Int16 => Signed16
+          Int32 => Signed32
+          _ => Floating
+        }
+      Volume(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | StereoTools(_) | Crossfeed(..) | Deesser(_, _, _, _) | SpeechNorm(_) | Dynaudnorm(_) | SoftClip(_, ..)
       | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
       DcShift(..) => domain = Signed32
@@ -805,6 +1014,16 @@ fn decode_audio_apply_edits(
       Pan(pan) => mask = pan.out_mask
       _ => ()
     }
+  }
+  // A biquad that ran in s32 drops the low 16 bits on the way to s16, as
+  // swresample shifts it; it is not rounded.
+  if integer_output && int32_biquad {
+    samples = samples.map(plane =>
+      plane.map(value => {
+        let shifted = biquad_shift_s32(value) >> 16
+        shifted.to_double() / 32768.0
+      })
+    )
   }
   let result = audio.with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
   if sidechain is Some(track) && track.read_error() != "" {
@@ -818,4 +1037,74 @@ fn decode_audio_apply_edits(
   } else {
     result
   }
+}
+
+///|
+/// `asetnsamples`: only `p=1` changes the PCM here, by padding its end with
+/// silence to a whole number of frames. Frame boundaries themselves do not
+/// survive in the whole-PCM pipeline.
+fn pcm_parse_set_samples(options : String) -> PcmEdit raise {
+  let filter = "asetnsamples"
+  let mut count = 1024L
+  let mut pad = true
+  for pair in pcm_effect_options(filter, options, ["n", "p"]) {
+    let (key, value) = pair
+    match key {
+      "n" | "nb_samples" =>
+        count = pcm_count(value) catch {
+          _ => fail("decode-audio: \{filter} \{key} expects a sample count, got \{value}")
+        }
+      "p" | "pad" => pad = pcm_effect_flag(filter, key, value)
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  guard count > 0L else { fail("decode-audio: \{filter} n must be positive") }
+  SetSamples(count~, pad~)
+}
+
+///|
+/// The s32 sample a PCM value in [-1, 1) holds.
+fn biquad_shift_s32(value : Double) -> Int64 {
+  let magic = 4503599627370496.0
+  ((value * 2147483648.0 + magic) - magic).to_int64()
+}
+
+///|
+/// The filters that take every sample format, so the format of the PCM
+/// flows through them unchanged.
+fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
+  edit is Null ||
+  edit is SetSamples(..) ||
+  edit is Trim(_, _) ||
+  edit is Pad(_) ||
+  edit is Reverse ||
+  edit is Delay(_) ||
+  edit is Fade(_)
+}
+
+///|
+/// Upstream's speechnorm takes the double path when the format negotiation
+/// meets one of these filters, as measured against the reference: any of
+/// them before, or the narrower set after it. Otherwise it takes the float
+/// path.
+fn pcm_speechnorm_double(edits : Array[PcmEdit], index : Int) -> Bool {
+  edits[:index].any(edit =>
+    pcm_speechnorm_double_neighbor(edit) ||
+    edit is Limit(_) ||
+    edit is Dynamics(_) ||
+    edit is Tremolo(_, _) ||
+    edit is StereoTools(_) ||
+    edit is Crossfeed(..) ||
+    edit is Haas(_, _, _, ..)) ||
+  edits[index + 1:].any(edit => pcm_speechnorm_double_neighbor(edit))
+}
+
+///|
+fn pcm_speechnorm_double_neighbor(edit : PcmEdit) -> Bool {
+  edit is Biquad(_) ||
+  edit is Vibrato(_, _) ||
+  edit is Deesser(_, _, _, _) ||
+  edit is Flanger(..) ||
+  edit is Compand(_, _, _, ..) ||
+  edit is Dynaudnorm(_)
 }
