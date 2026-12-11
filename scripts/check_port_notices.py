@@ -107,6 +107,37 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
+    "libavutil/lfg.mbt": [
+        "libavutil/lfg.c",
+        "Copyright (c) 2008 Michael Niedermayer",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_atilt.mbt": [
+        "libavfilter/af_atilt.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_aemphasis.mbt": [
+        "libavfilter/af_aemphasis.c",
+        "2001-2010 Krzysztof Foltman",
+        "Damien Zammit",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_adecorrelate.mbt": [
+        "libavfilter/af_adecorrelate.c",
+        "2013-2020 Michael Barbour",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_asupercut.mbt": [
+        "libavfilter/af_asupercut.c",
+        "Copyright (c) 2005 Bo",
+        "Copyright (c) 2020 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavfilter/audio_acrusher.mbt": [
         "libavfilter/af_acrusher.c",
         "Copyright (c) Markus Schmidt and Christian Holschuh",

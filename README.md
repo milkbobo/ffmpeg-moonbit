@@ -357,6 +357,10 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `virtualbass=cutoff=250:strength=3` 从立体声中合成一条虚拟低音 LFE：输入先转换为双声道，输出变为 FL、FR、LFE 三声道（2.1），左声道在 `cutoff` 处低通后经 `vb_fun` 整形并以 `strength` 决定的速率调制。双精度计算。
 - `compensationdelay=mm=5:cm=34:m=12:dry=0:wet=1:temp=20` 按声音在指定温度下走过给定距离的时间延迟信号：`m`、`cm`、`mm` 是距离三段，`temp` 是摄氏温度（-50 到 50），`dry`、`wet` 混合原信号与延迟信号（0 到 1）。双精度计算。
 - `acrusher=level_in=1:level_out=1:bits=8:mix=0.5:mode=lin:dc=1:aa=0.5:samples=1:lfo=0:lforange=20:lforate=0.3` 降低比特分辨率：`bits` 是量化位数，`mode` 取 `lin` 或 `log`，`aa` 让量化台阶之间做正弦过渡，`samples` 让每 N 个采样保留一个（采样保持），`lfo=1` 用 `lforate`（Hz）在 `samples ± lforange/2` 范围内摆动保留间隔，`dc` 在量化前后缩放电平。双精度计算，取整照上游走单精度 `roundf`。
+- `atilt=freq=10000:slope=0:width=1000:order=5:level=1` 把频谱按 `slope`（-1 到 1）倾斜：`order` 个一阶节铺在 `freq` 到 `freq + width` 之间，系数双精度设计后按上游默认的单精度路径级联；链在双精度域（如前面有 `dynaudnorm`）时改走双精度。
+- `aemphasis=level_in=1:level_out=1:mode=reproduction:type=cd` 施加或去除历史重放曲线的预/去加重。`mode=production` 是预加重，`reproduction` 是去加重；`type` 取 `col`、`emi`、`bsi`（78 转唱片）、`riaa`、`cd`（默认）、`50fm`、`75fm`、`50kf`、`75kf`。前六类是二阶节加砖墙低通，两个 FM-KF 是 RBJ 高搁架。双精度计算。
+- `adecorrelate=stages=6:seed=-1` 用每声道级联的随机延迟全通节打散声道相关性。`stages` 取 1 到 16，`seed=-1` 在参考里是随机种子（两次运行结果不同），本实现固定用 0x1234ABCD；要与参考逐字节对拍就显式写 `seed=N`。双精度计算。
+- `asupercut=cutoff=20000:order=10:level=1` 切掉截止频率以上的超高频，`order` 取 3 到 20（奇数时含一阶节），截止到达奈奎斯特时原样输出。`asubcut=cutoff=20` 用同一结构切次声；`asuperpass=centerf=1000:order=4:qfactor=1` 和 `asuperstop` 是 Butterworth 带通与带阻，`qfactor` 控制谐振。系数双精度设计，运算按上游默认的单精度；链在双精度域时改走双精度。
 
 ### 音量、变速变调、声道转换与重采样
 

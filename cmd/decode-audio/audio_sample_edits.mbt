@@ -67,6 +67,29 @@ priv enum PcmEdit {
     lforange~ : Double,
     lforate~ : Double,
   )
+  ATilt(
+    freq~ : Double,
+    slope~ : Double,
+    width~ : Double,
+    order~ : Int,
+    level~ : Double,
+    double_precision~ : Bool,
+  )
+  AEmphasis(
+    level_in~ : Double,
+    level_out~ : Double,
+    production~ : Bool,
+    kind~ : @avfilter.AudioEmphasisType,
+  )
+  ADecorrelate(stages~ : Int, seed~ : Int64)
+  ASuperCut(
+    kind~ : @avfilter.AudioSuperCutKind,
+    cutoff~ : Double,
+    order~ : Int,
+    level~ : Double,
+    qfactor~ : Double,
+    double_precision~ : Bool,
+  )
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -557,6 +580,13 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "virtualbass" ||
       name == "compensationdelay" ||
       name == "acrusher" ||
+      name == "atilt" ||
+      name == "aemphasis" ||
+      name == "adecorrelate" ||
+      name == "asupercut" ||
+      name == "asubcut" ||
+      name == "asuperpass" ||
+      name == "asuperstop" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -597,6 +627,11 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "virtualbass" => pcm_parse_virtualbass(options)
       "compensationdelay" => pcm_parse_compensationdelay(options)
       "acrusher" => pcm_parse_acrusher(options)
+      "atilt" => pcm_parse_atilt(options)
+      "aemphasis" => pcm_parse_aemphasis(options)
+      "adecorrelate" => pcm_parse_adecorrelate(options)
+      "asupercut" | "asubcut" | "asuperpass" | "asuperstop" =>
+        pcm_parse_asupercut(name, options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -1056,6 +1091,50 @@ fn decode_audio_apply_edits(
           lforate~,
           sample_rate=rate,
         )
+      ATilt(freq~, slope~, width~, order~, level~, double_precision~) =>
+        @avfilter.audio_atilt(
+          samples,
+          freq~,
+          slope~,
+          width~,
+          order~,
+          level~,
+          sample_rate=rate,
+          double_precision=double_precision ||
+            (domain is Floating && pcm_small_fx_double(edits, index)),
+        )
+      AEmphasis(level_in~, level_out~, production~, kind~) =>
+        @avfilter.audio_aemphasis(
+          samples,
+          level_in~,
+          level_out~,
+          production~,
+          kind~,
+          sample_rate=rate,
+        )
+      ADecorrelate(stages~, seed~) =>
+        @avfilter.audio_adecorrelate(
+          samples,
+          stages~,
+          seed=if seed < 0L {
+            0x1234ABCDU
+          } else {
+            (seed & 0xFFFFFFFFL).to_uint()
+          },
+          sample_rate=rate,
+        )
+      ASuperCut(kind~, cutoff~, order~, level~, qfactor~, double_precision~) =>
+        @avfilter.audio_asupercut(
+          samples,
+          kind~,
+          cutoff~,
+          order~,
+          level~,
+          qfactor~,
+          sample_rate=rate,
+          double_precision=double_precision ||
+            (domain is Floating && pcm_small_fx_double(edits, index)),
+        )
       Biquad(filter) => {
         // s32 PCM entering the s16 path is shifted down, which rounds to
         // minus infinity, not to the nearest sample.
@@ -1128,7 +1207,11 @@ fn decode_audio_apply_edits(
             later is AIntegral(_) ||
             later is VirtualBass(..) ||
             later is CompensationDelay(..) ||
-            later is ACrusher(..)
+            later is ACrusher(..) ||
+            later is ATilt(..) ||
+            later is AEmphasis(..) ||
+            later is ADecorrelate(..) ||
+            later is ASuperCut(..)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -1175,7 +1258,7 @@ fn decode_audio_apply_edits(
       Volume(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | StereoTools(_) | Crossfeed(..) | Deesser(_, _, _, _) | SpeechNorm(_) | Dynaudnorm(_) | SoftClip(_, ..)
       | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
-      Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) =>
+      Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..) =>
         domain = Floating
       VirtualBass(..) => {
         domain = Floating
@@ -1268,7 +1351,11 @@ fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
   edit is AIntegral(_) ||
   edit is VirtualBass(..) ||
   edit is CompensationDelay(..) ||
-  edit is ACrusher(..)
+  edit is ACrusher(..) ||
+  edit is ATilt(..) ||
+  edit is AEmphasis(..) ||
+  edit is ADecorrelate(..) ||
+  edit is ASuperCut(..)
 }
 
 ///|

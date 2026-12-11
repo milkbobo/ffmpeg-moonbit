@@ -1,6 +1,6 @@
-# 采样域与时域小滤镜八件：crystalizer、acontrast、adenorm、aderivative/aintegral、earwax、virtualbass、compensationdelay、acrusher（2026-12-12）
+# 时域小滤镜两批：crystalizer 等八件与 atilt/aemphasis/adecorrelate/asupercut 家族（2026-12-12）
 
-这一片接在 `biquad` 的 blocksize 那一片（`doc/PORTING_HISTORY.md` §784，改动随上一轮提交 `ae0d4a5` 入库）之后。记录在 `doc/PORTING_HISTORY.md` §785。**代码、测试和文档都已写好并验证，本片完成后即提交。**
+这一片接在 `biquad` 的 blocksize 那一片（`doc/PORTING_HISTORY.md` §784，改动随上一轮提交 `ae0d4a5` 入库）之后。记录在 `doc/PORTING_HISTORY.md` §785 和 §786。第一批八件已提交（`6c1890b`），第二批 atilt/aemphasis/adecorrelate/asupercut 家族（§786）验证完成后提交。
 
 ## 这一片做了什么
 
@@ -63,3 +63,26 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 - 可选的后续：让 `sinf`/`erf`/`exp` 与 glibc 逐位一致，可消掉 `acontrast` 的已知差异和 `dynaudnorm,speechnorm` 的残留；格式协商的完整移植。
 
 流程照这一片走：移植 → `scratch/<名字>_fx/` 对拍 → 向量测试 → 选项测试 → README 和 `PORTING_HISTORY.md`。
+
+## 第二批补充（§786，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `atilt` | `af_atilt.c` | `audio_atilt.mbt` | 一阶级联频谱倾斜，单/双精度 |
+| `aemphasis` | `af_aemphasis.c` | `audio_aemphasis.mbt` | 唱片/FM 预去加重曲线，恒双精度 |
+| `adecorrelate` | `af_adecorrelate.c` | `audio_adecorrelate.mbt` | 随机延迟全阶级联，恒双精度，`seed=-1` 参考是随机的 |
+| `asupercut`/`asubcut`/`asuperpass`/`asuperstop` | `af_asupercut.c` | `audio_asupercut.mbt` | 高阶级联 biquad，单/双精度 |
+
+外加 `libavutil/lfg.mbt`（滞后斐波那契发生器，依赖已有 MD5）；`libavfilter` 对 `libavutil` 的依赖从仅测试改为正式导入（别名 `@libavutil`）。
+
+**第二批的坑**（细节见 §786）：
+
+- `av_lfg_init` 的填充循环步长是 4，写成逐个遍历越界崩溃。
+- asupercut 家族的系数数组按固定 10 项分配（带通/带阻的奇数节对设计会写越界一项，上游靠固定数组冗余吃掉）；实测 `asuperstop=order=6` 崩过。
+- aemphasis 的 FM-KF Q 常量：50kf→4750、75kf→3269，抄反整条差 maxdiff 400+。
+- MoonBit 记录推断按字段集全局消歧：新 struct 的字段集与既有 struct（如 SoftClipLowpass）完全相同会让别处的 record 字面量报「Mutiple possible record types」，字段名要错开。
+- 枚举模式匹配里 `field: name` 不是合法语法，用 `field~` 简写；同名二次绑定会撞名，拆 test 块。
+- `UInt` 的 `-`/`&` 组合有 ambiguous_precedence 警告要加括号；`FixedArray` 下标要 Int，`UInt` 用 `reinterpret_as_int`。
+
+**第二批结果**：`scratch/small_fx/` 91 条命令行 85 条一致，新增 25 条全部逐字节一致；向量 29 组全过；`libavfilter` wasm-gc 175/175、`cmd/decode-audio` wasm-gc 85/85；署名检查 81 个文件。
+

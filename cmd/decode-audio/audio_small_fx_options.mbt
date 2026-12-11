@@ -212,3 +212,151 @@ fn pcm_filter_int(
   }
   value
 }
+
+///|
+fn pcm_parse_atilt(options : String) -> PcmEdit raise {
+  let filter = "atilt"
+  let mut freq = 10000.0
+  let mut slope = 0.0
+  let mut width = 1000.0
+  let mut order = 5
+  let mut level = 1.0
+  for pair in pcm_effect_options(filter, options, ["freq", "slope", "width", "order", "level"]) {
+    let (key, value) = pair
+    match key {
+      "freq" => freq = pcm_filter_number(filter, key, value, 20.0, 192000.0)
+      "slope" => slope = pcm_filter_number(filter, key, value, -1.0, 1.0)
+      "width" => width = pcm_filter_number(filter, key, value, 100.0, 10000.0)
+      "order" => order = pcm_filter_int(filter, key, value, 2, 30)
+      "level" => level = pcm_filter_number(filter, key, value, 0.0, 4.0)
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  ATilt(
+    freq~,
+    slope~,
+    width~,
+    order~,
+    level~,
+    double_precision=false,
+  )
+}
+
+///|
+fn pcm_parse_aemphasis(options : String) -> PcmEdit raise {
+  let filter = "aemphasis"
+  let mut level_in = 1.0
+  let mut level_out = 1.0
+  let mut production = false
+  let mut kind : @avfilter.AudioEmphasisType = Cd
+  for
+    pair in pcm_effect_options(filter, options, [
+      "level_in", "level_out", "mode", "type",
+    ]) {
+    let (key, value) = pair
+    match key {
+      "level_in" => level_in = pcm_filter_number(filter, key, value, 0.0, 64.0)
+      "level_out" => level_out = pcm_filter_number(filter, key, value, 0.0, 64.0)
+      "mode" =>
+        production = match value {
+          "reproduction" | "0" => false
+          "production" | "1" => true
+          _ => fail("decode-audio: aemphasis mode must be reproduction or production")
+        }
+      "type" =>
+        kind = match value {
+          "col" | "Columbia" | "0" => Columbia
+          "emi" | "EMI" | "1" => Emi
+          "bsi" | "BSI (78RPM)" | "2" => Bsi78
+          "riaa" | "RIAA" | "3" => Riaa
+          "cd" | "Compact Disc (CD)" | "4" => Cd
+          "50fm" | "50µs (FM)" | "5" => Fm50
+          "75fm" | "75µs (FM)" | "6" => Fm75
+          "50kf" | "50µs (FM-KF)" | "7" => FmKF50
+          "75kf" | "75µs (FM-KF)" | "8" => FmKF75
+          _ => fail("decode-audio: unsupported aemphasis type \{value}")
+        }
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  AEmphasis(
+    level_in~,
+    level_out~,
+    production~,
+    kind~,
+  )
+}
+
+///|
+fn pcm_parse_adecorrelate(options : String) -> PcmEdit raise {
+  let filter = "adecorrelate"
+  let mut stages = 6
+  let mut seed : Int64 = -1L
+  for pair in pcm_effect_options(filter, options, ["stages", "seed"]) {
+    let (key, value) = pair
+    match key {
+      "stages" => stages = pcm_filter_int(filter, key, value, 1, 16)
+      "seed" =>
+        seed = @string.parse_int64(value) catch {
+          _ => fail("decode-audio: \{filter} \{key} expects an integer, got \{value}")
+        }
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  ADecorrelate(stages~, seed~)
+}
+
+///|
+fn pcm_parse_asupercut(name : String, options : String) -> PcmEdit raise {
+  let filter = name
+  let kind : @avfilter.AudioSuperCutKind = match name {
+    "asupercut" => SuperCut
+    "asubcut" => SubCut
+    "asuperpass" => SuperPass
+    _ => SuperStop
+  }
+  let defaults : (Double, Int, Double, Double) = match name {
+    "asupercut" => (20000.0, 10, 1.0, 1.0)
+    "asubcut" => (20.0, 10, 1.0, 1.0)
+    _ => (1000.0, 4, 1.0, 1.0)
+  }
+  let cutoff_range : (Double, Double) = match name {
+    "asupercut" => (20000.0, 192000.0)
+    "asubcut" => (2.0, 200.0)
+    _ => (2.0, 999999.0)
+  }
+  let order_range : (Int, Int) = match name {
+    "asupercut" | "asubcut" => (3, 20)
+    _ => (4, 20)
+  }
+  let level_range : (Double, Double) = match name {
+    "asupercut" | "asubcut" => (0.0, 1.0)
+    _ => (0.0, 2.0)
+  }
+  let mut cutoff = defaults.0
+  let mut order = defaults.1
+  let mut level = defaults.2
+  let mut qfactor = defaults.3
+  for
+    pair in pcm_effect_options(filter, options, [
+      "cutoff", "order", "level", "qfactor",
+    ]) {
+    let (key, value) = pair
+    match key {
+      "cutoff" | "centerf" =>
+        cutoff = pcm_filter_number(filter, key, value, cutoff_range.0, cutoff_range.1)
+      "order" => order = pcm_filter_int(filter, key, value, order_range.0, order_range.1)
+      "level" => level = pcm_filter_number(filter, key, value, level_range.0, level_range.1)
+      "qfactor" => qfactor = pcm_filter_number(filter, key, value, 0.01, 100.0)
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  ASuperCut(
+    kind~,
+    cutoff~,
+    order~,
+    level~,
+    qfactor~,
+    double_precision=false,
+  )
+}

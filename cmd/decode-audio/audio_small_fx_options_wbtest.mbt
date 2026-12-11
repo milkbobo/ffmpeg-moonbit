@@ -352,3 +352,155 @@ test "the small filters reject unknown options" {
     assert_true(invalid, msg=options)
   }
 }
+
+///|
+test "atilt parses its options" {
+  guard decode_audio_parse_edits("atilt=slope=-0.5:freq=2000:order=9:level=0.5")[:]
+    is [
+      ATilt(freq~, slope~, width~, order~, level~, ..),
+    ] else {
+    fail("expected atilt")
+  }
+  assert_eq(freq, 2000.0)
+  assert_eq(slope, -0.5)
+  assert_eq(order, 9)
+  assert_eq(level, 0.5)
+}
+
+///|
+test "atilt keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("atilt")[:]
+    is [
+      ATilt(freq~, slope~, width~, order~, level~, ..),
+    ] else {
+    fail("expected the default options")
+  }
+  assert_eq(freq, 10000.0)
+  assert_eq(slope, 0.0)
+  assert_eq(width, 1000.0)
+  assert_eq(order, 5)
+  assert_eq(level, 1.0)
+}
+
+///|
+test "atilt parses positional options" {
+  guard decode_audio_parse_edits("atilt=1500:0.3")[:]
+    is [
+      ATilt(freq~, slope~, ..),
+    ] else {
+    fail("expected positional atilt options")
+  }
+  assert_eq(freq, 1500.0)
+  assert_eq(slope, 0.3)
+}
+
+///|
+test "aemphasis parses its options" {
+  guard decode_audio_parse_edits("aemphasis=level_in=2:level_out=0.5:type=emi:mode=production")[:]
+    is [
+      AEmphasis(level_in~, level_out~, production~, kind~),
+    ] else {
+    fail("expected aemphasis")
+  }
+  assert_eq(level_in, 2.0)
+  assert_eq(level_out, 0.5)
+  assert_true(production)
+  guard kind is Emi else {
+    fail("expected the emi type")
+  }
+}
+
+///|
+test "aemphasis keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("aemphasis")[:]
+    is [
+      AEmphasis(level_in~, level_out~, production~, kind~),
+    ] else {
+    fail("expected the default options")
+  }
+  assert_eq(level_in, 1.0)
+  assert_eq(level_out, 1.0)
+  assert_false(production)
+  guard kind is Cd else {
+    fail("expected the cd type")
+  }
+}
+
+///|
+test "adecorrelate parses its options" {
+  guard decode_audio_parse_edits("adecorrelate=stages=4:seed=42")[:]
+    is [ADecorrelate(stages~, seed~)] else {
+    fail("expected adecorrelate")
+  }
+  assert_eq(stages, 4)
+  assert_eq(seed, 42L)
+  guard decode_audio_parse_edits("adecorrelate")[:]
+    is [ADecorrelate(stages~, seed~)] else {
+    fail("expected the default options")
+  }
+  assert_eq(stages, 6)
+  assert_eq(seed, -1L)
+}
+
+///|
+test "the supercut family parses its options" {
+  guard decode_audio_parse_edits("asupercut=cutoff=22000:order=5")[:]
+    is [
+      ASuperCut(kind~, cutoff~, order~, level~, qfactor~, ..),
+    ] else {
+    fail("expected asupercut")
+  }
+  guard kind is SuperCut else {
+    fail("expected the asupercut kind")
+  }
+  assert_eq(cutoff, 22000.0)
+  assert_eq(order, 5)
+}
+
+///|
+test "asubcut keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("asubcut")[:]
+    is [
+      ASuperCut(kind~, cutoff~, order~, level~, qfactor~, ..),
+    ] else {
+    fail("expected asubcut defaults")
+  }
+  guard kind is SubCut else {
+    fail("expected the asubcut kind")
+  }
+  assert_eq(cutoff, 20.0)
+  assert_eq(order, 10)
+}
+
+///|
+test "asuperpass parses its options" {
+  guard decode_audio_parse_edits("asuperpass=centerf=800:order=8:qfactor=2")[:]
+    is [
+      ASuperCut(kind~, cutoff~, order~, level~, qfactor~, ..),
+    ] else {
+    fail("expected asuperpass")
+  }
+  guard kind is SuperPass else {
+    fail("expected the asuperpass kind")
+  }
+  assert_eq(cutoff, 800.0)
+  assert_eq(order, 8)
+  assert_eq(qfactor, 2.0)
+}
+
+///|
+test "asuperstop keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("asuperstop")[:]
+    is [
+      ASuperCut(kind~, cutoff~, order~, level~, qfactor~, ..),
+    ] else {
+    fail("expected asuperstop defaults")
+  }
+  guard kind is SuperStop else {
+    fail("expected the asuperstop kind")
+  }
+  assert_eq(cutoff, 1000.0)
+  assert_eq(order, 4)
+  assert_eq(level, 1.0)
+  assert_eq(qfactor, 1.0)
+}
