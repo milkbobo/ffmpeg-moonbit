@@ -1,0 +1,65 @@
+# 采样域与时域小滤镜八件：crystalizer、acontrast、adenorm、aderivative/aintegral、earwax、virtualbass、compensationdelay、acrusher（2026-12-12）
+
+这一片接在 `biquad` 的 blocksize 那一片（`doc/PORTING_HISTORY.md` §784，改动随上一轮提交 `ae0d4a5` 入库）之后。记录在 `doc/PORTING_HISTORY.md` §785。**代码、测试和文档都已写好并验证，本片完成后即提交。**
+
+## 这一片做了什么
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `crystalizer` | `af_crystalizer.c` | `audio_crystalizer.mbt` | 单/双精度两路，负强度走反向，可选裁剪 |
+| `acontrast` | `af_acontrast.c` | `audio_acontrast.mbt` | 无状态 sin 曲线，单/双精度两路 |
+| `adenorm` | `af_adenorm.c` | `audio_adenorm.mbt` | dc/ac/square/pulse 四种图案，单/双精度 |
+| `aderivative`、`aintegral` | `af_aderivative.c` | `audio_aderivative.mbt` | 差分按协商走 s16/s32/单/双精度；积分单/双精度 |
+| `earwax` | `af_earwax.c` | `audio_earwax.mbt` | 仅 s16 双声道 44100 Hz，32 抽头 FIR，单采样延迟 |
+| `virtualbass` | `af_virtualbass.c` | `audio_virtualbass.mbt` | 立体声进、2.1 出，双精度 |
+| `compensationdelay` | `af_compensationdelay.c` | `audio_compensationdelay.mbt` | 距离+温度换算延迟，双精度 |
+| `acrusher` | `af_acrusher.c` | `audio_acrusher.mbt` | lin/log 量化、采样保持、LFO，双精度 |
+
+命令行解析在 `cmd/decode-audio/audio_small_fx_options.mbt`，接入点在 `audio_sample_edits.mbt`（PcmEdit 新变体、`pcm_keeps_sample_format` 扩充、`pcm_small_fx_double` 邻居规则）。
+
+## 别再踩的坑
+
+- **`earwax` 的 FIR 带单采样延迟**。上游的 taps 环形缓冲让当前样本最早出现在**下一个**输出（权重 `filt[31]`），最早的历史样本配 `filt[0]`。零填充必须是完整窗口（32 个），不是 31 个。定位方法是写 `scratch/small_fx/debug_earwax.py` 把上游 C 逐行建模成 Python，与参考 wav 对比。
+- **`acrusher` 的 LFO 写的是 `s->samples` 字段**。采样保持的 `target += s->samples` 和 `target + s->samples >= real + 1` 读的是 LFO 摆动后的**当前值**，不是选项常量。写错时输出在 round 首次变化处（本例第 7140 个采样）开始分叉，节奏仍是 11 个采样一停，光看开头发现不了。
+- **MoonBit 的 `Float::round` 是半数朝上**（-1.5 → -1），C 的 `roundf` 是半数远离零且先转单精度。acrusher 需要的是后者，手写在 `acrusher_roundf`；`Float::round` 那份实测是 `floor(x+0.5)` 语义，别混用。
+- **MoonBit 的 `Float`/`Double` 没有三角和指对方法**，`@math` 包里有 `sin/sinf/cos/tan/atan/exp/ln/pow` 等（`sinf` 是多项式实现，双精度路径用 `@math.sin`），`sqrt` 只在类型上是方法（`x.sqrt()`），`@math.sqrt` 不存在；`exp2` 用 `@math.pow(2.0, x)`。
+- **枚举要 `pub(all) enum`** 才能跨包构造，`pub enum` 是只读的，别的包匹配到构造器会报「Cannot create values of the read-only type」。
+- **PcmEdit 的命名字段变体在模式里用 `field~` 简写绑定**；`field: name` 会按位置参数解析报错；`..` 之后不产生绑定。同一条 test 里两次 guard 绑定同名会撞名，按默认值/位置参数拆成多个 test 块。
+- **`sinf` 与 glibc 有末位 ulp 差**。core 的多项式 `sinf`（与「双精度 sin 再舍入」一致）在个别输入上与 glibc 差 1 ulp，`acontrast` 每条约 0.02% 采样在 s16 取整边界翻 1 LSB。对拍脚本 `compare.py` 里已内置 float32 比较，`gen.sh` 加 `-c:a pcm_f32le` 链可量化。要对齐得复刻 glibc 的 sincosf 多项式。
+- **u8 22050 Hz 的重采样本来就差**：裸 `aresample=44100` 对该输入差 maxdiff 3、27% 采样（既有类别）。`earwax` 接 u8 输入的那条已知差异归因于此，与 earwax 无关。
+- **给 `chains.txt` 写链时，biquad 显式精度用 `r=s16:f=1000` 这种写法**（`r=` 带值后其他选项照常），md5 比较文件会因 WAV 头不同而误报，务必按 PCM 载荷比较。
+- **Git Bash 的 heredoc 会吃内联 Python 的 `\\n`**（这次又踩了一次，gen_vec.py 被写坏过一次，已重写）。改文件的字符串替换用 Python 脚本文件或 Edit 工具。
+- `moon check` 之外，跑 `python scripts/check_port_notices.py`（本轮过了 76 个文件）。向量重跑会覆盖整个测试文件，检查体在 `scratch/small_fx/vector_tests.part`，生成后要数一下 `^test` 的数量。
+- 其余沿用上一份接手文档：别跑 `moon fmt`、docker 挂载点是仓库根对应 `/work`、`moon` 要先加 PATH、测试取整用 `lrint`、对拍脚本 `ffmpeg` 要 `-nostdin`。
+
+## 对拍与复现
+
+脚本在 `scratch/small_fx/`（不在 git 里），输入文件复用 `scratch/audio_fx/`（本轮新增 4 个：`in_s16_stereo_48k.wav`、`in_s16_stereo_64k.wav`、`in_flt_stereo.wav`、`in_dbl_stereo.wav`，由 `make_inputs.py` 生成）：
+
+```bash
+python scratch/small_fx/make_inputs.py
+MSYS_NO_PATHCONV=1 docker run --rm --entrypoint bash -v "D:/project/moonbit:/work" ffmpeg-903-ref:n9.0.3 /work/scratch/small_fx/gen.sh
+python scratch/small_fx/compare.py            # 66 条命令行，60 条一致
+python scratch/small_fx/gen_vec.py script
+# …docker 跑 /work/scratch/small_fx/gen_vec.sh…
+python scratch/small_fx/gen_vec.py            # 转录 20 组向量
+```
+
+**结果**：60/66 逐字节一致；6 条已知差异见 §785（acontrast sinf 末位差 5 条、u8 重采样 1 条）。
+
+**格式协商取证**（probe 脚本没留文件，结论如下）：`lowpass,aderivative`、`lowpass,earwax`、`lowpass,acrusher`、`lowpass,aformat=channel_layouts=stereo`、`lowpass,aresample=44100` 参考走 s16；`volume` 在场走 f32；`alimiter,crystalizer` 走双精度。规则已并入 `pcm_keeps_sample_format` 和 `pcm_small_fx_double`。
+
+## 测试与回归（2026-12-12 实测）
+
+- `libavfilter` wasm-gc 174/174；`cmd/decode-audio` wasm-gc 75/75；`moon check` 两个目标 0 error、新文件 0 warning；`python scripts/check_port_notices.py` 通过 76 个文件。
+- `libavformat` wasm-gc 未在本片改动，提交前跑一遍确认。
+
+## 下一片
+
+- **不需要 FFT、单输出、不改命令行设计的候选**（按上游行数从小到大）：`acontrast` 已做；下一批可以做 `atilt`（261）、`adecorrelate`（245）、`asubboost`（253）、`apulsator`（260，多声道 LFO 声像）、`aexciter`（279）、`aemphasis`（376，RIAA/CD 预/去加重）、`asupercut`（410）、`afreqshift`（404，97 抽头希尔伯特）、`adynamicsmooth`、`adynamicequalizer`、`adrc`、`adeclick`、`mcompand`（647，双频段 compand）、`anlms`/`arls`/`aap`（自适应降噪）、`amultiply`（双输入相乘，参照 sidechaincompress 的 `--mix` 方式）。
+- **要改命令行设计**：`channelsplit`（多输出）、`acrossover`（多输出分频）、`astats`/`volumedetect`/`asdr`/`drmeter`（统计输出）、`replaygain`（读容器标签）。
+- **需要实数/复数 FFT**：`surround`、`apsyclip`、`afftdn`、`afftfilt`、`firequalizer`、`anequalizer`、`headphone`、`afir`、`aspectralstats`、`superequalizer`、`dialoguenhance`、`anlmdn`（FFT）、`afwtdn`（小波）。
+- **外部依赖**：`ladspa`、`lv2`、`sofalizer`、`rubberband`、`bs2b`（外部库）、`whisper`、`arnndn`（模型文件）。
+- 可选的后续：让 `sinf`/`erf`/`exp` 与 glibc 逐位一致，可消掉 `acontrast` 的已知差异和 `dynaudnorm,speechnorm` 的残留；格式协商的完整移植。
+
+流程照这一片走：移植 → `scratch/<名字>_fx/` 对拍 → 向量测试 → 选项测试 → README 和 `PORTING_HISTORY.md`。

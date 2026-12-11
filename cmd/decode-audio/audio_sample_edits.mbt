@@ -39,6 +39,34 @@ priv enum PcmEdit {
   Deesser(Double, Double, Double, @avfilter.AudioDeesserMode)
   SpeechNorm(PcmSpeechNorm)
   Dynaudnorm(PcmDynaudnorm)
+  Crystalizer(mult~ : Float, clip~ : Bool, double_precision~ : Bool)
+  AContrast(contrast~ : Float, double_precision~ : Bool)
+  ADenorm(level~ : Double, kind~ : @avfilter.AudioAdenormKind, double_precision~ : Bool)
+  ADerivative(@avfilter.AudioDerivativePrecision?)
+  AIntegral(double_precision~ : Bool)
+  Earwax
+  VirtualBass(cutoff~ : Double, strength~ : Double)
+  CompensationDelay(
+    mm~ : Int,
+    cm~ : Int,
+    m~ : Int,
+    dry~ : Double,
+    wet~ : Double,
+    temp~ : Int,
+  )
+  ACrusher(
+    level_in~ : Double,
+    level_out~ : Double,
+    bits~ : Double,
+    mix~ : Double,
+    mode~ : @avfilter.AudioCrusherMode,
+    dc~ : Double,
+    aa~ : Double,
+    reduction~ : Double,
+    lfo~ : Bool,
+    lforange~ : Double,
+    lforate~ : Double,
+  )
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -520,6 +548,15 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "deesser" ||
       name == "speechnorm" ||
       name == "dynaudnorm" ||
+      name == "crystalizer" ||
+      name == "acontrast" ||
+      name == "adenorm" ||
+      name == "aderivative" ||
+      name == "aintegral" ||
+      name == "earwax" ||
+      name == "virtualbass" ||
+      name == "compensationdelay" ||
+      name == "acrusher" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -551,6 +588,15 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "deesser" => pcm_parse_deesser(options)
       "speechnorm" => pcm_parse_speechnorm(options)
       "dynaudnorm" => pcm_parse_dynaudnorm(options)
+      "crystalizer" => pcm_parse_crystalizer(options)
+      "acontrast" => pcm_parse_acontrast(options)
+      "adenorm" => pcm_parse_adenorm(options)
+      "aderivative" if options == "" => ADerivative(None)
+      "aintegral" if options == "" => AIntegral(double_precision=false)
+      "earwax" if options == "" => Earwax
+      "virtualbass" => pcm_parse_virtualbass(options)
+      "compensationdelay" => pcm_parse_compensationdelay(options)
+      "acrusher" => pcm_parse_acrusher(options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -579,6 +625,16 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aformat" => pcm_parse_layouts(options)
       "aresample" => pcm_parse_resample(options)
       _ => fail("decode-audio: unsupported audio filter \{filter}")
+    }
+    if edit is Earwax {
+      // earwax negotiates s16 stereo at 44100 Hz only; the reference's
+      // aresample runs both conversions ahead of it.
+      edits.push(Resample(44100))
+      edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
+    }
+    if edit is VirtualBass(..) {
+      // virtualbass negotiates stereo input only.
+      edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
     if edit is ExtraStereo(_, ..) ||
       edit is StereoWiden(..) ||
@@ -895,6 +951,111 @@ fn decode_audio_apply_edits(
           threshold=norm.threshold,
           overlap=norm.overlap,
         )
+      Crystalizer(mult~, clip~, double_precision~) =>
+        @avfilter.audio_crystalizer(
+          samples,
+          mult~,
+          clip~,
+          double_precision=double_precision ||
+            (domain is Floating && pcm_small_fx_double(edits, index)),
+        )
+      AContrast(contrast~, double_precision~) =>
+        @avfilter.audio_acontrast(
+          samples,
+          contrast~,
+          double_precision=double_precision ||
+            (domain is Floating && pcm_small_fx_double(edits, index)),
+        )
+      ADenorm(level~, kind~, double_precision~) =>
+        @avfilter.audio_adenorm(
+          samples,
+          level~,
+          kind~,
+          double_precision=double_precision ||
+            (domain is Floating && pcm_small_fx_double(edits, index)),
+        )
+      ADerivative(precision) =>
+        // Upstream negotiates s16, float, s32 or double from the input
+        // depth, in that order of preference.
+        @avfilter.audio_aderivative(
+          samples,
+          precision=precision.unwrap_or(match domain {
+            Unsigned8 | Signed16 => DerivativeInt16
+            Signed32 => DerivativeInt32
+            Floating =>
+              if pcm_small_fx_double(edits, index) {
+                DerivativeDouble
+              } else {
+                DerivativeFloat
+              }
+          }),
+        )
+      AIntegral(double_precision~) =>
+        @avfilter.audio_aintegral(
+          samples,
+          double_precision=double_precision ||
+            (domain is Floating && pcm_small_fx_double(edits, index)),
+        )
+      Earwax => {
+        // The filter negotiates s16 only; convert a float or s32 chain to
+        // the s16 samples it reads, as swr does.
+        let converted = match domain {
+          Floating =>
+            samples.map(plane =>
+              plane.map(value => @swr.swr_flt_to_s16(value).to_double() / 32768.0),
+            )
+          Signed32 =>
+            samples.map(plane =>
+              plane.map(value => {
+                let shifted = biquad_shift_s32(value) >> 16
+                shifted.to_double() / 32768.0
+              })
+            )
+          _ => samples
+        }
+        @avfilter.audio_earwax(converted)
+      }
+      VirtualBass(cutoff~, strength~) =>
+        @avfilter.audio_virtualbass(samples, cutoff~, strength~, sample_rate=rate)
+      CompensationDelay(mm~, cm~, m~, dry~, wet~, temp~) =>
+        @avfilter.audio_compensationdelay(
+          samples,
+          mm~,
+          cm~,
+          m~,
+          dry~,
+          wet~,
+          temp~,
+          sample_rate=rate,
+        )
+      ACrusher(
+        level_in~,
+        level_out~,
+        bits~,
+        mix~,
+        mode~,
+        dc~,
+        aa~,
+        reduction~,
+        lfo~,
+        lforange~,
+        lforate~,
+      ) =>
+        @avfilter.audio_acrusher(
+          samples,
+          level_in~,
+          level_out~,
+          bits~,
+          mix~,
+          mode~,
+          dc~,
+          aa~,
+          reduction~,
+          lfo~,
+          lforange~,
+          lforate~,
+          sample_rate=rate,
+        )
       Biquad(filter) => {
         // s32 PCM entering the s16 path is shifted down, which rounds to
         // minus infinity, not to the nearest sample.
@@ -960,7 +1121,14 @@ fn decode_audio_apply_edits(
             later is Crossfeed(..) ||
             later is SpeechNorm(_) ||
             later is Dynaudnorm(_) ||
-            later is Deesser(_, _, _, _)
+            later is Deesser(_, _, _, _) ||
+            later is Crystalizer(..) ||
+            later is AContrast(_) ||
+            later is ADenorm(..) ||
+            later is AIntegral(_) ||
+            later is VirtualBass(..) ||
+            later is CompensationDelay(..) ||
+            later is ACrusher(..)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -1007,6 +1175,13 @@ fn decode_audio_apply_edits(
       Volume(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | StereoTools(_) | Crossfeed(..) | Deesser(_, _, _, _) | SpeechNorm(_) | Dynaudnorm(_) | SoftClip(_, ..)
       | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
+      Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) =>
+        domain = Floating
+      VirtualBass(..) => {
+        domain = Floating
+        mask = @avfilter.AV_CH_LAYOUT_2POINT1
+      }
+      Earwax => domain = Signed16
       DcShift(..) => domain = Signed32
       Resample(next) => if next != 0 && next != previous_rate { domain = Floating }
       SetRate(next) => rate = next
@@ -1079,7 +1254,21 @@ fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
   edit is Pad(_) ||
   edit is Reverse ||
   edit is Delay(_) ||
-  edit is Fade(_)
+  edit is Fade(_) ||
+  // A layout rematrix keeps the sample format, as does a rate change; the
+  // small filters that follow run at the depth the chain carries and
+  // convert at their own link.
+  edit is Remap(_) ||
+  edit is Resample(_) ||
+  edit is ADerivative(_) ||
+  edit is Earwax ||
+  edit is Crystalizer(..) ||
+  edit is AContrast(_) ||
+  edit is ADenorm(..) ||
+  edit is AIntegral(_) ||
+  edit is VirtualBass(..) ||
+  edit is CompensationDelay(..) ||
+  edit is ACrusher(..)
 }
 
 ///|
@@ -1107,4 +1296,28 @@ fn pcm_speechnorm_double_neighbor(edit : PcmEdit) -> Bool {
   edit is Flanger(..) ||
   edit is Compand(_, _, _, ..) ||
   edit is Dynaudnorm(_)
+}
+
+///|
+/// The small float-negotiating filters (crystalizer, acontrast, adenorm,
+/// aderivative, aintegral) run in double when the chain arrives in double
+/// precision. As measured against the reference, the same upstream filters
+/// that push speechnorm onto its double path leave the chain in DBLP here.
+fn pcm_small_fx_double(edits : Array[PcmEdit], index : Int) -> Bool {
+  for i in 0..<index {
+    let edit = edits[i]
+    if pcm_speechnorm_double_neighbor(edit) ||
+      edit is Limit(_) ||
+      edit is Dynamics(_) ||
+      edit is Tremolo(_, _) ||
+      edit is StereoTools(_) ||
+      edit is Crossfeed(..) ||
+      edit is Haas(_, _, _, ..) {
+      return true
+    }
+    if edit is SpeechNorm(_) && pcm_speechnorm_double(edits, i) {
+      return true
+    }
+  }
+  false
 }

@@ -350,6 +350,13 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `speechnorm=peak=0.95:expansion=2:compression=2` 把安静的片段放大、响亮的片段压低，让语音音量更均匀。输入按符号相同的连续采样分段，每段一个增益，增益在段与段之间按 `raise`、`fall` 限速变化；`threshold` 配合 `invert=1` 可以只处理低于阈值的部分，`rms` 设定目标均方根电平。按上游默认的单精度路径计算；链里出现 biquad、`alimiter`、`acompressor`、`tremolo`、`vibrato`、`stereotools`、`crossfeed`、`deesser`、`flanger`、`haas`、`compand` 或 `dynaudnorm` 时改走双精度路径，后一组里的 `alimiter`、`acompressor`、`tremolo`、`stereotools`、`crossfeed`、`haas` 只有写在 `speechnorm` 前面才算。`link=1` 让各声道共用增益并在段内渐变，但它的结果取决于参考实现的分帧长度，本实现按整段处理，会有少量采样相差几个 LSB。`channels` 只接受 `all`。
 - `dynaudnorm=framelen=500:gausssize=31:peak=0.95:maxgain=10` 按固定长度的帧做动态响度归一化：每帧算出所需增益，用高斯窗平滑后渐变施加。`framelen` 是帧长（毫秒），`gausssize` 是平滑窗长度（会取成奇数），`targetrms` 设定目标均方根电平，`maxgain` 限制最大放大倍数，`overlap` 让相邻帧重叠，`coupling=0` 让各声道独立，`correctdc=1` 去直流，`compress` 启用软压缩，`threshold` 让峰值不超过它的帧保持原增益。`channels` 只接受 `all`，`curve` 不支持。
 - `anull` 和 `acopy` 原样输出输入，用于占位或调试。`asetnsamples=n=1024:p=1` 在 FFmpeg 里调整每帧的采样数；本实现按整段 PCM 处理，帧边界不保留，所以只有 `p=1`（默认）有效果：输入末尾补静音到 `n` 的整数倍，`p=0` 时原样输出。
+- `crystalizer=i=2:c=1` 用相邻采样的差值做噪声锐化：`i` 是强度（-10 到 10，负值反向），`c=0` 关闭到 ±1 的裁剪。强度为正按上游默认的单精度路径计算，链里在它之前出现 biquad、`alimiter`、`acompressor`、`tremolo`、`vibrato`、`stereotools`、`crossfeed`、`deesser`、`flanger`、`haas`、`compand`、`dynaudnorm` 或双精度路径的 `speechnorm` 时改走双精度。
+- `acontrast=contrast=33` 用 `sin(d + contrast · sin(4d))` 做无状态动态范围整形，`contrast` 取 0 到 100，实际系数是它除以 750。与参考有约万分之四个采样相差 1 LSB，来自单精度 `sinf` 与 glibc 的末位差。
+- `aderivative` 输出相邻采样的一阶差分，`aintegral` 输出累加和。差分按上游协商的格式计算：s16 输入走带裁剪的 16 位差，s24/s32 输入走饱和的 32 位差，浮点输入走单精度，链在双精度域（如前面有 `dynaudnorm`）时走双精度；积分只有单、双精度两条路，默认单精度。
+- `earwax` 用两组 32 抽头 FIR 交叉馈送加宽立体声，只支持 16 位双声道 44100 Hz：输入会先重采样到 44100 并转换为双声道，再按 16 位整数算卷积，输出带上游的单采样延迟。
+- `virtualbass=cutoff=250:strength=3` 从立体声中合成一条虚拟低音 LFE：输入先转换为双声道，输出变为 FL、FR、LFE 三声道（2.1），左声道在 `cutoff` 处低通后经 `vb_fun` 整形并以 `strength` 决定的速率调制。双精度计算。
+- `compensationdelay=mm=5:cm=34:m=12:dry=0:wet=1:temp=20` 按声音在指定温度下走过给定距离的时间延迟信号：`m`、`cm`、`mm` 是距离三段，`temp` 是摄氏温度（-50 到 50），`dry`、`wet` 混合原信号与延迟信号（0 到 1）。双精度计算。
+- `acrusher=level_in=1:level_out=1:bits=8:mix=0.5:mode=lin:dc=1:aa=0.5:samples=1:lfo=0:lforange=20:lforate=0.3` 降低比特分辨率：`bits` 是量化位数，`mode` 取 `lin` 或 `log`，`aa` 让量化台阶之间做正弦过渡，`samples` 让每 N 个采样保留一个（采样保持），`lfo=1` 用 `lforate`（Hz）在 `samples ± lforange/2` 范围内摆动保留间隔，`dc` 在量化前后缩放电平。双精度计算，取整照上游走单精度 `roundf`。
 
 ### 音量、变速变调、声道转换与重采样
 

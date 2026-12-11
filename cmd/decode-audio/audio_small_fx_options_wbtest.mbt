@@ -1,0 +1,354 @@
+// Options adapted from FFmpeg n9.0.3 (D:/project/FFmpeg),
+// libavfilter/af_crystalizer.c, af_acontrast.c, af_adenorm.c,
+// af_aderivative.c, af_earwax.c, af_virtualbass.c,
+// af_compensationdelay.c and af_acrusher.c.
+// MoonBit CLI adaptation by the project contributors, 2026-12-12.
+// Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Distributed WITHOUT ANY WARRANTY, including the implied warranties of
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
+
+///|
+test "crystalizer parses its options" {
+  guard decode_audio_parse_edits("crystalizer=i=-3:c=0")[:]
+    is [Crystalizer(mult~, clip~, double_precision~)] else {
+    fail("expected crystalizer")
+  }
+  assert_eq(mult, -3.0)
+  assert_false(clip)
+  assert_false(double_precision)
+}
+
+///|
+test "crystalizer keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("crystalizer")[:]
+    is [Crystalizer(mult~, clip~, ..)] else {
+    fail("expected the default options")
+  }
+  assert_eq(mult, 2.0)
+  assert_true(clip)
+}
+
+///|
+test "crystalizer parses positional options" {
+  guard decode_audio_parse_edits("crystalizer=0.5:1")[:]
+    is [Crystalizer(mult~, clip~, ..)] else {
+    fail("expected positional crystalizer options")
+  }
+  assert_eq(mult, 0.5)
+  assert_true(clip)
+  let out_of_range = try {
+    ignore(decode_audio_parse_edits("crystalizer=i=11"))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(out_of_range)
+}
+
+///|
+test "acontrast parses its options" {
+  guard decode_audio_parse_edits("acontrast=80")[:]
+    is [AContrast(contrast~, double_precision~)] else {
+    fail("expected acontrast")
+  }
+  assert_eq(contrast, 80.0)
+  assert_false(double_precision)
+}
+
+///|
+test "acontrast keeps the FFmpeg default" {
+  guard decode_audio_parse_edits("acontrast")[:]
+    is [AContrast(contrast~, ..)] else {
+    fail("expected the default options")
+  }
+  assert_eq(contrast, 33.0)
+}
+
+///|
+test "adenorm parses its options" {
+  guard decode_audio_parse_edits("adenorm=level=-100:type=square")[:]
+    is [ADenorm(level~, kind~, double_precision~)] else {
+    fail("expected adenorm")
+  }
+  assert_eq(level, -100.0)
+  guard kind is Square else {
+    fail("expected the square type")
+  }
+  assert_false(double_precision)
+}
+
+///|
+test "adenorm keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("adenorm")[:]
+    is [ADenorm(level~, kind~, ..)] else {
+    fail("expected the default options")
+  }
+  assert_eq(level, -351.0)
+  guard kind is Dc else {
+    fail("expected the dc type")
+  }
+}
+
+///|
+test "adenorm parses positional options" {
+  guard decode_audio_parse_edits("adenorm=-95:ac")[:]
+    is [ADenorm(level~, kind~, ..)] else {
+    fail("expected positional adenorm options")
+  }
+  assert_eq(level, -95.0)
+  guard kind is Ac else {
+    fail("expected the ac type")
+  }
+}
+
+///|
+test "aderivative and aintegral take no options" {
+  guard decode_audio_parse_edits("aderivative")[:] is [ADerivative(None)] else {
+    fail("expected aderivative")
+  }
+  guard decode_audio_parse_edits("aintegral")[:]
+    is [AIntegral(double_precision~)] else {
+    fail("expected aintegral")
+  }
+  assert_false(double_precision)
+}
+
+///|
+test "earwax forces the conversions it negotiates" {
+  // The filter negotiates s16 stereo at 44100 Hz only, so the chain
+  // resamples and rematrixes ahead of it.
+  guard decode_audio_parse_edits("earwax")[:] is [Resample(44100), Remap(_), Earwax] else {
+    fail("expected the forced resample and rematrix ahead of earwax")
+  }
+}
+
+///|
+test "virtualbass parses its options and forces stereo" {
+  guard decode_audio_parse_edits("virtualbass=cutoff=150:strength=1.5")[:]
+    is [Remap(_), VirtualBass(cutoff~, strength~)] else {
+    fail("expected the forced rematrix ahead of virtualbass")
+  }
+  assert_eq(cutoff, 150.0)
+  assert_eq(strength, 1.5)
+}
+
+///|
+test "virtualbass keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("virtualbass")[:]
+    is [Remap(_), VirtualBass(cutoff~, strength~)] else {
+    fail("expected the default options")
+  }
+  assert_eq(cutoff, 250.0)
+  assert_eq(strength, 3.0)
+}
+
+///|
+test "virtualbass parses positional options" {
+  guard decode_audio_parse_edits("virtualbass=200:2")[:]
+    is [Remap(_), VirtualBass(cutoff~, strength~)] else {
+    fail("expected positional virtualbass options")
+  }
+  assert_eq(cutoff, 200.0)
+  assert_eq(strength, 2.0)
+}
+
+///|
+test "compensationdelay parses its options" {
+  guard
+    decode_audio_parse_edits("compensationdelay=mm=5:cm=34:m=12:dry=0.5:wet=0.5:temp=25")[:]
+    is [
+      CompensationDelay(
+        mm~,
+        cm~,
+        m~,
+        dry~,
+        wet~,
+        temp~,
+      ),
+    ] else {
+    fail("expected compensationdelay")
+  }
+  assert_eq(mm, 5)
+  assert_eq(cm, 34)
+  assert_eq(m, 12)
+  assert_eq(dry, 0.5)
+  assert_eq(wet, 0.5)
+  assert_eq(temp, 25)
+}
+
+///|
+test "compensationdelay keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("compensationdelay")[:]
+    is [
+      CompensationDelay(
+        mm~,
+        cm~,
+        m~,
+        dry~,
+        wet~,
+        temp~,
+      ),
+    ] else {
+    fail("expected the default options")
+  }
+  assert_eq(mm, 0)
+  assert_eq(cm, 0)
+  assert_eq(m, 0)
+  assert_eq(dry, 0.0)
+  assert_eq(wet, 1.0)
+  assert_eq(temp, 20)
+}
+
+///|
+test "compensationdelay parses positional options" {
+  guard decode_audio_parse_edits("compensationdelay=1:2:3")[:]
+    is [
+      CompensationDelay(
+        mm~,
+        cm~,
+        m~,
+        dry~,
+        wet~,
+        temp~,
+      ),
+    ] else {
+    fail("expected positional compensationdelay options")
+  }
+  assert_eq(mm, 1)
+  assert_eq(cm, 2)
+  assert_eq(m, 3)
+  // The dry, wet and temperature defaults survive the positional prefix.
+  assert_eq(dry, 0.0)
+  assert_eq(wet, 1.0)
+  assert_eq(temp, 20)
+}
+
+///|
+test "acrusher parses its options" {
+  guard
+    decode_audio_parse_edits(
+      "acrusher=level_in=2:level_out=0.5:bits=6:mix=1:mode=log:dc=2:aa=0.3:samples=3:lfo=1:lforange=40:lforate=0.5",
+    )[:]
+    is [
+      ACrusher(
+        level_in~,
+        level_out~,
+        bits~,
+        mix~,
+        mode~,
+        dc~,
+        aa~,
+        reduction~,
+        lfo~,
+        lforange~,
+        lforate~,
+      ),
+    ] else {
+    fail("expected acrusher")
+  }
+  assert_eq(level_in, 2.0)
+  assert_eq(level_out, 0.5)
+  assert_eq(bits, 6.0)
+  assert_eq(mix, 1.0)
+  guard mode is Logarithmic else {
+    fail("expected the log mode")
+  }
+  assert_eq(dc, 2.0)
+  assert_eq(aa, 0.3)
+  assert_eq(reduction, 3.0)
+  assert_true(lfo)
+  assert_eq(lforange, 40.0)
+  assert_eq(lforate, 0.5)
+}
+
+///|
+test "acrusher keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("acrusher")[:]
+    is [
+      ACrusher(
+        level_in~,
+        level_out~,
+        bits~,
+        mix~,
+        mode~,
+        dc~,
+        aa~,
+        reduction~,
+        lfo~,
+        lforange~,
+        lforate~,
+      ),
+    ] else {
+    fail("expected the default options")
+  }
+  assert_eq(level_in, 1.0)
+  assert_eq(level_out, 1.0)
+  assert_eq(bits, 8.0)
+  assert_eq(mix, 0.5)
+  guard mode is Linear else {
+    fail("expected the lin mode")
+  }
+  assert_eq(dc, 1.0)
+  assert_eq(aa, 0.5)
+  assert_eq(reduction, 1.0)
+  assert_false(lfo)
+  assert_eq(lforange, 20.0)
+  assert_eq(lforate, 0.3)
+}
+
+///|
+test "acrusher parses positional options" {
+  guard decode_audio_parse_edits("acrusher=1:0.9:4:0.7:log")[:]
+    is [
+      ACrusher(
+        level_in~,
+        level_out~,
+        bits~,
+        mix~,
+        mode~,
+        dc~,
+        aa~,
+        reduction~,
+        lfo~,
+        lforange~,
+        lforate~,
+      ),
+    ] else {
+    fail("expected positional acrusher options")
+  }
+  assert_eq(level_in, 1.0)
+  assert_eq(level_out, 0.9)
+  assert_eq(bits, 4.0)
+  assert_eq(mix, 0.7)
+  guard mode is Logarithmic else {
+    fail("expected the log mode")
+  }
+  // The defaults survive the positional prefix.
+  assert_eq(dc, 1.0)
+  assert_eq(aa, 0.5)
+  assert_eq(reduction, 1.0)
+  assert_false(lfo)
+  assert_eq(lforange, 20.0)
+  assert_eq(lforate, 0.3)
+}
+
+///|
+test "the small filters reject unknown options" {
+  let cases = [
+    "crystalizer=x=1",
+    "acontrast=curve=1",
+    "adenorm=type=saw",
+    "virtualbass=gain=2",
+    "compensationdelay=km=5",
+    "acrusher=shaper=1",
+  ]
+  for options in cases {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}
