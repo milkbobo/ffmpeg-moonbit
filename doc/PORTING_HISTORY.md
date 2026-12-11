@@ -21172,3 +21172,17 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 29 组向量（atilt 二组、aemphasis 二组、adecorrelate 显式种子一组、supercut 家族四组；supercut 家族在 44100 Hz 孪生输入上生成——`asupercut` 的选项下限 20000，在 8000 Hz 向量上必然旁路）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加七个滤镜的解析、默认值与位置参数测试。
 - 回归：`libavfilter` wasm-gc 175/175；`cmd/decode-audio` wasm-gc 85/85；`moon check` 两目标 0 error、warning 数不变；移植署名检查通过 81 个文件。
 - 没做的：`aexciter`（过采样激励器）、`asubboost`、`apulsator`、`afreqshift`、`adrc`、`adeclick`、`adynamicequalizer`、`adynamicsmooth`、`mcompand`、`anlms`/`arls`/`aap`、`amultiply`、`axcorrelate` 等见 §785 的清单。
+
+## §787 调制与激励滤镜：apulsator、asubboost、aexciter、afreqshift/aphaseshift（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_apulsator.c`、`af_asubboost.c`、`af_aexciter.c`、`af_afreqshift.c`（后一文件同时注册 `aphaseshift`），共五个滤镜。代码在 `libavfilter/audio_apulsator.mbt`、`audio_asubboost.mbt`、`audio_aexciter.mbt`、`audio_afreqshift.mbt`，命令行解析在新文件 `cmd/decode-audio/audio_modulator_fx_options.mbt`，`PcmEdit` 接线仍在 `audio_sample_edits.mbt`。
+- **asubboost 的反馈项带负号**：上游在滤波循环里先取 `a1 = -s->a1`、`a2 = -s->a2` 再相加，漏掉负号等于反馈极性反了，低通会自激（实测第 12 个采样起指数发散）。
+- **afreqshift 的系数设计**：`k = tan((1 - 2·transition)·π/4)` 先平方，再用平方后的值算 `kksqrt = pow(1 - k·k, 0.25)`（抄成先用未平方的值会得到 NaN 系数）；每个全通链有 `2·order` 节而不是 `order` 节，系数表按 `idx = n/2 + (n%2)·order` 交错排列；设计阶数是 `4·order + 1`。
+- **afreqshift 与 aphaseshift 的旋转角**：`afreqshift` 是时变角 `2π·fmod(shift·(N+n)/rate, 1)`，`aphaseshift` 是固定角 `shift·π`。上游的 float 路径对固定角用的是 double 的 `cos`/`sin`（float 角度提升后再转回 float），照此实现后 `aphaseshift` 逐字节一致；时变角同样用「double 三角函数再转 float」比对 `@math.sinf`/`cosf` 一致得多（20 条命令行从全错降到 14 条一致）。
+- **精度协商**（探针结论）：`afreqshift` 接受 FLTP 和 DBLP，整数与浮点输入走单精度；双精度 PCM 输入（`pcm_f64*`）或链在双精度域时走双精度；它前面只有一个 biquad 时仍走单精度（`lowpass=f=1000,afreqshift` 与 `aformat=sample_fmts=fltp,lowpass=f=1000,afreqshift` 同哈希），所以 `pcm_small_fx_double` 加了 `biquads=false` 开关。反过来，biquad 后面跟 `afreqshift` 时 biquad 自己走单精度：`afreqshift` 不在 `pcm_keeps_sample_format` 里，而是和 `volume` 同类。`pcm_small_fx_double` 另加 `source_double~`：双精度 PCM 输入时 `crystalizer`、`atilt`、`asupercut`、`aderivative` 也走双精度（四条双精度输入命令行逐字节一致）。`apulsator`、`asubboost`、`aexciter` 是单一 DBL/DBLP，恒为双精度。
+- `apulsator` 只收立体声，命令行在它前面自动插 `Remap(STEREO)`（与 virtualbass 同处）。`asubboost=channels=` 接受布局名（`all` 或 `av_channel_layout_from_name` 认得的名字），不收 `FL|FR` 这种逐声道写法。
+- **aexciter 的选项可以超过奈奎斯特**：`freq` 上限 12000、`ceil` 下限 9999，在 8000 Hz 输入上都会让滤波器落到不稳定区；上游同样发散（输出削顶），两边只是削顶符号不同。向量因此用 `freq=3000`、不开 `ceil`。
+- 对拍：`scratch/small_fx/` 扩到 148 条命令行，136 条一致。新增 57 条：`apulsator` 14 条、`asubboost` 13 条、`aexciter` 11 条、四个滤镜的双精度输入 4 条全部逐字节一致；`afreqshift` 14 条里 9 条一致、`aphaseshift` 6 条里 5 条一致，差的 6 条都只差 1 LSB（少数角度上 glibc 的 `sinf` 与正确舍入值差末位，经全通链放大，与 §785 的 acontrast 同类）。已知差异合计 12 条：§785 的 6 条加这 6 条。
+- 回归：`libavfilter` wasm-gc 182/182、wasm 183/183；`cmd/decode-audio` 两目标各 92/92；`libavformat` wasm-gc 1386/1386（与 HEAD 基线相同）；`moon check` 两目标 0 error、wasm-gc 警告 301 降到 299；移植署名检查通过 85 个文件。
+- 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 38 组向量（apulsator 二组、asubboost 二组、aexciter 二组、afreqshift 单/双精度各一组、aphaseshift 一组）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加七个测试：四个滤镜的解析、默认值、位置参数、毫秒转赫兹、越界拒绝，以及 `apulsator` 前的立体声重排。
+- 没做的：`adrc`、`adeclick`、`adynamicequalizer`、`adynamicsmooth`、`mcompand`、`anlms`/`arls`/`aap`、`amultiply`、`axcorrelate`、`aiir`；要改命令行设计或要 FFT 的清单见 §785。

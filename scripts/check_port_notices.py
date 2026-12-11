@@ -138,6 +138,28 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
+    "libavfilter/audio_apulsator.mbt": [
+        "libavfilter/af_apulsator.c",
+        "Copyright (c) 2001-2010 Krzysztof Foltman",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_asubboost.mbt": [
+        "libavfilter/af_asubboost.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_aexciter.mbt": [
+        "libavfilter/af_aexciter.c",
+        "Copyright (c) Markus Schmidt and Christian Holschuh",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_afreqshift.mbt": [
+        "libavfilter/af_afreqshift.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavfilter/audio_acrusher.mbt": [
         "libavfilter/af_acrusher.c",
         "Copyright (c) Markus Schmidt and Christian Holschuh",

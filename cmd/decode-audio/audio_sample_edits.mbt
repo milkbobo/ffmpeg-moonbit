@@ -90,6 +90,45 @@ priv enum PcmEdit {
     qfactor~ : Double,
     double_precision~ : Bool,
   )
+  APulsator(
+    level_in~ : Double,
+    level_out~ : Double,
+    mode~ : @avfilter.AudioPulsatorMode,
+    amount~ : Double,
+    offset_l~ : Double,
+    offset_r~ : Double,
+    width~ : Double,
+    timing~ : @avfilter.AudioPulsatorTiming,
+    freq~ : Double,
+  )
+  ASubBoost(
+    dry~ : Double,
+    wet~ : Double,
+    boost~ : Double,
+    decay~ : Double,
+    feedback~ : Double,
+    cutoff~ : Double,
+    slope~ : Double,
+    delay~ : Double,
+    channels~ : UInt32,
+  )
+  AExciter(
+    level_in~ : Double,
+    level_out~ : Double,
+    amount~ : Double,
+    drive~ : Double,
+    blend~ : Double,
+    freq~ : Double,
+    ceil~ : Double,
+    listen~ : Bool,
+  )
+  AFreqShift(
+    shift~ : Double,
+    level~ : Double,
+    order~ : Int,
+    phase_only~ : Bool,
+    double_precision~ : Bool,
+  )
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -587,6 +626,11 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "asubcut" ||
       name == "asuperpass" ||
       name == "asuperstop" ||
+      name == "apulsator" ||
+      name == "asubboost" ||
+      name == "aexciter" ||
+      name == "afreqshift" ||
+      name == "aphaseshift" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -632,6 +676,10 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "adecorrelate" => pcm_parse_adecorrelate(options)
       "asupercut" | "asubcut" | "asuperpass" | "asuperstop" =>
         pcm_parse_asupercut(name, options)
+      "apulsator" => pcm_parse_apulsator(options)
+      "asubboost" => pcm_parse_asubboost(options)
+      "aexciter" => pcm_parse_aexciter(options)
+      "afreqshift" | "aphaseshift" => pcm_parse_afreqshift(name, options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -667,8 +715,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       edits.push(Resample(44100))
       edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
-    if edit is VirtualBass(..) {
-      // virtualbass negotiates stereo input only.
+    if edit is VirtualBass(..) || edit is APulsator(..) {
+      // virtualbass and apulsator negotiate stereo input only.
       edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
     if edit is ExtraStereo(_, ..) ||
@@ -705,6 +753,8 @@ fn decode_audio_apply_edits(
   let mut mask = audio.channel_mask()
   // A source without a layout is mixed as the default layout of its count.
   let mut int32_biquad = false
+  // Double PCM input stays double through the filters that accept it.
+  let source_double = audio.codec_id().has_prefix("pcm_f64")
   for index in 0..<edits.length() {
     let edit = edits[index]
     let previous_rate = rate
@@ -724,7 +774,8 @@ fn decode_audio_apply_edits(
             if edits.all(later =>
               later is Biquad(_) ||
               later is Volume(_) ||
-              pcm_keeps_sample_format(later)) {
+              later is AFreqShift(..) ||
+            pcm_keeps_sample_format(later)) {
               Float
             } else {
               Double
@@ -944,6 +995,60 @@ fn decode_audio_apply_edits(
           delay=tools.delay,
           sclevel=tools.sclevel,
           phase=tools.phase,
+        )
+      APulsator(level_in~, level_out~, mode~, amount~, offset_l~, offset_r~, width~, timing~, freq~) =>
+        @avfilter.audio_apulsator(
+          samples,
+          level_in~,
+          level_out~,
+          mode~,
+          amount~,
+          offset_l~,
+          offset_r~,
+          width~,
+          timing~,
+          freq~,
+          sample_rate=rate,
+        )
+      ASubBoost(dry~, wet~, boost~, decay~, feedback~, cutoff~, slope~, delay~, channels~) =>
+        @avfilter.audio_asubboost(
+          samples,
+          dry~,
+          wet~,
+          boost~,
+          decay~,
+          feedback~,
+          cutoff~,
+          slope~,
+          delay~,
+          channels~,
+          channel_mask=if mask != 0U { mask } else { assumed },
+          sample_rate=rate,
+        )
+      AExciter(level_in~, level_out~, amount~, drive~, blend~, freq~, ceil~, listen~) =>
+        @avfilter.audio_aexciter(
+          samples,
+          level_in~,
+          level_out~,
+          amount~,
+          drive~,
+          blend~,
+          freq~,
+          ceil~,
+          listen~,
+          sample_rate=rate,
+        )
+      AFreqShift(shift~, level~, order~, phase_only~, double_precision~) =>
+        @avfilter.audio_afreqshift(
+          samples,
+          shift~,
+          level~,
+          order~,
+          phase_only~,
+          sample_rate=rate,
+          double_precision=double_precision ||
+            (domain is Floating &&
+              pcm_small_fx_double(edits, index, source_double~, biquads=false)),
         )
       Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
         @avfilter.audio_crossfeed(
@@ -1211,7 +1316,11 @@ fn decode_audio_apply_edits(
             later is ATilt(..) ||
             later is AEmphasis(..) ||
             later is ADecorrelate(..) ||
-            later is ASuperCut(..)
+            later is ASuperCut(..) ||
+            later is APulsator(..) ||
+            later is ASubBoost(..) ||
+            later is AExciter(..) ||
+            later is AFreqShift(..)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -1258,7 +1367,8 @@ fn decode_audio_apply_edits(
       Volume(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | StereoTools(_) | Crossfeed(..) | Deesser(_, _, _, _) | SpeechNorm(_) | Dynaudnorm(_) | SoftClip(_, ..)
       | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
-      Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..) =>
+      Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
+      | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..) =>
         domain = Floating
       VirtualBass(..) => {
         domain = Floating
@@ -1355,7 +1465,10 @@ fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
   edit is ATilt(..) ||
   edit is AEmphasis(..) ||
   edit is ADecorrelate(..) ||
-  edit is ASuperCut(..)
+  edit is ASuperCut(..) ||
+  edit is APulsator(..) ||
+  edit is ASubBoost(..) ||
+  edit is AExciter(..)
 }
 
 ///|
@@ -1389,11 +1502,21 @@ fn pcm_speechnorm_double_neighbor(edit : PcmEdit) -> Bool {
 /// The small float-negotiating filters (crystalizer, acontrast, adenorm,
 /// aderivative, aintegral) run in double when the chain arrives in double
 /// precision. As measured against the reference, the same upstream filters
-/// that push speechnorm onto its double path leave the chain in DBLP here.
-fn pcm_small_fx_double(edits : Array[PcmEdit], index : Int) -> Bool {
+/// that push speechnorm onto its double path leave the chain in DBLP here;
+/// afreqshift alone ignores a biquad ahead of it and stays float.
+fn pcm_small_fx_double(
+  edits : Array[PcmEdit],
+  index : Int,
+  source_double~ : Bool = false,
+  biquads~ : Bool = true,
+) -> Bool {
+  if source_double {
+    return true
+  }
   for i in 0..<index {
     let edit = edits[i]
-    if pcm_speechnorm_double_neighbor(edit) ||
+    if (biquads || !(edit is Biquad(_))) &&
+      pcm_speechnorm_double_neighbor(edit) ||
       edit is Limit(_) ||
       edit is Dynamics(_) ||
       edit is Tremolo(_, _) ||

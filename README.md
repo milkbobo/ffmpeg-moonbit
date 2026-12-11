@@ -361,6 +361,10 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `aemphasis=level_in=1:level_out=1:mode=reproduction:type=cd` 施加或去除历史重放曲线的预/去加重。`mode=production` 是预加重，`reproduction` 是去加重；`type` 取 `col`、`emi`、`bsi`（78 转唱片）、`riaa`、`cd`（默认）、`50fm`、`75fm`、`50kf`、`75kf`。前六类是二阶节加砖墙低通，两个 FM-KF 是 RBJ 高搁架。双精度计算。
 - `adecorrelate=stages=6:seed=-1` 用每声道级联的随机延迟全通节打散声道相关性。`stages` 取 1 到 16，`seed=-1` 在参考里是随机种子（两次运行结果不同），本实现固定用 0x1234ABCD；要与参考逐字节对拍就显式写 `seed=N`。双精度计算。
 - `asupercut=cutoff=20000:order=10:level=1` 切掉截止频率以上的超高频，`order` 取 3 到 20（奇数时含一阶节），截止到达奈奎斯特时原样输出。`asubcut=cutoff=20` 用同一结构切次声；`asuperpass=centerf=1000:order=4:qfactor=1` 和 `asuperstop` 是 Butterworth 带通与带阻，`qfactor` 控制谐振。系数双精度设计，运算按上游默认的单精度；链在双精度域时改走双精度。
+- `apulsator=level_in=1:level_out=1:mode=sine:amount=1:offset_l=0:offset_r=0.5:width=1:timing=hz:hz=2` 用两个低频振荡器在左右声道间摆动声像，`mode` 取 `sine`、`triangle`、`square`、`sawup`、`sawdown`；`timing=bpm`、`ms`、`hz` 选择 `bpm=`、`ms=`、`hz=` 哪个生效。只收立体声，其他布局会先转成立体声。双精度计算。
+- `asubboost=dry=1:wet=1:boost=2:decay=0:feedback=0.9:cutoff=100:slope=0.5:delay=20:channels=all` 用反馈梳状滤波器提升低频，`delay` 是梳状延迟的毫秒数，`boost` 是增益上限。`channels` 取布局名（如 `stereo`、`3.0`）时只处理这些声道。双精度计算。
+- `aexciter=level_in=1:level_out=1:amount=1:drive=8.5:blend=0:freq=7500:ceil=9999:listen=0` 给 `freq` 以上的频段添加谐波，`drive` 控制谐波量，`listen=1` 只听谐波。双精度计算。
+- `afreqshift=shift=0:level=1:order=8` 把整个频谱平移 `shift` 赫兹，`aphaseshift=shift=0:level=1:order=8` 给信号加固定相移（`shift` 取 -1 到 1）。两条全通链默认单精度，链在双精度域时改走双精度。
 
 ### 音量、变速变调、声道转换与重采样
 

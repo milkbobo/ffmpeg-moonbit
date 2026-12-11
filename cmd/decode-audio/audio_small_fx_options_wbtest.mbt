@@ -504,3 +504,120 @@ test "asuperstop keeps the FFmpeg defaults" {
   assert_eq(level, 1.0)
   assert_eq(qfactor, 1.0)
 }
+
+///|
+test "apulsator parses its options and asks for stereo" {
+  guard decode_audio_parse_edits("apulsator=0.5:2:square:amount=0.5:timing=bpm:bpm=120:width=0.5")[:]
+    is [
+      Remap(@avfilter.AV_CH_LAYOUT_STEREO),
+      APulsator(level_in~, level_out~, mode~, amount~, offset_l~, offset_r~, width~, timing~, freq~),
+    ] else {
+    fail("expected apulsator behind a stereo remap")
+  }
+  assert_eq(level_in, 0.5)
+  assert_eq(level_out, 2.0)
+  guard mode is Square else {
+    fail("expected the square mode")
+  }
+  assert_eq(amount, 0.5)
+  assert_eq(offset_r, 0.5)
+  assert_eq(width, 0.5)
+  guard timing is Bpm else {
+    fail("expected the bpm timing")
+  }
+  assert_eq(freq, 2.0)
+}
+
+///|
+test "apulsator converts milliseconds to hertz" {
+  guard decode_audio_parse_edits("apulsator=timing=ms:ms=250")[:]
+    is [
+      Remap(_),
+      APulsator(level_in~, level_out~, mode~, amount~, offset_l~, offset_r~, width~, timing~, freq~),
+    ] else {
+    fail("expected apulsator")
+  }
+  guard timing is Ms && mode is Sine else {
+    fail("expected the ms timing and the sine mode")
+  }
+  assert_eq(freq, 4.0)
+}
+
+///|
+test "asubboost parses its options and its channel layout" {
+  guard decode_audio_parse_edits("asubboost=boost=6:channels=stereo:delay=50")[:]
+    is [
+      ASubBoost(dry~, wet~, boost~, decay~, feedback~, cutoff~, slope~, delay~, channels~),
+    ] else {
+    fail("expected asubboost")
+  }
+  assert_eq(boost, 6.0)
+  assert_eq(channels, 0x3U)
+  assert_eq(delay, 50.0)
+  assert_eq(feedback, 0.9)
+}
+
+///|
+test "asubboost keeps every channel by default" {
+  guard decode_audio_parse_edits("asubboost")[:]
+    is [
+      ASubBoost(dry~, wet~, boost~, decay~, feedback~, cutoff~, slope~, delay~, channels~),
+    ] else {
+    fail("expected asubboost defaults")
+  }
+  assert_eq(channels, 0U)
+  assert_eq(slope, 0.5)
+}
+
+///|
+test "aexciter parses its options" {
+  guard decode_audio_parse_edits("aexciter=1:2:0.4:drive=4:blend=-2:listen=1")[:]
+    is [
+      AExciter(level_in~, level_out~, amount~, drive~, blend~, freq~, ceil~, listen~),
+    ] else {
+    fail("expected aexciter")
+  }
+  assert_eq(level_out, 2.0)
+  assert_eq(amount, 0.4)
+  assert_eq(drive, 4.0)
+  assert_eq(blend, -2.0)
+  assert_true(listen)
+  assert_eq(freq, 7500.0)
+  assert_eq(ceil, 9999.0)
+}
+
+///|
+test "afreqshift and aphaseshift parse their options" {
+  guard decode_audio_parse_edits("afreqshift=1000:level=0.5:order=12")[:]
+    is [AFreqShift(shift~, level~, order~, phase_only~, ..)] else {
+    fail("expected afreqshift")
+  }
+  assert_eq(shift, 1000.0)
+  assert_eq(level, 0.5)
+  assert_eq(order, 12)
+  assert_false(phase_only)
+  guard decode_audio_parse_edits("aphaseshift=shift=-0.25")[:]
+    is [AFreqShift(shift~, level~, order~, phase_only~, ..)] else {
+    fail("expected aphaseshift")
+  }
+  assert_eq(shift, -0.25)
+  assert_eq(order, 8)
+  assert_true(phase_only)
+}
+
+///|
+test "the modulator filters reject out of range options" {
+  for options in [
+      "apulsator=mode=noise", "apulsator=hz=200", "asubboost=channels=nope",
+      "asubboost=boost=0.5", "aexciter=drive=0.05", "afreqshift=order=17",
+      "aphaseshift=shift=2",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}

@@ -86,3 +86,27 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 
 **第二批结果**：`scratch/small_fx/` 91 条命令行 85 条一致，新增 25 条全部逐字节一致；向量 29 组全过；`libavfilter` wasm-gc 175/175、`cmd/decode-audio` wasm-gc 85/85；署名检查 81 个文件。
 
+
+## 第三批补充（§787，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `apulsator` | `af_apulsator.c` | `audio_apulsator.mbt` | 双 LFO 声像，恒双精度，只收立体声（自动重排） |
+| `asubboost` | `af_asubboost.c` | `audio_asubboost.mbt` | 反馈梳状低频提升，恒双精度，`channels=` 只收布局名 |
+| `aexciter` | `af_aexciter.c` | `audio_aexciter.mbt` | 非对称软削波加谐波，恒双精度 |
+| `afreqshift`/`aphaseshift` | `af_afreqshift.c` | `audio_afreqshift.mbt` | 希尔伯特全通链对，单/双精度 |
+
+命令行解析在新文件 `cmd/decode-audio/audio_modulator_fx_options.mbt`。
+
+**第三批的坑**（细节见 §787）：
+
+- asubboost 循环里的 `a1`、`a2` 是取负后的，漏负号会自激。
+- afreqshift 的 `k` 先平方再算 `kksqrt`；每个全通链 `2·order` 节；`afreqshift` 是时变角，`aphaseshift` 是固定角。
+- float 路径的三角函数用「double 算再转 float」比 `@math.sinf`/`cosf` 更贴近参考。
+- MoonBit：结构体字面量在语句开头要写成 `let x : T = {…}`，字段间要逗号；`a..<b * 2` 要加括号；`x % 1.0` 可当 `fmod`；没有 `1e-15` 这种字面量；实参里写 `name~` 是简写标签，要引用同名变量得写 `name=name`。
+- rm-guard 钩子会拦下含 `rd(` 的整条命令（连 heredoc 一起），Python 辅助函数别叫 `rd`。
+- 一条 Bash 命令太长会被截断，长脚本用 Write 工具落盘再执行。
+
+**第三批结果**：`scratch/small_fx/` 148 条命令行 136 条一致（12 条已知差异：§785 的 6 条 + afreqshift 系 6 条 1 LSB）；向量 38 组全过；`libavfilter` wasm-gc 182/182、wasm 183/183，`cmd/decode-audio` 两目标各 92/92，`libavformat` wasm-gc 1386/1386；署名检查 85 个文件。
+
+**第四批候选**（不需要 FFT、单输出、不改命令行设计）：`adrc`、`adeclick`、`adynamicequalizer`、`adynamicsmooth`、`mcompand`（647，双频段 compand）、`anlms`/`arls`/`aap`（自适应降噪）、`aiir`、`amultiply`（双输入相乘，参照 `--mix` 方式）、`axcorrelate`。
