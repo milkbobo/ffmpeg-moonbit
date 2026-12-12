@@ -254,3 +254,9 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 **第十批结果**：`scratch/arls_fx/` 13 条链全部逐字节一致；向量 6 组全过；`libavfilter` wasm 214/214、wasm-gc 213/213，`cmd/decode-audio` 两目标各 114/114；警告 260 不变。
 
 **下一批候选**：多输出 `channelsplit`/`acrossover`（CLI 后缀展开设计已按推荐记录，未获用户确认）与统计类 `astats`/`volumedetect`/`asdr`/`drmeter`/`silencedetect`/`ashowinfo`（照抄上游 stderr 格式，同样未确认）；FFT 家族选型（调研结论见上）；杂项 `hdcd`、`replaygain`。
+
+### 第十一批：hdcd（§796，2026-12-12）
+
+- `hdcd` 移植完成并提交：`libavfilter/audio_hdcd.mbt`、`audio_hdcd_tables.mbt`、`cmd/decode-audio/audio_hdcd_options.mbt`，协商收 s16/s32、出 s32。对拍 14 条链全部一致，向量 5 组，解析测试 4 个；回归 libavfilter wasm 217 / wasm-gc 216，decode-audio 118，警告 260。
+- 复现：`python -I scratch/hdcd_fx/gen_input.py` 合成输入，`MSYS_NO_PATHCONV=1 docker run --rm --entrypoint bash -v "D:/project/moonbit:/work" ffmpeg-903-ref:n9.0.3 -c "$(cat scratch/hdcd_fx/gen.sh)"` 生成参考，`python -I scratch/hdcd_fx/compare.py` 对拍。`model.py` 是检测器的纯 Python 模型，`sched.py` 打印字边界日程，移植类比特流滤波器时先用它定位分歧。
+- 下一步不变：多输出 channelsplit/acrossover、统计类、FFT 家族、replaygain，前三种的命令行设计仍等尧哥确认（见「下一片」与 FFT 调研小节）。

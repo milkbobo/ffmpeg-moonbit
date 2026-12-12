@@ -172,6 +172,13 @@ priv enum PcmEdit {
     output~ : @avfilter.AudioNLMSOutput,
     precision~ : @avfilter.AudioBiquadPrecision?,
   )
+  Hdcd(
+    process_stereo~ : Bool,
+    cdt_ms~ : Int,
+    force_pe~ : Bool,
+    analyze_mode~ : @avfilter.HdcdAnalyzeMode,
+    bits_per_sample~ : Int,
+  )
   AMultiply
   AXCorrelate(
     size~ : Int,
@@ -687,6 +694,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "aiir" ||
       name == "aap" ||
       name == "arls" ||
+      name == "hdcd" ||
       name == "amultiply" ||
       name == "axcorrelate" ||
       name == "anull" ||
@@ -745,6 +753,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aiir" => pcm_parse_aiir(options)
       "aap" => pcm_parse_aap(options)
       "arls" => pcm_parse_arls(options)
+      "hdcd" => pcm_parse_hdcd(options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -1236,6 +1245,27 @@ fn decode_audio_apply_edits(
           output~,
           double_precision~,
         )
+      }
+      Hdcd(process_stereo~, cdt_ms~, force_pe~, analyze_mode~, bits_per_sample~) => {
+        // The decoder reads the code stream from the least significant
+        // bit of 16- or 32-bit PCM.
+        let input_bits = match domain {
+          Signed16 => 16
+          Signed32 => 32
+          _ => fail("decode-audio: hdcd needs 16-bit or 32-bit integer input")
+        }
+        let out = @avfilter.audio_hdcd(
+          samples,
+          sample_rate=rate,
+          input_bits~,
+          process_stereo~,
+          cdt_ms~,
+          force_pe~,
+          analyze_mode~,
+          bits_per_sample~,
+        )
+        domain = Signed32
+        out
       }
       ARLS(order~, lambda~, delta~, output~, precision~) => {
         guard sidechain is Some(track) else {

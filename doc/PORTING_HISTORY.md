@@ -21288,3 +21288,15 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_arls_vectors_test.mbt` 6 组 FFmpeg 真实向量（48 采样立体声、f32）加库内 3 个单测；`audio_small_fx_options_wbtest.mbt` 新增 arls 解析与非法拒绝 2 个测试。
 - 回归：`libavfilter` wasm 214/214、wasm-gc 213/213；`cmd/decode-audio` 两目标各 114/114；`moon check` 0 error、警告 260 不变。
 - 没做的：无。剩余未移植：FFT 家族（调研结论见交接文档）、多输出 `channelsplit`/`acrossover`、统计类 `astats`/`volumedetect`/`asdr`/`drmeter`/`silencedetect`/`ashowinfo`、杂项 `hdcd`/`replaygain`；外部库类（lv2/sofalizer/rubberband/arnndn/whisper/bs2b）不在范围。
+
+## §796 HDCD 解码：hdcd（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_hdcd.c`，代码在 `libavfilter/audio_hdcd.mbt`，三张常量表（readahead 256、gain 1921、peak 9856 项）由 `scratch/hdcd_fx/gen_tables.py` 生成为 `libavfilter/audio_hdcd_tables.mbt`。命令行解析在 `cmd/decode-audio/audio_hdcd_options.mbt`；协商表收 s16/s16p/s32/s32p、只出 s32。
+- 读码：64 位滑动窗口，`wbits = window ^ window>>5 ^ window>>23` 取低 32 位。包前缀 0x7e0fa005/6 之后读 8 位，A 码 `(wbits & 0x0fa00500) == 0x0fa00500 && (wbits & 0xc8) == 0`，`control = (wbits & 255) + (wbits & 7)`；B 码带 8 位异或校验；其它字按 `readaheadtab[wbits & 0xff]` 跳读，全零字跳 31 位（数字静音快进）。包络：峰值延展查 `peaktab`，增益每采样 +1 慢衰、−8 快放，`APPLY_GAIN = (s * gaintab[g]) >> 23`。
+- 两处上游怪癖照搬：其一，`process_stereo=0` 走 `hdcd_process`，扫描的 stride 传 0 被夹到 1，于是每个声道的状态读的是交织流（从本声道起逐样本读），双声道的 HDCD 文件在这种模式下检不出码；其二，`disable_autoconvert` 默认 1，滤波器只出 s32，参考链要在后面显式接 `aresample=out_sample_fmt=s16`（`aformat` 不行）。
+- 合成输入（`scratch/hdcd_fx/gen_input.py`）：LSB 流不是直接写前缀，折叠作用在线路上的 64 位字上，所以用 GF(2) 高斯消元解出满足掩码约束的新位；读满 32 位时放包前缀，`arg` 且读 8 位时放 A 码（读 16 位放 B 码），填充字的低字节取 `readaheadtab` 中值为 32 的那个，使下一次读恰好是整字。结果：参考报 `counter A: 400`。
+- 对拍：`scratch/hdcd_fx/` 14 条链（普通 16 位、默认、force_pe、process_stereo=0、cdt_ms=100、四种 analyze_mode、32 位输入的 16/20/24 位、后挂 volume、disable_autoconvert=0）全部一致。差异只有 1 LSB 一类：参考的 `aresample` 把 s32 转 s16 时向下取整，命令行四舍五入；`compare.py` 把 `real`（>1）与 `lsb-only` 分开计。`a_vol` 链的 volume 默认精度只收浮点，参考链写成 `hdcd,aresample=out_sample_fmt=flt,volume=0.5` 再转 s16，命令行写 `hdcd,volume=0.5`（命令行的 volume 没有 `precision` 选项），对拍逐字节相同。
+- 这次踩的坑，下次直接查：其一，读码时窗口的高位是旧样本，`wbits` 必须截到 32 位再和包前缀比较，否则 A 码（带掩码）能过而包前缀永远不命中，表现为整段只检出一个码；其二，装位时首个样本放最高位（`<< (result - 1 - j)`），放反了窗口恒为线路上字的位反转，一个码也检不出；其三，调试脚本按行号删行很容易错位，先按内容定位再删；其四，`docker run ... bash 脚本路径` 在这台机器上报 "cannot execute binary file"，用 `-c "$(cat 脚本)"`。
+- 测试：`libavfilter/audio_hdcd_vectors_test.mbt` 5 组 FFmpeg 真实整数向量（`hdcd_a.wav`、`hdcd_20.wav` 的前 300 帧，s32 输出：默认、force_pe、process_stereo=0、lle、bits_per_sample=20）加库内 2 个单测；`audio_hdcd_options_wbtest.mbt` 4 个解析测试。向量用 `python scratch/hdcd_fx/gen_vec.py` 重生成。
+- 回归：`libavfilter` wasm 217/217、wasm-gc 216/216；`cmd/decode-audio` 两目标各 118/118；`moon check` 0 error、警告 260 不变。
+- 没做的：无。剩余未移植：多输出 `channelsplit`/`acrossover`、统计类 `astats`/`volumedetect`/`asdr`/`drmeter`/`silencedetect`/`ashowinfo`（两种命令行设计记在交接文档，待确认）、FFT 家族（AVX2 仿刻选型待确认）、`replaygain`。

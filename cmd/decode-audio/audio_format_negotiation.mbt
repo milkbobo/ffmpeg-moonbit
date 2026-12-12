@@ -177,6 +177,8 @@ fn pcm_edit_formats(
         },
         None,
       )
+    // hdcd reads 16- or 32-bit PCM and always writes 32-bit.
+    Hdcd(..) => ([S16, S16P, S32, S32P], Some([S32]))
     ARLS(precision~, ..) =>
       (
         match precision {
