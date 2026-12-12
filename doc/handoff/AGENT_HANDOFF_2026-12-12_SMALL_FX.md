@@ -229,3 +229,16 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 **第九批结果**：`scratch/aap_fx/` 13 条链全部逐字节一致（含此前分歧的 projection≥2 与 double 路径）；f32 原始输出 88200 采样 0 差异；向量 6 组全过；`libavfilter` 210/210、`cmd/decode-audio` 112/112。
 
 **下一批候选**：多输出 `channelsplit`、`acrossover` 与统计类 `astats`、`volumedetect`、`asdr`、`drmeter` 要先定命令行设计；FFT 家族先确认仓库有无可对齐 `av_tx` 的浮点实现。
+
+### FFT 家族调研结论（2026-12-12，aap 批内完成）
+
+**调度事实**：docker 宿主 CPU 有 avx2+fma（无 avx512f），n9.0.3 的 `av_tx` 浮点 FFT 派发 **AVX2 汇编**路径（`libavutil/x86/tx_float.asm`：fft2/4/8/16/32 codelet、split-radix `fft_sr_avx2`、`fft15` PFA、`mdct_inv`，约 1900 行 x86asm，YMM 16 寄存器 + FMA + 栈临时）。`-cpuflags 0` 可以强制走通用 C 路径，实测 afftdn 两种模式输出不同（byte 103 起）。
+
+**涉及的滤镜**（约 10 个）：afftdn、afir、surround、afftfilt、firequalizer、anequalizer、superequalizer、aspectralstats、dialoguenhance、headphone 全部经 `av_tx`（float FFT/RDFT）；afwtdn 是小波（无 FFT）。共享同一套 av_tx，仿刻一次全家受益。atempo 虽也用 av_tx，但其 FFT 结果只进峰值 argmax（整数决策），本实现用普通 radix-2 double 已通过，不受影响。
+
+**三条路线**：
+1. **AVX2 全仿刻**（唯一保住「与默认参考逐字节一致」基线的路线）：把 tx_float.asm 的 YMM 车道运算用 anlms_fma_float 同款软件 FMA 复刻，按变换尺寸对拍验证。工作量约 2～4 个会话，风险在车道置换细节；验证工具建议 afftfilt/firequalizer（输出直接暴露 FFT/IFFT 结果）。
+2. **通用 C 路径仿刻**：对拍套件统一给参考加 `-cpuflags 0`，仿刻 tx.c 的顺序 float 算术（成本约 1 个会话）。代价：与默认构建的真实输出有可见级差异，是一个新的、明示的差异类。
+3. **不做/近似移植**：按其他批次的「已知差异类」记录。
+
+倾向路线 1（保基线），先 fft_sr_avx2 + codelet，再逐滤镜。**尚未决定，留待下一批选型**。
