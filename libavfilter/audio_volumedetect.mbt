@@ -50,11 +50,7 @@ pub fn audio_volumedetect(
     nb_samples_shift += histogram[i] >> shift
     let level = (i - 0x8000).to_int64()
     power += level * level * (histogram[i] >> shift)
-    if histogram[i] != 0L {
-      println("DBGi \{i} \{level} \{power}")
-    }
   }
-  println("DBGp \{power} \{nb_samples_shift} \{histogram[49152]} \{histogram[16384]} \{histogram[24576]}")
   if nb_samples_shift == 0L {
     return Some({ n_samples: nb_samples, mean_db: 0.0, max_db: 0.0, histogram: [] })
   }

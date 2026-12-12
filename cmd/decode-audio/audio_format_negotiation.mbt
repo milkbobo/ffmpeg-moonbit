@@ -183,6 +183,8 @@ fn pcm_edit_formats(
     VolumeDetect => ([S16, S16P], None)
     // The measurements take float or double planes and pass them on.
     Sdr(_) => ([FltP, DblP], None)
+    // drmeter counts float blocks and passes the signal on.
+    DrMeter(..) => ([Flt, FltP], None)
     ARLS(precision~, ..) =>
       (
         match precision {

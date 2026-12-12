@@ -182,6 +182,7 @@ priv enum PcmEdit {
   AMultiply
   VolumeDetect
   Sdr(@avfilter.AudioSdrMeasure)
+  DrMeter(length~ : Double)
   AXCorrelate(
     size~ : Int,
     algo~ : @avfilter.AudioXCorrelateAlgo,
@@ -699,6 +700,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "hdcd" ||
       name == "volumedetect" ||
       name == "asdr" ||
+      name == "drmeter" ||
       name == "asisdr" ||
       name == "apsnr" ||
       name == "amultiply" ||
@@ -762,6 +764,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "hdcd" => pcm_parse_hdcd(options)
       "volumedetect" => pcm_parse_volumedetect(name, options)
       "asdr" | "asisdr" | "apsnr" => pcm_parse_sdr(name, options)
+      "drmeter" => pcm_parse_drmeter(options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -1326,6 +1329,35 @@ fn decode_audio_apply_edits(
           output~,
           double_precision~,
         )
+      }
+      DrMeter(length~) => {
+        // lrint: half-way cases go to even, unlike `round`.
+        let exact = length * rate.to_double()
+        let tc_samples = if exact == (exact / 2.0).floor() * 2.0 + 0.5 {
+          // Never met in practice; fall back to the even neighbour.
+          let below = exact.floor().to_int()
+          if below % 2 == 0 { below } else { below + 1 }
+        } else {
+          exact.round().to_int()
+        }
+        // Fewer than three blocks leave `last` at zero, so 0/0: x86-64
+        // hands printf a NaN with its sign bit set, spelled `-nan`.
+        let show = (value : Float) =>
+          if value != value { "-nan" } else { pcm_general(value.to_double()) }
+        match @avfilter.audio_drmeter(samples, tc_samples) {
+          None =>
+            pcm_stat_log("drmeter", "No data, dynamic range not measurable")
+          Some((channels, overall)) => {
+            for ch in 0..<channels.length() {
+              pcm_stat_log(
+                "drmeter",
+                "Channel \{ch + 1}: DR: \{show(channels[ch])}",
+              )
+            }
+            pcm_stat_log("drmeter", "Overall DR: \{show(overall)}")
+          }
+        }
+        Ok(samples)
       }
       Sdr(measure) => {
         guard sidechain is Some(track) else {

@@ -39,6 +39,21 @@ fn pcm_sdr_label(measure : @avfilter.AudioSdrMeasure) -> String {
 }
 
 ///|
+fn pcm_parse_drmeter(options : String) -> PcmEdit raise {
+  let filter = "drmeter"
+  let mut length = 3.0
+  for pair in pcm_effect_options(filter, options, ["length"]) {
+    let (key, value) = pair
+    match key {
+      "length" =>
+        length = pcm_filter_number(filter, key, value, 0.01, 10.0)
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  DrMeter(length~)
+}
+
+///|
 fn pcm_parse_volumedetect(name : String, options : String) -> PcmEdit raise {
   guard options == "" else {
     fail("decode-audio: \{name} takes no options")
@@ -68,6 +83,28 @@ test "asdr, asisdr and apsnr parse bare and reject options" {
     decode_audio_parse_edits("apsnr")[:] is [Sdr(@avfilter.Psnr)],
   )
   for options in ["asdr=1", "asisdr=foo", "apsnr=win=1"] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid)
+  }
+}
+
+///|
+test "drmeter parses its length" {
+  guard decode_audio_parse_edits("drmeter")[:] is [DrMeter(length~)] else {
+    fail("expected drmeter")
+  }
+  assert_eq(length, 3.0)
+  guard
+    decode_audio_parse_edits("drmeter=length=0.25")[:] is [DrMeter(length~)] else {
+    fail("expected drmeter")
+  }
+  assert_eq(length, 0.25)
+  for options in ["drmeter=length=0", "drmeter=length=11", "drmeter=length=abc", "drmeter=win=1"] {
     let invalid = try {
       ignore(decode_audio_parse_edits(options))
       false

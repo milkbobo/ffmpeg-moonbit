@@ -21322,3 +21322,15 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 这次踩的坑：`moon test` 卡死十分钟，原因是测试把 inf 喂给了只处理有限值的 `pcm_fixed`（`while a >= midpoint(m)` 不终止）；`pcm_fixed` 的文档写明只管有限值。用 python 调 moonrun 时漏传 wasm 路径会报 "Unsupported file type"。
 - 测试：库内 1 个（干净信号、失真信号、三种度量），解析 1 个，`pcm_general` 2 个。回归：`libavfilter` wasm 220/220、wasm-gc 219/219；`cmd/decode-audio` 两目标各 123/123；`moon check` 0 error、警告 260 不变。
 - 没做的：`drmeter`、`astats`、`ashowinfo`；多输出与 FFT 家族的设计仍等确认。
+
+## §799 统计类续：drmeter（2026-12-13）
+
+- 从 FFmpeg n9.0.3 移植 `af_drmeter.c`，代码在 `libavfilter/audio_drmeter.mbt`，解析与接线并入了 volumedetect/asdr 的那几个文件（`audio_volumedetect_options.mbt`、`audio_sample_edits.mbt`、`audio_format_negotiation.mbt`，收 flt/fltp，不改输出格式）。选项只有 `length`（秒，0.01..10，默认 3），块长是 `lrint(length * 采样率)`。
+- 全程单精度：峰值、平方和、块内均方根、直方图加权都是 float 运算，`sqrtf` 用 double 开方再收窄（结果就是正确舍入的单精度），`log10f` 用 double 的 `log10` 再收窄。对拍说明这条路径与参考逐位一致。
+- `last = lrintf(0.2 * blknum)` 在收尾那块并入**之前**取值。我第一版放到了之后，块数多算一块：0.4 秒那组参考是 2 块、`last=0`、`0/0` 得 `-nan`，我算成 3 块、`last=1`、有限值。教训同 hdcd：移植时把「读取状态的先后」和上游逐行对，不要按语义想当然。
+- 排查过程留个记录：这次先怀疑参考二进制和源码有出入（用源码抽出来的独立 C 程序与我的一致、与真实滤镜不一致），最后在 `/opt/src` 的参考构建树里给 `af_drmeter.c` 加打印重编，看到 `blk 2 last 0` 才发现是自己的错。两点环境事实：参考二进制自己的构建树在 `/opt/src`（带目标文件，`make -j8 ffmpeg` 增量重编约一分钟），`aap-min-img` 里的 `/tmp/ffsrc` 是另一份；插桩脚本要落盘再执行，heredoc 里的 `\n` 会被 Git Bash 吃成真换行（`scratch/vd/patch_dr.py` 用 `chr(92) + 'n'` 绕开）。
+- NaN 的符号：x86-64 上 `0/0` 得到符号位为 1 的默认 NaN，gcc 打成 `-nan`；wasm 产生 NaN 的符号位不确定。这里的 NaN 只可能出自 `last == 0` 这一条路，所以命令行直接打成 `-nan`。
+- 顺带修掉一个遗留：上一片提交的 `audio_volumedetect.mbt` 里残留了两处排查用的 `println`（清理脚本中途断言失败，没写回）。这次删掉，并全仓确认没有别的 `DBG` 行。
+- 对拍：`python scratch/vd/cmp_dr.py 文件 length …`，29 组全部一致（s16/f32/f64/s24/u8 源、单声道、5.1、44.1k/48k/64k，`length` 取 0.05 到 10 的 18 个值，含 `-nan`、`No data` 和有限值三类输出）。
+- 测试：库内 1 个（两块得 NaN、五块得有限值、整块数得 `None`），解析 1 个。回归：`libavfilter` wasm 221/221、wasm-gc 220/220；`cmd/decode-audio` 两目标各 124/124；`moon check` 0 error、警告 260 不变。
+- 没做的：`astats`、`ashowinfo`；多输出与 FFT 家族的设计仍等确认。
