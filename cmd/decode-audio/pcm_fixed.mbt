@@ -1,22 +1,39 @@
 // Format a finite double like C's `%.*f`: the one decimal that is
 // nearest to the exact binary value, ties to even.
+// The midpoint test is exact while `|x| * 10^digits * 2` fits an Int64;
+// whole doubles from 2^53 on are printed without a fraction.
 // MoonBit CLI adaptation by the project contributors, 2026-12-12.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of
 // MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
 
 ///|
-fn pcm_fixed(x : Double, digits : Int) -> String {
+/// `%.*f` of any double: `nan` and `inf` keep their sign bit, like the
+/// C library prints them.
+fn pcm_fixed_any(x : Double, digits : Int) -> String {
+  if x != x {
+    if (x.reinterpret_as_uint64() >> 63) == 0UL { "nan" } else { "-nan" }
+  } else if x == 1.0 / 0.0 {
+    "inf"
+  } else if x == -1.0 / 0.0 {
+    "-inf"
+  } else {
+    pcm_fixed(x, digits)
+  }
+}
+
+///|
+fn pcm_fixed(x : Double, digits_count : Int) -> String {
   let mut scale = 1.0
-  for _ in 0..<digits {
+  for _ in 0..<digits_count {
     scale = scale * 10.0
   }
-  let q = 2 * scale.to_int()
+  let q = 2L * scale.to_int64()
   let a = x.abs()
   // `a * q` as an exact double double (Dekker's split), so that the
   // comparison with the odd integer midpoint 2k+1 is exact.
   let split = (v : Double) => {
-    let c = 8193.0 * v
+    let c = 134217729.0 * v
     (c - (c - v), v - (c - (c - v)))
   }
   let product = () => {
@@ -25,47 +42,109 @@ fn pcm_fixed(x : Double, digits : Int) -> String {
     let (bh, bl) = split(q.to_double())
     (p, ((ah * bh - p) + ah * bl + al * bh) + al * bl)
   }
-  // -1 when a < (2k+1)/q, 0 when equal, 1 when above.
-  let compare = (k : Int) => {
+  // -1 when a < (2k+1)/q, 0 when equal, 1 when above. Past 2^53 the
+  // odd midpoint itself needs two doubles.
+  let compare = (k : Int64) => {
     let (hi, lo) = product()
-    let c = (2 * k + 1).to_double()
+    let odd = 2L * k + 1L
+    let c = odd.to_double()
+    let cl = (odd - c.to_int64()).to_double()
     if hi < c {
       -1
     } else if hi > c {
       1
-    } else if lo < 0.0 {
+    } else if lo < cl {
       -1
-    } else if lo > 0.0 {
+    } else if lo > cl {
       1
     } else {
       0
     }
   }
-  let mut m = @math.floor(a * scale).to_int()
-  while compare(m) >= 0 {
-    m += 1
+  // Above 2^53 every double is a whole number; the scaled value would
+  // not fit an Int64, and there is nothing to round.
+  let whole : String = if a >= 9007199254740992.0 {
+    let digits = pcm_fixed_whole(a)
+    if digits_count == 0 {
+      digits
+    } else {
+      "\{digits}.\{pcm_fixed_zeros(digits_count, "0")}"
+    }
+  } else {
+    let mut m = @math.floor(a * scale).to_int64()
+    while compare(m) >= 0 {
+      m += 1L
+    }
+    while m > 0L && compare(m - 1L) < 0 {
+      m -= 1L
+    }
+    let mut n = m
+    // A value sitting exactly on a midpoint rounds to the even
+    // neighbour.
+    if m > 0L && compare(m - 1L) == 0 && (m & 1L) == 1L {
+      n = m - 1L
+    }
+    let unit = scale.to_int64()
+    let whole = n / unit
+    if digits_count == 0 {
+      whole.to_string()
+    } else {
+      "\{whole}.\{pcm_fixed_zeros(digits_count, (n % unit).to_string())}"
+    }
   }
-  while m > 0 && compare(m - 1) < 0 {
-    m -= 1
-  }
-  let mut n = m
-  // A value sitting exactly on a midpoint rounds to the even neighbour.
-  if m > 0 && compare(m - 1) == 0 && (m & 1) == 1 {
-    n = m - 1
-  }
-  let whole = n / scale.to_int()
-  let frac = n % scale.to_int()
   // printf keeps the sign of a negative zero.
   let sign = if x < 0.0 || (x == 0.0 && (1.0 / x) < 0.0) { "-" } else { "" }
-  if digits == 0 {
-    "\{sign}\{whole}"
-  } else {
-    let mut text = frac.to_string()
-    while text.length() < digits {
-      text = "0\{text}"
-    }
-    "\{sign}\{whole}.\{text}"
+  "\{sign}\{whole}"
+}
+
+///|
+fn pcm_fixed_zeros(digits : Int, low : String) -> String {
+  let mut text = low
+  while text.length() < digits {
+    text = "0\{text}"
   }
+  text
+}
+
+///|
+/// The decimal digits of a whole double of 2^53 or more, exactly.
+fn pcm_fixed_whole(a : Double) -> String {
+  // `a` is `mantissa * 2^power` with a mantissa below 2^53.
+  let mut mantissa = a
+  let mut power = 0
+  while mantissa >= 9007199254740992.0 {
+    mantissa = mantissa / 2.0
+    power += 1
+  }
+  // Little-endian limbs in base 10^9, doubled 29 bits at a time.
+  let base = 1000000000UL
+  let limbs : Array[UInt64] = []
+  let mut rest = mantissa.to_uint64()
+  while rest > 0UL {
+    limbs.push(rest % base)
+    rest = rest / base
+  }
+  while power > 0 {
+    let bits = if power < 29 { power } else { 29 }
+    power -= bits
+    let factor = 1UL << bits
+    let mut carry = 0UL
+    for i in 0..<limbs.length() {
+      let product = limbs[i] * factor + carry
+      limbs[i] = product % base
+      carry = product / base
+    }
+    if carry != 0UL {
+      limbs.push(carry)
+    }
+  }
+  let mut text = limbs[limbs.length() - 1].to_string()
+  let mut i = limbs.length() - 2
+  while i >= 0 {
+    text = "\{text}\{pcm_fixed_zeros(9, limbs[i].to_string())}"
+    i -= 1
+  }
+  text
 }
 
 ///|

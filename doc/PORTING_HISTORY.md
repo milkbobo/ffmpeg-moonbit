@@ -21334,3 +21334,17 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 对拍：`python scratch/vd/cmp_dr.py 文件 length …`，29 组全部一致（s16/f32/f64/s24/u8 源、单声道、5.1、44.1k/48k/64k，`length` 取 0.05 到 10 的 18 个值，含 `-nan`、`No data` 和有限值三类输出）。
 - 测试：库内 1 个（两块得 NaN、五块得有限值、整块数得 `None`），解析 1 个。回归：`libavfilter` wasm 221/221、wasm-gc 220/220；`cmd/decode-audio` 两目标各 124/124；`moon check` 0 error、警告 260 不变。
 - 没做的：`astats`、`ashowinfo`；多输出与 FFT 家族的设计仍等确认。
+
+## §800 统计类续：astats（2026-12-13）
+
+- 从 FFmpeg n9.0.3 移植 `af_astats.c`，统计与打印在 `libavfilter/audio_astats.mbt`，选项解析在 `cmd/decode-audio/audio_astats_options.mbt`，接线在 `audio_sample_edits.mbt` 和 `audio_format_negotiation.mbt`。上游只在结束时打一次（逐帧的只有帧 metadata），所以沿用统计类的做法：`pcm_stat_log` 缓冲，整段处理完由 `pcm_stat_flush` 写到 stderr。
+- **结果取决于采样格式**：位深掩码、整数样本的归一化（`/INT16_MAX`、`/INT32_MAX`、`/INT64_MAX`）、浮点样本转整数用的 `llrint` 都按输入链路的格式走。所以 astats 加进了 `pcm_negotiate_formats` 的触发条件，格式表是上游的十种（s16/s32/s64/flt/dbl 及 planar）。库函数收 `AStatsFormat`，自己从归一化的 double 还原出整数与原值。对拍确认 s16、s32、f32、f64、u8 源以及 `volume,astats` 这种前面有浮点滤镜的链都一致。
+- `measure_perchannel`、`measure_overall` 是 flags 选项，按 `libavutil/opt.c` 的语义解析：第一个不带符号的名字替换默认值，带 `+`、`-` 的在当前值上增减。只选 `Min_level`、`Max_level`、`Peak_level` 时上游走 `update_minmax` 捷径，整数格式的 `d` 是原始整数（所以「Min level」打出 16384.000000 这种数），这里照搬。
+- `metadata=1` 和非 0 的 `reset` 依赖帧，命令行没有帧的大小，直接报错说明原因；`metadata=0`、`reset=0` 接受。
+- 上游两处容易看错的地方，都对拍纠正过：`FFSIGN(0)` 是 −1 不是 0（我按三值写的，过零数每个通道多 1）；共用的 `biquad_lrint` 是「魔数」写法，只对 |x| < 2^51 有效，astats 把样本乘到 2^63，f64 源的位深因此少 1 位。astats 里另写了 `astats_llrint`，大数直接取整，越界按 x86 的 `llrint` 回最小值。
+- **顺带修掉 `pcm_fixed` 的三个范围 bug**（§797 引入，之前的调用方数值都小所以没暴露）：(1) 中间整数用的是 `Int`，MoonBit 的 `Int` 是 32 位，`%f` 六位小数在 |x| ≥ 2147 时溢出，循环不终止（CLI 卡死就是这么发现的）；(2) Dekker 拆分常数写成 8193（2^13+1），只对小于约 8192 的值精确，十几亿量级的数末位会差 1；改成标准的 2^27+1；(3) 奇数中间点 2k+1 超过 2^53 后不能被 double 精确表示，改成 double-double 比较。另外 2^53 以上的 double 都是整数，用基 10^9 的 limb 数组精确转成十进制（上游拿 DBL_MAX 当「没有差值」的哨兵，单样本文件会整串打出来，309 位）。新增 `pcm_fixed_any` 处理 `inf`、`nan`（带符号位）。`pcm_fixed` 的适用范围写在函数头注释里。
+- 测试：`pcm_fixed_wide_wbtest.mbt` 是 197 个随机大数值与容器里 gcc 的 printf 逐个核对（`scratch/vd/gen_big2.py` 生成）；`audio_astats_vectors_wbtest.mbt` 用整数公式造的双声道 16 位信号，对参考的三组输出逐行核对（`scratch/vd/gen_astats_vec.py`）；库内 2 个（手算的四样本统计、只看最值的捷径）；解析 1 个。
+- 对拍：`python scratch/vd/cmp_astats.py 文件 链 …`，32 组一致：s16/f32/f64/s32/u8 源、单声道、立体声、5.1、44.1k/48k/64k、`length` 取 0/0.05/0.5/2/10、`measure_*` 的 `none`、加减、只看最值、`volume` 之后。单样本和四样本的边界也一致（`-nan`、DBL_MAX、`nan` 噪声底）。
+- 已知不一致：`in.mp3` 的电平类数值不同（我这边最大 0.999969，参考 1.395027），同文件其余格式都一致，推测在 CLI 的 mp3 解码一侧，没有追查。NaN 的符号位靠 wasm 运行时对 0/0 给负 NaN，moonrun 下与参考的 `-nan` 一致，别的运行时不保证。
+- 回归：`libavfilter` wasm 223/223、wasm-gc 222/222；`cmd/decode-audio` 两目标各 130/130；`moon check` 0 error、警告 260 不变。
+- 没做的：`ashowinfo`；多输出与 FFT 家族的设计仍等确认。

@@ -185,6 +185,9 @@ fn pcm_edit_formats(
     Sdr(_) => ([FltP, DblP], None)
     // drmeter counts float blocks and passes the signal on.
     DrMeter(..) => ([Flt, FltP], None)
+    // astats reads every format but 8-bit PCM and passes it on.
+    AStats(..) =>
+      ([S16, S16P, S32, S32P, S64, S64P, Flt, FltP, Dbl, DblP], None)
     ARLS(precision~, ..) =>
       (
         match precision {

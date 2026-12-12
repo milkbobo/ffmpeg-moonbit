@@ -264,4 +264,4 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 ### 第十二批：统计类起步，volumedetect（§797，2026-12-12）
 
 - 设计（未获确认，按推荐执行并已落地）：统计行按上游格式写 stderr，前缀 `[Parsed_<名字>]`；攒行的入口是 `cmd/decode-audio/pcm_stat.mbt` 的 `pcm_stat_log`。`cmd/decode-audio/pcm_fixed.mbt` 是 C 的 `%.*f`。
-- §798（2026-12-13）：`asdr`/`asisdr`/`apsnr` 完成并提交，`pcm_general`（C 的 `%g`）在 `pcm_fixed.mbt`；对拍用 `python scratch/vd/cmp_sdr.py 文件 副文件 度量 …`。§799（2026-12-13）：`drmeter` 完成并提交，对拍用 `python scratch/vd/cmp_dr.py 文件 length …`。参考二进制的构建树在镜像内的 `/opt/src`，要插桩就在那里改源码后 `make -j8 ffmpeg`（详见 §799）。下一片：`astats`（973 行，`%g` 和 `.1f/.6f` 都有）、`ashowinfo`。
+- §798（2026-12-13）：`asdr`/`asisdr`/`apsnr` 完成并提交，`pcm_general`（C 的 `%g`）在 `pcm_fixed.mbt`；对拍用 `python scratch/vd/cmp_sdr.py 文件 副文件 度量 …`。§799（2026-12-13）：`drmeter` 完成并提交，对拍用 `python scratch/vd/cmp_dr.py 文件 length …`。参考二进制的构建树在镜像内的 `/opt/src`，要插桩就在那里改源码后 `make -j8 ffmpeg`（详见 §799）。§800（2026-12-13）：`astats` 完成并提交，对拍用 `python scratch/vd/cmp_astats.py 文件 链 …`。它依赖输入格式，所以进了格式协商；顺带修了 `pcm_fixed` 的三个范围 bug（详见 §800），以后用 `%f` 打大数不会再卡死。`metadata=1`、`reset≠0` 报错。下一片：`ashowinfo`（337 行，逐帧信息）。

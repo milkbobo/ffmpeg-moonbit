@@ -183,6 +183,7 @@ priv enum PcmEdit {
   VolumeDetect
   Sdr(@avfilter.AudioSdrMeasure)
   DrMeter(length~ : Double)
+  AStats(length~ : Double, perchannel~ : UInt64, overall~ : UInt64)
   AXCorrelate(
     size~ : Int,
     algo~ : @avfilter.AudioXCorrelateAlgo,
@@ -701,6 +702,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "volumedetect" ||
       name == "asdr" ||
       name == "drmeter" ||
+      name == "astats" ||
       name == "asisdr" ||
       name == "apsnr" ||
       name == "amultiply" ||
@@ -765,6 +767,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "volumedetect" => pcm_parse_volumedetect(name, options)
       "asdr" | "asisdr" | "apsnr" => pcm_parse_sdr(name, options)
       "drmeter" => pcm_parse_drmeter(options)
+      "astats" => pcm_parse_astats(options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -856,7 +859,8 @@ fn decode_audio_apply_edits(
     edit is AXCorrelate(..) ||
     edit is AAP(..) ||
     edit is ARLS(..) ||
-    edit is Sdr(_)) {
+    edit is Sdr(_) ||
+    edit is AStats(..)) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -1356,6 +1360,37 @@ fn decode_audio_apply_edits(
             }
             pcm_stat_log("drmeter", "Overall DR: \{show(overall)}")
           }
+        }
+        Ok(samples)
+      }
+      AStats(length~, perchannel~, overall~) => {
+        // The measurements depend on the format of the filter's input
+        // link, as the graph negotiation settles it.
+        let format : @avfilter.AStatsFormat = match auto_formats.get(index) {
+          Some(Some(S16)) | Some(Some(S16P)) => S16
+          Some(Some(S32)) | Some(Some(S32P)) => S32
+          Some(Some(S64)) | Some(Some(S64P)) => S64
+          Some(Some(Flt)) | Some(Some(FltP)) => Flt
+          Some(Some(Dbl)) | Some(Some(DblP)) => Dbl
+          _ => fail("decode-audio: astats: undetermined input format")
+        }
+        let lines = @avfilter.audio_astats(
+          samples,
+          format,
+          rate,
+          length~,
+          measure_perchannel=perchannel,
+          measure_overall=overall,
+        )
+        for line in lines {
+          let text = match line.value {
+            None => line.text
+            Some(@avfilter.Fixed(v)) => "\{line.text}\{pcm_fixed_any(v, 6)}"
+            Some(@avfilter.Count(n)) => "\{line.text}\{n}"
+            Some(@avfilter.Depth(a, b, c, d)) =>
+              "\{line.text}\{a}/\{b}/\{c}/\{d}"
+          }
+          pcm_stat_log("astats", text)
         }
         Ok(samples)
       }
