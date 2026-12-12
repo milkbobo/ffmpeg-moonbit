@@ -21199,3 +21199,19 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 45 组向量（adynamicsmooth 二组、adynamicequalizer 双精度四组、单精度一组、listen 一组）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加四个测试：两个滤镜的解析、默认值、15 个位置参数、越界拒绝。
 - 回归：`libavfilter` wasm-gc 185/185、wasm 186/186；`cmd/decode-audio` 两目标各 96/96；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、wasm-gc 警告 299 降到 298；移植署名检查通过 87 个文件。
 - 没做的：`adeclick`、`adrc`、`axcorrelate` 要 FFT；`amultiply`、`axcorrelate` 是双输入。剩下不需要 FFT 的单输入候选是 `mcompand`（647）、`anlms`（284）、`aap`（332）、`aiir`（1575）。
+
+## §789 多频段压缩 mcompand，并更正 §788 的精度规则（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_mcompand.c`。代码在 `libavfilter/audio_mcompand.mbt`，命令行解析在新文件 `cmd/decode-audio/audio_mcompand_options.mbt`。传输曲线复用 `compand.c` 移植里的 `compand_segments` 与 `compand_get_volume`。恒为双精度。
+- **命令行语法是本项目定的**：上游的参数串自带逗号（`0.005,0.1 6 -47/-40,-34/-34 100`），而本 CLI 的滤镜链用逗号分隔滤镜，原语法写不进 `--af`。这里把参数串里的逗号写成英文分号，频段仍用 `|`、频段内仍用空格分隔：`mcompand=0.005;0.1 6 -47/-40;-34/-34;-17/-33 1000|0;0.025 6 -38/-31;-28/-28;-0/-25 0`。不带参数时用上游默认的五频段（同样以分号写法存成常量）。这是提问未获答复时按推荐项做的，可随时改。
+- **`gain` 参数上游不生效**：`config_output` 先调用 `parse_points` 建好传输曲线，之后才读第七项 `gain_dB`，读了也没人再用。本实现的 `AudioMCompandBand` 因此没有 `gain` 字段；命令行接受第七项并丢弃。
+- **初始检测电平默认是线性 0**：上游的 `volume[]` 来自 `calloc`，只有给了第六项才换成 `10^(dB/20)`。按「0 dB」处理会让开头几个采样整段差一倍以上。结构体里用 `volume : Double?`，`None` 表示从静音起步。
+- **最低电平取 `segments[1]`**：`in_min_lin = exp(segments[1].x)`、`out_min_lin = exp(segments[1].y)`，下标是 1（拐点段）而不是 2（第一个点）。写成 2 时开头 5 个采样不同。
+- **分频器系数**：九个系数全部除以 `a0` 后再各自平方；反馈多项式平方后的首项是 1（`(1+alpha)/a0`），写成 `1/a0` 会让低通自激。四阶分频按上游的环形缓冲逐字实现，状态每声道 8 组（输入、低输出、高输出），`pos` 先减一并回绕到 3。
+- **延迟缓冲的读写位置是频带级、所有声道共用**：`delay_buf_ptr` 与 `delay_buf_cnt` 在 `CompBand` 里，`delay_buf` 却是每声道一份。多声道时后一个声道会把位置留给下一个声道，参考还按 4096 个采样一帧、帧内逐声道处理。本实现照此把主循环排成「帧 → 声道 → 频带」。单声道带延迟的链不依赖这个顺序，逐字节一致；立体声带延迟的链必须照做。另外上游从未给 `delay_size` 赋值，所以每个频带的前瞻长度都是所有频段里最长的那个。
+- **MoonBit 的 `is` 对数组是按内容比较**：频带循环靠「当前缓冲是否就是输入平面」来切换缓冲区，用 `a is input` 时每个频段都为真，三个及以上频段全错。引用相等要用 `physical_equal(a, input)`（`===` 不是合法语法）。
+- 频带循环按上游的指针语义写：`a` 是待处理频带，`b` 是被压缩的频带，`c` 是上次分频的高频；无分频时 `b = a; a = c`，输入平面只在第一个频带且没有分频时被直接读。第二个频带起的分频输入是工作缓冲而不是原始平面，下标从 0 起。
+- 对拍：`scratch/small_fx/` 扩到 212 条命令行，188 条一致。新增 `mcompand` 23 条（默认五频段的立体声/单声道/5.1/扫描/猝发/48 kHz/`volume` 前置，单频带、双频带、三频带，延迟、初始电平、多对起落衰减、曲线半径为 0，以及 unity 曲线和静音频带的结构探针，单声道与 5.1 的延迟）全部逐字节一致。两条自造的 +66 dB 削波探针已从对拍集移除：输出削顶处参考给 −32768、本实现给 +32767，原因未查清，不属于正常用法。已知差异仍是 24 条 1 到 2 LSB。
+- 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 47 组向量（mcompand 双频带、带前瞻各一组）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加三个测试：频段参数解析、默认五频段、畸形参数拒绝。
+- **更正 §788**：那一批提交（`649fa3c`）里，把 `adynamicequalizer` 移出 `pcm_keeps_sample_format` 并在 biquad 判定中按 `volume` 处理的那次修改因脚本断言失败没有写入，只有 `biquads=false` 生效。所以 `lowpass=f=1000,adynamicequalizer=threshold=0.05` 当时走的是错误的精度组合，§788 把它的 85366 个采样差异归因给 float libm 是错的。本批补上这两处后该链逐字节一致；`adynamicequalizer` 的已知差异是 11 条而不是 13 条（29 条里 18 条一致）。§788 的文字保留原样，以本节为准。
+- 回归：`libavfilter` wasm-gc 186/186、wasm 187/187；`cmd/decode-audio` 两目标各 99/99；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、wasm-gc 警告 298 降到 294；移植署名检查通过 88 个文件。

@@ -147,6 +147,7 @@ priv enum PcmEdit {
     detection~ : @avfilter.AudioDynEqDetection,
     precision~ : @avfilter.AudioBiquadPrecision?,
   )
+  MCompand(Array[@avfilter.AudioMCompandBand])
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -651,6 +652,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "aphaseshift" ||
       name == "adynamicsmooth" ||
       name == "adynamicequalizer" ||
+      name == "mcompand" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -702,6 +704,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "afreqshift" | "aphaseshift" => pcm_parse_afreqshift(name, options)
       "adynamicsmooth" => pcm_parse_adynamicsmooth(options)
       "adynamicequalizer" => pcm_parse_adynamicequalizer(options)
+      "mcompand" => pcm_parse_mcompand(options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -797,7 +800,8 @@ fn decode_audio_apply_edits(
               later is Biquad(_) ||
               later is Volume(_) ||
               later is AFreqShift(..) ||
-            pcm_keeps_sample_format(later)) {
+              later is ADynEq(..) ||
+              pcm_keeps_sample_format(later)) {
               Float
             } else {
               Double
@@ -1122,6 +1126,8 @@ fn decode_audio_apply_edits(
                 pcm_small_fx_double(edits, index, source_double~, biquads=false))
           },
         )
+      MCompand(bands) =>
+        @avfilter.audio_mcompand(samples, bands~, sample_rate=rate)
       Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
         @avfilter.audio_crossfeed(
           samples,
@@ -1394,7 +1400,8 @@ fn decode_audio_apply_edits(
             later is AExciter(..) ||
             later is AFreqShift(..) ||
             later is ADynamicsSmooth(..) ||
-            later is ADynEq(..)
+            later is ADynEq(..) ||
+            later is MCompand(_)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -1443,7 +1450,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | ADynEq(..) =>
+      | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) =>
         domain = Floating
       VirtualBass(..) => {
         domain = Floating
@@ -1545,7 +1552,7 @@ fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
   edit is ASubBoost(..) ||
   edit is AExciter(..) ||
   edit is ADynamicsSmooth(..) ||
-  edit is ADynEq(..)
+  edit is MCompand(_)
 }
 
 ///|

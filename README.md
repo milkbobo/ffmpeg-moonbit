@@ -367,6 +367,7 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `afreqshift=shift=0:level=1:order=8` 把整个频谱平移 `shift` 赫兹，`aphaseshift=shift=0:level=1:order=8` 给信号加固定相移（`shift` 取 -1 到 1）。两条全通链默认单精度，链在双精度域时改走双精度。
 - `adynamicsmooth=sensitivity=2:basefreq=22050` 做自适应平滑：信号的高频成分越多，截止频率升得越高（`sensitivity` 控制升幅，`basefreq` 是静止时的截止频率）。双精度计算。
 - `adynamicequalizer=threshold=0:dfrequency=1000:dqfactor=1:tfrequency=1000:tqfactor=1:attack=20:release=200:ratio=1:makeup=0:range=50:mode=cutbelow:dftype=bandpass:tftype=bell:auto=off:precision=auto` 是动态均衡：检测频段（`dfrequency`、`dqfactor`、`dftype`）的响度越过 `threshold`（dB）时，按 `ratio` 削减或提升目标频段（`tfrequency`、`tqfactor`、`tftype`）。`mode` 取 `listen`、`cutbelow`、`cutabove`、`boostbelow`、`boostabove`；`auto` 取 `disabled`、`off`、`on`、`adaptive`，其中 `adaptive` 每帧（最多 4096 个采样）按最近一秒的峰值重设阈值。默认单精度，`precision=double` 或链在双精度域时走双精度。
+- `mcompand=0.005;0.1 6 -47/-40;-34/-34;-17/-33 100|0;0.025 6 -38/-31;-28/-28;-0/-25 0` 是多频段 compand：频段用 `|` 分开，每个频段依次是「起音,衰减（多声道可给多对） 软拐点半径 传输曲线点 交叉频率 [延迟秒数 [初始检测电平 dB]]」，交叉频率为 0 的频段吃掉剩余的全部高频。因为滤镜链用逗号分隔，参数串里的逗号要写成英文分号。不带参数时用上游的默认五频段。双精度计算。
 ### 音量、变速变调、声道转换与重采样
 
 `decode-audio --af` 还支持 `volume`、`asetrate`、`atempo`、`aformat` 和 `aresample`，可与前面的滤镜任意串联。各项按 FFmpeg 的规则选择运算格式：`volume` 只在 float 域工作，其余滤镜沿用输入的采样格式，声道转换在整数输出下把混音系数归一到 unity gain。

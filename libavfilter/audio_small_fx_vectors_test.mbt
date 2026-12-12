@@ -985,6 +985,48 @@ fn small_fx_vector_dyneq_adaptive() -> Array[Array[Double]] {
     Array::makei(64, i => right[i].to_double() / 32768.0),
   ]
 }
+
+///|
+/// `mcompand='0.005,0.1 6 -47/-40,-34/-34,-17/-33 1000|0,0.025 6 -38/-31,-28/-28,-0/-25 0'`
+fn small_fx_vector_mcompand_two() -> Array[Array[Double]] {
+  let left = [
+    -1722, -267, -4758, -9566, -11075, -10124, -8342, -6552, -5155, -4203, -3564, -3118, -2783, -2511, -2279, -2075,
+    -1895, -1743, -1617, -1501, -1393, -1291, -1193, -1098, -1006, -916, -827, -740, -652, -564, -476, -388,
+    -300, -212, -125, -36, 52, 140, 228, 316, 405, 493, 582, 670, 758, 845, 931, 1016,
+    1099, 1180, 1259, 1337, 1413, 1488, 1562, 1636, 1709, 1783, 1857, 1932, 2009, 2086, 2166, 2249,
+  ]
+  let right = [
+    -1670, -67, -4127, -8767, -10504, -9725, -8079, -6426, -5058, -4104, -3462, -3013, -2674, -2399, -2162, -1954,
+    -1769, -1603, -1453, -1317, -1191, -1074, -962, -856, -753, -652, -550, -449, -347, -246, -144, -42,
+    60, 162, 264, 367, 470, 572, 674, 775, 873, 966, 1054, 1137, 1215, 1290, 1365, 1438,
+    1509, 1577, 1643, 1709, 1773, 1838, 1903, 1969, 2037, 2106, 2178, 2253, 2330, 2411, 2496, 2585,
+  ]
+  [
+    Array::makei(64, i => left[i].to_double() / 32768.0),
+    Array::makei(64, i => right[i].to_double() / 32768.0),
+  ]
+}
+
+///|
+/// `mcompand='0.005,0.1 6 -47/-40,-34/-34,-17/-33 1000 0.01|0.003,0.05 6 -47/-40,-34/-34,-15/-33 0 0.005'`
+fn small_fx_vector_mcompand_delay() -> Array[Array[Double]] {
+  let left = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]
+  let right = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]
+  [
+    Array::makei(64, i => left[i].to_double() / 32768.0),
+    Array::makei(64, i => right[i].to_double() / 32768.0),
+  ]
+}
 ///|
 /// Round to the nearest integer, ties to even, as FFmpeg's `lrint` does.
 fn small_fx_vector_rint(value : Double) -> Int {
@@ -1269,4 +1311,67 @@ test "tone filters match FFmpeg vectors" {
     @libavfilter.audio_adynamicequalizer(input, sample_rate=8000, detection=Adaptive, double_precision=true),
     small_fx_vector_dyneq_adaptive(),
   )
+  small_fx_vector_matches(
+    "mcompand two bands",
+    @libavfilter.audio_mcompand(input, bands=mcompand_vector_bands(), sample_rate=8000),
+    small_fx_vector_mcompand_two(),
+  )
+  small_fx_vector_matches(
+    "mcompand two bands with look-ahead",
+    @libavfilter.audio_mcompand(
+      input,
+      bands=mcompand_vector_bands_delayed(),
+      sample_rate=8000,
+    ),
+    small_fx_vector_mcompand_delay(),
+  )
+}
+
+///|
+/// The two bands of the first mcompand vector: a crossover at 1000 Hz.
+fn mcompand_vector_bands() -> Array[@libavfilter.AudioMCompandBand] {
+  let low : @libavfilter.AudioMCompandBand = {
+    attacks: [0.005],
+    decays: [0.1],
+    points: [(-47.0, -40.0), (-34.0, -34.0), (-17.0, -33.0)],
+    curve: 6.0,
+    topfreq: 1000.0,
+    delay: 0.0,
+    volume: None,
+  }
+  let high : @libavfilter.AudioMCompandBand = {
+    attacks: [0.0],
+    decays: [0.025],
+    points: [(-38.0, -31.0), (-28.0, -28.0), (0.0, -25.0)],
+    curve: 6.0,
+    topfreq: 0.0,
+    delay: 0.0,
+    volume: None,
+  }
+  [low, high]
+}
+
+///|
+/// The two bands of the look-ahead mcompand vector: the lower band looks
+/// ahead 10 ms, the upper 5 ms.
+fn mcompand_vector_bands_delayed() -> Array[@libavfilter.AudioMCompandBand] {
+  let low : @libavfilter.AudioMCompandBand = {
+    attacks: [0.005],
+    decays: [0.1],
+    points: [(-47.0, -40.0), (-34.0, -34.0), (-17.0, -33.0)],
+    curve: 6.0,
+    topfreq: 1000.0,
+    delay: 0.01,
+    volume: None,
+  }
+  let high : @libavfilter.AudioMCompandBand = {
+    attacks: [0.003],
+    decays: [0.05],
+    points: [(-47.0, -40.0), (-34.0, -34.0), (-15.0, -33.0)],
+    curve: 6.0,
+    topfreq: 0.0,
+    delay: 0.005,
+    volume: None,
+  }
+  [low, high]
 }

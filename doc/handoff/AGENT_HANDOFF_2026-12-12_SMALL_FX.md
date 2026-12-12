@@ -134,3 +134,30 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 **第五批候选**（不需要 FFT、单输入）：`anlms`（284）、`aap`（332）、`mcompand`（647）、`aiir`（1575）。`adeclick`、`adrc`、`axcorrelate` 要 FFT；`amultiply`、`axcorrelate` 是双输入。
 
 可选的后续：移植 glibc 的 `log10f`、`log2f`、`exp2f`、`sinf`，可消掉 `adynamicequalizer`、`afreqshift`、`acontrast` 的 1 LSB 差异。
+
+## 第五批补充（§789，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `mcompand` | `af_mcompand.c` | `audio_mcompand.mbt` | 四阶分频 + 每频带 compand，恒双精度 |
+
+命令行解析在新文件 `cmd/decode-audio/audio_mcompand_options.mbt`。
+
+**命令行语法（本项目定的，未经确认）**：参数串里的逗号写成英文分号，因为滤镜链用逗号分隔滤镜。例如 `mcompand=0.005;0.1 6 -47/-40;-34/-34;-17/-33 1000|0;0.025 6 -38/-31;-28/-28;-0/-25 0`。`gain`（第七项）上游不生效，这里接受并丢弃。
+
+**第五批的坑**（细节见 §789）：
+
+- 初始检测电平默认是线性 0，不是 0 dB；最低电平取 `segments[1]`。
+- 分频器的九个系数都除以 `a0` 再平方，反馈首项是 1。
+- 延迟缓冲的读写位置是频带级、所有声道共用；主循环必须是「帧（4096）→ 声道 → 频带」。
+- MoonBit 的 `is` 对数组按内容比较，判断同一个缓冲要用 `physical_equal`。
+- 改脚本的 `assert s.count(a) == n` 失败时整份脚本都不写入。上一批有一处就是这样静默丢失的；**改完要回读文件确认落地**。
+- `String::replace(old=~,new=~)` 只替换第一处；要全换用 `split` 加 `join`。
+- 测试里几个向量共用的辅助函数要逐项核对参数，别复制邻组的。
+
+**更正第四批**：`adynamicequalizer` 的精度规则（移出 `pcm_keeps_sample_format`、biquad 判定里按 `volume`、`biquads=false`）到本批才全部落地；`lowpass,adynamicequalizer` 现在逐字节一致，已知差异是 11 条 1 LSB，不是 §788 写的 13 条。
+
+**第五批结果**：`scratch/small_fx/` 212 条命令行 188 条一致（24 条已知 1 LSB 差异）；向量 47 组全过；`cmd/decode-audio` wasm-gc 99/99。
+
+**剩余候选**：`anlms`、`anlmf`、`aap` 是双输入（主信号 + 期望信号），交接清单原先记成单输入是错的；`aiir`（1575 行，单输入）。`adeclick`、`adrc`、`axcorrelate` 要 FFT；`amultiply`、`axcorrelate` 是双输入。双输入可以沿用 `--sidechain` 文件机制接入（提问未获答复，同样未经确认）。
+回归：`libavfilter` wasm-gc 186/186、wasm 187/187，`cmd/decode-audio` 两目标各 99/99，`libavformat` wasm-gc 1386/1386；署名检查 88 个文件。

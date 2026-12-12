@@ -597,7 +597,7 @@ test "afreqshift and aphaseshift parse their options" {
   assert_eq(order, 12)
   assert_false(phase_only)
   guard decode_audio_parse_edits("aphaseshift=shift=-0.25")[:]
-    is [AFreqShift(shift~, level~, order~, phase_only~, ..)] else {
+    is [AFreqShift(shift~, order~, phase_only~, ..)] else {
     fail("expected aphaseshift")
   }
   assert_eq(shift, -0.25)
@@ -681,7 +681,7 @@ test "adynamicequalizer parses its options" {
 test "adynamicequalizer keeps the FFmpeg defaults" {
   guard decode_audio_parse_edits("adynamicequalizer")[:]
     is [
-      ADynEq(threshold~, ratio~, makeup~, range~, attack~, release~, dftype~, tftype~, mode~, detection~, precision~),
+      ADynEq(range~, attack~, release~, dftype~, tftype~, mode~, detection~, precision~),
     ] else {
     fail("expected adynamicequalizer defaults")
   }
@@ -702,6 +702,59 @@ test "the dynamics filters reject out of range options" {
       "adynamicequalizer=dftype=nope", "adynamicequalizer=tftype=nope",
       "adynamicequalizer=auto=nope", "adynamicequalizer=precision=s16",
       "adynamicequalizer=ratio=40", "adynamicequalizer=attack=0.001",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}
+
+///|
+test "mcompand parses its band arguments" {
+  guard decode_audio_parse_edits("mcompand=0.005;0.1;0.02;0.2 6 -47/-40;-34/-34 1000 0.01 -40|0;0.025 6 -38/-31;-0/-25 0")[:]
+    is [MCompand(bands)] else {
+    fail("expected mcompand")
+  }
+  assert_eq(bands.length(), 2)
+  let low = bands[0]
+  assert_eq(low.attacks, [0.005, 0.02])
+  assert_eq(low.decays, [0.1, 0.2])
+  assert_eq(low.points[1], (-34.0, -34.0))
+  assert_eq(low.curve, 6.0)
+  assert_eq(low.topfreq, 1000.0)
+  assert_eq(low.delay, 0.01)
+  guard low.volume is Some(-40.0) else {
+    fail("expected the initial volume")
+  }
+  let high = bands[1]
+  assert_eq(high.decays, [0.025])
+  assert_eq(high.topfreq, 0.0)
+  guard high.volume is None else {
+    fail("expected no initial volume")
+  }
+}
+
+///|
+test "mcompand keeps the FFmpeg default bands" {
+  guard decode_audio_parse_edits("mcompand")[:] is [MCompand(bands)] else {
+    fail("expected the default mcompand")
+  }
+  assert_eq(bands.length(), 5)
+  assert_eq(bands[0].attacks, [0.005])
+  assert_eq(bands[0].points.length(), 3)
+  assert_eq(bands[0].topfreq, 100.0)
+  assert_eq(bands[4].topfreq, 22000.0)
+}
+
+///|
+test "mcompand rejects malformed band arguments" {
+  for options in [
+      "mcompand=0.005;0.1;0.02 6 -47/-40 0", "mcompand=0.005;0.1 6 -47/-40",
+      "mcompand=0.005;0.1 6 -47-40 0", "mcompand=0.005;0.1 6 -47/x 0",
     ] {
     let invalid = try {
       ignore(decode_audio_parse_edits(options))
