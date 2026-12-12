@@ -160,6 +160,17 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
+    "libavfilter/audio_adynamicsmooth.mbt": [
+        "libavfilter/af_adynamicsmooth.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_adynamicequalizer.mbt": [
+        "libavfilter/af_adynamicequalizer.c",
+        "libavfilter/adynamicequalizer_template.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavfilter/audio_acrusher.mbt": [
         "libavfilter/af_acrusher.c",
         "Copyright (c) Markus Schmidt and Christian Holschuh",

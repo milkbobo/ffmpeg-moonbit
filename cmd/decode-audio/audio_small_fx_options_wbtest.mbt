@@ -621,3 +621,94 @@ test "the modulator filters reject out of range options" {
     assert_true(invalid, msg=options)
   }
 }
+
+///|
+test "adynamicsmooth parses its options" {
+  guard decode_audio_parse_edits("adynamicsmooth=20:1000")[:]
+    is [ADynamicsSmooth(sensitivity~, basefreq~)] else {
+    fail("expected adynamicsmooth")
+  }
+  assert_eq(sensitivity, 20.0)
+  assert_eq(basefreq, 1000.0)
+}
+
+///|
+test "adynamicequalizer parses its options" {
+  guard decode_audio_parse_edits(
+      "adynamicequalizer=0.05:2000:2:3000:0.5:10:100:4:6:12:boostabove:peak:highshelf:on:double")[:]
+    is [
+      ADynEq(
+        threshold~,
+        dfrequency~,
+        dqfactor~,
+        tfrequency~,
+        tqfactor~,
+        attack~,
+        release~,
+        ratio~,
+        makeup~,
+        range~,
+        mode~,
+        dftype~,
+        tftype~,
+        detection~,
+        precision~,
+      ),
+    ] else {
+    fail("expected adynamicequalizer")
+  }
+  assert_eq(threshold, 0.05)
+  assert_eq(dfrequency, 2000.0)
+  assert_eq(dqfactor, 2.0)
+  assert_eq(tfrequency, 3000.0)
+  assert_eq(tqfactor, 0.5)
+  assert_eq(attack, 10.0)
+  assert_eq(release, 100.0)
+  assert_eq(ratio, 4.0)
+  assert_eq(makeup, 6.0)
+  assert_eq(range, 12.0)
+  guard mode is BoostAbove && detection is On else {
+    fail("expected the boostabove mode and the on detection")
+  }
+  assert_eq(dftype, 3)
+  assert_eq(tftype, 2)
+  guard precision is Some(Double) else {
+    fail("expected the double precision")
+  }
+}
+
+///|
+test "adynamicequalizer keeps the FFmpeg defaults" {
+  guard decode_audio_parse_edits("adynamicequalizer")[:]
+    is [
+      ADynEq(threshold~, ratio~, makeup~, range~, attack~, release~, dftype~, tftype~, mode~, detection~, precision~),
+    ] else {
+    fail("expected adynamicequalizer defaults")
+  }
+  guard mode is CutBelow && detection is Off && precision is None else {
+    fail("expected cutbelow, off and the auto precision")
+  }
+  assert_eq(dftype, 0)
+  assert_eq(tftype, 0)
+  assert_eq(attack, 20.0)
+  assert_eq(release, 200.0)
+  assert_eq(range, 50.0)
+}
+
+///|
+test "the dynamics filters reject out of range options" {
+  for options in [
+      "adynamicsmooth=basefreq=1", "adynamicequalizer=mode=nope",
+      "adynamicequalizer=dftype=nope", "adynamicequalizer=tftype=nope",
+      "adynamicequalizer=auto=nope", "adynamicequalizer=precision=s16",
+      "adynamicequalizer=ratio=40", "adynamicequalizer=attack=0.001",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}

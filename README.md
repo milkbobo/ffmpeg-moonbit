@@ -365,7 +365,8 @@ moon run --target wasm cmd/decode-audio -- input.wav --af "atrim=start=1.25:end=
 - `asubboost=dry=1:wet=1:boost=2:decay=0:feedback=0.9:cutoff=100:slope=0.5:delay=20:channels=all` 用反馈梳状滤波器提升低频，`delay` 是梳状延迟的毫秒数，`boost` 是增益上限。`channels` 取布局名（如 `stereo`、`3.0`）时只处理这些声道。双精度计算。
 - `aexciter=level_in=1:level_out=1:amount=1:drive=8.5:blend=0:freq=7500:ceil=9999:listen=0` 给 `freq` 以上的频段添加谐波，`drive` 控制谐波量，`listen=1` 只听谐波。双精度计算。
 - `afreqshift=shift=0:level=1:order=8` 把整个频谱平移 `shift` 赫兹，`aphaseshift=shift=0:level=1:order=8` 给信号加固定相移（`shift` 取 -1 到 1）。两条全通链默认单精度，链在双精度域时改走双精度。
-
+- `adynamicsmooth=sensitivity=2:basefreq=22050` 做自适应平滑：信号的高频成分越多，截止频率升得越高（`sensitivity` 控制升幅，`basefreq` 是静止时的截止频率）。双精度计算。
+- `adynamicequalizer=threshold=0:dfrequency=1000:dqfactor=1:tfrequency=1000:tqfactor=1:attack=20:release=200:ratio=1:makeup=0:range=50:mode=cutbelow:dftype=bandpass:tftype=bell:auto=off:precision=auto` 是动态均衡：检测频段（`dfrequency`、`dqfactor`、`dftype`）的响度越过 `threshold`（dB）时，按 `ratio` 削减或提升目标频段（`tfrequency`、`tqfactor`、`tftype`）。`mode` 取 `listen`、`cutbelow`、`cutabove`、`boostbelow`、`boostabove`；`auto` 取 `disabled`、`off`、`on`、`adaptive`，其中 `adaptive` 每帧（最多 4096 个采样）按最近一秒的峰值重设阈值。默认单精度，`precision=double` 或链在双精度域时走双精度。
 ### 音量、变速变调、声道转换与重采样
 
 `decode-audio --af` 还支持 `volume`、`asetrate`、`atempo`、`aformat` 和 `aresample`，可与前面的滤镜任意串联。各项按 FFmpeg 的规则选择运算格式：`volume` 只在 float 域工作，其余滤镜沿用输入的采样格式，声道转换在整数输出下把混音系数归一到 unity gain。

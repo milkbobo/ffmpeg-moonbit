@@ -21186,3 +21186,16 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 回归：`libavfilter` wasm-gc 182/182、wasm 183/183；`cmd/decode-audio` 两目标各 92/92；`libavformat` wasm-gc 1386/1386（与 HEAD 基线相同）；`moon check` 两目标 0 error、wasm-gc 警告 301 降到 299；移植署名检查通过 85 个文件。
 - 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 38 组向量（apulsator 二组、asubboost 二组、aexciter 二组、afreqshift 单/双精度各一组、aphaseshift 一组）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加七个测试：四个滤镜的解析、默认值、位置参数、毫秒转赫兹、越界拒绝，以及 `apulsator` 前的立体声重排。
 - 没做的：`adrc`、`adeclick`、`adynamicequalizer`、`adynamicsmooth`、`mcompand`、`anlms`/`arls`/`aap`、`amultiply`、`axcorrelate`、`aiir`；要改命令行设计或要 FFT 的清单见 §785。
+
+## §788 动态处理滤镜：adynamicsmooth、adynamicequalizer（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_adynamicsmooth.c`、`af_adynamicequalizer.c` 与 `adynamicequalizer_template.c`，共两个滤镜。代码在 `libavfilter/audio_adynamicsmooth.mbt`、`audio_adynamicequalizer.mbt`，命令行解析在新文件 `cmd/decode-audio/audio_dynamics_fx_options.mbt`，`PcmEdit` 接线仍在 `audio_sample_edits.mbt`。
+- **单精度路径的写法**：`adynamicequalizer` 的模板为 float、double 各实例化一遍，float 版用的是 `tanf`、`log10f`、`log2f`、`exp2f`。本实现只写一份双精度代码，每一步运算后把结果舍入到 float（`r(x) = Float::from_double(x).to_double()`），等价于 float 的加减乘除与开方；三角、对数、指数函数则用 double 算完再舍入。`aphaseshift` 的经验（§787）在这里同样成立：默认与显式 `precision=float` 的多数命令行逐字节一致。
+- **自适应阈值按帧算**：`auto=adaptive` 每帧把检测值推进一秒长的队列，再取队列峰值当这一帧的阈值。整段一次算完会全错（实测 maxdiff 21830）。参考图在两个滤镜之间传递的帧最多 4096 个采样，按 4096 分帧后逐字节一致。这条规则只对 `adaptive` 可见：其余检测模式逐帧算与整段算结果相同。
+- 精度协商（探针结论）：`adynamicequalizer` 接受 FLTP 和 DBLP，整数与浮点输入走单精度；双精度 PCM 输入、`precision=double`、或链在双精度域（`dynaudnorm` 前置）时走双精度。它前面只有一个 biquad 时仍走单精度，biquad 自己也走单精度（`lowpass=f=1000,adynamicequalizer` 与显式 `precision=f32`、`precision=float` 同哈希），与 `afreqshift` 同一规则：不在 `pcm_keeps_sample_format` 里，在 biquad 判定中与 `volume` 同类，`pcm_small_fx_double` 传 `biquads=false`。`adynamicsmooth` 是单一 DBLP，恒为双精度。
+- `precision` 选项沿用 biquad 的 `AudioBiquadPrecision`（`auto`、`float`、`double`）。
+- 对拍：`scratch/small_fx/` 扩到 189 条命令行，164 条一致。新增 41 条：`adynamicsmooth` 8 条全部逐字节一致；`adynamicequalizer` 29 条里 17 条一致（默认、削减、listen、三种检测滤波器、低/高搁架、`range`、`auto=off`、`auto=disabled`、显式单/双精度、单声道、浮点与双精度输入、`dynaudnorm` 前置、48000 Hz），另 13 条只差 1 到 2 LSB；4 条 `lowpass` 前置探针（接 `aphaseshift`、`volume`、`acrusher` 全部一致，证明 biquad 的单精度输出本身逐位正确）。已知差异合计 25 条：前两批的 12 条加这 13 条。
+- **13 条 1 LSB 差异的来源**：单精度路径的 `log10f`/`log2f`/`exp2f` 与 glibc 差末位。输入是 16 位量化的整值时几乎不触发（默认、显式单精度两条全对）；输入经过 `lowpass` 后幅度很小、增益持续变化时约一半采样差 1 LSB（`lowpass=f=1000,adynamicequalizer`，85366 个采样）。试过把 `exp2` 做范围分解，没有改善。要消掉得移植 glibc 的这几个 float 函数，与 §785 的 `sinf` 是同一类后续。
+- 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 45 组向量（adynamicsmooth 二组、adynamicequalizer 双精度四组、单精度一组、listen 一组）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加四个测试：两个滤镜的解析、默认值、15 个位置参数、越界拒绝。
+- 回归：`libavfilter` wasm-gc 185/185、wasm 186/186；`cmd/decode-audio` 两目标各 96/96；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、wasm-gc 警告 299 降到 298；移植署名检查通过 87 个文件。
+- 没做的：`adeclick`、`adrc`、`axcorrelate` 要 FFT；`amultiply`、`axcorrelate` 是双输入。剩下不需要 FFT 的单输入候选是 `mcompand`（647）、`anlms`（284）、`aap`（332）、`aiir`（1575）。

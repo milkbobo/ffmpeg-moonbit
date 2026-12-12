@@ -110,3 +110,27 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 **第三批结果**：`scratch/small_fx/` 148 条命令行 136 条一致（12 条已知差异：§785 的 6 条 + afreqshift 系 6 条 1 LSB）；向量 38 组全过；`libavfilter` wasm-gc 182/182、wasm 183/183，`cmd/decode-audio` 两目标各 92/92，`libavformat` wasm-gc 1386/1386；署名检查 85 个文件。
 
 **第四批候选**（不需要 FFT、单输出、不改命令行设计）：`adrc`、`adeclick`、`adynamicequalizer`、`adynamicsmooth`、`mcompand`（647，双频段 compand）、`anlms`/`arls`/`aap`（自适应降噪）、`aiir`、`amultiply`（双输入相乘，参照 `--mix` 方式）、`axcorrelate`。
+
+## 第四批补充（§788，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `adynamicsmooth` | `af_adynamicsmooth.c` | `audio_adynamicsmooth.mbt` | 双低通自适应平滑，恒双精度 |
+| `adynamicequalizer` | `af_adynamicequalizer.c` + 模板 | `audio_adynamicequalizer.mbt` | 状态变量动态均衡，单/双精度 |
+
+命令行解析在新文件 `cmd/decode-audio/audio_dynamics_fx_options.mbt`。
+
+**第四批的坑**（细节见 §788）：
+
+- `auto=adaptive` 必须按 4096 个采样一帧算阈值，整段一次算会全错。
+- 单精度模板用「双精度算、每步舍入到 float」一份代码模拟，不必写两份。
+- `adynamicequalizer` 的精度协商与 `afreqshift` 同规则：不算「保持格式」邻居，biquad 判定里与 `volume` 同类，`pcm_small_fx_double` 传 `biquads=false`。
+- MoonBit：`not(...)`、`var` 是废弃写法（会报 deprecated 警告），用 `!` 和 `let mut`；`@math` 没有 `min`/`max`，自己写；结构体字面量放在具名构造函数里返回，避开语句开头的花括号；未使用的 `mut` 字段会报 unused_mut。
+- 测试里的 `guard ... is Variant(a~, b~, ...)` 只绑定要断言的字段，多绑一个就多一条警告。
+- 对比浮点输入链时先确认输入文件相同：`in_flt_stereo.wav` 只有 6 万采样，内容与 `in_s16_stereo.wav`（88200）不同。
+
+**第四批结果**：`scratch/small_fx/` 189 条命令行 164 条一致（25 条已知差异：前三批 12 条 + 本批 13 条 1 LSB）；向量 45 组全过；`libavfilter` wasm-gc 185/185、wasm 186/186，`cmd/decode-audio` 两目标各 96/96，`libavformat` wasm-gc 1386/1386；署名检查 87 个文件。
+
+**第五批候选**（不需要 FFT、单输入）：`anlms`（284）、`aap`（332）、`mcompand`（647）、`aiir`（1575）。`adeclick`、`adrc`、`axcorrelate` 要 FFT；`amultiply`、`axcorrelate` 是双输入。
+
+可选的后续：移植 glibc 的 `log10f`、`log2f`、`exp2f`、`sinf`，可消掉 `adynamicequalizer`、`afreqshift`、`acontrast` 的 1 LSB 差异。

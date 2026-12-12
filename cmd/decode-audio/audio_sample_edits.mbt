@@ -129,6 +129,24 @@ priv enum PcmEdit {
     phase_only~ : Bool,
     double_precision~ : Bool,
   )
+  ADynamicsSmooth(sensitivity~ : Double, basefreq~ : Double)
+  ADynEq(
+    threshold~ : Double,
+    dfrequency~ : Double,
+    dqfactor~ : Double,
+    tfrequency~ : Double,
+    tqfactor~ : Double,
+    attack~ : Double,
+    release~ : Double,
+    ratio~ : Double,
+    makeup~ : Double,
+    range~ : Double,
+    mode~ : @avfilter.AudioDynEqMode,
+    dftype~ : Int,
+    tftype~ : Int,
+    detection~ : @avfilter.AudioDynEqDetection,
+    precision~ : @avfilter.AudioBiquadPrecision?,
+  )
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -631,6 +649,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "aexciter" ||
       name == "afreqshift" ||
       name == "aphaseshift" ||
+      name == "adynamicsmooth" ||
+      name == "adynamicequalizer" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -680,6 +700,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "asubboost" => pcm_parse_asubboost(options)
       "aexciter" => pcm_parse_aexciter(options)
       "afreqshift" | "aphaseshift" => pcm_parse_afreqshift(name, options)
+      "adynamicsmooth" => pcm_parse_adynamicsmooth(options)
+      "adynamicequalizer" => pcm_parse_adynamicequalizer(options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -1050,6 +1072,56 @@ fn decode_audio_apply_edits(
             (domain is Floating &&
               pcm_small_fx_double(edits, index, source_double~, biquads=false)),
         )
+      ADynamicsSmooth(sensitivity~, basefreq~) =>
+        @avfilter.audio_adynamicsmooth(
+          samples,
+          sensitivity~,
+          basefreq~,
+          sample_rate=rate,
+        )
+      ADynEq(
+        threshold~,
+        dfrequency~,
+        dqfactor~,
+        tfrequency~,
+        tqfactor~,
+        attack~,
+        release~,
+        ratio~,
+        makeup~,
+        range~,
+        mode~,
+        dftype~,
+        tftype~,
+        detection~,
+        precision~,
+      ) =>
+        @avfilter.audio_adynamicequalizer(
+          samples,
+          threshold~,
+          dfrequency~,
+          dqfactor~,
+          tfrequency~,
+          tqfactor~,
+          attack~,
+          release~,
+          ratio~,
+          makeup~,
+          range~,
+          mode~,
+          dftype~,
+          tftype~,
+          detection~,
+          sample_rate=rate,
+          double_precision=match precision {
+            Some(Float) => false
+            Some(Double) => true
+            _ =>
+              source_double ||
+              (domain is Floating &&
+                pcm_small_fx_double(edits, index, source_double~, biquads=false))
+          },
+        )
       Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
         @avfilter.audio_crossfeed(
           samples,
@@ -1320,7 +1392,9 @@ fn decode_audio_apply_edits(
             later is APulsator(..) ||
             later is ASubBoost(..) ||
             later is AExciter(..) ||
-            later is AFreqShift(..)
+            later is AFreqShift(..) ||
+            later is ADynamicsSmooth(..) ||
+            later is ADynEq(..)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -1368,7 +1442,8 @@ fn decode_audio_apply_edits(
       | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
-      | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..) =>
+      | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
+      | ADynamicsSmooth(..) | ADynEq(..) =>
         domain = Floating
       VirtualBass(..) => {
         domain = Floating
@@ -1468,7 +1543,9 @@ fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
   edit is ASuperCut(..) ||
   edit is APulsator(..) ||
   edit is ASubBoost(..) ||
-  edit is AExciter(..)
+  edit is AExciter(..) ||
+  edit is ADynamicsSmooth(..) ||
+  edit is ADynEq(..)
 }
 
 ///|
