@@ -407,6 +407,7 @@ fn main raise {
     edit is SidechainDynamics(_, _) ||
     edit is ANLMS(..) ||
     edit is AAP(..) ||
+    edit is ARLS(..) ||
     edit is AMultiply ||
     edit is AXCorrelate(..))
   if uses_sidechain && sidechain_path is None {

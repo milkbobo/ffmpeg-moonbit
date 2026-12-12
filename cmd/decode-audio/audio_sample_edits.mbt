@@ -165,6 +165,13 @@ priv enum PcmEdit {
     output~ : @avfilter.AudioNLMSOutput,
     precision~ : @avfilter.AudioBiquadPrecision?,
   )
+  ARLS(
+    order~ : Int,
+    lambda~ : Double,
+    delta~ : Double,
+    output~ : @avfilter.AudioNLMSOutput,
+    precision~ : @avfilter.AudioBiquadPrecision?,
+  )
   AMultiply
   AXCorrelate(
     size~ : Int,
@@ -679,6 +686,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "anlmf" ||
       name == "aiir" ||
       name == "aap" ||
+      name == "arls" ||
       name == "amultiply" ||
       name == "axcorrelate" ||
       name == "anull" ||
@@ -736,6 +744,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
       "aiir" => pcm_parse_aiir(options)
       "aap" => pcm_parse_aap(options)
+      "arls" => pcm_parse_arls(options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -825,7 +834,8 @@ fn decode_audio_apply_edits(
     (edit is Biquad(filter) && filter.precision is None) ||
     edit is AMultiply ||
     edit is AXCorrelate(..) ||
-    edit is AAP(..)) {
+    edit is AAP(..) ||
+    edit is ARLS(..)) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -1227,6 +1237,32 @@ fn decode_audio_apply_edits(
           double_precision~,
         )
       }
+      ARLS(order~, lambda~, delta~, output~, precision~) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: arls requires --sidechain FILE")
+        }
+        let detector = track.resample_to(rate)
+        // `auto` takes the format the graph negotiation settles, like a
+        // biquad without `r=`.
+        let double_precision = match precision {
+          Some(Double) => true
+          Some(Float) => false
+          _ =>
+            match auto_formats.get(index) {
+              Some(Some(DblP)) => true
+              _ => false
+            }
+        }
+        @avfilter.audio_arls(
+          samples,
+          detector.samples(),
+          order~,
+          lambda~,
+          delta~,
+          output~,
+          double_precision~,
+        )
+      }
       AMultiply => {
         guard sidechain is Some(track) else {
           fail("decode-audio: amultiply requires --sidechain FILE")
@@ -1582,7 +1618,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) | ANLMS(..) =>
+      | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
         domain = Floating
       // aiir forces the sample format of its links to its precision.
       AIir(options) =>

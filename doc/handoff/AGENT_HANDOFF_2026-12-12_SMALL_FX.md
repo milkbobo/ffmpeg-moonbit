@@ -242,3 +242,15 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 3. **不做/近似移植**：按其他批次的「已知差异类」记录。
 
 倾向路线 1（保基线），先 fft_sr_avx2 + codelet，再逐滤镜。**尚未决定，留待下一批选型**。
+
+### 第十批：arls（§795，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `arls` | `af_arls.c` + `arls_template.c` | `audio_arls.mbt` | 递归最小二乘，双输入 `--sidechain`，逆协方差 RLS 递推，precision 同 aap |
+
+**本批要点**：上游 FIR 游标从 `kernel_size-1` 起步但回绕阈值是 `order-1`，order<kernel_size 时首采样 memcpy 从系数缓冲区前方（零页）读入——负索引按 0 复刻。协方差按 kernel_size² 分配、只用 order²。对拍 13/13 一次全绿（aap 批的行指针纪律直接受益）。gen2.sh 被容器超时打断会留残缺参考 wav（长度为奇数，numpy reshape 报错）——先重生成再查移植。
+
+**第十批结果**：`scratch/arls_fx/` 13 条链全部逐字节一致；向量 6 组全过；`libavfilter` wasm 214/214、wasm-gc 213/213，`cmd/decode-audio` 两目标各 114/114；警告 260 不变。
+
+**下一批候选**：多输出 `channelsplit`/`acrossover`（CLI 后缀展开设计已按推荐记录，未获用户确认）与统计类 `astats`/`volumedetect`/`asdr`/`drmeter`/`silencedetect`/`ashowinfo`（照抄上游 stderr 格式，同样未确认）；FFT 家族选型（调研结论见上）；杂项 `hdcd`、`replaygain`。

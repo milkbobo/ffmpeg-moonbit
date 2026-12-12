@@ -864,3 +864,58 @@ test "aap rejects malformed options" {
     assert_true(invalid, msg=options)
   }
 }
+
+///|
+test "arls parses its options" {
+  guard decode_audio_parse_edits("arls=order=64:lambda=0.5:delta=10:out_mode=n:precision=double")[:]
+    is [ARLS(order~, lambda~, delta~, output~, precision~)] else {
+    fail("expected arls")
+  }
+  assert_eq(order, 64)
+  assert_eq(lambda, 0.5)
+  assert_eq(delta, 10.0)
+  assert_true(output is Noise)
+  match precision {
+    Some(Double) => ()
+    _ => fail("expected double precision")
+  }
+  guard decode_audio_parse_edits("arls")[:] is [ARLS(order~, lambda~, delta~, output~, precision~)]
+  else {
+    fail("expected defaults")
+  }
+  assert_eq(order, 16)
+  assert_eq(lambda, 1.0)
+  assert_eq(delta, 2.0)
+  assert_true(output is Output)
+  assert_true(precision is None)
+  // The reference fills positional options in declaration order.
+  guard decode_audio_parse_edits("arls=8:0.5")[:] is [ARLS(order~, lambda~, ..)] else {
+    fail("expected positional options")
+  }
+  assert_eq(order, 8)
+  assert_eq(lambda, 0.5)
+  guard decode_audio_parse_edits("arls=precision=float")[:] is [ARLS(precision~, ..)] else {
+    fail("expected float precision")
+  }
+  match precision {
+    Some(Float) => ()
+    _ => fail("expected float precision")
+  }
+}
+
+///|
+test "arls rejects malformed options" {
+  for options in [
+      "arls=order=0", "arls=order=40000", "arls=lambda=1.5", "arls=delta=-1",
+      "arls=delta=40000", "arls=out_mode=x", "arls=precision=triple",
+      "arls=orders=4", "arls=lambda=abc",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}

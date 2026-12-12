@@ -21278,3 +21278,13 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_aap_vectors_test.mbt` 6 组 FFmpeg 真实向量（48 采样立体声、f32：默认、order8/projection2、projection1、out_mode=i、precision=double、order64/mu=0.01）加库内 3 个单测（零 mu、收敛行为、错平面拒绝）；`audio_small_fx_options_wbtest.mbt` 新增 aap 解析与非法拒绝 2 个测试。
 - 回归：`libavfilter` wasm-gc 209/209、wasm 210/210；`cmd/decode-audio` 两目标各 112/112；`moon check` 两目标 0 error、警告 260 不变。native 目标本机 shell 缺 C 编译器未跑（既往会话同样以 wasm 系为准）。
 - 没做的：无。下一批候选见 §792：多输出 `channelsplit`/`acrossover` 与统计类滤镜要先定命令行设计；FFT 家族先调研仓库浮点实现。
+
+## §795 递归最小二乘：arls（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_arls.c` 与 `arls_template.c`，代码在 `libavfilter/audio_arls.mbt`，命令行解析并入 `cmd/decode-audio/audio_anlms_options.mbt` 的 `pcm_parse_arls`。第二输入（期望信号）走 `--sidechain`；`out_mode` 五种与 anlms/aap 同义；`precision` auto/float/double 按协商分派，协商表与 aap 同款（auto 给 `[fltp,dblp]`）。选项 order(1..32767)、lambda(0..1，默认 1)、delta(0..32767，默认 2)、位置参数按 order、lambda、delta 填（`arls=8:0.5` 与具名形式对拍一致）。
+- RLS 递推照模板逐环复刻：协方差行和 `u`、增益分母 `g = 1/(lambda + Σ u·delay)`、系数更新、对称协方差更新里 `dp` 的转置项 `(dp[i][k]+dp[k][i])·HALF`。float 路径逐操作收窄；FIR 点积复用 `anlms_product_float/double` 的 FMA 车道布局。
+- **两处上游怪癖照搬**：其一，FIR 游标初始化为 `kernel_size-1` 而回绕阈值是 `order-1`，order < kernel_size 时首个采样从 `coeffs + order - offset` 读到缓冲区前方的内存（新进程的零页，读作 0），移植按负索引读 0 复刻；其二，协方差矩阵按 kernel_size² 分配但只用 order×order。
+- 对拍：`scratch/arls_fx/` 13 条链（默认、五种 out_mode、order 8/64、lambda/delta 变体、precision float/double、位置参数、前后挂 volume/lowpass）全部逐字节一致，一次通过。注意 gen2.sh 早期一次被容器层超时打断，留下一份残缺参考文件（数据长度为奇数被 numpy reshape 拒绝）——重生成后全绿；对拍脚本报 reshape 错误先怀疑参考文件残缺。
+- 测试：`libavfilter/audio_arls_vectors_test.mbt` 6 组 FFmpeg 真实向量（48 采样立体声、f32）加库内 3 个单测；`audio_small_fx_options_wbtest.mbt` 新增 arls 解析与非法拒绝 2 个测试。
+- 回归：`libavfilter` wasm 214/214、wasm-gc 213/213；`cmd/decode-audio` 两目标各 114/114；`moon check` 0 error、警告 260 不变。
+- 没做的：无。剩余未移植：FFT 家族（调研结论见交接文档）、多输出 `channelsplit`/`acrossover`、统计类 `astats`/`volumedetect`/`asdr`/`drmeter`/`silencedetect`/`ashowinfo`、杂项 `hdcd`/`replaygain`；外部库类（lv2/sofalizer/rubberband/arnndn/whisper/bs2b）不在范围。
