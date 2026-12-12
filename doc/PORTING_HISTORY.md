@@ -21231,3 +21231,12 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 回归：`libavfilter` wasm-gc 190/190、wasm 191/191；`cmd/decode-audio` 两目标各 103/103；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、wasm-gc 警告 294 不变；移植署名检查通过 89 个文件。
 - 没做的：`aap`（双输入，332 行）、`aiir`（1575 行）。`adeclick`/`adrc`/`axcorrelate` 要 FFT；`amultiply`/`axcorrelate` 是双输入。见 §785 的清单。
 
+## §791 biquad `auto` 精度：移植格式协商（2026-12-12）
+
+- 新增 `cmd/decode-audio/audio_format_negotiation.mbt`，移植 `avfiltergraph.c` 对采样格式的协商，范围是 `ffmpeg -af` 建出的线性图：源、各滤镜、自动插入的 `aresample`、`format_out`（按 `s16` 输出）和汇。四步照上游：`query_formats` 沿每条链接合并两端的列表（交集，保留目的端一方的顺序，列表是共享对象）；没有公共格式时插入一个全格式的 `aresample`；`reduce_formats` 把输入已定为单值的滤镜的输出列表缩到这个格式；`swap_sample_fmts` 把最接近输入格式的输出格式换到首位；`pick_formats` 定下每条链接。
+- 每个滤镜支持的采样格式登记在 `pcm_edit_formats`，取自参考实现的协商日志（`ffmpeg -v debug` 会逐个滤镜打印），少数几个补自上游源码。显式写了 `r=` 的 biquad 只登记那一种格式，所以它会把两侧的链接缩到这一种格式，也会影响邻居的选择。
+- `decode_audio_apply_edits` 在有 `auto` biquad 时协商一次，`auto` 的 biquad 取它输入链接上的格式：`s16p`→`s16`、`s32p`→`s32`、`fltp`→`f32`、`dblp`→`f64`。§781 里「看整条链」的旧规则和 `pcm_keeps_sample_format` 删掉了。
+- 取证：`scratch/biquad_fx/negotiate2.py` 是同一套逻辑的 Python 复刻，先对过 52 个邻居滤镜各放前、放后共 104 条链的调试日志，再移植。
+- 对拍：`scratch/biquad_fx/` 427 条里 421 条与批量生成的参考一致；**已知差异（5 条）**：`aresample=22050` 前后接 biquad 2 条、`dcshift` 前后接 biquad 2 条，各差 1～2 LSB，是这两个滤镜自身的差异，与 biquad 精度无关；`b=7` 1 条，参考自身不稳定（§784）。§783 的 11 条已知差异里，`stereotools`、`alimiter`、`pan`、`dcshift` 邻居和两条 `auto` 链共 6 条已对上。
+- 测试：`cmd/decode-audio/audio_format_negotiation_wbtest.mbt`，42 条实测链加 3 条显式精度。`cmd/decode-audio` 两个目标各 103/103。
+- 没做的：输出格式固定按 `s16` 协商（`--format` 选浮点输出时上游的 `format_out` 不同）；其他带精度开关的滤镜（`speechnorm`、`crystalizer` 等）仍走各自的取证规则，没有改读协商结果。

@@ -58,6 +58,16 @@
 - ffmpeg 报 `Numerical result out of range` 是因为 `b` 超过 32768，不是别的问题。
 - 对拍脚本的参数别用 `grep` 的结果直接拼：`chains.txt` 是 CRLF，名字带 `\r` 时 `compare.py` 一条都不比，却报 `failed: 0 of 0`。
 
+## 后来加的格式协商（§791）
+
+biquad 的 `auto` 精度改由 `cmd/decode-audio/audio_format_negotiation.mbt` 决定，照 `avfiltergraph.c` 移植。`scratch/biquad_fx/` 现在 427 条里 421 条一致（已知差异见 §791）。
+
+- **给格式表加滤镜时别手抄**。这一片里手抄的表错了 6 行，全是靠测试和对拍才查出来的。做法：让 ffmpeg 打印（`-v debug`，每个滤镜一段 `Filter 'Parsed_x' formats:`），用 `dbg2.sh` 收集、`fmt_table.py` 列表。
+- **邻居放在前面还是后面，结果不对称**（`alimiter` 后置选 `s16`，前置选 `f64`），靠读源码推不出来，是用 `negotiate2.py` 复刻后对出来的。改协商逻辑前先改 `negotiate2.py`，用 `verify_negotiation.py` 对一遍。
+- **对拍要用冻结构建**：先 `moon build`，把 `_build/wasm/debug/build/cmd/decode-audio/decode-audio.wasm` 拷到 `scratch/biquad_fx/`，再 `FROZEN_WASM=scratch/biquad_fx/decode-audio.wasm python scratch/biquad_fx/compare.py`。直接 `moon run` 每条都重新构建，仓库里同时有别的改动在构建时会成片报 `FAIL run`。
+- **批量生成的参考会坏**：`bq_t_mix`、`bq_b_latt_bandpass_f32` 都遇到过。对不上先用 `one.py "<链>"` 单独生成一份再比。
+- `forced.py` 测某条链里 biquad 被参考选了哪档精度；`auto_check.py` 用 `auto` 跑全部取证链。
+
 ## 别再踩的坑
 
 - **`speechnorm` 的参考实现默认走单精度**。分析（峰值、平方和）和输出乘法要用 `Float`，否则对不上。`dynaudnorm` 相反，只有双精度。
