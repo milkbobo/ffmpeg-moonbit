@@ -156,6 +156,7 @@ priv enum PcmEdit {
     output~ : @avfilter.AudioNLMSOutput,
     fourth~ : Bool,
   )
+  AIir(@avfilter.AudioIirOptions)
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -663,6 +664,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "mcompand" ||
       name == "anlms" ||
       name == "anlmf" ||
+      name == "aiir" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -716,6 +718,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "adynamicequalizer" => pcm_parse_adynamicequalizer(options)
       "mcompand" => pcm_parse_mcompand(options)
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
+      "aiir" => pcm_parse_aiir(options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -827,8 +830,10 @@ fn decode_audio_apply_edits(
       }
       _ => ()
     }
-    // Only a biquad that just ran in s32 leaves a value the output shifts.
-    int32_biquad = edit is Biquad(_) && biquad_precision is Int32
+    // Only a biquad or aiir that just ran in s32 leaves a value the
+    // output shifts.
+    int32_biquad = (edit is Biquad(_) && biquad_precision is Int32) ||
+      (edit is AIir(options) && options.precision is I32)
     let result = match edit {
       Null => Ok(samples)
       SetSamples(count~, pad~) => {
@@ -1158,6 +1163,21 @@ fn decode_audio_apply_edits(
         )
         out
       }
+      AIir(options) => {
+        // s32 PCM entering the s16 path is shifted down, which rounds to
+        // minus infinity, not to the nearest sample.
+        let input = if options.precision is I16 && domain is Signed32 {
+          samples.map(plane =>
+            plane.map(value => {
+              let shifted = biquad_shift_s32(value) >> 16
+              shifted.to_double() / 32768.0
+            })
+          )
+        } else {
+          samples
+        }
+        @avfilter.audio_aiir(input, options~)
+      }
       MCompand(bands) =>
         @avfilter.audio_mcompand(samples, bands~, sample_rate=rate)
       Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
@@ -1485,6 +1505,13 @@ fn decode_audio_apply_edits(
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
       | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) | ANLMS(..) =>
         domain = Floating
+      // aiir forces the sample format of its links to its precision.
+      AIir(options) =>
+        domain = match options.precision {
+          I32 => Signed32
+          I16 => Signed16
+          _ => Floating
+        }
       VirtualBass(..) => {
         domain = Floating
         mask = @avfilter.AV_CH_LAYOUT_2POINT1

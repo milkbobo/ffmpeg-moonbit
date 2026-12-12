@@ -169,3 +169,26 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 - 排查时踩的坑，改这个滤镜前先看：参考二进制的游标顺序与磁盘模板不同（以二进制为准）；x86 走 FMA 汇编，软件 fma 在本文件里；`out_mode=e` 返回估计值；参考的 `precision=double` 实际是单精度。细节见 `doc/PORTING_HISTORY.md` §790。
 - 下一批候选：`aap`（双输入，同样走 `--sidechain`）、`aiir`。
 
+
+### 第七批：aiir（§792，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `aiir` | `af_aiir.c` | `audio_aiir.mbt` | 用户系数 IIR：全部系数格式 × 处理方式 × 精度；响应绘图是视频，CLI 拒绝 |
+
+命令行解析在新文件 `cmd/decode-audio/audio_aiir_options.mbt`；`libavfilter` 对 `moonbitlang/core/string` 的导入是这一批加的（系数串在库里按声道数解析，不能用 PcmEdit 预解析）。
+
+**这一批的坑**（细节见 §792）：
+
+- 实系数零极点在配对搜索里先和自己配上（0 == -0），每节带一个原点配对，多出的极点/零点静默丢弃——参考 verbose 日志证实是上游行为，别当 bug 修。
+- 传输函数格式的增益双重应用（烘焙 + 运行时），串行/并行每节运行时都乘 `og*g`。
+- 并行最后的 FIR/干混循环无削波：int32 越界走 `cvttsd2si` 的 indefinite（INT32_MIN），int16 经 64 位寄存器截低 16 位（回绕）。取证方法：溢出系数链 `z=1+0i 0.5+0i:p=0.3+0i 0.2+0i:r=p:e=i16/i32`。
+- 串行是原地帧语义：每段读上一段的量化输出，量化输入是级联起点。
+- solve 的矩阵「延迟列偏移一位」（memcpy 块内偏移是 length 不是 n），照抄别「修正」。
+- FFmpeg 位置参数按不同 offset 的选项填，别名不占槽；具名参数后拒绝位置参数。
+- `serial2parallel` 的 FIR 值是每声道的 `y[0]`，别做成每节。
+- MoonBit：`0..<n - 1` 这类范围要括号（这批踩了两次）；同一文件追加测试块后 Edit 工具会因文件状态过期拒绝，重读再改。
+
+**第七批结果**：`scratch/aiir_fx/` 42 条链 41 条逐字节一致；已知差异 1 条（`aiir,aresample=22050`，44×1 LSB，恒等 aiir 复现——重采样类，同 §791）。向量 16 组全过；`libavfilter` wasm-gc 199/199、wasm 200/200，`cmd/decode-audio` 两目标各 108/108，`libavformat` wasm-gc 1386/1386；署名检查 89 个文件。
+
+**第八批候选**：`amultiply`、`axcorrelate`（双输入，`--sidechain` 方式，见 chains2.txt 套件）；多输出 `channelsplit`、`acrossover` 与统计类 `astats`、`volumedetect`、`asdr`、`drmeter` 需先定命令行设计；FFT 家族（surround、afftdn、afir 等）需先确认仓库有无可对齐 `av_tx` 的浮点 FFT。`aap` 在工作区有上一会话留下的半成品（`libavfilter/audio_aap.mbt`，核心函数已修好四处缺陷：delay 双写、perm/rows 每采样重置、mu/delta/tol 无条件 float 收窄），尚无对拍/接线/测试，接手时从对拍开始。

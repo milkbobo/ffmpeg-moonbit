@@ -154,6 +154,17 @@ fn pcm_edit_formats(
     Chorus(_) => ([FltP, S32], None)
     Phaser(..) => ([Dbl, DblP, Flt, FltP, S32, S32P, S16, S16P], None)
     ANLMS(..) => ([FltP, DblP], None)
+    // aiir forces the format of its links to its precision.
+    AIir(options) =>
+      (
+        match options.precision {
+          Dbl => [DblP]
+          Flt => [FltP]
+          I32 => [S32P]
+          I16 => [S16P]
+        },
+        None,
+      )
     Merge(_, _) | Join(_, _, _) => ([U8, S16, S32, Flt, Dbl], None)
     ChannelMap(_, _) => ([U8P, S16P, S32P, FltP, DblP, S64P], None)
     Volume(_) => ([Flt, FltP], None)

@@ -21240,3 +21240,16 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 对拍：`scratch/biquad_fx/` 427 条里 421 条与批量生成的参考一致；**已知差异（5 条）**：`aresample=22050` 前后接 biquad 2 条、`dcshift` 前后接 biquad 2 条，各差 1～2 LSB，是这两个滤镜自身的差异，与 biquad 精度无关；`b=7` 1 条，参考自身不稳定（§784）。§783 的 11 条已知差异里，`stereotools`、`alimiter`、`pan`、`dcshift` 邻居和两条 `auto` 链共 6 条已对上。
 - 测试：`cmd/decode-audio/audio_format_negotiation_wbtest.mbt`，42 条实测链加 3 条显式精度。`cmd/decode-audio` 两个目标各 103/103。
 - 没做的：输出格式固定按 `s16` 协商（`--format` 选浮点输出时上游的 `format_out` 不同）；其他带精度开关的滤镜（`speechnorm`、`crystalizer` 等）仍走各自的取证规则，没有改读协商结果。
+
+## §792 用户系数 IIR：aiir（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_aiir.c`，代码在 `libavfilter/audio_aiir.mbt`，命令行解析在新文件 `cmd/decode-audio/audio_aiir_options.mbt`。全部系数格式（tf、sf、zp、pr、pd、sp、ll）、三种处理方式（直接、串行二阶节、并行分解）和四种精度（dblp、fltp、s32p、s16p）都做了；响应绘图是视频输出，CLI 拒绝 `response`、`size`、`rate`、`channel`。运算恒为双精度，采样类型只决定读入量化、输出量化与削波，量化沿用 biquad 的惯例（lrint 入格、削波后朝零截断出格）。
+- 串行处理器按上游的原地帧语义写：每段都读上一段写下的量化值，量化输入就是级联起点。并行的分支累加读共享输出平面；最后的 FIR 加干混循环没有削波测试，C 的窄化语义在这里分岔：int32 走 32 位 `cvttsd2si`，越界取不定值 `INT32_MIN`；int16 由编译器经 64 位寄存器转换再截低 16 位，等价于低 16 位回绕。两种都照做（用溢出链取证）。
+- **实系数（自共轭）的零极点会先和自己配上对**（0.0 == -0.0），于是每节吃进一个原点配对；`nb_biquads = (max(对数)+1)/2`，配对数超过节数时多余的极点/零点被静默丢弃。参考的 verbose 日志（outmost_pole/nearest_zero/factor）证实这是上游行为，不是移植错误，照做。
+- 传输函数格式（含 sf 转换后的）把声道增益烘焙进分子后再归一化，运行时又乘一次 `og*g`——上游的双重应用照做。串行/并行的增益只烘焙进第一节，运行时每节再乘。`solve` 的 LU 无行交换，矩阵按上游的「延迟列偏移一位」布局复制（第一版写错成不移位，3 实极点 + 单节并行两条链暴露）。
+- **位置参数只按不同 offset 的选项填**：读 `avfilter.c` 的 shorthand 逻辑确认别名（z、p、k 等）不占位置槽，且出现具名参数后拒绝后续位置参数；`pcm_effect_options` 的 keys 表因此只放规范名。
+- 复数解析收 `re+imi`、`r+ar`、`r+ad`，后缀可省略（上游 sscanf 停在第二个数，不看后缀）；拆分符号必须是数字夹的加减号，指数不被拆散。条目数按空格数 +1 计（含连续空格与收尾空格造成的零系数），与上游 calloc 行为一致；竖线分隔的声道部分重复末项。
+- 对拍：`scratch/aiir_fx/` 42 条链，41 条逐字节一致（覆盖全部格式 × 处理 × 精度、邻接 volume/lowpass/biquad-s32/aresample、双 aiir、三种输入源）。**已知差异 1 条**：`aiir,aresample=22050` 差 44 个采样 1 LSB；用恒等 aiir（`f=tf:z=1:p=1`）复现同差，归因于 dbl→aresample→s16 重采样路径，与 §791 的 aresample 已知差异同类。
+- 测试：`libavfilter/audio_aiir_vectors_test.mbt` 16 组 FFmpeg 真实向量（s32 组用移位比较器）加 7 个库单测（复数解析、多项式展开、sf2tf、增益双应用、错误路径、通道重复与补零）；`cmd/decode-audio/audio_aiir_options_wbtest.mbt` 5 个测试（选项解析、默认值、位置参数、数字枚举、非法拒绝）。向量重跑覆盖整个测试文件，检查体在 `scratch/aiir_fx/vector_tests.part`。
+- 回归：`libavfilter` wasm-gc 199/199、wasm 200/200；`cmd/decode-audio` 两目标各 108/108；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、警告 294 不变；移植署名检查通过 89 个文件。
+- 没做的：无。下一批候选：`amultiply`/`axcorrelate`（双输入，走 `--sidechain`）；多输出的 `channelsplit`/`acrossover` 与统计类 `astats`/`volumedetect`/`asdr`/`drmeter` 要先定命令行设计；FFT 家族要先调研仓库里有没有能对齐 `av_tx` 的浮点实现。
