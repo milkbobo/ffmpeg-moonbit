@@ -21311,3 +21311,14 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：库内 2 个（短信号的均值/最大值/直方图、数字静音），`audio_volumedetect_options.mbt` 1 个解析测试，`pcm_fixed_wbtest.mbt` 1 个。
 - 回归：`libavfilter` wasm 219/219、wasm-gc 218/218；`cmd/decode-audio` 两目标各 120/120；`moon check` 0 error、警告 260 不变。
 - 没做的：`asdr`/`asisdr`/`apsnr`（双输入，要 `%g` 格式化和单精度逐帧累加）、`astats`（973 行，多种格式）、`drmeter`、`ashowinfo`；`silencedetect` 早已有独立的 `--silencedetect`。多输出与 FFT 家族的设计仍等确认。
+
+## §798 统计类续：asdr、asisdr、apsnr（2026-12-13）
+
+- 从 FFmpeg n9.0.3 移植 `af_asdr.c` 的三个双输入测量，代码在 `libavfilter/audio_asdr.mbt`，解析与接线在 `cmd/decode-audio/audio_volumedetect_options.mbt`、`audio_sample_edits.mbt`、`audio_format_negotiation.mbt`（收 fltp/dblp，不改输出格式）。第二输入走 `--sidechain`；`main.mbt` 的 `--sidechain` 闸门加了 `Sdr(_)`。
+- 精度分派与 arls 同款：只有 `pcm_negotiate_formats` 协商出 `DblP` 才走双精度，其余按单精度，每个乘积收窄到 float 再累加。s16、f32 源因此都走单精度，apsnr 的满量程用 FLT_MAX（173 dB 一类），f64 源走双精度（1415 dB 一类）。`FLT_MAX`、`DBL_MAX` 写成 `(2 - 2^-23)·2^127`、`(2 - 2^-52)·2^1023`，先乘 2 再减会溢出成 inf。
+- 上游按帧分段求和再并入通道累计；这里整段一次求和，双精度累加顺序的差别在 `%g` 的六位有效数字下不可见。
+- `pcm_fixed.mbt` 新增 `pcm_general`，即 C 的 `%g`（默认六位有效数字，1e-4 到 1e6 之间用定点，否则科学计数法带两位指数，去尾零，`inf`/`-inf`/`nan`/`-nan`/`-0`）。指数取「舍入后」的值：定点范围内由精确的 `pcm_fixed` 判断全九进位（999999.5 打成 `1e+06`），小数点前的 0 不算有效位。`scratch/vd/gen_g.py` 生成 135 个随机值与容器里 gcc 的 printf 逐个核对的测试。
+- 对拍：`python scratch/vd/cmp_sdr.py 文件 副文件 度量 …`，9 组输入对 × 3 种度量共 27 组全部一致（s16/f32/f64/s24 源、单声道、5.1、不同采样率的副输入、完全相同的两路（inf）、hdcd_a 对 hdcd_b 这种只差最低位的两路）。
+- 这次踩的坑：`moon test` 卡死十分钟，原因是测试把 inf 喂给了只处理有限值的 `pcm_fixed`（`while a >= midpoint(m)` 不终止）；`pcm_fixed` 的文档写明只管有限值。用 python 调 moonrun 时漏传 wasm 路径会报 "Unsupported file type"。
+- 测试：库内 1 个（干净信号、失真信号、三种度量），解析 1 个，`pcm_general` 2 个。回归：`libavfilter` wasm 220/220、wasm-gc 219/219；`cmd/decode-audio` 两目标各 123/123；`moon check` 0 error、警告 260 不变。
+- 没做的：`drmeter`、`astats`、`ashowinfo`；多输出与 FFT 家族的设计仍等确认。

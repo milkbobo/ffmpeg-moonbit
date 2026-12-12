@@ -181,6 +181,7 @@ priv enum PcmEdit {
   )
   AMultiply
   VolumeDetect
+  Sdr(@avfilter.AudioSdrMeasure)
   AXCorrelate(
     size~ : Int,
     algo~ : @avfilter.AudioXCorrelateAlgo,
@@ -697,6 +698,9 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "arls" ||
       name == "hdcd" ||
       name == "volumedetect" ||
+      name == "asdr" ||
+      name == "asisdr" ||
+      name == "apsnr" ||
       name == "amultiply" ||
       name == "axcorrelate" ||
       name == "anull" ||
@@ -757,6 +761,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "arls" => pcm_parse_arls(options)
       "hdcd" => pcm_parse_hdcd(options)
       "volumedetect" => pcm_parse_volumedetect(name, options)
+      "asdr" | "asisdr" | "apsnr" => pcm_parse_sdr(name, options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -847,7 +852,8 @@ fn decode_audio_apply_edits(
     edit is AMultiply ||
     edit is AXCorrelate(..) ||
     edit is AAP(..) ||
-    edit is ARLS(..)) {
+    edit is ARLS(..) ||
+    edit is Sdr(_)) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -1320,6 +1326,29 @@ fn decode_audio_apply_edits(
           output~,
           double_precision~,
         )
+      }
+      Sdr(measure) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: \{pcm_sdr_name(measure)} requires --sidechain FILE")
+        }
+        let other = track.resample_to(rate)
+        let single = match auto_formats.get(index) {
+          Some(Some(DblP)) => false
+          _ => true
+        }
+        let values = @avfilter.audio_sdr(
+          samples,
+          other.samples(),
+          measure~,
+          single_precision=single,
+        )
+        for ch in 0..<values.length() {
+          pcm_stat_log(
+            pcm_sdr_name(measure),
+            "\{pcm_sdr_label(measure)} ch\{ch}: \{pcm_general(values[ch])} dB",
+          )
+        }
+        Ok(samples)
       }
       AMultiply => {
         guard sidechain is Some(track) else {

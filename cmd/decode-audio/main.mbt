@@ -409,12 +409,13 @@ fn main raise {
     edit is AAP(..) ||
     edit is ARLS(..) ||
     edit is AMultiply ||
-    edit is AXCorrelate(..))
+    edit is AXCorrelate(..) ||
+    edit is Sdr(_))
   if uses_sidechain && sidechain_path is None {
     fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
   }
   if !uses_sidechain && sidechain_path is Some(_) {
-    fail("decode-audio: --sidechain requires sidechaincompress, sidechaingate, anlms or anlmf in --af")
+    fail("decode-audio: --sidechain requires a two-input filter in --af")
   }
   let (mix_inputs, mix) = mix_options.unwrap_or((None, @avfilter.AudioMixOptions::new()))
   if mix_inputs is Some(count) && count != overlays.length() + 1 {

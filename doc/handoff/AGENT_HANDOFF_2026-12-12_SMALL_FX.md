@@ -264,4 +264,4 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 ### 第十二批：统计类起步，volumedetect（§797，2026-12-12）
 
 - 设计（未获确认，按推荐执行并已落地）：统计行按上游格式写 stderr，前缀 `[Parsed_<名字>]`；攒行的入口是 `cmd/decode-audio/pcm_stat.mbt` 的 `pcm_stat_log`。`cmd/decode-audio/pcm_fixed.mbt` 是 C 的 `%.*f`。
-- 下一片：`asdr`/`asisdr`/`apsnr`（`--sidechain` 提供第二输入，需要补 `%g` 格式化，单精度路径要把乘积收窄到 float），然后 `drmeter`、`astats`。对拍脚本参照 `scratch/vd/cmp.sh`。
+- §798（2026-12-13）：`asdr`/`asisdr`/`apsnr` 完成并提交，`pcm_general`（C 的 `%g`）在 `pcm_fixed.mbt`；对拍用 `python scratch/vd/cmp_sdr.py 文件 副文件 度量 …`。下一片：`drmeter`（210 行）、`astats`（973 行，`%g` 和 `.1f/.6f` 都有）、`ashowinfo`。

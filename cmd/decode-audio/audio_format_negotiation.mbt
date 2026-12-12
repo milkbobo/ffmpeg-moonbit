@@ -181,6 +181,8 @@ fn pcm_edit_formats(
     Hdcd(..) => ([S16, S16P, S32, S32P], Some([S32]))
     // volumedetect counts a 16-bit histogram and passes the signal on.
     VolumeDetect => ([S16, S16P], None)
+    // The measurements take float or double planes and pass them on.
+    Sdr(_) => ([FltP, DblP], None)
     ARLS(precision~, ..) =>
       (
         match precision {

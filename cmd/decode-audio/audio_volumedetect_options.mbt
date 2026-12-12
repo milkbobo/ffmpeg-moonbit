@@ -6,6 +6,39 @@
 // MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
 
 ///|
+fn pcm_parse_sdr(name : String, options : String) -> PcmEdit raise {
+  guard options == "" else {
+    fail("decode-audio: \{name} takes no options")
+  }
+  Sdr(
+    match name {
+      "asdr" => @avfilter.Sdr
+      "asisdr" => @avfilter.SiSdr
+      _ => @avfilter.Psnr
+    },
+  )
+}
+
+///|
+fn pcm_sdr_name(measure : @avfilter.AudioSdrMeasure) -> String {
+  match measure {
+    Sdr => "asdr"
+    SiSdr => "asisdr"
+    Psnr => "apsnr"
+  }
+}
+
+///|
+/// What upstream logs before the channel number.
+fn pcm_sdr_label(measure : @avfilter.AudioSdrMeasure) -> String {
+  match measure {
+    Sdr => "SDR"
+    SiSdr => "SI-SDR"
+    Psnr => "PSNR"
+  }
+}
+
+///|
 fn pcm_parse_volumedetect(name : String, options : String) -> PcmEdit raise {
   guard options == "" else {
     fail("decode-audio: \{name} takes no options")
@@ -23,4 +56,24 @@ test "volumedetect parses bare and rejects options" {
     _ => true
   }
   assert_true(invalid)
+}
+
+///|
+test "asdr, asisdr and apsnr parse bare and reject options" {
+  assert_true(decode_audio_parse_edits("asdr")[:] is [Sdr(@avfilter.Sdr)])
+  assert_true(
+    decode_audio_parse_edits("asisdr")[:] is [Sdr(@avfilter.SiSdr)],
+  )
+  assert_true(
+    decode_audio_parse_edits("apsnr")[:] is [Sdr(@avfilter.Psnr)],
+  )
+  for options in ["asdr=1", "asisdr=foo", "apsnr=win=1"] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid)
+  }
 }
