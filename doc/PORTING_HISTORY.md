@@ -21348,3 +21348,16 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 已知不一致：`in.mp3` 的电平类数值不同（我这边最大 0.999969，参考 1.395027），同文件其余格式都一致，推测在 CLI 的 mp3 解码一侧，没有追查。NaN 的符号位靠 wasm 运行时对 0/0 给负 NaN，moonrun 下与参考的 `-nan` 一致，别的运行时不保证。
 - 回归：`libavfilter` wasm 223/223、wasm-gc 222/222；`cmd/decode-audio` 两目标各 130/130；`moon check` 0 error、警告 260 不变。
 - 没做的：`ashowinfo`；多输出与 FFT 家族的设计仍等确认。
+
+## §801 统计类续：ashowinfo（2026-12-13）
+
+- 从 FFmpeg n9.0.3 移植 `af_ashowinfo.c`，帧信息在 `libavfilter/audio_ashowinfo.mbt`（adler32、按格式编码字节、布局名），分帧规则和打印在 `cmd/decode-audio/audio_ashowinfo_options.mbt`、`audio_sample_edits.mbt`、`audio_format_negotiation.mbt`。
+- **分帧是这一片的设计决定，没有经过确认**：ashowinfo 逐帧打印帧号、pts、每帧样本数和校验和，CLI 是整段信号。问过怎么映射（只做 PCM 源 / 整段当一帧 / 跳过 / 连压缩源的帧也仿），没得到回答，按推荐项做了「只做 PCM 源」。帧大小来自 FFmpeg 的解封装器（`libavformat/pcm.c`、`wavdec.c` 的 `set_max_size`）：每包样本数 = `码率/8/10/块对齐` 再向下取 2 的整数次幂，对 PCM 就是 `采样率/10`；WAV 用这条规则，实测 44100 → 4096、22050 → 2048、64000 → 4096。CAF 是每包 4096 字节（f32 立体声 → 512 样本），**这一条只有一个文件的观测支持**，没有读到 cafdec 的对应代码。其它容器和压缩源报错。
+- 校验和按进入滤镜的采样格式算（s16/s32/s64/u8/flt/dbl 及 planar），所以 ashowinfo 也进了格式协商；字节由归一化的 double 还原（`astats_llrint`、浮点取位）。packed 格式一个平面，planar 每声道一个，整帧校验和是各平面校验和依次续算。文件没有声道掩码时，命令行会用声道数的默认布局，所以布局名取默认（`mono`、`stereo`、`5.1`），布局名表按 `av_channel_layout_describe` 的输出写在库里。
+- `pts_time` 不是 `%g`：上游 `av_ts_make_time_string2` 用 `%.*f`，值小于 1 时小数位数是 `5 - floor(log10|x|)`，否则 6 位，再去掉尾部的 0 和小数点（`0.0928798`、`1.021678`）。新函数 `pcm_ts_time`。
+- 参考一帧分几条日志打出（`n:… checksum:… `、`plane_checksums: [ `、各平面、`]`），对拍脚本先拼接再比；CLI 每帧一行。
+- 踩的坑：多字节编码里字节索引写成了 `i / 2`（应为 `i / 4`），s16 两个字节看不出，f64 还直接越界；`Byte` 才是字节类型（没有 `UInt8`）；MoonBit 的 `Int` 就是 32 位，没有 `to_int32`。
+- 对拍：`python scratch/vd/cmp_asi.py 文件 链 …`，21 组一致（s16/u8/f32/f64/s32 源、单声道、立体声、5.1、48k/64k、WAV 与 CAF、`volume` 和 `pan` 之后、单样本和四样本的文件）。`hdcd,ashowinfo` 参考自己报错（hdcd 关掉自动转换），不算。
+- 测试：库内 3 个（adler32 的 zlib 标准值、分帧与平面校验和、布局名），解析与分帧 1 个，向量 1 个（`audio_ashowinfo_vectors_wbtest.mbt`，`scratch/vd/gen_asi_vec.py` 生成，5 帧含 352 样本的尾帧）。
+- 回归：`libavfilter` wasm 226/226、wasm-gc 225/225；`cmd/decode-audio` 两目标各 132/132；`moon check` 0 error、警告 260 不变。
+- 没做的：压缩源的帧；CAF 以外的容器（AIFF、AU 等）的分帧规则；帧的 side data（replaygain、downmix 等）没有来源，不打。多输出与 FFT 家族的设计仍等确认。

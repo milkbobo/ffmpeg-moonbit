@@ -184,6 +184,7 @@ priv enum PcmEdit {
   Sdr(@avfilter.AudioSdrMeasure)
   DrMeter(length~ : Double)
   AStats(length~ : Double, perchannel~ : UInt64, overall~ : UInt64)
+  AShowInfo
   AXCorrelate(
     size~ : Int,
     algo~ : @avfilter.AudioXCorrelateAlgo,
@@ -703,6 +704,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "asdr" ||
       name == "drmeter" ||
       name == "astats" ||
+      name == "ashowinfo" ||
       name == "asisdr" ||
       name == "apsnr" ||
       name == "amultiply" ||
@@ -768,6 +770,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "asdr" | "asisdr" | "apsnr" => pcm_parse_sdr(name, options)
       "drmeter" => pcm_parse_drmeter(options)
       "astats" => pcm_parse_astats(options)
+      "ashowinfo" => pcm_parse_ashowinfo(name, options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -860,7 +863,8 @@ fn decode_audio_apply_edits(
     edit is AAP(..) ||
     edit is ARLS(..) ||
     edit is Sdr(_) ||
-    edit is AStats(..)) {
+    edit is AStats(..) ||
+    edit is AShowInfo) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -1360,6 +1364,59 @@ fn decode_audio_apply_edits(
             }
             pcm_stat_log("drmeter", "Overall DR: \{show(overall)}")
           }
+        }
+        Ok(samples)
+      }
+      AShowInfo => {
+        // Frames are the demuxer's packets, so only a PCM source has a
+        // size to model.
+        let codec = audio.codec_id()
+        guard codec.has_prefix("pcm_") else {
+          fail(
+            "decode-audio: ashowinfo needs a PCM source; the frames of decoded \{codec} come from its decoder",
+          )
+        }
+        let (format, planar) : (@avfilter.AshowInfoFormat, Bool) = match auto_formats.get(index) {
+          Some(Some(U8)) => (@avfilter.U8, false)
+          Some(Some(U8P)) => (@avfilter.U8, true)
+          Some(Some(S16)) => (@avfilter.S16, false)
+          Some(Some(S16P)) => (@avfilter.S16, true)
+          Some(Some(S32)) => (@avfilter.S32, false)
+          Some(Some(S32P)) => (@avfilter.S32, true)
+          Some(Some(S64)) => (@avfilter.S64, false)
+          Some(Some(S64P)) => (@avfilter.S64, true)
+          Some(Some(Flt)) => (@avfilter.Flt, false)
+          Some(Some(FltP)) => (@avfilter.Flt, true)
+          Some(Some(Dbl)) => (@avfilter.Dbl, false)
+          Some(Some(DblP)) => (@avfilter.Dbl, true)
+          _ => fail("decode-audio: ashowinfo: undetermined input format")
+        }
+        let container = audio.format_name()
+        guard
+          pcm_ashowinfo_frame_samples(
+            container,
+            rate,
+            format.bytes() * samples.length(),
+          )
+          is Some(frame_samples) else {
+          fail(
+            "decode-audio: ashowinfo has no frame model for the \{container} container",
+          )
+        }
+        let layout = @avfilter.av_channel_layout_describe(mask, samples.length())
+        let frames = @avfilter.audio_ashowinfo(
+          samples,
+          format,
+          planar~,
+          frame_samples~,
+        )
+        for n in 0..<frames.length() {
+          let frame = frames[n]
+          let planes = frame.plane_checksums.map(pcm_hex8).join(" ")
+          pcm_stat_log(
+            "ashowinfo",
+            "n:\{n} pts:\{frame.pts} pts_time:\{pcm_ts_time(frame.pts, rate)} fmt:\{format.name(planar)} channels:\{samples.length()} chlayout:\{layout} rate:\{rate} nb_samples:\{frame.nb_samples} checksum:\{pcm_hex8(frame.checksum)} plane_checksums: [ \{planes} ]",
+          )
         }
         Ok(samples)
       }
