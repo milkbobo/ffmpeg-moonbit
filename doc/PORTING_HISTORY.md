@@ -21300,3 +21300,14 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_hdcd_vectors_test.mbt` 5 组 FFmpeg 真实整数向量（`hdcd_a.wav`、`hdcd_20.wav` 的前 300 帧，s32 输出：默认、force_pe、process_stereo=0、lle、bits_per_sample=20）加库内 2 个单测；`audio_hdcd_options_wbtest.mbt` 4 个解析测试。向量用 `python scratch/hdcd_fx/gen_vec.py` 重生成。
 - 回归：`libavfilter` wasm 217/217、wasm-gc 216/216；`cmd/decode-audio` 两目标各 118/118；`moon check` 0 error、警告 260 不变。
 - 没做的：无。剩余未移植：多输出 `channelsplit`/`acrossover`、统计类 `astats`/`volumedetect`/`asdr`/`drmeter`/`silencedetect`/`ashowinfo`（两种命令行设计记在交接文档，待确认）、FFT 家族（AVX2 仿刻选型待确认）、`replaygain`。
+
+## §797 统计类起步：volumedetect（2026-12-12）
+
+- 统计类滤波器的命令行设计（尧哥未另行确认，按交接文档的推荐执行）：音频原样通过，统计行按上游 `av_log` 的正文格式写到 stderr，前缀写成 `[Parsed_<名字>]`（省去上游的实例序号和指针）。行先攒在 `cmd/decode-audio/pcm_stat.mbt`，整段音频处理完后在 JSON 之前一次输出。
+- 从 FFmpeg n9.0.3 移植 `af_volumedetect.c`，统计在 `libavfilter/audio_volumedetect.mbt`，解析与接线在 `cmd/decode-audio/audio_volumedetect_options.mbt`、`audio_sample_edits.mbt`、`audio_format_negotiation.mbt`（收 s16/s16p，不改输出格式）。
+- 新增 `cmd/decode-audio/pcm_fixed.mbt`：按 C 的 `%.*f` 格式化，对二进制精确值舍入、平局取偶、保留负零。中点 `(2k+1)/(2·10^d)` 在浮点里不精确，0.05 会被误判成平局，所以用 Dekker 双乘积把 `a·q` 精确展开成高低两半再和整数中点比较。27 个用例与容器里 gcc 的 printf 逐一核对。统计类后面都要用。
+- 上游两处越界：其一，`max_volume` 从 0x8000 起步时读 `histogram[0x10000]`（C 里读相邻内存），这里满量程时只看负侧；其二，`histdb` 只有 92 项而幅度为 1 的采样算出 301 dB，上游写越界且从不打印，这里不计入。数字静音的 mean/max 打印 −91.0 dB、`histogram_91db`，与上游一致。
+- 对拍：`scratch/vd/cmp.sh 文件 [前置滤镜]`，14 组输入一致（s16 单声道/立体声/5.1、f32、s24、f64、u8、s32、不同采样率、静音级音量）。两条不成立的链：`hdcd,volumedetect` 参考本身报错（hdcd 禁用自动转换，s32 进不了 volumedetect）；`volume=0.001,volumedetect` 差在既有 volume 路径的量化，不属于本片。
+- 测试：库内 2 个（短信号的均值/最大值/直方图、数字静音），`audio_volumedetect_options.mbt` 1 个解析测试，`pcm_fixed_wbtest.mbt` 1 个。
+- 回归：`libavfilter` wasm 219/219、wasm-gc 218/218；`cmd/decode-audio` 两目标各 120/120；`moon check` 0 error、警告 260 不变。
+- 没做的：`asdr`/`asisdr`/`apsnr`（双输入，要 `%g` 格式化和单精度逐帧累加）、`astats`（973 行，多种格式）、`drmeter`、`ashowinfo`；`silencedetect` 早已有独立的 `--silencedetect`。多输出与 FFT 家族的设计仍等确认。

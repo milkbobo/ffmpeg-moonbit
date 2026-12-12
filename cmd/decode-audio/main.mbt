@@ -632,6 +632,7 @@ fn main raise {
     source_domain=if has_mix && merge_edit is None { Some(Floating) } else { None },
     sidechain~,
   )
+  pcm_stat_flush()
   let audio = decode_audio_apply_fades(edited, fade_in, fade_out)
   let summary = decode_audio_silence_summary(audio, silence, silence_mono)
   let summary = if loudness {

@@ -180,6 +180,7 @@ priv enum PcmEdit {
     bits_per_sample~ : Int,
   )
   AMultiply
+  VolumeDetect
   AXCorrelate(
     size~ : Int,
     algo~ : @avfilter.AudioXCorrelateAlgo,
@@ -695,6 +696,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "aap" ||
       name == "arls" ||
       name == "hdcd" ||
+      name == "volumedetect" ||
       name == "amultiply" ||
       name == "axcorrelate" ||
       name == "anull" ||
@@ -754,6 +756,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aap" => pcm_parse_aap(options)
       "arls" => pcm_parse_arls(options)
       "hdcd" => pcm_parse_hdcd(options)
+      "volumedetect" => pcm_parse_volumedetect(name, options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -877,6 +880,31 @@ fn decode_audio_apply_edits(
       (edit is AIir(options) && options.precision is I32)
     let result = match edit {
       Null => Ok(samples)
+      VolumeDetect => {
+        // The statistics go to stderr once the whole signal is through.
+        match @avfilter.audio_volumedetect(samples) {
+          None => ()
+          Some(stats) => {
+            pcm_stat_log("volumedetect", "n_samples: \{stats.n_samples}")
+            // Upstream stops after the count when nothing is above zero.
+            if stats.histogram.length() > 0 {
+              pcm_stat_log(
+                "volumedetect",
+                "mean_volume: \{pcm_fixed(stats.mean_db, 1)} dB",
+              )
+              pcm_stat_log(
+                "volumedetect",
+                "max_volume: \{pcm_fixed(stats.max_db, 1)} dB",
+              )
+              for level in stats.histogram {
+                let (db, count) = level
+                pcm_stat_log("volumedetect", "histogram_\{db}db: \{count}")
+              }
+            }
+          }
+        }
+        Ok(samples)
+      }
       SetSamples(count~, pad~) => {
         // Whole PCM is one stretch here, so only padding to full frames shows.
         let length = samples[0].length().to_int64()

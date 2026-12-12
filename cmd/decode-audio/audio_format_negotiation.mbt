@@ -179,6 +179,8 @@ fn pcm_edit_formats(
       )
     // hdcd reads 16- or 32-bit PCM and always writes 32-bit.
     Hdcd(..) => ([S16, S16P, S32, S32P], Some([S32]))
+    // volumedetect counts a 16-bit histogram and passes the signal on.
+    VolumeDetect => ([S16, S16P], None)
     ARLS(precision~, ..) =>
       (
         match precision {

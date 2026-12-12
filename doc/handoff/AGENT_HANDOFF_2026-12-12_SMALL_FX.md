@@ -260,3 +260,8 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 - `hdcd` 移植完成并提交：`libavfilter/audio_hdcd.mbt`、`audio_hdcd_tables.mbt`、`cmd/decode-audio/audio_hdcd_options.mbt`，协商收 s16/s32、出 s32。对拍 14 条链全部一致，向量 5 组，解析测试 4 个；回归 libavfilter wasm 217 / wasm-gc 216，decode-audio 118，警告 260。
 - 复现：`python -I scratch/hdcd_fx/gen_input.py` 合成输入，`MSYS_NO_PATHCONV=1 docker run --rm --entrypoint bash -v "D:/project/moonbit:/work" ffmpeg-903-ref:n9.0.3 -c "$(cat scratch/hdcd_fx/gen.sh)"` 生成参考，`python -I scratch/hdcd_fx/compare.py` 对拍。`model.py` 是检测器的纯 Python 模型，`sched.py` 打印字边界日程，移植类比特流滤波器时先用它定位分歧。
 - 下一步不变：多输出 channelsplit/acrossover、统计类、FFT 家族、replaygain，前三种的命令行设计仍等尧哥确认（见「下一片」与 FFT 调研小节）。
+
+### 第十二批：统计类起步，volumedetect（§797，2026-12-12）
+
+- 设计（未获确认，按推荐执行并已落地）：统计行按上游格式写 stderr，前缀 `[Parsed_<名字>]`；攒行的入口是 `cmd/decode-audio/pcm_stat.mbt` 的 `pcm_stat_log`。`cmd/decode-audio/pcm_fixed.mbt` 是 C 的 `%.*f`。
+- 下一片：`asdr`/`asisdr`/`apsnr`（`--sidechain` 提供第二输入，需要补 `%g` 格式化，单精度路径要把乘积收窄到 float），然后 `drmeter`、`astats`。对拍脚本参照 `scratch/vd/cmp.sh`。
