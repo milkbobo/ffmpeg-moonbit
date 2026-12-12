@@ -765,3 +765,43 @@ test "mcompand rejects malformed band arguments" {
     assert_true(invalid, msg=options)
   }
 }
+
+///|
+test "anlms and anlmf parse their options" {
+  guard decode_audio_parse_edits("anlms=order=64:mu=0.5:eps=0.25:leakage=0.1:out_mode=n:precision=double")[:]
+    is [ANLMS(order~, mu~, eps~, leakage~, output~, fourth~)] else {
+    fail("expected anlms")
+  }
+  assert_eq(order, 64)
+  assert_eq(mu, 0.5)
+  assert_eq(eps, 0.25)
+  assert_eq(leakage, 0.1)
+  assert_true(output is Noise)
+  assert_false(fourth)
+  guard decode_audio_parse_edits("anlmf")[:] is [ANLMS(order~, mu~, eps~, leakage~, output~, fourth~)]
+  else {
+    fail("expected anlmf")
+  }
+  assert_eq(order, 256)
+  assert_eq(mu, 0.75)
+  assert_eq(eps, 1.0)
+  assert_eq(leakage, 0.0)
+  assert_true(output is Output)
+  assert_true(fourth)
+}
+
+///|
+test "anlms rejects malformed options" {
+  for options in [
+      "anlms=order=0", "anlms=mu=2.5", "anlms=eps=-1", "anlms=leakage=1.5", "anlms=out_mode=x",
+      "anlms=precision=triple", "anlms=orders=4", "anlmf=mu=abc",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}

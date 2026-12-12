@@ -176,6 +176,11 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
+    "libavfilter/audio_anlms.mbt": [
+        "libavfilter/af_anlms.c",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavfilter/audio_acrusher.mbt": [
         "libavfilter/af_acrusher.c",
         "Copyright (c) Markus Schmidt and Christian Holschuh",

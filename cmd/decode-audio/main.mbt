@@ -38,7 +38,7 @@ fn main raise {
     println("  --mix FILE adds a track to the mix, and can be repeated")
     println("  --mix FILE also supplies the extra inputs of amerge and join in --af")
     println("  --amix OPTIONS sets duration, weights, normalize and dropout_transition")
-    println("  --sidechain FILE supplies the detector for sidechaincompress and sidechaingate in --af")
+    println("  --sidechain FILE supplies the detector for sidechaincompress and sidechaingate, and the desired signal for anlms and anlmf, in --af")
     println("  --silencedetect SECONDS[:NOISE] reports silence in the JSON summary")
     println("  --silencedetect-mono reports separate intervals for each channel")
     println("  --loudness reports integrated loudness, range, threshold and true peak")
@@ -403,12 +403,13 @@ fn main raise {
   if silence_mono && silence is None {
     fail("decode-audio: --silencedetect-mono requires --silencedetect")
   }
-  let uses_sidechain = edits.any(edit => edit is SidechainDynamics(_, _))
+  let uses_sidechain = edits.any(edit =>
+    edit is SidechainDynamics(_, _) || edit is ANLMS(..))
   if uses_sidechain && sidechain_path is None {
     fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
   }
   if !uses_sidechain && sidechain_path is Some(_) {
-    fail("decode-audio: --sidechain requires sidechaincompress or sidechaingate in --af")
+    fail("decode-audio: --sidechain requires sidechaincompress, sidechaingate, anlms or anlmf in --af")
   }
   let (mix_inputs, mix) = mix_options.unwrap_or((None, @avfilter.AudioMixOptions::new()))
   if mix_inputs is Some(count) && count != overlays.length() + 1 {

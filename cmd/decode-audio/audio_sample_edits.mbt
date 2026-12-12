@@ -148,6 +148,14 @@ priv enum PcmEdit {
     precision~ : @avfilter.AudioBiquadPrecision?,
   )
   MCompand(Array[@avfilter.AudioMCompandBand])
+  ANLMS(
+    order~ : Int,
+    mu~ : Double,
+    eps~ : Double,
+    leakage~ : Double,
+    output~ : @avfilter.AudioNLMSOutput,
+    fourth~ : Bool,
+  )
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -653,6 +661,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "adynamicsmooth" ||
       name == "adynamicequalizer" ||
       name == "mcompand" ||
+      name == "anlms" ||
+      name == "anlmf" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -705,6 +715,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "adynamicsmooth" => pcm_parse_adynamicsmooth(options)
       "adynamicequalizer" => pcm_parse_adynamicequalizer(options)
       "mcompand" => pcm_parse_mcompand(options)
+      "anlms" | "anlmf" => pcm_parse_anlms(name, options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -780,38 +791,40 @@ fn decode_audio_apply_edits(
   let mut int32_biquad = false
   // Double PCM input stays double through the filters that accept it.
   let source_double = audio.codec_id().has_prefix("pcm_f64")
+  // The format reaching each edit, as the graph's negotiation settles it.
+  // Only a biquad with `precision=auto` reads it.
+  let source_format : PcmSampleFormat = match domain {
+    Unsigned8 => U8
+    Signed16 => S16
+    Signed32 => S32
+    _ => if source_double { Dbl } else { Flt }
+  }
+  let auto_formats = if edits.any(edit =>
+    edit is Biquad(filter) && filter.precision is None) {
+    pcm_negotiate_formats(edits, source=source_format)
+  } else {
+    []
+  }
   for index in 0..<edits.length() {
     let edit = edits[index]
     let previous_rate = rate
     let assumed = @avfilter.av_channel_layout_default(samples.length())
     // Upstream's `precision=auto` is settled by the format negotiation of
-    // the whole graph. Only the simple chains are modeled here, as measured
-    // against the reference: biquads and filters that accept every sample
-    // format run in the input depth; adding `volume` makes them float. Any
-    // other neighbor makes the choice depend on that filter's formats, so
-    // the filter keeps double precision there. `precision=` overrides it.
+    // the whole graph: the filter runs in the format of its input link.
     let mut biquad_precision : @avfilter.AudioBiquadPrecision = Double
     match edit {
-      Biquad(filter) =>
-        biquad_precision = filter.precision.unwrap_or(
-          if domain is Floating ||
-            !edits.all(later => later is Biquad(_) || pcm_keeps_sample_format(later)) {
-            if edits.all(later =>
-              later is Biquad(_) ||
-              later is Volume(_) ||
-              later is AFreqShift(..) ||
-              later is ADynEq(..) ||
-              pcm_keeps_sample_format(later)) {
-              Float
-            } else {
-              Double
+      Biquad(filter) => {
+        biquad_precision = match filter.precision {
+          Some(precision) => precision
+          None =>
+            match auto_formats[index] {
+              Some(S16P) => Int16
+              Some(S32P) => Int32
+              Some(FltP) => Float
+              _ => Double
             }
-          } else if domain is Signed32 {
-            Int32
-          } else {
-            Int16
-          },
-        )
+        }
+      }
       _ => ()
     }
     // Only a biquad that just ran in s32 leaves a value the output shifts.
@@ -1126,6 +1139,25 @@ fn decode_audio_apply_edits(
                 pcm_small_fx_double(edits, index, source_double~, biquads=false))
           },
         )
+      ANLMS(order~, mu~, eps~, leakage~, output~, fourth~) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: anlms and anlmf require --sidechain FILE")
+        }
+        let detector = track.resample_to(rate)
+        // Single precision, as the n9.0.3 reference runs it for every
+        // `precision`, double input included.
+        let out = @avfilter.audio_anlms(
+          samples,
+          detector.samples(),
+          order~,
+          mu~,
+          eps~,
+          leakage~,
+          output~,
+          fourth~,
+        )
+        out
+      }
       MCompand(bands) =>
         @avfilter.audio_mcompand(samples, bands~, sample_rate=rate)
       Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
@@ -1401,7 +1433,8 @@ fn decode_audio_apply_edits(
             later is AFreqShift(..) ||
             later is ADynamicsSmooth(..) ||
             later is ADynEq(..) ||
-            later is MCompand(_)
+            later is MCompand(_) ||
+            later is ANLMS(..)
           )
           let normalize = integer_output && !float_after
           let kind : @avfilter.RematrixDomain = if domain is Floating ||
@@ -1450,7 +1483,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) =>
+      | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) | ANLMS(..) =>
         domain = Floating
       VirtualBass(..) => {
         domain = Floating
@@ -1519,41 +1552,6 @@ fn biquad_shift_s32(value : Double) -> Int64 {
   ((value * 2147483648.0 + magic) - magic).to_int64()
 }
 
-///|
-/// The filters that take every sample format, so the format of the PCM
-/// flows through them unchanged.
-fn pcm_keeps_sample_format(edit : PcmEdit) -> Bool {
-  edit is Null ||
-  edit is SetSamples(..) ||
-  edit is Trim(_, _) ||
-  edit is Pad(_) ||
-  edit is Reverse ||
-  edit is Delay(_) ||
-  edit is Fade(_) ||
-  // A layout rematrix keeps the sample format, as does a rate change; the
-  // small filters that follow run at the depth the chain carries and
-  // convert at their own link.
-  edit is Remap(_) ||
-  edit is Resample(_) ||
-  edit is ADerivative(_) ||
-  edit is Earwax ||
-  edit is Crystalizer(..) ||
-  edit is AContrast(_) ||
-  edit is ADenorm(..) ||
-  edit is AIntegral(_) ||
-  edit is VirtualBass(..) ||
-  edit is CompensationDelay(..) ||
-  edit is ACrusher(..) ||
-  edit is ATilt(..) ||
-  edit is AEmphasis(..) ||
-  edit is ADecorrelate(..) ||
-  edit is ASuperCut(..) ||
-  edit is APulsator(..) ||
-  edit is ASubBoost(..) ||
-  edit is AExciter(..) ||
-  edit is ADynamicsSmooth(..) ||
-  edit is MCompand(_)
-}
 
 ///|
 /// Upstream's speechnorm takes the double path when the format negotiation

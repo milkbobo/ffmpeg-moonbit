@@ -21215,3 +21215,19 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_small_fx_vectors_test.mbt` 扩到 47 组向量（mcompand 双频带、带前瞻各一组）。`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加三个测试：频段参数解析、默认五频段、畸形参数拒绝。
 - **更正 §788**：那一批提交（`649fa3c`）里，把 `adynamicequalizer` 移出 `pcm_keeps_sample_format` 并在 biquad 判定中按 `volume` 处理的那次修改因脚本断言失败没有写入，只有 `biquads=false` 生效。所以 `lowpass=f=1000,adynamicequalizer=threshold=0.05` 当时走的是错误的精度组合，§788 把它的 85366 个采样差异归因给 float libm 是错的。本批补上这两处后该链逐字节一致；`adynamicequalizer` 的已知差异是 11 条而不是 13 条（29 条里 18 条一致）。§788 的文字保留原样，以本节为准。
 - 回归：`libavfilter` wasm-gc 186/186、wasm 187/187；`cmd/decode-audio` 两目标各 99/99；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、wasm-gc 警告 298 降到 294；移植署名检查通过 88 个文件。
+
+## §790 双输入自适应滤波 anlms/anlmf（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_anlms.c` 与 `anlms_template.c`（同一文件注册 `anlmf`），共两个滤镜。代码在 `libavfilter/audio_anlms.mbt`，命令行解析在新文件 `cmd/decode-audio/audio_anlms_options.mbt`，`PcmEdit` 接线仍在 `audio_sample_edits.mbt`。
+- **第二个输入沿用 `--sidechain 文件`**（未获确认，与 §789 的分号写法同样按推荐项做）：参考用 `filter_complex "[0:a][1:a]anlms=…"`，本 CLI 用 `--sidechain 期望文件 --af "anlms=…"`。期望文件先重采样到主输入的采样率，采样数必须相同。
+- **参考二进制的游标顺序与磁盘上的模板不同**：模板是「写延迟线 → 点积 → 游标前移 → 更新系数」，照此实现（C 语义）滤波器会发散（numpy 模型输出涨到 1e102）。镜像里的二进制实际是「写延迟线、点积、更新系数都在同一个游标位置，然后才前移」，首个采样落在位置 0。`/opt/src` 的源码与本地 checkout 逐字相同，差异出在二进制上，原因没有查清。本实现以二进制为准，用 numpy 枚举游标起点和前后顺序确认（order 256 与 513 都只剩末位差）。
+- **x86 汇编的累加顺序**：上游在 x86-64 上走 `scalarproduct_float_fma3`（4 组 8 通道、融合乘加，尾部 64 字节再补两组）与 `vector_fmac_scalar_fma3`。wasm 没有 fma，本实现用双精度写软件 fma：float 的乘积在 double 里精确，只模拟最后一次舍入，恰好落在 float 中点时用精确余项决定方向（对 20 万个中点用分数精确验证，0 错）。double 路径按 `scalarproduct_double_avx` 的 16 通道「先乘后加」。
+- **尾块的块序号**：尾部两个 8 元素块分别进 `a`、`b` 两组累加器。判断块序号时下标单位是元素（`i & 8`），一开始按字节写成 `i & 16`，只有 kernel 16 与 528（order 16 和 513）走到这条路径，所以其它 order 全对而这两条差 1 LSB。
+- **`out_mode=e` 返回的是滤波器估计值**，不是误差：模板的 `ERROR_MODE` 直接 `break`，返回变量 `output`（FIR 输出）。参考输出是 `[0, 452, 2472]`，即估计值本身。
+- **`precision=double` 在参考里仍是单精度**：s16 输入、f32 输入两条探针的 f64 输出 100% 落在 float32 网格上，且与不带 `precision` 的输出逐位相同。CLI 因此只检查 `precision` 的取值，一律按单精度运行；库函数保留 `double_precision` 入口（双精度路径只有单测覆盖）。
+- **选项是 float 存储**：`mu`、`eps`、`leakage` 在 double 路径里也是先舍入到 float 的值，`a = 1 - leakage` 同理。
+- 对拍：新增双输入对拍脚本 `scratch/small_fx/chains2.txt` + `gen2.sh` + `compare2.py`，16 条全部逐字节一致（默认、五种 `out_mode`、anlmf 默认与小 order、order 1 与 513、`precision=float/double`、`volume` 前置与后置、`lowpass` 后置、f32 输入两种精度）。期望信号是 `scratch/audio_fx/in_s16_desired.wav`（主输入的 0.6 倍加 40 采样的延迟副本加噪声）及其 f32 版本。`chains.txt` 仍是 212 条、188 条一致，24 条已知 1–2 LSB 差异不变。
+- 测试：新文件 `libavfilter/audio_anlms_vectors_test.mbt`（4 组向量：order 8、漏流加 noise 模式、anlmf、error 模式；由 `scratch/small_fx/gen_anlms_vec.py` 生成）与三个单测；`cmd/decode-audio/audio_small_fx_options_wbtest.mbt` 增加两个测试：选项解析、默认值与非法取值拒绝。
+- 回归：`libavfilter` wasm-gc 190/190、wasm 191/191；`cmd/decode-audio` 两目标各 103/103；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、wasm-gc 警告 294 不变；移植署名检查通过 89 个文件。
+- 没做的：`aap`（双输入，332 行）、`aiir`（1575 行）。`adeclick`/`adrc`/`axcorrelate` 要 FFT；`amultiply`/`axcorrelate` 是双输入。见 §785 的清单。
+

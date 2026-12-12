@@ -161,3 +161,11 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 
 **剩余候选**：`anlms`、`anlmf`、`aap` 是双输入（主信号 + 期望信号），交接清单原先记成单输入是错的；`aiir`（1575 行，单输入）。`adeclick`、`adrc`、`axcorrelate` 要 FFT；`amultiply`、`axcorrelate` 是双输入。双输入可以沿用 `--sidechain` 文件机制接入（提问未获答复，同样未经确认）。
 回归：`libavfilter` wasm-gc 186/186、wasm 187/187，`cmd/decode-audio` 两目标各 99/99，`libavformat` wasm-gc 1386/1386；署名检查 88 个文件。
+
+### 第六批：anlms/anlmf（§790）
+
+- 新增 `libavfilter/audio_anlms.mbt`、`libavfilter/audio_anlms_vectors_test.mbt`、`cmd/decode-audio/audio_anlms_options.mbt`。`anlms`/`anlmf` 的期望信号走 `--sidechain 文件`（未经确认）。
+- 双输入对拍用 `scratch/small_fx/chains2.txt`、`gen2.sh`（docker）、`compare2.py`，16 条全部逐字节一致。期望信号由 `scratch/small_fx/make_desired.py` 生成。
+- 排查时踩的坑，改这个滤镜前先看：参考二进制的游标顺序与磁盘模板不同（以二进制为准）；x86 走 FMA 汇编，软件 fma 在本文件里；`out_mode=e` 返回估计值；参考的 `precision=double` 实际是单精度。细节见 `doc/PORTING_HISTORY.md` §790。
+- 下一批候选：`aap`（双输入，同样走 `--sidechain`）、`aiir`。
+
