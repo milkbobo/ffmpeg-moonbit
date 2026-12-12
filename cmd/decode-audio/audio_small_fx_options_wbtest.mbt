@@ -805,3 +805,62 @@ test "anlms rejects malformed options" {
     assert_true(invalid, msg=options)
   }
 }
+
+///|
+test "aap parses its options" {
+  guard decode_audio_parse_edits("aap=order=64:projection=4:mu=0.5:delta=0.05:out_mode=n:precision=double")[:]
+    is [AAP(order~, projection~, mu~, delta~, output~, precision~)] else {
+    fail("expected aap")
+  }
+  assert_eq(order, 64)
+  assert_eq(projection, 4)
+  assert_eq(mu, 0.5)
+  assert_eq(delta, 0.05)
+  assert_true(output is Noise)
+  match precision {
+    Some(Double) => ()
+    _ => fail("expected double precision")
+  }
+  guard decode_audio_parse_edits("aap")[:] is [AAP(order~, projection~, mu~, delta~, output~, precision~)]
+  else {
+    fail("expected defaults")
+  }
+  assert_eq(order, 16)
+  assert_eq(projection, 2)
+  assert_eq(mu, 0.0001)
+  assert_eq(delta, 0.001)
+  assert_true(output is Output)
+  assert_true(precision is None)
+  // The reference fills positional options in declaration order.
+  guard decode_audio_parse_edits("aap=8:2:0.5")[:] is [AAP(order~, projection~, mu~, ..)]
+  else {
+    fail("expected positional options")
+  }
+  assert_eq(order, 8)
+  assert_eq(projection, 2)
+  assert_eq(mu, 0.5)
+  guard decode_audio_parse_edits("aap=precision=float")[:] is [AAP(precision~, ..)] else {
+    fail("expected float precision")
+  }
+  match precision {
+    Some(Float) => ()
+    _ => fail("expected float precision")
+  }
+}
+
+///|
+test "aap rejects malformed options" {
+  for options in [
+      "aap=order=0", "aap=order=40000", "aap=projection=0", "aap=projection=257",
+      "aap=mu=1.5", "aap=delta=-0.1", "aap=out_mode=x", "aap=precision=triple",
+      "aap=orders=4", "aap=delta=abc",
+    ] {
+    let invalid = try {
+      ignore(decode_audio_parse_edits(options))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(invalid, msg=options)
+  }
+}

@@ -21266,3 +21266,15 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - MoonBit：裸数组字面量里 `i => arr[i]` 的推断怪癖（元素类型按外层目标反推会错一层），向量文件改用 small_fx 的扁平数组形状绕开；`@math.sqrt` 不存在，用 `x.sqrt()`。
 - 回归：`libavfilter` wasm-gc 205/205、wasm 206/206；`cmd/decode-audio` 两目标各 110/110；`moon check` 两目标 0 error；移植署名检查通过 91 个文件。
 - 没做的：无。下一批候选见 §792。
+
+## §794 仿射投影自适应滤波：aap（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_aap.c` 与 `aap_template.c`，代码在 `libavfilter/audio_aap.mbt`（接手上一会话的半成品：delay 双写、perm/rows 每采样重置、mu/delta/tol 无条件 float 收窄四处缺陷已修），命令行解析并入 `cmd/decode-audio/audio_anlms_options.mbt` 的 `pcm_parse_aap`。第二输入（期望信号）沿用 `--sidechain 文件`；`out_mode` 五种与 anlms 同义；`precision` 取 auto/float/double，auto 按所在链路协商格式分派（flt/fltp→float，dbl/dblp→double），强制值登记进协商表（auto 与 i16/i32 给 `[fltp,dblp]`，float 给 `[fltp]`，double 给 `[dblp]`）。
+- FIR 点积调用上游 `fdsp->scalarproduct_float`/`scalarproduct_double`，分别用 `anlms_product_float`/`anlms_product_double` 的 FMA 车道布局逐位复刻（anlms 同族已验证）。float 路径全部运算收窄到 float；double 路径原样双精度。
+- **本批最重要的发现——上游的隐藏持久状态**：`lup_decompose` 每采样重置置换数组 `P`，但 `FFSWAP(ftype*, MA[i], MA[imax])` 交换的是 config_output 一次性分配、跨采样持久的行指针数组 `tmpmp`，且从不恢复。一旦某个采样发生主元交换，其后所有采样的消元都沿用交换过的逻辑行序。第一版照「每采样重置」的直觉把行序也重置了，默认链从第一次主元交换（第 151 个采样）起与参考分歧、maxdiff 逐步放大到 s16 ±12。
+- 定位过程：numpy 全算法模型与参考逐位一致到 150 → 用镜像里的 gcc 15 从源码重编最小化 ffmpeg（对拍 0/88200×2 逐位一致）→ 插桩 `aap_template.c` 逐采样落盘内部状态 → 第 150 采样相关矩阵完全一致而逆矩阵呈列交换状 → 读回 C 确认 `tmpmp` 持久交换。把行序改成持久状态后，numpy 模型 88200 采样 0 差异、13 条链全部逐字节一致。
+- 排查中误删过一次探针的 LU 消元步骤，制造出「n=2 就分歧」的假象——模板探针必须完整复刻算法才配下结论。CAF 解析：块头 12 字节步进、data 块载荷前有 4 字节编辑计数，f32 负载 `(size-4)//4`。
+- 对拍：`scratch/aap_fx/` chains2.txt 13 条链（默认、五种 out_mode、order 8/64、projection 1/4、precision float/double、前后挂 volume/lowpass）全部逐字节一致；f32 原始输出对（order 8 projection 2，88200 采样）0 差异。位置参数语义用参考验证过 `aap=8:2` 与具名形式逐字节相同。
+- 测试：`libavfilter/audio_aap_vectors_test.mbt` 6 组 FFmpeg 真实向量（48 采样立体声、f32：默认、order8/projection2、projection1、out_mode=i、precision=double、order64/mu=0.01）加库内 3 个单测（零 mu、收敛行为、错平面拒绝）；`audio_small_fx_options_wbtest.mbt` 新增 aap 解析与非法拒绝 2 个测试。
+- 回归：`libavfilter` wasm-gc 209/209、wasm 210/210；`cmd/decode-audio` 两目标各 112/112；`moon check` 两目标 0 error、警告 260 不变。native 目标本机 shell 缺 C 编译器未跑（既往会话同样以 wasm 系为准）。
+- 没做的：无。下一批候选见 §792：多输出 `channelsplit`/`acrossover` 与统计类滤镜要先定命令行设计；FFT 家族先调研仓库浮点实现。

@@ -43,3 +43,48 @@ fn pcm_parse_anlms(name : String, options : String) -> PcmEdit raise {
   }
   ANLMS(order~, mu~, eps~, leakage~, output~, fourth=name == "anlmf")
 }
+
+///|
+fn pcm_parse_aap(options : String) -> PcmEdit raise {
+  let filter = "aap"
+  let mut order = 16
+  let mut projection = 2
+  let mut mu = 0.0001
+  let mut delta = 0.001
+  let mut output : @avfilter.AudioNLMSOutput = Output
+  let mut precision = "auto"
+  for
+    pair in pcm_effect_options(filter, options, [
+      "order", "projection", "mu", "delta", "out_mode", "precision",
+    ]) {
+    let (key, value) = pair
+    match key {
+      "order" => order = pcm_filter_int(filter, key, value, 1, 32767)
+      "projection" => projection = pcm_filter_int(filter, key, value, 1, 256)
+      "mu" => mu = pcm_filter_number(filter, key, value, 0.0, 1.0)
+      "delta" => delta = pcm_filter_number(filter, key, value, 0.0, 1.0)
+      "out_mode" =>
+        output = match value {
+          "i" => Input
+          "d" => Desired
+          "o" => Output
+          "n" => Noise
+          "e" => Error
+          _ => fail("decode-audio: unsupported \{filter} out_mode \{value}")
+        }
+      "precision" => {
+        guard value == "auto" || value == "float" || value == "double" else {
+          fail("decode-audio: unsupported \{filter} precision \{value}")
+        }
+        precision = value
+      }
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  let picked : @avfilter.AudioBiquadPrecision? = match precision {
+    "float" => Some(Float)
+    "double" => Some(Double)
+    _ => None
+  }
+  AAP(order~, projection~, mu~, delta~, output~, precision=picked)
+}

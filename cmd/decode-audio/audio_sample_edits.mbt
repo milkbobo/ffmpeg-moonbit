@@ -157,6 +157,14 @@ priv enum PcmEdit {
     fourth~ : Bool,
   )
   AIir(@avfilter.AudioIirOptions)
+  AAP(
+    order~ : Int,
+    projection~ : Int,
+    mu~ : Double,
+    delta~ : Double,
+    output~ : @avfilter.AudioNLMSOutput,
+    precision~ : @avfilter.AudioBiquadPrecision?,
+  )
   AMultiply
   AXCorrelate(
     size~ : Int,
@@ -670,6 +678,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "anlms" ||
       name == "anlmf" ||
       name == "aiir" ||
+      name == "aap" ||
       name == "amultiply" ||
       name == "axcorrelate" ||
       name == "anull" ||
@@ -726,6 +735,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "mcompand" => pcm_parse_mcompand(options)
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
       "aiir" => pcm_parse_aiir(options)
+      "aap" => pcm_parse_aap(options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -814,7 +824,8 @@ fn decode_audio_apply_edits(
   let auto_formats = if edits.any(edit =>
     (edit is Biquad(filter) && filter.precision is None) ||
     edit is AMultiply ||
-    edit is AXCorrelate(..)) {
+    edit is AXCorrelate(..) ||
+    edit is AAP(..)) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -1189,6 +1200,33 @@ fn decode_audio_apply_edits(
         }
         @avfilter.audio_aiir(input, options~)
       }
+      AAP(order~, projection~, mu~, delta~, output~, precision~) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: aap requires --sidechain FILE")
+        }
+        let detector = track.resample_to(rate)
+        // `auto` takes the format the graph negotiation settles, like a
+        // biquad without `r=`.
+        let double_precision = match precision {
+          Some(Double) => true
+          Some(Float) => false
+          _ =>
+            match auto_formats.get(index) {
+              Some(Some(DblP)) => true
+              _ => false
+            }
+        }
+        @avfilter.audio_aap(
+          samples,
+          detector.samples(),
+          order~,
+          projection~,
+          mu~,
+          delta~,
+          output~,
+          double_precision~,
+        )
+      }
       AMultiply => {
         guard sidechain is Some(track) else {
           fail("decode-audio: amultiply requires --sidechain FILE")
@@ -1553,7 +1591,7 @@ fn decode_audio_apply_edits(
           I16 => Signed16
           _ => Floating
         }
-      AMultiply | AXCorrelate(..) => domain = Floating
+      AMultiply | AXCorrelate(..) | AAP(..) => domain = Floating
       VirtualBass(..) => {
         domain = Floating
         mask = @avfilter.AV_CH_LAYOUT_2POINT1

@@ -167,6 +167,16 @@ fn pcm_edit_formats(
       )
     AMultiply => ([Flt, FltP, Dbl, DblP], None)
     AXCorrelate(..) => ([FltP, DblP], None)
+    AAP(precision~) =>
+      (
+        match precision {
+          Some(Int16) | Some(Int32) => [FltP, DblP]
+          Some(Float) => [FltP]
+          Some(Double) => [DblP]
+          None => [FltP, DblP]
+        },
+        None,
+      )
     Merge(_, _) | Join(_, _, _) => ([U8, S16, S32, Flt, Dbl], None)
     ChannelMap(_, _) => ([U8P, S16P, S32P, FltP, DblP, S64P], None)
     Volume(_) => ([Flt, FltP], None)

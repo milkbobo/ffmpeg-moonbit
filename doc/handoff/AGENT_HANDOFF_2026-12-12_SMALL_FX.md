@@ -213,3 +213,19 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 **第八批结果**：`scratch/multiply_fx/` 15 条链 10 条逐字节一致，5 条为参考缺陷类（窗口外一致）；向量 5 组全过；`libavfilter` wasm-gc 205/205、wasm 206/206，`cmd/decode-audio` 两目标各 110/110。
 
 **第九批候选**：多输出 `channelsplit`、`acrossover` 与统计类 `astats`、`volumedetect`、`asdr`、`drmeter` 要先定命令行设计；FFT 家族先确认仓库有无可对齐 `av_tx` 的浮点实现。`aap` 半成品仍在工作区（见第七批末尾）。
+
+### 第九批：aap（§794，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `aap` | `af_aap.c` + `aap_template.c` | `audio_aap.mbt` | 仿射投影自适应滤波，双输入 `--sidechain`，precision auto/float/double 按协商分派 |
+
+**本批最重要的坑——上游的隐藏持久状态**：`lup_decompose` 每采样重置置换数组 `P`，但 `FFSWAP(ftype*, MA[i], MA[imax])` 交换的是通道级持久的行指针数组 `tmpmp`，**从不恢复**。首个主元交换之后所有后续采样的消元都沿用交换过的行序。移植时把行序也当每采样重置就会从第一个交换点起分歧（默认链第 151 采样）。修复：`rows` 提升为通道级状态，初始化一次 identity，之后跨采样保持。
+
+**取证方法论（可复用）**：镜像里有 gcc/make/nasm 和 `/tmp/ffmpeg-9.0.3.tar.gz`——`--disable-everything` 加最小 demuxer/muxer/filter 集合几分钟就能重建一个与参考二进制逐位一致的 ffmpeg（先验证再插桩）。给 `aap_template.c` 加逐采样 fprintf 落盘内部状态，与 numpy 模型逐字段对比，一次定位。注意：tarball 无顶层目录，要解压进独立目录；并发容器别共享同一份日志文件；OOM 用 `-j4` 避免。
+
+**其他**：模板探针必须完整复刻算法（漏掉 LU 消元制造过「n=2 就分歧」的假象）；CAF 块头 12 字节步进、data 载荷前有 4 字节编辑计数；`aap=8:2:0.5` 位置参数与具名形式逐字节相同。
+
+**第九批结果**：`scratch/aap_fx/` 13 条链全部逐字节一致（含此前分歧的 projection≥2 与 double 路径）；f32 原始输出 88200 采样 0 差异；向量 6 组全过；`libavfilter` 210/210、`cmd/decode-audio` 112/112。
+
+**下一批候选**：多输出 `channelsplit`、`acrossover` 与统计类 `astats`、`volumedetect`、`asdr`、`drmeter` 要先定命令行设计；FFT 家族先确认仓库有无可对齐 `av_tx` 的浮点实现。
