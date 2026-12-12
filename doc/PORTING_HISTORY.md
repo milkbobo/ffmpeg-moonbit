@@ -21253,3 +21253,16 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavfilter/audio_aiir_vectors_test.mbt` 16 组 FFmpeg 真实向量（s32 组用移位比较器）加 7 个库单测（复数解析、多项式展开、sf2tf、增益双应用、错误路径、通道重复与补零）；`cmd/decode-audio/audio_aiir_options_wbtest.mbt` 5 个测试（选项解析、默认值、位置参数、数字枚举、非法拒绝）。向量重跑覆盖整个测试文件，检查体在 `scratch/aiir_fx/vector_tests.part`。
 - 回归：`libavfilter` wasm-gc 199/199、wasm 200/200；`cmd/decode-audio` 两目标各 108/108；`libavformat` wasm-gc 1386/1386；`moon check` 两目标 0 error、警告 294 不变；移植署名检查通过 89 个文件。
 - 没做的：无。下一批候选：`amultiply`/`axcorrelate`（双输入，走 `--sidechain`）；多输出的 `channelsplit`/`acrossover` 与统计类 `astats`/`volumedetect`/`asdr`/`drmeter` 要先定命令行设计；FFT 家族要先调研仓库里有没有能对齐 `av_tx` 的浮点实现。
+
+## §793 双输入相乘与互相关：amultiply、axcorrelate（2026-12-12）
+
+- 从 FFmpeg n9.0.3 移植 `af_amultiply.c` 与 `af_axcorrelate.c`，代码在 `libavfilter/audio_multiply.mbt` 与 `libavfilter/audio_axcorrelate.mbt`，命令行解析在新文件 `cmd/decode-audio/audio_sidechain_fx_options.mbt`。两个滤镜的第二个输入沿用 `--sidechain 文件`（anlms 同款，未经确认）。axcorrelate 不需要 FFT：上游是滑窗皮尔逊相关，交接清单里「要 FFT」记错了。
+- amultiply 的 float 路径把两路输入收窄到 float、乘积再舍入到 float；double 路径原样相乘。协商出 flt/fltp 时输入不需要额外量化（flt 值在 double 里精确），float 收窄在库里做。
+- axcorrelate 三种算法照抄增量次序：slow 维护滑窗和（float 路径每步舍入），fast 只留平方和并限幅 ±1，best 增量均值加平方和、`FMAX` 夹零后开方再限幅。float 路径的 `sqrtf` 用「double 开方再舍入」近似；窗口越过输入末尾读静音，与上游 EOF 时补 `size` 个静音一致。
+- **参考实现的两个框架缺陷**（本实现按数学正确行为输出，不照抄）：其一，`activate` 的帧消费循环带 `!s->eof` 旗标，输入 0 的 EOF 确认后输入 1 链上队列的帧再也不被消费，输出比输入短且差值随链的帧交错时序变化（观测 -2184、-6280 等整帧组合）；其二，EOF 时写的「静音」帧来自 `ff_get_audio_buffer`，是未初始化内存，最后的 `size` 个输出窗口读到的是堆上的旧字节。对拍里这五条 axcorrelate 链的差异全部落在这两个缺陷上：窗口外逐字节一致（xcor_best2 全链仅 1 个采样差 1 LSB，恰在尾窗），长度差与尾窗范围逐一核对过。
+- CLI 的协商触发条件扩到 amultiply/axcorrelate（它们的精度由所在链接的协商结果决定：flt/fltp 走 float 路径，dbl/dblp 走 double），协商表登记 amultiply 为 `[flt, fltp, dbl, dblp]`、axcorrelate 为 `[fltp, dblp]`。
+- 对拍：`scratch/multiply_fx/`（chains2.txt + gen2.sh + compare2.py，期望信号用 `in_s16_desired.wav`）15 条链，10 条逐字节一致（含 float 路径的逐操作舍入）；5 条 axcorrelate 链为上述参考缺陷类。CLI 不支持 `aformat=sample_fmts`，链里的精度强制改用 `aiir=f=tf:z=1:p=1:r=d`（dblp）与 `lowpass=r=f32`（fltp）。
+- 测试：`libavfilter/audio_sidechain_vectors_test.mbt` 5 组 FFmpeg 真实向量（48 采样双输入，f32；axcorrelate 组只比前 N−size 个干净样本，原因见参考缺陷）；amultiply 2 个、axcorrelate 3 个库单测；`audio_sidechain_fx_options_wbtest.mbt` 2 个解析测试。
+- MoonBit：裸数组字面量里 `i => arr[i]` 的推断怪癖（元素类型按外层目标反推会错一层），向量文件改用 small_fx 的扁平数组形状绕开；`@math.sqrt` 不存在，用 `x.sqrt()`。
+- 回归：`libavfilter` wasm-gc 205/205、wasm 206/206；`cmd/decode-audio` 两目标各 110/110；`moon check` 两目标 0 error；移植署名检查通过 91 个文件。
+- 没做的：无。下一批候选见 §792。

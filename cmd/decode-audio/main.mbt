@@ -404,7 +404,10 @@ fn main raise {
     fail("decode-audio: --silencedetect-mono requires --silencedetect")
   }
   let uses_sidechain = edits.any(edit =>
-    edit is SidechainDynamics(_, _) || edit is ANLMS(..))
+    edit is SidechainDynamics(_, _) ||
+    edit is ANLMS(..) ||
+    edit is AMultiply ||
+    edit is AXCorrelate(..))
   if uses_sidechain && sidechain_path is None {
     fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
   }

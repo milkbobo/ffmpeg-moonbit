@@ -157,6 +157,11 @@ priv enum PcmEdit {
     fourth~ : Bool,
   )
   AIir(@avfilter.AudioIirOptions)
+  AMultiply
+  AXCorrelate(
+    size~ : Int,
+    algo~ : @avfilter.AudioXCorrelateAlgo,
+  )
   Crossfeed(
     strength~ : Double,
     range~ : Double,
@@ -665,6 +670,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "anlms" ||
       name == "anlmf" ||
       name == "aiir" ||
+      name == "amultiply" ||
+      name == "axcorrelate" ||
       name == "anull" ||
       name == "acopy" ||
       name == "asetnsamples" {
@@ -719,6 +726,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "mcompand" => pcm_parse_mcompand(options)
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
       "aiir" => pcm_parse_aiir(options)
+      "amultiply" => pcm_parse_amultiply(name, options)
+      "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
         guard options == "" else {
           fail("decode-audio: \{name} takes no options")
@@ -803,7 +812,9 @@ fn decode_audio_apply_edits(
     _ => if source_double { Dbl } else { Flt }
   }
   let auto_formats = if edits.any(edit =>
-    edit is Biquad(filter) && filter.precision is None) {
+    (edit is Biquad(filter) && filter.precision is None) ||
+    edit is AMultiply ||
+    edit is AXCorrelate(..)) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -1178,6 +1189,36 @@ fn decode_audio_apply_edits(
         }
         @avfilter.audio_aiir(input, options~)
       }
+      AMultiply => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: amultiply requires --sidechain FILE")
+        }
+        let detector = track.resample_to(rate)
+        // The negotiated link format picks the arithmetic; float narrows
+        // both inputs and the products.
+        let single = match auto_formats.get(index) {
+          Some(Some(Flt)) | Some(Some(FltP)) => true
+          _ => false
+        }
+        @avfilter.audio_amultiply(samples, detector.samples(), single_precision=single)
+      }
+      AXCorrelate(size~, algo~) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: axcorrelate requires --sidechain FILE")
+        }
+        let detector = track.resample_to(rate)
+        let single = match auto_formats.get(index) {
+          Some(Some(FltP)) => true
+          _ => false
+        }
+        @avfilter.audio_axcorrelate(
+          samples,
+          detector.samples(),
+          size~,
+          algo~,
+          single_precision=single,
+        )
+      }
       MCompand(bands) =>
         @avfilter.audio_mcompand(samples, bands~, sample_rate=rate)
       Crossfeed(strength~, range~, slope~, level_in~, level_out~) =>
@@ -1512,6 +1553,7 @@ fn decode_audio_apply_edits(
           I16 => Signed16
           _ => Floating
         }
+      AMultiply | AXCorrelate(..) => domain = Floating
       VirtualBass(..) => {
         domain = Floating
         mask = @avfilter.AV_CH_LAYOUT_2POINT1

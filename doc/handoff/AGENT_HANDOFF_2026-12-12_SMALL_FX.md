@@ -192,3 +192,24 @@ python scratch/small_fx/gen_vec.py            # 转录 20 组向量
 **第七批结果**：`scratch/aiir_fx/` 42 条链 41 条逐字节一致；已知差异 1 条（`aiir,aresample=22050`，44×1 LSB，恒等 aiir 复现——重采样类，同 §791）。向量 16 组全过；`libavfilter` wasm-gc 199/199、wasm 200/200，`cmd/decode-audio` 两目标各 108/108，`libavformat` wasm-gc 1386/1386；署名检查 89 个文件。
 
 **第八批候选**：`amultiply`、`axcorrelate`（双输入，`--sidechain` 方式，见 chains2.txt 套件）；多输出 `channelsplit`、`acrossover` 与统计类 `astats`、`volumedetect`、`asdr`、`drmeter` 需先定命令行设计；FFT 家族（surround、afftdn、afir 等）需先确认仓库有无可对齐 `av_tx` 的浮点 FFT。`aap` 在工作区有上一会话留下的半成品（`libavfilter/audio_aap.mbt`，核心函数已修好四处缺陷：delay 双写、perm/rows 每采样重置、mu/delta/tol 无条件 float 收窄），尚无对拍/接线/测试，接手时从对拍开始。
+
+### 第八批：amultiply、axcorrelate（§793，2026-12-12）
+
+| 滤镜 | 上游 | 代码 | 要点 |
+| --- | --- | --- | --- |
+| `amultiply` | `af_amultiply.c` | `audio_multiply.mbt` | 双输入逐采样相乘，float 路径乘积收窄 |
+| `axcorrelate` | `af_axcorrelate.c` | `audio_axcorrelate.mbt` | 滑窗皮尔逊相关三算法，**不需要 FFT**（清单记错了） |
+
+命令行解析在新文件 `cmd/decode-audio/audio_sidechain_fx_options.mbt`；两者的第二个输入走 `--sidechain`，精度由协商结果决定（协商触发条件与登记表已加这两项）。
+
+**这一批的坑**：
+
+- 参考的 activate 帧消费循环带 `!s->eof`：输入 0 EOF 后输入 1 队列里的帧**永远不消费**，axcorrelate 输出比输入短，差值随帧交错时序变（-2184、-6280…）；EOF「静音」帧是未初始化内存，最后 size 个窗口读堆上旧字节。这两个都是参考的框架缺陷，对拍差异全部落在这里（窗外逐字节一致），不要试图照抄。
+- MoonBit 裸数组字面量里 `i => arr[i]` 会把元素类型反推错一层；向量文件用扁平数组（small_fx 形状）绕开。单测里的嵌套字面量加 `Array[Array[Double]]` 注解。
+- heredoc 里 `\` 被吃导致 Python 替换静默失败——这批又踩了两次，改文件一律 Edit 工具或先跑 `assert ... == 1`。
+- 向量生成器 axcorrelate 只保留前 N−size 个样本（参考尾窗读垃圾）；mul/xcor 的裸调用在参考里协商出 fltp，库调用要 `single_precision=true`。
+- axcorrelate 的 float 路径相关值是 1±1ulp，单测别断言精确 1.0；assert_eq 的 diff 输出 `-x +y` 的减号不是负数。
+
+**第八批结果**：`scratch/multiply_fx/` 15 条链 10 条逐字节一致，5 条为参考缺陷类（窗口外一致）；向量 5 组全过；`libavfilter` wasm-gc 205/205、wasm 206/206，`cmd/decode-audio` 两目标各 110/110。
+
+**第九批候选**：多输出 `channelsplit`、`acrossover` 与统计类 `astats`、`volumedetect`、`asdr`、`drmeter` 要先定命令行设计；FFT 家族先确认仓库有无可对齐 `av_tx` 的浮点实现。`aap` 半成品仍在工作区（见第七批末尾）。
