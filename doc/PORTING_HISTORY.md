@@ -21345,9 +21345,9 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **顺带修掉 `pcm_fixed` 的三个范围 bug**（§797 引入，之前的调用方数值都小所以没暴露）：(1) 中间整数用的是 `Int`，MoonBit 的 `Int` 是 32 位，`%f` 六位小数在 |x| ≥ 2147 时溢出，循环不终止（CLI 卡死就是这么发现的）；(2) Dekker 拆分常数写成 8193（2^13+1），只对小于约 8192 的值精确，十几亿量级的数末位会差 1；改成标准的 2^27+1；(3) 奇数中间点 2k+1 超过 2^53 后不能被 double 精确表示，改成 double-double 比较。另外 2^53 以上的 double 都是整数，用基 10^9 的 limb 数组精确转成十进制（上游拿 DBL_MAX 当「没有差值」的哨兵，单样本文件会整串打出来，309 位）。新增 `pcm_fixed_any` 处理 `inf`、`nan`（带符号位）。`pcm_fixed` 的适用范围写在函数头注释里。
 - 测试：`pcm_fixed_wide_wbtest.mbt` 是 197 个随机大数值与容器里 gcc 的 printf 逐个核对（`scratch/vd/gen_big2.py` 生成）；`audio_astats_vectors_wbtest.mbt` 用整数公式造的双声道 16 位信号，对参考的三组输出逐行核对（`scratch/vd/gen_astats_vec.py`）；库内 2 个（手算的四样本统计、只看最值的捷径）；解析 1 个。
 - 对拍：`python scratch/vd/cmp_astats.py 文件 链 …`，32 组一致：s16/f32/f64/s32/u8 源、单声道、立体声、5.1、44.1k/48k/64k、`length` 取 0/0.05/0.5/2/10、`measure_*` 的 `none`、加减、只看最值、`volume` 之后。单样本和四样本的边界也一致（`-nan`、DBL_MAX、`nan` 噪声底）。
-- 已知不一致：`in.mp3` 的电平类数值不同（我这边最大 0.999969，参考 1.395027），同文件其余格式都一致，推测在 CLI 的 mp3 解码一侧，没有追查。NaN 的符号位靠 wasm 运行时对 0/0 给负 NaN，moonrun 下与参考的 `-nan` 一致，别的运行时不保证。
+- 已知不一致：`in.mp3` 的电平类数值不同（我这边最大 0.999969，参考 1.395027），同文件其余格式都一致，原因查清了（2026-12-13 补记）：项目的 MP3 解码器是定点的（见本文 MP3 解码一节，对应 FFmpeg 的 `mp3` 而不是 `mp3float`），输出就是 16 位整数并在 ±1 以内；参考命令默认用 `mp3float`，所以电平不同。这是既有的设计决定，不是 astats 的问题。另外盘点时发现 `amix` 早已移植（`libavfilter/audio_amix.mbt`，走 `--mix` 加 `--amix`），不依赖 FFT、多输出和外部库的滤镜其实已经全部做完。NaN 的符号位靠 wasm 运行时对 0/0 给负 NaN，moonrun 下与参考的 `-nan` 一致，别的运行时不保证。
 - 回归：`libavfilter` wasm 223/223、wasm-gc 222/222；`cmd/decode-audio` 两目标各 130/130；`moon check` 0 error、警告 260 不变。
-- 没做的：`ashowinfo`；多输出与 FFT 家族的设计仍等确认。
+- 没做的：`ashowinfo`（§801 已完成）；多输出与 FFT 家族的设计仍等确认。
 
 ## §801 统计类续：ashowinfo（2026-12-13）
 
