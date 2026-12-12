@@ -21361,3 +21361,16 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：库内 3 个（adler32 的 zlib 标准值、分帧与平面校验和、布局名），解析与分帧 1 个，向量 1 个（`audio_ashowinfo_vectors_wbtest.mbt`，`scratch/vd/gen_asi_vec.py` 生成，5 帧含 352 样本的尾帧）。
 - 回归：`libavfilter` wasm 226/226、wasm-gc 225/225；`cmd/decode-audio` 两目标各 132/132；`moon check` 0 error、警告 260 不变。
 - 没做的：压缩源的帧；CAF 以外的容器（AIFF、AU 等）的分帧规则；帧的 side data（replaygain、downmix 等）没有来源，不打。多输出与 FFT 家族的设计仍等确认。
+
+## §802 统计类续：replaygain（2026-12-13）
+
+- 盘点后选的一片：没移植的音频滤镜还剩 30 个，其中 FFT 家族 12 个、多输出 2 个、依赖外部库或模型 5 个（rubberband、whisper、lv2、ladspa、sofalizer、asr、bs2b），不依赖这些的只剩 `replaygain`、`amix` 和 `silencedetect`（已有 `--silencedetect`）。`amix` 的行为依赖帧调度（某路输入结束时其它路按输出帧逐步回升音量，输出帧跟着第一路输入的帧走，每路输入各有帧大小），又是一个要确认的设计，没动。
+- 从 FFmpeg n9.0.3 移植 `af_replaygain.c`，代码在 `libavfilter/audio_replaygain.mbt`（20 档采样率的系数表、10 阶 Yule 和 2 阶 Butterworth 立体声滤波、直方图），解析与打印并入了 `audio_ashowinfo_options.mbt`、`audio_sample_edits.mbt`、`audio_format_negotiation.mbt`（收 flt，不改输出格式）。上游只收 f32 立体声和表里的采样率，结束时打两行：`track_gain = %+.2f dB`、`track_peak = %.6f`，这里沿用统计类的 stderr 缓冲。
+- 窗口：上游把输入链路的 `min_samples = max_samples = 采样率/20`，每 50 ms 一个窗口，窗口内滤波后的 RMS 取 `floor(100·dB)` 进直方图。对拍证明按这个大小切整段信号与参考逐位一致（尾窗是余数）。
+- 数值细节照搬：滤波器状态是 float、运算是 double，每一步的先后和 C 一致；窗口 RMS 的平方和是 float 乘加后再并入 double；直方图从最响的槽往下累计，`响窗数×20 ≥ 总窗数` 处停，`gain = 64.54 − 槽/100`，裁到 −24..64。空输入时只有第一步就满足条件，增益远低于下限，裁成 −24.00。
+- 自动转换：参考对单声道、5.1 这类输入会自动重映射成立体声再扫描。CLI 里复用了库里的 `audio_remap`（`out_mask=0x3`、`domain=Float`），单声道和 5.1 的两行输出与参考逐位一致。采样率不在表里时报错（参考会自动重采样，那套选档规则没做）。
+- 踩的坑：MoonBit 的 `const` 只能是基本类型，系数表改成了返回数组的函数；`Array` 没有 `find`；`0.0f`、`1e-10` 这类字面量不能写，用 `Float::from_double` 和十进制小数（1e-16 写成 `1.0 / 10000000000000000.0`，分母可精确表示）；我自己第一版漏了增益上限 64 的裁剪，静音文件对拍时才看出来（+64.54 对 +64.00）。
+- 对拍：`python scratch/vd/cmp_rg.py 文件 链 …`，26 组全部一致（f32/f64/s16/s32/u8 源、44100/48000/64000/22050/8000 Hz、立体声、单声道、5.1、`volume` 和 `pan` 之后、`aresample=44100` 之后、静音文件、与 astats 串联）。
+- 测试：库内 1 个（−100 dBFS 的信号打到上限、空输入、不支持的采样率），解析 1 个，向量 1 个（`audio_replaygain_vectors_wbtest.mbt`，对参考的 −16.20 dB / 0.999908）。
+- 回归：`libavfilter` wasm 227/227、wasm-gc 226/226；`cmd/decode-audio` 两目标各 133/133；`moon check` 0 error、警告 260 不变。
+- 没做的：表外采样率的自动重采样；`amix`；多输出与 FFT 家族的设计仍等确认。

@@ -185,6 +185,7 @@ priv enum PcmEdit {
   DrMeter(length~ : Double)
   AStats(length~ : Double, perchannel~ : UInt64, overall~ : UInt64)
   AShowInfo
+  ReplayGain
   AXCorrelate(
     size~ : Int,
     algo~ : @avfilter.AudioXCorrelateAlgo,
@@ -705,6 +706,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "drmeter" ||
       name == "astats" ||
       name == "ashowinfo" ||
+      name == "replaygain" ||
       name == "asisdr" ||
       name == "apsnr" ||
       name == "amultiply" ||
@@ -771,6 +773,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "drmeter" => pcm_parse_drmeter(options)
       "astats" => pcm_parse_astats(options)
       "ashowinfo" => pcm_parse_ashowinfo(name, options)
+      "replaygain" => pcm_parse_replaygain(name, options)
       "amultiply" => pcm_parse_amultiply(name, options)
       "axcorrelate" => pcm_parse_axcorrelate(options)
       "anull" | "acopy" => {
@@ -1365,6 +1368,38 @@ fn decode_audio_apply_edits(
             pcm_stat_log("drmeter", "Overall DR: \{show(overall)}")
           }
         }
+        Ok(samples)
+      }
+      ReplayGain => {
+        // The scan reads stereo; the graph converts any other layout
+        // with the default remix before it.
+        let in_mask = if mask == 0U {
+          @avfilter.av_channel_layout_default(samples.length())
+        } else {
+          mask
+        }
+        let stereo = if samples.length() == 2 {
+          samples
+        } else {
+          @avfilter.audio_remap(
+            samples,
+            in_mask~,
+            out_mask=0x3U,
+            domain=Float,
+          )
+          .unwrap()
+        }
+        guard @avfilter.audio_replaygain(stereo, rate) is Some((gain, peak)) else {
+          fail(
+            "decode-audio: replaygain has no coefficients for \{rate} Hz; resample first",
+          )
+        }
+        let sign = if gain < Float::from_double(0.0) { "" } else { "+" }
+        pcm_stat_log(
+          "replaygain",
+          "track_gain = \{sign}\{pcm_fixed(gain.to_double(), 2)} dB",
+        )
+        pcm_stat_log("replaygain", "track_peak = \{pcm_fixed(peak.to_double(), 6)}")
         Ok(samples)
       }
       AShowInfo => {

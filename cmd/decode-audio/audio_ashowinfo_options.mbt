@@ -37,6 +37,14 @@ fn pcm_ashowinfo_frame_samples(
 }
 
 ///|
+fn pcm_parse_replaygain(name : String, options : String) -> PcmEdit raise {
+  guard options == "" else {
+    fail("decode-audio: \{name} takes no options")
+  }
+  ReplayGain
+}
+
+///|
 /// `av_ts2timestr` of a timestamp in samples: `%.*f` with five more
 /// decimals than the magnitude has leading zeros, below one, and six
 /// elsewhere; then the trailing zeros and point go.
@@ -80,6 +88,14 @@ fn pcm_hex8(value : UInt) -> String {
 ///|
 test "ashowinfo parses bare and sizes frames as the demuxers do" {
   assert_true(decode_audio_parse_edits("ashowinfo")[:] is [AShowInfo])
+  assert_true(decode_audio_parse_edits("replaygain")[:] is [ReplayGain])
+  let rejected = try {
+    ignore(decode_audio_parse_edits("replaygain=1"))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
   let invalid = try {
     ignore(decode_audio_parse_edits("ashowinfo=1"))
     false
