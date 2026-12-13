@@ -237,6 +237,7 @@ priv enum PcmEdit {
   Merge(Int32, @avfilter.AudioMergeLayout)
   Join(Int32, UInt32, Array[@avfilter.AudioJoinMap])
   ChannelMap(String, UInt32)
+  ChannelSplit(UInt32, Array[Int], Array[Int])
   Volume(Double)
   SetRate(Int32)
   Tempo(Double)
@@ -707,6 +708,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "astats" ||
       name == "ashowinfo" ||
       name == "replaygain" ||
+      name == "channelsplit" ||
       name == "asisdr" ||
       name == "apsnr" ||
       name == "amultiply" ||
@@ -790,6 +792,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "compand" => pcm_parse_compand(options)
       "amerge" | "join" => pcm_parse_merge(name, options)
       "channelmap" => pcm_parse_channelmap(options)
+      "channelsplit" => pcm_parse_channelsplit(options)
       "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" | "lowshelf" | "highshelf" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
@@ -824,7 +827,48 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
     }
     edits.push(edit)
   }
+  if edits.any(edit => edit is ChannelSplit(_, _, _)) &&
+    !(edits[edits.length() - 1] is ChannelSplit(_, _, _)) {
+    fail("decode-audio: channelsplit has several outputs and must be the last filter")
+  }
   edits
+}
+
+///|
+/// The `aformat` the reference inserts for a layout change.
+  // The layout change converts to the sample format the chain
+  // ends in: float while a float-only filter follows, otherwise
+  // the output's. An integer output normalizes the mix. A chain
+  // that already went through a rate change is float (swr's
+  // internal FLTP), so the mix itself runs in float.
+fn pcm_remap_layout(
+  samples : Array[Array[Double]],
+  source : UInt32,
+  target : UInt32,
+  domain : PcmDomain,
+  integer_output : Bool,
+  float_after~ : Bool,
+) -> Result[Array[Array[Double]], String] {
+  guard source != 0U else {
+    Err("aformat needs a channel layout for the \{samples.length()} input channels")
+  }
+  if source == target {
+    return Ok(samples)
+  }
+  let normalize = integer_output && !float_after
+  let kind : @avfilter.RematrixDomain = if domain is Floating ||
+    !normalize {
+    Float
+  } else {
+    domain.rematrix_domain()
+  }
+  @avfilter.audio_remap(
+    samples,
+    in_mask=source,
+    out_mask=target,
+    domain=kind,
+    normalize~,
+  )
 }
 
 ///|
@@ -1069,6 +1113,22 @@ fn decode_audio_apply_edits(
         )
       // The inputs were combined before the chain ran.
       Merge(_, _) | Join(_, _, _) => Ok(samples)
+      // The reference converts the layout right before the split; the
+      // planes that leave are one mono stream per requested channel, in
+      // the order they were requested.
+      ChannelSplit(layout, map, _) =>
+        match
+          pcm_remap_layout(
+            samples,
+            if mask == 0U { assumed } else { mask },
+            layout,
+            domain,
+            integer_output,
+            float_after=false,
+          ) {
+          Ok(converted) => @avfilter.audio_channelsplit(converted, map~)
+          Err(error) => Err(error)
+        }
       ChannelMap(map, out_mask) => {
         let in_mask = if mask == 0U { assumed } else { mask }
         match @avfilter.audio_channelmap(samples, in_mask~, out_mask~, map~) {
@@ -1771,19 +1831,7 @@ fn decode_audio_apply_edits(
           sample_rate=rate,
         )
       Remap(mask_next) => {
-        let source = if mask == 0U { assumed } else { mask }
-        guard source != 0U else {
-          Err("aformat needs a channel layout for the \{samples.length()} input channels")
-        }
-        if source == mask_next {
-          Ok(samples)
-        } else {
-          // The layout change converts to the sample format the chain
-          // ends in: float while a float-only filter follows, otherwise
-          // the output's. An integer output normalizes the mix. A chain
-          // that already went through a rate change is float (swr's
-          // internal FLTP), so the mix itself runs in float.
-          let float_after = edits[index + 1:].any(later =>
+        let float_after = edits[index + 1:].any(later =>
             later is Volume(_) || later is Biquad(_) || later is Dynamics(_) ||
             later is SidechainDynamics(_, _) || later is Loudnorm(_) || later is Limit(_) ||
             later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..) ||
@@ -1816,22 +1864,15 @@ fn decode_audio_apply_edits(
             later is ADynEq(..) ||
             later is MCompand(_) ||
             later is ANLMS(..)
-          )
-          let normalize = integer_output && !float_after
-          let kind : @avfilter.RematrixDomain = if domain is Floating ||
-            !normalize {
-            Float
-          } else {
-            domain.rematrix_domain()
-          }
-          @avfilter.audio_remap(
-            samples,
-            in_mask=source,
-            out_mask=mask_next,
-            domain=kind,
-            normalize~,
-          )
-        }
+        )
+        pcm_remap_layout(
+          samples,
+          if mask == 0U { assumed } else { mask },
+          mask_next,
+          domain,
+          integer_output,
+          float_after~,
+        )
       }
       Resample(next) => {
         let target = if next == 0 { rate } else { next }

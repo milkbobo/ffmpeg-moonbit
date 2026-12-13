@@ -203,7 +203,8 @@ fn pcm_edit_formats(
         None,
       )
     Merge(_, _) | Join(_, _, _) => ([U8, S16, S32, Flt, Dbl], None)
-    ChannelMap(_, _) => ([U8P, S16P, S32P, FltP, DblP, S64P], None)
+    ChannelMap(_, _) | ChannelSplit(_, _, _) =>
+      ([U8P, S16P, S32P, FltP, DblP, S64P], None)
     Volume(_) => ([Flt, FltP], None)
     Tempo(_) => ([U8, S16, S32, Flt, Dbl], None)
     // A rate change plays the part of the reference's `aresample`.

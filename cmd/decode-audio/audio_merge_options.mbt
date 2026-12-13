@@ -129,6 +129,83 @@ fn pcm_parse_channelmap(options : String) -> PcmEdit raise {
 }
 
 ///|
+/// `channelsplit` options. The channel layout defaults to stereo and
+/// `channels` to all of it; positional values fill them in that order.
+fn pcm_parse_channelsplit(options : String) -> PcmEdit raise {
+  let mut layout = @avfilter.AV_CH_LAYOUT_STEREO
+  let mut channels = "all"
+  let pairs = pcm_effect_options("channelsplit", options, ["channel_layout", "channels"])
+  guard pairs.length() <= 2 else {
+    fail("decode-audio: too many channelsplit arguments")
+  }
+  for pair in pairs {
+    let (key, value) = pair
+    match key {
+      "channel_layout" =>
+        layout = match @avfilter.av_channel_list_from_string(value) {
+          Some(bits) => {
+            let mut mask = 0U
+            for bit in bits {
+              mask = mask | (1U << bit)
+            }
+            mask
+          }
+          None =>
+            fail(
+              "decode-audio: unable to parse channelsplit \"channel_layout\" option value \"\{value}\" as channel layout",
+            )
+        }
+      "channels" => channels = value
+      _ => fail("decode-audio: unsupported channelsplit option \{key}")
+    }
+  }
+  let requested = if channels == "all" {
+    None
+  } else {
+    match @avfilter.av_channel_list_from_string(channels) {
+      Some(bits) => Some(bits)
+      None =>
+        fail(
+          "decode-audio: unable to parse channelsplit \"channels\" option value \"\{channels}\" as channel layout",
+        )
+    }
+  }
+  let map = match requested {
+    Some(bits) =>
+      match @avfilter.av_channelsplit_map(layout, bits) {
+        Ok(map) => map
+        Err(error) => fail("decode-audio: channelsplit: \{error}")
+      }
+    None => Array::makei(layout_channels(layout).length(), i => i)
+  }
+  // The channel every output carries: the mapped input plane's.
+  let channels = layout_channels(layout)
+  let outputs = Array::makei(map.length(), i => channels[map[i]])
+  // One file is written per output and its name carries the channel,
+  // so a channel asked for twice would overwrite its own file.
+  for i in 0..<outputs.length() {
+    guard outputs.search(outputs[i]) is Some(first) && first == i else {
+      fail(
+        "decode-audio: channelsplit: \{@avfilter.av_channel_name(outputs[i])} is requested more than once; the output files would collide",
+      )
+    }
+  }
+  ChannelSplit(layout, map, outputs)
+}
+
+///|
+/// The channel bits of a layout mask, lowest first.
+fn layout_channels(layout : UInt32) -> Array[Int] {
+  let bits = []
+  for bit in 0..<32 {
+    if ((layout >> bit) & 1U) == 1U {
+      bits.push(bit)
+    }
+  }
+  bits
+}
+
+///|
 /// Combine the main file and the `--mix` files as the inputs of an `amerge`
 /// or `join` filter, in place of the mix. Inputs resample to the rate of
 /// the main file.

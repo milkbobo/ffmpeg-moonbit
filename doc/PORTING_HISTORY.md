@@ -21383,3 +21383,20 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - volumedetect 的量化改成先收窄到 float 再取整（上游的链路是 flt 再转 s16），与参考一致。
 - 验证：volumedetect 对拍 19 组全部一致（含此前对不上的 `volume=0.001`、`volume=0.0001`、`volume=0.7` 链）；biquad 套件 427 条链先跑基线（6 条差异）再跑修复后（5 条，少的那条是 `aresample=22050,treble=g=4`，无新增）；aiir 套件 42 条链 1 条差异（`aiir,aresample=22050`，差 1 个单位，没有修改前的基线，与 biquad 套件里已知的重采样差异同类）；astats、ashowinfo、replaygain 抽查 9 组一致。单元测试：`libavfilter` wasm 227/227、wasm-gc 226/226；`cmd/decode-audio` 两目标各 133/133；`libavformat` 两目标各 1386/1386；`libswresample` 两目标各 25/25；`libavcodec` wasm-gc 598/598，**wasm 目标超过 15 分钟没跑完，没有结果**（这个包不引用被改的函数）。`moon check` 0 error、警告 260 不变。
 - 教训两条：(1) 「加魔数」取整只对 |x| < 2^51 且用 1.5·2^52 时正负都对，自己第一次改还把常数算成了 3·2^52（落在间隔为 2 的区间），对拍立刻变差才发现；(2) 清理调试代码不要按「从 A 到 B 全删」切片，这次把循环收尾和提前返回一起删了，从提交里取回文件重做才对。用 `zcode-trash` 删探针测试文件。
+
+## §804 多输出起步：channelsplit（2026-12-13）
+
+- 命令行设计（未获确认，按交接文档里记下的推荐执行）：`channelsplit` 必须是链的最后一个滤镜并要求 `--output`，每路输出写一个单声道文件，文件名在扩展名前加声道名（`out.wav` 得到 `out_FL.wav`、`out_FR.wav`）。参考的 `-af` 接不了多输出，要用 `-filter_complex` 加逐路 `-map`，所以这片没有「照抄命令行」可言，这个设计是给本工具定的。
+- 从 FFmpeg n9.0.3 移植 `af_channelsplit.c`，代码在 `libavfilter/audio_channelsplit.mbt`：`av_channel_list_from_string`（`av_channel_layout_from_string` 的本地布局子集：布局名、`+` 连接的声道列表、非零掩码、`Nc` 声道数；名字区分大小写）、`av_channelsplit_map`（每个输出对应哪个输入平面，声道不在布局里时报上游的那句话）、`av_channel_name`、`audio_channelsplit`（只挑平面，没有算术）。解析在 `audio_merge_options.mbt`，多文件输出在 `main.mbt` 的 `decode_audio_output_files`。
+- 选项顺序照上游的简写规则：位置参数先填 `channel_layout` 再填 `channels`。我第一版把位置参数当成 `channels`，对拍 `channelsplit=FR` 才看出来（参考把它当成了布局）。
+- 输出流各是一路单声道，布局就是那个声道；单独的 FC 规范化成 mono，WAV 头是普通的 16 字节，其它声道写 40 字节的扩展头带掩码。本项目的 WAV 封装器是「掩码非零就写扩展头」，所以 FC 那路传掩码 0。
+- 布局转换放在 `channelsplit` 的紧前面（上游在这里自动插 `aformat`），为此把原来 `aformat` 那段逻辑抽成 `pcm_remap_layout`，两处共用。我第一版照 `stereotools` 那些滤镜的做法把转换插在链的最前面，`volume=0.5,volumedetect,channelsplit` 这类链的信号就不对了。
+- 修了两个自己写出来的 bug：`all` 模式下输出按「第几个平面」取名（`channel_layout=mono` 得到 `o_FL.wav`），改成取布局里那个声道；库函数已经按请求顺序重排了平面，主程序又按旧顺序取名，`channels=FR+FL` 的两个文件内容装反了。
+- 同一个声道取两次（`channels=FR+FR`）：上游的滤镜初始化接受，但两路输出写文件会互相覆盖，这里直接报错。
+- 对拍：`python scratch/vd/cmp_cs.py 文件 链 …`，按声道配对，比较 `fmt` 和 `data` 块（参考多写一个带编码器标签的 LIST 块）。45 组里 41 组一致，其中 14 组是两边都报错（`FC` 不在立体声里、`channels=0`、空串、小写声道名、不认识的选项、`channelsplit` 后面还有滤镜等）。剩下的 5 组是已知差异：
+  1. `in_dbl_stereo.wav`（f64 源）：约四分之一的样本差 1（例如 −10492.31 参考 −10493，这里 −10492）。不带 `channelsplit` 的 `anull`、`ashowinfo` 都一致，参考自己用 `pan` 输出单声道也一致，只有经 `channelsplit` 出来的单声道流不一样。我在 `libswresample` 里没找到这条取整规则（C 路径是 `lrint`，命令行工具也没开抖动），没继续追。
+  2. `in_u8_mono.wav` 转 `channel_layout=stereo`：参考在 u8 里混音（输出是 256 的倍数），这里在 s16 里混。库里的 `audio_remap` 没有 u8 域。不带 `channelsplit` 的 `aformat=channel_layouts=stereo` 两边一致，因为那时参考也在 s16 里混。
+  3. `in_s16_51.wav` 配 `channel_layout=FR+FL`：约一成样本差 1。参考自己这里和 `channel_layout=stereo` 的输出就不一样（声道列表是 CUSTOM 顺序，走另一条混音路径），本项目没有这条路径。
+  4. `in_s16_mono.wav` 配 `volume=0.5,volumedetect,channelsplit`：约一成样本差 1。上游的 `volumedetect` 把样本收成 s16 往下传，这里的 `VolumeDetect` 只拿 s16 值算统计、样本仍是浮点，后面的混音就从没量化的值出发。这是既有行为，不带 `channelsplit` 时被导出时的取整盖住了；改成真量化会影响别的链，没有在这片里动。
+- 测试：库内 3 个（选平面、声道不在布局里、布局字符串），解析 3 个（映射、拒绝的情况、输出文件名）。回归：`cmd/decode-audio` 两目标各 136/136；`libavfilter` wasm 230/230、wasm-gc 229/229；`moon check` 0 error、警告 260 不变。
+- 没做的：`acrossover`（也是多输出，输出按分频路数编号而不是按声道名，设计要另定）；FFT 家族；上面第 1、4 条差异的根因。

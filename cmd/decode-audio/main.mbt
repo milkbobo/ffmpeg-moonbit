@@ -403,6 +403,11 @@ fn main raise {
   if silence_mono && silence is None {
     fail("decode-audio: --silencedetect-mono requires --silencedetect")
   }
+  if output == "" && edits.any(edit => edit is ChannelSplit(_, _, _)) {
+    fail(
+      "decode-audio: channelsplit writes one file per channel; it requires --output",
+    )
+  }
   let uses_sidechain = edits.any(edit =>
     edit is SidechainDynamics(_, _) ||
     edit is ANLMS(..) ||
@@ -641,7 +646,7 @@ fn main raise {
   } else {
     summary
   }
-  if output != "" {
+  for (path, audio) in decode_audio_output_files(audio, edits, output) {
     let bytes = try {
       match format {
         "dfpwm" => audio.to_dfpwm()
@@ -761,7 +766,57 @@ fn main raise {
     } catch {
       e => fail("decode-audio: \{format} export: \{e.message()}")
     }
-    @fs.write_bytes_to_file(output, bytes)
+    @fs.write_bytes_to_file(path, bytes)
   }
   println(summary)
+}
+
+///|
+/// The files `--output` stands for. A chain ending in `channelsplit` has
+/// one mono output per requested channel; each goes to its own file,
+/// the channel name inserted before the extension of `out.wav`.
+fn decode_audio_output_files(
+  audio : @avf.DecodedAudio,
+  edits : Array[PcmEdit],
+  output : String,
+) -> Array[(String, @avf.DecodedAudio)] raise {
+  if output == "" {
+    return []
+  }
+  let last = edits.length() - 1
+  if last >= 0 && edits[last] is ChannelSplit(_, _, channels) {
+    let files = []
+    let streams = audio.samples()
+    // A lone FC is the mono layout, which the WAV muxer writes with a
+    // plain header; the other channels keep their mask.
+    for index in channels {
+      files.push(
+        (
+          pcm_split_output_path(output, @avfilter.av_channel_name(index)),
+          audio.with_pcm_layout(
+            [streams[files.length()]],
+            sample_rate=audio.sample_rate(),
+            channel_mask=if index == 2 { 0U } else { 1U << index },
+          ),
+        ),
+      )
+    }
+    return files
+  }
+  [(output, audio)]
+}
+
+///|
+/// `dir/out.wav` with the channel name before the extension:
+/// `dir/out_FL.wav`. A dot in a directory name is not the extension.
+fn pcm_split_output_path(output : String, name : String) -> String {
+  let mut cut = output.length()
+  for i in 0..<output.length() {
+    if output[i] == '.' {
+      cut = i
+    } else if output[i] == '/' || output[i] == '\\' {
+      cut = output.length()
+    }
+  }
+  "\{output[:cut]}_\{name}\{output[cut:]}"
 }
