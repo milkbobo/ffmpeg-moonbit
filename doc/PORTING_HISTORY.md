@@ -21531,4 +21531,19 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **测试**：新增 `libavutil/glibc_math_f32_wbtest.mbt`（2 个测试：66 组特殊/边界值 + 108 组 `powf` 特殊对/边界/随机值，由 `gen_f32_tests.py` 生成），`libavfilter/audio_clip_test.mbt` 新增 1 个测试覆盖 `audio_softclip` 单精度路径。回归：`libavutil` 84/74、`libavfilter` 231/230、`libswresample` 25/25、`cmd/decode-audio` 143/143、`libavformat` 1387/1387（wasm / wasm-gc 双目标全绿）；`moon check` 0 错误、警告 263 不变；`check_port_notices.py` 通过 89 个文件。
 - 没做的：`asinf`、`acosf`、`cbrtf`、`sinhf`、`expm1f`、`hypotf`（当前音频滤镜单精度路径未调用）。
 
+## §811 小波音频降噪滤镜：afwtdn（2026-12-14）
+
+- 移植 FFmpeg n9.0.3 的 `libavfilter/af_afwtdn.c`（快速小波变换音频降噪，不依赖 FFT、单输入单输出、恒双精度 `DBLP`）：
+  - `libavfilter/audio_afwtdn_tables.mbt`（由 `scratch/vd/gen_afwtdn_tables.py` 从上游提取，7 种小波 `sym2`/`sym4`/`rbior68`/`deb10`/`sym10`/`coif5`/`bl3` × 4 组滤波系数 `lp`/`hp`/`ilp`/`ihp`，补齐 `bl3_ihp[41]` 的隐式尾零）。
+  - `libavfilter/audio_afwtdn.mbt`：完整移植正变换（`conv_down`、跨帧 `prev` 左延拓）、逆变换（`conv_up`、子带前置零偏移、两种分支的重叠相加 `overlap_length <= out_length` 与 `overlap_length > out_length`）、噪声阈值与软削波（`sigma`、`profile`、`adaptive`、`percent`、`softness`），以及 `activate`/`filter_frame` 的精确分帧、尾帧补零和 EOF 冲洗。
+  - `cmd/decode-audio/audio_afwtdn_options.mbt`、`audio_sample_edits.mbt`、`audio_format_negotiation.mbt`：接入 8 个选项（位置参数与具名参数、小波名及数字别名 `0..6`），格式协商登记为 `[DblP]` 并加入 `pcm_speechnorm_double_neighbor`。
+- **关键细节**：
+  - 上游 `activate`/`filter_frame` 在尾帧不足 `nb_samples` 时把尾帧补零到 `nb_samples` 并扣除 `padd_samples`，但 `eof` 标志此时仍为 0，当 `overlap_length < nb_samples - rem` 时尾帧整帧输出、随后 `eof=1` 冲洗出 0 个样本，总输出比输入多 `nb_samples - rem - overlap_length` 个采样（实测 `sym2:levels=1:samples=512` 多 373 个采样、`sym4:levels=3:samples=1024` 多 839 个采样）。本实现严格复刻这一状态机，长度与采样全部对齐。
+  - `levels` 钳制使用 `lrint(log(nb_samples / (wavelet_length - 1.0)) / M_LN2)`（配合 `@libavutil.av_log` 与 2^52+2^51 取整魔数）。
+- **docker 对拍**（`scratch/vd/cmp_any.py`）：32 条链全部逐字节一致（覆盖默认参数、全部 7 种小波、`levels=1` 与超上限钳制、`samples=512..16384`、`overlap_length > nb_samples`、`percent=0|50|100`、`softness=0|3.5|10`、`profile=1`/`adaptive=1`、位置参数、单声道/立体声/5.1、u8/s16/s24/f32/f64/burst/sweep，以及与 `lowpass`/`afreqshift`/`asoftclip` 串联）。
+- **测试**：
+  - 新增 `libavfilter/audio_afwtdn_vectors_test.mbt`（6 组参考向量，由 `scratch/vd/gen_afwtdn_vec.py` 调 docker FFmpeg n9.0.3 生成，覆盖 `sym2/levels=1`、`sym4/sigma`、`rbior68/profile`、`deb10/adaptive`、`coif5/softness`、`bl3/overlap>frame`）。
+  - 新增 `cmd/decode-audio/audio_afwtdn_options_wbtest.mbt`（3 个测试：默认/具名选项、位置参数与小波别名、越界与未知选项拒绝）。
+  - 回归：`libavutil` 84/74、`libavfilter` 237/236、`libswresample` 25/25、`cmd/decode-audio` 146/146、`libavformat` 1387/1387（wasm / wasm-gc 双目标全绿）；`moon check` 0 错误（警告 263 不变）；`check_port_notices.py` 通过。
+
 

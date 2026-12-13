@@ -144,7 +144,7 @@ fn pcm_edit_formats(
     Vibrato(_, _) | Deesser(_, _, _, _) | Dynaudnorm(_) |
     VirtualBass(..) | CompensationDelay(..) | AEmphasis(..) |
     ADecorrelate(..) | ASubBoost(..) |
-    ADynamicsSmooth(..) | MCompand(_) | Flanger(..) |
+    ADynamicsSmooth(..) | AFwtdn(..) | MCompand(_) | Flanger(..) |
     Compand(_, _, _, ..) => ([DblP], None)
     ADynEq(precision~, ..) =>
       (

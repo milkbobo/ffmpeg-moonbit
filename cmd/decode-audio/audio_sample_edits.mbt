@@ -130,6 +130,16 @@ priv enum PcmEdit {
     double_precision~ : Bool,
   )
   ADynamicsSmooth(sensitivity~ : Double, basefreq~ : Double)
+  AFwtdn(
+    sigma~ : Double,
+    levels~ : Int,
+    wavelet~ : @avfilter.AfwtdnWavelet,
+    percent~ : Double,
+    profile~ : Bool,
+    adaptive~ : Bool,
+    nb_samples~ : Int,
+    softness~ : Double,
+  )
   ADynEq(
     threshold~ : Double,
     dfrequency~ : Double,
@@ -695,6 +705,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "afreqshift" ||
       name == "aphaseshift" ||
       name == "adynamicsmooth" ||
+      name == "afwtdn" ||
       name == "adynamicequalizer" ||
       name == "mcompand" ||
       name == "anlms" ||
@@ -765,6 +776,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "aexciter" => pcm_parse_aexciter(options)
       "afreqshift" | "aphaseshift" => pcm_parse_afreqshift(name, options)
       "adynamicsmooth" => pcm_parse_adynamicsmooth(options)
+      "afwtdn" => pcm_parse_afwtdn(options)
       "adynamicequalizer" => pcm_parse_adynamicequalizer(options)
       "mcompand" => pcm_parse_mcompand(options)
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
@@ -1300,6 +1312,28 @@ fn decode_audio_apply_edits(
           sensitivity~,
           basefreq~,
           sample_rate=rate,
+        )
+      AFwtdn(
+        sigma~,
+        levels~,
+        wavelet~,
+        percent~,
+        profile~,
+        adaptive~,
+        nb_samples~,
+        softness~,
+      ) =>
+        @avfilter.audio_afwtdn(
+          samples,
+          sample_rate=rate,
+          sigma~,
+          levels~,
+          wavelet~,
+          percent~,
+          profile~,
+          adaptive~,
+          nb_samples~,
+          softness~,
         )
       ADynEq(
         threshold~,
@@ -1912,6 +1946,7 @@ fn decode_audio_apply_edits(
             later is AExciter(..) ||
             later is AFreqShift(..) ||
             later is ADynamicsSmooth(..) ||
+            later is AFwtdn(..) ||
             later is ADynEq(..) ||
             later is MCompand(_) ||
             later is ANLMS(..)
@@ -1956,7 +1991,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
+      | ADynamicsSmooth(..) | AFwtdn(..) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
         domain = Floating
       // aiir forces the sample format of its links to its precision.
       AIir(options) =>
@@ -2060,7 +2095,8 @@ fn pcm_speechnorm_double_neighbor(edit : PcmEdit) -> Bool {
   edit is Deesser(_, _, _, _) ||
   edit is Flanger(..) ||
   edit is Compand(_, _, _, ..) ||
-  edit is Dynaudnorm(_)
+  edit is Dynaudnorm(_) ||
+  edit is AFwtdn(..)
 }
 
 ///|
