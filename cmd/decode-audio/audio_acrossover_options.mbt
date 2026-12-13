@@ -149,7 +149,7 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
       // `expf` of the decibel scale: `expf` takes a float, so the
       // argument is narrowed first.
       Float::from_double(
-        @math.exp(Float::from_double(value * 2.302585092994046 / 20.0).to_double()),
+        @avu.av_exp(Float::from_double(value * 2.302585092994046 / 20.0).to_double()),
       )
     } else {
       Float::from_double(value)

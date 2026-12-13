@@ -94,7 +94,7 @@ pub fn audio_adynamicequalizer(
   // 10 ^ (x / 20): the double-scaled argument is narrowed once.
   let log2lin = (x : Double) => r(@math.pow(2.0, r(3.3219280948873622 * (x / 20.0))))
   let epsilon = if single { 1.0 / 8388608.0 } else { 1.0 / 9007199254740992.0 }
-  let coef = (x : Double) => 1.0 - @math.exp(-1.0 / (0.001 * x * sample_rate.to_double()))
+  let coef = (x : Double) => 1.0 - @libavutil.av_exp(-1.0 / (0.001 * x * sample_rate.to_double()))
   let dattack = coef(attack)
   let drelease = coef(release)
   let gattack = dattack * 0.25

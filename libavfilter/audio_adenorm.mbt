@@ -38,7 +38,7 @@ pub fn audio_adenorm(
     return Err("adenorm requires equally sized PCM planes")
   }
   let ln10 = 2.302585092994046
-  let level = @math.exp(level / 20.0 * ln10)
+  let level = @libavutil.av_exp(level / 20.0 * ln10)
   if double_precision {
     Ok(
       samples.map(plane => {

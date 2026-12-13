@@ -248,7 +248,7 @@ fn hdcd_analyze_prepare(
     let sample = buffer[at]
     let mut save = if sample.abs() - hdcd_peak_ext_level >= 0L { 2 } else { 0 }
     save = save | (sample & 1L).to_int()
-    let tone = (@math.sin(6.28318530718 * state.ana_snb.to_double() * 300.0 / rate.to_double()) *
+    let tone = (@libavutil.av_sin(6.28318530718 * state.ana_snb.to_double() * 300.0 / rate.to_double()) *
       0.1 *
       0x7fff.0).to_int()
     buffer[at] = ((tone | 3) ^ ((save ^ 3) & 3)).to_int64()

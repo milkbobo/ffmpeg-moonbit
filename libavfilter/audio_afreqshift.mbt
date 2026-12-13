@@ -57,7 +57,7 @@ pub fn audio_afreqshift(
           } else {
             2.0 * @math.PI * (shift * n.to_double() / rate % 1.0)
           }
-          (i * @math.cos(theta) - quad * @math.sin(theta)) * level
+          (i * @libavutil.av_cos(theta) - quad * @libavutil.av_sin(theta)) * level
         })
       }),
     )
@@ -69,8 +69,8 @@ pub fn audio_afreqshift(
     // The fixed angle takes the float angle through the double cosine
     // and sine, narrowed back, as the upstream macro does.
     let static_theta = Float::from_double(shift * @math.PI)
-    let static_cos = Float::from_double(@math.cos(static_theta.to_double()))
-    let static_sin = Float::from_double(@math.sin(static_theta.to_double()))
+    let static_cos = Float::from_double(@libavutil.av_cos(static_theta.to_double()))
+    let static_sin = Float::from_double(@libavutil.av_sin(static_theta.to_double()))
     Ok(
       samples.map(plane => {
         let state : Array[Float] = Array::make(count * 4, 0.0)
@@ -91,8 +91,8 @@ pub fn audio_afreqshift(
             (static_cos, static_sin)
           } else {
             (
-              Float::from_double(@math.cos(theta.to_double())),
-              Float::from_double(@math.sin(theta.to_double())),
+              Float::from_double(@libavutil.av_cos(theta.to_double())),
+              Float::from_double(@libavutil.av_sin(theta.to_double())),
             )
           }
           ((i * cos_theta - quad * sin_theta) * flevel).to_double()
@@ -209,7 +209,7 @@ fn freqshift_acc_num(q : Double, order : Int, c : Double) -> Double {
   let mut acc = 0.0
   while true {
     let mut term = freqshift_ipowp(q, i * (i + 1L))
-    term *= @math.sin((i * 2L + 1L).to_double() * c * @math.PI / order.to_double()) *
+    term *= @libavutil.av_sin((i * 2L + 1L).to_double() * c * @math.PI / order.to_double()) *
       j
     acc += term
     j = -j
@@ -228,7 +228,7 @@ fn freqshift_acc_den(q : Double, order : Int, c : Double) -> Double {
   let mut acc = 0.0
   while true {
     let mut term = freqshift_ipowp(q, i * i)
-    term *= @math.cos(i.to_double() * 2.0 * c * @math.PI / order.to_double()) * j
+    term *= @libavutil.av_cos(i.to_double() * 2.0 * c * @math.PI / order.to_double()) * j
     acc += term
     j = -j
     i += 1L

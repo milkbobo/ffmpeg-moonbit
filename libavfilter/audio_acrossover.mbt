@@ -33,8 +33,8 @@ fn xover_coeffs(
   sample_rate : Double,
 ) -> Array[Double] {
   let omega = 2.0 * @math.PI * fc / sample_rate
-  let cosine = @math.cos(omega)
-  let alpha = @math.sin(omega) / (2.0 * q)
+  let cosine = @libavutil.av_cos(omega)
+  let alpha = @libavutil.av_sin(omega) / (2.0 * q)
   let a0 = 1.0 + alpha
   let a1 = -2.0 * cosine
   let a2 = 1.0 - alpha
@@ -75,7 +75,7 @@ fn xover_coeffs_new(
   let q = Array::makei((n / 2.0).to_int(), i =>
     1.0 /
     (-2.0 *
-    @math.cos(@math.PI * (2.0 * (i + 1).to_double() + n - 1.0) / (2.0 * n))))
+    @libavutil.av_cos(@math.PI * (2.0 * (i + 1).to_double() + n - 1.0) / (2.0 * n))))
   let bands = splits.length() + 1
   let section = fn(count : Int) -> Array[Array[Array[Double]]] {
     let sections = []
@@ -105,7 +105,7 @@ fn xover_coeffs_new(
     }
     if first_order == 1 {
       // `set_ap1`: a first order allpass.
-      let e = @math.exp(-(2.0 * @math.PI * fc / sample_rate))
+      let e = @libavutil.av_exp(-(2.0 * @math.PI * fc / sample_rate))
       ap[band][0] = [-e, 1.0, 0.0, e, 0.0]
     }
     for n in first_order..<ap_filter_count {

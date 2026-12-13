@@ -442,7 +442,7 @@ pub fn audio_dynaudnorm(
   let mut total_weight = 0.0
   for i in 0..<filter_size {
     let x = (i - filter_size / 2).to_double()
-    let weight = c1 * @math.exp(-x * x / c2)
+    let weight = c1 * @libavutil.av_exp(-x * x / c2)
     weights.push(weight)
     total_weight += weight
   }

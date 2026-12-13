@@ -185,8 +185,8 @@ pub fn audio_stereotools(
   let sbal = 1.0 + sbal
   let mpan = 1.0 + mpan
   let inv_atan_shape = 1.0 / @math.atan(sclevel)
-  let phase_cos = @math.cos(phase / 180.0 * @math.PI)
-  let phase_sin = @math.sin(phase / 180.0 * @math.PI)
+  let phase_cos = @libavutil.av_cos(phase / 180.0 * @math.PI)
+  let phase_sin = @libavutil.av_sin(phase / 180.0 * @math.PI)
   let left_sign = if phase_left { -1.0 } else { 1.0 }
   let right_sign = if phase_right { -1.0 } else { 1.0 }
   let left_level = (if mute_left { 0.0 } else { 1.0 }) * left_sign
@@ -319,9 +319,9 @@ pub fn audio_crossfeed(
   }
   let gain = @math.pow(10.0, strength * -30.0 / 40.0)
   let w = 2.0 * @math.PI * (1.0 - range) * 2100.0 / sample_rate.to_double()
-  let alpha = @math.sin(w) / 2.0 *
+  let alpha = @libavutil.av_sin(w) / 2.0 *
     ((gain + 1.0 / gain) * (1.0 / slope - 1.0) + 2.0).sqrt()
-  let cosine = @math.cos(w)
+  let cosine = @libavutil.av_cos(w)
   let damping = 2.0 * gain.sqrt() * alpha
   let a0 = (gain + 1.0) + (gain - 1.0) * cosine + damping
   let a1 = -2.0 * ((gain - 1.0) + (gain + 1.0) * cosine) / a0

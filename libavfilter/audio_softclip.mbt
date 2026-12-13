@@ -64,7 +64,7 @@ fn softclip_erf(value : Double) -> Double {
       break
     }
   }
-  sign * (sum * @math.exp(-square) * (2.0 / @math.PI.sqrt())).min(1.0)
+  sign * (sum * @libavutil.av_exp(-square) * (2.0 / @math.PI.sqrt())).min(1.0)
 }
 
 ///|
@@ -81,7 +81,7 @@ fn SoftClipCurve::shape(
     Tanh => @math.tanh(x * param)
     Atan => 2.0 / @math.PI * @math.atan(x * param)
     Cubic => if x.abs() >= 1.5 { sign } else { x - 0.1481 * @math.pow(x, 3.0) }
-    Exponential => 2.0 / (1.0 + @math.exp(-2.0 * sample * factor)) - 1.0
+    Exponential => 2.0 / (1.0 + @libavutil.av_exp(-2.0 * sample * factor)) - 1.0
     Algebraic => x / (param + x * x).sqrt()
     Quintic =>
       if x.abs() >= 1.25 {
@@ -89,7 +89,7 @@ fn SoftClipCurve::shape(
       } else {
         x - 0.08192 * @math.pow(x, 5.0)
       }
-    Sine => if x.abs() >= @math.PI / 2.0 { sign } else { @math.sin(x) }
+    Sine => if x.abs() >= @math.PI / 2.0 { sign } else { @libavutil.av_sin(x) }
     Erf => softclip_erf(x)
   }
 }
@@ -151,8 +151,8 @@ pub fn audio_softclip(
     @math.PI *
     (sample_rate / 2).to_double() /
     (sample_rate.to_double() * oversample.to_double())
-  let alpha = @math.sin(w) / (2.0 * 0.8)
-  let cosine = @math.cos(w)
+  let alpha = @libavutil.av_sin(w) / (2.0 * 0.8)
+  let cosine = @libavutil.av_cos(w)
   let a0 = 1.0 + alpha
   let a1 = -2.0 * cosine / a0
   let a2 = (1.0 - alpha) / a0

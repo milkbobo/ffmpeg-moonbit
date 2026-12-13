@@ -39,7 +39,7 @@ pub fn audio_acontrast(
       samples.map(plane =>
         plane.map(sample => {
           let d = sample * acontrast_pi_2
-          @math.sin(d + contrast * @math.sin(d * 4.0))
+          @libavutil.av_sin(d + contrast * @libavutil.av_sin(d * 4.0))
         }),
       ),
     )

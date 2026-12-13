@@ -58,7 +58,7 @@ pub fn audio_virtualbass(
     // v2 alone.
     let b = v2
     let shaped = virtualbass_fun(b)
-    lfe[n] = @math.sin(shaped * st)
+    lfe[n] = @libavutil.av_sin(shaped * st)
   }
   Ok([left, right, lfe])
 }
@@ -71,7 +71,7 @@ fn virtualbass_fun(x : Double) -> Double {
   let scaled = 0.9 * x
   let y = 2.5 * @math.atan(scaled) + 2.5 * (1.0 - scaled * scaled).sqrt() - 2.5
   if y < 0.0 {
-    @math.sin(y)
+    @libavutil.av_sin(y)
   } else {
     y
   }

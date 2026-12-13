@@ -234,7 +234,7 @@ pub fn AudioDynamics::apply_sidechain(
       } else {
         (value - log_threshold) * slope + log_threshold
       }
-      gain = @math.exp(adjusted - value)
+      gain = @libavutil.av_exp(adjusted - value)
     }
     if compressor {
       let factor = gain * self.makeup * self.mix + (1.0 - self.mix)

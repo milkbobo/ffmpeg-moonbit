@@ -467,7 +467,7 @@ pub fn audio_astats(
     (length * sample_rate.to_double() + 0.5).to_int()
   }
   let run : AStatsRun = {
-    mult: @math.exp(-1.0 / length / sample_rate.to_double()),
+    mult: @libavutil.av_exp(-1.0 / length / sample_rate.to_double()),
     tc_samples,
     maxbitdepth: match format {
       S16 => 16

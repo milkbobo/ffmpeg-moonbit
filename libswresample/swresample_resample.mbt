@@ -122,7 +122,7 @@ fn swr_resample_build_filter(
     // sin(pi*ph/N)/(pi*x) form with a precomputed sign.
     for ph in 0..<ph_nb {
       sin_lut.push(
-        @math.sin(swr_resample_pi * ph.to_double() / phase_count.to_double()) *
+        @libavutil.av_sin(swr_resample_pi * ph.to_double() / phase_count.to_double()) *
         (if center % 2 == 1 { 1.0 } else { -1.0 }),
       )
     }
@@ -144,7 +144,7 @@ fn swr_resample_build_filter(
       } else if factor == 1.0 {
         s / x
       } else {
-        @math.sin(x) / x
+        @libavutil.av_sin(x) / x
       }
       match filter_type {
         Cubic => {
@@ -183,7 +183,7 @@ fn swr_resample_build_filter(
         }
         BlackmanNuttall => {
           let w = 2.0 * x / (factor * tap_count.to_double())
-          let t = -@math.cos(w)
+          let t = -@libavutil.av_cos(w)
           y = y *
             (
               0.3635819 -

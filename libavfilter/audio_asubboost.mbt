@@ -30,13 +30,13 @@ pub fn audio_asubboost(
     return Err("asubboost requires equally sized PCM planes")
   }
   let w0 = 2.0 * @math.PI * cutoff / sample_rate.to_double()
-  let alpha = @math.sin(w0) / 2.0 * (2.0 * (1.0 / slope - 1.0) + 2.0).sqrt()
+  let alpha = @libavutil.av_sin(w0) / 2.0 * (2.0 * (1.0 / slope - 1.0) + 2.0).sqrt()
   let a0 = 1.0 + alpha
   // The loop adds the negated feedback terms, as upstream's locals do.
-  let a1 = 2.0 * @math.cos(w0) / a0
+  let a1 = 2.0 * @libavutil.av_cos(w0) / a0
   let a2 = -(1.0 - alpha) / a0
-  let b0 = (1.0 - @math.cos(w0)) / 2.0 / a0
-  let b1 = (1.0 - @math.cos(w0)) / a0
+  let b0 = (1.0 - @libavutil.av_cos(w0)) / 2.0 / a0
+  let b1 = (1.0 - @libavutil.av_cos(w0)) / a0
   let b2 = b0
   let a = 0.00001
   let b = 1.0 - a

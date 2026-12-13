@@ -102,17 +102,17 @@ pub fn audio_mcompand(
     }
     prepared.push({
       segments,
-      in_min_lin: @math.exp(segments[1].x),
-      out_min_lin: @math.exp(segments[1].y),
+      in_min_lin: @libavutil.av_exp(segments[1].x),
+      out_min_lin: @libavutil.av_exp(segments[1].y),
       channels: Array::makei(channels, ch => {
         let index = ch.min(band.attacks.length() - 1)
         let attack = if band.attacks[index] > frame {
-          1.0 - @math.exp(-1.0 / (rate * band.attacks[index]))
+          1.0 - @libavutil.av_exp(-1.0 / (rate * band.attacks[index]))
         } else {
           1.0
         }
         let decay = if band.decays[index] > frame {
-          1.0 - @math.exp(-1.0 / (rate * band.decays[index]))
+          1.0 - @libavutil.av_exp(-1.0 / (rate * band.decays[index]))
         } else {
           1.0
         }
@@ -196,9 +196,9 @@ fn mcompand_crossover(
   channels : Int,
 ) -> MCompandCrossover {
   let w0 = 2.0 * @math.PI * frequency / sample_rate.to_double()
-  let alpha = @math.sin(w0) / (2.0 * 0.5.sqrt())
+  let alpha = @libavutil.av_sin(w0) / (2.0 * 0.5.sqrt())
   let norm = 1.0 + alpha
-  let cos_w0 = @math.cos(w0)
+  let cos_w0 = @libavutil.av_cos(w0)
   // All nine coefficients are normalized by the feedback lead.
   let low = [
     (1.0 - cos_w0) / 2.0 / norm,

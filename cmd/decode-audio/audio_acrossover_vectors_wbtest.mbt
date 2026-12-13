@@ -114,16 +114,10 @@ test "acrossover vector matches the reference for a sixth order split" {
       sample_rate=8000,
     )
     .unwrap()
-  // `@math.cos` is not correctly rounded: at this split frequency it
-  // is one unit of the last place above the reference, and the double
-  // precision coefficients carry that into the last bits of the band.
   let expected = [
     0.00011881519538161035, 0.0010074641006517816, 0.003887951692027074,
     0.0089932022485947, 0.013476544439941066, 0.011798712745276477,
     -0.0011876785299491455, -0.027474420170120226,
   ]
-  for n in 0..<expected.length() {
-    let value = bands[0][0][n]
-    assert_true((value - expected[n]).abs() <= 1.0e-13)
-  }
+  assert_eq(bands[0][0], expected)
 }

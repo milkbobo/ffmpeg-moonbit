@@ -7,8 +7,8 @@
 /// int32_t truncates toward zero.
 pub fn av_display_rotation_set(matrix : Array[Int32], angle : Double) -> Unit {
   let radians = -angle * 3.141592653589793 / 180.0
-  let c = @math.cos(radians)
-  let s = @math.sin(radians)
+  let c = av_cos(radians)
+  let s = av_sin(radians)
   for i = 0; i < 9; i = i + 1 {
     matrix[i] = 0
   }

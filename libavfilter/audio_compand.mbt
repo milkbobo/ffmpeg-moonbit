@@ -55,7 +55,7 @@ fn compand_get_volume(
   }
   let segment = segments[i - 1]
   in_log = in_log - segment.x
-  @math.exp(segment.y + in_log * (segment.a * in_log + segment.b))
+  @libavutil.av_exp(segment.y + in_log * (segment.a * in_log + segment.b))
 }
 
 ///|
@@ -123,13 +123,13 @@ fn compand_segments(
     let mut theta = @math.atan2(l2.y - l4.y, l2.x - l4.x)
     let mut len = @math.hypot(l2.x - l4.x, l2.y - l4.y)
     let mut r = if radius > len { len } else { radius }
-    l3.x = l2.x - r * @math.cos(theta)
-    l3.y = l2.y - r * @math.sin(theta)
+    l3.x = l2.x - r * @libavutil.av_cos(theta)
+    l3.y = l2.y - r * @libavutil.av_sin(theta)
     theta = @math.atan2(l0.y - l2.y, l0.x - l2.x)
     len = @math.hypot(l0.x - l2.x, l0.y - l2.y)
     r = if radius > len / 2.0 { len / 2.0 } else { radius }
-    let x = l2.x + r * @math.cos(theta)
-    let y = l2.y + r * @math.sin(theta)
+    let x = l2.x + r * @libavutil.av_cos(theta)
+    let y = l2.y + r * @libavutil.av_sin(theta)
     let cx = (l3.x + l2.x + x) / 3.0
     let cy = (l3.y + l2.y + y) / 3.0
     l2.x = x
@@ -206,8 +206,8 @@ pub fn audio_compand(
     Ok(segments) => segments
     Err(error) => return Err(error)
   }
-  let in_min_lin = @math.exp(segments[1].x)
-  let out_min_lin = @math.exp(segments[1].y)
+  let in_min_lin = @libavutil.av_exp(segments[1].x)
+  let out_min_lin = @libavutil.av_exp(segments[1].y)
   let initial = @math.pow(10.0, volume / 20.0)
   let delay_samples = (delay * sample_rate.to_double()).to_int()
   let frame = 1.0 / sample_rate.to_double()
@@ -215,12 +215,12 @@ pub fn audio_compand(
     samples.mapi((channel, plane) => {
     let index = channel.min(attack_count - 1)
     let seconds = if attacks[index] > frame {
-      1.0 - @math.exp(-1.0 / (sample_rate.to_double() * attacks[index]))
+      1.0 - @libavutil.av_exp(-1.0 / (sample_rate.to_double() * attacks[index]))
     } else {
       1.0
     }
     let release = if decays[index] > frame {
-      1.0 - @math.exp(-1.0 / (sample_rate.to_double() * decays[index]))
+      1.0 - @libavutil.av_exp(-1.0 / (sample_rate.to_double() * decays[index]))
     } else {
       1.0
     }

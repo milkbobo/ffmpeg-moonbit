@@ -71,7 +71,7 @@ pub fn audio_tremolo(
   let center = 1.0 - depth / 2.0
   let table = Array::makei(period.min(length), i => {
     let phase = frequency * i.to_double() / sample_rate.to_double() + 0.25
-    @math.sin(2.0 * @math.PI * (phase - phase.floor())) * (1.0 - center) +
+    @libavutil.av_sin(2.0 * @math.PI * (phase - phase.floor())) * (1.0 - center) +
     center
   })
   Ok(
@@ -112,7 +112,7 @@ pub fn audio_vibrato(
     let position = (i.to_int64() + phase) % period.to_int64()
     let angle = position.to_double() / period.to_double() * 2.0 * @math.PI
     let delay = depth *
-      ((@math.sin(angle) + 1.0) / 2.0 * (buffer - 1).to_double())
+      ((@libavutil.av_sin(angle) + 1.0) / 2.0 * (buffer - 1).to_double())
     let whole = delay.to_int()
     (whole, delay - whole.to_double())
   })

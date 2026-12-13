@@ -559,8 +559,8 @@ fn convert_polar(pairs : Array[Double], degrees : Bool) -> Unit {
     if degrees {
       angle = @math.PI * angle / 180.0
     }
-    pairs[2 * n] = r * @math.cos(angle)
-    pairs[2 * n + 1] = r * @math.sin(angle)
+    pairs[2 * n] = r * @libavutil.av_cos(angle)
+    pairs[2 * n + 1] = r * @libavutil.av_sin(angle)
   }
 }
 
@@ -569,8 +569,8 @@ fn convert_splane(pairs : Array[Double]) -> Unit {
   for n in 0..<(pairs.length() / 2) {
     let sr = pairs[2 * n]
     let si = pairs[2 * n + 1]
-    pairs[2 * n] = @math.exp(sr) * @math.cos(si)
-    pairs[2 * n + 1] = @math.exp(sr) * @math.sin(si)
+    pairs[2 * n] = @libavutil.av_exp(sr) * @libavutil.av_cos(si)
+    pairs[2 * n + 1] = @libavutil.av_exp(sr) * @libavutil.av_sin(si)
   }
 }
 

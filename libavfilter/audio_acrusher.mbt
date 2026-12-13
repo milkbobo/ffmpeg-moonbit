@@ -71,7 +71,7 @@ fn acrusher_round(value : Double) -> Double {
 ///|
 /// The anti-aliasing skirt between two rounding steps.
 fn acrusher_factor(y : Double, k : Double, aa1 : Double, aa : Double) -> Double {
-  0.5 * (@math.sin(@math.PI * ((y - k).abs() - aa1) / aa - @math.PI / 2.0) + 1.0)
+  0.5 * (@libavutil.av_sin(@math.PI * ((y - k).abs() - aa1) / aa - @math.PI / 2.0) + 1.0)
 }
 
 ///|
@@ -130,7 +130,7 @@ pub fn audio_acrusher(
       if phs > 1.0 {
         phs = phs % 1.0
       }
-      let value = @math.sin((phs * 360.0) * @math.PI / 180.0) * 0.5
+      let value = @libavutil.av_sin((phs * 360.0) * @math.PI / 180.0) * 0.5
       current = smin + sdiff * (value + 0.5)
       acrusher_round(current).to_int()
     } else {
@@ -176,15 +176,15 @@ pub fn audio_acrusher(
           if value == 0.0 {
             k = 0.0
           } else if k - aa1 <= y && y <= k + aa1 {
-            k = value / value.abs() * @math.exp(k / sqr - sqr)
+            k = value / value.abs() * @libavutil.av_exp(k / sqr - sqr)
           } else if y > k + aa1 {
-            let x = @math.exp(k / sqr - sqr)
+            let x = @libavutil.av_exp(k / sqr - sqr)
             k = (if value > 0.0 { 1.0 } else { -1.0 }) *
-              (x + (@math.exp((k + 1.0) / sqr - sqr) - x) * acrusher_factor(y, k, aa1, aa))
+              (x + (@libavutil.av_exp((k + 1.0) / sqr - sqr) - x) * acrusher_factor(y, k, aa1, aa))
           } else {
-            let x = @math.exp(k / sqr - sqr)
+            let x = @libavutil.av_exp(k / sqr - sqr)
             k = value / value.abs() *
-              (x - (x - @math.exp((k - 1.0) / sqr - sqr)) * acrusher_factor(y, k, aa1, aa))
+              (x - (x - @libavutil.av_exp((k - 1.0) / sqr - sqr)) * acrusher_factor(y, k, aa1, aa))
           }
           k
         }

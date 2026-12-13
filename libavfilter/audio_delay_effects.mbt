@@ -55,7 +55,7 @@ fn audio_wave_table(
     let point = (i + offset) % size
     let shape_value = match shape {
       Sinusoidal =>
-        (@math.sin(point.to_double() / size.to_double() * 2.0 * @math.PI) + 1.0) /
+        (@libavutil.av_sin(point.to_double() / size.to_double() * 2.0 * @math.PI) + 1.0) /
         2.0
       Triangular => {
         let value = point.to_double() * 2.0 / size.to_double()

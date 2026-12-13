@@ -354,7 +354,7 @@ pub fn av_bessel_i0(x : Double) -> Double {
   } else {
     let y = 1.0 / ax - 1.0 / 15.0
     let r = aac_bessel_eval(bessel_p2, y) / aac_bessel_eval(bessel_q2, y)
-    let factor = @math.exp(ax) / ax.sqrt()
+    let factor = av_exp(ax) / ax.sqrt()
     factor * r
   }
 }

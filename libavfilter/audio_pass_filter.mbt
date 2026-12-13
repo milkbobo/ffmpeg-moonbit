@@ -712,7 +712,7 @@ fn biquad_form(
       let quality = match width_type {
         Hertz => frequency / width
         Kilohertz => frequency / (width * 1000.0)
-        Octave => 1.0 / (2.0 * @math.sinh(@math.ln(2.0) / 2.0 * width * w0 / @math.sin(w0)))
+        Octave => 1.0 / (2.0 * @math.sinh(@math.ln(2.0) / 2.0 * width * w0 / @libavutil.av_sin(w0)))
         Slope =>
           1.0 /
           ((amplitude + 1.0 / amplitude) * (1.0 / width - 1.0) + 2.0).sqrt()
@@ -851,8 +851,8 @@ pub fn audio_biquad_filter(
       -1.0
     }
     let ro = -sign *
-      @math.sin(w / 2.0 - @math.PI / 4.0) /
-      @math.sin(w / 2.0 + @math.PI / 4.0)
+      @libavutil.av_sin(w / 2.0 - @math.PI / 4.0) /
+      @libavutil.av_sin(w / 2.0 + @math.PI / 4.0)
     // Reduced form of n - sign(n) * sqrt(n*n - 1), stable near zero gain.
     let alpha = (gain - 1.0) / (gain + 1.0)
     let shelf = gain * gain
@@ -871,7 +871,7 @@ pub fn audio_biquad_filter(
     let a1 = -(1.0 - k) / (1.0 + k)
     (a1, 0.0, a1, 1.0, 0.0)
   } else if poles == 1 {
-    let a1 = -@math.exp(-w)
+    let a1 = -@libavutil.av_exp(-w)
     if kind is LowPass(_) {
       (a1, 0.0, 1.0 + a1, 0.0, 0.0)
     } else {
@@ -879,8 +879,8 @@ pub fn audio_biquad_filter(
       (a1, 0.0, b0, -b0, 0.0)
     }
   } else {
-    let sine = @math.sin(w)
-    let cosine = @math.cos(w)
+    let sine = @libavutil.av_sin(w)
+    let cosine = @libavutil.av_cos(w)
     let alpha = match width_type {
       Hertz => sine / (2.0 * frequency / width)
       Kilohertz => sine / (2.0 * frequency / (width * 1000.0))

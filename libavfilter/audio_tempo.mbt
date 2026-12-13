@@ -137,10 +137,10 @@ fn tempo_new(
     frag_xdat: Array::makei(2, fn(_) { Array::make(fft_len + 2, zero) }),
     hann: Array::makei(window, i => {
       let t = i.to_double() / (window - 1).to_double()
-      Float::from_double(0.5 * (1.0 - @math.cos(2.0 * @math.PI * t)))
+      Float::from_double(0.5 * (1.0 - @libavutil.av_cos(2.0 * @math.PI * t)))
     }),
-    cos_table: Array::makei(half, i => @math.cos(turns * i.to_double())),
-    sin_table: Array::makei(half, i => @math.sin(turns * i.to_double())),
+    cos_table: Array::makei(half, i => @libavutil.av_cos(turns * i.to_double())),
+    sin_table: Array::makei(half, i => @libavutil.av_sin(turns * i.to_double())),
     ring: Array::make(window * 3 * channels, zero),
     input,
     output: [],

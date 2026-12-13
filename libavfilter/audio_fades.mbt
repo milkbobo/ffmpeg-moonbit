@@ -81,10 +81,10 @@ fn fade_curve_gain(curve : FadeCurve, progress : Double) -> Double {
   match curve {
     NoFade => 1.0
     Linear => x
-    QuarterSine => @math.sin(x * pi / 2.0)
+    QuarterSine => @libavutil.av_sin(x * pi / 2.0)
     ExponentialSine =>
-      1.0 - @math.cos(pi / 4.0 * (fade_cube(2.0 * x - 1.0) + 1.0))
-    HalfSine => (1.0 - @math.cos(x * pi)) / 2.0
+      1.0 - @libavutil.av_cos(pi / 4.0 * (fade_cube(2.0 * x - 1.0) + 1.0))
+    HalfSine => (1.0 - @libavutil.av_cos(x * pi)) / 2.0
     Logarithmic =>
       if x == 0.0 {
         0.0
@@ -97,7 +97,7 @@ fn fade_curve_gain(curve : FadeCurve, progress : Double) -> Double {
     SquareRoot => x.sqrt()
     CubeRoot => @math.cbrt(x)
     Parabola => 1.0 - inverse.sqrt()
-    Exponential => @math.exp(-11.512925464970227 * inverse)
+    Exponential => @libavutil.av_exp(-11.512925464970227 * inverse)
     InvertedQuarterSine => 0.6366197723675814 * @math.asin(x)
     InvertedHalfSine => 0.3183098861837907 * @math.acos(1.0 - 2.0 * x)
     DoubleExponentialSeat =>
@@ -114,31 +114,31 @@ fn fade_curve_gain(curve : FadeCurve, progress : Double) -> Double {
       }
     LogisticSigmoid => {
       let a = 1.0 / (1.0 - 0.787) - 1.0
-      let low = 1.0 / (1.0 + @math.exp(a))
-      let high = 1.0 / (1.0 + @math.exp(-a))
-      let at = 1.0 / (1.0 + @math.exp(-((x - 0.5) * a * 2.0)))
+      let low = 1.0 / (1.0 + @libavutil.av_exp(a))
+      let high = 1.0 / (1.0 + @libavutil.av_exp(-a))
+      let at = 1.0 / (1.0 + @libavutil.av_exp(-((x - 0.5) * a * 2.0)))
       (at - low) / (high - low)
     }
     Sinc =>
       if x == 1.0 {
         1.0
       } else {
-        @math.sin(pi * inverse) / (pi * inverse)
+        @libavutil.av_sin(pi * inverse) / (pi * inverse)
       }
     InvertedSinc =>
       if x == 0.0 {
         0.0
       } else {
-        1.0 - @math.sin(pi * x) / (pi * x)
+        1.0 - @libavutil.av_sin(pi * x) / (pi * x)
       }
     Quartic => x * x * x * x
     QuarticRoot => @math.pow(x, 0.25)
     SquaredQuarterSine => {
-      let sine = @math.sin(x * pi / 2.0)
+      let sine = @libavutil.av_sin(x * pi / 2.0)
       sine * sine
     }
     SquaredHalfSine => {
-      let sine = (1.0 - @math.cos(x * pi)) / 2.0
+      let sine = (1.0 - @libavutil.av_cos(x * pi)) / 2.0
       sine * sine
     }
   }

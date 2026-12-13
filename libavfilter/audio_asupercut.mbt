@@ -122,7 +122,7 @@ pub fn audio_asupercut(
 fn suprecut_q_factors(n : Int) -> Array[Double] {
   Array::makei(n / 2, i =>
     1.0 /
-    (-2.0 * @math.cos(@math.PI * (2.0 * (i + 1).to_double() + n.to_double() - 1.0) / (2.0 * n.to_double()))))
+    (-2.0 * @libavutil.av_cos(@math.PI * (2.0 * (i + 1).to_double() + n.to_double() - 1.0) / (2.0 * n.to_double()))))
 }
 
 ///|
@@ -179,10 +179,10 @@ fn supercut_band(
 ) -> Unit {
   ignore(sr)
   let theta0 = 2.0 * @math.PI * cutoff / sr
-  let d_e = (2.0 * @math.tan(theta0 / (2.0 * qfactor))) / @math.sin(theta0)
+  let d_e = (2.0 * @math.tan(theta0 / (2.0 * qfactor))) / @libavutil.av_sin(theta0)
   let mut b = 0
   while b < filter_count {
-    let d = 2.0 * @math.sin(((b + 1).to_double() * @math.PI) / (2.0 * filter_count.to_double()))
+    let d = 2.0 * @libavutil.av_sin(((b + 1).to_double() * @math.PI) / (2.0 * filter_count.to_double()))
     let a = (1.0 + @math.pow(d_e / 2.0, 2.0)) / (d * d_e / 2.0)
     let sec = ((d_e * d) / (a + (a * a - 1.0).sqrt())).sqrt()
     let big_b = d * (d_e / 2.0) / sec
@@ -194,8 +194,8 @@ fn supercut_band(
       } else {
         2.0 * @math.atan(big_w * @math.tan(theta0 / 2.0))
       }
-      let beta = 0.5 * ((1.0 - (sec / 2.0) * @math.sin(theta)) / (1.0 + (sec / 2.0) * @math.sin(theta)))
-      let gamma = (0.5 + beta) * @math.cos(theta)
+      let beta = 0.5 * ((1.0 - (sec / 2.0) * @libavutil.av_sin(theta)) / (1.0 + (sec / 2.0) * @libavutil.av_sin(theta)))
+      let gamma = (0.5 + beta) * @libavutil.av_cos(theta)
       let is_pass = match kind {
         SuperPass => true
         _ => false
@@ -208,11 +208,11 @@ fn supercut_band(
         coeff.cb1 = 0.0
         coeff.cb2 = -2.0 * alpha
       } else {
-        let alpha = 0.5 * (0.5 + beta) * ((1.0 - @math.cos(theta)) / (1.0 - @math.cos(theta0)))
+        let alpha = 0.5 * (0.5 + beta) * ((1.0 - @libavutil.av_cos(theta)) / (1.0 - @libavutil.av_cos(theta0)))
         coeff.ca1 = 2.0 * gamma
         coeff.ca2 = -2.0 * beta
         coeff.cb0 = 2.0 * alpha
-        coeff.cb1 = -4.0 * alpha * @math.cos(theta0)
+        coeff.cb1 = -4.0 * alpha * @libavutil.av_cos(theta0)
         coeff.cb2 = 2.0 * alpha
       }
     }

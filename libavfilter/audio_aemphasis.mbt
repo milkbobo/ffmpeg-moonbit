@@ -246,8 +246,8 @@ fn aemphasis_highshelf(
 ) -> Unit {
   let a = peak.sqrt()
   let w0 = freq * 2.0 * @math.PI / sr
-  let alpha = @math.sin(w0) / (2.0 * q)
-  let cw0 = @math.cos(w0)
+  let alpha = @libavutil.av_sin(w0) / (2.0 * q)
+  let cw0 = @libavutil.av_cos(w0)
   let tmp = 2.0 * a.sqrt() * alpha
   let b0 = (a + 1.0) - (a - 1.0) * cw0 + tmp
   let ib0 = 1.0 / b0
@@ -270,8 +270,8 @@ fn aemphasis_brickwall(sr : Double) -> AemphasisCoeffs {
   }
   let cutfreq = (0.45 * sr).min(21000.0)
   let omega = 2.0 * @math.PI * cutfreq / sr
-  let sn = @math.sin(omega)
-  let cs = @math.cos(omega)
+  let sn = @libavutil.av_sin(omega)
+  let cs = @libavutil.av_cos(omega)
   let alpha = sn / (2.0 * 0.707)
   let inv = 1.0 / (1.0 + alpha)
   bq.a2 = inv * (1.0 - cs) * 0.5
@@ -286,8 +286,8 @@ fn aemphasis_brickwall(sr : Double) -> AemphasisCoeffs {
 /// The magnitude of the biquad response at one frequency.
 fn aemphasis_freq_gain(c : AemphasisCoeffs, freq : Double, sr : Double) -> Double {
   let omega = freq * 2.0 * @math.PI / sr
-  let zr = @math.cos(omega)
-  let zi = -@math.sin(omega)
+  let zr = @libavutil.av_cos(omega)
+  let zi = -@libavutil.av_sin(omega)
   @math.hypot(
     c.a0 + c.a1 * zr + c.a2 * (zr * zr - zi * zi),
     c.a1 * zi + 2.0 * c.a2 * zr * zi,

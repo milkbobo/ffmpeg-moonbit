@@ -103,7 +103,7 @@ fn pulsator_lfo_value(lfo : PulsatorLFO) -> Double {
     phs = phs % 1.0
   }
   let value = match lfo.mode {
-    Sine => @math.sin(phs * 2.0 * @math.PI)
+    Sine => @libavutil.av_sin(phs * 2.0 * @math.PI)
     Triangle =>
       if phs > 0.75 {
         (phs - 0.75) * 4.0 - 1.0

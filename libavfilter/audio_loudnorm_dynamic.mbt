@@ -8,7 +8,7 @@ let loudnorm_weights : Array[Double] = {
   let first = 1.0 / (sigma * (2.0 * @math.PI).sqrt())
   let second = 2.0 * @math.pow(sigma, 2.0)
   let weights = Array::makei(21, i => {
-    first * @math.exp(-(@math.pow((i - 10).to_double(), 2.0) / second))
+    first * @libavutil.av_exp(-(@math.pow((i - 10).to_double(), 2.0) / second))
   })
   let reciprocal = 1.0 / weights.fold(init=0.0, (sum, weight) => sum + weight)
   weights.map(weight => weight * reciprocal)

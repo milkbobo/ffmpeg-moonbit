@@ -106,14 +106,14 @@ fn exciter_params(
   let imr = 2.0 * knb + exciter_d(2.0 * kna + 4.0 * an - 1.0)
   let pwrq = 2.0 / (imr + 1.0)
   let biquad = (w0, lowpass) => {
-    let alpha = @math.sin(w0) / (2.0 * 0.707)
+    let alpha = @libavutil.av_sin(w0) / (2.0 * 0.707)
     let a0 = 1.0 + alpha
-    let a1 = -2.0 * @math.cos(w0)
+    let a1 = -2.0 * @libavutil.av_cos(w0)
     let a2 = 1.0 - alpha
     let (b0, b1, b2) = if lowpass {
-      ((1.0 - @math.cos(w0)) / 2.0, 1.0 - @math.cos(w0), (1.0 - @math.cos(w0)) / 2.0)
+      ((1.0 - @libavutil.av_cos(w0)) / 2.0, 1.0 - @libavutil.av_cos(w0), (1.0 - @libavutil.av_cos(w0)) / 2.0)
     } else {
-      ((1.0 + @math.cos(w0)) / 2.0, -(1.0 + @math.cos(w0)), (1.0 + @math.cos(w0)) / 2.0)
+      ((1.0 + @libavutil.av_cos(w0)) / 2.0, -(1.0 + @libavutil.av_cos(w0)), (1.0 + @libavutil.av_cos(w0)) / 2.0)
     }
     [-a1 / a0, -a2 / a0, b0 / a0, b1 / a0, b2 / a0]
   }
