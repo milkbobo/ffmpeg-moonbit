@@ -120,13 +120,13 @@ fn compand_segments(
     l4.b = (l2.y - l4.y) / (l2.x - l4.x)
     l2.a = 0.0
     l2.b = (l0.y - l2.y) / (l0.x - l2.x)
-    let mut theta = @math.atan2(l2.y - l4.y, l2.x - l4.x)
-    let mut len = @math.hypot(l2.x - l4.x, l2.y - l4.y)
+    let mut theta = @libavutil.av_atan2(l2.y - l4.y, l2.x - l4.x)
+    let mut len = @libavutil.av_hypot(l2.x - l4.x, l2.y - l4.y)
     let mut r = if radius > len { len } else { radius }
     l3.x = l2.x - r * @libavutil.av_cos(theta)
     l3.y = l2.y - r * @libavutil.av_sin(theta)
-    theta = @math.atan2(l0.y - l2.y, l0.x - l2.x)
-    len = @math.hypot(l0.x - l2.x, l0.y - l2.y)
+    theta = @libavutil.av_atan2(l0.y - l2.y, l0.x - l2.x)
+    len = @libavutil.av_hypot(l0.x - l2.x, l0.y - l2.y)
     r = if radius > len / 2.0 { len / 2.0 } else { radius }
     let x = l2.x + r * @libavutil.av_cos(theta)
     let y = l2.y + r * @libavutil.av_sin(theta)
@@ -208,7 +208,7 @@ pub fn audio_compand(
   }
   let in_min_lin = @libavutil.av_exp(segments[1].x)
   let out_min_lin = @libavutil.av_exp(segments[1].y)
-  let initial = @math.pow(10.0, volume / 20.0)
+  let initial = @libavutil.av_pow(10.0, volume / 20.0)
   let delay_samples = (delay * sample_rate.to_double()).to_int()
   let frame = 1.0 / sample_rate.to_double()
   Ok(

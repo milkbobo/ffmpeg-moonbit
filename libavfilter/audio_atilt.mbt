@@ -40,7 +40,7 @@ pub fn audio_atilt(
   }
   let w0 = 2.0 * @math.PI * freq
   let f1 = freq + width
-  let r = @math.pow(f1 / freq, 1.0 / (order.to_double() - 1.0))
+  let r = @libavutil.av_pow(f1 / freq, 1.0 / (order.to_double() - 1.0))
   let t = 1.0 / sample_rate.to_double()
   // The design passes w1 = 1.0 as the prewarp center, as upstream does.
   let coeffs : Array[AtiltCoeffs] = Array::makei(order, _ => {
@@ -103,17 +103,17 @@ pub fn audio_atilt(
 
 ///|
 fn atilt_prewarp(w : Double, t : Double, wp : Double) -> Double {
-  wp * @math.tan(w * t * 0.5) / @math.tan(wp * t * 0.5)
+  wp * @libavutil.av_tan(w * t * 0.5) / @libavutil.av_tan(wp * t * 0.5)
 }
 
 ///|
 fn atilt_mz(i : Double, w0 : Double, r : Double, alpha : Double) -> Double {
-  w0 * @math.pow(r, -alpha + i)
+  w0 * @libavutil.av_pow(r, -alpha + i)
 }
 
 ///|
 fn atilt_mp(i : Double, w0 : Double, r : Double) -> Double {
-  w0 * @math.pow(r, i)
+  w0 * @libavutil.av_pow(r, i)
 }
 
 ///|
@@ -125,7 +125,7 @@ fn atilt_set_tf1s(
   w1 : Double,
   sr : Double,
 ) -> Unit {
-  let c = 1.0 / @math.tan(w1 * 0.5 / sr)
+  let c = 1.0 / @libavutil.av_tan(w1 * 0.5 / sr)
   let d = a0 + c
   coeff.b1 = (b0 - b1 * c) / d
   coeff.b0 = (b0 + b1 * c) / d

@@ -89,7 +89,7 @@ fn fade_curve_gain(curve : FadeCurve, progress : Double) -> Double {
       if x == 0.0 {
         0.0
       } else {
-        (1.0 + 0.2 * @math.log10(x)).max(0.0).min(1.0)
+        (1.0 + 0.2 * @libavutil.av_log10(x)).max(0.0).min(1.0)
       }
     InvertedParabola => 1.0 - inverse * inverse
     Quadratic => x * x
@@ -132,7 +132,7 @@ fn fade_curve_gain(curve : FadeCurve, progress : Double) -> Double {
         1.0 - @libavutil.av_sin(pi * x) / (pi * x)
       }
     Quartic => x * x * x * x
-    QuarticRoot => @math.pow(x, 0.25)
+    QuarticRoot => @libavutil.av_pow(x, 0.25)
     SquaredQuarterSine => {
       let sine = @libavutil.av_sin(x * pi / 2.0)
       sine * sine

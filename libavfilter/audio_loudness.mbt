@@ -22,12 +22,12 @@ fn LoudnessFilter::step(self : LoudnessFilter, sample : Double) -> Double {
 fn loudness_filter(rate : Int32, shelf : Bool) -> LoudnessFilter {
   let frequency = if shelf { 1681.974450955533 } else { 38.13547087602444 }
   let q = if shelf { 0.7071752369554196 } else { 0.5003270373238773 }
-  let k = @math.tan(3.141592653589793 * frequency / rate.to_double())
+  let k = @libavutil.av_tan(3.141592653589793 * frequency / rate.to_double())
   let kk = k * k
   let a0 = 1.0 + k / q + kk
   let (b0, b1, b2) = if shelf {
-    let vh = @math.pow(10.0, 3.999843853973347 / 20.0)
-    let vb = @math.pow(vh, 0.4996667741545416)
+    let vh = @libavutil.av_pow(10.0, 3.999843853973347 / 20.0)
+    let vb = @libavutil.av_pow(vh, 0.4996667741545416)
     (
       (vh + vb * k / q + kk) / a0,
       2.0 * (kk - vh) / a0,
@@ -49,7 +49,7 @@ fn loudness_filter(rate : Int32, shelf : Bool) -> LoudnessFilter {
 
 ///|
 fn energy_lufs(energy : Double) -> Double {
-  -0.691 + 10.0 * @math.log10(energy)
+  -0.691 + 10.0 * @libavutil.av_log10(energy)
 }
 
 ///|
@@ -64,7 +64,7 @@ pub fn integrated_loudness(
   let recent = Array::make(4, 0.0)
   let energies : Array[Double] = []
   let mut total = 0.0
-  let absolute_gate = @math.pow(10.0, (-70.0 + 0.691) / 10.0)
+  let absolute_gate = @libavutil.av_pow(10.0, (-70.0 + 0.691) / 10.0)
   for block, energy in blocks {
     recent[block % 4] = energy
     if block >= 3 {

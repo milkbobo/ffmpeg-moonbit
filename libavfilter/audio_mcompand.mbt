@@ -97,7 +97,7 @@ pub fn audio_mcompand(
       return Err("mcompand transfer function input values must be increasing")
     }
     let initial = match band.volume {
-      Some(db) => @math.pow(10.0, db / 20.0)
+      Some(db) => @libavutil.av_pow(10.0, db / 20.0)
       None => 0.0
     }
     prepared.push({

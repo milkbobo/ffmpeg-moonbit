@@ -34,7 +34,7 @@ pub fn audio_virtualbass(
     return Err("virtualbass requires equally sized PCM planes")
   }
   let q = 0.707
-  let g = @math.tan(@math.PI * cutoff / sample_rate.to_double())
+  let g = @libavutil.av_tan(@math.PI * cutoff / sample_rate.to_double())
   let k = 1.0 / q
   let a0 = 1.0 / (1.0 + g * (g + k))
   let a1 = g * a0

@@ -95,12 +95,12 @@ pub fn audio_sdr(
   Array::makei(channels, ch => {
     let s = stats[ch]
     match measure {
-      Sdr => 10.0 * @math.log10(s.u / s.uv)
+      Sdr => 10.0 * @libavutil.av_log10(s.u / s.uv)
       SiSdr => {
         let scale = s.uv / s.v
         let denom = s.u + scale * scale * s.v - 2.0 * scale * s.uv
         let denom = if denom > 0.0 { denom } else { 0.0 }
-        10.0 * @math.log10(scale * scale * s.v / denom)
+        10.0 * @libavutil.av_log10(scale * scale * s.v / denom)
       }
       Psnr =>
         if s.uv > 0.0 {

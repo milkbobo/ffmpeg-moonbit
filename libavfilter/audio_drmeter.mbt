@@ -107,7 +107,7 @@ pub fn audio_drmeter(
       i -= 1
     }
     let chdr = f(20.0) *
-      f(@math.log10((secondpeak / (rmssum / f(last.to_double())).sqrt()).to_double()))
+      f(@libavutil.av_log10((secondpeak / (rmssum / f(last.to_double())).sqrt()).to_double()))
     dr += chdr
     result[ch] = chdr
   }

@@ -6,9 +6,9 @@
 let loudnorm_weights : Array[Double] = {
   let sigma = 3.5
   let first = 1.0 / (sigma * (2.0 * @math.PI).sqrt())
-  let second = 2.0 * @math.pow(sigma, 2.0)
+  let second = 2.0 * @libavutil.av_pow(sigma, 2.0)
   let weights = Array::makei(21, i => {
-    first * @libavutil.av_exp(-(@math.pow((i - 10).to_double(), 2.0) / second))
+    first * @libavutil.av_exp(-(@libavutil.av_pow((i - 10).to_double(), 2.0) / second))
   })
   let reciprocal = 1.0 / weights.fold(init=0.0, (sum, weight) => sum + weight)
   weights.map(weight => weight * reciprocal)
@@ -62,7 +62,7 @@ pub fn audio_loudnorm_dynamic(
     return Err("loudnorm: measurement or target out of range")
   }
   let in_meter = LoudnormMeter::new(samples.length(), dual_mono)
-  let ceiling = @math.pow(10.0, target_tp / 20.0)
+  let ceiling = @libavutil.av_pow(10.0, target_tp / 20.0)
   if length < LOUDNORM_WINDOW {
     in_meter.add(samples, 0, length)
     let peak = audio_sample_peak(samples)
@@ -71,7 +71,7 @@ pub fn audio_loudnorm_dynamic(
     let (integrated, _) = in_meter.integrated_and_threshold()
     let gain = match integrated {
       Some(lufs) =>
-        @math.pow(10.0, (target_i - lufs) / 20.0).min(ceiling / peak)
+        @libavutil.av_pow(10.0, (target_i - lufs) / 20.0).min(ceiling / peak)
       None => ceiling / peak
     }
     return Ok(samples.map(plane => plane.map(sample => sample * gain)))
@@ -79,7 +79,7 @@ pub fn audio_loudnorm_dynamic(
   let out_meter = LoudnormMeter::new(samples.length(), dual_mono)
   let limiter = LoudnormLimiter::new(samples.length(), ceiling)
   let output = Array::makei(samples.length(), _ => Array::make(length, 0.0))
-  let offset_gain = @math.pow(10.0, offset / 20.0)
+  let offset_gain = @libavutil.av_pow(10.0, offset / 20.0)
   in_meter.add(samples, 0, LOUDNORM_WINDOW)
   let initial_loudness = in_meter.shortterm_lufs()
   let mut above_threshold = initial_loudness >= measured_threshold
@@ -90,7 +90,7 @@ pub fn audio_loudnorm_dynamic(
   } else {
     target_i - measured_i
   }
-  let initial_gain = @math.pow(10.0, initial_db / 20.0)
+  let initial_gain = @libavutil.av_pow(10.0, initial_db / 20.0)
   let gains = Array::make(30, initial_gain)
   let mut previous_gain = initial_gain
   let mut gain_index = 1
@@ -136,7 +136,7 @@ pub fn audio_loudnorm_dynamic(
         min=-half_range,
         max=half_range,
       )
-      previous_gain = @math.pow(
+      previous_gain = @libavutil.av_pow(
         10.0,
         (range_gain + (target_i - shortterm)) / 20.0,
       )

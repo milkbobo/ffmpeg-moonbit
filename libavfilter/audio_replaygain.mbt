@@ -441,7 +441,7 @@ pub fn audio_replaygain(
       let loud = butter.step(filtered.0, filtered.1)
       sum += (loud.0 * loud.0 + loud.1 * loud.1).to_double()
     }
-    let rms = 10.0 * @math.log10(sum / (end - start).to_double()) + 90.0 - 3.0
+    let rms = 10.0 * @libavutil.av_log10(sum / (end - start).to_double()) + 90.0 - 3.0
     let level = astats_llrint(@math.floor(100.0 * rms))
     let level = if level < 0L {
       0

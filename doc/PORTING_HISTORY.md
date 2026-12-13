@@ -21436,4 +21436,31 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavutil/glibc_math_wbtest.mbt` 3 个（网格、分支边界和随机参数的向量；`exp` 的全范围；特殊参数）。回归（两个目标都跑了）：`libavutil` wasm 78/78、wasm-gc 68/68；`libswresample` 25/25；`libavfilter` wasm 230/230、wasm-gc 229/229；`cmd/decode-audio` 142/142。`moon check` 0 error、警告 261（多的是上面那条）。`libavformat`、`libavcodec` 的测试没重跑，它们只有测试文件用到这三个函数，源码没变。
 - 没做的：`libav_fma` 形式的通用融合乘加；其余函数的移植。
 
+## §807 和参考逐位相同的 pow、log、log10、tan、atan2、hypot（2026-12-13）
+
+- 接 §806 的建议，按同样做法把 `pow`、`log`、`log10`、`tan`、`atan2`、`hypot` 移植成和参考逐位相同。代码在 `libavutil/glibc_math.mbt`，表在 `libavutil/glibc_math_tables.mbt`，接口 `av_pow`、`av_log`、`av_log10`、`av_tan`、`av_atan2`、`av_hypot`。`log` 是跟着 `log10` 一起做的（`log10` 调它）。
+- 源码：`pow` 是 `e_pow.c` 加 `e_pow_log_data.c`，`log` 是 `e_log.c` 加 `e_log_data.c`，`log10` 是 `e_log.c` 时代的旧写法 `e_log10.c`，`tan` 是 IBM 的 `s_tan.c`（`utan.h`、`utan.tbl`，186 项的表），`atan2` 是 `e_atan2.c`（`atnat.h`、`atnat2.h`、`uatan.tbl`，241 项的表），`hypot` 是 `e_hypot.c`。
+- 融合方式这次不再手试，改为直接读编译器输出的汇编。AT&T 写法的三条规则：`vfmadd132sd X, Y, Z` 是 `Z * X + Y`，`vfmadd213sd` 是 `Z * Y + X`，`vfmadd231sd` 是 `X * Y + Z`（减法变体把加换成减）。查出来和直觉不同的几处：
+  - `pow`：多项式的尾项 `p` 不是先算再相加，而是和四个低部位一起融合（`lo = fma(ar3, 多项式, lo1 + lo2 + lo3 + lo4)`）；`elo = fma(y, lo, fma(y, hi, -ehi))`，乘积 `y * lo` 也融合进去。
+  - `log` 在 1 附近的分支：源码的括号嵌套和第一眼看到的不一样（`B[7] + r*B[8] + r2*(B[9] + r3*B[10])` 这种每层四项）；`hi` 和 `lo` 里的 `rhi*rhi*B[0]` 各自融合；`lo += B[0]*rlo*(rhi + r)` 也融合。
+  - `log10`：`y * log10_2lo + ivln10 * log(x)` 两个乘积相加，参考融合的是后一个。
+  - `tan`、`atan2`：参考的函数体是「全部融合」的编译，但 `tan` 在参数大于 1 亿时调用的 `branred.c` 不能融合。把它和 `s_tan.c` 放在一个文件里开融合编译，1 亿以上的参数全部算错；把 `branred.c` 单独按不融合编译后，300 万个参数零差异。
+  - `hypot`：参考的行为等于「不带融合乘加」的那份代码（`e_hypot.c` 里 `#else` 的分支）。带 `-mfma` 编译的版本 300 万个参数里差 10211 个，不带的零差异。移植照不带融合的分支写。
+- 这几个函数没有直接移植的部分：`tan` 的参数不小于 1 亿时走 `@math.tan`（滤波器里不会出现），所以 `branred.c` 没有移植。
+- 对拍（临时探针程序和 C 程序各自算同一批参数，输出二进制位再比）：
+  - `pow`、`log`、`log10`：200 万组。`x` 的指数和尾数位随机（含次正规数、1 附近 ±2^-28、负数），`y` 取整数、半整数、各指数段和 [-2, 2]。三个函数全部零差异。
+  - `tan`、`atan2`、`hypot`：300 万组，两个参数的指数和尾数位都随机，`tan` 的参数正负各半。`atan2`、`hypot` 零差异；`tan` 在参数小于 1 亿的 154 万组里零差异，其余走 `@math`，没有比。
+  - 特殊参数 68 个（`scratch/vd/trig/specials.c`）：零、负零、无穷、NaN、分支边界、溢出和下溢，全部零差异。
+- 接入：`libavfilter` 和 `cmd/decode-audio` 的源码里 87 处 `@math.pow`、`@math.log10`、`@math.tan`、`@math.atan2`、`@math.hypot` 换成 `@libavutil.av_*` 或 `@avu.av_*`。`libavfilter/audio_astats.mbt` 里一条测试断言没动。`libavformat`、`libavcodec`、`libswresample` 的源码里没有这些调用。`patented`、`pending_review`、`restricted`、`demo/api` 里也有这些调用，没动，范围和 §806 一致。
+- 效果：用 `pow`、`log10`、`tan`、`atan2`、`hypot` 的 26 条滤镜链，在 docker 参考旁边比「提交前的程序」和「这次改完的程序」的输出（`scratch/vd/cmp_fx2.py`）。11 条原来相同的仍然相同（deesser、acrusher、asupercut、asuperpass、compand、virtualbass、mcompand、highpass/lowpass/equalizer/treble、bass/treble/高低架）；6 条原来不同的仍然不同（loudnorm 的 3 条、adecorrelate、afreqshift，原因另有记录）；其余 9 条两边都报错（atilt、aemphasis、limiter、softclip、superequalizer、bandpass/notch/lowpass，命令行不接受这些选项写法，不是这次造成的）。没有一条链的结果变好或变坏：这几处的 1 个最低位差异不是这 6 条链不同的原因。
+- 这次踩的坑，以后写 MoonBit 要注意：
+  - `a & mask - b` 会先算减法（这次把 `pow` 次正规数的归一化写错了一版）；位与要加括号。
+  - C 里靠无符号回绕写的条件（`topx - 1 >= 0x7fe` 意思是 `topx == 0 || topx >= 0x7ff`）要写成显式比较。
+  - `Double.to_int()` 对超出 32 位的数会直接 trap，不能用来取 2^52 + 小数 的整数部分。
+  - `atan2` 的表下标在 C 里是 `(int)(2^52 + 256*u)`，是四舍五入不是截断。
+  - `-0.0 >= 0.0` 为真，判断符号要看符号位。
+  - 逐层嵌套的霍纳展开，最内层是 `fma(v, 系数n, 系数n-1)`，写反了结果会差很多而不报错（`tan` 的多项式第一版就是这样）。
+- 测试：`libavutil/glibc_math_more_wbtest.mbt` 2 个（特殊参数和随机参数的向量，由 `scratch/vd/trig/gen_more_tests.py` 生成）。回归见提交说明。
+- 没做的：`atan`、`log2`、`cbrt`（和 glibc 的差异率见 §806，代码里用得少）；`branred.c`；其他包里的调用点。
+
 

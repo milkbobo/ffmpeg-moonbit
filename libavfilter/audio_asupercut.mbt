@@ -54,7 +54,7 @@ pub fn audio_asupercut(
     // Upstream bypasses everything when the cutoff reaches Nyquist.
     return Ok(samples)
   }
-  let k = @math.tan(@math.PI * w0)
+  let k = @libavutil.av_tan(@math.PI * w0)
   let filter_count = order / 2 + (if order % 2 == 1 { 1 } else { 0 })
   let q = suprecut_q_factors(order)
   // The band designs write one section past an odd filter count into the
@@ -138,7 +138,7 @@ fn suprecut_shelf(
 ) -> Unit {
   if order % 2 == 1 {
     let coeff = coeffs[0]
-    let omega = 2.0 * @math.tan(@math.PI * w0)
+    let omega = 2.0 * @libavutil.av_tan(@math.PI * w0)
     if lowpass {
       coeff.cb0 = omega / (2.0 + omega)
       coeff.cb1 = coeff.cb0
@@ -179,20 +179,20 @@ fn supercut_band(
 ) -> Unit {
   ignore(sr)
   let theta0 = 2.0 * @math.PI * cutoff / sr
-  let d_e = (2.0 * @math.tan(theta0 / (2.0 * qfactor))) / @libavutil.av_sin(theta0)
+  let d_e = (2.0 * @libavutil.av_tan(theta0 / (2.0 * qfactor))) / @libavutil.av_sin(theta0)
   let mut b = 0
   while b < filter_count {
     let d = 2.0 * @libavutil.av_sin(((b + 1).to_double() * @math.PI) / (2.0 * filter_count.to_double()))
-    let a = (1.0 + @math.pow(d_e / 2.0, 2.0)) / (d * d_e / 2.0)
+    let a = (1.0 + @libavutil.av_pow(d_e / 2.0, 2.0)) / (d * d_e / 2.0)
     let sec = ((d_e * d) / (a + (a * a - 1.0).sqrt())).sqrt()
     let big_b = d * (d_e / 2.0) / sec
     let big_w = big_b + (big_b * big_b - 1.0).sqrt()
     for j in 0..<2 {
       let coeff = coeffs[b + j]
       let theta = if j == 1 {
-        2.0 * @math.atan(@math.tan(theta0 / 2.0) / big_w)
+        2.0 * @math.atan(@libavutil.av_tan(theta0 / 2.0) / big_w)
       } else {
-        2.0 * @math.atan(big_w * @math.tan(theta0 / 2.0))
+        2.0 * @math.atan(big_w * @libavutil.av_tan(theta0 / 2.0))
       }
       let beta = 0.5 * ((1.0 - (sec / 2.0) * @libavutil.av_sin(theta)) / (1.0 + (sec / 2.0) * @libavutil.av_sin(theta)))
       let gamma = (0.5 + beta) * @libavutil.av_cos(theta)
@@ -201,7 +201,7 @@ fn supercut_band(
         _ => false
       }
       if is_pass {
-        let alpha = 0.5 * (0.5 - beta) * (1.0 + @math.pow((big_w - 1.0 / big_w) / sec, 2.0)).sqrt()
+        let alpha = 0.5 * (0.5 - beta) * (1.0 + @libavutil.av_pow((big_w - 1.0 / big_w) / sec, 2.0)).sqrt()
         coeff.ca1 = 2.0 * gamma
         coeff.ca2 = -2.0 * beta
         coeff.cb0 = 2.0 * alpha

@@ -191,7 +191,7 @@ fn pcm_general(x : Double) -> String {
     let sign = if x < 0.0 { "-" } else { "" }
     let a = x.abs()
     // The decimal exponent of the value once rounded to six digits.
-    let mut e = @math.floor(@math.log10(a)).to_int()
+    let mut e = @math.floor(@avu.av_log10(a)).to_int()
     // In the fixed range the decimals are counted exactly, so a carry
     // of all nine digits is visible in the printed integer part.
     let mut carried = false

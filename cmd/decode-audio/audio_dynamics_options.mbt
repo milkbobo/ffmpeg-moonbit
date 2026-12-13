@@ -30,7 +30,7 @@ fn pcm_dynamics_number(key : String, text : String) -> Double raise {
     fail("decode-audio: \{key} expects a finite value")
   }
   if decibels {
-    @math.pow(10.0, value / 20.0)
+    @avu.av_pow(10.0, value / 20.0)
   } else {
     value
   }

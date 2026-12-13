@@ -60,7 +60,7 @@ pub fn audio_volumedetect(
     if v == 0L {
       91.0
     } else {
-      -@math.log10(v.to_double() / 1073741824.0) * 10.0
+      -@libavutil.av_log10(v.to_double() / 1073741824.0) * 10.0
     }
   }
   let mut max_volume = 0x8000

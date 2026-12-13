@@ -479,7 +479,7 @@ fn expand_pairs(pairs : Array[Double]) -> Result[Array[Double], String] {
     }
   }
   // Upstream compares against FLT_EPSILON.
-  let epsilon = @math.pow(2.0, -23.0)
+  let epsilon = @libavutil.av_pow(2.0, -23.0)
   for i in 0..=n {
     if coefs[2 * i + 1].abs() > epsilon {
       return Err("poles/zeros are not complex conjugates")
@@ -538,7 +538,7 @@ fn coef_sf2zf(a : Array[Double], n : Int) -> Double {
         aiir_fact((big_n - i - n + k).to_double()))
       acc += term * (if (k & 1) == 1 { -1.0 } else { 1.0 })
     }
-    z += a[i] * @math.pow(2.0, i.to_double()) * acc
+    z += a[i] * @libavutil.av_pow(2.0, i.to_double()) * acc
   }
   z
 }
@@ -598,7 +598,7 @@ fn decompose_zp2biquads(
       if left_a[2 * i].is_nan() || left_a[2 * i + 1].is_nan() {
         continue
       }
-      let mag = @math.hypot(left_a[2 * i], left_a[2 * i + 1])
+      let mag = @libavutil.av_hypot(left_a[2 * i], left_a[2 * i + 1])
       if mag > max_mag {
         max_mag = mag
         outmost = (i, outmost.1)
@@ -617,12 +617,12 @@ fn decompose_zp2biquads(
     if outmost.0 < 0 || outmost.1 < 0 {
       return Err("poles/zeros are not complex conjugates")
     }
-    let mut min_distance = @math.pow(2.0, 1023.0)
+    let mut min_distance = @libavutil.av_pow(2.0, 1023.0)
     for i in 0..<(left_b.length() / 2) {
       if left_b[2 * i].is_nan() || left_b[2 * i + 1].is_nan() {
         continue
       }
-      let distance = @math.hypot(
+      let distance = @libavutil.av_hypot(
         left_a[2 * outmost.0] - left_b[2 * i],
         left_a[2 * outmost.0 + 1] - left_b[2 * i + 1],
       )

@@ -317,7 +317,7 @@ pub fn audio_crossfeed(
     level_out <= 1.0 else {
     return Err("Crossfeed option out of range")
   }
-  let gain = @math.pow(10.0, strength * -30.0 / 40.0)
+  let gain = @libavutil.av_pow(10.0, strength * -30.0 / 40.0)
   let w = 2.0 * @math.PI * (1.0 - range) * 2100.0 / sample_rate.to_double()
   let alpha = @libavutil.av_sin(w) / 2.0 *
     ((gain + 1.0 / gain) * (1.0 / slope - 1.0) + 2.0).sqrt()

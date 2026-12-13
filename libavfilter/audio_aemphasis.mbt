@@ -166,8 +166,8 @@ fn aemphasis_coeffs(
       let gain = (1.0 + nyq * nyq / (f * f)).sqrt()
       let cfreq = ((gain - 1.0) * f * f).sqrt()
       let q = match kind {
-        FmKF75 => @math.pow((sr / 3269.0) + 19.5, -0.25)
-        _ => @math.pow((sr / 4750.0) + 19.5, -0.25)
+        FmKF75 => @libavutil.av_pow((sr / 3269.0) + 19.5, -0.25)
+        _ => @libavutil.av_pow((sr / 4750.0) + 19.5, -0.25)
       }
       aemphasis_highshelf(coeffs, cfreq, q, if production { gain } else { 1.0 / gain }, sr)
     }
@@ -288,11 +288,11 @@ fn aemphasis_freq_gain(c : AemphasisCoeffs, freq : Double, sr : Double) -> Doubl
   let omega = freq * 2.0 * @math.PI / sr
   let zr = @libavutil.av_cos(omega)
   let zi = -@libavutil.av_sin(omega)
-  @math.hypot(
+  @libavutil.av_hypot(
     c.a0 + c.a1 * zr + c.a2 * (zr * zr - zi * zi),
     c.a1 * zi + 2.0 * c.a2 * zr * zi,
   ) /
-  @math.hypot(
+  @libavutil.av_hypot(
     1.0 + c.b1 * zr + c.b2 * (zr * zr - zi * zi),
     c.b1 * zi + 2.0 * c.b2 * zr * zi,
   )

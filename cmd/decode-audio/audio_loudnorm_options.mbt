@@ -109,7 +109,7 @@ fn pcm_loudness_peak(
     peak = peak.max(@avfilter.audio_sample_peak(resampler.flush()))
   }
   if peak > 0.0 && peak.is_finite() {
-    Some(20.0 * @math.log10(peak))
+    Some(20.0 * @avu.av_log10(peak))
   } else {
     None
   }

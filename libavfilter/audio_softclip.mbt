@@ -80,14 +80,14 @@ fn SoftClipCurve::shape(
     Hard => x.max(-1.0).min(1.0)
     Tanh => @math.tanh(x * param)
     Atan => 2.0 / @math.PI * @math.atan(x * param)
-    Cubic => if x.abs() >= 1.5 { sign } else { x - 0.1481 * @math.pow(x, 3.0) }
+    Cubic => if x.abs() >= 1.5 { sign } else { x - 0.1481 * @libavutil.av_pow(x, 3.0) }
     Exponential => 2.0 / (1.0 + @libavutil.av_exp(-2.0 * sample * factor)) - 1.0
     Algebraic => x / (param + x * x).sqrt()
     Quintic =>
       if x.abs() >= 1.25 {
         sign
       } else {
-        x - 0.08192 * @math.pow(x, 5.0)
+        x - 0.08192 * @libavutil.av_pow(x, 5.0)
       }
     Sine => if x.abs() >= @math.PI / 2.0 { sign } else { @libavutil.av_sin(x) }
     Erf => softclip_erf(x)

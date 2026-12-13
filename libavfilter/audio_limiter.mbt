@@ -101,7 +101,7 @@ pub fn AudioLimiter::apply(
   let limit = self.limit
   let release_frames = sample_rate.to_double() * (self.release / 1000.0)
   let auto_gain = if self.level { 1.0 / limit } else { 1.0 }
-  let asc_coeff = @math.pow(0.5, self.asc_level - 0.5) * -2.0
+  let asc_coeff = @libavutil.av_pow(0.5, self.asc_level - 0.5) * -2.0
   let mut asc_sum = 0.0
   let mut asc_count = 0
   let mut head = 0

@@ -528,7 +528,7 @@ fn pcm_parse_volume(options : String) -> PcmEdit raise {
     let level = @string.parse_double(value[:value.length() - 2].to_owned()) catch {
       _ => fail("decode-audio: unsupported volume expression \{value}")
     }
-    @math.pow(10.0, level / 20.0)
+    @avu.av_pow(10.0, level / 20.0)
   } else {
     @string.parse_double(value) catch {
       _ => fail("decode-audio: unsupported volume expression \{value}")

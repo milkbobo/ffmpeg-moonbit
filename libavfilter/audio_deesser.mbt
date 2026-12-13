@@ -90,9 +90,9 @@ pub fn audio_deesser(
   } else {
     sample_rate.to_double() / 44100.0
   }
-  let strength = @math.pow(intensity, 5.0) * (8192.0 / scale)
-  let max_deess = 1.0 / @math.pow(10.0, ((max - 1.0) * 48.0) / 20.0)
-  let iir_amount = @math.pow(frequency, 2.0) / scale
+  let strength = @libavutil.av_pow(intensity, 5.0) * (8192.0 / scale)
+  let max_deess = 1.0 / @libavutil.av_pow(10.0, ((max - 1.0) * 48.0) / 20.0)
+  let iir_amount = @libavutil.av_pow(frequency, 2.0) / scale
   Ok(
     samples.map(plane => {
       // The sample history is shared; the ratio and IIR state of the

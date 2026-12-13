@@ -75,9 +75,9 @@ fn adecorrelate_init(fs : Double, delay : Double) -> AdecorrelateSection {
   let gain_lf = -60.0 / (0.1 * fs) * delay_samples.to_double()
   let gain_hf = -60.0 / (0.008 * fs) * delay_samples.to_double()
   let w0 = 2.0 * @math.PI * 1100.0 / fs
-  let t = @math.tan(w0 / 2.0)
-  let g_hf = @math.pow(10.0, gain_hf / 20.0)
-  let gd = @math.pow(10.0, (gain_lf - gain_hf) / 20.0)
+  let t = @libavutil.av_tan(w0 / 2.0)
+  let g_hf = @libavutil.av_pow(10.0, gain_hf / 20.0)
+  let gd = @libavutil.av_pow(10.0, (gain_lf - gain_hf) / 20.0)
   let sgd = gd.sqrt()
   let len = delay_samples + 1
   let section : AdecorrelateSection = {

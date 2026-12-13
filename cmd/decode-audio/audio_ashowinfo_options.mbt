@@ -52,7 +52,7 @@ fn pcm_ts_time(pts : Int64, rate : Int) -> String {
   let value = pts.to_double() * (1.0 / rate.to_double())
   let magnitude = value.abs()
   let digits = if magnitude > 0.0 {
-    let log = @math.floor(@math.log10(magnitude)).to_int()
+    let log = @math.floor(@avu.av_log10(magnitude)).to_int()
     if log < 0 {
       -log + 5
     } else {

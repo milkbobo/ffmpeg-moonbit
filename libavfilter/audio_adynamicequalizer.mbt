@@ -87,12 +87,12 @@ pub fn audio_adynamicequalizer(
   let single = !double_precision
   // Narrowing to float after every operation; a no-op in double precision.
   let r = (x : Double) => if single { Float::from_double(x).to_double() } else { x }
-  let log10 = (x : Double) => @math.log10(r(x))
+  let log10 = (x : Double) => @libavutil.av_log10(r(x))
   let log2 = (x : Double) => @math.log2(r(x))
   // 20 * log10(x), each step narrowed.
   let lin2log = (x : Double) => r(20.0 * r(log10(x)))
   // 10 ^ (x / 20): the double-scaled argument is narrowed once.
-  let log2lin = (x : Double) => r(@math.pow(2.0, r(3.3219280948873622 * (x / 20.0))))
+  let log2lin = (x : Double) => r(@libavutil.av_pow(2.0, r(3.3219280948873622 * (x / 20.0))))
   let epsilon = if single { 1.0 / 8388608.0 } else { 1.0 / 9007199254740992.0 }
   let coef = (x : Double) => 1.0 - @libavutil.av_exp(-1.0 / (0.001 * x * sample_rate.to_double()))
   let dattack = coef(attack)
@@ -102,7 +102,7 @@ pub fn audio_adynamicequalizer(
   // The detection filter.
   let sr = r(sample_rate.to_double())
   let dfreq = dyn_eq_min(r(dfrequency), r(sr * 0.5))
-  let dg = r(@math.tan(r(@math.PI * dfreq / sr)))
+  let dg = r(@libavutil.av_tan(r(@math.PI * dfreq / sr)))
   let dk = r(1.0 / r(dqfactor))
   let da0 = r(1.0 / r(1.0 + r(dg * r(dg + dk))))
   let da1 = r(dg * da0)
@@ -175,7 +175,7 @@ pub fn audio_adynamicequalizer(
         let size = cc.size.to_double()
         let peak = dyn_eq_peak(cc)
         let score = lin2log(
-          r(r(@math.pow(2.0, r(cc.log_sum / size))) / r(cc.sum / size)),
+          r(r(@libavutil.av_pow(2.0, r(cc.log_sum / size))) / r(cc.sum / size)),
         )
         if score >= -3.5 {
           cc.threshold_log = lin2log(peak)
@@ -189,7 +189,7 @@ pub fn audio_adynamicequalizer(
     let mut lin_gain = cc.lin_gain
     let mut init = cc.init
     let tfreq = dyn_eq_min(r(tfrequency), r(sr * 0.5))
-    let fg = r(@math.tan(r(@math.PI * tfreq / sr)))
+    let fg = r(@libavutil.av_tan(r(@math.PI * tfreq / sr)))
     let itqfactor = r(1.0 / r(tqfactor))
     let fmakeup = r(makeup)
     let fratio = r(ratio)

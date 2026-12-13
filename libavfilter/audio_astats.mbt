@@ -437,7 +437,7 @@ fn astats_classify(
 
 ///|
 fn astats_to_db(x : Double) -> Double {
-  @math.log10(x) * 20.0
+  @libavutil.av_log10(x) * 20.0
 }
 
 ///|

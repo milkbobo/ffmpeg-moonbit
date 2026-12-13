@@ -12,7 +12,7 @@ fn decode_audio_silence_noise(text : String) -> Double raise {
   guard value.is_finite() else {
     fail("decode-audio: silence threshold must be finite")
   }
-  let noise = if decibels { @math.pow(10.0, value / 20.0) } else { value }
+  let noise = if decibels { @avu.av_pow(10.0, value / 20.0) } else { value }
   guard noise >= 0.0 && noise.is_finite() else {
     fail("decode-audio: silence tolerance must be finite and nonnegative")
   }

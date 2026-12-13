@@ -708,7 +708,7 @@ fn biquad_form(
     }
     ZeroDelay => {
       let w0 = 2.0 * @math.PI * frequency / sample_rate.to_double()
-      let amplitude = @math.pow(10.0, db / 40.0)
+      let amplitude = @libavutil.av_pow(10.0, db / 40.0)
       let quality = match width_type {
         Hertz => frequency / width
         Kilohertz => frequency / (width * 1000.0)
@@ -720,43 +720,43 @@ fn biquad_form(
       }
       let (g, k, m0, m1, m2) = match kind {
         LowPass(_) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double())
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double())
           let k = 1.0 / quality
           (g, k, 0.0, 0.0, 1.0)
         }
         HighPass(_) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double())
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double())
           let k = 1.0 / quality
           (g, k, 1.0, -k, -1.0)
         }
         BandPass(constant_skirt_gain~) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double())
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double())
           let k = 1.0 / quality
           (g, k, 0.0, if constant_skirt_gain { 1.0 } else { k }, 0.0)
         }
         BandReject => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double())
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double())
           let k = 1.0 / quality
           (g, k, 1.0, -k, 0.0)
         }
         AllPass(_) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double())
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double())
           let k = 1.0 / quality
           (g, k, 1.0, -2.0 * k, 0.0)
         }
         Peaking(_) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double())
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double())
           let k = 1.0 / (quality * amplitude)
           (g, k, 1.0, k * (amplitude * amplitude - 1.0), 0.0)
         }
         Bass(_, _) | LowShelf(_, _) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double()) /
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double()) /
             amplitude.sqrt()
           let k = 1.0 / quality
           (g, k, 1.0, k * (amplitude - 1.0), amplitude * amplitude - 1.0)
         }
         Treble(_, _) | HighShelf(_, _) => {
-          let g = @math.tan(@math.PI * frequency / sample_rate.to_double()) *
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double()) *
             amplitude.sqrt()
           let k = 1.0 / quality
           (
@@ -840,7 +840,7 @@ pub fn audio_biquad_filter(
   if w <= 0.0 || w > @math.PI || width == 0.0 || mix == 0.0 {
     return Ok(samples)
   }
-  let gain = @math.pow(10.0, db / 40.0)
+  let gain = @libavutil.av_pow(10.0, db / 40.0)
   let (a1, a2, b0, b1, b2) = if kind is Bass(1, _) ||
     kind is Treble(1, _) ||
     kind is LowShelf(1, _) ||
@@ -867,7 +867,7 @@ pub fn audio_biquad_filter(
       0.0,
     )
   } else if kind is AllPass(1) {
-    let k = @math.tan(w / 2.0)
+    let k = @libavutil.av_tan(w / 2.0)
     let a1 = -(1.0 - k) / (1.0 + k)
     (a1, 0.0, a1, 1.0, 0.0)
   } else if poles == 1 {

@@ -97,7 +97,7 @@ pub fn audio_acrusher(
     return Err("acrusher requires equally sized PCM planes")
   }
   let idc = 1.0 / dc
-  let coeff = @math.pow(2.0, bits) - 1.0
+  let coeff = @libavutil.av_pow(2.0, bits) - 1.0
   let sqr = (coeff / 2.0).sqrt()
   let aa1 = (1.0 - aa) / 2.0
   let rad = lforange / 2.0

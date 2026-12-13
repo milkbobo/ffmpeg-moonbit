@@ -32,9 +32,9 @@ pub fn audio_afreqshift(
   // The sections of each cascade; the coefficient table covers both.
   let count = order * 2
   let transition = 2.0 * 20.0 / sample_rate.to_double()
-  let tan_k = @math.tan((1.0 - transition * 2.0) * @math.PI / 4.0)
+  let tan_k = @libavutil.av_tan((1.0 - transition * 2.0) * @math.PI / 4.0)
   let k = tan_k * tan_k
-  let kksqrt = @math.pow(1.0 - k * k, 0.25)
+  let kksqrt = @libavutil.av_pow(1.0 - k * k, 0.25)
   let e = 0.5 * (1.0 - kksqrt) / (1.0 + kksqrt)
   let e2 = e * e
   let e4 = e2 * e2
@@ -176,7 +176,7 @@ fn freqshift_pass_float(
 ///|
 fn freqshift_coef(n : Int, k : Double, q : Double, order : Int) -> Double {
   let c = (n + 1).to_double()
-  let num = freqshift_acc_num(q, order, c) * @math.pow(q, 0.25)
+  let num = freqshift_acc_num(q, order, c) * @libavutil.av_pow(q, 0.25)
   let den = freqshift_acc_den(q, order, c) + 0.5
   let ww = num / den
   let wwsq = ww * ww

@@ -31,12 +31,12 @@ pub struct AudioLoudness {
 
 ///|
 let loudness_bins : Array[Double] = Array::makei(1000, i => {
-  @math.pow(10.0, (i.to_double() / 10.0 - 69.95 + 0.691) / 10.0)
+  @libavutil.av_pow(10.0, (i.to_double() / 10.0 - 69.95 + 0.691) / 10.0)
 })
 
 ///|
 let loudness_bounds : Array[Double] = Array::makei(1000, i => {
-  @math.pow(10.0, (i.to_double() / 10.0 - 70.0 + 0.691) / 10.0)
+  @libavutil.av_pow(10.0, (i.to_double() / 10.0 - 70.0 + 0.691) / 10.0)
 })
 
 ///|
@@ -207,6 +207,6 @@ pub fn audio_loudnorm_linear(
       "loudnorm: target needs dynamic processing because it exceeds the peak or range limit",
     )
   }
-  let gain = @math.pow(10.0, gain_db / 20.0)
+  let gain = @libavutil.av_pow(10.0, gain_db / 20.0)
   Ok(samples.map(plane => plane.map(sample => sample * gain)))
 }
