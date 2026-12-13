@@ -104,7 +104,7 @@ pub fn audio_sdr(
       }
       Psnr =>
         if s.uv > 0.0 {
-          2.0 * @math.ln(max) - @math.ln(nb_samples.to_double() / s.uv)
+          2.0 * @libavutil.av_log(max) - @libavutil.av_log(nb_samples.to_double() / s.uv)
         } else {
           1.0 / 0.0
         }

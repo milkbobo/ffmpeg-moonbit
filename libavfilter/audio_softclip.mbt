@@ -78,8 +78,8 @@ fn SoftClipCurve::shape(
   let sign = if x < 0.0 { -1.0 } else { 1.0 }
   match self {
     Hard => x.max(-1.0).min(1.0)
-    Tanh => @math.tanh(x * param)
-    Atan => 2.0 / @math.PI * @math.atan(x * param)
+    Tanh => @libavutil.av_tanh(x * param)
+    Atan => 2.0 / @math.PI * @libavutil.av_atan(x * param)
     Cubic => if x.abs() >= 1.5 { sign } else { x - 0.1481 * @libavutil.av_pow(x, 3.0) }
     Exponential => 2.0 / (1.0 + @libavutil.av_exp(-2.0 * sample * factor)) - 1.0
     Algebraic => x / (param + x * x).sqrt()

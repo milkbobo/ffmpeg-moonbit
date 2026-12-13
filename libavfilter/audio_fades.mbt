@@ -95,16 +95,16 @@ fn fade_curve_gain(curve : FadeCurve, progress : Double) -> Double {
     Quadratic => x * x
     Cubic => fade_cube(x)
     SquareRoot => x.sqrt()
-    CubeRoot => @math.cbrt(x)
+    CubeRoot => @libavutil.av_cbrt(x)
     Parabola => 1.0 - inverse.sqrt()
     Exponential => @libavutil.av_exp(-11.512925464970227 * inverse)
-    InvertedQuarterSine => 0.6366197723675814 * @math.asin(x)
-    InvertedHalfSine => 0.3183098861837907 * @math.acos(1.0 - 2.0 * x)
+    InvertedQuarterSine => 0.6366197723675814 * @libavutil.av_asin(x)
+    InvertedHalfSine => 0.3183098861837907 * @libavutil.av_acos(1.0 - 2.0 * x)
     DoubleExponentialSeat =>
       if x <= 0.5 {
-        @math.cbrt(2.0 * x) / 2.0
+        @libavutil.av_cbrt(2.0 * x) / 2.0
       } else {
-        1.0 - @math.cbrt(2.0 * inverse) / 2.0
+        1.0 - @libavutil.av_cbrt(2.0 * inverse) / 2.0
       }
     DoubleExponentialSigmoid =>
       if x <= 0.5 {

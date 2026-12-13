@@ -184,7 +184,7 @@ pub fn audio_stereotools(
   let sb = if base < 0.0 { base * 0.5 } else { base }
   let sbal = 1.0 + sbal
   let mpan = 1.0 + mpan
-  let inv_atan_shape = 1.0 / @math.atan(sclevel)
+  let inv_atan_shape = 1.0 / @libavutil.av_atan(sclevel)
   let phase_cos = @libavutil.av_cos(phase / 180.0 * @math.PI)
   let phase_sin = @libavutil.av_sin(phase / 180.0 * @math.PI)
   let left_sign = if phase_left { -1.0 } else { 1.0 }
@@ -204,8 +204,8 @@ pub fn audio_stereotools(
     let mut l = samples[0][n] * level_in * gain_left
     let mut r = samples[1][n] * level_in * gain_right
     if softclip {
-      r = inv_atan_shape * @math.atan(r * sclevel)
-      l = inv_atan_shape * @math.atan(l * sclevel)
+      r = inv_atan_shape * @libavutil.av_atan(r * sclevel)
+      l = inv_atan_shape * @libavutil.av_atan(l * sclevel)
     }
     match mode {
       LrToLr => {

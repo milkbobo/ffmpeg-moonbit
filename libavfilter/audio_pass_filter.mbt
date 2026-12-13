@@ -712,7 +712,7 @@ fn biquad_form(
       let quality = match width_type {
         Hertz => frequency / width
         Kilohertz => frequency / (width * 1000.0)
-        Octave => 1.0 / (2.0 * @math.sinh(@math.ln(2.0) / 2.0 * width * w0 / @libavutil.av_sin(w0)))
+        Octave => 1.0 / (2.0 * @libavutil.av_sinh(@libavutil.av_log(2.0) / 2.0 * width * w0 / @libavutil.av_sin(w0)))
         Slope =>
           1.0 /
           ((amplitude + 1.0 / amplitude) * (1.0 / width - 1.0) + 2.0).sqrt()
@@ -885,7 +885,7 @@ pub fn audio_biquad_filter(
       Hertz => sine / (2.0 * frequency / width)
       Kilohertz => sine / (2.0 * frequency / (width * 1000.0))
       QFactor => sine / (2.0 * width)
-      Octave => sine * @math.sinh(@math.ln(2.0) / 2.0 * width * w / sine)
+      Octave => sine * @libavutil.av_sinh(@libavutil.av_log(2.0) / 2.0 * width * w / sine)
       Slope =>
         sine / 2.0 * ((gain + 1.0 / gain) * (1.0 / width - 1.0) + 2.0).sqrt()
     }

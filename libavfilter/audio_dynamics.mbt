@@ -177,9 +177,9 @@ pub fn AudioDynamics::apply_sidechain(
   }
   let low = threshold / knee
   let high = threshold * knee
-  let log_threshold = @math.ln(threshold)
-  let log_low = @math.ln(low)
-  let log_high = @math.ln(high)
+  let log_threshold = @libavutil.av_log(threshold)
+  let log_low = @libavutil.av_log(low)
+  let log_high = @libavutil.av_log(high)
   let above = if compressor { !self.upward } else { self.upward }
   let edge = if above { low } else { high }
   let detector_edge = if compressor && self.rms { edge * edge } else { edge }
@@ -209,7 +209,7 @@ pub fn AudioDynamics::apply_sidechain(
     }
     let mut gain = 1.0
     if envelope > 0.0 && triggered {
-      let value = @math.ln(envelope) *
+      let value = @libavutil.av_log(envelope) *
         (if compressor && self.rms { 0.5 } else { 1.0 })
       let adjusted = if self.knee > 1.0 && above && value < log_high {
         dynamics_hermite(

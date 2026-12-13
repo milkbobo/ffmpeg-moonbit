@@ -1,10 +1,12 @@
 ///|
 /// The math functions of the reference platform (glibc 2.43, x86-64): ports
 /// of its `s_sin.c`, `e_exp.c`, `e_pow.c`, `e_log.c`, `e_log10.c`, `s_tan.c`,
-/// `e_atan2.c` and `e_hypot.c` with the multiply-adds fused exactly as its
-/// build fuses them. MoonBit's `@math` versions differ by one unit of the
-/// last place on a few percent to a half of the arguments, and double
-/// precision filter coefficients carry that into the samples.
+/// `e_atan2.c`, `e_hypot.c`, `s_atan.c`, `e_log2.c`, `s_cbrt.c`, `s_expm1.c`,
+/// `s_tanh.c`, `e_sinh.c` and `e_asin.c` with the multiply-adds fused (or,
+/// for the cube root, not fused) exactly as its build has them. MoonBit's
+/// `@math` versions differ by one unit of the last place on a few percent to
+/// a half of the arguments, and double precision filter coefficients carry
+/// that into the samples.
 /// The constants and tables are in `glibc_math_tables.mbt`.
 ///
 /// Sine and cosine arguments of at least 105414350 and tangent arguments
@@ -530,12 +532,12 @@ pub fn av_log(x : Double) -> Double {
       q2,
       libm_fma(r2, b[3], libm_fma(r, b[2], b[1])),
     )
-    var y = r3 * q3
+    let mut y = r3 * q3
     let w = r * 134217728.0
     let rhi = r + w - w
     let rlo = r - rhi
     let hi = libm_fma(rhi * rhi, b[0], r)
-    var lo = libm_fma(rhi * rhi, b[0], r - hi)
+    let mut lo = libm_fma(rhi * rhi, b[0], r - hi)
     lo = libm_fma(b[0] * rlo, rhi + r, lo)
     y = y + lo
     return y + hi
@@ -977,4 +979,536 @@ pub fn av_hypot(x : Double, y : Double) -> Double {
     return ax + ay
   }
   hypot_kernel(ax, ay)
+}
+
+
+
+
+
+
+///|
+/// The index of the table interval holding `v` in [1/16, 16): the reference
+/// rounds 2^52 + 256 v to an integer, then drops 2^52 and 16.
+fn atan_table_index(v : Double) -> Int {
+  (libm_fma(256.0, v, 4503599627370496.0) - 4503599627370496.0).to_int() - 16
+}
+
+///|
+/// The polynomial of the inverse tangent for arguments below 1/16.
+fn atan_poly(v : Double) -> Double {
+  let mut yy = libm_fma(v, atan2_d13, atan2_d11)
+  yy = libm_fma(v, yy, atan2_d9)
+  yy = libm_fma(v, yy, atan2_d7)
+  libm_fma(v, yy, atan2_d5)
+}
+
+///|
+/// `c[2] + z * (c[3] + ... + z * c[6])` on the table interval `i`.
+fn atan_table_chain(i : Int, z : Double) -> Double {
+  let mut yy = atan2_table[7 * i + 6]
+  for j in [5, 4, 3, 2] {
+    yy = libm_fma(z, yy, atan2_table[7 * i + j])
+  }
+  yy
+}
+
+///|
+/// The inverse tangent, as the reference platform computes it (`s_atan.c`).
+pub fn av_atan(x : Double) -> Double {
+  let bits = x.reinterpret_as_uint64()
+  if (bits & 0x7FF0000000000000UL) == 0x7FF0000000000000UL &&
+    (bits & 0xFFFFFFFFFFFFFUL) != 0 {
+    return x + x
+  }
+  let u = if x < 0.0 { -x } else { x }
+  if u < atan_c {
+    if u < atan_b {
+      if u < atan_a {
+        return x
+      }
+      let v = x * x
+      let yy = libm_fma(v, atan_poly(v), atan2_d3)
+      return libm_fma(yy, x * v, x)
+    }
+    let i = atan_table_index(u)
+    let z = u - atan2_table[7 * i]
+    return copysign(libm_fma(z, atan_table_chain(i, z), atan2_table[7 * i + 1]), x)
+  }
+  if u < atan_d {
+    let w = 1.0 / u
+    let t1 = w * u
+    let t2 = libm_fma(u, w, -t1)
+    let i = atan_table_index(w)
+    // z = (w - c) + w * ((1 - w u) - t2), the product fused.
+    let z = libm_fma((1.0 - t1) - t2, w, w - atan2_table[7 * i])
+    let yy = -libm_fma(z, atan_table_chain(i, z), -atan2_hpi1)
+    return copysign((atan2_hpi - atan2_table[7 * i + 1]) + yy, x)
+  }
+  if u < atan_e {
+    let w = 1.0 / u
+    let v = w * w
+    let mut yy = libm_fma(v, atan_poly(v), atan2_d3) * (w * v)
+    let t1 = w * u
+    let t2 = libm_fma(u, w, -t1)
+    let ww = w * ((1.0 - t1) - t2)
+    let t3 = atan2_hpi - w
+    let cor = (atan2_hpi - t3) - w
+    yy = ((atan2_hpi1 + cor) - ww) - yy
+    return copysign(t3 + yy, x)
+  }
+  if x > 0.0 { atan2_hpi } else { atan2_mhpi }
+}
+
+///|
+/// The base-2 logarithm, as the reference platform computes it (`e_log2.c`).
+pub fn av_log2_double(x : Double) -> Double {
+  let mut ix = x.reinterpret_as_uint64()
+  let top = ix >> 48
+  // Close to 1, where the result is small.
+  if ix - 0x3FEEA4AF00000000UL < 0x3FF0B55900000000UL - 0x3FEEA4AF00000000UL {
+    if ix == 0x3FF0000000000000UL {
+      return 0.0
+    }
+    let b = log2_poly1
+    let r = x - 1.0
+    let hi = r * log2_invln2hi
+    let mut lo = libm_fma(r, log2_invln2lo, libm_fma(log2_invln2hi, r, -hi))
+    let r2 = r * r
+    let r4 = r2 * r2
+    let q1 = libm_fma(r, b[1], b[0])
+    let y = libm_fma(r2, q1, hi)
+    lo = lo + libm_fma(r2, q1, hi - y)
+    let q = libm_fma(r2, libm_fma(r, b[5], b[4]), libm_fma(r, b[3], b[2]))
+    let t = libm_fma(r2, libm_fma(r, b[9], b[8]), libm_fma(r, b[7], b[6]))
+    lo = libm_fma(r4, q + r4 * t, lo)
+    return lo + y
+  }
+  // Below 2^-1022, infinity or NaN.
+  if top - 0x10UL >= 0x7FF0UL - 0x10UL {
+    if ix * 2UL == 0UL {
+      return 0xFFF0000000000000UL.reinterpret_as_double()
+    }
+    if ix == 0x7FF0000000000000UL {
+      return x
+    }
+    // A negative NaN, as x86-64 gives for 0 / 0; a NaN argument comes back
+    // as x - x gives it, quieted.
+    if ((top & 0x7FF0UL) == 0x7FF0UL) {
+      return (ix | 0x0008000000000000UL).reinterpret_as_double()
+    }
+    if (top & 0x8000UL) != 0 {
+      return 0xFFF8000000000000UL.reinterpret_as_double()
+    }
+    // Subnormal: normalize.
+    ix = (x * 4503599627370496.0).reinterpret_as_uint64() -
+      (52UL << 52)
+  }
+  // x = 2^k z, z in [0x1.6p-1, 1.6) and exact.
+  let tmp = ix - 0x3FE6000000000000UL
+  let i = ((tmp >> 46) & 63UL).to_int()
+  let k = (tmp.reinterpret_as_int64() >> 52).to_int()
+  let z = (ix - (tmp & 0xFFF0000000000000UL)).reinterpret_as_double()
+  let a = log2_poly
+  let r = libm_fma(z, log2_table[2 * i], -1.0)
+  let t1 = log2_invln2hi * r
+  let t2 = libm_fma(r, log2_invln2lo, libm_fma(log2_invln2hi, r, -t1))
+  let t3 = k.to_double() + log2_table[2 * i + 1]
+  let hi = t3 + t1
+  let lo = ((t3 - hi) + t1) + t2
+  let r2 = r * r
+  let p = libm_fma(
+    r2 * r2,
+    libm_fma(r, a[5], a[4]),
+    libm_fma(r2, libm_fma(r, a[3], a[2]), libm_fma(r, a[1], a[0])),
+  )
+  libm_fma(r2, p, lo) + hi
+}
+
+///|
+/// The cube root, as the reference platform computes it (`s_cbrt.c`, which its
+/// build compiles without fused multiply-adds; with them 17% of the arguments
+/// differ in the last bit).
+pub fn av_cbrt(x : Double) -> Double {
+  let bits = x.reinterpret_as_uint64()
+  let top = (bits >> 52) & 0x7FFUL
+  // Infinity; a NaN argument comes back as the arithmetic of the reference
+  // gives it, quieted.
+  if top == 0x7FFUL {
+    if (bits & 0xFFFFFFFFFFFFFUL) != 0 {
+      return (bits | 0x0008000000000000UL).reinterpret_as_double()
+    }
+    return x
+  }
+  if bits << 1 == 0 {
+    return x + x
+  }
+  // frexp(|x|): xm in [0.5, 1) and e, with |x| = xm * 2^e.
+  let small = top < 0x10UL
+  let mb = if small {
+    (((bits & 0x7FFFFFFFFFFFFFFFUL).reinterpret_as_double()) *
+    18014398509481984.0)
+    .reinterpret_as_uint64()
+  } else {
+    bits & 0x7FFFFFFFFFFFFFFFUL
+  }
+  let e = (mb >> 52).to_int() - 1022 - (if small { 54 } else { 0 })
+  let xm = ((mb & 0x800FFFFFFFFFFFFFUL) | 0x3FE0000000000000UL)
+    .reinterpret_as_double()
+  let c = cbrt_poly
+  let mut u = c[6]
+  for j in [5, 4, 3, 2, 1, 0] {
+    u = c[j] + u * xm
+  }
+  let t2 = u * u * u
+  let ym = u * (t2 + 2.0 * xm) / (2.0 * t2 + xm) * cbrt_factor[2 + e % 3]
+  let y = if x > 0.0 { ym } else { -ym }
+  // ldexp(y, e / 3): one multiplication by a power of two.
+  let k = e / 3
+  y * ((1023 + k).to_uint64() << 52).reinterpret_as_double()
+}
+
+///|
+/// The exponential minus one, as the reference platform computes it
+/// (`s_expm1.c`). The hyperbolic functions are built on it.
+pub fn av_expm1(x_ : Double) -> Double {
+  let bits = x_.reinterpret_as_uint64()
+  let negative = (bits >> 63) != 0
+  let mut x = x_
+  let hx = (bits >> 32) & 0x7FFFFFFFUL
+  if hx >= 0x4043687AUL {
+    if hx >= 0x40862E42UL {
+      if hx >= 0x7FF00000UL {
+        if (bits & 0xFFFFFFFFFFFFFUL) != 0 {
+          return x_ + x_
+        }
+        return if negative { -1.0 } else { x_ }
+      }
+      if x_ > expm1_o_threshold {
+        return 0x7FF0000000000000UL.reinterpret_as_double()
+      }
+    }
+    if negative {
+      return -1.0
+    }
+  }
+  let mut k = 0
+  let mut c = 0.0
+  if hx > 0x3FD62E42UL {
+    let mut hi = 0.0
+    let mut lo = 0.0
+    if hx < 0x3FF0A2B2UL {
+      if !negative {
+        hi = x - expm1_ln2_hi
+        lo = expm1_ln2_lo
+        k = 1
+      } else {
+        hi = x + expm1_ln2_hi
+        lo = -expm1_ln2_lo
+        k = -1
+      }
+    } else {
+      k = (expm1_invln2 * x + (if negative { -0.5 } else { 0.5 })).to_int()
+      let t = k.to_double()
+      hi = libm_fma(-t, expm1_ln2_hi, x)
+      lo = t * expm1_ln2_lo
+    }
+    x = hi - lo
+    c = (hi - x) - lo
+  } else if hx < 0x3C900000UL {
+    let t = expm1_huge + x
+    return x - (t - (expm1_huge + x))
+  }
+  let q = expm1_q
+  let hfx = 0.5 * x
+  let hxs = x * hfx
+  let h2 = hxs * hxs
+  let r1 = libm_fma(
+    h2 * h2,
+    libm_fma(hxs, q[5], q[4]),
+    libm_fma(h2, libm_fma(hxs, q[3], q[2]), libm_fma(hxs, q[1], q[0])),
+  )
+  let t = -libm_fma(hfx, r1, -3.0)
+  let mut e = hxs * ((r1 - t) / -libm_fma(x, t, -6.0))
+  if k == 0 {
+    return x - libm_fma(e, x, -hxs)
+  }
+  e = libm_fma(e - c, x, -c) - hxs
+  if k == -1 {
+    return libm_fma(x - e, 0.5, -0.5)
+  }
+  if k == 1 {
+    if x < -0.25 {
+      return -2.0 * (e - (x + 0.5))
+    }
+    return libm_fma(x - e, 2.0, 1.0)
+  }
+  // `y` with k added to its exponent.
+  let scale = fn(y : Double) -> Double {
+    let b = y.reinterpret_as_uint64()
+    let high = ((b >> 32) + (k.to_uint64() << 20)) & 0xFFFFFFFFUL
+    ((high << 32) | (b & 0xFFFFFFFFUL)).reinterpret_as_double()
+  }
+  if k <= -2 || k > 56 {
+    return scale(1.0 - (e - x)) - 1.0
+  }
+  if k < 20 {
+    let t = (((0x3FF00000UL - (0x200000UL >> k)) << 32))
+      .reinterpret_as_double()
+    return scale(t - (e - x))
+  }
+  let t = (((1023 - k).to_uint64() << 20) << 32).reinterpret_as_double()
+  scale(x - (e + t) + 1.0)
+}
+
+///|
+/// The hyperbolic tangent, as the reference platform computes it
+/// (`s_tanh.c`).
+pub fn av_tanh(x : Double) -> Double {
+  let bits = x.reinterpret_as_uint64()
+  let jx = (bits >> 32).reinterpret_as_int64().to_int()
+  let ix = jx & 0x7FFFFFFF
+  if ix >= 0x7FF00000 {
+    if jx >= 0 {
+      return 1.0 / x + 1.0
+    }
+    return 1.0 / x - 1.0
+  }
+  let z = if ix < 0x40360000 {
+    if ((ix.to_uint64() << 32) | (bits & 0xFFFFFFFFUL)) == 0UL {
+      return x
+    }
+    if ix < 0x3C800000 {
+      return x * (1.0 + x)
+    } else if ix >= 0x3FF00000 {
+      let t = av_expm1(2.0 * x.abs())
+      1.0 - 2.0 / (t + 2.0)
+    } else {
+      let t = av_expm1(-2.0 * x.abs())
+      -t / (t + 2.0)
+    }
+  } else {
+    1.0 - 1.0e-300
+  }
+  if jx >= 0 {
+    z
+  } else {
+    -z
+  }
+}
+
+///|
+/// The hyperbolic sine, as the reference platform computes it (`e_sinh.c`).
+pub fn av_sinh(x : Double) -> Double {
+  let bits = x.reinterpret_as_uint64()
+  let jx = (bits >> 32).reinterpret_as_int64().to_int()
+  let ix = jx & 0x7FFFFFFF
+  if ix >= 0x7FF00000 {
+    return x + x
+  }
+  let h = if jx < 0 { -0.5 } else { 0.5 }
+  let ax = x.abs()
+  if ix < 0x40360000 {
+    if ix < 0x3E300000 {
+      return x
+    }
+    let t = av_expm1(ax)
+    if ix < 0x3FF00000 {
+      return h * (2.0 * t - t * t / (t + 1.0))
+    }
+    return h * (t + t / (t + 1.0))
+  }
+  if ix < 0x40862E42 {
+    return h * av_exp(ax)
+  }
+  let lx = bits & 0xFFFFFFFFUL
+  if ix < 0x408633CE ||
+    (ix == 0x408633CE && lx <= 0x8FB9F87DUL) {
+    let w = av_exp(0.5 * ax)
+    let t = h * w
+    return t * w
+  }
+  x * sinh_shuge
+}
+
+///|
+/// The polynomial f1 + z * (f2 + ... + z * f6) of the inverse sine and cosine.
+fn asin_poly(z : Double) -> Double {
+  let f = asin_f
+  let mut p = f[0]
+  for j in 1..<6 {
+    p = libm_fma(z, p, f[j])
+  }
+  p
+}
+
+///|
+/// The interval of the table for the argument with `k` as the magnitude of
+/// its high word: the start index, the last polynomial coefficient and the
+/// entry that holds the result at the start.
+fn asin_interval(k : Int) -> (Int, Int, Int) {
+  if k < 0x3FE00000 {
+    if k < 0x3FD00000 {
+      (11 * ((k & 0xFFFFF) >> 15), 6, 8)
+    } else {
+      (11 * ((k & 0xFFFFF) >> 14) + 352, 6, 8)
+    }
+  } else if k < 0x3FE80000 {
+    (1056 + ((k & 0xFE000) >> 11) * 3, 7, 9)
+  } else if k < 0x3FED8000 {
+    (992 + ((k & 0xFE000) >> 13) * 13, 8, 10)
+  } else if k < 0x3FEE8000 {
+    (884 + ((k & 0xFE000) >> 13) * 14, 9, 11)
+  } else {
+    (768 + ((k & 0xFE000) >> 13) * 15, 10, 12)
+  }
+}
+
+///|
+/// `c[1] xx + xx * (c[2] + ... + xx * c[top]) + c[top + 1]` on the interval
+/// that starts at `n`: the product with `xx^2` and the one with `c[1]` are
+/// fused, the polynomial is evaluated from `c[top]` down to `c[2]`.
+fn asin_table_part(n : Int, top : Int, xx : Double) -> Double {
+  let t = asin_table
+  let mut yy = t[n + top]
+  let mut j = top - 1
+  while j >= 2 {
+    yy = libm_fma(xx, yy, t[n + j])
+    j = j - 1
+  }
+  let p = libm_fma(yy, xx * xx, t[n + top + 1])
+  libm_fma(xx, t[n + 1], p)
+}
+
+///|
+/// The start of the inverse root of `z` in (0, 2^-6]: 1/sqrt(z) to about
+/// 40 bits, as the reference's tables give it.
+fn asin_inroot_start(z : Double) -> Double {
+  let kz = (z.reinterpret_as_uint64() >> 32).to_int()
+  asin_inroot[(kz & 0x1FFFFF) >> 14] * asin_powtwo[511 - (kz >> 21)]
+}
+
+///|
+/// The refinement r = 1 - t^2 z to the polynomial degree of the tables.
+fn asin_rt_poly(r : Double) -> Double {
+  let rt = asin_rt
+  let mut p = rt[0]
+  for j in 1..<4 {
+    p = libm_fma(r, p, rt[j])
+  }
+  p
+}
+
+///|
+/// The inverse sine, as the reference platform computes it (`e_asin.c`).
+pub fn av_asin(x : Double) -> Double {
+  let bits = x.reinterpret_as_uint64()
+  let m = (bits >> 32).reinterpret_as_int64().to_int()
+  let k = m & 0x7FFFFFFF
+  let positive = m > 0
+  if k < 0x3E500000 {
+    return x
+  }
+  let f = asin_f
+  let t = asin_table
+  if k < 0x3FC00000 {
+    let x2 = x * x
+    let mut p = f[0]
+    for j in 1..<6 {
+      p = libm_fma(x2, p, f[j])
+    }
+    return libm_fma(p, x2 * x, x)
+  }
+  if k < 0x3FF00000 {
+    if k >= 0x3FEF0000 {
+      let (z, c, tc, p) = asin_near_parts(x, positive)
+      let y = (c + asin_t24) - asin_t24
+      let cc = libm_fma(-y, y, z) / libm_fma(tc, c, y)
+      let cor = -libm_fma(2.0 * (y + cc), p, -(sincos_hp1 - 2.0 * cc))
+      let res = (sincos_hp0 - 2.0 * y) + cor
+      return if positive { res } else { -res }
+    }
+    let (n, top, tail) = asin_interval(k)
+    let xx = (if positive { x } else { -x }) - t[n]
+    let res = t[n + tail] + asin_table_part(n, top, xx)
+    return if positive { res } else { -res }
+  }
+  if k == 0x3FF00000 && (bits & 0xFFFFFFFFUL) == 0 {
+    return if positive { sincos_hp0 } else { -sincos_hp0 }
+  }
+  // NaN comes back as x - x gives it, quieted; the rest is
+  // (x - x) / (x - x), the negative quiet NaN of x86-64's 0 / 0.
+  if ((bits >> 52) & 0x7FFUL) == 0x7FFUL && (bits & 0xFFFFFFFFFFFFFUL) != 0 {
+    return (bits | 0x0008000000000000UL).reinterpret_as_double()
+  }
+  0x7FF8000000000000UL.reinterpret_as_double()
+}
+
+///|
+/// The near-1 part shared by the inverse sine and cosine: the argument is in
+/// [31/32, 1). Returns z, c = t z with t the refined start of 1/sqrt(z), the
+/// `1.5 - t c / 2` of the next refinement and the small polynomial p.
+fn asin_near_parts(x : Double, positive : Bool) -> (Double, Double, Double, Double) {
+  let z = 0.5 * (if positive { 1.0 - x } else { 1.0 + x })
+  let t0 = asin_inroot_start(z)
+  let r = -libm_fma(t0 * t0, z, -1.0)
+  let t = t0 * asin_rt_poly(r)
+  let c = t * z
+  let tc = -libm_fma(0.5 * t, c, -1.5)
+  (z, c, tc, asin_poly(z) * z)
+}
+
+///|
+/// The inverse cosine, as the reference platform computes it (`e_asin.c`).
+pub fn av_acos(x : Double) -> Double {
+  let bits = x.reinterpret_as_uint64()
+  let m = (bits >> 32).reinterpret_as_int64().to_int()
+  let k = m & 0x7FFFFFFF
+  let positive = m > 0
+  if k < 0x3C880000 {
+    return sincos_hp0
+  }
+  let f = asin_f
+  let t = asin_table
+  if k < 0x3FC00000 {
+    let x2 = x * x
+    let mut p = f[0]
+    for j in 1..<6 {
+      p = libm_fma(x2, p, f[j])
+    }
+    let r = sincos_hp0 - x
+    let cor = ((sincos_hp0 - r) - x) + sincos_hp1
+    return r + libm_fma(-p, x2 * x, cor)
+  }
+  if k < 0x3FF00000 {
+    if k < 0x3FEF0000 {
+      let (n, top, tail) = asin_interval(k)
+      let xx = (if positive { x } else { -x }) - t[n]
+      let v = asin_table_part(n, top, xx)
+      let c = t[n + tail]
+      let (a, b) = if positive {
+        (sincos_hp1 - v, sincos_hp0 - c)
+      } else {
+        (sincos_hp1 + v, sincos_hp0 + c)
+      }
+      return a + b
+    }
+    let (z, c, tc, p) = asin_near_parts(x, positive)
+    // y = (t27 c + c) - t27 c, the root rounded to 27 bits.
+    let y = -libm_fma(asin_t27, c, -libm_fma(asin_t27, c, c))
+    let cc = libm_fma(-y, y, z) / libm_fma(tc, c, y)
+    if m >= 0 {
+      return (y + libm_fma(p, y + cc, cc)) * 2.0
+    }
+    let res = (sincos_hp0 - y) + ((sincos_hp1 - cc) - (y + cc) * p)
+    return res + res
+  }
+  if k == 0x3FF00000 && (bits & 0xFFFFFFFFUL) == 0 {
+    return if m >= 0 { 0.0 } else { 2.0 * sincos_hp0 }
+  }
+  // NaN comes back as x - x gives it, quieted; the rest is
+  // (x - x) / (x - x), the negative quiet NaN of x86-64's 0 / 0.
+  if ((bits >> 52) & 0x7FFUL) == 0x7FFUL && (bits & 0xFFFFFFFFFFFFFUL) != 0 {
+    return (bits | 0x0008000000000000UL).reinterpret_as_double()
+  }
+  0x7FF8000000000000UL.reinterpret_as_double()
 }

@@ -223,10 +223,10 @@ fn astats_entropy(p : AStatsChannel) -> Double {
   for count in p.ehistogram {
     let entry = count.to_double() / nb
     if entry > 0.00000001 {
-      entropy += entry * @math.log2(entry)
+      entropy += entry * @libavutil.av_log2_double(entry)
     }
   }
-  -entropy / @math.log2(8192.0)
+  -entropy / @libavutil.av_log2_double(8192.0)
 }
 
 ///|

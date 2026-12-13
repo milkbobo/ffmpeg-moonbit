@@ -69,7 +69,7 @@ pub fn audio_virtualbass(
 /// of guarding.
 fn virtualbass_fun(x : Double) -> Double {
   let scaled = 0.9 * x
-  let y = 2.5 * @math.atan(scaled) + 2.5 * (1.0 - scaled * scaled).sqrt() - 2.5
+  let y = 2.5 * @libavutil.av_atan(scaled) + 2.5 * (1.0 - scaled * scaled).sqrt() - 2.5
   if y < 0.0 {
     @libavutil.av_sin(y)
   } else {

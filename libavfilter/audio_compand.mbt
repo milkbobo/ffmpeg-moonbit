@@ -45,7 +45,7 @@ fn compand_get_volume(
   if in_lin < in_min_lin {
     return out_min_lin
   }
-  let mut in_log = @math.ln(in_lin)
+  let mut in_log = @libavutil.av_log(in_lin)
   let mut i = 1
   while i < segments.length() {
     if in_log <= segments[i].x {

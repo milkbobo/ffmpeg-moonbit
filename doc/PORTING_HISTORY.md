@@ -21463,4 +21463,31 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavutil/glibc_math_more_wbtest.mbt` 2 个（特殊参数和随机参数的向量，由 `scratch/vd/trig/gen_more_tests.py` 生成）。回归见提交说明。
 - 没做的：`atan`、`log2`、`cbrt`（和 glibc 的差异率见 §806，代码里用得少）；`branred.c`；其他包里的调用点。
 
+## §808 和参考逐位相同的 atan、log2、cbrt、asin、acos、sinh、tanh（2026-12-13）
+
+- 接 §807，把音频滤镜还在用 `@math` 的双精度函数全部移植成和参考逐位相同：`atan`（`s_atan.c`）、`log2`（`e_log2.c`）、`cbrt`（`s_cbrt.c`）、`asin` 和 `acos`（`e_asin.c`）、`sinh`（`e_sinh.c`）、`tanh`（`s_tanh.c`），以及它们内部的 `expm1`（`s_expm1.c`）。代码在 `libavutil/glibc_math.mbt`，表由 `scratch/vd/gen_more_tables.py` 生成；接口 `av_atan`、`av_log2_double`（`av_log2` 已被整数版占用）、`av_cbrt`、`av_asin`、`av_acos`、`av_sinh`、`av_tanh`、`av_expm1`。`atan` 的表和 `atan2` 是同一张，共用。
+- 源码取法：GitHub 直连失败，改为让参考容器 `apt-get source glibc`（Ubuntu 26.04 的 2.43-2ubuntu2.7，和容器里的 libm 同版本），拷出 `sysdeps/ieee754/dbl-64` 下需要的文件到 `scratch/vd/glibc/src/`。`build_more.py` 把它们拼成独立的 C 文件（`more/*.c`）。
+- 融合方式这次的做法：先用 `cmpmore.sh` 把独立编译的源码和容器里的 libm 比 100 万个参数，再读汇编确认。结论：
+  - `atan`、`expm1`（以及建在它上面的 `tanh`、`sinh`）：开融合乘加才一致。
+  - `cbrt`：不融合才一致，开融合有 17% 的参数差 1 个最低位（和 `hypot` 同类）。
+  - `log2`、`asin`、`acos`：随机参数下开不开融合都一致，所以靠对拍看不出参考是哪一种。实际上汇编里两处都有融合（`log2` 的 `r = fma(z, invc, -1)`，`asin` 查表段的 `fma(xx, xx, c[2])` 和 `fma(xx, c[1], ...)`），照汇编写。1 附近的分支随机参数采不到，是靠专门扫 1 附近才发现移植和参考不一致的。
+  - 教训：往 C 里插 `fprintf` 打印中间值会改变编译器的融合安排，带打印的版本算出的位数不能当依据（这次 `log2` 就被它误导过一次）。要看中间值就用 Python 的分数做精确 fma 来复现。
+- 对拍（`scratch/vd/glibc/cmpmore3.c` 和 `ffmpeg-moonbit` 模块外的临时探针包，脚本留在 `scratch/vd/trig/probe/`）：每个函数 3343272 个参数，全部零差异。参数包括：150 万组指数和尾数随机的数（含次正规数、极大和极小）、36 个分支边界和特殊值各自前后 600 个最低位、这 36 个值本身（零、无穷、带有效位的 NaN、±1、各分支边界）、60 万个 [0, 1)、[-1, 1] 和 2^-52 附近的数、120 万个 `log2` 的 1 附近、`asin`/`acos` 的 1 附近和 `expm1` 的小区间。
+- 特殊值的约定：参考对 NaN 参数原样返回（把最高有效位置 1），`log2`、`cbrt`、`asin`、`acos` 照做；`log2` 对负数返回负 NaN（`0xFFF8000000000000`），`asin`、`acos` 对绝对值大于 1 返回正 NaN（`0x7FF8000000000000`），这两处符号不同，以对拍为准。
+- 接入：`libavfilter` 里 28 处调用换成移植版（`ln` 10、`atan` 7、`log2` 3、`cbrt` 3、`sinh` 2、`tanh`、`asin`、`acos` 各 1）。音频代码里剩下的 `@math` 调用只有 `floor`、`sinf`/`cosf` 和单精度路径里的 `sin`/`cos`/`tan`，不属于这一片。
+- 效果：24 条用到这些函数的滤镜链，在 docker 参考旁边比改前、改后的命令行程序。改前改后的输出 24 条全部逐字节相同：10 条原来和参考一致的仍然一致（virtualbass、三个 `t=o` 的八度滤波器、compand、acompressor、asupercut、asuperpass、drmeter、astats），14 条原来不同的仍然不同，而且都和这几个函数无关：
+  - `afade` 的 8 条曲线（含不用这几个函数的 `sinc`、`isinc`、`losi`）：淡入的 1 秒里每个采样都差 1 个最低位（约 4.4 万个），是 `afade` 本身的问题，待查。
+  - `stereotools` 的 3 条：采样完全相同，只有 WAV 的 `fmt ` 块不同，待查。
+  - `asoftclip` 的 3 条：54 到 134 个采样差 1 个最低位，原因未查。
+  - 参考里的 `asdr` 要两个输入，单独用 `-af asdr` 报错，两边一致。
+- 这次踩的坑：
+  - 把 AT&T 汇编的常量标号（`.LCn`）对回源码常数时抄错了一位，`expm1` 的 `r1` 把 `h2*R3 + R1` 写成 `h2*R2 + R1`，差 1 个最低位级别的错误但每个参数都不一样。读汇编时先把常量表整体解码一遍再逐行对。
+  - `vfnmadd`（`-(a*b) + c`）和 `vfmsub`（`a*b - c`）容易看混，`asin` 接近 1 的分支把 `y*y - z` 写成了 `z - y*y` 的反面。
+  - 位运算和比较混写要加括号：`(bits >> 52) & 0x7FFUL == 0x7FFUL` 在 MoonBit 里不按预期结合。
+  - `top = bits >> 52` 带着符号位，负数的 `top >= 0x7FF` 会误判成无穷（`cbrt` 第一版对全部负数返回 `x + x`）。要先 `& 0x7FF`。
+  - 测试参数表里的十六进制字面量少写一位不会报错（`0x3E5000000000000` 比 `0x3E50000000000000` 小 16 倍），这次两边探针各错了几处，靠“先比参数再比结果”才发现。
+  - 仓库根目录的 `wasm_probe/main/` 是 `scripts/generate_wasm_size_probe.py` 生成的体积探针，不是对拍探针，不要覆盖；对拍探针放仓库外的临时目录（这次放在 `ffmpeg-moonbit/` 下，用完已移走）。
+- 测试：`libavutil/glibc_math_more_wbtest.mbt` 加 2 个（特殊值 36 组、随机和边界 48 组，由 `scratch/vd/trig/gen_more_tests2.py` 生成）。回归见提交说明。
+- 没做的：`exp2`、`exp10`、`log1p`、`cosh`、`atanh` 等（音频滤镜的源码里没有调用）；`patented`、`pending_review`、`restricted`、`demo/api` 里的调用点（和 §806、§807 一致）。
+
 

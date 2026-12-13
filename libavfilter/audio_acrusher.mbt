@@ -171,7 +171,7 @@ pub fn audio_acrusher(
           k
         }
         Logarithmic => {
-          let y = sqr * @math.ln(value.abs()) + sqr * sqr
+          let y = sqr * @libavutil.av_log(value.abs()) + sqr * sqr
           let mut k = acrusher_roundf(y)
           if value == 0.0 {
             k = 0.0

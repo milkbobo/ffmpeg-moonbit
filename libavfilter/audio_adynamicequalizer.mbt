@@ -88,7 +88,7 @@ pub fn audio_adynamicequalizer(
   // Narrowing to float after every operation; a no-op in double precision.
   let r = (x : Double) => if single { Float::from_double(x).to_double() } else { x }
   let log10 = (x : Double) => @libavutil.av_log10(r(x))
-  let log2 = (x : Double) => @math.log2(r(x))
+  let log2 = (x : Double) => @libavutil.av_log2_double(r(x))
   // 20 * log10(x), each step narrowed.
   let lin2log = (x : Double) => r(20.0 * r(log10(x)))
   // 10 ^ (x / 20): the double-scaled argument is narrowed once.

@@ -190,9 +190,9 @@ fn supercut_band(
     for j in 0..<2 {
       let coeff = coeffs[b + j]
       let theta = if j == 1 {
-        2.0 * @math.atan(@libavutil.av_tan(theta0 / 2.0) / big_w)
+        2.0 * @libavutil.av_atan(@libavutil.av_tan(theta0 / 2.0) / big_w)
       } else {
-        2.0 * @math.atan(big_w * @libavutil.av_tan(theta0 / 2.0))
+        2.0 * @libavutil.av_atan(big_w * @libavutil.av_tan(theta0 / 2.0))
       }
       let beta = 0.5 * ((1.0 - (sec / 2.0) * @libavutil.av_sin(theta)) / (1.0 + (sec / 2.0) * @libavutil.av_sin(theta)))
       let gamma = (0.5 + beta) * @libavutil.av_cos(theta)
