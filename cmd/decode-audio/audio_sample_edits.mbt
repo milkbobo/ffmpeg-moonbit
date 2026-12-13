@@ -1087,7 +1087,17 @@ fn decode_audio_apply_edits(
       RemoveSilence(edit) => edit.apply(samples, rate)
       DcShift(shift~, limiter_gain~) => @avfilter.audio_dcshift(samples, shift~, limiter_gain~)
       SoftClip(curve, threshold~, output~, param~, oversample~) =>
-        @avfilter.audio_softclip(samples, curve, sample_rate=rate, threshold~, output~, param~, oversample~)
+        @avfilter.audio_softclip(
+          samples,
+          curve,
+          sample_rate=rate,
+          threshold~,
+          output~,
+          param~,
+          oversample~,
+          double_precision=domain is Floating &&
+            pcm_small_fx_double(edits, index, source_double~),
+        )
       Tremolo(frequency, depth) => @avfilter.audio_tremolo(samples, sample_rate=rate, frequency~, depth~)
       Vibrato(frequency, depth) => @avfilter.audio_vibrato(samples, sample_rate=rate, frequency~, depth~)
       Pan(pan) => {

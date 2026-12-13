@@ -39,3 +39,33 @@ test "soft clipping oversampling preserves duration and channel isolation" {
     is Err(_),
   )
 }
+
+///|
+test "soft clipping single-precision path matches glibc float curves" {
+  let pcm = [[0.5, -0.5, 0.25]]
+  let tanh_out = @libavfilter.audio_softclip(
+    pcm,
+    Tanh,
+    sample_rate=44100,
+    param=2.0,
+    double_precision=false,
+  ).unwrap()
+  let erf_out = @libavfilter.audio_softclip(
+    pcm,
+    Erf,
+    sample_rate=44100,
+    double_precision=false,
+  ).unwrap()
+  assert_eq(tanh_out[0][0], @libavutil.av_tanhf(1.0F).to_double())
+  assert_eq(tanh_out[0][1], -tanh_out[0][0])
+  assert_eq(erf_out[0][0], @libavutil.av_erff(0.5F).to_double())
+  let os = @libavfilter.audio_softclip(
+    [[1.0, 0.0, 0.0, 0.0]],
+    Tanh,
+    sample_rate=8000,
+    oversample=4,
+    double_precision=false,
+  ).unwrap()
+  assert_eq(os[0].length(), 4)
+  assert_true(os[0][0] > 0.0 && os[0][1] > os[0][0])
+}

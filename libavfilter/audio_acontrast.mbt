@@ -52,8 +52,8 @@ pub fn audio_acontrast(
       samples.map(plane =>
         plane.map(sample => {
           let d = Float::from_double(sample * acontrast_pi_2)
-          let inner = @math.sinf(d * four)
-          @math.sinf(d + scaled * inner).to_double()
+          let inner = @libavutil.av_sinf(d * four)
+          @libavutil.av_sinf(d + scaled * inner).to_double()
         }),
       ),
     )

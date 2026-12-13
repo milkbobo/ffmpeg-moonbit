@@ -87,22 +87,44 @@ pub fn audio_adynamicequalizer(
   let single = !double_precision
   // Narrowing to float after every operation; a no-op in double precision.
   let r = (x : Double) => if single { Float::from_double(x).to_double() } else { x }
-  let log10 = (x : Double) => @libavutil.av_log10(r(x))
-  let log2 = (x : Double) => @libavutil.av_log2_double(r(x))
+  let log10 = (x : Double) =>
+    if single {
+      @libavutil.av_log10f(Float::from_double(x)).to_double()
+    } else {
+      @libavutil.av_log10(x)
+    }
+  let log2 = (x : Double) =>
+    if single {
+      @libavutil.av_log2f(Float::from_double(x)).to_double()
+    } else {
+      @libavutil.av_log2_double(x)
+    }
+  let exp2 = (x : Double) =>
+    if single {
+      @libavutil.av_exp2f(Float::from_double(x)).to_double()
+    } else {
+      @libavutil.av_pow(2.0, x)
+    }
+  let tan = (x : Double) =>
+    if single {
+      @libavutil.av_tanf(Float::from_double(x)).to_double()
+    } else {
+      @libavutil.av_tan(x)
+    }
   // 20 * log10(x), each step narrowed.
   let lin2log = (x : Double) => r(20.0 * r(log10(x)))
-  // 10 ^ (x / 20): the double-scaled argument is narrowed once.
-  let log2lin = (x : Double) => r(@libavutil.av_pow(2.0, r(3.3219280948873622 * (x / 20.0))))
+  // 10 ^ (x / 20): `ff_exp10f` takes a float argument, narrowing `x / 20.0` first.
+  let log2lin = (x : Double) => r(exp2(r(3.3219280948873622 * r(x / 20.0))))
   let epsilon = if single { 1.0 / 8388608.0 } else { 1.0 / 9007199254740992.0 }
   let coef = (x : Double) => 1.0 - @libavutil.av_exp(-1.0 / (0.001 * x * sample_rate.to_double()))
-  let dattack = coef(attack)
-  let drelease = coef(release)
-  let gattack = dattack * 0.25
-  let grelease = drelease * 0.25
+  let dattack = r(coef(attack))
+  let drelease = r(coef(release))
+  let gattack = r(coef(attack) * 0.25)
+  let grelease = r(coef(release) * 0.25)
   // The detection filter.
   let sr = r(sample_rate.to_double())
   let dfreq = dyn_eq_min(r(dfrequency), r(sr * 0.5))
-  let dg = r(@libavutil.av_tan(r(@math.PI * dfreq / sr)))
+  let dg = r(tan(r(@math.PI * dfreq / sr)))
   let dk = r(1.0 / r(dqfactor))
   let da0 = r(1.0 / r(1.0 + r(dg * r(dg + dk))))
   let da1 = r(dg * da0)
@@ -142,7 +164,7 @@ pub fn audio_adynamicequalizer(
             cc.new_threshold_log = lin2log(epsilon)
           }
           for n in from..<to {
-            let detect = dyn_eq_svf(plane[n], dm, da, cc.tstate, r).abs()
+            let detect = dyn_eq_svf(r(plane[n]), dm, da, cc.tstate, r).abs()
             if detect > new_threshold {
               new_threshold = detect
             }
@@ -154,7 +176,7 @@ pub fn audio_adynamicequalizer(
         }
         Adaptive =>
           for n in from..<to {
-            let detect = dyn_eq_svf(plane[n], dm, da, cc.tstate, r).abs()
+            let detect = dyn_eq_svf(r(plane[n]), dm, da, cc.tstate, r).abs()
             let detected = if detect > epsilon { detect } else { epsilon }
             dyn_eq_queue(cc, detected, sample_rate.to_int(), r, log2)
           }
@@ -175,7 +197,7 @@ pub fn audio_adynamicequalizer(
         let size = cc.size.to_double()
         let peak = dyn_eq_peak(cc)
         let score = lin2log(
-          r(r(@libavutil.av_pow(2.0, r(cc.log_sum / size))) / r(cc.sum / size)),
+          r(r(exp2(r(cc.log_sum / size))) / r(cc.sum / size)),
         )
         if score >= -3.5 {
           cc.threshold_log = lin2log(peak)
@@ -189,7 +211,7 @@ pub fn audio_adynamicequalizer(
     let mut lin_gain = cc.lin_gain
     let mut init = cc.init
     let tfreq = dyn_eq_min(r(tfrequency), r(sr * 0.5))
-    let fg = r(@libavutil.av_tan(r(@math.PI * tfreq / sr)))
+    let fg = r(tan(r(@math.PI * tfreq / sr)))
     let itqfactor = r(1.0 / r(tqfactor))
     let fmakeup = r(makeup)
     let fratio = r(ratio)
@@ -200,7 +222,7 @@ pub fn audio_adynamicequalizer(
       let to = if from + 4096 < plane.length() { from + 4096 } else { plane.length() }
       detect_block(from, to)
       for n in from..<to {
-        let src = plane[n]
+        let src = r(plane[n])
         let listen = dyn_eq_svf(src, dm, da, cc.dstate, r)
         let mut new_lin_gain = 1.0
         match mode {

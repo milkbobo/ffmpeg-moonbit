@@ -144,8 +144,17 @@ fn pcm_edit_formats(
     Vibrato(_, _) | Deesser(_, _, _, _) | Dynaudnorm(_) |
     VirtualBass(..) | CompensationDelay(..) | AEmphasis(..) |
     ADecorrelate(..) | ASubBoost(..) |
-    ADynamicsSmooth(..) | ADynEq(..) | MCompand(_) | Flanger(..) |
+    ADynamicsSmooth(..) | MCompand(_) | Flanger(..) |
     Compand(_, _, _, ..) => ([DblP], None)
+    ADynEq(precision~, ..) =>
+      (
+        match precision {
+          Some(Float) => [FltP]
+          Some(Double) => [DblP]
+          _ => [FltP, DblP]
+        },
+        None,
+      )
     SpeechNorm(_) => ([FltP, DblP], None)
     Earwax => ([S16P], None)
     AFreqShift(..) => ([FltP, DblP], None)

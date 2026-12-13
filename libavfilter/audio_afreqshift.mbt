@@ -69,8 +69,8 @@ pub fn audio_afreqshift(
     // The fixed angle takes the float angle through the double cosine
     // and sine, narrowed back, as the upstream macro does.
     let static_theta = Float::from_double(shift * @math.PI)
-    let static_cos = Float::from_double(@libavutil.av_cos(static_theta.to_double()))
-    let static_sin = Float::from_double(@libavutil.av_sin(static_theta.to_double()))
+    let static_cos = @libavutil.av_cosf(static_theta)
+    let static_sin = @libavutil.av_sinf(static_theta)
     Ok(
       samples.map(plane => {
         let state : Array[Float] = Array::make(count * 4, 0.0)
@@ -91,8 +91,8 @@ pub fn audio_afreqshift(
             (static_cos, static_sin)
           } else {
             (
-              Float::from_double(@libavutil.av_cos(theta.to_double())),
-              Float::from_double(@libavutil.av_sin(theta.to_double())),
+              @libavutil.av_cosf(theta),
+              @libavutil.av_sinf(theta),
             )
           }
           ((i * cos_theta - quad * sin_theta) * flevel).to_double()

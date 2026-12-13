@@ -21511,4 +21511,24 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - 参考的单/双精度路径可以从「输出成 f64 后看数值的粒度」判断：都在 2^-15 的整数倍上是 s16 路径，在 float 尾数粒度上是单精度路径。
 - 测试：`cmd/decode-audio/audio_effect_options_wbtest.mbt` 加 1 个（s16/s32 截断、float 舍入、双精度保留），`libavformat/wav_mux_wbtest.mbt` 加 1 个（7 种头）。回归见提交说明。
 
+## §810 和参考逐位相同的单精度数学函数与 asoftclip/small_fx 1 LSB 收尾（2026-12-14）
+
+- 接 §808、§809，移植音频滤镜单精度路径用到的全部 12 个 `float` 数学函数：`sinf`、`cosf`、`expf`、`exp2f`、`logf`、`log2f`、`powf`（glibc 2.43 `sysdeps/ieee754/flt-32/`，LGPL-2.1-or-later）与 `tanf`、`atanf`、`tanhf`、`log10f`、`erff`（glibc 2.43 内置的 CORE-MATH 正确舍入版，MIT）。代码在 `libavutil/glibc_math_f32.mbt`，表由 `scratch/vd/gen_f32_tables.py` 直接从源码十六进制浮点生成到 `libavutil/glibc_math_f32_tables.mbt`；接口 `av_sinf`、`av_cosf`、`av_tanf`、`av_atanf`、`av_tanhf`、`av_expf`、`av_exp2f`、`av_logf`、`av_log2f`、`av_log10f`、`av_powf`、`av_erff`。
+- **融合方式全量核对**（`scratch/vd/glibc/cmpf_all.c`，在参考容器里对全部 2^32 个 binary32 输入做穷举对比）：
+  - `tanf`、`atanf`、`tanhf`、`exp2f`、`logf`、`log2f`、`log10f`、`erff`：不开融合（`-ffp-contract=off`）即全量 **0 / 4,294,967,296** 差异。
+  - `sinf`、`cosf`、`expf`：容器里走的是 x86-64 multiarch 的 `-fma` 包装（本质就是同一份 `flt-32` 源码开 `-mfma` 编译）。不开融合全量有 12、22、2 个差异点，开 `-mfma -ffp-contract=fast` 后全量 **0 / 4,294,967,296** 差异。读汇编把这 3 个函数（以及 `powf`）的融合点换成 `libm_fma`；特别是 `expf` 里 `kd = fma(InvLn2N, xd, SHIFT)` 和 `r = fma(InvLn2N, xd, -kd)` 两处都会被 gcc 融合。
+  - 特殊值 NaN 约定：域错（`__math_invalidf`，如 `sinf/cosf/tanf(±inf)`、`log*f(<0)`、`powf(负, 非整数)`）参考返回负安静 NaN `0xFFC00000`；NaN 输入保留有效位并置安静位；`powf(qNaN1, qNaN2)` 返回前者；`expf/exp2f(+inf)` 返回 `+inf`（初版对拍抓出这处把 `+inf` 误转成了 `qNaN`，已修）。
+- **单函数对拍**（`scratch/vd/trig/gen_f32_probes.py` 同时生成 C 和 MoonBit 探针，保证参数一致）：1,035,893 组参数 × 12 函数 = **12,430,716 次调用，全部零差异**。覆盖 66 个特殊值和分支边界（含 `sinf`/`cosf`/`expf` 的 NOFMA 差异点、`tanf` 的 8 个例外点、`log10f` 的 10 的幂次、`powf` 的 19×19 特殊值组合、每个有限边界 ±300 ulp，以及 100 万随机参数）。
+- **滤镜接入与顺带修出的三处细节**：
+  - `libavfilter/audio_acontrast.mbt`：单精度路径 `@math.sinf` → `@libavutil.av_sinf`。
+  - `libavfilter/audio_afreqshift.mbt`：单精度路径 `Float::from_double(av_cos/av_sin(...))` → `@libavutil.av_cosf` / `@libavutil.av_sinf`。
+  - `libavfilter/audio_adynamicequalizer.mbt`：单精度路径改用 `av_log10f`、`av_log2f`、`av_exp2f`、`av_tanf`；系数 `dattack`/`drelease`/`gattack`/`grelease` 按模板收窄到 float；`log2lin` 对标上游 `ff_exp10f(float)` 先把 `x / 20.0` 收窄到 float 再乘 `M_LOG2_10`；输入样本 `plane[n]` 进 SVF 前先 `r(plane[n])` 收窄；同时修了 `cmd/decode-audio/audio_format_negotiation.mbt` 里 `ADynEq` 误写在 `[DblP]` 组而非按 `precision` 分派 `[FltP, DblP]` 的旧缺陷（`lowpass,adynamicequalizer` 和 `adynamicequalizer,lowpass` 因此消除 2544 / 2630 采样差异）。
+  - `libavfilter/audio_softclip.mbt` + `cmd/decode-audio/audio_sample_edits.mbt`：补齐 `asoftclip` 的单精度路径（`double_precision~ : Bool = true`，命令行按 `domain is Floating && pcm_small_fx_double(...)` 分派），9 条曲线和过采样低通滤波器全部照上游 `filter_flt` 移植。
+- **docker 滤镜链对拍**：
+  - `scratch/small_fx/compare.py`（212 条链）：从 25 条差异降到 **1 条差异（211/212 逐字节一致）**。`acontrast`（5/5）、`afreqshift`/`aphaseshift`（7/7）、`adynamicequalizer`（12/12）全部清零；唯一残留 `ew_u8` 是 u8 22050→44100 重采样的既有差异。
+  - `scratch/vd/cmp_fx3.py`（§808 的 24 条链）：**24/24 全部逐字节一致**（`asoftclip` 的 3 条由 DIFF 变 SAME）。
+  - `scratch/vd/cmp_any.py` 额外测 `asoftclip` 全部 9 条曲线（`hard`/`tanh`/`atan`/`cubic`/`exp`/`alg`/`quintic`/`sin`/`erf`）、`oversample=2|4`、`f32`/`f64` 输入和 `alimiter,asoftclip`：**15/15 全部逐字节一致**。
+- **测试**：新增 `libavutil/glibc_math_f32_wbtest.mbt`（2 个测试：66 组特殊/边界值 + 108 组 `powf` 特殊对/边界/随机值，由 `gen_f32_tests.py` 生成），`libavfilter/audio_clip_test.mbt` 新增 1 个测试覆盖 `audio_softclip` 单精度路径。回归：`libavutil` 84/74、`libavfilter` 231/230、`libswresample` 25/25、`cmd/decode-audio` 143/143、`libavformat` 1387/1387（wasm / wasm-gc 双目标全绿）；`moon check` 0 错误、警告 263 不变；`check_port_notices.py` 通过 89 个文件。
+- 没做的：`asinf`、`acosf`、`cbrtf`、`sinhf`、`expm1f`、`hypotf`（当前音频滤镜单精度路径未调用）。
+
 
