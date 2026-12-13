@@ -21490,4 +21490,25 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：`libavutil/glibc_math_more_wbtest.mbt` 加 2 个（特殊值 36 组、随机和边界 48 组，由 `scratch/vd/trig/gen_more_tests2.py` 生成）。回归见提交说明。
 - 没做的：`exp2`、`exp10`、`log1p`、`cosh`、`atanh` 等（音频滤镜的源码里没有调用）；`patented`、`pending_review`、`restricted`、`demo/api` 里的调用点（和 §806、§807 一致）。
 
+## §809 afade 按采样格式计算、WAV 头的单/立体声规则（2026-12-14）
+
+- 接 §808 末尾记的三处旧差异，这一片修了两处，第三处查清了原因、留给下一片。
+- **`afade` 淡入段每个采样差 1 个最低位**。原因：参考不重采样，直接在输入的采样格式里做淡入，`d[k] = s[k] * gain` 赋给 `int16_t` 时 C 的转换是**向零截断**；我们一律用双精度算，输出时再四舍五入。参考输出成 f64 看全是 `整数/32768`，这是定位的依据。
+  - 修法：`PcmFade::apply` 增加 `domain~` 和 `double~`。s16 域（含 u8 输入，`afade` 不收 u8，参考先转 s16）乘 32768 后向零截断；s32 域乘 2^31 后向零截断；float 域每个乘积舍入到 float；双精度不动。
+  - s32 域截断后的值在 2^31 网格上，输出到 s16 时参考是**右移**不是舍入，所以复用 biquad 在 s32 跑完后的那套结尾处理（`int32_biquad` 加上 `Fade` 且域为 `Signed32` 的条件）。
+  - 双精度输入接 `volume` 以后是 float：`volume` 的单精度模式只收 flt，参考把双精度转成了单精度。所以 `double=` 的条件是「源是双精度且前面没有 `volume`」。这一条是实测出来的，别的滤镜在双精度输入上是否也转单精度没有逐个测。
+  - 帧级细节不用管：整帧在淡入区间之前时参考写静音、之后原样通过，和逐采样乘增益再截断的结果相同（整数的 1 倍截断不变）。
+- **`stereotools` 只有 WAV 的 `fmt ` 块不同**。原因：WAV 写入器（`restricted/format_encode/wav_mux.mbt`）的规则是「给了声道掩码就写 40 字节的扩展头」，上游 `ff_put_wav_header` 是「布局不是单声道也不是立体声、采样率大于 48000、或整数样本宽于 16 位（float 除外）才写扩展头」。别的链没暴露，是因为输入是普通头、掩码一路是 0；`stereotools` 把掩码设成了立体声。
+  - 修法：按上游的三个条件重写。后两个条件要求有布局可写，所以只在给了掩码时生效（没给掩码的 24 位单声道仍是普通头，原有 4 个测试依赖这一点，没动）。
+  - 连带修了一处旧的差异：普通头的输入没有掩码，采样率大于 48000 时参考在扩展头里写默认布局，我们写 0。现在 `cmd/decode-audio/main.mbt` 在写输出文件前，给没有声明布局的流补上声道数的默认布局（`DecodedAudio::with_channel_mask`）。
+- **对拍**（`scratch/vd/cmp_fx4.py`、`cmp_any.py`）：`afade` 6 种曲线 × 6 种输入（s16 立体声、u8 单声道、s24、f32、f64、s16 单声道）加 `volume`/`lowpass`/`highpass=r=s16|s32` 前后接 `afade`、`stereotools` 3 种，共 58 条全部逐字节一致（改前其中 s16、u8、s24 输入的 24 条 `afade` 都不一致）。64 kHz 输入的 `anull`、`volume`、`highpass` 也一致了。§808 的 24 条链里 11 条由不一致变一致，剩下 `asoftclip` 的 3 条见下。`scratch/small_fx/` 212 条仍是 25 条旧差异（acontrast 5、earwax u8 1、afreqshift 7、adynamicequalizer 12），和改前相同。
+- **`asoftclip` 的几十个采样差 1 个最低位：原因查清，没修**。参考对整数输入自动插入重采样，走的是 `asoftclip` 的**单精度**路径（`filter_flt`），我们只有双精度路径。另外它的默认曲线是 `tanh` 不是 `hard`（上游枚举 `ASC_HARD = -1`，默认值 0 是 `ASC_TANH`）。要对上需要先移植 glibc 的单精度函数：`tanhf`、`atanf`、`powf`、`expf`、`sinf`、`erff`。这些同样能消掉 acontrast（`sinf`）、afreqshift、adynamicequalizer 的 1 LSB 旧差异，建议作为下一片。
+- 顺带发现的缺口（未处理）：命令行不支持 `volume=precision=…`，也不支持 `aformat=sample_fmts=…`。
+- 这次踩的坑：
+  - 只抄上游规则的一半会制造新差异：先只改了单/立体声这一条，64 kHz 立体声立刻从一致变成不一致。改 WAV 头这类规则前，把上游的条件整段读完。
+  - 对拍脚本把旧输出改名留存时用了固定后缀，第二次运行因文件已存在而崩，之后的「结果」是上一次留下的文件。改名要带进程号，脚本崩了要重跑，别看半截输出下结论。
+  - Git Bash 的 heredoc 会吃 `\n` 和 `\x`，又一次：往文件里写带转义的 Python 一律先用 Write 工具落盘再执行。
+  - 参考的单/双精度路径可以从「输出成 f64 后看数值的粒度」判断：都在 2^-15 的整数倍上是 s16 路径，在 float 尾数粒度上是单精度路径。
+- 测试：`cmd/decode-audio/audio_effect_options_wbtest.mbt` 加 1 个（s16/s32 截断、float 舍入、双精度保留），`libavformat/wav_mux_wbtest.mbt` 加 1 个（7 种头）。回归见提交说明。
+
 

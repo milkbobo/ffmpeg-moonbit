@@ -49,6 +49,15 @@ pub fn DecodedAudio::channel_mask(self : DecodedAudio) -> UInt32 {
 }
 
 ///|
+/// The same stream carrying another channel layout mask.
+pub fn DecodedAudio::with_channel_mask(
+  self : DecodedAudio,
+  channel_mask~ : UInt32,
+) -> DecodedAudio {
+  { ..self, channel_mask }
+}
+
+///|
 /// Replace the PCM, the sample rate and the channel layout of a decoded
 /// stream at once, as a filter chain that changes the tempo or the
 /// layout does. The channel count follows the planes, and the duration

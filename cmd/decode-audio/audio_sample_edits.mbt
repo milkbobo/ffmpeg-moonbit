@@ -947,10 +947,11 @@ fn decode_audio_apply_edits(
       }
       _ => ()
     }
-    // Only a biquad or aiir that just ran in s32 leaves a value the
+    // Only a biquad, aiir or fade that just ran in s32 leaves a value the
     // output shifts.
     int32_biquad = (edit is Biquad(_) && biquad_precision is Int32) ||
-      (edit is AIir(options) && options.precision is I32)
+      (edit is AIir(options) && options.precision is I32) ||
+      (edit is Fade(_) && domain is Signed32)
     // `acrossover` in `precision=auto` runs in the format of its input.
     let mut crossover_precision : @avfilter.AudioBiquadPrecision = Float
     if edit is ACrossover(options) {
@@ -1051,7 +1052,15 @@ fn decode_audio_apply_edits(
       Reverse => @avfilter.audio_reverse(samples)
       Loop(count, size, start) =>
         @avfilter.audio_loop(samples, count~, size~, start~)
-      Fade(fade) => fade.apply(samples, rate)
+      // `volume` takes float from a double source, so the chain is float
+      // from there on.
+      Fade(fade) =>
+        fade.apply(
+          samples,
+          rate,
+          domain~,
+          double=source_double && !edits[:index].any(edit => edit is Volume(_)),
+        )
       Echo(taps, in_gain~, out_gain~) =>
         @avfilter.audio_echo(samples, taps, sample_rate=rate, in_gain~, out_gain~)
       Dynamics(effect) => effect.apply(samples, sample_rate=rate)

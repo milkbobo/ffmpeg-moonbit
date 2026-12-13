@@ -656,7 +656,16 @@ fn main raise {
   } else {
     summary
   }
-  for (path, audio) in decode_audio_output_files(audio, edits, output, bands~) {
+  // The reference's graph gives a stream without a declared layout the
+  // default layout of its channel count, and the WAV header shows it.
+  let output_audio = if audio.channel_mask() == 0U {
+    audio.with_channel_mask(
+      channel_mask=@avfilter.av_channel_layout_default(audio.channels),
+    )
+  } else {
+    audio
+  }
+  for (path, audio) in decode_audio_output_files(output_audio, edits, output, bands~) {
     let bytes = try {
       match format {
         "dfpwm" => audio.to_dfpwm()

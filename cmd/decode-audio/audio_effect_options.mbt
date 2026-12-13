@@ -165,6 +165,8 @@ fn PcmFade::apply(
   self : PcmFade,
   samples : Array[Array[Double]],
   rate : Int32,
+  domain~ : PcmDomain = Floating,
+  double~ : Bool = false,
 ) -> Result[Array[Array[Double]], String] raise {
   let start = match self.start_time {
     Some(Microseconds(time)) if time != 0L =>
@@ -182,7 +184,7 @@ fn PcmFade::apply(
     )
   }
   let output = samples.map(plane => plane.copy())
-  @avfilter.audio_fade_curve(
+  let faded = @avfilter.audio_fade_curve(
     output,
     self.direction,
     start=start.to_int(),
@@ -190,5 +192,32 @@ fn PcmFade::apply(
     curve=self.curve,
     silence=self.silence,
     unity=self.unity,
-  ).map(_ => output)
+  )
+  if faded is Err(message) {
+    return Err(message)
+  }
+  // `afade` multiplies in the sample format of its link and the C conversion
+  // to an integer truncates toward zero; the float path rounds to float.
+  // The filter takes no u8, so that input is faded as s16.
+  let scale = match domain {
+    Unsigned8 | Signed16 => Some(32768.0)
+    Signed32 => Some(2147483648.0)
+    _ => None
+  }
+  if scale is Some(scale) {
+    for plane in output {
+      for i in 0..<plane.length() {
+        let value = plane[i] * scale
+        plane[i] = (if value >= 0.0 { value.floor() } else { value.ceil() }) /
+          scale
+      }
+    }
+  } else if !double {
+    for plane in output {
+      for i in 0..<plane.length() {
+        plane[i] = Float::from_double(plane[i]).to_double()
+      }
+    }
+  }
+  Ok(output)
 }

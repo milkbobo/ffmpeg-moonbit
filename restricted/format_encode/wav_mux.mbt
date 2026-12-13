@@ -29,8 +29,9 @@ pub(all) struct WavMuxer {
 
 ///|
 /// Create a PCM WAV writer. 8-bit samples are unsigned (WAV convention);
-/// 16/24/32-bit samples are signed. A non-zero `channel_mask` or more than two
-/// channels selects WAVE_FORMAT_EXTENSIBLE. `rf64=true` switches the container
+/// 16/24/32-bit samples are signed. More than two channels, a channel mask
+/// other than mono and stereo, a rate above 48000 or integer samples wider
+/// than 16 bits selects WAVE_FORMAT_EXTENSIBLE. `rf64=true` switches the container
 /// header to RF64 (the payload layout is unchanged); `big_endian=true` writes
 /// a `RIFX` file (only plain 16-byte WAVEFORMAT, so no extensible layout).
 pub fn wav_muxer_new(
@@ -65,12 +66,19 @@ pub fn wav_muxer_new(
   if big_endian && bext is Some(_) {
     return Err("EINVAL: RIFX cannot carry a little-endian bext chunk")
   }
+  // `ff_put_wav_header`: a layout other than mono and stereo, a rate above
+  // 48000 or integer samples wider than 16 bits selects the extensible
+  // header. The last two need a layout to write.
+  let mono_or_stereo = (channel_mask == 0x3U && channels == 2) ||
+    (channel_mask == 0x4U && channels == 1)
+  let other_layout = channel_mask != 0U && !mono_or_stereo
+  let wide = channel_mask != 0U && (sample_rate > 48000 || (bits > 16 && !float))
   Ok({
     sample_rate,
     channels,
     bits,
     channel_mask,
-    extensible: channels > 2 || channel_mask != 0U,
+    extensible: channels > 2 || other_layout || wide,
     float_samples: float,
     companding,
     rf64,

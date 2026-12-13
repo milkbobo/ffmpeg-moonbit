@@ -305,3 +305,35 @@ test "wav muxer: RIFX 8-bit payload stays endian-neutral" {
   assert_eq(demux.format.codec, "pcm_u8")
   assert_eq(demux.data_size, 3L)
 }
+
+///|
+test "wav muxer: only layouts other than mono and stereo go extensible" {
+  // (rate, channels, bits, mask, float, fmt size, format tag, channel mask)
+  let cases : Array[(Int32, Int32, Int32, UInt32, Bool, Int32, Int32, UInt32)] = [
+    (44100, 2, 16, 0x3U, false, 16, 1, 0U),
+    (44100, 1, 16, 0x4U, false, 16, 1, 0U),
+    (44100, 2, 32, 0x3U, true, 16, 3, 0U),
+    (64000, 2, 16, 0x3U, false, 40, 0xFFFE, 0x3U),
+    (44100, 2, 24, 0x3U, false, 40, 0xFFFE, 0x3U),
+    (44100, 1, 16, 0x2U, false, 40, 0xFFFE, 0x2U),
+    (44100, 1, 24, 0U, false, 16, 1, 0U),
+  ]
+  for case in cases {
+    let mux = wav_muxer_new(
+      case.0,
+      case.1,
+      case.2,
+      channel_mask=case.3,
+      float=case.4,
+    ).unwrap()
+    mux.write_samples([0][:])
+    let bytes = mux.finish()
+    // The `fmt ` size and the format tag; the masks of the cases fit a byte.
+    assert_eq(bytes[16].to_int(), case.5)
+    assert_eq(bytes[17:20], Bytes::from_array([0, 0, 0]))
+    assert_eq(bytes[20].to_int() + bytes[21].to_int() * 256, case.6)
+    if case.5 == 40 {
+      assert_eq(bytes[40].to_int(), (case.7 & 0xFFU).reinterpret_as_int())
+    }
+  }
+}
