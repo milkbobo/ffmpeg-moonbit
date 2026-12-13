@@ -377,7 +377,7 @@ fn aiir_vector_rint(value : Double) -> Int {
 ///|
 /// The s32 sample a PCM value holds, as `biquad_shift_s32` computes it.
 fn aiir_vector_s32(value : Double) -> Int64 {
-  let magic = 4503599627370496.0
+  let magic = 6755399441055744.0
   ((value * 2147483648.0 + magic) - magic).to_int64()
 }
 

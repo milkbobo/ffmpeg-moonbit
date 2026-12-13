@@ -1937,7 +1937,9 @@ fn pcm_parse_set_samples(options : String) -> PcmEdit raise {
 ///|
 /// The s32 sample a PCM value in [-1, 1) holds.
 fn biquad_shift_s32(value : Double) -> Int64 {
-  let magic = 4503599627370496.0
+  // 1.5 * 2^52: the sum stays in [2^52, 2^53), where a double holds
+  // every integer, whichever sign the value has.
+  let magic = 6755399441055744.0
   ((value * 2147483648.0 + magic) - magic).to_int64()
 }
 

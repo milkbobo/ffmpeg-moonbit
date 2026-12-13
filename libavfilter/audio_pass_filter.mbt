@@ -211,7 +211,9 @@ fn biquad_direct_double(
 ///|
 /// `lrint` of a small value: nearest integer, halfway cases to even.
 fn biquad_lrint(value : Double) -> Int64 {
-  let magic = 4503599627370496.0
+  // 1.5 * 2^52: the sum stays in [2^52, 2^53), where a double holds
+  // every integer, whichever sign the value has.
+  let magic = 6755399441055744.0
   ((value + magic) - magic).to_int64()
 }
 

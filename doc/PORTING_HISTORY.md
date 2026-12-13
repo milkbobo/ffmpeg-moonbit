@@ -21374,3 +21374,12 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 测试：库内 1 个（−100 dBFS 的信号打到上限、空输入、不支持的采样率），解析 1 个，向量 1 个（`audio_replaygain_vectors_wbtest.mbt`，对参考的 −16.20 dB / 0.999908）。
 - 回归：`libavfilter` wasm 227/227、wasm-gc 226/226；`cmd/decode-audio` 两目标各 133/133；`moon check` 0 error、警告 260 不变。
 - 没做的：表外采样率的自动重采样；`amix`；多输出与 FFT 家族的设计仍等确认。
+
+## §803 修复：共用取整函数对负数舍错（2026-12-13）
+
+- 起因是 §797 留下的已知差异：`volume=0.001,volumedetect` 的均值差 0.1 dB。排查过程：`ashowinfo` 的校验和证明 `volume` 之后的浮点样本与参考逐位相同；参考输出 s16 时逐样本等于「四舍五入」；但我的 volumedetect 数出来总是少几十个样本。在库测试里对同一批 float 值逐个比，才定位到共用的 `biquad_lrint`。
+- 根因：`((value + 2^52) - 2^52)` 这个取整技巧，只在和落在 [2^52, 2^53) 时每个整数都能被 double 精确表示。**负数加上 2^52 后落在 [2^51, 2^52)，那里 double 的间隔是 0.5**，负数被舍到最近的 0.5，再 `to_int64` 向零截断。−32.554 得 −32（应为 −33），负数里小数部分落在 (0.5, 0.75) 的都错，约占全部样本的 1/16。正数不受影响，所以只有「负的、非整数的」输入才会暴露：biquad、aiir、hdcd 的大多数调用喂的是整数或非负数，之前的对拍才没发现。
+- 修复：魔数改成 `2^52 + 2^51`（6755399441055744.0），和落在 [2^52, 2^53)，正负都对，适用范围 |value| < 2^51。改了四处：`biquad_lrint`（`audio_pass_filter.mbt`，11 处调用：biquad、aiir、hdcd、astats、drmeter、volumedetect）、`dynaudnorm_llrint`（`audio_dynaudnorm.mbt`）、CLI 的 `biquad_shift_s32`（`audio_sample_edits.mbt`）、`audio_aiir_vectors_test.mbt` 里照抄的测试辅助函数。
+- volumedetect 的量化改成先收窄到 float 再取整（上游的链路是 flt 再转 s16），与参考一致。
+- 验证：volumedetect 对拍 19 组全部一致（含此前对不上的 `volume=0.001`、`volume=0.0001`、`volume=0.7` 链）；biquad 套件 427 条链先跑基线（6 条差异）再跑修复后（5 条，少的那条是 `aresample=22050,treble=g=4`，无新增）；aiir 套件 42 条链 1 条差异（`aiir,aresample=22050`，差 1 个单位，没有修改前的基线，与 biquad 套件里已知的重采样差异同类）；astats、ashowinfo、replaygain 抽查 9 组一致。单元测试：`libavfilter` wasm 227/227、wasm-gc 226/226；`cmd/decode-audio` 两目标各 133/133；`libavformat` 两目标各 1386/1386；`libswresample` 两目标各 25/25；`libavcodec` wasm-gc 598/598，**wasm 目标超过 15 分钟没跑完，没有结果**（这个包不引用被改的函数）。`moon check` 0 error、警告 260 不变。
+- 教训两条：(1) 「加魔数」取整只对 |x| < 2^51 且用 1.5·2^52 时正负都对，自己第一次改还把常数算成了 3·2^52（落在间隔为 2 的区间），对拍立刻变差才发现；(2) 清理调试代码不要按「从 A 到 B 全删」切片，这次把循环收尾和提前返回一起删了，从提交里取回文件重做才对。用 `zcode-trash` 删探针测试文件。

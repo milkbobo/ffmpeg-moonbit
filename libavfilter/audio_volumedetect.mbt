@@ -25,7 +25,9 @@ pub fn audio_volumedetect(
   let histogram = Array::make(0x10000, 0L)
   for plane in samples {
     for value in plane {
-      let pcm = biquad_lrint(value * 32768.0)
+      // The float link is converted to the nearest 16-bit sample as
+      // swresample does it: halfway cases to even.
+      let pcm = astats_llrint(Float::from_double(value).to_double() * 32768.0)
       let pcm = if pcm > 0x7fffL { 0x7fffL } else if pcm < -0x8000L { -0x8000L } else { pcm }
       histogram[(pcm + 0x8000L).to_int()] += 1L
     }
