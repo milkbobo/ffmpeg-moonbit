@@ -238,6 +238,7 @@ priv enum PcmEdit {
   Join(Int32, UInt32, Array[@avfilter.AudioJoinMap])
   ChannelMap(String, UInt32)
   ChannelSplit(UInt32, Array[Int], Array[Int])
+  ACrossover(@avfilter.ACrossoverOptions)
   Volume(Double)
   SetRate(Int32)
   Tempo(Double)
@@ -709,6 +710,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "ashowinfo" ||
       name == "replaygain" ||
       name == "channelsplit" ||
+      name == "acrossover" ||
       name == "asisdr" ||
       name == "apsnr" ||
       name == "amultiply" ||
@@ -793,6 +795,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "amerge" | "join" => pcm_parse_merge(name, options)
       "channelmap" => pcm_parse_channelmap(options)
       "channelsplit" => pcm_parse_channelsplit(options)
+      "acrossover" => pcm_parse_acrossover(options)
       "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" | "lowshelf" | "highshelf" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
@@ -827,9 +830,13 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
     }
     edits.push(edit)
   }
-  if edits.any(edit => edit is ChannelSplit(_, _, _)) &&
-    !(edits[edits.length() - 1] is ChannelSplit(_, _, _)) {
-    fail("decode-audio: channelsplit has several outputs and must be the last filter")
+  // The two filters with several outputs end the chain: nothing follows.
+  let multi = fn(edit : PcmEdit) { edit is ChannelSplit(_, _, _) || edit is ACrossover(_) }
+  if edits.any(edit => multi(edit)) &&
+    !multi(edits[edits.length() - 1]) {
+    fail(
+      "decode-audio: channelsplit and acrossover have several outputs and must be the last filter",
+    )
   }
   edits
 }
@@ -878,6 +885,7 @@ fn decode_audio_apply_edits(
   integer_output~ : Bool,
   source_domain~ : PcmDomain? = None,
   sidechain~ : @avf.DecodedAudio? = None,
+  bands~ : Array[Array[Array[Array[Double]]]] = [],
 ) -> @avf.DecodedAudio raise {
   if edits.is_empty() {
     return audio
@@ -911,7 +919,8 @@ fn decode_audio_apply_edits(
     edit is ARLS(..) ||
     edit is Sdr(_) ||
     edit is AStats(..) ||
-    edit is AShowInfo) {
+    edit is AShowInfo ||
+    (edit is ACrossover(options) && options.precision is None)) {
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
@@ -942,6 +951,14 @@ fn decode_audio_apply_edits(
     // output shifts.
     int32_biquad = (edit is Biquad(_) && biquad_precision is Int32) ||
       (edit is AIir(options) && options.precision is I32)
+    // `acrossover` in `precision=auto` runs in the format of its input.
+    let mut crossover_precision : @avfilter.AudioBiquadPrecision = Float
+    if edit is ACrossover(options) {
+      crossover_precision = match options.precision {
+        Some(precision) => precision
+        None => if auto_formats[index] is Some(DblP) { Double } else { Float }
+      }
+    }
     let result = match edit {
       Null => Ok(samples)
       VolumeDetect => {
@@ -1127,6 +1144,21 @@ fn decode_audio_apply_edits(
             float_after=false,
           ) {
           Ok(converted) => @avfilter.audio_channelsplit(converted, map~)
+          Err(error) => Err(error)
+        }
+      // The bands leave as one stream each; the caller writes them out.
+      ACrossover(options) =>
+        match
+          @avfilter.audio_acrossover(
+            samples,
+            options~,
+            precision=crossover_precision,
+            sample_rate=rate,
+          ) {
+          Ok(split) => {
+            bands.push(split)
+            Ok(samples)
+          }
           Err(error) => Err(error)
         }
       ChannelMap(map, out_mask) => {
@@ -1914,7 +1946,7 @@ fn decode_audio_apply_edits(
           I16 => Signed16
           _ => Floating
         }
-      AMultiply | AXCorrelate(..) | AAP(..) => domain = Floating
+      AMultiply | AXCorrelate(..) | AAP(..) | ACrossover(_) => domain = Floating
       VirtualBass(..) => {
         domain = Floating
         mask = @avfilter.AV_CH_LAYOUT_2POINT1

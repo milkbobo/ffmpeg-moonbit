@@ -403,9 +403,16 @@ fn main raise {
   if silence_mono && silence is None {
     fail("decode-audio: --silencedetect-mono requires --silencedetect")
   }
-  if output == "" && edits.any(edit => edit is ChannelSplit(_, _, _)) {
+  if output == "" &&
+    edits.any(edit => edit is ChannelSplit(_, _, _) || edit is ACrossover(_)) {
     fail(
-      "decode-audio: channelsplit writes one file per channel; it requires --output",
+      "decode-audio: channelsplit and acrossover write one file per output; they require --output",
+    )
+  }
+  if (fade_in is Some(_) || fade_out is Some(_)) &&
+    edits.any(edit => edit is ACrossover(_)) {
+    fail(
+      "decode-audio: acrossover writes its bands before the fades; drop --fade-in and --fade-out",
     )
   }
   let uses_sidechain = edits.any(edit =>
@@ -631,12 +638,15 @@ fn main raise {
       )
     None => None
   }
+  // A chain ending in `acrossover` leaves one plane set per band here.
+  let bands = []
   let edited = decode_audio_apply_edits(
     audio,
     edits,
     integer_output=decode_audio_integer_output(format),
     source_domain=if has_mix && merge_edit is None { Some(Floating) } else { None },
     sidechain~,
+    bands~,
   )
   pcm_stat_flush()
   let audio = decode_audio_apply_fades(edited, fade_in, fade_out)
@@ -646,7 +656,7 @@ fn main raise {
   } else {
     summary
   }
-  for (path, audio) in decode_audio_output_files(audio, edits, output) {
+  for (path, audio) in decode_audio_output_files(audio, edits, output, bands~) {
     let bytes = try {
       match format {
         "dfpwm" => audio.to_dfpwm()
@@ -774,11 +784,13 @@ fn main raise {
 ///|
 /// The files `--output` stands for. A chain ending in `channelsplit` has
 /// one mono output per requested channel; each goes to its own file,
-/// the channel name inserted before the extension of `out.wav`.
+/// the channel name inserted before the extension of `out.wav`. One
+/// ending in `acrossover` has one output per band, named by number.
 fn decode_audio_output_files(
   audio : @avf.DecodedAudio,
   edits : Array[PcmEdit],
   output : String,
+  bands~ : Array[Array[Array[Array[Double]]]],
 ) -> Array[(String, @avf.DecodedAudio)] raise {
   if output == "" {
     return []
@@ -797,6 +809,22 @@ fn decode_audio_output_files(
             [streams[files.length()]],
             sample_rate=audio.sample_rate(),
             channel_mask=if index == 2 { 0U } else { 1U << index },
+          ),
+        ),
+      )
+    }
+    return files
+  }
+  if last >= 0 && edits[last] is ACrossover(_) && bands.length() == 1 {
+    let files = []
+    for band in bands[0] {
+      files.push(
+        (
+          pcm_split_output_path(output, files.length().to_string()),
+          audio.with_pcm_layout(
+            band,
+            sample_rate=audio.sample_rate(),
+            channel_mask=audio.channel_mask(),
           ),
         ),
       )

@@ -21393,10 +21393,30 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - 布局转换放在 `channelsplit` 的紧前面（上游在这里自动插 `aformat`），为此把原来 `aformat` 那段逻辑抽成 `pcm_remap_layout`，两处共用。我第一版照 `stereotools` 那些滤镜的做法把转换插在链的最前面，`volume=0.5,volumedetect,channelsplit` 这类链的信号就不对了。
 - 修了两个自己写出来的 bug：`all` 模式下输出按「第几个平面」取名（`channel_layout=mono` 得到 `o_FL.wav`），改成取布局里那个声道；库函数已经按请求顺序重排了平面，主程序又按旧顺序取名，`channels=FR+FL` 的两个文件内容装反了。
 - 同一个声道取两次（`channels=FR+FR`）：上游的滤镜初始化接受，但两路输出写文件会互相覆盖，这里直接报错。
-- 对拍：`python scratch/vd/cmp_cs.py 文件 链 …`，按声道配对，比较 `fmt` 和 `data` 块（参考多写一个带编码器标签的 LIST 块）。45 组里 41 组一致，其中 14 组是两边都报错（`FC` 不在立体声里、`channels=0`、空串、小写声道名、不认识的选项、`channelsplit` 后面还有滤镜等）。剩下的 5 组是已知差异：
+- 对拍：`python scratch/vd/cmp_cs.py 文件 链 …`，按声道配对，比较 `fmt` 和 `data` 块（参考多写一个带编码器标签的 LIST 块）。按 §805 更正后的脚本重跑 49 组：29 组逐字节一致，11 组两边都报错，9 组有差异（`FC` 不在立体声里、`channels=0`、空串、小写声道名、不认识的选项、`channelsplit` 后面还有滤镜等）。其中 4 组是原先记下的已知差异：
   1. `in_dbl_stereo.wav`（f64 源）：约四分之一的样本差 1（例如 −10492.31 参考 −10493，这里 −10492）。不带 `channelsplit` 的 `anull`、`ashowinfo` 都一致，参考自己用 `pan` 输出单声道也一致，只有经 `channelsplit` 出来的单声道流不一样。我在 `libswresample` 里没找到这条取整规则（C 路径是 `lrint`，命令行工具也没开抖动），没继续追。
   2. `in_u8_mono.wav` 转 `channel_layout=stereo`：参考在 u8 里混音（输出是 256 的倍数），这里在 s16 里混。库里的 `audio_remap` 没有 u8 域。不带 `channelsplit` 的 `aformat=channel_layouts=stereo` 两边一致，因为那时参考也在 s16 里混。
   3. `in_s16_51.wav` 配 `channel_layout=FR+FL`：约一成样本差 1。参考自己这里和 `channel_layout=stereo` 的输出就不一样（声道列表是 CUSTOM 顺序，走另一条混音路径），本项目没有这条路径。
   4. `in_s16_mono.wav` 配 `volume=0.5,volumedetect,channelsplit`：约一成样本差 1。上游的 `volumedetect` 把样本收成 s16 往下传，这里的 `VolumeDetect` 只拿 s16 值算统计、样本仍是浮点，后面的混音就从没量化的值出发。这是既有行为，不带 `channelsplit` 时被导出时的取整盖住了；改成真量化会影响别的链，没有在这片里动。
+  5. 这 5 组是 §805 更正对拍脚本后新查出来的。`channelsplit=FR`、`channel_layout=FL`、5.1 配 `channel_layout=0x8`：布局是单个非中央声道，输入要先混音过去，参考能做，这里的 `audio_remap` 混不到没有前置声道的布局，报错。
+  6. `channels=FR+FR`：上游的滤镜接受，两路输出映射到一个文件时写出一路 FR；这里直接报错。
+  7. `channel_layout=downmix`：上游的 `downmix` 是 DL、DR 两个声道，不是 FL、FR；这里把它当成普通立体声。
+
 - 测试：库内 3 个（选平面、声道不在布局里、布局字符串），解析 3 个（映射、拒绝的情况、输出文件名）。回归：`cmd/decode-audio` 两目标各 136/136；`libavfilter` wasm 230/230、wasm-gc 229/229；`moon check` 0 error、警告 260 不变。
 - 没做的：`acrossover`（也是多输出，输出按分频路数编号而不是按声道名，设计要另定）；FFT 家族；上面第 1、4 条差异的根因。
+
+## §805 多输出续：acrossover（2026-12-13）
+
+- 命令行设计（未获确认，沿用 §804 的做法）：`acrossover` 必须是链的最后一个滤镜并要求 `--output`，每个频带写一个文件，文件名在扩展名前加频带序号（`out.wav` 得到 `out_0.wav`、`out_1.wav`…，低频在前，和上游的输出端口名 `out0`、`out1` 一致）。不能和 `--fade-in`、`--fade-out` 一起用：频带是在淡化之前算出来的，与其悄悄丢掉淡化，不如报错。
+- 从 FFmpeg n9.0.3 移植 `af_acrossover.c`，代码在 `libavfilter/audio_acrossover.mbt`，接口是 `audio_acrossover(samples, options~, precision~, sample_rate~)`，返回「频带 × 平面 × 样本」，值在 −1..1。解析在 `cmd/decode-audio/audio_acrossover_options.mbt`。每个频带是级联的双二阶节：高通链把信号交给下一个频带，低通链留下本频带，再把后面各分频点的全通节叠上去对齐相位；阶数不是 4 的倍数时奇数频带取反。
+- 数值细节照搬：系数用 double 算，单精度路径再收窄成 float，状态也是 float，每个样本的乘加顺序和 C 一致（`in*b0 + z1`、`b1*in + z2 + a1*out`、`b2*in + a2*out`）。输入增益和频带增益的乘法在单精度路径里也是 float 乘。滤波状态按帧从零开始，本工具整段信号是一帧。
+- 分贝增益是 `expf`：参数先收窄成 float 再取指数。我第一版直接对 double 取指数再收窄，`gain=-6dB` 有 2 个样本差 1，改成和 `expf` 一样先收窄参数后一致。
+- `precision=auto` 取输入链路的格式：进了格式协商，f64 源走 double，其它走 float。
+- 对拍：`python scratch/vd/cmp_xo.py 文件 链 …`。成功用例 31 组：30 组逐字节一致（2 到 17 个频带、全部十档阶数、三种精度、分贝增益、多出的分频点和增益被忽略、f32/f64/s16/s24/u8/5.1 源、`volume` 和 `highpass` 之后）；剩下 1 组只差 WAV 头里的声道掩码（见下面第 2 条）。报错用例 16 组两边都报错（分频点非正、不递增、不是数字，增益不是数字或不是有限数，`3rd`、`order=11`、不认识的精度和选项，`level` 超范围，后面还有滤镜）。
+- 已知差异两条，都不是这片引入的：
+  1. `precision=double` 的系数可能差最后一位。MoonBit 的 `@math.cos` 不是正确舍入的：`cos(2π·700/8000)` 高精度值是 0.8526401643540922，参考（glibc）是这个值，这里是 0.8526401643540923，高 1 个最低位。单精度路径收窄后看不出来，双精度路径会带进输出的最后几位。向量测试里六阶那一组因此用 1e-13 的绝对容差，四阶那几组（单、双精度）逐位相等。这会影响所有用双精度算系数的滤镜，值得单独做一片「正确舍入的三角函数」。
+  2. 输入文件没有声道掩码时（`in_s16_51.wav`），参考按声道数猜一个布局写进 WAV 头（0x3f），这里写 0。普通输出也是这样（不带任何滤镜对比过），不是多输出特有的。
+- 测试：解析 3 个（选项、拒绝的情况、参考接受的写法），向量 3 个（四阶双精度、四阶单精度逐位相等，六阶双精度带容差）。回归：`cmd/decode-audio` 两目标各 142/142；`libavfilter` wasm 230/230、wasm-gc 229/229；`moon check` 0 error、警告 260 不变。
+- 对 §804 的更正：`cmp_cs.py` 原来在这边一个文件都没输出时，给参考配的滤镜图也是零路输出，参考必然失败，于是「两边都报错」里有假的。修好后（这边没有输出时，参考按 1 到 8 路逐一去试）重跑 49 组：29 组逐字节一致，11 组两边都报错，9 组有差异。差异里 4 组是 §804 已记的，另外 5 组是新查出来的，都补在 §804。
+- 没做的：FFT 家族；§804 和这里列的几条差异的根因（`@math.cos`、f64 源的单声道取整、u8 混音、`volumedetect` 不量化样本、混音到单个非中央声道）。
+
