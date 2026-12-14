@@ -140,6 +140,14 @@ priv enum PcmEdit {
     nb_samples~ : Int,
     softness~ : Double,
   )
+  ANEqualizer(Array[@avfilter.ANEqualizerBand])
+  ANlmdn(
+    strength~ : Double,
+    patch~ : Int64,
+    research~ : Int64,
+    smooth~ : Double,
+    output~ : @avfilter.AnlmdnOutput,
+  )
   ADynEq(
     threshold~ : Double,
     dfrequency~ : Double,
@@ -709,6 +717,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "adynamicequalizer" ||
       name == "mcompand" ||
       name == "anlms" ||
+      name == "anlmdn" ||
+      name == "anequalizer" ||
       name == "anlmf" ||
       name == "aiir" ||
       name == "aap" ||
@@ -780,6 +790,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "adynamicequalizer" => pcm_parse_adynamicequalizer(options)
       "mcompand" => pcm_parse_mcompand(options)
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
+      "anlmdn" => pcm_parse_anlmdn(options)
+      "anequalizer" => pcm_parse_anequalizer(options)
       "aiir" => pcm_parse_aiir(options)
       "aap" => pcm_parse_aap(options)
       "arls" => pcm_parse_arls(options)
@@ -1334,6 +1346,18 @@ fn decode_audio_apply_edits(
           adaptive~,
           nb_samples~,
           softness~,
+        )
+      ANEqualizer(bands) =>
+        @avfilter.audio_anequalizer(samples, bands~, sample_rate=rate)
+      ANlmdn(strength~, patch~, research~, smooth~, output~) =>
+        @avfilter.audio_anlmdn(
+          samples,
+          strength~,
+          patch~,
+          research~,
+          smooth~,
+          output~,
+          sample_rate=rate,
         )
       ADynEq(
         threshold~,
@@ -1947,6 +1971,8 @@ fn decode_audio_apply_edits(
             later is AFreqShift(..) ||
             later is ADynamicsSmooth(..) ||
             later is AFwtdn(..) ||
+            later is ANlmdn(..) ||
+            later is ANEqualizer(_) ||
             later is ADynEq(..) ||
             later is MCompand(_) ||
             later is ANLMS(..)
@@ -1991,7 +2017,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | AFwtdn(..) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
+      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
         domain = Floating
       // aiir forces the sample format of its links to its precision.
       AIir(options) =>

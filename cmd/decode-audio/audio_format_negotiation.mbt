@@ -163,6 +163,10 @@ fn pcm_edit_formats(
     Chorus(_) => ([FltP, S32], None)
     Phaser(..) => ([Dbl, DblP, Flt, FltP, S32, S32P, S16, S16P], None)
     ANLMS(..) => ([FltP, DblP], None)
+    // anlmdn works on float planes only.
+    ANlmdn(..) => ([FltP], None)
+    // anequalizer works on double planes only.
+    ANEqualizer(_) => ([DblP], None)
     // aiir forces the format of its links to its precision.
     AIir(options) =>
       (

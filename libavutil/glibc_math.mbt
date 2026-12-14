@@ -287,6 +287,81 @@ pub fn av_exp(x : Double) -> Double {
 }
 
 ///|
+/// 2^x, bit for bit as the reference platform's `exp2` (`e_exp2.c`).
+pub fn av_exp2(x : Double) -> Double {
+  let ux = x.reinterpret_as_uint64()
+  let abstop = (ux >> 52) & 0x7FFUL
+  let mut special = false
+  if abstop < 0x3C9UL || abstop >= 0x408UL {
+    // Below 2^-54 the result is 1 + x.
+    if abstop < 0x3C9UL {
+      return 1.0 + x
+    }
+    if abstop >= 0x409UL {
+      if ux == 0xFFF0000000000000UL {
+        return 0.0
+      }
+      if abstop >= 0x7FFUL {
+        return 1.0 + x
+      }
+      if ux >> 63 == 0UL {
+        return 0x7FF0000000000000UL.reinterpret_as_double()
+      } else if ux >= 0xC090DC0000000000UL {
+        return 0.0
+      }
+    }
+    if (ux << 1) > (0x408D000000000000UL << 1) {
+      // |x| > 928 takes the special path.
+      special = true
+    }
+  }
+  // exp2(x) = 2^(k/N) * 2^r, with x = k/N + r and |r| <= 1/2N.
+  let kd = x + exp2_shift
+  let ki = kd.reinterpret_as_uint64()
+  let kd = kd - exp2_shift
+  let r = x - kd
+  let idx = (2UL * (ki % 128UL)).to_int()
+  let tail = exp_table[idx].reinterpret_as_double()
+  let sbits = exp_table[idx + 1] + (ki << 45)
+  let r2 = r * r
+  // The reference build contracts nothing here: plain products and sums
+  // in the source order.
+  let tmp = tail +
+    r * exp2_c1 +
+    r2 * (exp2_c2 + r * exp2_c3) +
+    r2 * r2 * (exp2_c4 + r * exp2_c5)
+  if special {
+    return exp2_specialcase(tmp, sbits, ki)
+  }
+  let scale = sbits.reinterpret_as_double()
+  scale + scale * tmp
+}
+
+///|
+/// The large and small results of `exp2`, where the scale's exponent does
+/// not fit; plain arithmetic, as the reference's `specialcase` compiles.
+fn exp2_specialcase(tmp : Double, sbits_ : UInt64, ki : UInt64) -> Double {
+  if (ki & 0x80000000UL) == 0UL {
+    // The exponent overflowed by one.
+    let scale = (sbits_ - (1UL << 52)).reinterpret_as_double()
+    return 2.0 * (scale + scale * tmp)
+  }
+  // Subnormal results are rounded before they are scaled down.
+  let scale = (sbits_ + (1022UL << 52)).reinterpret_as_double()
+  let mut y = scale + scale * tmp
+  if y < 1.0 {
+    let lo_ = (scale - y) + scale * tmp
+    let hi = 1.0 + y
+    let lo = (1.0 - hi) + y + lo_
+    y = (hi + lo) - 1.0
+    if y == 0.0 {
+      y = 0.0
+    }
+  }
+  2.2250738585072014e-308 * y
+}
+
+///|
 /// log(c) + k ln 2 + log1p(z / c - 1) for `pow`: the rounded value and a
 /// tail of about 15 more bits. `ix` is the bits of z scaled to
 /// [0x1.69555p-1, 0x1.69555p0), with the exponent carried in `ix`.

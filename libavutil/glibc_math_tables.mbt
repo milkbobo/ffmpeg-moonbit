@@ -145,6 +145,26 @@ let exp_invln2_n : Double = 184.6649652337873
 let exp_negln2hi_n : Double = -0.005415212348111709
 let exp_negln2lo_n : Double = -1.2864023111638346e-14
 let exp_shift : Double = 6755399441055744.0
+
+///|
+/// The shift and the five polynomial coefficients of `exp2` (`e_exp2.c`,
+/// `e_exp_data.c`); it shares the table above.
+let exp2_shift : Double = 52776558133248.0
+
+///|
+let exp2_c1 : Double = 0.6931471805599453
+
+///|
+let exp2_c2 : Double = 0.24022650695909065
+
+///|
+let exp2_c3 : Double = 0.0555041086686087
+
+///|
+let exp2_c4 : Double = 0.009618131975721055
+
+///|
+let exp2_c5 : Double = 0.0013332074570119598
 let exp_c2 : Double = 0.49999999999996786
 let exp_c3 : Double = 0.16666666666665886
 let exp_c4 : Double = 0.0416666808410674

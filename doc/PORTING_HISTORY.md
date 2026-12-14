@@ -21546,4 +21546,31 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - 新增 `cmd/decode-audio/audio_afwtdn_options_wbtest.mbt`（3 个测试：默认/具名选项、位置参数与小波别名、越界与未知选项拒绝）。
   - 回归：`libavutil` 84/74、`libavfilter` 237/236、`libswresample` 25/25、`cmd/decode-audio` 146/146、`libavformat` 1387/1387（wasm / wasm-gc 双目标全绿）；`moon check` 0 错误（警告 263 不变）；`check_port_notices.py` 通过。
 
+## §812 剩余音频滤镜清点，anlmdn、anequalizer 与 exp2（2026-12-14）
 
+- 接 §811，按用户要求继续迁完所有音频滤镜。先对照上游 n9.0.3 的 99 个 `af_*.c` 和 `cmd/decode-audio/audio_sample_edits.mbt` 的分发表逐个核实，用 grep 查每个文件对 `av_tx`/`AVTXContext` 和外部库头的引用，不靠记忆分类。剩余 22 个文件分三档（2 + 13 + 7）：
+  - **不需要 FFT 的只剩两个**：`anlmdn`（312 行）、`anequalizer`（642 行）。这一片做完。
+  - **需要 `libavutil/tx` 的 13 个**（约 8000 行）：按用到的变换分——float RDFT：`adrc`、`afftdn`、`afir`、`firequalizer`、`superequalizer`、`surround`；double RDFT：`adeclick`/`adeclip`、`afftdn`、`afir`；float FFT：`afftfilt`、`apsyclip`、`arnndn`、`aspectralstats`、`firequalizer`、`headphone`；`dialoguenhance` 经 `de_tx_init_float/double` 模板用 tx（单双精度两套，具体类型下一片读 `dialoguenhance_template.c` 核实）。仓库里目前没有任何 FFT/RDFT 代码。参考镜像的 x86 优化只有 `libavutil/x86/tx_float.asm`（float 的 FFT/RDFT），double 路径是纯 C；参考用 gcc 15 `-O3` 基线 x86-64 编译（无 fast-math、无 FMA），x86asm 开启。
+  - **依赖外部库，wasm 纯 MoonBit 不移植的 7 个**：`asr`（pocketsphinx）、`bs2b`（libbs2b）、`sofalizer`（libmysofa，另需解析 SOFA/HDF5，且用 AVTX）、`ladspa`、`lv2`、`rubberband`、`whisper`（whisper.cpp 模型）。
+  - 注意 `asr`、`bs2b` 两个曾被我误归为"无依赖"，是看头文件才改正的。
+- **anlmdn**（`libavfilter/audio_anlmdn.mbt`）：单精度 FLTP，整段 PCM 按上游 `activate` 的分块（每块 H = 2K+1 个采样）处理，输出长度等于输入长度。
+  - `window`/`cache` 两个缓冲来自 `ff_get_audio_buffer`，参考的帧池用 `av_buffer_allocz` 且 `av_samples_set_silence`，所以按全零建模，对拍证实。
+  - `compute_distance_ssd` 走 `x86/af_anlmdn.asm` 的 SSE 版本：2K+1 个平方差按下标模 4 分四条通道各自累加，再按 `(l1 + l3) + (l0 + l2)` 归约，不满 4 个的尾数逐个加。`compute_cache` 没有汇编版，走 C：`cache[v] + (-(d0*d0) + d1*d1)`。参考没开 FMA，全是普通 float 乘加。
+  - `weight_lut[i] = expf(-i / pdiff_lut_scale)` 用 §810 的 `av_expf`；K、S 用 `av_rescale`（44.1 kHz 下 K=88、S=265）。
+  - 选项 `patch`/`research` 是 `AV_OPT_TYPE_DURATION`：裸数字按**秒**解析（`p=1000` 是 1000 秒，超出 [1, 100] 毫秒的范围，参考同样报错），要用 `p=1ms`。复用了 `pcm_edit_seconds`。
+- **exp2**（`av_exp2`，`libavutil/glibc_math.mbt`）：`anequalizer` 的 `ff_exp10` 是 `exp2(M_LOG2_10 * x)`，glibc 2.43 的 `e_exp2.c` 和 `exp` 共用 `__exp_data.tab`，只多了 `exp2_shift = 0x1.8p52/N` 和 5 个多项式系数（加在 `glibc_math_tables.mbt`）。
+  - 融合方式：反汇编 `__exp2_finite` 里没有任何 `vfm*`，主路径是 `addsd`/`mulsd`/`subsd`，**全程不融合**；`specialcase` 的 `2 * (scale + scale*tmp)`、次正规分支的 hi/lo 也都是普通乘加。寄存器对照常量（e60c8=C1 … e60e8=C5）后确认求和次序和源码一致。
+  - 对拍：容器里 C 程序调 libm `exp2` 输出位，参数 180892 个（36 个特殊值及各 ±2 ulp、928/1024/-1075/2^-54/-1022 边界 ±60 ulp、[-1075, 1025] 随机 6 万、±0.06 内 2 万、次正规区 4 万、溢出边 4 万、±1e-17 内 2 万），先取 2747 个进 `libavutil/glibc_math_exp2_wbtest.mbt`（再多 wasm 报 `local count too large`）。第一版融合写法差 4 个最低位，改成不融合后全部一致。
+  - 这次踩的坑（又是抄常量）：`exp2_poly` 五个系数第一版抄错，`exp2_shift` 第一版写成 52776558133404（应为 …3248）。十六进制浮点常量一律用 `float.fromhex` 算出十进制再核对，别手抄。
+- **anequalizer**（`libavfilter/audio_anequalizer.mbt`）：DBLP 双精度，每个频段是四阶带通（两个二阶节直接 I 型级联），三种设计 Butterworth / Chebyshev I / II，公式按源码表达式原样搬（结合顺序决定舍入）。频段按上游顺序对整个声道依次处理，状态跨帧保留；`gain == 0`、频率不在 [0, 采样率/2]、声道越界的频段跳过。`curves` 的视频输出不移植，`curves=1` 报错，其它视频选项接受后忽略。
+  - 选项解析模拟 `sscanf("c%d f=%lf w=%lf g=%lf t=%d")`：`t=` 可选，解析失败退回默认 0；`t` 越界 `av_clip` 到 [0, 2]。`params=` 具名形式和位置形式都支持。
+- **docker 对拍**（`scratch/vd/cmp_anlmdn.py`，和 `cmp_any.py` 一样但不依赖 cygpath，会打印首个差异采样和差异数）：
+  - anlmdn 14 条链全部逐字节一致：默认、`o=i`、`o=n`、`s=0.01:m=5`、`p=1ms:r=2ms`、`o=n:s=0.1`、`s=10000:m=1`、位置参数、`p=50000us:r=100000us`（K=2400、S=4800）、u8/s24/f32/f64/s16 单声道/48 kHz 输入、前后接 `volume`。debug 版 wasm 跑 4 秒立体声默认参数约 9 秒。
+  - anequalizer 16 条链全部逐字节一致：三种设计、负增益、`g=0`、三个频段、`params=` 加视频选项、5.1 含越界频段、`t=9` 钳制、u8/s24/f32/f64、前后接 `volume`/`highpass`。
+- **测试**：`libavfilter/audio_anlmdn_vectors_test.mbt` 5 个（`scratch/vd/gen_anlmdn_vec.py`，f32 输出逐位比较）、`audio_anequalizer_vectors_test.mbt` 5 个（`gen_aneq_vec.py`，f64 逐位）、`cmd/decode-audio/audio_anlmdn_options_wbtest.mbt` 3 个、`audio_anequalizer_options_wbtest.mbt` 2 个、`libavutil/glibc_math_exp2_wbtest.mbt` 1 个。回归：`libavutil` 85/75、`libavfilter` 247/246、`libswresample` 25/25、`cmd/decode-audio` 151/151（wasm / wasm-gc 双目标全绿）；`moon check` 0 错误，警告 263 不变；`check_port_notices.py` 通过。
+- **没做的 / 下一片**：
+  - B 档 13 个 FFT 滤镜，建议顺序：先移植 `libavutil/tx` 的 double RDFT（纯 C，`fft_ct.c` + `rdft.c`，无汇编，和 §806 的做法一样对拍），用它做 `adeclick`/`adeclip`（688 行）；再做 float RDFT/FFT 的 `tx_float.asm` AVX2/SSE 内核模拟（像 §770 的 resample.asm 那样读汇编写），依次解锁 `superequalizer`(292)、`afftfilt`(369)、`adrc`(420)、`apsyclip`(550)、`afir`(656)、`headphone`(658)、`anequalizer` 之后的 `firequalizer`(837)、`afftdn`(1177)、`surround`(1310)、`arnndn`(1371，还要带 RNN 模型数据及其许可核对)、`aspectralstats`(524)。
+  - C 档 7 个不移植；`sofalizer` 既依赖 libmysofa 又用 AVTX，一并归入。
+  - 命令行仍不支持 `volume=precision=…`、`aformat=sample_fmts=…`（§809 记录）。
+  - `silencedetect` 的核心已在 `libavfilter/silence_detect.mbt`（供 `silenceremove` 用），但命令行分发表没有登记 `silencedetect` 这个名字（它只打日志，没有音频输出变化）；按需补一个只打日志的接线。
+  - 补测：`anequalizer` 的 `c0 == ±1` 分支（`f=0`、`f=22050`，三种设计）3 条链、`anlmdn=o=o` 1 条链，也都逐字节一致。
