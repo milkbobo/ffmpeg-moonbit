@@ -6,8 +6,25 @@ test "float transform rejects lengths outside its supported powers of two" {
     )
   }
   assert_true(
-    @libavutil.AvTxFloat::init(kind=AvTxRDFT, inv=true, len=4) is Err(_),
+    @libavutil.AvTxFloat::init(kind=AvTxRDFT, inv=true, len=2) is Err(_),
   )
+}
+
+///|
+test "four-point RDFT preserves DC and Nyquist bins through a round trip" {
+  let forward = @libavutil.AvTxFloat::init(kind=AvTxRDFT, inv=false, len=4).unwrap()
+  let inverse = @libavutil.AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=true,
+    len=4,
+    scale=0.25,
+  ).unwrap()
+  let spectrum : Array[Float] = Array::make(6, 0.0)
+  let output : Array[Float] = Array::make(4, 0.0)
+  forward.run(spectrum, [1.0, 2.0, 3.0, 4.0])
+  assert_eq(spectrum, [10.0, 0.0, -2.0, 2.0, -2.0, 0.0])
+  inverse.run(output, spectrum)
+  assert_eq(output, [1.0, 2.0, 3.0, 4.0])
 }
 
 ///|

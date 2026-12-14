@@ -34,9 +34,7 @@ fn pcm_leading_float(text : String) -> (Double, String)? {
   let trimmed = pcm_trim_start(text)
   let mut end = trimmed.length()
   while end > 0 {
-    let parsed = try {
-      Ok(@string.parse_double(trimmed[:end].to_owned()))
-    } catch {
+    let parsed = Ok(@string.parse_double(trimmed[:end].to_owned())) catch {
       e => Err(e)
     }
     match parsed {
@@ -78,11 +76,10 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
   let mut level = 1.0
   let mut gain = "1.f"
   let mut precision : @avfilter.AudioBiquadPrecision? = None
-  for pair in pcm_effect_options(
-    "acrossover",
-    options,
-    ["split", "order", "level", "gain", "precision"],
-  ) {
+  for
+    pair in pcm_effect_options("acrossover", options, [
+      "split", "order", "level", "gain", "precision",
+    ]) {
     let (key, value) = pair
     match key {
       "split" => split = value
@@ -107,7 +104,10 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
           "auto" | "0" => None
           "float" | "1" => Some(@avfilter.AudioBiquadPrecision::Float)
           "double" | "2" => Some(@avfilter.AudioBiquadPrecision::Double)
-          _ => fail("decode-audio: acrossover precision expects auto, float or double")
+          _ =>
+            fail(
+              "decode-audio: acrossover precision expects auto, float or double",
+            )
         }
       _ => fail("decode-audio: unsupported acrossover option \{key}")
     }
@@ -124,6 +124,7 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
           "decode-audio: acrossover: Invalid syntax for frequency[\{splits.length()}].",
         )
     }
+    let value = Float::from_double(value).to_double()
     guard value > 0.0 && value.is_finite() else {
       fail(
         "decode-audio: acrossover: Frequency \{value} must be a positive finite number.",
@@ -134,7 +135,7 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
         "decode-audio: acrossover: Frequency \{value} must be in increasing order.",
       )
     }
-    splits.push(Float::from_double(value).to_double())
+    splits.push(value)
   }
   let gains = []
   for arg in pcm_split_tokens(gain) {
@@ -143,16 +144,18 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
     }
     let (value, rest) = match pcm_leading_float(arg) {
       Some(found) => found
-      None => fail("decode-audio: acrossover: Invalid syntax for gain[\{gains.length()}].")
+      None =>
+        fail(
+          "decode-audio: acrossover: Invalid syntax for gain[\{gains.length()}].",
+        )
     }
+    let gain = Float::from_double(value)
     let gain = if pcm_trim_start(rest).has_prefix("dB") {
-      // `expf` of the decibel scale: `expf` takes a float, so the
-      // argument is narrowed first.
-      Float::from_double(
-        @avu.av_exp(Float::from_double(value * 2.302585092994046 / 20.0).to_double()),
+      @avu.av_expf(
+        Float::from_double(gain.to_double() * 2.302585092994046 / 20.0),
       )
     } else {
-      Float::from_double(value)
+      gain
     }
     guard gain.to_double().is_finite() else {
       fail("decode-audio: acrossover: Gain \{value} must be finite.")
@@ -162,11 +165,12 @@ fn pcm_parse_acrossover(options : String) -> PcmEdit raise {
   // The bands beyond the given gains keep a gain of 1, and gains
   // without a band are dropped.
   let bands = splits.length() + 1
-  let gains = Array::makei(bands, i =>
+  let gains = Array::makei(bands, i => {
     match gains.get(i) {
       Some(gain) => gain
       None => Float::from_double(1.0)
-    })
+    }
+  })
   ACrossover({
     splits,
     order,

@@ -12,7 +12,7 @@ pub(all) struct ACrossoverOptions {
   /// The split frequencies, increasing; every one starts a new band.
   splits : Array[Double]
   /// The option value: 0 is second order, 9 is twentieth order.
-  order : Int
+  order : Int32
   /// The input gain, 0..1.
   level_in : Float
   /// The gain of every band, one more than there are splits.
@@ -52,9 +52,9 @@ fn xover_coeffs(
 /// The lowpass, highpass and allpass sections of every band, in double
 /// precision and narrowed to single precision.
 priv struct XoverCoeffs {
-  filter_count : Int
-  first_order : Int
-  ap_filter_count : Int
+  filter_count : Int32
+  first_order : Int32
+  ap_filter_count : Int32
   lp : Array[Array[Array[Double]]]
   hp : Array[Array[Array[Double]]]
   ap : Array[Array[Array[Double]]]
@@ -63,7 +63,7 @@ priv struct XoverCoeffs {
 ///|
 fn xover_coeffs_new(
   splits : Array[Double],
-  order_opt : Int,
+  order_opt : Int32,
   sample_rate : Double,
 ) -> XoverCoeffs {
   let order = (order_opt + 1) * 2
@@ -72,12 +72,17 @@ fn xover_coeffs_new(
   let ap_filter_count = filter_count / 2 + first_order
   // `calc_q_factors`.
   let n = order.to_double() / 2.0
-  let q = Array::makei((n / 2.0).to_int(), i =>
+  let q = Array::makei((n / 2.0).to_int(), i => {
     1.0 /
-    (-2.0 *
-    @libavutil.av_cos(@math.PI * (2.0 * (i + 1).to_double() + n - 1.0) / (2.0 * n))))
+    (
+      -2.0 *
+      @libavutil.av_cos(
+        @math.PI * (2.0 * (i + 1).to_double() + n - 1.0) / (2.0 * n),
+      )
+    )
+  })
   let bands = splits.length() + 1
-  let section = fn(count : Int) -> Array[Array[Array[Double]]] {
+  let section = fn(count : Int32) -> Array[Array[Array[Double]]] {
     let sections = []
     for _ in 0..<bands {
       let band : Array[Array[Double]] = []
@@ -113,14 +118,18 @@ fn xover_coeffs_new(
       ap[band][n] = xover_coeffs(false, true, fc, q[idx], sample_rate)
     }
   }
-  { filter_count, first_order, ap_filter_count, lp, hp, ap }
+  { filter_count, first_order, ap_filter_count, lp, hp, ap, }
 }
 
 ///|
 /// The transposed direct form II of `biquad_process`, over a whole
 /// plane and in single precision. The state starts at zero, as upstream
 /// keeps it per frame; a plane may be its own destination.
-fn xover_biquad_float(c : Array[Float], src : Array[Double], dst : Array[Double]) -> Unit {
+fn xover_biquad_float(
+  c : Array[Float],
+  src : Array[Double],
+  dst : Array[Double],
+) -> Unit {
   let b0 = c[0]
   let b1 = c[1]
   let b2 = c[2]
@@ -138,7 +147,11 @@ fn xover_biquad_float(c : Array[Float], src : Array[Double], dst : Array[Double]
 }
 
 ///|
-fn xover_biquad_double(c : Array[Double], src : Array[Double], dst : Array[Double]) -> Unit {
+fn xover_biquad_double(
+  c : Array[Double],
+  src : Array[Double],
+  dst : Array[Double],
+) -> Unit {
   let b0 = c[0]
   let b1 = c[1]
   let b2 = c[2]
@@ -164,8 +177,13 @@ pub fn audio_acrossover(
   precision~ : AudioBiquadPrecision,
   sample_rate~ : Int32,
 ) -> Result[Array[Array[Array[Double]]], String] {
-  if samples.is_empty() ||
-    options.splits.length() > 16 ||
+  guard audio_plane_length(samples) is Some(length) else {
+    return Err("acrossover requires equally sized PCM planes")
+  }
+  if sample_rate <= 0 {
+    return Err("acrossover needs a positive sample rate")
+  }
+  if options.splits.length() > 16 ||
     options.order < 0 ||
     options.order > 9 ||
     options.gains.length() != options.splits.length() + 1 {
@@ -178,7 +196,6 @@ pub fn audio_acrossover(
     sample_rate.to_double(),
   )
   let bands = coeffs.lp.length()
-  let length = if samples[0].length() > 0 { samples[0].length() } else { 0 }
   // `frames`: the band buffers, the first holding the scaled input.
   let frames = []
   for band in 0..<bands {
@@ -213,7 +230,11 @@ pub fn audio_acrossover(
         // The highpass cascade hands the next band its input; the
         // lowpass cascade keeps this band.
         for f in 0..<filter_count {
-          let hsrc = if f == 0 { frames[band][ch] } else { frames[band + 1][ch] }
+          let hsrc = if f == 0 {
+            frames[band][ch]
+          } else {
+            frames[band + 1][ch]
+          }
           biquad(coeffs.hp[band][f], hsrc, frames[band + 1][ch])
         }
         for f in 0..<filter_count {

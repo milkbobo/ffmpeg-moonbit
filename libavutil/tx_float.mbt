@@ -1464,7 +1464,7 @@ pub(all) struct AvTxFloat {
 
 ///|
 /// `av_tx_init` for `AV_TX_FLOAT_FFT` and `AV_TX_FLOAT_RDFT`. The length
-/// must be a power of two, up to 131072. The minimum is 2 for FFT and 8 for
+/// must be a power of two, up to 131072. The minimum is 2 for FFT and 4 for
 /// RDFT. The FFT ignores scale and the RDFT incorporates it into its factors.
 ///
 /// ```mbt check
@@ -1494,7 +1494,7 @@ pub fn AvTxFloat::init(
     }
     return Ok({ kind, len, inv, map, fact: [], sub: None, work: [], })
   }
-  if !is_pow2 || len < 8 {
+  if !is_pow2 || len < 4 {
     return Err("unsupported RDFT length \{len}")
   }
   let sub = AvTxFloat::init(kind=AvTxFFT, inv~, len=len >> 1, scale=1.0).unwrap()
