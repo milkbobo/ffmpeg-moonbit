@@ -92,6 +92,57 @@ conflict with the LGPL. See [LEGAL.md](LEGAL.md) §2.
 独立 `.wasm` 文件或动态链接形式本身不保证合规；不得施加与 LGPL 冲突的条款。
 详见 [LEGAL.md](LEGAL.md) §2。
 
+## GNU C Library and CORE-MATH notices / 第三方数学函数声明
+
+The `libavutil/glibc_math*.mbt` implementations and coefficient tables
+are adapted from GNU C Library 2.43. The file headers and table declarations
+identify the upstream routines and data. The MoonBit adaptations were made
+by the project contributors on 2026-12-13 and 2026-12-14.
+
+GNU C Library portions are copyright (C) Free Software Foundation, Inc.
+The upstream files carry the year ranges 1997–2026, 2001–2026, 2012–2026,
+2017–2026, 2018–2026, and 2021–2026. The IBM Accurate Mathematical Library
+routines were written by International Business Machines Corp. The GNU C
+Library portions are distributed under the GNU Lesser General Public License,
+version 2.1 or later, without any warranty. See [LGPL 2.1](COPYING.LGPLv2.1).
+
+The `e_log10.c`, `s_expm1.c`, `s_tanh.c`, and `e_sinh.c` portions retain
+the following upstream notice. The original `s_expm1.c` also credits
+Naohiko Shimizu of Tokai University, Japan, for modifications dated 1997-08-25.
+
+> Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+>
+> Developed at SunPro, a Sun Microsystems, Inc. business.
+> Permission to use, copy, modify, and distribute this
+> software is freely granted, provided that this notice
+> is preserved.
+
+The binary32 `log10f`, `atanf`, `tanf`, `tanhf`, and `erff` implementations
+and constants include MIT-licensed CORE-MATH portions. The glibc 2.43 files
+identify the source revisions as `bc385c2` for `log10f` and `erff`,
+`a8066a5` for `atanf`, `59d21d7` for `tanf`, and `b1ecd83` for `tanhf`.
+
+> Copyright (c) 2022-2023 Alexei Sibidanov (`log10f`).
+> Copyright (c) 2022-2024 Alexei Sibidanov (`atanf`, `tanf`, `tanhf`, `erff`).
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## Trademark and warranty / 商标与无担保
 
 FFmpeg is a trademark of Fabrice Bellard. This is an independent port and does
@@ -108,4 +159,4 @@ FFmpeg 是 Fabrice Bellard 的商标。本项目为独立移植，不暗示与 F
 This notice does not amend the licenses. Applicable license texts govern.
 本声明不修改许可证；存在冲突时以适用许可证正文为准。
 
-Updated / 更新：2026-12-10.
+Updated / 更新：2026-12-14.

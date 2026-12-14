@@ -15,13 +15,13 @@
 | 完整构建可纳入 | 来源明确且与项目分发许可相容的实现。完整 CLI 由 `moon build --target wasm --release --target-dir _build/full` 构建。`libavcodec`（纯兼容门面）与 `libavformat`（统一探测/播放/重封装门面）汇总 `restricted/`、`pending_review/` 与 `patented/` 三棵目录树。浏览器 Demo 的单文件版和分包版也使用完整功能。 |
 | 受限构建可纳入 | 源码物理集中在 `restricted/`，按介质与方向拆分为 `image_{decode,encode}`、`audio_{decode,encode}`、`wav_{decode,encode}`、`format_{shared,decode,encode}`、`shared` 及配套 SIMD DSP 子包，读取包与写入包互不依赖。`restricted/cmd/restricted` 是快照的独立入口，`cmd/restricted` 兼容原有本地构建命令。具体方向及公开资料见 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。 |
 | 待核目录（`pending_review/`） | 证据不足、存在立场冲突或涉及 DRM 审查的格式。编解码按方向隔离，容器读取与写入分别位于 `format_decode`、`format_encode`。AC-3/E-AC-3 帧头解析位于 `ac3_shared`，IEC 61937 写入包接收完整构建门面提供的帧索引。待核目录默认排除在受限快照之外。 |
-| 有专利目录（`patented/`） | 活跃许可计划、第三方池主张或区域例外格式：`shared`/`audio_decode`/`audio_encode`（AMR-WB、AAC/HE-AAC 解/编分离，AAC ASC 与封装共享）、`video_decode`（VP9）、`mpeg12_decode`（MPEG-1/2 马来西亚例外）、`video_shared`/`h264`/`hevc`/`av1`、以及 `format_{shared,decode,encode}`（HLS/DASH、MPEG-PS/VOB/TS、AAC ADTS/LOAS、AMR 存储格式与 DTS-HD IEC 61937 Type IV 按读写分离，另含 AMR 3GP 与 AAC CAF 写入和专用视频封装）。 |
+| 有专利目录（`patented/`） | 活跃许可计划、第三方池主张或尚未满足中美迁移条件的实现：`shared`/`audio_decode`/`audio_encode`（AMR-WB、AAC/HE-AAC 解/编分离，AAC ASC 与封装共享）、`video_decode`（VP9）、`mpeg12_decode`（MPEG-1/2 共用解码包）、`video_shared`/`h264`/`hevc`/`av1`、以及 `format_{shared,decode,encode}`（HLS/DASH、MPEG-PS/VOB/TS、AAC ADTS/LOAS、AMR 存储格式与 DTS-HD IEC 61937 Type IV 按读写分离，另含 AMR 3GP 与 AAC CAF 写入和专用视频封装）。 |
 | 两种构建均不纳入 | 分发条款与本项目不兼容或来源、许可尚未确认的代码、数据及依赖。构建拆包本身无法解决源码分发的许可问题。 |
 
 ## 新增功能的分类
 
-1. 按 **格式及 profile、方向、用途、分发地区** 记录。至少分开探测／解封装、解码、编码／封装。记录源码分发许可及依赖、专利资料来源、审查日期和结论。容器与其中携带的编解码器分别登记。版权许可与专利授权分别核对。全球覆盖需要覆盖计划分发的全部市场及该项用途的依据。[专利地域性](https://www.wipo.int/en/web/patents/faq_patents)
-2. 查阅 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。许可条款与项目相容的待核功能可以保留在完整版。全球或某地区的分发依据不明时记录为「待核」，保留在受限快照之外。源码许可证、标准文档、某个专利池的名单或某项专利到期各自只支持其声明范围。
+1. 目录归类只核查 **美国和中国大陆**。按格式及 profile、方向和用途登记，分别核对相关专利权项及源码版权在两地的状态与期限。探测／解封装、解码、编码／封装及容器所载编解码分别登记，并记录源码许可证、依赖、公开依据和审查日期。
+2. 查阅 [格式分发清单](doc/FORMAT_DISTRIBUTION.md)。待核功能迁入受限目录前，应确认两地相关专利权项和所迁源码版权都已到期。任一项缺少依据时继续待核。源码许可与项目相容的待核功能可以保留在完整版。其他地区的情况可以作为背景记录。
 3. 按包放置受限实现。解码及解封装放入读取包，编码及封装放入写入包；两边只共享经过审查的数据结构与基础算法。读取包和写入包互不依赖，受限包的仓库内传递依赖全部位于 `restricted/`。某格式只通过解码审查时，只引入该格式的读取实现及必要依赖。专用容器代码也按方向归类，例如 fMP4 的编码专用初始化段，以及 FLV 和 IEC 61937 的 AAC 读写。AAC 专用包头规则放在同级 `format_shared`，通用容器序列化可独立保留在 `restricted/format_encode`。
 4. 扩大受限范围时，同时更新格式记录、`moon.pkg`、[源码白名单](restricted/source-files.txt) 和 [编译包白名单](restricted/compiled-packages.txt)。从独立源码快照执行 `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted`，核对实际源码与 `.core` 产物。CI 白名单检查负责构建范围，市场审查负责分发结论。
    检查受限包内的专用路径时，也要看源码中的包头解析、访问单元处理、封装和 SIMD 辅助函数。Opus 写入和包解析的落位见[格式分发清单](doc/FORMAT_DISTRIBUTION.md#52-待核目录pending_review排除在受限快照外)。

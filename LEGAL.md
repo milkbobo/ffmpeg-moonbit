@@ -143,6 +143,13 @@ not automatically establish licensing rights or resolve patent issues.
 
 ## 6. 解码器专利特别声明 / Special decoder patent notice
 
+仓库功能迁入受限目录时，核查范围为美国和中国大陆。迁入条件是两地相关专利权项和所迁源码的版权均已到期。依据见[格式分发清单](doc/FORMAT_DISTRIBUTION.md)。
+
+For moves into the restricted source tree, the project checks the United States
+and mainland China. Relevant patent claims and copyright in the source being
+moved must have expired in both jurisdictions. See the
+[distribution inventory](doc/FORMAT_DISTRIBUTION.md).
+
 **本项目包含 H.264/AVC、HEVC/H.265、AAC 等解码器实现，所实现的部分编解码技术
 可能受第三方专利保护。** 此处提示专利风险，不宣称维护者拥有这些专利，也不认定
 任何特定专利有效、必要或已被本项目侵犯。所列格式不是完整的专利风险清单。

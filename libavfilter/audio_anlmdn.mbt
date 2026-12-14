@@ -1,6 +1,7 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_anlmdn.c and
 // the SSE distance kernel of libavfilter/x86/af_anlmdn.asm.
 // Copyright (c) 2019 Paul B Mahol
+// Copyright (c) 2017 Paul B Mahol (x86/af_anlmdn.asm)
 // MoonBit port by the project contributors, 2026-12-14: non-local means
 // denoiser in single precision. Every operation runs in float; the patch
 // distance follows the SSE kernel's four-lane accumulation and reduction

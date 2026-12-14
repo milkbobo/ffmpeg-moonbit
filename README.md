@@ -67,7 +67,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricted.wasm encode-wav 1 48000 16 audio.pcm roundtrip.wav
 ```
 
-受限构建的技术范围及编解码方向见[格式分发清单](doc/FORMAT_DISTRIBUTION.md)。精简版 WASM 由受限构建产出并发布到 npm；完整构建只在本地产出，不随项目发布编译产物。发布形态与专利说明见文末。
+受限构建的技术范围及编解码方向见[格式分发清单](doc/FORMAT_DISTRIBUTION.md)。目录迁移核查美国和中国大陆两地的相关专利及源码版权。精简版 WASM 由受限构建产出并发布到 npm；完整构建只在本地产出，不随项目发布编译产物。发布形态与专利说明见文末。
 
 ## 编解码支持范围
 

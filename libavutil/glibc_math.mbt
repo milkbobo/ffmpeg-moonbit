@@ -1,8 +1,10 @@
+// Adapted from GNU C Library 2.43 (LGPL-2.1-or-later and SunPro notices).
+// See LICENSE.md for upstream copyrights, attribution and license terms.
 ///|
 /// The math functions of the reference platform (glibc 2.43, x86-64): ports
 /// of its `s_sin.c`, `e_exp.c`, `e_pow.c`, `e_log.c`, `e_log10.c`, `s_tan.c`,
 /// `e_atan2.c`, `e_hypot.c`, `s_atan.c`, `e_log2.c`, `s_cbrt.c`, `s_expm1.c`,
-/// `s_tanh.c`, `e_sinh.c` and `e_asin.c` with the multiply-adds fused (or,
+/// `s_tanh.c`, `e_sinh.c`, `e_asin.c` and `e_exp2.c` with the multiply-adds fused (or,
 /// for the cube root, not fused) exactly as its build has them. MoonBit's
 /// `@math` versions differ by one unit of the last place on a few percent to
 /// a half of the arguments, and double precision filter coefficients carry

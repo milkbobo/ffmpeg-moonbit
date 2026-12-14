@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check upstream notices on the audited FFmpeg-derived MoonBit files.
+"""Check upstream notices on the audited MoonBit ports.
 
 This is intentionally a focused regression guard, not a complete license audit.
 Add an entry when a new direct port is introduced or an existing port is fixed.
@@ -11,6 +11,77 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 CHECKS = {
+    "LICENSE.md": [
+        "GNU C Library and CORE-MATH notices",
+        "Free Software Foundation, Inc.",
+        "International Business Machines Corp.",
+        "Copyright (C) 1993 by Sun Microsystems, Inc.",
+        "Copyright (c) 2022-2023 Alexei Sibidanov",
+        "Copyright (c) 2022-2024 Alexei Sibidanov",
+        "The above copyright notice and this permission notice",
+        'THE SOFTWARE IS PROVIDED "AS IS"',
+    ],
+    "libavutil/glibc_math.mbt": ["GNU C Library 2.43", "See LICENSE.md"],
+    "libavutil/glibc_math_tables.mbt": ["GNU C Library 2.43", "See LICENSE.md"],
+    "libavutil/glibc_math_f32.mbt": ["GNU C Library 2.43", "CORE-MATH", "See LICENSE.md"],
+    "libavutil/glibc_math_f32_tables.mbt": ["GNU C Library 2.43", "CORE-MATH", "See LICENSE.md"],
+    "libavfilter/audio_afwtdn.mbt": [
+        "libavfilter/af_afwtdn.c",
+        "Copyright (c) 2020 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_afwtdn_tables.mbt": [
+        "libavfilter/af_afwtdn.c",
+        "Copyright (c) 2020 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_anlmdn.mbt": [
+        "libavfilter/af_anlmdn.c",
+        "libavfilter/x86/af_anlmdn.asm",
+        "Copyright (c) 2019 Paul B Mahol",
+        "Copyright (c) 2017 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavfilter/audio_anequalizer.mbt": [
+        "libavfilter/af_anequalizer.c",
+        "Copyright (c) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen and others",
+        "Copyright (c) 2015 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "cmd/decode-audio/audio_afwtdn_options.mbt": [
+        "libavfilter/af_afwtdn.c",
+        "Copyright (c) 2020 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "cmd/decode-audio/audio_anlmdn_options.mbt": [
+        "libavfilter/af_anlmdn.c",
+        "Copyright (c) 2019 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "cmd/decode-audio/audio_anequalizer_options.mbt": [
+        "libavfilter/af_anequalizer.c",
+        "Copyright (c) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen and others",
+        "Copyright (c) 2015 Paul B Mahol",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "libavutil/tx_float.mbt": [
+        "libavutil/x86/tx_float.asm",
+        "libavutil/tx.c",
+        "libavutil/tx_template.c",
+        "Partly based on libdjbfft by D. J. Bernstein",
+        "Copyright (c) Lynne",
+        "Copyright (c) 2008 Loren Merritt",
+        "Copyright (c) 2002 Fabrice Bellard",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavfilter/audio_stereo_tools.mbt": [
         "libavfilter/af_stereotools.c",
         "libavfilter/af_crossfeed.c",

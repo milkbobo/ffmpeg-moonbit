@@ -1,3 +1,5 @@
+// Adapted from GNU C Library 2.43 and the CORE-MATH portions it contains.
+// See LICENSE.md for upstream copyrights, attribution and license terms.
 ///|
 /// Single-precision math functions of the reference platform (glibc 2.43,
 /// x86-64): ports of `sysdeps/ieee754/flt-32/` (`s_sinf.c`, `s_cosf.c`,

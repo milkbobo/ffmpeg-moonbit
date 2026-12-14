@@ -1,4 +1,6 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_anequalizer.c.
+// Copyright (c) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen and others
+// Copyright (c) 2015 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-14: a high-order
 // parametric equalizer in double precision. Every band is a fourth order
 // band-pass (two cascaded second order sections in direct form I) designed

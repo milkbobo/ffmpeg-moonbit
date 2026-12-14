@@ -1,4 +1,23 @@
 ///|
+test "acrossover s16 export matches FFmpeg overflow and scalar tails" {
+  let nan = Float::reinterpret_from_uint(0x7FC00000U).to_double()
+  let left = Array::make(17, 131072.25)
+  let right = Array::make(17, 0.5)
+  right[0] = nan
+  right[16] = nan
+  pcm_acrossover_prepare_wav_s16([left, right], Float)
+  assert_eq(left[:16].to_owned(), Array::make(16, -1.0))
+  assert_eq(left[16], 0.25)
+  assert_eq(right[0], -1.0)
+  assert_eq(right[15], 0.5)
+  assert_eq(right[16], 0.0)
+
+  let double = [131072.25, -131072.25, nan]
+  pcm_acrossover_prepare_wav_s16([double], Double)
+  assert_eq(double, [0.25, -0.25, 0.0])
+}
+
+///|
 /// The left channel of `as_vec.wav` (8000 Hz, 16-bit) over its first
 /// eight samples; the right channel is silent.
 fn acrossover_vector_input() -> Array[Array[Double]] {

@@ -903,6 +903,44 @@ fn pcm_remap_layout(
 }
 
 ///|
+/// Handle the exceptional samples before the normal s16 WAV writer rounds
+/// and clips. FFmpeg's x86 float converter processes blocks of 16 frames
+/// for mono and stereo, using INT32_MIN for an invalid `cvtps2dq` result.
+/// Its scalar tail and double converter narrow the result of `lrint` to int.
+fn pcm_acrossover_prepare_wav_s16(
+  band : Array[Array[Double]],
+  precision : @avfilter.AudioBiquadPrecision,
+) -> Unit {
+  let simd = precision is Float && band.length() <= 2
+  for plane in band {
+    let vector_end = if simd { plane.length() & -16 } else { 0 }
+    for i in 0..<plane.length() {
+      let scaled = plane[i] * 32768.0
+      if scaled >= -2147483648.0 && scaled < 2147483647.5 {
+        continue
+      }
+      plane[i] = if i < vector_end {
+        -1.0
+      } else if scaled >= -9223372036854775808.0 &&
+        scaled < 9223372036854775808.0 {
+        let floor = scaled.floor()
+        let base = floor.to_int64()
+        let fraction = scaled - floor
+        let rounded = if fraction > 0.5 ||
+          (fraction == 0.5 && (base & 1L) != 0L) {
+          base + 1L
+        } else {
+          base
+        }
+        rounded.to_int().to_double() / 32768.0
+      } else {
+        0.0
+      }
+    }
+  }
+}
+
+///|
 fn decode_audio_apply_edits(
   audio : @avf.DecodedAudio,
   edits : Array[PcmEdit],
@@ -910,6 +948,7 @@ fn decode_audio_apply_edits(
   source_domain~ : PcmDomain? = None,
   sidechain~ : @avf.DecodedAudio? = None,
   bands~ : Array[Array[Array[Array[Double]]]] = [],
+  crossover_wav_s16~ : Bool = false,
 ) -> @avf.DecodedAudio raise {
   if edits.is_empty() {
     return audio
@@ -1199,6 +1238,11 @@ fn decode_audio_apply_edits(
             sample_rate=rate,
           ) {
           Ok(split) => {
+            if crossover_wav_s16 {
+              for band in split {
+                pcm_acrossover_prepare_wav_s16(band, crossover_precision)
+              }
+            }
             bands.push(split)
             Ok(samples)
           }

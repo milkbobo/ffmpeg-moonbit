@@ -1,16 +1,13 @@
 # 格式与功能分发清单
 
-基础资料核对日期为 2026-12-08，第 2–4 节重点条目于 2026-12-09 复核，ATRAC1 与 ATRAC3 解码条目于 2026-12-11 登记。本文面向全球市场，把仓库涉及的技术按
-「专利问题 × 方向」分类。仓库实现情况以 README 的支持范围表为准。
+目录归类的审查范围为 **美国和中国大陆**。本文按格式、方向及用途登记专利与源码版权依据。仓库实现情况以 README 的支持范围表为准。基础资料始于 2026-12-08，本轮中美复核日期为 2026-12-14。
 
-- 「无专利问题」：有公开依据支持全球分发的方向。依据是权利人的公开免版税
-  授予、核心专利到期，或规范自由公开且无已知专利主张。多数「到期」判断是
-  20 年专利期推算加逐件核查与无主张记录的组合；美国个别续案可能多延 1–3 年。
+- 「无专利问题」：受限版的现有专利归类。表中保留原有分类依据。待核功能迁入受限目录时，须确认相关专利权项及所迁源码版权在美国和中国大陆均已到期。专利按逐件期限调整与实际法律状态核对。 [USPTO](https://www.uspto.gov/patents/laws/patent-term-calculator.html) · [中国《专利法》第四十二条](https://english.cnipa.gov.cn/art/2022/10/13/art_3068_179273.html)
 - 「有专利问题」：存在活跃许可计划或第三方专利主张的方向。
 - 「待核」：证据不足。默认按有专利问题处理，保留在受限快照之外。
 - 探测、解封装、重封装不执行编解码过程，专利风险通常低于解码与编码，
   但本清单仍逐方向登记，不自动放行。
-- 结论是分发前的初步判断。专利有地域性，落地前按目标市场与用途逐项核对。
+- 目录结论限于美国和中国大陆，其他地区的专利信息作为背景资料。
   [专利地域性](https://www.wipo.int/en/web/patents/faq_patents)
 
 ## 1 无专利问题
@@ -41,7 +38,7 @@
 | G.722、G.726 | 解码 + 编码 | ITU-T 标准（1988/1990），专利到期。 |
 | GSM 06.10 与 WAV49 | 解码 + 编码 | 核心专利到期，无活跃计划。 |
 | MACE 3:1 / 6:1 | 解码 | Apple 1990 年代简单压缩，无主张记录。 |
-| MP1 / MP2 / MP3 | 解码 + 编码 | [Fraunhofer 的历史资料](https://www.mp3-history.com/en/timeline.html)记录该计划最后一项核心专利 2017 年到期。 |
+| MP1 / MP2 / MP3 | MP1 解码，MP2 和 MP3 编解码 | [Fraunhofer 的历史资料](https://www.mp3-history.com/en/timeline.html)记录该计划最后一项核心 MP3 专利于 2017 年到期。 |
 | ATRAC1 / ATRAC3 / ATRAC3plus | ATRAC1 解码与 AEA 读取；ATRAC3 解码与 OMA 重封装；ATRAC3plus 的 OMA 读取与重封装 | 索尼 ATRAC 族专利按 20 年期全部到期。[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)把 1992 / 1999 / 2003 年推出的 ATRAC1 / ATRAC3 / ATRAC3plus 列为各地区 FREE（所引同族专利 WO1995016333A1 / EP0612159B1）。ATRAC1 和 ATRAC3 解码器位于 `restricted/`。ATRAC3 的 WAV、OMA、RealMedia 解封装接线位于完整门面，OMA 容器归类见第 4 章待核容器行。 |
 | G.723.1 | 解码 | 池内专利到期后，2017-01-01 起剩余权利人（AudioCodes、Orange、Sherbrooke）改按免版税授权（[Wikipedia：G.723.1](https://en.wikipedia.org/wiki/G.723.1)）。 |
 | aptX 经典 | 解码 + 编码 | 核心专利（1980 年代末申请）到期；高通 2023 年开源了 aptX 与 aptX HD 编码器（[Android Police](https://www.androidpolice.com/qualcomm-aptx-hd-open-source)）。aptX HD 见第 2 章。 |
@@ -83,7 +80,7 @@
 | 格式 | 解码 | 编码 | 说明 |
 | --- | --- | --- | --- |
 | AAC-LC | 核心到期证据较强，受限分发仍排除 | 核心到期证据较强，受限分发仍排除 | 历史分析指向部分核心专利到期。Via LA 当前仍将 AAC-LC 列在计划范围内。项目现有实现留在 `patented`，按实现、市场、交付形态和专利权项复核。 [AAC-LC 历史讨论](https://law.stackexchange.com/questions/96133/when-will-the-baseline-patents-for-encoding-decoding-the-aac-format-expire) · [Via LA AAC 计划](https://www.via-la.com/licensing-programs/aac/) |
-| MP3 | 无问题 | 无问题（历史上有问题） | 解码一直自由；编码授权计划随最后一件核心专利 2017-04-23 终止（[Fraunhofer 官方博客](https://www.audioblog.iis.fraunhofer.com/mp3-software-patents-licenses)）。历史案例注记。 |
+| MP3 | 维持受限版现有归类 | 维持受限版现有归类 | Fraunhofer 记录其 MP3 相关专利及软件授权计划于 2017-04-23 终止。该记录描述该计划的终止时间。 [Fraunhofer 官方博客](https://www.audioblog.iis.fraunhofer.com/mp3-software-patents-licenses) |
 | DTS 核心 → DTS-HD | 核心待核，扩展排除在受限版之外 | 两者目前均仅重封装 | Xperi 的公开 DTS 清单覆盖多项技术及司法辖区。本次未取得能逐项区分本仓库核心路径和 HD 扩展的权项映射。仓库目前只将内嵌核心解码为 PCM。 [Xperi DTS 专利清单](https://xperi.com/dts-patents/) |
 | aptX 经典 → aptX HD | 经典维持现有归类，HD 待核 | 经典维持现有归类，HD 待核 | AOSP 的 aptX HD 编码器包声明 Apache-2.0。该许可第 3 节的专利授予限于贡献者可许可且因贡献必然涉及的权项。仓库 HD 编码器的源码声明指向 FFmpeg `aptxenc.c`，其分发授权需独立确认。 [AOSP 编码包](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/system/embdrv/encoder_for_aptxhd/Android.bp) · [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
@@ -93,10 +90,10 @@
 
 | 格式 | 解码 | 编码 | 仓库方向 | 公开依据 |
 | --- | --- | --- | --- | --- |
-| AVC/H.264 | 有专利问题 | 有专利问题 | 双向均已实现 | [VIA LA AVC 计划](https://www.via-la.com/licensing-programs/avc-h-264/)活跃（专利清单 2026-11 更新），解码器与编码器合并计费；美国最后专利约 2030-11-26（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
-| HEVC/H.265 | 有专利问题 | 有专利问题 | 双向均已实现 | HEVC 多池收费：[VIA LA HEVC](https://www.via-la.com/licensing-programs/hevc) 池 2025-12-15 起移交 Access Advance 子公司继续运营，与 Access Advance 主池并存。 |
+| AVC/H.264 | 有专利问题 | 有专利问题 | 双向均已实现 | Via LA 的 2026 年 11 月清单列有中美专利记录，包括第 18 页的 CN 116320403、CN 116320404 和 US 12,341,961。项目所用 profile 和具体实现的权项覆盖需逐件确认。 [Via LA AVC 计划](https://www.via-la.com/licensing-programs/avc-h-264/) · [专利清单第 18 页](https://www.via-la.com/wp-content/uploads/2026/11/Final-November-1-2026-AVC-Attachment-1.pdf#page=18) |
+| HEVC/H.265 | 有专利问题 | 有专利问题 | 双向均已实现 | 原 Via LA HEVC/VVC 计划于 2025-12-15 宣布转让，现由 Access Advance 旗下 VCL Advance 运营，与 HEVC Advance 池并存。 [转让公告](https://accessadvance.com/2025/12/15/access-advance-and-via-licensing-alliance-announce-hevc-vvc-program-acquisition/) · [VCL Advance 计划](https://accessadvance.com/licensing-programs/vcl-advance/) |
 | VVC / H.266 | 有公开许可计划 | 有公开许可计划 | 部分容器能识别流类型，编解码均未移植 | 许可方公开方案分别覆盖 VVC 解码器与编码器。 [Access Advance VVC 许可范围](https://accessadvance.com/vvc-advance-patent-pool-what-and-whom-do-we-license/) |
-| MPEG-2 Video 与 MPEG-2 Systems | 马来西亚例外分别核对 | 马来西亚例外分别核对 | Video 解码已实现，编码未移植；PS/TS 支持读取和写入 | Via LA 的两个公开页面均将当前池内活跃专利指向马来西亚，项目维持全球受限快照排除。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) |
+| MPEG-2 Video 与 MPEG-2 Systems | 中美到期条件待确认 | 中美到期条件待确认 | Video 解码已实现，编码未移植；PS/TS 支持读取和写入 | Via LA 公布池内最后一件美国专利于 2018-02-13 到期。现有实现的源码版权及其他相关权项见第 4.1 节。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) |
 | HE-AAC v1/v2（SBR、PS） | 有公开许可计划 | 有公开许可计划 | 解码已实现，编码未移植 | Via LA 分别列出两个 profile。具体市场和有效期按权项逐件核对。 [Via LA AAC 计划](https://www.via-la.com/licensing-programs/aac/) |
 | xHE-AAC / USAC | 有公开许可计划 | 有公开许可计划 | 编解码均未移植 | Via LA 在 AAC 计划中单列 xHE-AAC。 [Via LA AAC 计划](https://www.via-la.com/aac/) |
 | AMR-WB（G.722.2） | 保守排除 | 保守排除 | 解码和重封装已实现，编码未移植 | VoiceAge 的 AMR-WB 组合公开了专利编号，按标准的表另列预计到期年，目标市场的权项与有效状态仍须核查。2025 年 OnePlus 案诉状所列六件专利针对 EVS，已从本条 AMR-WB 依据中移除。 [AMR-WB 组合](https://voiceage.com/Patent-Portfolio-Essential.html) · [按标准列示](https://voiceage.com/Patent-Portfolio.html) · [起诉状](https://ai-lab.exparte.com/documents/dct/4569357/2-25-cv-00460_txed_complaint_exparte.pdf#page=1) |
@@ -128,11 +125,35 @@
 | 游戏与主机私有格式 | 解码为主，个别双向 | FMOD 文档将 FSB 描述为承载编码样本的专有容器。FSB、ADX、VAG、THP 等按容器与内部编码逐项核对。当前资料未覆盖该组逐格式的专利权项。 [FMOD FSB 术语](https://fmod.com/docs/2.04/api/glossary.html) |
 | Audible AA / AAX | 解复用；部分读取路径处理受保护内容 | 继续待核。分别登记容器、所载编码、服务许可和目标市场的技术保护措施规则。 [Audible 使用许可](https://www.audible.com/legal/license-agreement) · [美国版权局 §1201 周期审查](https://www.copyright.gov/1201/2024/) |
 
-2026-12-09 复核后，以上项目继续按全球市场保守归类。本次复核更新公开证据及分发边界。实际剩余迁移任务见 [专利相关功能交接](handoff/AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md)。
+以上为待核项目。中美复核结论见第 4.1 节，技术缺口见 [专利相关功能交接](handoff/AGENT_HANDOFF_2026-12-09_PATENT_BACKLOG.md)。
+
+### 4.1 中美到期条件复核（2026-12-14）
+
+本轮按美国和中国大陆复核。目录迁移以相关专利权项与所迁源码的版权均已到期为条件。源码来源、版权期限、开源许可和专利权项分别核验。以 MPEG-1/2 为例，Via LA 公布其池内最后一件美国专利于 2018-02-13 到期，并称池内现行专利位于马来西亚。仓库 MPEG-1/2 解码与表移植保留上游版权和 LGPL 声明，本轮未取得所迁源码在中美两地版权均已到期的依据。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) · [MPEG-1/2 解码源码](../patented/mpeg12_decode/mpeg12_dec.mbt) · [美国版权局](https://copyright.gov/help/faq/faq-duration.html) · [中国《计算机软件保护条例》第十四条](https://tfs.mofcom.gov.cn/fgsjk/flfg/zscq/zzq/art/2024/art_d071637de09e4ca88b627f924a7280c3.html)
+
+AAC、AVC、AV1、VP9 和 HLS/DASH 继续按公开许可计划及权利人主张登记。AMR、DTS、AC-3/E-AC-3 和 Opus 的资料仍需按实际实现、方向、适用权项和分发形态逐件落到两地法域。其余待核项目沿用本节各项记录。本轮未确认任何候选满足双到期条件，源码位置及快照白名单保持现有归类。 [Via LA AAC](https://www.via-la.com/licensing-programs/aac/) · [Via LA AVC](https://www.via-la.com/licensing-programs/avc-h-264/) · [Sisvel 计划](https://www.sisvel.com/licensing-programmes/) · [VoiceAge 专利组合](https://voiceage.com/Patent-Portfolio.html) · [Xperi DTS](https://xperi.com/dts-patents/) · [Dolby 10-K](https://www.sec.gov/Archives/edgar/data/1308547/000130854726000017/dlb-20260925.htm) · [Opus 许可](https://opus-codec.org/license/) · [USPTO 专利期限](https://www.uspto.gov/patents/laws/patent-term-calculator.html) · [中国《专利法》第四十二条](https://english.cnipa.gov.cn/art/2022/10/13/art_3068_179273.html)
+
+技术复核以 `e840a56` 为基线。受限源码清单与 Git 一致，独立快照构建的 CLI、解码和编码产物分别匹配原白名单。快照中 112 个 Wasm 测试和 3 个 WasmGC 浏览器测试均通过。补齐 `anequalizer`、`anlmdn` 及相关 CLI 文件的上游署名，并补录数学实现的第三方声明后，102 个登记文件的声明检查通过。 [受限快照 CI](../.github/workflows/moonbit.yml) · [移植声明检查](../scripts/check_port_notices.py)
+
+整仓 Wasm 类型检查通过。除单独运行的 `libavcodec`、受限浏览器和已下线的 `ffref` 外，155 个包共运行 3,256 个 Wasm 测试，全部通过。`libavcodec` 的 544 个 Wasm 黑盒用例分 10 组运行，逐一确认结果，无遗漏和失败。另有 54 个 WasmGC 白盒用例与 3 个受限浏览器用例通过。
+
+MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.3 后，8 个样本的 181 帧哈希与基线相符。音频滤镜初次对拍发现的 `acrossover` 差异来自分频后的 s16 WAV 转换。修正后，48 kHz 输入、24/30 kHz 分频、20 阶和常规 10 阶配置均与 FFmpeg 的各频带 WAV `fmt ` 和 `data` 块一致。重测覆盖自动和双精度，以及 31 帧单声道和双声道的尾部转换。 [MPEG-1/2 向量生成说明](../scripts/mpeg12/README.md)
+
+独立快照 CLI 的 WAV 解码、WAV 编码和 QOI 编码均通过样本对拍，完整 CLI 的 FLAC 解码也通过。PNG 解码用带 PNG 支持的 FFmpeg 9.0.2 对拍，其余四项用 FFmpeg 9.0.3。比较的是解码后的 PCM 或 RGB 字节。
+
+另重跑覆盖 `afade`、`stereotools`、`asoftclip`、分频滤波和动态处理等的 24 组命令行配置。所有 WAV `fmt ` 和 `data` 块均与 FFmpeg 9.0.3 一致。
+
+用 FFmpeg 9.0.3 的 `libavutil` 重新编译参考探针，抽查三组复数 FFT 和两组 RDFT，输出字全部与现有参考向量相同。近期 glibc 和 CORE-MATH 的数学实现及表也已复核来源，补录许可证与上游署名。 [第三方数学函数声明](../LICENSE.md#gnu-c-library-and-core-math-notices--第三方数学函数声明)
+
+另用 FFmpeg 9.0.3 生成 48 kHz 双声道 AAC-LC、AC-3、E-AC-3 和 Ogg/Opus 各一条码流，再用双方 CLI 解码。按交错的 s16 样本统计，四组样本数均一致，分别有 8/22528、12/21504、14/21504、10/19200 个样本相差 1，最大绝对差均为 1。
+
+编码方向用完整 CLI 从同一 48 kHz 双声道 WAV 分别生成 ADTS/AAC-LC、AC-3、E-AC-3、Ogg/Opus 和 ASF/WMA v1。FFmpeg 9.0.3 均可在 `-xerror` 下解码到文件结尾。
+
+与 FFmpeg n9.0.3 的注册表对照，MPEG-2 Video 编码、AMR-NB/WB 编码仍是已知缺口。`afftdn`、`afftfilt`、`afir`、`aspectralstats` 也尚未接入本仓库的音频滤镜入口。现有浮点 FFT/RDFT 是这些滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
 
 ## 5 物理目录分类映射（专利归类 × 解码 / 编码）
 
-本节把第 1–4 章的全球市场专利结论落到仓库物理目录树。编解码器按
+本节记录第 1–4 章所列功能的当前包位置。编解码器按
 「**无专利（`restricted/`）/ 待核（`pending_review/`）/ 有专利（`patented/` + `libavcodec/`）**」
 三级隔离，每级内部均按「**`shared/`（公共件）/ `*_decode/`（仅解码）/ `*_encode/`（仅编码）**」
 物理分包，且**编码包与解码包严格互不依赖**。`libavcodec/` 通过
@@ -147,7 +168,7 @@
 | `restricted/image_decode/` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
 | `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8、ATRAC1、ATRAC3、ATRAC3AL 基础层 |
-| `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
+| `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |
 | `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 PCM/G.711 读取、chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、AEA（ATRAC1）、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |
@@ -167,7 +188,7 @@
 | `pending_review/format_encode/` | 仅复用 / 写入 | (E-)AC-3 的 MP4 `ac-3`/`dac3` 与 `ec-3`/`dec3` sample entry、AC-3/E-AC-3/Opus 的 fMP4 初始化段、Opus 的 Ogg、MP4、CAF、WebM/Matroska 封装，RealMedia `dnet`、FLV/Nellymoser、DVB Opus、ALP、APM/KVAG 与 Argonaut ASF 封装、IEC 61937 的 AC-3/E-AC-3/DTS 核心突发类型选择与帧组合、游戏私有容器写入（CRI ADX 头与结束块、Nintendo AST `STRM`/`BLCK`、Loki SMJPEG `sndD`、Argonaut CVG 头与校验和） | AC-3/E-AC-3 帧头来自 `ac3_shared`，CAF OpusHead 生成在 `opus_shared`，IEC 61937 帧索引由门面传入，SMJPEG 文件签名在 `pending_review/shared`。独立写入包无需读包或解码器；`DecodedAudio::to_*` 导出方法仍由门面持有，内部调用本包实现。通用 MP4 box 核与 fMP4 初始化段骨架复用 `restricted/format_encode` 与 `patented/format_encode`。 |
 | `pending_review/dcadsp_v128/`、`takdsp_v128/` | 仅解码 SIMD DSP | DTS / TAK SIMD 核 | 跟随 `pending_review/audio_decode` |
 
-### 5.3 有专利问题与区域例外：`patented/`
+### 5.3 有专利问题或待确认迁移条件：`patented/`
 
 | 物理目录 | 方向 | 覆盖格式 | 专利池 / 区域说明 |
 | --- | --- | --- | --- |
@@ -175,7 +196,7 @@
 | `patented/audio_decode/` | 仅解码 | **AMR-WB 解码**、**AAC-LC + HE-AAC v1/v2（SBR/PS）解码** | AMR-WB 维持保守归类；AAC-LC 和 HE-AAC 仍列于 Via LA 计划。证据见第 2、3 节。 |
 | `patented/audio_encode/` | 仅编码 | **AAC-LC 编码**（**零依赖 `audio_decode`**） | VIA LA 计划页仍名义列入 LC，与解码物理分离 |
 | `patented/video_decode/` | 仅解码 | **VP9 解码**（无编码器） | Sisvel 第三方 VP9 专利池活跃 |
-| `patented/mpeg12_decode/` | 仅解码（区域例外） | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 与 MPEG-2 共用现有包。MPEG-2 按第 3 节的马来西亚例外保留在全球受限快照之外。 |
+| `patented/mpeg12_decode/` | 仅解码 | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 与 MPEG-2 共用现有包，迁移条件见第 4.1 节。 |
 | `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、**H.264 SPS/PPS 与 HEVC VPS/SPS/PPS 参数集解析及 avcC/hvcC extradata 入口**、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用；容器读取包可直接依赖而不拉入编解码器 |
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
 | `patented/format_shared/` | 容器双向公共件 | HLS ByteRange / AES-128 / IV 公共件 | 供流媒体读/写共用 |
@@ -230,7 +251,7 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 | `pending_review/` | 待核独立目录树（解/编物理隔离），见 5.2 |
 | `patented/` | 有专利独立目录树（解/编物理隔离），见 5.3 |
 
-### 5.5 迁移批次总账（已全部完成）
+### 5.5 已完成的目录拆分批次
 
 | 批次 | 内容 | 状态 | 物理落位 |
 | --- | --- | --- | --- |
@@ -273,9 +294,7 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
 
 ## 7 新增格式与更新流程
 
-1. 按 **格式及 profile、方向、用途、分发地区** 登记。至少分开探测／解封装、
-   解码、编码／封装。容器与其中携带的编解码器分别登记。版权许可与专利
-   授权分别核对。全球覆盖需要覆盖计划分发的全部市场及该项用途的依据。
+1. 按 **格式及 profile、方向、用途** 登记美国和中国大陆的审查结果。分开记录探测／解封装、解码、编码／封装及容器所载编解码。分别核对两地的专利权项和源码版权状态。
 2. 先归入第 4 章待核，取得公开依据后再移入对应章节。源码许可证、标准
    文档、某个专利池的名单或某项专利到期各自只支持其声明范围，不互相外推。
 3. 扩大受限范围时，同时更新第 6 章的目录表、`moon.pkg`、
@@ -284,7 +303,7 @@ AV1 的 `av1C` 和 VP9 的 `vpcC` 配置解析位于 `patented/format_decode`。
    `moon build --target wasm --release --target-dir _build/restricted restricted/cmd/restricted`，
    核对实际源码与 `.core` 产物。
 4. 源码版权与专利是两项记录。新增受限方向时，记录源码来源与许可、实现包、
-   目标市场、分发形态、公开依据和审查日期，再更新两份白名单。
+   中美两地的公开依据、分发形态和审查日期，再更新两份白名单。
    上游声明要求见 [AGENT.md](../AGENT.md)。
 5. 为每次分发使用已审查的源码快照及其 Git tag。精简版编译为 WASM 发 npm，完整版仅发源码，
    见 [README 的发布形态与专利说明](../README.md#发布形态与专利说明--distribution-and-patent-notice)。

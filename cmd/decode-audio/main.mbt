@@ -647,6 +647,7 @@ fn main raise {
     source_domain=if has_mix && merge_edit is None { Some(Floating) } else { None },
     sidechain~,
     bands~,
+    crossover_wav_s16=format == "wav",
   )
   pcm_stat_flush()
   let audio = decode_audio_apply_fades(edited, fade_in, fade_out)

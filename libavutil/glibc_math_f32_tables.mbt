@@ -1,3 +1,5 @@
+// Derived from GNU C Library 2.43 and CORE-MATH tables and constants.
+// See LICENSE.md for upstream copyrights, attribution and license terms.
 ///|
 /// Tables and constants for the single-precision math functions of the
 /// reference platform (glibc 2.43 / CORE-MATH, `sysdeps/ieee754/flt-32`).

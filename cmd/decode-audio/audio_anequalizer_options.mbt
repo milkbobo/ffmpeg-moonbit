@@ -1,5 +1,7 @@
 // Options adapted from FFmpeg n9.0.3 (D:/project/FFmpeg),
 // libavfilter/af_anequalizer.c.
+// Copyright (c) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen and others
+// Copyright (c) 2015 Paul B Mahol
 // MoonBit CLI adaptation by the project contributors, 2026-12-14.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of
