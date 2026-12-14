@@ -1,0 +1,884 @@
+// Reference values generated against FFmpeg n9.0.3 (`av_tx`, the AVX2
+// build of its float codelets) by `scratch/vd/tx/gen_tx_tests.py`.
+
+///|
+fn tx_test_bits(values : ArrayView[Float]) -> UInt64 {
+  // FNV-1a over the words of the output.
+  let mut h = 0xcbf29ce484222325UL
+  for v in values {
+    let w = v.reinterpret_as_uint()
+    for b in 0..<4 {
+      h = (h ^ ((w >> (8 * b)) & 0xFFU).to_uint64()) * 0x100000001b3UL
+    }
+  }
+  h
+}
+
+///|
+fn tx_test_words(values : Array[Float]) -> Array[UInt32] {
+  values.map(v => v.reinterpret_as_uint())
+}
+
+///|
+// The probe input: a linear congruential generator, mapped to [-1, 1).
+fn tx_test_input(count : Int32) -> Array[Float] {
+  let a : Array[Float] = Array::make(count, 0.0)
+  let mut state = 0x12345678
+  for i in 0..<count {
+    state = (state * 1103515245 + 12345) & 0xFFFFFFFF
+    a[i] = Float::from_double(
+      ((state >> 8) & 0xFFFF).to_double() / 32768.0 - 1.0,
+    )
+  }
+  a
+}
+
+///|
+test "fft_2_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=2).unwrap()
+  let inp = tx_test_input(4)
+  let out : Array[Float] = Array::make(4, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0xbf620a00U, 0xbe8f8400U, 0x3f284e00U, 0xbf194a00U,
+  ])
+}
+
+///|
+test "fft_2_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=2).unwrap()
+  let inp = tx_test_input(4)
+  let out : Array[Float] = Array::make(4, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0xbf620a00U, 0xbe8f8400U, 0x3f284e00U, 0xbf194a00U,
+  ])
+}
+
+///|
+test "fft_4_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=4).unwrap()
+  let inp = tx_test_input(8)
+  let out : Array[Float] = Array::make(8, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3dfe7000U, 0x3eb66800U, 0xbfae7a00U, 0x3ed13c00U, 0x3fad1d00U, 0xbf8a2200U,
+    0xbf108c00U, 0xbfb8d300U,
+  ])
+}
+
+///|
+test "fft_4_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=4).unwrap()
+  let inp = tx_test_input(8)
+  let out : Array[Float] = Array::make(8, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3dfe7000U, 0x3eb66800U, 0xbf108c00U, 0xbfb8d300U, 0x3fad1d00U, 0xbf8a2200U,
+    0xbfae7a00U, 0x3ed13c00U,
+  ])
+}
+
+///|
+test "fft_8_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=8).unwrap()
+  let inp = tx_test_input(16)
+  let out : Array[Float] = Array::make(16, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3fbe3f00U, 0x3f9cb900U, 0x3d6306c0U, 0xbec05448U, 0xc0065100U, 0x3fa17000U,
+    0x3ebae118U, 0x3f953deeU, 0x3e740800U, 0xc0039f80U, 0x3fef6dcaU, 0xbffc62eeU,
+    0xbff97600U, 0xbe930800U, 0xbf5ebc8cU, 0xc01e82f7U,
+  ])
+}
+
+///|
+test "fft_8_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=8).unwrap()
+  let inp = tx_test_input(16)
+  let out : Array[Float] = Array::make(16, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3fbe3f00U, 0x3f9cb900U, 0xbf5ebc8cU, 0xc01e82f7U, 0xbff97600U, 0xbe930800U,
+    0x3fef6dcaU, 0xbffc62eeU, 0x3e740800U, 0xc0039f80U, 0x3ebae118U, 0x3f953deeU,
+    0xc0065100U, 0x3fa17000U, 0x3d6306c0U, 0xbec05448U,
+  ])
+}
+
+///|
+test "fft_16_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=16).unwrap()
+  let inp = tx_test_input(32)
+  let out : Array[Float] = Array::make(32, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3f86f200U, 0x403d3c80U, 0xc0541211U, 0xbe312b2cU, 0xbfa1fa20U, 0xc03e543eU,
+    0xbf9f8242U, 0xc00ba3f6U, 0xbfee7800U, 0x3df29000U, 0xbf3248dcU, 0x3fbe0b20U,
+    0x3f6bbb09U, 0xc00700d5U, 0x409157bcU, 0x3f9228f0U, 0x3e0ad000U, 0xc01c1580U,
+    0x3e7d6bb0U, 0x3f84a31cU, 0x4014fe10U, 0xc082b5e1U, 0x3eff3708U, 0xbf851c60U,
+    0xc045ca00U, 0xbfe47700U, 0x40809ec6U, 0x3e8f7caaU, 0xbf182f09U, 0x3eb9a6a8U,
+    0xc05ec138U, 0x4017ddaeU,
+  ])
+}
+
+///|
+test "fft_16_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=16).unwrap()
+  let inp = tx_test_input(32)
+  let out : Array[Float] = Array::make(32, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3f86f200U, 0x403d3c80U, 0xc05ec13aU, 0x4017ddaeU, 0xbf182f09U, 0x3eb9a6a8U,
+    0x40809ec6U, 0x3e8f7caaU, 0xc045ca00U, 0xbfe47700U, 0x3eff3708U, 0xbf851c61U,
+    0x4014fe10U, 0xc082b5e1U, 0x3e7d6bb0U, 0x3f84a31bU, 0x3e0ad000U, 0xc01c1580U,
+    0x409157bdU, 0x3f9228f0U, 0x3f6bbb09U, 0xc00700d5U, 0xbf3248dcU, 0x3fbe0b20U,
+    0xbfee7800U, 0x3df29000U, 0xbf9f8242U, 0xc00ba3f6U, 0xbfa1fa20U, 0xc03e543eU,
+    0xc0541211U, 0xbe312b28U,
+  ])
+}
+
+///|
+test "fft_32_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=32).unwrap()
+  let inp = tx_test_input(64)
+  let out : Array[Float] = Array::make(64, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0xbfcec400U, 0x3ed24400U, 0x40bdcb6cU, 0xc06dbdbeU, 0xc0ae26deU, 0x3ff14cdfU,
+    0x400b41e7U, 0xbfc71197U, 0xbded1980U, 0xc06f6980U, 0x3fc4ad28U, 0x400bb813U,
+    0xc0799929U, 0xbf86c61dU, 0xbf9c4fadU, 0x3f3714ecU, 0xc0d17040U, 0x3f2ee400U,
+    0x3f233d5eU, 0xc002555eU, 0xbff04a62U, 0x40897706U, 0x3d9e70a0U, 0xbf32c40fU,
+    0x3f9c72fcU, 0xc06c847eU, 0x3f957878U, 0x3fc759b2U, 0x4021167dU, 0x406ab2fdU,
+    0x3f9e65a6U, 0xc0dd96e2U, 0x3ef87000U, 0xc00a8880U, 0xbf99082eU, 0xc0c220bdU,
+    0x40c6e936U, 0x3fbab92fU, 0x404032edU, 0x400f0ce4U, 0x40615bccU, 0xc07d3580U,
+    0xbfd6475aU, 0xbfa27d9aU, 0x3ec92678U, 0xbfd8a6bbU, 0x3fbd60c5U, 0xc0347c41U,
+    0xc070e380U, 0xbd8be000U, 0xbfacdbb3U, 0x3f56948eU, 0x40ed3040U, 0x403038ebU,
+    0xbffc0332U, 0xbf20aed5U, 0xc006547eU, 0x4008dd7eU, 0xc053f362U, 0xc01df2afU,
+    0xc08e9d12U, 0x4045656fU, 0xc0056a1fU, 0x4025296bU,
+  ])
+}
+
+///|
+test "fft_32_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=32).unwrap()
+  let inp = tx_test_input(64)
+  let out : Array[Float] = Array::make(64, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0xbfcec400U, 0x3ed24400U, 0xc0056a1fU, 0x4025296bU, 0xc08e9d12U, 0x4045656fU,
+    0xc053f362U, 0xc01df2afU, 0xc006547eU, 0x4008dd7eU, 0xbffc0331U, 0xbf20aed5U,
+    0x40ed3040U, 0x403038ebU, 0xbfacdbb3U, 0x3f56948aU, 0xc070e380U, 0xbd8be000U,
+    0x3fbd60c8U, 0xc0347c41U, 0x3ec92678U, 0xbfd8a6bbU, 0xbfd6475bU, 0xbfa27d9aU,
+    0x40615bccU, 0xc07d3580U, 0x404032edU, 0x400f0ce4U, 0x40c6e936U, 0x3fbab92fU,
+    0xbf99082aU, 0xc0c220bdU, 0x3ef87000U, 0xc00a8880U, 0x3f9e65a6U, 0xc0dd96e2U,
+    0x4021167dU, 0x406ab2fdU, 0x3f957878U, 0x3fc759b2U, 0x3f9c72fcU, 0xc06c847eU,
+    0x3d9e7090U, 0xbf32c40fU, 0xbff04a66U, 0x40897706U, 0x3f233d5eU, 0xc002555cU,
+    0xc0d17040U, 0x3f2ee400U, 0xbf9c4fb0U, 0x3f3714ecU, 0xc0799929U, 0xbf86c61dU,
+    0x3fc4ad27U, 0x400bb813U, 0xbded1980U, 0xc06f6980U, 0x400b41e7U, 0xbfc71196U,
+    0xc0ae26deU, 0x3ff14cdfU, 0x40bdcb6cU, 0xc06dbdbeU,
+  ])
+}
+
+///|
+test "fft_64_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=64).unwrap()
+  let inp = tx_test_input(128)
+  let out : Array[Float] = Array::make(128, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0xbd058000U, 0xc09f1940U, 0x409640a9U, 0x411c11e0U, 0x3f95982eU, 0xc10796f9U,
+    0x3eab0750U, 0xc0c2223dU, 0xc107ef44U, 0xc05efb16U, 0x41218bd6U, 0x40626587U,
+    0xbfae0694U, 0xbe47b9f0U, 0x40a2d810U, 0xc070f8ccU, 0xbf8108a0U, 0xc0202327U,
+    0xbf246d34U, 0xc0018f74U, 0x3fcdf3bfU, 0x408df5fcU, 0x3fe49a3cU, 0xc0901b28U,
+    0xc0a910d0U, 0xbfc011d8U, 0x40267624U, 0xc01311bfU, 0x3fc7536cU, 0x40767164U,
+    0x3f7abc74U, 0x3f207950U, 0xc119d820U, 0x4069b000U, 0x3e71af80U, 0x406103d5U,
+    0x3f3eb3d0U, 0xbf52e890U, 0xc08caac3U, 0x3f1f3648U, 0xc02ff249U, 0x4092d926U,
+    0x3ffe5827U, 0x3f28e3c2U, 0x4087b580U, 0xc03d92ffU, 0x40807626U, 0x40f2edeeU,
+    0xbf643668U, 0xc0822e4aU, 0xbfee0271U, 0x40aef346U, 0xc0ce70c6U, 0x3f8ffb84U,
+    0x3f04571cU, 0xc049669bU, 0x3f35f340U, 0x3fba828eU, 0x413e38d3U, 0xc0ceb61bU,
+    0x40d819e4U, 0xc0a34526U, 0x40038420U, 0x4003c4a4U, 0x3ee76000U, 0x4094c040U,
+    0xc0c5cb0fU, 0x3f6b9c60U, 0xc032c373U, 0xc14be059U, 0xbc776c00U, 0x402381deU,
+    0x410cb074U, 0x409e3f1dU, 0xbfad8004U, 0x3e5279c0U, 0x3fc05968U, 0x408de9ccU,
+    0x404541c9U, 0xc040aed4U, 0x408e14a8U, 0xbe59bd90U, 0xc0c69120U, 0xc0a7d9c8U,
+    0xbd5180e0U, 0xbf92d9ffU, 0xc0cc9749U, 0x4007b0cbU, 0xc05fb21bU, 0xc0f6af0aU,
+    0x3f82679cU, 0xc0a04216U, 0x4044f90cU, 0xc04acce8U, 0xc0ab3f62U, 0xc0cf9b4aU,
+    0xbeb83c00U, 0xc0585e00U, 0xc014dd48U, 0x3cae6a00U, 0x40cc3dd8U, 0xc018dab4U,
+    0x3d606c00U, 0x414f8248U, 0x40a7f6c4U, 0x3fa43920U, 0x409ca1c1U, 0xc024be16U,
+    0xc0d3bb1eU, 0x403716c3U, 0xc088f03aU, 0xc06b4f1cU, 0xbffd52ccU, 0x3e4cf940U,
+    0x40356742U, 0x3ff6e0e6U, 0xc13047e5U, 0xc005fe97U, 0xc07cd46fU, 0xc0f24f30U,
+    0xbf8fba28U, 0x408e33dcU, 0xc08c3ec2U, 0x4069e6eaU, 0xc02680b5U, 0xbfe633d8U,
+    0x3f99707eU, 0x401324e4U,
+  ])
+}
+
+///|
+test "fft_64_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=64).unwrap()
+  let inp = tx_test_input(128)
+  let out : Array[Float] = Array::make(128, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0xbd058000U, 0xc09f1940U, 0x3f99707eU, 0x401324e4U, 0xc02680b5U, 0xbfe633d9U,
+    0xc08c3ec2U, 0x4069e6ecU, 0xbf8fba28U, 0x408e33dbU, 0xc07cd46eU, 0xc0f24f30U,
+    0xc13047e5U, 0xc005fe96U, 0x40356742U, 0x3ff6e0e8U, 0xbffd52ccU, 0x3e4cf930U,
+    0xc088f03aU, 0xc06b4f1cU, 0xc0d3bb1eU, 0x403716c4U, 0x409ca1c1U, 0xc024be16U,
+    0x40a7f6c4U, 0x3fa43920U, 0x3d606c00U, 0x414f8248U, 0x40cc3dd8U, 0xc018dab3U,
+    0xc014dd48U, 0x3cae6a00U, 0xbeb83c00U, 0xc0585e00U, 0xc0ab3f62U, 0xc0cf9b4aU,
+    0x4044f90cU, 0xc04acce8U, 0x3f82679aU, 0xc0a04217U, 0xc05fb21bU, 0xc0f6af09U,
+    0xc0cc9749U, 0x4007b0caU, 0xbd518100U, 0xbf92da00U, 0xc0c69120U, 0xc0a7d9c8U,
+    0x408e14a8U, 0xbe59bd88U, 0x404541c8U, 0xc040aed4U, 0x3fc05968U, 0x408de9ccU,
+    0xbfad8004U, 0x3e5279c0U, 0x410cb074U, 0x409e3f1dU, 0xbc776c00U, 0x402381e0U,
+    0xc032c374U, 0xc14be059U, 0xc0c5cb0fU, 0x3f6b9c60U, 0x3ee76000U, 0x4094c040U,
+    0x40038420U, 0x4003c4a4U, 0x40d819e4U, 0xc0a34526U, 0x413e38d3U, 0xc0ceb61cU,
+    0x3f35f340U, 0x3fba828cU, 0x3f04571eU, 0xc0496699U, 0xc0ce70c6U, 0x3f8ffb84U,
+    0xbfee026fU, 0x40aef346U, 0xbf643668U, 0xc0822e4aU, 0x40807626U, 0x40f2edeeU,
+    0x4087b580U, 0xc03d92feU, 0x3ffe5825U, 0x3f28e3c2U, 0xc02ff248U, 0x4092d926U,
+    0xc08caac3U, 0x3f1f3640U, 0x3f3eb3d4U, 0xbf52e893U, 0x3e71af80U, 0x406103d5U,
+    0xc119d820U, 0x4069b000U, 0x3f7abc70U, 0x3f207950U, 0x3fc7536bU, 0x40767164U,
+    0x40267625U, 0xc01311beU, 0xc0a910d0U, 0xbfc011d4U, 0x3fe49a3cU, 0xc0901b28U,
+    0x3fcdf3c0U, 0x408df5fcU, 0xbf246d40U, 0xc0018f75U, 0xbf81089eU, 0xc0202328U,
+    0x40a2d810U, 0xc070f8ccU, 0xbfae0694U, 0xbe47ba00U, 0x41218bd6U, 0x40626587U,
+    0xc107ef44U, 0xc05efb16U, 0x3eab0750U, 0xc0c2223cU, 0x3f95982cU, 0xc10796f9U,
+    0x409640a9U, 0x411c11e0U,
+  ])
+}
+
+///|
+test "fft_128_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=128).unwrap()
+  let inp = tx_test_input(256)
+  let out : Array[Float] = Array::make(256, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3fbd0700U, 0x3f223000U, 0xc18b0b6fU, 0x3f365fa8U, 0x40e45e97U, 0xbf8cfa2eU,
+    0x41953af7U, 0xc085fb54U, 0x40f83bf4U, 0xc0cb4324U, 0xbe0aed40U, 0x407b48b7U,
+    0x3fbcc094U, 0xc0df93f9U, 0xc01e9d6eU, 0x404caedcU, 0xc1640674U, 0xc098e7ceU,
+    0xc025662dU, 0x4140d40fU, 0x40ffcc98U, 0x40e58bb2U, 0xbfee4bdaU, 0xbf6af6ccU,
+    0xc132ad38U, 0xc062de46U, 0x40b0d76eU, 0xc09ab1b9U, 0x4093c9f0U, 0xc002057cU,
+    0x3f0e5ae8U, 0xc117c890U, 0x4047b21bU, 0x4034097fU, 0xc0e9d238U, 0x3fb1b020U,
+    0xc081fa2fU, 0xc01b3d32U, 0xc1248b88U, 0xc09ce4f1U, 0x40e2dd02U, 0xc0601e96U,
+    0x411b27c3U, 0x3ff27e68U, 0x3fa4a760U, 0xc05fd38dU, 0xbcd0b200U, 0xc09ed615U,
+    0xc00ee6f3U, 0x3ff7883aU, 0xc090a543U, 0x412fd1b4U, 0xc0aa5e78U, 0xc04d8e64U,
+    0xc0a912ccU, 0xc0a1b7daU, 0x3f13593cU, 0x40abaf42U, 0xc0029ab4U, 0xc0aad35dU,
+    0x3fcb025fU, 0x3e3a7d00U, 0xbff2cb44U, 0xc124f84eU, 0xc0554280U, 0x41071840U,
+    0xc111a176U, 0x41431ed2U, 0xbfee7ad6U, 0xc0b455a2U, 0x410252feU, 0x40a52ef0U,
+    0xc0401696U, 0xbd9889a0U, 0x4001764bU, 0x3f8ac894U, 0xc1384f76U, 0x40bd1ce0U,
+    0xc0fbf1b4U, 0x40376366U, 0xc1653208U, 0x3fda65c0U, 0x3f9ae6b8U, 0xc0eed039U,
+    0x40a2e106U, 0xc06b7ce8U, 0x409d2468U, 0xbfb691c0U, 0x40cb3786U, 0xc08c7470U,
+    0xc0121d96U, 0xc092e2efU, 0x4107f390U, 0x40f124bdU, 0x41390ca8U, 0xc0b27c7fU,
+    0x40667ab7U, 0x405062d6U, 0xc1280141U, 0xbf91e7e8U, 0x4013d08dU, 0x3e4c4310U,
+    0x410b31cbU, 0x4086835eU, 0xc14bdcb2U, 0x40820fe0U, 0x40caf7d4U, 0x3e0f4890U,
+    0x40a27de0U, 0x405e4dd6U, 0xc0e0d564U, 0x40aef1f3U, 0x3f35f898U, 0x3f210d1bU,
+    0x3d6eb960U, 0x40912300U, 0x41a6c0d9U, 0xc1499188U, 0x3f2454c0U, 0x4080d2c8U,
+    0x40bc2f1aU, 0xc0b698b4U, 0xc0e9d9f3U, 0xc0703193U, 0x4018e2ccU, 0xb9e38000U,
+    0xc0525189U, 0xbf97af66U, 0xc0857340U, 0x400d4000U, 0x404220e8U, 0xc1265b4eU,
+    0xc0110ff6U, 0xc03f6e4bU, 0x412c8b5dU, 0x40a3e998U, 0xc0a2d0f6U, 0xc13aa0eeU,
+    0xc1641e8bU, 0x4030c3a3U, 0x3e061220U, 0xc095f7efU, 0x3f33791eU, 0x40b75482U,
+    0x4115bf58U, 0x407dca24U, 0x408e3b82U, 0xc09f1f4eU, 0xc0348ef0U, 0x3ecbbaa8U,
+    0xbfb4680eU, 0xbff5f326U, 0x40801e78U, 0x3fc7571cU, 0x4103e38dU, 0x3f5c8e08U,
+    0x40b01098U, 0xc0748e04U, 0x40026cc0U, 0x40653db4U, 0xbfe2d436U, 0xbfc314feU,
+    0x40c00128U, 0xc15a322eU, 0xc0256916U, 0xc0997201U, 0xbfd102f4U, 0x40a63b03U,
+    0xc0b15732U, 0xbf66c336U, 0xc05f6ffcU, 0xc0f37b8eU, 0xc0e16a38U, 0xc0256367U,
+    0x41138687U, 0x3f7e0e18U, 0xc0d2a008U, 0xc1065ca7U, 0xbffa86cbU, 0xc02069e0U,
+    0x40c8817cU, 0xc11c0098U, 0x40124bb3U, 0x4018829fU, 0x40953496U, 0xbf9d6f92U,
+    0xc029b69eU, 0xc088de15U, 0xc0a7b38eU, 0xc1009f89U, 0xc129a980U, 0xbeb0f4c0U,
+    0x40fe79c0U, 0xc15bcec0U, 0xc088affcU, 0x411e4756U, 0xc0ed5994U, 0xc141eff7U,
+    0x41170bf4U, 0x4061f661U, 0x4128a59aU, 0xc0014df9U, 0xc0499189U, 0x4003bcccU,
+    0xbf2386c8U, 0x41886774U, 0x40fc63e8U, 0x40c00829U, 0x3fc3c51cU, 0xbd20da00U,
+    0x412c4837U, 0xbfd764fcU, 0xbf9710aaU, 0x405ce56aU, 0xc065b4f4U, 0xc18b2e67U,
+    0xbfd05840U, 0x3f87e5ccU, 0x40ec3b47U, 0xbea92b50U, 0xbfd5f09cU, 0xc06a5152U,
+    0x40177a82U, 0x4074c1aaU, 0xbfe7d16eU, 0x3fff0854U, 0x404a6cb5U, 0x406c74deU,
+    0x40321783U, 0x4096dea4U, 0x4106c691U, 0xc0bd04baU, 0xc1364caaU, 0x40f36ff6U,
+    0xc038f408U, 0x41005a9dU, 0xc097cea8U, 0xc0c6ba35U, 0xc14453aaU, 0x413bf51aU,
+    0xc1377148U, 0x3ff7d26eU, 0xbee81734U, 0xbfc612d0U, 0xc116d802U, 0x3f9e0bc4U,
+    0x410a82beU, 0x400d3afdU, 0xc0de3e56U, 0x404a6f60U, 0xbfdbd724U, 0x40720f5fU,
+    0xc0a01fb6U, 0x40aefc60U, 0x4038752fU, 0xc0a86916U,
+  ])
+}
+
+///|
+test "fft_128_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=128).unwrap()
+  let inp = tx_test_input(256)
+  let out : Array[Float] = Array::make(256, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3fbd0700U, 0x3f223000U, 0x40387530U, 0xc0a86915U, 0xc0a01fb6U, 0x40aefc60U,
+    0xbfdbd722U, 0x40720f5eU, 0xc0de3e56U, 0x404a6f5eU, 0x410a82beU, 0x400d3afaU,
+    0xc116d803U, 0x3f9e0bc0U, 0xbee81750U, 0xbfc612ceU, 0xc1377148U, 0x3ff7d26eU,
+    0xc14453aaU, 0x413bf51aU, 0xc097cea8U, 0xc0c6ba34U, 0xc038f40aU, 0x41005a9dU,
+    0xc1364caaU, 0x40f36ff5U, 0x4106c690U, 0xc0bd04baU, 0x40321783U, 0x4096dea4U,
+    0x404a6cb4U, 0x406c74dbU, 0xbfe7d170U, 0x3fff0854U, 0x40177a84U, 0x4074c1a8U,
+    0xbfd5f09eU, 0xc06a5150U, 0x40ec3b46U, 0xbea92b50U, 0xbfd05840U, 0x3f87e5cfU,
+    0xc065b4f4U, 0xc18b2e67U, 0xbf9710a8U, 0x405ce56bU, 0x412c4837U, 0xbfd76500U,
+    0x3fc3c51cU, 0xbd20d9f0U, 0x40fc63e7U, 0x40c0082bU, 0xbf2386c0U, 0x41886774U,
+    0xc049918aU, 0x4003bcccU, 0x4128a59aU, 0xc0014df9U, 0x41170bf3U, 0x4061f660U,
+    0xc0ed5996U, 0xc141eff7U, 0xc088affcU, 0x411e4756U, 0x40fe79c0U, 0xc15bcec0U,
+    0xc129a980U, 0xbeb0f4d0U, 0xc0a7b38eU, 0xc1009f89U, 0xc029b69eU, 0xc088de14U,
+    0x40953496U, 0xbf9d6f90U, 0x40124bb4U, 0x4018829cU, 0x40c8817aU, 0xc11c0098U,
+    0xbffa86c2U, 0xc02069e0U, 0xc0d2a008U, 0xc1065ca7U, 0x41138686U, 0x3f7e0e0cU,
+    0xc0e16a39U, 0xc0256368U, 0xc05f6ffcU, 0xc0f37b90U, 0xc0b15732U, 0xbf66c330U,
+    0xbfd102f0U, 0x40a63b04U, 0xc0256915U, 0xc0997201U, 0x40c00126U, 0xc15a322eU,
+    0xbfe2d436U, 0xbfc314fcU, 0x40026cc2U, 0x40653db2U, 0x40b01098U, 0xc0748e03U,
+    0x4103e38dU, 0x3f5c8e08U, 0x40801e78U, 0x3fc7571fU, 0xbfb4680eU, 0xbff5f322U,
+    0xc0348eeeU, 0x3ecbba98U, 0x408e3b81U, 0xc09f1f4dU, 0x4115bf58U, 0x407dca24U,
+    0x3f337912U, 0x40b7547fU, 0x3e061200U, 0xc095f7efU, 0xc1641e8bU, 0x4030c3a3U,
+    0xc0a2d0f6U, 0xc13aa0eeU, 0x412c8b5eU, 0x40a3e998U, 0xc0110ff5U, 0xc03f6e4cU,
+    0x404220e8U, 0xc1265b4fU, 0xc0857340U, 0x400d4000U, 0xc0525188U, 0xbf97af64U,
+    0x4018e2ccU, 0xb9e36000U, 0xc0e9d9f4U, 0xc0703194U, 0x40bc2f1aU, 0xc0b698b5U,
+    0x3f2454c0U, 0x4080d2c9U, 0x41a6c0daU, 0xc1499187U, 0x3d6eb900U, 0x409122feU,
+    0x3f35f898U, 0x3f210d1dU, 0xc0e0d564U, 0x40aef1f3U, 0x40a27de0U, 0x405e4dd5U,
+    0x40caf7d5U, 0x3e0f4890U, 0xc14bdcb2U, 0x40820fe1U, 0x410b31caU, 0x4086835eU,
+    0x4013d08dU, 0x3e4c4310U, 0xc1280140U, 0xbf91e7e2U, 0x40667ab8U, 0x405062d6U,
+    0x41390ca7U, 0xc0b27c7eU, 0x4107f390U, 0x40f124bcU, 0xc0121d97U, 0xc092e2efU,
+    0x40cb3786U, 0xc08c746fU, 0x409d2468U, 0xbfb691c0U, 0x40a2e106U, 0xc06b7ce9U,
+    0x3f9ae6b8U, 0xc0eed03aU, 0xc1653208U, 0x3fda65c0U, 0xc0fbf1b1U, 0x40376366U,
+    0xc1384f76U, 0x40bd1ce0U, 0x4001764aU, 0x3f8ac893U, 0xc0401696U, 0xbd9889a0U,
+    0x410252fdU, 0x40a52ef0U, 0xbfee7ad8U, 0xc0b455a2U, 0xc111a176U, 0x41431ed2U,
+    0xc0554280U, 0x41071840U, 0xbff2cb4cU, 0xc124f84eU, 0x3fcb0260U, 0x3e3a7cf0U,
+    0xc0029ab4U, 0xc0aad35cU, 0x3f135934U, 0x40abaf40U, 0xc0a912ccU, 0xc0a1b7dcU,
+    0xc0aa5e78U, 0xc04d8e66U, 0xc090a542U, 0x412fd1b4U, 0xc00ee6f4U, 0x3ff7883aU,
+    0xbcd0b200U, 0xc09ed616U, 0x3fa4a764U, 0xc05fd38eU, 0x411b27c3U, 0x3ff27e68U,
+    0x40e2dd02U, 0xc0601e98U, 0xc1248b88U, 0xc09ce4f2U, 0xc081fa30U, 0xc01b3d34U,
+    0xc0e9d238U, 0x3fb1b01cU, 0x4047b21bU, 0x4034097eU, 0x3f0e5af2U, 0xc117c890U,
+    0x4093c9f0U, 0xc002057dU, 0x40b0d76eU, 0xc09ab1b9U, 0xc132ad38U, 0xc062de44U,
+    0xbfee4bdeU, 0xbf6af6c4U, 0x40ffcc97U, 0x40e58bb2U, 0xc025662eU, 0x4140d410U,
+    0xc1640674U, 0xc098e7ceU, 0xc01e9d70U, 0x404caedeU, 0x3fbcc094U, 0xc0df93f9U,
+    0xbe0aed40U, 0x407b48b9U, 0x40f83bf4U, 0xc0cb4324U, 0x41953af7U, 0xc085fb54U,
+    0x40e45e98U, 0xbf8cfa2bU, 0xc18b0b6fU, 0x3f365f90U,
+  ])
+}
+
+///|
+test "fft_256_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=256).unwrap()
+  let inp = tx_test_input(512)
+  let out : Array[Float] = Array::make(512, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3f8f8e00U, 0x40b26c00U, 0xc084bb8fU, 0xc176ae46U, 0xc110e820U, 0xc0f2e628U,
+    0x41101220U, 0x41a10cdeU, 0x4153c8e0U, 0xc08266f4U, 0x412b9002U, 0x4182ea09U,
+    0x4193b957U, 0xbff82a17U, 0x3ff2c3e0U, 0xc0bc1bf8U, 0x40a711e2U, 0xc1254b55U,
+    0xbed12380U, 0xc164c3adU, 0x4012e7e4U, 0x401633dbU, 0x413d2678U, 0xc12b53ebU,
+    0x414554f5U, 0xc0a2cb44U, 0xbf899a4aU, 0xc02bdc4bU, 0x3f5c0e90U, 0x40bceaeeU,
+    0x4105783aU, 0xc0d30f74U, 0xc1403734U, 0x40d6a784U, 0xc1946e21U, 0x40e0465cU,
+    0x40de5003U, 0x4131ec34U, 0xbf3da9c8U, 0x41957c1cU, 0x40d886fbU, 0x3e5eea54U,
+    0x415bb394U, 0x3f023cfcU, 0xc0ba23b8U, 0xbe434980U, 0x4017b6d7U, 0xc050e2b8U,
+    0xc15af0e0U, 0xc181bc3cU, 0x4181e463U, 0x411a99f4U, 0x4124ae3aU, 0xc0e59c58U,
+    0x4185282cU, 0x4102b892U, 0x405df118U, 0x414c897eU, 0xbfd0122eU, 0x40739fe7U,
+    0xc0d4c91eU, 0xc13053baU, 0xc1025738U, 0xc00cd68eU, 0x3c868fb0U, 0xc091ea2dU,
+    0x413b4a4bU, 0xc13997c4U, 0xbfabe7c2U, 0x405a48acU, 0x41716237U, 0x4140df87U,
+    0xc18c71fbU, 0x40ecd0e4U, 0x411c4e4eU, 0xc10d0cedU, 0xc1123750U, 0x41657b11U,
+    0xc184de0dU, 0x4142efb4U, 0x41113dcfU, 0xc1324d22U, 0x406ebd34U, 0x40f4b04fU,
+    0x4039cad1U, 0x4133bce1U, 0xc0572a41U, 0xc16712c6U, 0x40cfcf98U, 0xc0cf1638U,
+    0x40f07460U, 0xc0bf13d6U, 0x40fc7bceU, 0x41097070U, 0xc16db974U, 0x405b2cc8U,
+    0xc0ac1552U, 0x40d0d904U, 0xc18a9f78U, 0xc0a22239U, 0x3e7b49a0U, 0x4004ecfeU,
+    0x4166b812U, 0x408fbf61U, 0xc0966585U, 0xbdeac100U, 0x3f9a4b7eU, 0x410c2f50U,
+    0xc12a1145U, 0xc0d99404U, 0x3f008f98U, 0x40ef3c86U, 0xbf8b5e16U, 0x413a49b8U,
+    0x4101aeb5U, 0x4119a8f8U, 0xc1887bb3U, 0x40a696aeU, 0xc119ccf0U, 0xc08bfb26U,
+    0xbfee2d5aU, 0x401e3af2U, 0x3fa0582aU, 0xc0965d05U, 0xc0f65fa2U, 0xbfb9cb9aU,
+    0xc1d20b08U, 0xc13240c0U, 0x403b7b00U, 0x41173080U, 0xc1a1ee46U, 0x3e08bdc0U,
+    0xc1093722U, 0xc0d1bf6eU, 0x41ad75c5U, 0x4145b097U, 0xc12e353aU, 0xc01e5388U,
+    0xc04d85ccU, 0x3f838b70U, 0x411e025cU, 0x40ed4b1dU, 0x40834a68U, 0xc0a9fef5U,
+    0xc0f82096U, 0x40c1ae10U, 0xc0e3650aU, 0xc0e40c46U, 0x409fd24dU, 0xc00a3e45U,
+    0x3f5ab0e0U, 0xc162240eU, 0xc03fea44U, 0x415a4561U, 0xc0ba7099U, 0x40cc22d5U,
+    0xc0b2b661U, 0xbf7d9a1cU, 0x40500c5cU, 0x40c2caacU, 0xc175c396U, 0x404d0da2U,
+    0x3fcb7150U, 0x419dc940U, 0xbff1a8e8U, 0xc1454dbaU, 0xc0326a88U, 0x4126ced2U,
+    0x401b684dU, 0xc0dc4bd1U, 0xc0c28652U, 0xbf8136e6U, 0x4182a10cU, 0xc146b192U,
+    0x4114c95cU, 0x416f5cecU, 0x401d704eU, 0xc0166de2U, 0xbf129c44U, 0x3f7d3b80U,
+    0xc0c8ff48U, 0xbfee69ceU, 0xc127f30bU, 0x40af8bd0U, 0x41446e64U, 0x412dd93cU,
+    0xc0837282U, 0x4091df8dU, 0x417238a4U, 0xc16a27ecU, 0xc03c4c24U, 0xbfc01c52U,
+    0x401043eaU, 0x408905aaU, 0xc0c44d7aU, 0xc0d26a4fU, 0xc154034cU, 0xc12c5f88U,
+    0x3fad18e8U, 0x41006c9cU, 0x4020cd55U, 0x3eaafa50U, 0xc1525ac6U, 0x40dc3184U,
+    0x40dc56c2U, 0xc18d0b99U, 0x41a8da26U, 0xc124a582U, 0xc13ea354U, 0x414f1bb8U,
+    0x40506646U, 0x4183f137U, 0x407534acU, 0xbf0c77f8U, 0x408fac27U, 0x40a74710U,
+    0xbeb057a0U, 0x410668c2U, 0x3ffa3604U, 0xc0a00251U, 0xc1423141U, 0x4152b878U,
+    0xc085249cU, 0x40a59e33U, 0xc0101b2eU, 0xc0e42729U, 0x40ebf78eU, 0x40aad7c4U,
+    0xc0f05b68U, 0x40eb101eU, 0x41296221U, 0x408a46beU, 0x41c7adf2U, 0xc15e9b73U,
+    0xc0cde6fcU, 0xc16dbd58U, 0x40a4c520U, 0x40a143feU, 0x400b8a04U, 0xc005b0e8U,
+    0x413de3fbU, 0xc1331c20U, 0x4086b23aU, 0xc054e12eU, 0xc1122425U, 0x3ea9d9b0U,
+    0xc0d7ce8aU, 0x40f627f9U, 0xc0713098U, 0xbf8193ecU, 0xc085a270U, 0xc0b977c7U,
+    0xc0aecfd4U, 0xc0b245eeU, 0xc04e2234U, 0xc0357342U, 0xc028cd00U, 0xc07c8000U,
+    0x40fafbd5U, 0x40cfab28U, 0x40377b38U, 0xc187a62aU, 0x3f505828U, 0x3f9c1458U,
+    0xc084d3cbU, 0x3f464364U, 0xc150d9fcU, 0x410d1774U, 0x40c67e93U, 0xc095863cU,
+    0x413d729cU, 0xc14d2e00U, 0xc0cc3806U, 0xc147ea33U, 0xc16b99fcU, 0xc097a18aU,
+    0xc19e4a26U, 0xc115e2feU, 0x4099ef50U, 0x40e5f4baU, 0xc00354dcU, 0xc17df206U,
+    0x40cc3f90U, 0xbf9d098aU, 0x412b207dU, 0x411d1f05U, 0x4060606eU, 0x419dca25U,
+    0xbaf3a000U, 0x4097341cU, 0x40e84c94U, 0xc0727ae0U, 0xc0473442U, 0xc0d3e9afU,
+    0x3f530408U, 0xc187cf02U, 0x40e4fd21U, 0xbeee3e22U, 0x40be7f49U, 0x40cc59a2U,
+    0xc040a0c7U, 0x409968a6U, 0xc1208b85U, 0x409687deU, 0x4019678eU, 0xc0d56c68U,
+    0x4095414fU, 0xc080e703U, 0x41b097bbU, 0xbf6b2170U, 0x40707d1eU, 0x4110917eU,
+    0x40c13706U, 0xc111ce0aU, 0x400503f3U, 0x41045dc1U, 0xc15b4685U, 0x3f1d35c8U,
+    0x414c29a6U, 0xc15aedf8U, 0x3f1e0b82U, 0x4000d25aU, 0x411d639fU, 0x402893feU,
+    0x4088334aU, 0xc1389fddU, 0xc1046a3fU, 0xc10282a7U, 0xc04a2fc6U, 0xc0dbdc30U,
+    0xc10c4b3cU, 0xbfd1ea2aU, 0xc084c207U, 0x3ed1b4e0U, 0x40f48248U, 0xc03425b6U,
+    0xc1311a39U, 0xbfcf9d8cU, 0x4124ac8bU, 0xbfd25304U, 0xc1292735U, 0x3e0d8740U,
+    0xc11c20a6U, 0xc13b4e9eU, 0x3f9bf4b6U, 0xc09422d4U, 0xc0a76abaU, 0x4165f995U,
+    0x408cb422U, 0xbf45d278U, 0x3f831ebcU, 0xc165e000U, 0xc04e596fU, 0xc13eb296U,
+    0xc10cab4dU, 0x3ef98e70U, 0x3fd58654U, 0xc12bba64U, 0xbfa27e98U, 0x40206286U,
+    0x41809337U, 0xc1b1c8d5U, 0xc044671dU, 0x403bbf8aU, 0x41019e1fU, 0xc010453bU,
+    0x4012b13cU, 0x40ebaec6U, 0x4045cccdU, 0xc10767baU, 0x4102cec3U, 0xc09c2363U,
+    0xbfde91bcU, 0xc0c2c910U, 0x408f8686U, 0xbfe07e68U, 0xc06c8475U, 0xc1168c48U,
+    0xc06f9879U, 0x3fca5935U, 0xc1352d7dU, 0x3e404210U, 0xc04059b0U, 0x411e8a1cU,
+    0x41a4bce0U, 0xc1db0ec0U, 0xc0e748beU, 0x414ef851U, 0xc129202cU, 0x40c7100aU,
+    0x416db0caU, 0x41142433U, 0xc1663ff2U, 0xc15a5042U, 0xc05cdf72U, 0x41951ceeU,
+    0x3fa2c344U, 0x410f0b8eU, 0xbf30cdfcU, 0x3f98285cU, 0x4122477dU, 0x3fcc72f6U,
+    0xc0dd3996U, 0xc036ae3dU, 0xc138625eU, 0x410c5c65U, 0xc1a1a331U, 0xc085fe8cU,
+    0x4096d81eU, 0x414c398fU, 0x409f8a27U, 0x4165dc78U, 0x3ffc9df1U, 0x4024eab7U,
+    0x40922d64U, 0x3ea56440U, 0xc0a3fd35U, 0xc142dc38U, 0x419ca2a1U, 0x401ead70U,
+    0x40cf8934U, 0x40f51290U, 0x3dabe700U, 0xc13e65a6U, 0xbf5178bcU, 0x40bdb585U,
+    0x415618c7U, 0xbf570fb4U, 0xc0fa2adeU, 0xc136052aU, 0xc19c385aU, 0x402fe4aeU,
+    0xc0bcbde5U, 0xc020624aU, 0xc0cae630U, 0x41127063U, 0xc03856e8U, 0xc096e292U,
+    0xc02043e4U, 0xc0b88cceU, 0xc186439aU, 0xc0be3b67U, 0xc155675bU, 0xc1611510U,
+    0x4053585eU, 0xc110e2deU, 0x40d8ca54U, 0xc0f74cf8U, 0xc0918ff5U, 0x4009c2adU,
+    0xbf5dacf8U, 0xc095fe17U, 0x400bcc4aU, 0x3fb1f5a0U, 0x408b0252U, 0xc1055c32U,
+    0x408bea68U, 0x4135dbb4U, 0xc09cf113U, 0xc0f41a10U, 0x41644763U, 0xc186297dU,
+    0xc0914298U, 0xc1796da8U, 0xc1254662U, 0x4033fcf2U, 0x40db8d0dU, 0xbfab5aa4U,
+    0x3f9dd8dcU, 0x414316aeU, 0x40ccce55U, 0x3fcd2af6U, 0xc0ed04f4U, 0xc0e211a4U,
+    0xc12c6704U, 0xbfe3155cU, 0xc19825e4U, 0x410db178U, 0x4072ab10U, 0x4011e392U,
+    0xc1884798U, 0xc1066758U, 0x4149ff45U, 0x415c5ff6U, 0xc1989d72U, 0xc0853d7eU,
+    0x40fe0bc6U, 0xc1901b1cU, 0xc058ea50U, 0x40abc52aU, 0xbfc67822U, 0x417121ecU,
+    0x3ef9bb98U, 0xc0a577c0U, 0x415d5ea7U, 0xc16306fcU, 0xc112db8fU, 0x4160fad8U,
+    0xbf443780U, 0xc02eb052U, 0xc0844cccU, 0x4127a0baU, 0xc135d269U, 0xc11e15dcU,
+    0x40311632U, 0xc149f1a8U, 0x41c3cd6cU, 0x40ff4e3dU, 0x3fc32cd2U, 0xbe25af70U,
+    0x402799a0U, 0xc06eaf16U,
+  ])
+}
+
+///|
+test "fft_256_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=256).unwrap()
+  let inp = tx_test_input(512)
+  let out : Array[Float] = Array::make(512, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_words(out), [
+    0x3f8f8e00U, 0x40b26c00U, 0x402799a6U, 0xc06eaf19U, 0x3fc32cd4U, 0xbe25af50U,
+    0x41c3cd6cU, 0x40ff4e3fU, 0x40311635U, 0xc149f1a8U, 0xc135d269U, 0xc11e15dbU,
+    0xc0844ccbU, 0x4127a0bbU, 0xbf443770U, 0xc02eb057U, 0xc112db90U, 0x4160fad8U,
+    0x415d5ea7U, 0xc16306fbU, 0x3ef9bba0U, 0xc0a577c0U, 0xbfc67828U, 0x417121ecU,
+    0xc058ea4cU, 0x40abc52cU, 0x40fe0bc8U, 0xc1901b1cU, 0xc1989d72U, 0xc0853d7eU,
+    0x4149ff45U, 0x415c5ff6U, 0xc1884798U, 0xc1066758U, 0x4072ab12U, 0x4011e395U,
+    0xc19825e4U, 0x410db177U, 0xc12c6705U, 0xbfe31560U, 0xc0ed04f4U, 0xc0e211a4U,
+    0x40ccce55U, 0x3fcd2af6U, 0x3f9dd8d8U, 0x414316adU, 0x40db8d0dU, 0xbfab5aa0U,
+    0xc1254664U, 0x4033fcf0U, 0xc0914298U, 0xc1796da9U, 0x41644762U, 0xc186297dU,
+    0xc09cf113U, 0xc0f41a12U, 0x408bea68U, 0x4135dbb4U, 0x408b0254U, 0xc1055c32U,
+    0x400bcc4aU, 0x3fb1f5a4U, 0xbf5dacecU, 0xc095fe16U, 0xc0918ff5U, 0x4009c2adU,
+    0x40d8ca56U, 0xc0f74cf4U, 0x40535862U, 0xc110e2deU, 0xc155675cU, 0xc1611510U,
+    0xc186439aU, 0xc0be3b68U, 0xc02043e6U, 0xc0b88ccdU, 0xc03856e6U, 0xc096e292U,
+    0xc0cae630U, 0x41127064U, 0xc0bcbde4U, 0xc020624bU, 0xc19c385aU, 0x402fe4aaU,
+    0xc0fa2adeU, 0xc136052aU, 0x415618c8U, 0xbf570fb6U, 0xbf5178c0U, 0x40bdb586U,
+    0x3dabe6a0U, 0xc13e65a4U, 0x40cf8935U, 0x40f51290U, 0x419ca2a0U, 0x401ead70U,
+    0xc0a3fd36U, 0xc142dc38U, 0x40922d62U, 0x3ea56438U, 0x3ffc9df2U, 0x4024eab9U,
+    0x409f8a26U, 0x4165dc78U, 0x4096d81eU, 0x414c398fU, 0xc1a1a330U, 0xc085fe8cU,
+    0xc138625dU, 0x410c5c65U, 0xc0dd3997U, 0xc036ae3fU, 0x4122477fU, 0x3fcc72f6U,
+    0xbf30cdfcU, 0x3f982864U, 0x3fa2c348U, 0x410f0b8eU, 0xc05cdf72U, 0x41951ceeU,
+    0xc1663ff3U, 0xc15a5042U, 0x416db0c8U, 0x41142433U, 0xc129202cU, 0x40c71008U,
+    0xc0e748beU, 0x414ef852U, 0x41a4bce0U, 0xc1db0ec0U, 0xc04059b4U, 0x411e8a1cU,
+    0xc1352d7cU, 0x3e4041e0U, 0xc06f987aU, 0x3fca592cU, 0xc06c8473U, 0xc1168c46U,
+    0x408f8684U, 0xbfe07e64U, 0xbfde91b8U, 0xc0c2c910U, 0x4102cec4U, 0xc09c2362U,
+    0x4045cccaU, 0xc10767baU, 0x4012b13dU, 0x40ebaec6U, 0x41019e20U, 0xc010453aU,
+    0xc0446727U, 0x403bbf87U, 0x41809337U, 0xc1b1c8d5U, 0xbfa27e98U, 0x40206281U,
+    0x3fd58650U, 0xc12bba65U, 0xc10cab4cU, 0x3ef98e88U, 0xc04e596eU, 0xc13eb296U,
+    0x3f831ebcU, 0xc165e000U, 0x408cb422U, 0xbf45d270U, 0xc0a76abbU, 0x4165f998U,
+    0x3f9bf4aeU, 0xc09422d4U, 0xc11c20a7U, 0xc13b4e9eU, 0xc1292735U, 0x3e0d8740U,
+    0x4124ac8bU, 0xbfd25304U, 0xc1311a3aU, 0xbfcf9d8cU, 0x40f48246U, 0xc03425b6U,
+    0xc084c207U, 0x3ed1b4f0U, 0xc10c4b3cU, 0xbfd1ea26U, 0xc04a2fc4U, 0xc0dbdc2dU,
+    0xc1046a41U, 0xc10282a7U, 0x4088334cU, 0xc1389fdcU, 0x411d639eU, 0x40289400U,
+    0x3f1e0b83U, 0x4000d25aU, 0x414c29a6U, 0xc15aedf8U, 0xc15b4684U, 0x3f1d35c8U,
+    0x400503f1U, 0x41045dc0U, 0x40c13706U, 0xc111ce0aU, 0x40707d20U, 0x4110917eU,
+    0x41b097bbU, 0xbf6b2178U, 0x40954151U, 0xc080e703U, 0x40196790U, 0xc0d56c68U,
+    0xc1208b83U, 0x409687e0U, 0xc040a0c7U, 0x409968a6U, 0x40be7f4aU, 0x40cc59a4U,
+    0x40e4fd1fU, 0xbeee3e42U, 0x3f530414U, 0xc187cf02U, 0xc0473440U, 0xc0d3e9aeU,
+    0x40e84c96U, 0xc0727ae4U, 0xbaf3a000U, 0x4097341cU, 0x40606069U, 0x419dca25U,
+    0x412b207dU, 0x411d1f05U, 0x40cc3f8eU, 0xbf9d098eU, 0xc00354d8U, 0xc17df206U,
+    0x4099ef50U, 0x40e5f4b9U, 0xc19e4a27U, 0xc115e2feU, 0xc16b99fdU, 0xc097a187U,
+    0xc0cc3809U, 0xc147ea34U, 0x413d729cU, 0xc14d2e00U, 0x40c67e93U, 0xc095863cU,
+    0xc150d9fbU, 0x410d1774U, 0xc084d3ccU, 0x3f464370U, 0x3f505828U, 0x3f9c1450U,
+    0x40377b38U, 0xc187a62aU, 0x40fafbd6U, 0x40cfab28U, 0xc028cd00U, 0xc07c8000U,
+    0xc04e2232U, 0xc0357341U, 0xc0aecfd3U, 0xc0b245eeU, 0xc085a270U, 0xc0b977c7U,
+    0xc0713099U, 0xbf8193f0U, 0xc0d7ce8aU, 0x40f627faU, 0xc1122424U, 0x3ea9d9a0U,
+    0x4086b23aU, 0xc054e131U, 0x413de3faU, 0xc1331c20U, 0x400b8a04U, 0xc005b0e4U,
+    0x40a4c520U, 0x40a143fcU, 0xc0cde6fdU, 0xc16dbd58U, 0x41c7adf2U, 0xc15e9b74U,
+    0x41296224U, 0x408a46c2U, 0xc0f05b68U, 0x40eb101eU, 0x40ebf78eU, 0x40aad7c3U,
+    0xc0101b2eU, 0xc0e42728U, 0xc085249bU, 0x40a59e32U, 0xc1423141U, 0x4152b877U,
+    0x3ffa3608U, 0xc0a00251U, 0xbeb057a0U, 0x410668c2U, 0x408fac27U, 0x40a74712U,
+    0x407534acU, 0xbf0c77f0U, 0x40506642U, 0x4183f136U, 0xc13ea354U, 0x414f1bb8U,
+    0x41a8da26U, 0xc124a583U, 0x40dc56c3U, 0xc18d0b99U, 0xc1525ac6U, 0x40dc3184U,
+    0x4020cd5aU, 0x3eaafa40U, 0x3fad18deU, 0x41006c9eU, 0xc154034cU, 0xc12c5f88U,
+    0xc0c44d78U, 0xc0d26a52U, 0x401043eaU, 0x408905aaU, 0xc03c4c28U, 0xbfc01c52U,
+    0x417238a6U, 0xc16a27ecU, 0xc0837283U, 0x4091df8cU, 0x41446e64U, 0x412dd93eU,
+    0xc127f30cU, 0x40af8bcfU, 0xc0c8ff49U, 0xbfee69ceU, 0xbf129c34U, 0x3f7d3b88U,
+    0x401d704fU, 0xc0166de1U, 0x4114c95cU, 0x416f5cecU, 0x4182a10cU, 0xc146b192U,
+    0xc0c28650U, 0xbf8136dfU, 0x401b6850U, 0xc0dc4bd2U, 0xc0326a8bU, 0x4126ced2U,
+    0xbff1a8e4U, 0xc1454dbaU, 0x3fcb7148U, 0x419dc940U, 0xc175c395U, 0x404d0da2U,
+    0x40500c60U, 0x40c2caacU, 0xc0b2b662U, 0xbf7d9a14U, 0xc0ba709aU, 0x40cc22d8U,
+    0xc03fea43U, 0x415a4561U, 0x3f5ab0c0U, 0xc162240eU, 0x409fd24eU, 0xc00a3e44U,
+    0xc0e3650dU, 0xc0e40c44U, 0xc0f82096U, 0x40c1ae14U, 0x40834a68U, 0xc0a9fef3U,
+    0x411e025bU, 0x40ed4b20U, 0xc04d85caU, 0x3f838b68U, 0xc12e353bU, 0xc01e5388U,
+    0x41ad75c4U, 0x4145b095U, 0xc1093722U, 0xc0d1bf70U, 0xc1a1ee46U, 0x3e08bde0U,
+    0x403b7b00U, 0x41173080U, 0xc1d20b08U, 0xc13240c2U, 0xc0f65fa0U, 0xbfb9cb9cU,
+    0x3fa05834U, 0xc0965d05U, 0xbfee2d56U, 0x401e3af0U, 0xc119ccf0U, 0xc08bfb23U,
+    0xc1887bb4U, 0x40a696aeU, 0x4101aeb6U, 0x4119a8f7U, 0xbf8b5e14U, 0x413a49b8U,
+    0x3f008f9cU, 0x40ef3c84U, 0xc12a1146U, 0xc0d99403U, 0x3f9a4b7aU, 0x410c2f50U,
+    0xc0966587U, 0xbdeac000U, 0x4166b813U, 0x408fbf60U, 0x3e7b4980U, 0x4004ecfcU,
+    0xc18a9f78U, 0xc0a22238U, 0xc0ac1553U, 0x40d0d904U, 0xc16db972U, 0x405b2cc8U,
+    0x40fc7bceU, 0x41097071U, 0x40f07461U, 0xc0bf13d4U, 0x40cfcf96U, 0xc0cf1638U,
+    0xc0572a45U, 0xc16712c6U, 0x4039cad4U, 0x4133bce1U, 0x406ebd38U, 0x40f4b04dU,
+    0x41113dd0U, 0xc1324d22U, 0xc184de0eU, 0x4142efb2U, 0xc1123750U, 0x41657b10U,
+    0x411c4e4cU, 0xc10d0cecU, 0xc18c71fcU, 0x40ecd0e3U, 0x41716237U, 0x4140df87U,
+    0xbfabe7c0U, 0x405a48acU, 0x413b4a4aU, 0xc13997c4U, 0x3c868fa0U, 0xc091ea2dU,
+    0xc1025738U, 0xc00cd68eU, 0xc0d4c91cU, 0xc13053baU, 0xbfd01232U, 0x40739fe6U,
+    0x405df119U, 0x414c897eU, 0x4185282cU, 0x4102b892U, 0x4124ae3aU, 0xc0e59c57U,
+    0x4181e464U, 0x411a99f6U, 0xc15af0e0U, 0xc181bc3cU, 0x4017b6e0U, 0xc050e2b0U,
+    0xc0ba23b8U, 0xbe434980U, 0x415bb395U, 0x3f023cf4U, 0x40d886fbU, 0x3e5eea54U,
+    0xbf3da9ccU, 0x41957c1cU, 0x40de5004U, 0x4131ec35U, 0xc1946e20U, 0x40e0465aU,
+    0xc1403734U, 0x40d6a784U, 0x41057839U, 0xc0d30f74U, 0x3f5c0e90U, 0x40bceaedU,
+    0xbf899a42U, 0xc02bdc49U, 0x414554f4U, 0xc0a2cb44U, 0x413d2678U, 0xc12b53ecU,
+    0x4012e7e0U, 0x401633daU, 0xbed123a0U, 0xc164c3acU, 0x40a711e1U, 0xc1254b56U,
+    0x3ff2c3e0U, 0xc0bc1bf8U, 0x4193b957U, 0xbff82a14U, 0x412b9001U, 0x4182ea09U,
+    0x4153c8e0U, 0xc08266f4U, 0x41101220U, 0x41a10cddU, 0xc110e820U, 0xc0f2e627U,
+    0xc084bb8cU, 0xc176ae46U,
+  ])
+}
+
+///|
+test "fft_512_0" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=false, len=512, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(1024)
+  let out : Array[Float] = Array::make(1024, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:1024]), 0x4e8fd7a0d75d9525UL)
+}
+
+///|
+test "fft_512_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=512, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(1024)
+  let out : Array[Float] = Array::make(1024, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:1024]), 0xf8e3ab8ca0b999c9UL)
+}
+
+///|
+test "fft_1024_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxFFT,
+    inv=false,
+    len=1024,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(2048)
+  let out : Array[Float] = Array::make(2048, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:2048]), 0x661f07b73405355cUL)
+}
+
+///|
+test "fft_1024_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=1024, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(2048)
+  let out : Array[Float] = Array::make(2048, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:2048]), 0x3bef61e132b12378UL)
+}
+
+///|
+test "fft_2048_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxFFT,
+    inv=false,
+    len=2048,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(4096)
+  let out : Array[Float] = Array::make(4096, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:4096]), 0x097eb9d4e5cdeda0UL)
+}
+
+///|
+test "fft_2048_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=2048, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(4096)
+  let out : Array[Float] = Array::make(4096, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:4096]), 0x2b88b8f84c5ed540UL)
+}
+
+///|
+test "fft_4096_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxFFT,
+    inv=false,
+    len=4096,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(8192)
+  let out : Array[Float] = Array::make(8192, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:8192]), 0x541ee12233c2b016UL)
+}
+
+///|
+test "fft_4096_1" {
+  let ctx = AvTxFloat::init(kind=AvTxFFT, inv=true, len=4096, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(8192)
+  let out : Array[Float] = Array::make(8192, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:8192]), 0x575d8bbac1c27b88UL)
+}
+
+///|
+test "fft_16384_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxFFT,
+    inv=false,
+    len=16384,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(32768)
+  let out : Array[Float] = Array::make(32768, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:32768]), 0x904616154f790a62UL)
+}
+
+///|
+test "fft_131072_1" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxFFT,
+    inv=true,
+    len=131072,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(262144)
+  let out : Array[Float] = Array::make(262144, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:262144]), 0x75c01c3e2d0b1ed2UL)
+}
+
+///|
+test "rdft_16_0" {
+  let ctx = AvTxFloat::init(kind=AvTxRDFT, inv=false, len=16, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(32)
+  let out : Array[Float] = Array::make(18, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:16]), 0xbe64b5b3066f4dceUL)
+}
+
+///|
+test "rdft_16_1" {
+  let ctx = AvTxFloat::init(kind=AvTxRDFT, inv=true, len=16, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(32)
+  let out : Array[Float] = Array::make(18, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:16]), 0xabc9d129650e7aabUL)
+}
+
+///|
+test "rdft_64_0" {
+  let ctx = AvTxFloat::init(kind=AvTxRDFT, inv=false, len=64, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(128)
+  let out : Array[Float] = Array::make(66, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:64]), 0x0bdbac23b17f9165UL)
+}
+
+///|
+test "rdft_64_1" {
+  let ctx = AvTxFloat::init(kind=AvTxRDFT, inv=true, len=64, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(128)
+  let out : Array[Float] = Array::make(66, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:64]), 0x9a2702e202e59ff2UL)
+}
+
+///|
+test "rdft_128_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=128,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(256)
+  let out : Array[Float] = Array::make(130, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:128]), 0xa255ca105bcd2f0aUL)
+}
+
+///|
+test "rdft_512_1" {
+  let ctx = AvTxFloat::init(kind=AvTxRDFT, inv=true, len=512, scale=(1 : Float)).unwrap()
+  let inp = tx_test_input(1024)
+  let out : Array[Float] = Array::make(514, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:512]), 0xa9c2040b5e6fc95dUL)
+}
+
+///|
+test "rdft_1024_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=1024,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(2048)
+  let out : Array[Float] = Array::make(1026, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:1024]), 0x01ada720dc6aecc2UL)
+}
+
+///|
+test "rdft_2048_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=2048,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(4096)
+  let out : Array[Float] = Array::make(2050, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:2048]), 0x6cc8038608c166ecUL)
+}
+
+///|
+test "rdft_2048_1" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=true,
+    len=2048,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(4096)
+  let out : Array[Float] = Array::make(2050, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:2048]), 0x6b6c2a8dd273cd5cUL)
+}
+
+///|
+test "rdft_4096_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=4096,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(8192)
+  let out : Array[Float] = Array::make(4098, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:4096]), 0x79807befea2083faUL)
+}
+
+///|
+test "rdft_4096_1" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=true,
+    len=4096,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(8192)
+  let out : Array[Float] = Array::make(4098, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:4096]), 0xef69d1d306d2b78cUL)
+}
+
+///|
+test "rdft_65536_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=65536,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(131072)
+  let out : Array[Float] = Array::make(65538, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:65536]), 0x8225700cbc117d3eUL)
+}
+
+///|
+test "rdft_65536_1" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=true,
+    len=65536,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(131072)
+  let out : Array[Float] = Array::make(65538, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:65536]), 0xbf6ab3d4f7ef1106UL)
+}
+
+///|
+test "rdft_131072_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=131072,
+    scale=(1 : Float),
+  ).unwrap()
+  let inp = tx_test_input(262144)
+  let out : Array[Float] = Array::make(131074, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:131072]), 0xc321a47125e0f643UL)
+}
+
+///|
+test "scaled_0" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=128,
+    scale=(0.00048828125 : Float),
+  ).unwrap()
+  let inp = tx_test_input(256)
+  let out : Array[Float] = Array::make(130, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:128]), 0x59450b5f67cab153UL)
+}
+
+///|
+test "scaled_1" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=true,
+    len=128,
+    scale=(0.00048828125 : Float),
+  ).unwrap()
+  let inp = tx_test_input(256)
+  let out : Array[Float] = Array::make(130, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:128]), 0xdd51588035a25533UL)
+}
+
+///|
+test "scaled_2" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=true,
+    len=1024,
+    scale=(0.001953125 : Float),
+  ).unwrap()
+  let inp = tx_test_input(2048)
+  let out : Array[Float] = Array::make(1026, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:1024]), 0x3e798e8c43591d5dUL)
+}
+
+///|
+test "scaled_3" {
+  let ctx = AvTxFloat::init(
+    kind=AvTxRDFT,
+    inv=false,
+    len=256,
+    scale=(0.00390625 : Float),
+  ).unwrap()
+  let inp = tx_test_input(512)
+  let out : Array[Float] = Array::make(258, 0.0)
+  ctx.run(out, inp)
+  assert_eq(tx_test_bits(out[0:256]), 0x3bddf30f6b0ab266UL)
+}
