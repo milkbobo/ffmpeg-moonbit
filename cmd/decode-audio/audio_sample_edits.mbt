@@ -148,6 +148,16 @@ priv enum PcmEdit {
     smooth~ : Double,
     output~ : @avfilter.AnlmdnOutput,
   )
+  ADeclick(
+    declip~ : Bool,
+    window~ : Double,
+    overlap~ : Double,
+    ar~ : Double,
+    threshold~ : Double,
+    burst~ : Double,
+    histogram~ : Int32,
+    overlap_mode~ : @avfilter.DeclickOverlap,
+  )
   ADynEq(
     threshold~ : Double,
     dfrequency~ : Double,
@@ -718,6 +728,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "mcompand" ||
       name == "anlms" ||
       name == "anlmdn" ||
+      name == "adeclick" ||
+      name == "adeclip" ||
       name == "anequalizer" ||
       name == "anlmf" ||
       name == "aiir" ||
@@ -791,6 +803,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "mcompand" => pcm_parse_mcompand(options)
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
       "anlmdn" => pcm_parse_anlmdn(options)
+      "adeclick" | "adeclip" => pcm_parse_adeclick(name, options)
       "anequalizer" => pcm_parse_anequalizer(options)
       "aiir" => pcm_parse_aiir(options)
       "aap" => pcm_parse_aap(options)
@@ -1403,6 +1416,40 @@ fn decode_audio_apply_edits(
           output~,
           sample_rate=rate,
         )
+      ADeclick(
+        declip~,
+        window~,
+        overlap~,
+        ar~,
+        threshold~,
+        burst~,
+        histogram~,
+        overlap_mode~,
+      ) =>
+        match @avfilter.audio_declick(
+          samples,
+          declip~,
+          window~,
+          overlap~,
+          ar~,
+          threshold~,
+          burst~,
+          histogram~,
+          overlap_mode~,
+          sample_rate=rate,
+        ) {
+          Ok(result) => {
+            // Upstream reports once the whole signal is through.
+            if result.total > 0L {
+              pcm_stat_log(
+                if declip { "adeclip" } else { "adeclick" },
+                "Detected \{if declip { "clips" } else { "clicks" }} in \{result.detected} of \{result.total} samples (\{pcm_general(100.0 * result.detected.to_double() / result.total.to_double())}%).",
+              )
+            }
+            Ok(result.pcm)
+          }
+          Err(error) => Err(error)
+        }
       ADynEq(
         threshold~,
         dfrequency~,
@@ -2016,6 +2063,7 @@ fn decode_audio_apply_edits(
             later is ADynamicsSmooth(..) ||
             later is AFwtdn(..) ||
             later is ANlmdn(..) ||
+            later is ADeclick(..) ||
             later is ANEqualizer(_) ||
             later is ADynEq(..) ||
             later is MCompand(_) ||
@@ -2061,7 +2109,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
+      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ADeclick(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
         domain = Floating
       // aiir forces the sample format of its links to its precision.
       AIir(options) =>

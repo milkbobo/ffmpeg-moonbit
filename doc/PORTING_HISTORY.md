@@ -21574,3 +21574,19 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
   - 命令行仍不支持 `volume=precision=…`、`aformat=sample_fmts=…`（§809 记录）。
   - `silencedetect` 的核心已在 `libavfilter/silence_detect.mbt`（供 `silenceremove` 用），但命令行分发表没有登记 `silencedetect` 这个名字（它只打日志，没有音频输出变化）；按需补一个只打日志的接线。
   - 补测：`anequalizer` 的 `c0 == ±1` 分支（`f=0`、`f=22050`，三种设计）3 条链、`anlmdn=o=o` 1 条链，也都逐字节一致。
+
+## §813 双精度实数变换与 adeclick、adeclip（2026-12-14）
+
+- 接 §812 的 B 档，按建议顺序先做双精度 RDFT，再用它做 `adeclick`/`adeclip`。改动在工作树里，**未提交**。
+- **`libavutil/tx_double.mbt`**（`tx_template.c` 的 TX_DOUBLE 与 `tx.c`）：`AvTxDouble::init(kind=AvTxDoubleFFT|AvTxDoubleRDFT, inv~, len~, scale~)` 和 `run(out, inp)`，长度限 2 的幂（FFT 2～131072，RDFT 4～131072），其余长度返回 `Err`。参考的分发（`ffmpeg -v debug` 的 Transform tree）是 `rdft_r2c_double_c → fft_double_c → fftN_ns_double_c`，全程纯 C，gcc 15 `-O3` 无 FMA。
+  - 验证方法：docker 里用 C 程序直接链 `/opt/src/libavutil/libavutil.a` 调 `av_tx` 导出位模式（`scratch/declick_fx/txdump.c`，38 组：FFT 2～4096 正反向、RDFT 4～8192 正反向），`tx_double_wbtest.mbt` 38 个测试全部逐位一致。
+  - 坑：**逆 RDFT 会原地改写输入缓冲**，导出向量时要先拷贝输入，否则拿改写后的值当输入会推出错误结论；`ff_tx_fft_sr_combine` 每轮第一个 `wim[7]` 读的是余弦表尾部的零；`DECL_SR_CODELET` 里 `dst + n4*2` 是复数指针运算，换算成 double 下标是 `2*n4`。
+- **`libavfilter/audio_declick.mbt`**（`af_adeclick.c`）：`audio_declick(samples, declip~, window~, overlap~, ar~, threshold~, burst~, histogram~, overlap_mode~, sample_rate~)`，返回 `DeclickResult`（`pcm`、`detected`、`total`）。
+  - 窗函数表照 `config_input` 用 `AvTxDouble` 算；逆变换读到的后半段频谱是第一次正变换输入留下的 1/0，照搬缓冲区复用就逐位一致。
+  - 尾帧：队列不足一个窗口时参考只拷贝可得部分，窗口帧其余位置留着上一个窗口的内容（`s->in` 帧复用），照此建模。
+  - 坑：`interpolation` 里 `find_index` 返回 0 才是「找到」；检出计数在 `filter_channel` 把标记左移一跳**之后**统计，提前一帧计数会整体错位。
+- **命令行**：`cmd/decode-audio/audio_declick_options.mbt`（`adeclick` 位置参数 window、overlap、arorder、threshold、burst、method；`adeclip` 第五个是 hsize，没有 burst）；`audio_sample_edits.mbt` 的 `ADeclick` 变体、解析、应用、`pcm_keeps_sample_format`、`float_after`；`audio_format_negotiation.mbt` 登记 `([DblP], None)`。日志 `Detected clicks in N of M samples (P%).` 走 `pcm_stat_log`。
+- **对拍**（`scratch/vd/cmp_declick.py`，同时比 16 位 WAV、`--format caf_f64le` 对 `-f f64le` 的原始 f64、日志行；输入 `dc_in.wav`/`dc_clip.wav` 由 `scratch/declick_fx/gen_declick.py` 生成）：adeclick 21 条、adeclip 16 条**全部三项一致**（默认、各选项边界、位置参数、`m=s`、单声道/5.1/48k/u8/24 位/f64 输入、前后接 `volume`/`highpass`）。`aformat=sample_fmts=` 仍不支持（§809 旧限制）。调试版 wasm 下 adeclip 修复点多的输入很慢（矩阵 O(n³)，`w=100:o=95` 一条跑了 65 分钟）。
+- **测试**：`tx_double_wbtest.mbt` 38 个、`tx_double_test.mbt` 3 个；`audio_declick_vectors_test.mbt` 7 个（`gen_declick_vec.py`，8 kHz 3000 采样，每 5 个取 1 按位比对，含检出计数）；`audio_declick_options_wbtest.mbt` 4 个。
+- **回归**：`libavutil` wasm 175 / wasm-gc 165，`libavfilter` 255 / 254，`libswresample` 25 / 25，`cmd/decode-audio` 155 / 155，`libavformat` 1429 / 1429；`moon check` 0 错误，警告 261 与改动前相同（HEAD `e840a56` 的基线是 261，不是 260）；`check_port_notices.py` 通过 89 个文件。
+- **没做的 / 下一片**：其余 11 个 FFT 滤镜（`afftdn`、`afir` 的双精度路径可直接用 `AvTxDouble`；`adrc`、`afftfilt`、`apsyclip`、`arnndn`、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone` 用已移植但尚无滤镜接入的 `tx_float.mbt`，建议先用 `afftfilt` 验证它）；C 档 7 个不做。

@@ -167,6 +167,8 @@ fn pcm_edit_formats(
     ANlmdn(..) => ([FltP], None)
     // anequalizer works on double planes only.
     ANEqualizer(_) => ([DblP], None)
+    // adeclick and adeclip work on double planes only.
+    ADeclick(..) => ([DblP], None)
     // aiir forces the format of its links to its precision.
     AIir(options) =>
       (
