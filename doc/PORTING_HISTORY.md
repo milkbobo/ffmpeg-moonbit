@@ -21590,3 +21590,40 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **测试**：`tx_double_wbtest.mbt` 38 个、`tx_double_test.mbt` 3 个；`audio_declick_vectors_test.mbt` 7 个（`gen_declick_vec.py`，8 kHz 3000 采样，每 5 个取 1 按位比对，含检出计数）；`audio_declick_options_wbtest.mbt` 4 个。
 - **回归**：`libavutil` wasm 175 / wasm-gc 165，`libavfilter` 255 / 254，`libswresample` 25 / 25，`cmd/decode-audio` 155 / 155，`libavformat` 1429 / 1429；`moon check` 0 错误，警告 261 与改动前相同（HEAD `e840a56` 的基线是 261，不是 260）；`check_port_notices.py` 通过 89 个文件。
 - **没做的 / 下一片**：其余 11 个 FFT 滤镜（`afftdn`、`afir` 的双精度路径可直接用 `AvTxDouble`；`adrc`、`afftfilt`、`apsyclip`、`arnndn`、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone` 用已移植但尚无滤镜接入的 `tx_float.mbt`，建议先用 `afftfilt` 验证它）；C 档 7 个不做。
+
+## §814 FFT 降噪 afftdn（2026-12-14）
+
+- 接 §813，FFT 家族的第一个滤镜。`afftdn` 双精度路径直接用 `AvTxDouble`，单精度路径是 `tx_float.mbt` 第一次被滤镜接入。
+- **`libavfilter/audio_afftdn.mbt`**（`af_afftdn.c`）：`audio_afftdn(samples, single_precision~, noise_reduction~, noise_floor~, noise_type~, band_noise~, residual_floor~, track_noise~, track_residual~, output_mode~, ratio~, gain_smooth~, band_multiplier~, floor_offset~, noise_floor_link~, sample_noise_mode~, sample_rate~)`，返回 `FftDnResult`（`pcm`、`profiles`、`log`）。
+  - 分帧：上游 `activate` 每次取 `sample_advance = 采样率/80` 个采样，输出同样多；流的末尾交付不足一帧的短帧，窗口其余位置补零。帧边界不影响结果，只有最后这一帧特殊。
+  - 单精度路径里，参考存进 float 帧、float 窗口、float 频谱的每个值都收窄到 float：输入先收窄，三种输出模式里 `o` 和 `n` 收窄（`i` 的值本来就是 float）。漏掉 `o` 的收窄时输出只差 float 的低位，16 位输出会在约 0.01% 的采样上差 1 LSB。
+  - 上游的 `sample_rate` 是 float：频带边界和噪声带边缘的 `fft_length * edge / sample_rate` 是 float 除法再截断，时间常数里的 `sample_advance / sample_rate` 也是 float 除法。
+  - `AV_OPT_TYPE_FLOAT` 的范围检查针对解析出的值，然后才存成 float：`nr=0.01` 合法，滤镜实际跑的是 0.009999999776482582。库里的范围判断用 float 化的边界。
+  - `band_noise` 里遇到不能解析的项时上游只报一行 `Custom band noise must be float.` 并停在那儿（每声道一次，已经解析的项保留），不是失败。命令行用 `pcm_stat_log` 输出。
+  - `sn=start` 作为静态选项会一直采样到文件结束（上游靠运行时命令 `stop` 结束），所以 `bn=` 那行日志在命令行里不会出现；`profiles` 仍然返回拟合结果。
+- **命令行**：`cmd/decode-audio/audio_afftdn_options.mbt`（全部选项、长短名和数字常量，位置参数 14 个）；`audio_sample_edits.mbt` 的 `AFftDn` 变体、解析、应用（按 `auto_formats` 协商结果选单双精度）、`float_after`、`Floating` 域；`audio_format_negotiation.mbt` 登记 `([FltP, DblP], None)`。新增 `pcm_filter_float`（解析后收窄到 float）。
+- **对拍**（`scratch/vd/cmp_afftdn.py`，输入 `fdn_44100/48000/8000/22050.wav` 及其 f64 副本，由 `scratch/afftdn_fx/gen.py` 生成）：64 条链里 63 条的 16 位 WAV 与原始 f64 **逐位一致**（另一条是下面记的旧差异）——默认、各选项边界（`nr=0.01`、`nr=97`、`nf=-80/-20`、`rf=-80/-20`、`ad=0/1`、`fo=-2/2`、`bm=0.2/5`、`gs=50`）、三种噪声类型、自定义噪声（含报错的那条）、`om=i/o/n`、`tn`/`tr` 与四种 `nl`、`sn=start/stop`、位置参数、重复选项、前后接 `volume`/`highpass`/`afftdn`、8k/22.05k/44.1k/48k、单声道/5.1、u8/s24/f32/f64 输入。报错类（`nr=0.0099999`、`bm=0.19`、`gs=51`、未知选项）与参考一样拒绝。
+- **测试**：`audio_afftdn_vectors_test.mbt` 15 个（`scratch/afftdn_fx/gen_afftdn_vec.py`，8 kHz 3000 采样的立体声输入，13 组参考向量：单精度 9 组、双精度 4 组，每 5 个取 1 按位比对；另有范围检查和自定义噪声报错各 1 个）；`audio_afftdn_options_wbtest.mbt` 4 个。
+- **回归**：`libavutil` wasm 175 / wasm-gc 165，`libavfilter` 270 / 269，`libswresample` 25 / 25，`cmd/decode-audio` 160 / 160，`libavformat` 1387 / 1387；`moon check` 0 错误，新增文件 0 警告（总数 263 比 HEAD 的 261 多 2 条，都在不在 git 里的 `scratch/vd/trig/probe/main.mbt`）；`check_port_notices.py` 通过 102 个文件。
+- **已知差异（不是本片引入的）**：`afftdn` 后面接 biquad（`highpass`、`treble`，自动精度或强制精度都一样）会和参考差零星的 1 LSB：`afftdn,highpass=f=200` 差 10703 个采样，`afftdn,volume=0.7,treble=g=3` 差 1 个。`anlmdn` 同样（`anlmdn,highpass=f=200` 差 10703 个），而 `volume=0.7,highpass=f=200`、`acontrast,volume=0.7,highpass=f=200` 等都一致。推测原因是分帧：参考里这两个滤镜每帧只输出 `sample_advance` 个采样（44.1 kHz 下 551 个），后面的 float biquad 按帧处理；命令行把整段信号当一帧交给 biquad。两边协商出的 biquad 精度已核对过都是 fltp。根因未证实，留待专门一片处理（要让命令行知道上游滤镜的输出帧长）。
+- **对拍脚本的坑**：`cmp_*.py` 复用输出文件名时，上一次的旧文件会让失败的那一侧被当成“有输出”，已给 `cmp_afftdn.py` 加了先删旧文件；给别的脚本抄的时候要带上。
+- **没做的 / 下一片**：其余 10 个 FFT 滤镜。建议下一个做 `afir`（双精度路径直接用 `AvTxDouble`），再用 `afftfilt` 验证 `tx_float` 的复数 FFT；之后 `adrc`、`apsyclip`、`arnndn`（带 RNN 模型数据和许可核对）、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone`。
+
+## §815 分区卷积 afir（2026-12-15）
+
+- 接 §814。`afir` 的单精度路径用 `AvTxFloat`，双精度路径用 `AvTxDouble`。改动在工作树里，**未提交**。
+- **`libavfilter/audio_afir.mbt`**（`af_afir.c` + `afir_template.c`）：`audio_afir(samples, ir, double_precision~, dry_gain~, wet_gain~, length~, ir_norm~, ir_link~, ir_gain~, ir_format~, max_ir_len~, minp~, maxp~, sample_rate~)`，输出与输入等长。
+  - 分段照 `convert_coeffs`：分区长度从 `1 << av_log2(minp)` 起每段翻倍到 `1 << av_log2(maxp)`，每段分区数上限是 `1 + (i == 0)`（第一段 2 个，之后 1 个，长度到顶后不限）。
+  - 变换长度是 `2 * part_size`，正反两个方向都带缩放 `1 / sqrt(2 * part_size)`；系数用的正变换不带缩放。
+  - `ff_fcmul_add_fma3`：`re = fma(tre, cre, cim·tim)`、`im = fma(tim, cre, −(cim·tre))`，其中 `cim·tim`、`cim·tre` 是先舍入的 float 乘积，末尾 `sum[2n] += t[2n]·c[2n]`。双精度用 `dcmul_add_c`。
+  - 上游按帧调用，但每帧长度都是 `min_part_size` 的整倍数（`activate` 攒够为止），只有流末尾一帧更短，所以整段按量子处理即可。
+- **`libavutil/tx_scale_wbtest.mbt`**：带缩放的 float/double RDFT，长度 16～16384 全部 2 的幂，正反向共 44 个向量，全部逐位一致（`scratch/afir_fx/txd2.c` 在 docker 里链 `libavutil.a` 导出，`gen_tx_scale.py` 生成）。
+- **命令行**：`cmd/decode-audio/audio_afir_options.mbt`（全部选项、长短名和数字常量；`gtype`、`response`、`channel`、`size`、`rate` 是上游已废弃的选项，接受后忽略；`nbirs` 只接受 1，`ir` 只接受 0）；`audio_sample_edits.mbt` 的 `AFir` 变体、解析、应用；`audio_format_negotiation.mbt` 登记 `([FltP, DblP], None)`，`precision=double` 时只有 `DblP`；`main.mbt` 把 `AFir` 加进 `uses_sidechain`。
+  - 单声道脉冲响应 + `irfmt=input`：参考自动插入的 aresample 先把它上混到主输入的布局（每路 ×0.7071，源不是 f64 就在 float 里混，f64 源在 double 里混），用 `audio_remap`（新增 `RematrixDomain::Double`）模拟。脉冲响应与主输入采样率不同时，参考是**先混音后重采样**（`resample_first` 为假），命令行照此排序。
+- **对拍**（`scratch/vd/cmp_afir.py <主输入> <脉冲响应> <链>` 三项一组；输入 `scratch/audio_fx/af_*.wav`，`scratch/afir_fx/gen.py` 生成）：约 60 条链的 16 位 WAV 与原始 f64 **逐位一致**——默认、`minp=256:maxp=256`、多段分区（`minp=256:maxp=1024`、`minp=64`、`minp=64:maxp=512`、`minp=16:maxp=2048`、`minp=8:maxp=65536`、`minp=2`、`minp=3`）、非 2 的幂（`minp=100`、`minp=100:maxp=300`、`minp=5:maxp=300`、`minp=65536`）、`dry/wet/length/irnorm(-1,0,1,2)/irlink/irgain`、位置参数、`irfmt=mono`、`precision=float/double`、f64 主输入配 s16/s24/f64 脉冲响应、单声道主输入、5.1 主输入配单声道脉冲响应、u8/s24/f32 脉冲响应、48k 主输入配 48k 或 44.1k 脉冲响应、后接 `volume`、`highpass`。报错类（`maxir=0.01`、`irgain=2`、未知选项、`minp=1`）与参考一样拒绝。
+- **这次踩的坑**：`av_log2` 一开始移植成了「二进制位数」，只对 2 的幂正确，`minp=100` 被当成 128；第一段分区数上限写成了 `1 + index`（应为 `1 + (i == 0)`），只有 `maxp` 等于最小分区长度时才碰巧一致；我自己截短的 WAV 文件头多写了 4 个字节，参考读成 130 抽头，白白追了一轮；空脉冲响应文件会让参考 ffmpeg 挂住，必须包 `timeout`。
+- **已知差异**：f64 的脉冲响应与主输入采样率不同、且 afir 走单精度时（参考的 swr 对 f64 源用 dblp 内部格式，重采样在 double 里做），命令行的 `resample_to` 只有单精度重采样路径，输出差 float 末位（44.1k 的 3000 抽头 f64 脉冲响应配 48k 主输入：16 位差 4 个采样）。`precision=double` 时一致。要补齐得给 `SwrResampler` 加双精度路径（`resample_common_double`/`resample_linear_double` 和双精度滤波器组），属于 libswresample 的一片，没做。
+- **测试**：`audio_afir_vectors_test.mbt` 10 个（`scratch/afir_fx/gen_afir_vec.py`，8 kHz 1190 采样的立体声/单声道输入，300 抽头的单声道/立体声脉冲响应，9 组参考向量每 5 个取 1 按位比对，另有范围检查 1 个）；`audio_afir_options_wbtest.mbt` 4 个；`tx_scale_wbtest.mbt` 44 个。
+- **回归**：`libavutil` wasm 219 / wasm-gc 209，`libavfilter` 280 / 279，`libswresample` 25 / 25，`cmd/decode-audio` 164 / 164，`libavformat` 1387 / 1387；`moon check` wasm 0 错误、警告 263（与 §814 相同），wasm-gc 0 错误、警告 299；新增文件 0 警告；`check_port_notices.py` 通过 102 个文件。
+- **`moon fmt` 的坑**：`moon fmt` 会改写整个模块，包括 9 个 `moon.pkg`（还会丢掉 `"moonbitlang/core/simd" @simd` 的别名）和上千个本就没格式化的 `.mbt`。这次的做法是先备份全部 `.mbt`，跑完只保留本次文件的格式化结果，其余连同 `moon.pkg` 用 git 还原。`moon fmt --check` 遇到第一个有差异的包就停，不要拿它判断本次文件是否干净，直接和 `_build/wasm-gc/release/format/` 下的产物逐个比。
+- **没做的 / 下一片**：其余 9 个 FFT 滤镜。建议下一个做 `afftfilt`（验证 `tx_float` 的复数 FFT），之后 `adrc`、`apsyclip`、`arnndn`（带 RNN 模型数据和许可核对）、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone`。

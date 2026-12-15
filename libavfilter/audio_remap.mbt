@@ -152,6 +152,8 @@ pub(all) enum RematrixDomain {
   Int32
   /// 32-bit float samples with float coefficients.
   Float
+  /// 64-bit float samples with double coefficients.
+  Double
 }
 
 ///|
@@ -435,7 +437,7 @@ pub fn audio_remap(
     samples.all(plane => plane.length() == first.length()) else {
     return Err("Remixing needs one equally sized plane per input channel")
   }
-  let integer = !(domain is Float)
+  let integer = domain is Int16 || domain is Int32
   let maxval = if integer || normalize { 1.0 } else { 2147483647.0 }
   let matrix = match rematrix_build_matrix(in_mask, out_mask, maxval) {
     Ok(value) => value
@@ -460,7 +462,7 @@ fn rematrix_mix(
   out_mask : UInt32,
 ) -> Array[Array[Double]] {
   let inputs_in = samples.length()
-  let integer = !(domain is Float)
+  let integer = domain is Int16 || domain is Int32
   // `swri_rematrix_init`: native coefficients and the clipping decision.
   let native = Array::make(outputs * inputs_in, 0.0)
   let mut maxsum = 0L
@@ -476,7 +478,11 @@ fn rematrix_mix(
         remainder = remainder + target - quantized.to_double()
         sum = sum + quantized.abs()
       } else {
-        native[out * inputs_in + in_] = rematrix_float(value).to_double()
+        native[out * inputs_in + in_] = if domain is Double {
+          value
+        } else {
+          rematrix_float(value).to_double()
+        }
       }
     }
     maxsum = maxsum.max(sum)
@@ -532,6 +538,10 @@ fn rematrix_mix(
           rematrix_round(c * int_samples[only][i], domain, clip)
         })
       }
+      if domain is Double {
+        let c = native_at(only)
+        return Array::makei(length, fn(i) { samples[only][i] * c })
+      }
       let c = rematrix_float(native_at(only))
       return Array::makei(length, fn(i) {
         (rematrix_float(samples[only][i]) * c).to_double()
@@ -552,6 +562,13 @@ fn rematrix_mix(
             clip,
           )
         })
+      }
+      if domain is Double {
+        let ca = native_at(a)
+        let cb = native_at(b)
+        let plane_a = samples[a]
+        let plane_b = samples[b]
+        return Array::makei(length, fn(i) { plane_a[i] * ca + plane_b[i] * cb })
       }
       let ca = rematrix_float(native_at(a))
       let cb = rematrix_float(native_at(b))
@@ -575,7 +592,7 @@ fn rematrix_mix(
         rematrix_round(wrap32(value), domain, clip)
       })
     }
-    if special {
+    if special && domain is Float {
       return rematrix_mix_6or8_to_2(samples, native, inputs_in, out, wide)
     }
     if integer {
@@ -589,6 +606,15 @@ fn rematrix_mix(
           value = value + row32[j] * int_samples[row_inputs[j]][i]
         }
         rematrix_round(wrap32(value), domain, false)
+      })
+    }
+    if domain is Double {
+      return Array::makei(length, fn(i) {
+        let mut value = 0.0
+        for in_ in row_inputs {
+          value = value + samples[in_][i] * native_at(in_)
+        }
+        value
       })
     }
     Array::makei(length, fn(i) {

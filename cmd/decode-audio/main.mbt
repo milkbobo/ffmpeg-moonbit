@@ -422,6 +422,7 @@ fn main raise {
     edit is ARLS(..) ||
     edit is AMultiply ||
     edit is AXCorrelate(..) ||
+    edit is AFir(..) ||
     edit is Sdr(_))
   if uses_sidechain && sidechain_path is None {
     fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")

@@ -169,6 +169,17 @@ fn pcm_edit_formats(
     ANEqualizer(_) => ([DblP], None)
     // adeclick and adeclip work on double planes only.
     ADeclick(..) => ([DblP], None)
+    // afftdn runs on float or double planes.
+    AFftDn(..) => ([FltP, DblP], None)
+    // afir takes float or double planes, double only on request.
+    AFir(precision~, ..) =>
+      (
+        match precision {
+          Some(Double) => [DblP]
+          _ => [FltP, DblP]
+        },
+        None,
+      )
     // aiir forces the format of its links to its precision.
     AIir(options) =>
       (

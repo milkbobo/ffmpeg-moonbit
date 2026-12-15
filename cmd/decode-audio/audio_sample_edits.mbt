@@ -158,6 +158,35 @@ priv enum PcmEdit {
     histogram~ : Int32,
     overlap_mode~ : @avfilter.DeclickOverlap,
   )
+  AFir(
+    dry_gain~ : Double,
+    wet_gain~ : Double,
+    length~ : Double,
+    ir_norm~ : Double,
+    ir_link~ : Bool,
+    ir_gain~ : Double,
+    ir_format~ : @avfilter.AFirFormat,
+    max_ir_len~ : Double,
+    minp~ : Int32,
+    maxp~ : Int32,
+    precision~ : @avfilter.AudioBiquadPrecision?,
+  )
+  AFftDn(
+    noise_reduction~ : Double,
+    noise_floor~ : Double,
+    noise_type~ : @avfilter.FftDnNoiseType,
+    band_noise~ : String,
+    residual_floor~ : Double,
+    track_noise~ : Bool,
+    track_residual~ : Bool,
+    output_mode~ : @avfilter.FftDnOutputMode,
+    ratio~ : Double,
+    floor_offset~ : Double,
+    noise_floor_link~ : @avfilter.FftDnNoiseLink,
+    band_multiplier~ : Double,
+    sample_noise_mode~ : @avfilter.FftDnSampleNoise,
+    gain_smooth~ : Int32,
+  )
   ADynEq(
     threshold~ : Double,
     dfrequency~ : Double,
@@ -729,6 +758,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "anlms" ||
       name == "anlmdn" ||
       name == "adeclick" ||
+      name == "afftdn" ||
+      name == "afir" ||
       name == "adeclip" ||
       name == "anequalizer" ||
       name == "anlmf" ||
@@ -804,6 +835,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "anlms" | "anlmf" => pcm_parse_anlms(name, options)
       "anlmdn" => pcm_parse_anlmdn(options)
       "adeclick" | "adeclip" => pcm_parse_adeclick(name, options)
+      "afftdn" => pcm_parse_afftdn(options)
+      "afir" => pcm_parse_afir(options)
       "anequalizer" => pcm_parse_anequalizer(options)
       "aiir" => pcm_parse_aiir(options)
       "aap" => pcm_parse_aap(options)
@@ -993,6 +1026,8 @@ fn decode_audio_apply_edits(
     edit is AXCorrelate(..) ||
     edit is AAP(..) ||
     edit is ARLS(..) ||
+    edit is AFftDn(..) ||
+    edit is AFir(..) ||
     edit is Sdr(_) ||
     edit is AStats(..) ||
     edit is AShowInfo ||
@@ -1450,6 +1485,68 @@ fn decode_audio_apply_edits(
           }
           Err(error) => Err(error)
         }
+      AFftDn(
+        noise_reduction~,
+        noise_floor~,
+        noise_type~,
+        band_noise~,
+        residual_floor~,
+        track_noise~,
+        track_residual~,
+        output_mode~,
+        ratio~,
+        floor_offset~,
+        noise_floor_link~,
+        band_multiplier~,
+        sample_noise_mode~,
+        gain_smooth~,
+      ) => {
+        // The negotiated link format picks the arithmetic: float planes
+        // or double planes.
+        let single = match auto_formats.get(index) {
+          Some(Some(FltP)) => true
+          _ => false
+        }
+        match @avfilter.audio_afftdn(
+          samples,
+          single_precision=single,
+          noise_reduction~,
+          noise_floor~,
+          noise_type~,
+          band_noise~,
+          residual_floor~,
+          track_noise~,
+          track_residual~,
+          output_mode~,
+          ratio~,
+          gain_smooth~,
+          band_multiplier~,
+          floor_offset~,
+          noise_floor_link~,
+          sample_noise_mode~,
+          sample_rate=rate,
+        ) {
+          Ok(result) => {
+            for line in result.log {
+              pcm_stat_log("afftdn", line)
+            }
+            // Upstream logs a fitted noise profile one message per piece.
+            for profile in result.profiles {
+              if profile.length() > 0 {
+                let mut text = ""
+                for value in profile {
+                  text = "\{text}\{pcm_fixed_any(value, 6)} "
+                }
+                pcm_stat_log("afftdn", "bn=")
+                pcm_stat_log("afftdn", text)
+                pcm_stat_log("afftdn", "")
+              }
+            }
+            Ok(result.pcm)
+          }
+          Err(error) => Err(error)
+        }
+      }
       ADynEq(
         threshold~,
         dfrequency~,
@@ -1782,6 +1879,81 @@ fn decode_audio_apply_edits(
         }
         @avfilter.audio_amultiply(samples, detector.samples(), single_precision=single)
       }
+      AFir(
+        dry_gain~,
+        wet_gain~,
+        length~,
+        ir_norm~,
+        ir_link~,
+        ir_gain~,
+        ir_format~,
+        max_ir_len~,
+        minp~,
+        maxp~,
+        precision~,
+      ) => {
+        guard sidechain is Some(track) else {
+          fail("decode-audio: afir requires --sidechain FILE")
+        }
+        // With `irfmt=input` the reference's auto-inserted aresample spreads
+        // a mono impulse response over the main layout (each side at -3 dB)
+        // before afir sees it; `irfmt=mono` keeps the link mono. It remixes
+        // in float planes, double planes only for an f64 source, and it
+        // remixes before it resamples when the rates differ.
+        let main_mask = if mask == 0U { assumed } else { mask }
+        let spread = if ir_format is AFirInput &&
+          track.samples().length() == 1 &&
+          samples.length() > 1 {
+          let upmixed = @avfilter
+            .audio_remap(
+              track.samples(),
+              in_mask=0x4U,
+              out_mask=main_mask,
+              domain=
+                if track.codec_id().has_prefix("pcm_f64") {
+                  @avfilter.Double
+                } else {
+                  @avfilter.Float
+                },
+            )
+            .unwrap()
+          track.with_pcm_layout(
+            upmixed,
+            sample_rate=track.sample_rate(),
+            channel_mask=main_mask,
+          )
+        } else {
+          track
+        }
+        let ir_planes = spread.resample_to(rate).samples()
+        // `auto` takes the format the graph negotiation settles, like a
+        // biquad without `r`.
+        let double_precision = match precision {
+          Some(Double) => true
+          Some(Float) => false
+          _ =>
+            match auto_formats.get(index) {
+              Some(Some(DblP)) => true
+              _ => false
+            }
+        }
+        @avfilter.audio_afir(
+          samples,
+          ir_planes,
+          double_precision~,
+          dry_gain~,
+          wet_gain~,
+          length~,
+          ir_norm~,
+          ir_link~,
+          ir_gain~,
+          ir_format~,
+          max_ir_len~,
+          minp~,
+          maxp~,
+          sample_rate=rate,
+        )
+      }
       AXCorrelate(size~, algo~) => {
         guard sidechain is Some(track) else {
           fail("decode-audio: axcorrelate requires --sidechain FILE")
@@ -2064,6 +2236,7 @@ fn decode_audio_apply_edits(
             later is AFwtdn(..) ||
             later is ANlmdn(..) ||
             later is ADeclick(..) ||
+            later is AFftDn(..) ||
             later is ANEqualizer(_) ||
             later is ADynEq(..) ||
             later is MCompand(_) ||
@@ -2109,7 +2282,7 @@ fn decode_audio_apply_edits(
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ADeclick(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) =>
+      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ADeclick(..) | AFftDn(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) | AFir(..) =>
         domain = Floating
       // aiir forces the sample format of its links to its precision.
       AIir(options) =>
