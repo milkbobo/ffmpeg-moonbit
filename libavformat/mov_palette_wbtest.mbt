@@ -257,4 +257,118 @@ test "matroska vfw: H.263 and H.261 fourccs map to decoders" {
   assert_eq(matroska_vfw_codec(0x33363255U), "h263") // U263
   assert_eq(matroska_vfw_codec(0x34534D56U), "h263") // VSM4
   assert_eq(matroska_vfw_codec(0x31363248U), "h261") // H261
+  // RIFF numeric/alias tags and QuickTime fallback tags.
+  assert_eq(matroska_vfw_codec(1U), "msrle")
+  assert_eq(matroska_vfw_codec(2U), "msrle")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"cvid", 0)), "cinepak")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"rle ", 0)), "qtrle")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"rpza", 0)), "rpza")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"smc ", 0)), "smc")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"TSCC", 0)), "camtasia")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"8bps", 0)), "8bps")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"S263", 0)), "flv1")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"h263", 0)), "h263")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"mjpg", 0)), "mjpeg")
+}
+
+///|
+test "matroska quicktime: V_QUICKTIME sample description resolves codec and palette" {
+  let table = cat([
+    be32(0), // seed
+    be16(0), // flags
+    be16(1), // last index
+    be16(0),
+    be16(0xFF00),
+    be16(0),
+    be16(0), // red
+    be16(1),
+    be16(0),
+    be16(0),
+    be16(0xFF00), // blue
+  ])
+  let entry = mov_palette_test_entry(b"rle ", 4, 1, 8, 0, table)
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_video
+  track.codec_id = Some("V_QUICKTIME")
+  track.codec_priv = Some(Bytes::from_array(entry))
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("qtrle"))
+  assert_eq(t.bits_per_coded_sample, 8)
+  match t.palette {
+    Some(p) => {
+      assert_eq(p[0].to_int(), 0xFF)
+      assert_eq(p[5].to_int(), 0xFF)
+    }
+    None => fail("expected V_QUICKTIME palette")
+  }
+  let params = mkv_track_codec_parameters(t)
+  assert_eq(params.codec, "qtrle")
+
+  // Noncompliant private data starts with the fourcc: normalization
+  // prepends the big-endian size.
+  let track2 = new_mkv_track()
+  track2.track_type = mkv_track_type_video
+  track2.codec_id = Some("V_QUICKTIME")
+  track2.codec_priv = Some(Bytes::from_array(entry[4:].to_owned()))
+  let mh2 = new_matroska_header()
+  mh2.tracks.push(track2)
+  matroska_fixup_codec_priv(mh2)
+  let t2 = mh2.tracks[0]
+  assert_eq(t2.codec_id, Some("qtrle"))
+  assert_eq(t2.bits_per_coded_sample, 8)
+  match t2.codec_priv {
+    Some(cp) => {
+      assert_eq(cp.length(), entry.length())
+      assert_eq(cp[0].to_int(), 0)
+      assert_eq(cp[3].to_int(), entry.length() & 0xFF)
+    }
+    None => fail("expected normalized codec private")
+  }
+
+  // Default Macintosh palette via a non-zero color table id.
+  let entry4 = mov_palette_test_entry(b"smc ", 4, 4, 4, 1, [])
+  let track3 = new_mkv_track()
+  track3.track_type = mkv_track_type_video
+  track3.codec_id = Some("V_QUICKTIME")
+  track3.codec_priv = Some(Bytes::from_array(entry4))
+  let mh3 = new_matroska_header()
+  mh3.tracks.push(track3)
+  matroska_fixup_codec_priv(mh3)
+  let t3 = mh3.tracks[0]
+  assert_eq(t3.codec_id, Some("smc"))
+  assert_eq(t3.bits_per_coded_sample, 4)
+  match t3.palette {
+    Some(p) => {
+      assert_eq(p[0].to_int(), 0xFF)
+      assert_eq(p[3].to_int(), 0xFC)
+      assert_eq(p[4].to_int(), 0xF3)
+    }
+    None => fail("expected default V_QUICKTIME palette")
+  }
+}
+
+///|
+test "matroska vfw: fixup carries depth and resolved codec name" {
+  let cp = Array::make(40, b'\x00')
+  cp[14] = b'\x08'
+  cp[15] = b'\x00'
+  let comp = b"mrle"
+  for i in 0..<4 {
+    cp[16 + i] = comp[i]
+  }
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_video
+  track.codec_id = Some("V_MS/VFW/FOURCC")
+  track.codec_priv = Some(Bytes::from_array(cp))
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("msrle"))
+  assert_eq(t.bits_per_coded_sample, 8)
+  let params = mkv_track_codec_parameters(t)
+  assert_eq(params.codec, "msrle")
 }

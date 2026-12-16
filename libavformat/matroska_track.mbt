@@ -268,8 +268,10 @@ pub struct MkvTrack {
   mut codec_id : String?
   /// CodecPrivate payload (extradata).
   mut codec_priv : Bytes?
-  /// VfW `biBitCount` from a `V_MS/VFW/FOURCC` BITMAPINFOHEADER (0 when unset).
+  /// VfW `biBitCount` or QuickTime sample depth (0 when unset).
   mut bits_per_coded_sample : Int32
+  /// Packed 256-entry RGB palette from a `V_QUICKTIME` sample description.
+  mut palette : Bytes?
   /// CodecDelay, in time_scale units.
   mut codec_delay : UInt64
   /// TrackLanguage, default "eng".
@@ -308,6 +310,7 @@ fn new_mkv_track() -> MkvTrack {
     codec_id: None,
     codec_priv: None,
     bits_per_coded_sample: 0,
+    palette: None,
     codec_delay: 0,
     language: "eng",
     default_duration: 0,
@@ -782,9 +785,34 @@ fn matroska_track_table(t : MkvTrack) -> Array[EbmlSyntax] {
 }
 
 ///|
+/// FourCC helpers mirroring `AV_RL32`/`av_fourcc2str` for VfW and QuickTime
+/// sample descriptions.
+fn matroska_fourcc_value(data : Bytes, pos : Int) -> UInt32 {
+  data[pos].to_uint() |
+  (data[pos + 1].to_uint() << 8) |
+  (data[pos + 2].to_uint() << 16) |
+  (data[pos + 3].to_uint() << 24)
+}
+
+///|
+fn matroska_fourcc_string(tag : UInt32) -> String {
+  let chars : Array[Char] = [
+    (tag & 0xFFU).reinterpret_as_int().unsafe_to_char(),
+    ((tag >> 8) & 0xFFU).reinterpret_as_int().unsafe_to_char(),
+    ((tag >> 16) & 0xFFU).reinterpret_as_int().unsafe_to_char(),
+    ((tag >> 24) & 0xFFU).reinterpret_as_int().unsafe_to_char(),
+  ]
+  String::from_array(chars)
+}
+
+///|
 /// `ff_codec_bmp_tags` subset for `V_MS/VFW/FOURCC` tracks: FFmpeg resolves
-/// the BITMAPINFOHEADER `biCompression` fourcc through the RIFF table.
+/// the BITMAPINFOHEADER `biCompression` fourcc through the RIFF table, then
+/// falls back to the QuickTime video tags.
 fn matroska_vfw_codec(fourcc : UInt32) -> String {
+  if fourcc == 1U || fourcc == 2U {
+    return "msrle"
+  }
   match fourcc {
     0x474E504DU => "png" // "MPNG"
     0x31474E50U => "png" // "PNG1"
@@ -824,7 +852,87 @@ fn matroska_vfw_codec(fourcc : UInt32) -> String {
     0x314C4F43U => "msmpeg4v3" // "COL1"
     0x304C4F43U => "msmpeg4v3" // "COL0"
     0x44564933U => "msmpeg4v3" // "3IVD"
-    _ => ""
+    _ =>
+      match matroska_fourcc_string(fourcc) {
+        "mrle" | "MRLE" => "msrle"
+        "msvc" | "cram" | "CRAM" | "wham" | "WHAM" => "msvideo1"
+        "TSCC" => "camtasia"
+        "8bps" => "8bps"
+        "cvid" | "CVID" => "cinepak"
+        "rle " | "RLE " => "qtrle"
+        "rpza" | "RPZA" | "azpr" => "rpza"
+        "smc " | "SMC " | "SMC" | "smc" => "smc"
+        "FLV1" | "flv1" | "S263" => "flv1"
+        "h263" | "s263" => "h263"
+        "h261" | "H261" => "h261"
+        "jpeg" | "JPEG" | "mjpa" | "MJPG" | "mjpg" => "mjpeg"
+        _ => ""
+      }
+  }
+}
+
+///|
+/// Resolve a QuickTime video fourcc strictly: `mov_codec_name` returns the
+/// fourcc unchanged for unknown tags, so the self-mapped canonical names are
+/// listed explicitly and every other unknown tag maps to the empty string.
+fn matroska_qt_fourcc_codec(fourcc : String) -> String {
+  match fourcc {
+    "h263" | "h261" | "rpza" | "8bps" | "wmv1" | "wmv2" | "rv10" | "rv20" |
+    "rv30" | "rv40" => fourcc
+    _ => {
+      let codec = mov_codec_name(fourcc, "")
+      if codec == fourcc {
+        ""
+      } else {
+        codec
+      }
+    }
+  }
+}
+
+///|
+/// `get_qt_codec` + the QuickTime palette block of `mkv_parse_video_codec`:
+/// normalize noncompliant CodecPrivate that starts with the fourcc by
+/// prepending the 4-byte sample-description size, resolve the video fourcc
+/// through the MOV tags, then read the depth and colour table (offsets 82..)
+/// when the private data is at least 86 bytes long.
+fn matroska_fixup_quicktime(track : MkvTrack) -> Unit {
+  match track.codec_priv {
+    Some(cp) =>
+      if cp.length() >= 21 {
+        let mut data = cp
+        let first = matroska_fourcc_string(matroska_fourcc_value(data, 0))
+        if matroska_qt_fourcc_codec(first) != "" {
+          let out : Array[Byte] = []
+          let newsize = data.length() + 4
+          out.push(((newsize >> 24) & 0xFF).to_byte())
+          out.push(((newsize >> 16) & 0xFF).to_byte())
+          out.push(((newsize >> 8) & 0xFF).to_byte())
+          out.push((newsize & 0xFF).to_byte())
+          for b in data {
+            out.push(b)
+          }
+          data = Bytes::from_array(out)
+          track.codec_priv = Some(data)
+        }
+        if data.length() >= 8 {
+          let fourcc = matroska_fourcc_string(matroska_fourcc_value(data, 4))
+          let codec = matroska_qt_fourcc_codec(fourcc)
+          if codec != "" {
+            track.codec_id = Some(codec)
+          }
+          if data.length() >= 86 {
+            let depth = (data[82].to_int() << 8) | data[83].to_int()
+            let color_table_id = (data[84].to_int() << 8) | data[85].to_int()
+            let r = AvioContext::init_read_context(data)
+            let _ = r.avio_skip(86L)
+            let (bits, palette) = mov_read_qtpalette(depth, color_table_id, codec, r)
+            track.bits_per_coded_sample = bits
+            track.palette = palette
+          }
+        }
+      }
+    None => ()
   }
 }
 
@@ -874,7 +982,10 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
         None => ()
       }
     }
-    if track.codec_id == Some("A_ALAC") {
+    if track.codec_id == Some("V_QUICKTIME") {
+     matroska_fixup_quicktime(track)
+   }
+   if track.codec_id == Some("A_ALAC") {
       match track.codec_priv {
         Some(cp) => {
           let out : Array[Byte] = [

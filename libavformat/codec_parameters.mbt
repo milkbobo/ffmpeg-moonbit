@@ -241,7 +241,18 @@ pub fn mkv_track_codec_parameters(track : MkvTrack) -> CodecParameters {
     Some(s) => s
     None => ""
   }
-  let codec = ff_mkv_codec_id(raw)
+  let mapped = ff_mkv_codec_id(raw)
+  // Fixup passes (VfW / QuickTime sample descriptions) store the resolved
+  // FFmpeg codec name directly in `codec_id`; container CodecIDs keep their
+  // `V_`/`A_`/`S_`/`D_` prefix and map through `ff_mkv_codec_id`.
+  let codec = if mapped != "" {
+    mapped
+  } else if raw != "" && !raw.contains("_") {
+    // A codec name resolved by matroska_fixup_codec_priv.
+    raw
+  } else {
+    ""
+  }
   let mut width = 0
   let mut height = 0
   if track.track_type == mkv_track_type_video {

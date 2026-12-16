@@ -27,6 +27,7 @@
   `finish_video` 对 MPEG-4 调用 `flush` 输出 B 帧重排后延迟的参考帧。
 - `libavformat/mov_palette.mbt`、`libavformat/mov.mbt`：从 `libavformat/qtpalette.c` 移植默认 QuickTime 调色板与 `ff_get_qtpalette`；视频 sample entry 解析 depth、`color_table_id` 与内联 colour table，`Mp4Track` 携带 `palette` 与有效 `bits_per_sample`。
 - `libavformat/playback.mbt`：`StreamInfo` 新增 `bits_per_coded_sample` 与 `palette`，facade 将深度和调色板传入 QTRLE/SMC/MSRLE/MSVideo1/TSCC/8BPS/Cinepak；AVI demux 从 BITMAPINFOHEADER 取 `biBitCount` 并按 `avidec.c` 从 strf extra 提取 RGBQUAD 调色板（含尾部 `BottomUp\0` 处理）；Matroska `V_MS/VFW/FOURCC` 从 BITMAPINFOHEADER 取 `bits_per_coded_sample`，新增 H.263/H.261 fourcc 映射。
+- `libavformat/matroska_track.mbt`、`libavformat/codec_parameters.mbt`：新增 `V_QUICKTIME` 视频 sample 描述处理（`get_qt_codec` 对以 fourcc 开头的非规范 CodecPrivate 补 4 字节大小前移、MOV 视频 fourcc 解析、depth 与 `ff_get_qtpalette` 调色板写入 `MkvTrack.palette`/`bits_per_coded_sample`）；`V_MS/VFW/FOURCC` 补充 RIFF 别名与 MOV 回退 fourcc（cinepak/qtrle/rpza/smc/camtasia/8bps/flv1/h263/h261/mjpeg 等）；`mkv_track_codec_parameters` 识别 fixup 后直接存放的 codec 名称。
 - `libavformat/avi_demux.mbt`、`restricted/format_shared/codec_tags.mbt`、
   `libavformat/playback.mbt`：
   AVI/MOV fourcc（H261、H263/M263/U263/L263/S263、FLV1、CVID/cvid、RLE/rle、RPZA/rpza、SMC/smc、
@@ -44,13 +45,13 @@
 - `libavformat/wmv_video_playback_wbtest.mbt`：WMV1/MSMPEG4v2/v3 与 WMV2 facade 解码、AVI/MOV/MKV 标签映射，以及 ASF WMV2 真实样本（10 帧 160x120、画面非均匀）解码冒烟用例。
 - `libavformat/rv_video_playback_wbtest.mbt`：RV10/RV20 facade 解码、AVI/MOV/MKV 标签映射，以及 RealMedia RV20（16 帧 320x240）与 RV10（22 帧 160x112）真实样本解码冒烟用例（画面非均匀）。
 - `libavformat/rv34_video_playback_wbtest.mbt`：RV30/RV40 合成 I16x16 帧 facade 解码（含 flush 延迟输出）与 AVI/MOV/MKV 标签映射用例。
-- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取与 Matroska VfW H.263/H.261 fourcc 用例。
+- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取、Matroska VfW H.263/H.261 fourcc 与 fixup depth、以及 `V_QUICKTIME` 规范/非规范 sample 描述与默认调色板用例。
 - `restricted/video_decode/realvideo/realvideo_rv34*.mbt`：RV30/RV40 移植（rv34 核心、VLC/系数、帧内预测、DSP、环路滤波、运动矢量/补偿、白盒测试）。
 - `restricted/source-files.txt`、`restricted/decode-packages.txt`、CI workflow decode 方向构建、`restricted/README.md`、`doc/FORMAT_DISTRIBUTION.md`、`README.md`、`scripts/check_port_notices.py` 已同步。
 
 验证：
 - `moon check --target wasm-gc`：0 错误。
-- `moon test libavformat --target wasm-gc --no-render`：1414/1414（含 4 个 legacy、5 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
+- `moon test libavformat --target wasm-gc --no-render`：1416/1416（含 4 个 legacy、7 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
 - 新包测试：h261 5/5、h263 5/5、legacy 13/13、mpeg4 9/9、dv 5/5、theora 6/6、wmv 7/7、realvideo 15/15。
 - `restricted` decode 方向 release 构建：25 个 `.core` 与 `restricted/decode-packages.txt` 完全一致；
   受限 CLI release 构建：12 个 `.core` 与 `restricted/compiled-packages.txt` 完全一致。
@@ -80,4 +81,4 @@
 4. WMV7/WMV8（MSMPEG4 v1-v3/WMV1/WMV2）：已在本轮完成（含 WMV2 mspel/ABT/loop filter，见上表与限制）。
 5. RealVideo RV30/RV40（`rv34.c`/`rv40.c`/`rv30.c`）——已完成（见上表与限制）。
 6. 其余旧解码器：TSCC、MSRLE、MSVideo1、8BPS 已在本轮完成（Cinepak/QTRLE/RPZA/SMC 之前已完成）。
-7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：Matroska `V_QUICKTIME` sample 描述（含 `ff_get_qtpalette`）与更多 VfW fourcc。
+7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度、Matroska `V_QUICKTIME` 视频 sample 描述（含 `ff_get_qtpalette`）与更多 legacy VfW fourcc 已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：Matroska `A_QUICKTIME` 音频 sample 描述，以及需要解析容器 extradata 的 VfW 轨道（H.264/VP3/MPEG-4 等）。

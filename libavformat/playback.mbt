@@ -412,7 +412,7 @@ pub fn MediaFile::open(
           height: params.height,
           extradata: t.codec_priv,
           bits_per_coded_sample: t.bits_per_coded_sample,
-          palette: None,
+          palette: t.palette,
         })
       }
       { format_name: format.name(), streams, source: Mkv(mh), cursor: [0], }
