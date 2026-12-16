@@ -272,6 +272,8 @@ pub struct MkvTrack {
   mut bits_per_coded_sample : Int32
   /// Packed 256-entry RGB palette from a `V_QUICKTIME` sample description.
   mut palette : Bytes?
+  /// `A_MS/ACM` WAVEFORMATEX `nBlockAlign` (0 when unset).
+  mut block_align : Int32
   /// True when a fixup replaced `codec_id` with a resolved codec name.
   mut codec_resolved : Bool
   /// CodecDelay, in time_scale units.
@@ -313,6 +315,7 @@ fn new_mkv_track() -> MkvTrack {
     codec_priv: None,
     bits_per_coded_sample: 0,
     palette: None,
+    block_align: 0,
     codec_resolved: false,
     codec_delay: 0,
     language: "eng",
@@ -941,6 +944,7 @@ fn matroska_fixup_acm(track : MkvTrack) -> Unit {
               track.audio.channels = wf.channels.reinterpret_as_uint().to_uint64()
             }
             track.bits_per_coded_sample = wf.bits_per_sample
+            track.block_align = wf.block_align
             if wf.extradata.length() > 0 {
               track.codec_priv = Some(wf.extradata)
             } else {

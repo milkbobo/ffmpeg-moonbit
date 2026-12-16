@@ -610,3 +610,44 @@ test "matroska acm: A_MS/ACM parses WAVEFORMATEX codec, channels and extradata" 
     None => fail("expected trailing bytes extradata")
   }
 }
+///|
+test "matroska acm: ADPCM block_align reaches the decoder" {
+  // WAVE_FORMAT_ADPCM, mono, 22.05 kHz, block_align 256, 4-bit.
+  let acm : Array[Byte] = [
+    2, 0, 1, 0, 0x22, 0x56, 0, 0, 0x00, 0x10, 0, 0, 0x00, 0x01, 4, 0, 0, 0,
+  ]
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_audio
+  track.codec_id = Some("A_MS/ACM")
+  track.codec_priv = Some(Bytes::from_array(acm))
+  track.audio.samplerate = 22050.0
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("adpcm_ms"))
+  assert_eq(t.block_align, 256)
+  assert_eq(t.bits_per_coded_sample, 4)
+  let params = mkv_track_codec_parameters(t)
+  assert_eq(params.codec, "adpcm_ms")
+  let info : StreamInfo = {
+    index: 0,
+    media_type: MediaType::Audio,
+    codec_id: params.codec,
+    sample_rate: params.sample_rate,
+    channels: params.channels,
+    width: 0,
+    height: 0,
+    extradata: t.codec_priv,
+    bits_per_coded_sample: t.bits_per_coded_sample,
+    palette: t.palette,
+  }
+  let mf : MediaFile = {
+    format_name: "matroska",
+    streams: [info],
+    source: Mkv(mh),
+    cursor: [0],
+  }
+  let dec = mf.audio_decoder(0)
+  ignore(dec)
+}

@@ -4664,6 +4664,26 @@ pub fn MediaFile::audio_decoder(
         Err(e) => raise DecodeError(e)
       }
     Avi(demux, _) => avi_open_audio_decoder(demux, index, info)
+    Mkv(mh) if index >= 0 && index < mh.tracks.length() &&
+      (info.codec_id == "adpcm_ms" || info.codec_id == "adpcm_ima_wav" ||
+       info.codec_id == "adpcm_ima_dk3" || info.codec_id == "adpcm_ima_dk4") => {
+      let track = mh.tracks[index]
+      match
+        @libavcodec.adpcm_decoder_new(
+          info.codec_id,
+          info.channels,
+          block_align=track.block_align,
+          bits_per_coded_sample=track.bits_per_coded_sample,
+        ) {
+        Ok(dec) =>
+          {
+            dec: Adpcm(dec),
+            channels: info.channels,
+            sample_rate: info.sample_rate,
+          }
+        Err(e) => raise DecodeError(e)
+      }
+    }
     _ => AudioDecoder::open(info)
   }
 }
