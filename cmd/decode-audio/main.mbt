@@ -38,7 +38,7 @@ fn main raise {
     println("  --mix FILE adds a track to the mix, and can be repeated")
     println("  --mix FILE also supplies the extra inputs of amerge and join in --af")
     println("  --amix OPTIONS sets duration, weights, normalize and dropout_transition")
-    println("  --sidechain FILE supplies the detector for sidechaincompress and sidechaingate, and the desired signal for anlms and anlmf, in --af")
+    println("  --sidechain FILE supplies the detector for sidechaincompress and sidechaingate, the desired signal for anlms and anlmf, an extra input for acrossfade, and an HRIR stream for headphone in --af; repeatable for headphone or acrossfade")
     println("  --silencedetect SECONDS[:NOISE] reports silence in the JSON summary")
     println("  --silencedetect-mono reports separate intervals for each channel")
     println("  --loudness reports integrated loudness, range, threshold and true peak")
@@ -212,7 +212,7 @@ fn main raise {
   let mut overlap = true
   let overlays : Array[String] = []
   let mut mix_options = None
-  let mut sidechain_path = None
+  let sidechain_paths : Array[String] = []
   let mut silence : (Double, Double)? = None
   let mut silence_mono = false
   let mut loudness = false
@@ -257,7 +257,7 @@ fn main raise {
       guard i + 1 < args.length() else {
         fail("decode-audio: --sidechain requires a file")
       }
-      sidechain_path = Some(args[i + 1])
+      sidechain_paths.push(args[i + 1])
       i += 2
     } else if a == "--silencedetect" {
       if i + 1 >= args.length() {
@@ -415,7 +415,8 @@ fn main raise {
       "decode-audio: acrossover writes its bands before the fades; drop --fade-in and --fade-out",
     )
   }
-  let uses_sidechain = edits.any(edit =>
+  let uses_headphone = edits.any(edit => edit is Headphone(_))
+  let uses_single_sidechain = edits.any(edit =>
     edit is SidechainDynamics(_, _) ||
     edit is ANLMS(..) ||
     edit is AAP(..) ||
@@ -424,11 +425,47 @@ fn main raise {
     edit is AXCorrelate(..) ||
     edit is AFir(..) ||
     edit is Sdr(_))
-  if uses_sidechain && sidechain_path is None {
-    fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
+  let mut acrossfade_inputs : Int? = None
+  let mut acrossfade_count = 0
+  for edit in edits {
+    if edit is AcrossFade(inputs~, ..) {
+      acrossfade_count += 1
+      acrossfade_inputs = Some(inputs)
+    }
   }
-  if !uses_sidechain && sidechain_path is Some(_) {
+  if acrossfade_count > 1 {
+    fail("decode-audio: at most one acrossfade may appear in --af")
+  }
+  let uses_acrossfade = acrossfade_count > 0
+  let acrossfade_sidechains = match acrossfade_inputs {
+    Some(inputs) => inputs - 1
+    None => 0
+  }
+  if uses_headphone && uses_single_sidechain {
+    fail("decode-audio: headphone cannot share --sidechain with another two-input filter")
+  }
+  if uses_acrossfade && (uses_headphone || uses_single_sidechain) {
+    fail("decode-audio: acrossfade cannot share --sidechain with another two-input filter")
+  }
+  let uses_sidechain = uses_single_sidechain || uses_headphone ||
+    (uses_acrossfade && acrossfade_sidechains > 0)
+  if uses_sidechain && sidechain_paths.is_empty() {
+    if uses_headphone {
+      fail("decode-audio: headphone requires --sidechain FILE for each HRIR stream")
+    } else if uses_acrossfade {
+      fail("decode-audio: acrossfade requires --sidechain FILE for each extra input")
+    } else {
+      fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
+    }
+  }
+  if !uses_sidechain && !sidechain_paths.is_empty() {
     fail("decode-audio: --sidechain requires a two-input filter in --af")
+  }
+  if uses_acrossfade && sidechain_paths.length() != acrossfade_sidechains {
+    fail("decode-audio: acrossfade inputs must match the main file and --sidechain files")
+  }
+  if sidechain_paths.length() > 1 && !(uses_headphone || uses_acrossfade) {
+    fail("decode-audio: --sidechain may be repeated only for headphone or acrossfade")
   }
   let (mix_inputs, mix) = mix_options.unwrap_or((None, @avfilter.AudioMixOptions::new()))
   if mix_inputs is Some(count) && count != overlays.length() + 1 {
@@ -630,14 +667,18 @@ fn main raise {
   } else {
     joined
   }
-  let sidechain = match sidechain_path {
-    Some(path) =>
-      Some(
-        decode_audio_input(
-          path, g726_bits~, g722_bits~, aptx_rate~, tta_verify_crc~, seek=None,
-        ),
-      )
-    None => None
+  let sidechains : Array[@avf.DecodedAudio] = []
+  for sidechain_path in sidechain_paths {
+    sidechains.push(
+      decode_audio_input(
+        sidechain_path,
+        g726_bits~,
+        g722_bits~,
+        aptx_rate~,
+        tta_verify_crc~,
+        seek=None,
+      ),
+    )
   }
   // A chain ending in `acrossover` leaves one plane set per band here.
   let bands = []
@@ -646,7 +687,7 @@ fn main raise {
     edits,
     integer_output=decode_audio_integer_output(format),
     source_domain=if has_mix && merge_edit is None { Some(Floating) } else { None },
-    sidechain~,
+    sidechains~,
     bands~,
     crossover_wav_s16=format == "wav",
   )

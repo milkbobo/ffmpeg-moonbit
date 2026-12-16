@@ -17,6 +17,7 @@ fn main raise {
       "usage: extract-frame <media-file> [--index N] [--output out.yuv] [--seek SECONDS] [--vf FILTERS]",
     )
     println("  --vf takes a comma-separated chain such as crop=320:240:0:0,hflip,transpose=clock")
+    println("  pixel filters: negate, limiter, lumakey, hue (for example negate=components=r+g,limiter=min=16:max=235)")
     return
   }
   let mut path = ""
@@ -210,10 +211,29 @@ fn main raise {
     guard extract_video_layout(frame) is Some(layout) else {
       fail("extract-frame: --vf does not support this pixel layout")
     }
-    match @avfilter.video_transform(pixels, width, height, layout, filters) {
-      Ok(transformed) =>
-        (transformed.data, transformed.width, transformed.height)
-      Err(error) => fail("extract-frame: \{error}")
+    if extract_has_pixel_filter(filters) {
+      guard extract_video_pixel_format(frame) is Some(pixel_format) else {
+        fail("extract-frame: --vf does not support this pixel format")
+      }
+      match
+        @avfilter.video_filter(
+          pixels,
+          width,
+          height,
+          layout,
+          pixel_format,
+          filters,
+        ) {
+        Ok(transformed) =>
+          (transformed.data, transformed.width, transformed.height)
+        Err(error) => fail("extract-frame: \{error}")
+      }
+    } else {
+      match @avfilter.video_transform(pixels, width, height, layout, filters) {
+        Ok(transformed) =>
+          (transformed.data, transformed.width, transformed.height)
+        Err(error) => fail("extract-frame: \{error}")
+      }
     }
   }
   let depth = frame.bit_depth()

@@ -133,6 +133,124 @@ pub fn audio_volume(samples : Array[Array[Double]], gain : Double) -> Unit {
 }
 
 ///|
+/// The integer sample formats `volume` supports with `precision=fixed`.
+pub(all) enum AudioVolumeFormat {
+  UInt8
+  Int16
+  Int32
+}
+
+///|
+fn audio_volume_clip(value : Int64, low : Int64, high : Int64) -> Int64 {
+  if value < low {
+    low
+  } else if value > high {
+    high
+  } else {
+    value
+  }
+}
+
+///|
+/// `(int)(volume * 256 + 0.5)` from `af_volume.c`'s `set_volume`, C cast
+/// truncating toward zero.
+fn audio_volume_fixed_gain(gain : Double) -> Int64 {
+  let scaled = gain * 256.0 + 0.5
+  let truncated = if scaled >= 0.0 {
+    scaled.floor()
+  } else {
+    -((-scaled).floor())
+  }
+  if truncated >= 2147483647.0 {
+    2147483647L
+  } else if truncated <= -2147483648.0 {
+    -2147483648L
+  } else {
+    truncated.to_int64()
+  }
+}
+
+///|
+/// Apply a constant double-precision gain, like `volume` with
+/// `precision=double`: one double multiplication per sample.
+pub fn audio_volume_double(
+  samples : Array[Array[Double]],
+  gain : Double,
+) -> Unit {
+  if gain == 1.0 {
+    return
+  }
+  for plane in samples {
+    for i in 0..<plane.length() {
+      plane[i] *= gain
+    }
+  }
+}
+
+///|
+/// Apply a constant gain in 8-bit fixed point, like `volume` with
+/// `precision=fixed` (`af_volume.c`'s `scale_samples_*`). `format` is the
+/// integer format of the link: the samples hold values already converted
+/// to that format.
+pub fn audio_volume_fixed(
+  samples : Array[Array[Double]],
+  gain : Double,
+  format : AudioVolumeFormat,
+) -> Unit {
+  let volume_i = audio_volume_fixed_gain(gain)
+  // `volume_i == 256` is unity (the filter skips it); a non-positive
+  // `volume_i` is not scaled in place upstream and yields silence.
+  if volume_i == 256L {
+    return
+  }
+  if volume_i <= 0L {
+    for plane in samples {
+      for i in 0..<plane.length() {
+        plane[i] = 0.0
+      }
+    }
+    return
+  }
+  for plane in samples {
+    for i in 0..<plane.length() {
+      let sample = plane[i]
+      plane[i] = match format {
+        UInt8 => {
+          let raw = audio_volume_clip(
+            astats_llrint(sample * 128.0) + 128L,
+            0L,
+            255L,
+          )
+          let scaled = ((raw - 128L) * volume_i + 128L) >> 8
+          let out = audio_volume_clip(scaled + 128L, 0L, 255L)
+          (out.to_double() - 128.0) / 128.0
+        }
+        Int16 => {
+          let raw = audio_volume_clip(
+            astats_llrint(sample * 32768.0),
+            -32768L,
+            32767L,
+          )
+          let scaled = (raw * volume_i + 128L) >> 8
+          let out = audio_volume_clip(scaled, -32768L, 32767L)
+          out.to_double() / 32768.0
+        }
+        Int32 => {
+          let raw = audio_volume_clip(
+            astats_llrint(sample * 2147483648.0),
+            -2147483648L,
+            2147483647L,
+          )
+          let scaled = (raw * volume_i + 128L) >> 8
+          let out = audio_volume_clip(scaled, -2147483648L, 2147483647L)
+          out.to_double() / 2147483648.0
+        }
+      }
+    }
+  }
+}
+
+///|
 /// Apply a constant gain in place, reducing the gain when the requested
 /// gain would exceed the linear sample-peak ceiling. Return the actual gain.
 pub fn audio_apply_gain(

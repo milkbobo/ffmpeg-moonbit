@@ -85,3 +85,95 @@ fn decode_audio_silence_summary(
   )
   Json::object(fields).stringify(indent=2)
 }
+
+///|
+fn pcm_parse_silencedetect(options : String) -> PcmEdit raise {
+  let filter = "silencedetect"
+  let mut noise = 0.001
+  let mut duration : PcmEditAmount = Microseconds(2000000L)
+  let mut mono = false
+  let keys = ["noise", "duration", "mono"]
+  for pair in pcm_effect_options(filter, options, keys) {
+    let (key, value) = pair
+    match key {
+      "n" | "noise" =>
+        noise = pcm_filter_number(filter, key, value, 0.0, 1.0e308)
+      "d" | "duration" => {
+        let amount = pcm_edit_seconds(value)
+        match amount {
+          Microseconds(time) =>
+            if time < 0L || time > 86400000000L {
+              fail(
+                "decode-audio: silencedetect duration must be between 0 and 86400000000 microseconds",
+              )
+            }
+          _ => ()
+        }
+        duration = amount
+      }
+      "mono" | "m" => mono = pcm_parse_bool(filter, value)
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  SilenceDetect(noise~, duration~, mono~)
+}
+
+///|
+fn decode_audio_silencedetect_apply(
+  samples : Array[Array[Double]],
+  rate : Int32,
+  noise : Double,
+  duration : PcmEditAmount,
+  mono : Bool,
+) -> Unit raise {
+  guard rate > 0 else {
+    fail("decode-audio: silencedetect needs a positive sample rate")
+  }
+  let minimum_samples = duration.samples(rate)
+  let intervals = match
+    @avfilter.audio_detect_silence(
+      samples,
+      minimum_samples~,
+      noise~,
+      per_channel=mono,
+    ) {
+    Ok(value) => value
+    Err(error) => fail("decode-audio: \{error}")
+  }
+  let effective_minimum = if minimum_samples > 0L { minimum_samples } else { 1L }
+  let events : Array[(Int64, Int32, String)] = []
+  for interval in intervals {
+    let channel = match interval.channel {
+      Some(index) => index
+      None => 0
+    }
+    let prefix = match interval.channel {
+      Some(index) => "channel: \{index} | "
+      None => ""
+    }
+    let start_frame = interval.start_sample + effective_minimum - 1L
+    events.push((
+      start_frame,
+      channel,
+      prefix + "silence_start: " +
+      pcm_ts_time(interval.start_sample, rate),
+    ))
+    events.push((
+      interval.end_sample,
+      channel,
+      prefix + "silence_end: " + pcm_ts_time(interval.end_sample, rate) +
+      " | silence_duration: " +
+      pcm_ts_time(interval.end_sample - interval.start_sample, rate),
+    ))
+  }
+  events.sort_by((a, b) => {
+    if a.0 != b.0 {
+      a.0.compare(b.0)
+    } else {
+      a.1.compare(b.1)
+    }
+  })
+  for event in events {
+    pcm_stat_log("silencedetect", event.2)
+  }
+}

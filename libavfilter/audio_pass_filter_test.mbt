@@ -162,3 +162,100 @@ test "pass filters honor wet mix and FFmpeg bypass conditions" {
     is Err(_),
   )
 }
+
+///|
+test "tiltshelf tilts the low and high ends symmetrically" {
+  let gain = 6.020599913279624
+  let dc = Array::make(2048, 0.125)
+  let nyquist = Array::makei(2048, i => if i % 2 == 0 { 0.125 } else { -0.125 })
+  for poles in [1, 2] {
+    let tilted = @libavfilter.audio_biquad_filter(
+      [dc, nyquist],
+      TiltShelf(poles, gain),
+      sample_rate=8000,
+      frequency=1000.0,
+    ).unwrap()
+    assert_true((tilted[0][2047] - 0.25).abs() < 1.0e-7)
+    assert_true((tilted[1][2047] + 0.0625).abs() < 1.0e-7)
+  }
+  let transforms : Array[@libavfilter.AudioBiquadTransform] = [
+    DirectFormI, DirectFormII, TransposedDirectFormI,
+    TransposedDirectFormII, Lattice, StateVariable, ZeroDelay,
+  ]
+  for transform in transforms {
+    let tilted = @libavfilter.audio_biquad_filter(
+      [dc, nyquist],
+      TiltShelf(2, gain),
+      sample_rate=8000,
+      frequency=1000.0,
+      transform~,
+    ).unwrap()
+    assert_true((tilted[0][2047] - 0.25).abs() < 1.0e-5)
+    assert_true((tilted[1][2047] + 0.0625).abs() < 1.0e-5)
+  }
+  assert_eq(
+    @libavfilter.audio_biquad_filter(
+      [dc],
+      TiltShelf(2, 0.0),
+      sample_rate=8000,
+      frequency=1000.0,
+    ).unwrap(),
+    [dc],
+  )
+}
+
+///|
+test "raw biquad uses given coefficients, a0, mix, normalize and transforms" {
+  let pcm = [[1.0, 2.0, 3.0, 4.0]]
+  let identity = @libavfilter.audio_biquad_filter(
+    pcm,
+    Biquad(a0=1.0, a1=0.0, a2=0.0, b0=1.0, b1=0.0, b2=0.0),
+    sample_rate=8000,
+    frequency=0.0,
+  ).unwrap()
+  assert_eq(identity, pcm)
+  let scaled = @libavfilter.audio_biquad_filter(
+    pcm,
+    Biquad(a0=2.0, a1=0.0, a2=0.0, b0=1.0, b1=0.0, b2=0.0),
+    sample_rate=8000,
+    frequency=0.0,
+  ).unwrap()
+  assert_eq(scaled, [[0.5, 1.0, 1.5, 2.0]])
+  let delayed = @libavfilter.audio_biquad_filter(
+    pcm,
+    Biquad(a0=1.0, a1=0.0, a2=0.0, b0=1.0, b1=1.0, b2=0.0),
+    sample_rate=8000,
+    frequency=0.0,
+  ).unwrap()
+  assert_eq(delayed, [[1.0, 3.0, 5.0, 7.0]])
+  let mixed = @libavfilter.audio_biquad_filter(
+    pcm,
+    Biquad(a0=1.0, a1=0.0, a2=0.0, b0=2.0, b1=0.0, b2=0.0),
+    sample_rate=8000,
+    frequency=0.0,
+    mix=0.5,
+  ).unwrap()
+  assert_eq(mixed, [[1.5, 3.0, 4.5, 6.0]])
+  let normalized = @libavfilter.audio_biquad_filter(
+    pcm,
+    Biquad(a0=1.0, a1=0.0, a2=0.0, b0=2.0, b1=0.0, b2=0.0),
+    sample_rate=8000,
+    frequency=0.0,
+    normalize=true,
+  ).unwrap()
+  assert_eq(normalized, pcm)
+  let transforms : Array[@libavfilter.AudioBiquadTransform] = [
+    DirectFormI, DirectFormII, TransposedDirectFormI,
+    TransposedDirectFormII, Lattice, StateVariable, ZeroDelay,
+  ]
+  for transform in transforms {
+    let out = @libavfilter.audio_biquad_filter(
+      pcm,
+      Biquad(a0=1.0, a1=0.0, a2=0.0, b0=1.0, b1=0.0, b2=0.0),
+      sample_rate=8000,
+      frequency=0.0,
+      transform~,
+    ).unwrap()
+    assert_eq(out, pcm)
+  }
+}

@@ -183,7 +183,7 @@ test "compand, amerge and join reject invalid parameters" {
 ///|
 test "channelmap parses in a filter chain" {
   match decode_audio_parse_edits("channelmap=1|0:stereo,volume=0.5")[:] {
-    [ChannelMap(map, mask), Volume(_)] => {
+    [ChannelMap(map, mask), Volume(_, _)] => {
       assert_eq(map, "1|0")
       assert_eq(mask, @avfilter.AV_CH_LAYOUT_STEREO)
     }

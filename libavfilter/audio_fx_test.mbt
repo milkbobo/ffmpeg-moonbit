@@ -239,3 +239,35 @@ test "tempo: unity passes a signal through, bounds are checked" {
   ).unwrap()
   assert_eq(silent, [[]])
 }
+///|
+test "volume: fixed and double precisions follow af_volume" {
+  // Fixed point rounds the gain to 1/256 and scales with +128 >> 8.
+  let s16 = [[0.5, -0.5, 16384.0 / 32768.0, 255.0 / 32768.0]]
+  @libavfilter.audio_volume_fixed(s16, 0.5, @libavfilter.Int16)
+  assert_eq(s16, [[0.25, -0.25, 0.25, 128.0 / 32768.0]])
+  let coarse = [[0.5]]
+  @libavfilter.audio_volume_fixed(coarse, 0.333, @libavfilter.Int16)
+  // volume_i = trunc(0.333 * 256 + 0.5) = 85.
+  assert_eq(coarse, [[5440.0 / 32768.0]])
+  let u8 = [[0.5, -0.5]]
+  @libavfilter.audio_volume_fixed(u8, 0.5, @libavfilter.UInt8)
+  assert_eq(u8, [[0.25, -0.25]])
+  let s32 = [[0.5]]
+  @libavfilter.audio_volume_fixed(s32, 0.5, @libavfilter.Int32)
+  assert_eq(s32, [[0.25]])
+  // gain 1.001 rounds to volume_i 256, which is skipped as unity.
+  let unity = [[0.5]]
+  @libavfilter.audio_volume_fixed(unity, 1.001, @libavfilter.Int16)
+  assert_eq(unity, [[0.5]])
+  // A non-positive fixed volume_i is skipped upstream, leaving silence.
+  let muted = [[0.5, -0.25]]
+  @libavfilter.audio_volume_fixed(muted, -1.0, @libavfilter.Int16)
+  assert_eq(muted, [[0.0, 0.0]])
+  // Double precision is one unrounded double multiplication.
+  let dbl = [[0.1, -0.5]]
+  @libavfilter.audio_volume_double(dbl, 0.7)
+  assert_eq(dbl, [[0.1 * 0.7, -0.5 * 0.7]])
+  let dbl_unity = [[0.5]]
+  @libavfilter.audio_volume_double(dbl_unity, 1.0)
+  assert_eq(dbl_unity, [[0.5]])
+}

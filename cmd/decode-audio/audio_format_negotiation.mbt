@@ -171,6 +171,31 @@ fn pcm_edit_formats(
     ADeclick(..) => ([DblP], None)
     // afftdn runs on float or double planes.
     AFftDn(..) => ([FltP, DblP], None)
+    // afftfilt works on float planes only.
+    AFftFilt(..) => ([FltP], None)
+    // adrc runs the float RDFT on float planes only.
+    ADrc(..) => ([FltP], None)
+    // superequalizer works on float planes only.
+    SuperEqualizer(..) => ([FltP], None)
+   // apsyclip works on float planes only.
+   ApsyClip(..) => ([FltP], None)
+   // aspectralstats works on float planes only.
+   AspectralStats(..) => ([FltP], None)
+   // firequalizer works on float planes only.
+   Firequalizer(..) => ([FltP], None)
+   // surround runs the float RDFT on float planes only.
+   Surround(_) => ([FltP], None)
+   // headphone convolves packed float samples only.
+   Headphone(_) => ([Flt], None)
+   // arnndn works on float planes only, at 48000 Hz.
+   ARnndn(..) => ([FltP], None)
+   // aeval evaluates double planes only.
+   Aeval(..) => ([DblP], None)
+   // acrossfade accepts packed and planar 16/32-bit and float formats.
+   AcrossFade(..) | SilenceDetect(..) =>
+     ([S16, S16P, S32, S32P, Flt, FltP, Dbl, DblP], None)
+    // dialoguenhance runs on float or double planes.
+    DialogueEnhance(..) => ([FltP, DblP], None)
     // afir takes float or double planes, double only on request.
     AFir(precision~, ..) =>
       (
@@ -240,7 +265,23 @@ fn pcm_edit_formats(
         },
         None,
       )
-    Volume(_) => ([Flt, FltP], None)
+    Volume(_, precision) =>
+      (
+        match precision {
+          VolumeFixed => [U8, U8P, S16, S16P, S32, S32P]
+          VolumeFloat => [Flt, FltP]
+          VolumeDouble => [Dbl, DblP]
+        },
+        None,
+      )
+    AFormat(formats~, ..) =>
+      (
+        match formats {
+          Some(list) => list
+          None => all
+        },
+        None,
+      )
     Tempo(_) => ([U8, S16, S32, Flt, Dbl], None)
     // A rate change plays the part of the reference's `aresample`.
     Resample(_) => (all, Some(all))

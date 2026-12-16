@@ -35,6 +35,10 @@ pub(all) enum VideoTransform {
   VerticalFlip
   Transpose(TransposeDirection)
   Crop(width~ : Int32, height~ : Int32, x~ : Int32, y~ : Int32)
+  Negate(VideoNegateOptions)
+  Limiter(VideoLimiterOptions)
+  LumaKey(VideoLumaKeyOptions)
+  Hue(VideoHueOptions)
 }
 
 ///|
@@ -130,13 +134,20 @@ pub fn video_transform(
 }
 
 ///|
-fn video_transform_checked(
+fn video_transform_is_geometry(operation : VideoTransform) -> Bool {
+  match operation {
+    HorizontalFlip | VerticalFlip | Transpose(_) | Crop(..) => true
+    _ => false
+  }
+}
+
+///|
+fn video_validate_frame(
   data : Bytes,
   width : Int32,
   height : Int32,
   layout : VideoLayout,
-  transforms : ArrayView[VideoTransform],
-) -> TransformedVideoFrame raise VideoGeometryError {
+) -> (Array[GeometryPlane], Int32) raise VideoGeometryError {
   if width <= 0 ||
     height <= 0 ||
     width.to_int64() * height.to_int64() > 0x7fffffffL {
@@ -152,8 +163,24 @@ fn video_transform_checked(
   if expected != data.length().to_int64() {
     raise VideoGeometryError("Video frame size does not match its layout")
   }
+  (planes, palette_size)
+}
+
+///|
+fn video_transform_checked(
+  data : Bytes,
+  width : Int32,
+  height : Int32,
+  layout : VideoLayout,
+  transforms : ArrayView[VideoTransform],
+) -> TransformedVideoFrame raise VideoGeometryError {
+  let (planes, palette_size) = video_validate_frame(data, width, height, layout)
+  let indexed = layout is Indexed
   let mut frame = { width, height, data, }
   for transform in transforms {
+    if !video_transform_is_geometry(transform) {
+      raise VideoGeometryError("Pixel video filters need video_filter")
+    }
     if transform is Transpose(_) &&
       (indexed || planes.any(plane => plane.x_shift != plane.y_shift)) {
       raise VideoGeometryError(
@@ -227,6 +254,8 @@ fn video_transform_one(
       Transpose(Clockwise) => ((in_height - 1) * stride, -stride, step)
       Transpose(Counterclockwise) => (stride - step, stride, -step)
       Transpose(ClockwiseFlip) => (in_height * stride - step, -stride, -step)
+      _ =>
+        raise VideoGeometryError("Unsupported video geometry operation")
     }
     for row in 0..<out_height {
       let start = src + first + row * down

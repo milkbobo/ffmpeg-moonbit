@@ -21627,3 +21627,211 @@ asm 的 `packssdw` 饱和（C 为截断），可表示范围内一致。
 - **回归**：`libavutil` wasm 219 / wasm-gc 209，`libavfilter` 280 / 279，`libswresample` 25 / 25，`cmd/decode-audio` 164 / 164，`libavformat` 1387 / 1387；`moon check` wasm 0 错误、警告 263（与 §814 相同），wasm-gc 0 错误、警告 299；新增文件 0 警告；`check_port_notices.py` 通过 102 个文件。
 - **`moon fmt` 的坑**：`moon fmt` 会改写整个模块，包括 9 个 `moon.pkg`（还会丢掉 `"moonbitlang/core/simd" @simd` 的别名）和上千个本就没格式化的 `.mbt`。这次的做法是先备份全部 `.mbt`，跑完只保留本次文件的格式化结果，其余连同 `moon.pkg` 用 git 还原。`moon fmt --check` 遇到第一个有差异的包就停，不要拿它判断本次文件是否干净，直接和 `_build/wasm-gc/release/format/` 下的产物逐个比。
 - **没做的 / 下一片**：其余 9 个 FFT 滤镜。建议下一个做 `afftfilt`（验证 `tx_float` 的复数 FFT），之后 `adrc`、`apsyclip`、`arnndn`（带 RNN 模型数据和许可核对）、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone`。
+
+## §816 表达式求值与窗函数、频域滤镜 afftfilt（2026-12-15）
+
+- 接 §815，先补齐 FFT 家族需要的两块基础件，再做 `afftfilt`。改动在工作树里，**未提交**。
+- **`libavutil/eval.mbt`**（`eval.c` + `sfc64.h`）：`av_expr_parse` / `AvExpr::eval` 的表达式解析与求值，支持上游全部运算、语句和函数，`st`/`ld` 变量、`random` 的 `Sfc64` 状态以及 `print` 收集；`av_strtod` 含十六进制、SI 后缀和 dB。`libavutil/moon.pkg` 为此导入 `moonbitlang/core/string`。向量在 `eval_wbtest.mbt`：`scratch/eval_fx/exprs.txt` 的表达式经 docker 参考 `av_expr_parse` 求出两次，按位比较；另有一组上游错误消息断言。
+- **`libavfilter/window_func.mbt`**（`window_func.h`）：`generate_window_func` 的 21 种窗与默认重叠（含 dolph 递推、kaiser 的 `av_bessel_i0`、tukey 的单精度距离、parzen 的 `powf`）。`window_func_test.mbt` 的 126 组向量由 docker 参考按 16/4096/1000/1024/2/3 采样生成，逐位一致；修掉了初版 `turn(k)` 多乘一个 2 的错误（`cos` 参数写成 4πn/(N-1)）。
+- **`libavfilter/audio_afftfilt.mbt`**（`af_afftfilt.c`）：单精度 `AvTxFloat` 复数 FFT 的加窗 STFT：
+  - 每声道独立的 `fft`/`ifft`（`inv` 分别取 false/true，长度 `win_size`）；窗表按上游 `sqrtf(raw[i] / window_size)` 缩放；`f = sqrtf(1 - overlap)`；`hop_size` 是 `window_size * (1 - overlap)` 的单精度乘积截断。
+  - 分帧按 `hop_size` 消费输入，尾帧 `nb_samples` 更短时仍按 `hop_size` 移动窗/缓冲，只输出前 `nb_samples` 个样本；`pts` 是帧首的零基样本位置。
+  - `real`/`imag` 用 `|` 按声道取 `av_strtok` 记号，空记号跳过，不足的声道沿用上一个表达式字符串（初始 `"1"`），`imag` 缺省恒为 `"im"`（不随 `real` 变化）。变量 `sr,b,nb,ch,chs,pts,re,im` 与函数 `real(x,ch)`/`imag(x,ch)` 经 `AvExpr` 求值；结果写进 float 频谱。
+  - 逆变换写回本声道 `fft_out`，因此后声道的 `real(x,ch)`/`imag(x,ch)` 读到的是先前声道**已经逆变换后**的缓冲（顺序声道的上游语义）。
+  - `win_size` 目前只接受 2 的幂（16–131072）：`AvTxFloat` 没有上游 `av_tx` 的合成长度分解器，上游能接受的 48、100、1000、1001 等长度这里返回 `Err`；已记入 README 限制。
+- **命令行**：`cmd/decode-audio/audio_afftfilt_options.mbt`（`real`、`imag`、`win_size`、`win_func`、`overlap`，按此顺序的位置参数；窗名 21 个含 `hanning` 别名及数字 0–20）；`audio_sample_edits.mbt` 的 `AFftFilt` 变体、解析与应用、`auto_formats`/`float_after`/Floating 域，`audio_format_negotiation.mbt` 登记 `([FltP], None)`。`decode_audio_parse_edits` 新增 `pcm_split_filter_chain`：链上 `\,` 表示选项值里的逗号（`pcm_parse_afftfilt` 收到真实逗号后交给表达式解析器），与 FFmpeg filtergraph 的转义写法一致。
+- **对拍**（`scratch/vd/cmp_afftfilt.py`，链清单 `scratch/afftfilt_fx/chains.txt`）：27 条链的 16 位 WAV 与原始 f64 **全部逐位一致**——默认 4096、`win_size=16..1024`、`overlap=0/0.5/1`、rect/hamming/blackman/kaiser、位置参数与数字窗名、`real`/`imag` 旋转与变量、`ch` 声道表达式、`if(gt(...\,...)\,...)` 逗号转义、`sr`、`pts`、默认/单声道/双声道/5.1 输入、u8/s16/s24/f32/f64 输入、前后接 `volume`/`highpass`。
+- **参考的多线程数据竞争**：参考 ffmpeg 默认按声道切分线程执行 `filter_channel`；后声道读 `real(x,ch)`/`imag(x,ch)` 时会与先声道的逆变换并发，同一个含 `real(b,0)` 的链两次运行输出不同。对拍与向量统一给参考加 `-filter_threads 1`；本实现按单线程声道的顺序处理，与参考加 `-filter_threads 1` 的输出逐位一致。
+- **测试**：`libavfilter/audio_afftfilt_vectors_test.mbt` 10 组参考向量（`scratch/afftfilt_fx/gen_afftfilt_vec.py`，8 kHz 1500 采样立体声，每 5 个取 1 按位比对）加 1 个参数/表达式拒绝测试；`cmd/decode-audio/audio_afftfilt_options_wbtest.mbt` 5 个（默认、21 个窗名/编号、位置参数、float 收窄与逗号转义、越界/未知选项）；`libavutil/eval_wbtest.mbt` 204 个（含错误消息）；`window_func_test.mbt` 126 个。新增 `scripts/check_port_notices.py` 条目，检查通过 106 个文件。
+- **回归**：`moon check` wasm 与 wasm-gc 0 错误；`libavutil` wasm 424 / wasm-gc 414，`libavfilter` wasm 417 / wasm-gc 416，`cmd/decode-audio` 两目标各 169，`libswresample` wasm-gc 25，`libavformat` wasm-gc 1429，全部通过。
+- **没做的 / 下一片**：其余 9 个 FFT 音频滤镜：`adrc`、`apsyclip`、`arnndn`（带 RNN 模型数据与许可核对）、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone`。`AvTxFloat` 的合成长度（非 2 的幂）分解器仍是共同缺口；FFT 家族之外的音频滤镜已收齐，外部库 7 个（asr、bs2b、sofalizer、ladspa、lv2、rubberband、whisper）按约定不移植。
+
+## §817 频谱动态范围控制 adrc（2026-12-15）
+
+- 接 §816，FFT 家族第二个滤镜。`libavfilter/audio_adrc.mbt`（`af_adrc.c`）：单精度 RDFT 的谱动态范围控制。改动在工作树里，**未提交**。
+  - 窗长按采样率取 `>100000 → 1024`、`>50000 → 512`、否则 256；hop = 窗长/4；Hann 窗是 `0.5f * (1.f - cosf(2*M_PI*i/size))`（`2.f*M_PI` 提升为 double 后再窄化给 `cosf`）。
+  - 每声道：滑窗（窗长）、前向 RDFT（`scale=1/fft_size`）、`energy[n] = 10.f * log10f(re²+im²)`（非 normal 记 −351.f）、`target_gain`（旁路声道直接拷贝 energy，否则 `av_expr_eval`）、`envelope` 按 attack/release 一阶跟随、`factors[n] = sqrtf(ff_exp10f(envelope/10.f))`、乘回频谱、逆 RDFT（scale=1）、加窗重叠相加、输出前 `overlap` 个采样除以 1.5f；总输出长度等于输入长度。
+  - 变量 `ch,sn,nb_channels,t,sr,p,f`：`sn` 是当前帧首的零基样本偏移（参考的 `outl->sample_count_in`），`t = sn / sr`；`f = n * fx` 中的乘法是 float 乘法（`fx = sample_rate * 0.5f / (fft_size/2 + 1)`）再扩成 double。
+  - `ff_exp10f(x)` 是 `exp2f(M_LOG2_10 * x)`：常量是 double，`x` 先提升 double 乘，再窄化给单精度 `exp2f`；用 `av_exp2f` 对齐。attack/release 系数 `expf(-1.f / (ms * sr / 1000.f))` 同样按 double 计算后窄化。
+- **命令行**：`cmd/decode-audio/audio_adrc_options.mbt`（`transfer`、`attack`、`release`、`channels` 及位置顺序；`channels` 用 `av_channel_list_from_string` 解析布局名、声道列表、掩码和 `2c` 写法）；`ADrc` 变体、`auto_formats`/`float_after`/Floating 域、`([FltP], None)` 协商。
+- **重要坑——上游尾帧越界读**：`drc_channel` 总是从输入帧拷贝 `overlap` 个 float，即使 EOF 的短帧 `nb_samples < overlap`；参考因此越过逻辑样本读堆上残留数据，同一输入两次运行的尾部 f64 输出不同（`fdn_8000.wav` 长度 24800，`24800 mod 64 = 32`，尾部 32 帧样本随机）。本实现把缺失的尾输入按 0 补齐（确定性、不越界）。对拍和向量全部使用长度是 256 倍数的输入，尾部同样逐位一致；非对齐输入只比对其余部分，与参考的非尾部完全一致。
+- **另一个坑**：FFmpeg 的 `mono` 布局是 FC（声道位 `0x4`），不是 FL；`channels=mono` 对立体声输入两路都旁路。选项测试最初按 `1U` 期望失败，已改。
+- **对拍**（`scratch/vd/cmp_adrc.py`，清单 `scratch/adrc_fx/chains.txt`）：
+  - 20 条对齐长度链的 s16 WAV 与原始 f64 **逐位一致**：默认/常量/`p+6`/`clip(...\,...)`/`if(gt(...),...)` 表达式、变量全用、attack/release 极值、`channels=FL/FR/FL+FR/mono/0x1/stereo`、8000/44100/48000/64000/192000 Hz（三个窗长分支）、单声道/立体声/5.1。
+  - 另在 23 条非对齐/多格式链上确认除参考尾部越界帧外全部一致（u8/s16/s24/f32/f64、单声道/5.1）。
+- **测试**：`libavfilter/audio_adrc_vectors_test.mbt` 14 个（13 组参考向量 + 拒绝用例，`scratch/adrc_fx/gen_adrc_vec.py` 以 1536 采样输入生成，每 5 个取 1 按位比对）；`cmd/decode-audio/audio_adrc_options_wbtest.mbt` 3 个；`scripts/check_port_notices.py` 新增两条，检查通过 108 个文件。
+- **回归**：`moon check` 两目标 0 错误；`libavutil` wasm 424 / wasm-gc 414，`libavfilter` wasm 431 / wasm-gc 430，`cmd/decode-audio` 两目标各 172，`libswresample` wasm-gc 25，`libavformat` wasm-gc 1429，全部通过。
+- **没做的 / 下一片**：其余 8 个 FFT 音频滤镜：`apsyclip`、`arnndn`（模型数据与许可核对）、`aspectralstats`、`firequalizer`、`superequalizer`、`surround`、`dialoguenhance`、`headphone`。合成长度 FFT 仍是共同缺口。
+
+## §818 十八段 FIR 均衡器 superequalizer（2026-12-15）
+
+- 接 §817，FFT 家族第三个滤镜。`libavfilter/audio_superequalizer.mbt`（`af_superequalizer.c`）：用加窗 sinc 滤波器组设计 18 段 FIR，再用 16384 点单精度 RDFT 做 8191 样本分块重叠相加。改动在工作树里，**未提交**。
+  - 17 个固定分频点 65.406392–16744.036 Hz；`1b`–`18b` 是 18 段增益（0–20，默认 1），最后一段从 16744 Hz 到采样率。`make_fir` 逐 tap 计算 `hn(i - winlen/2) * win(...)`，`izero` 的 `pow` 是 double（float 的 `x/2` 先提升再乘），`alpha` 的 `.5842f * pow(a-21, 0.4f)` 需把 `0.4f`/`.5842f` 当 float 常量：前者 double 乘积，`.07886f * (a-21)` 是 float 乘积，求和后窄化为 float。
+  - `hn_lpf`：`t=1/fs`、`omega = 2*M_PI*f` 是 double 计算后**赋值给 float**；`n*omega*t` 全程 float（传给 `sinf`），最后 `2*f*t*sinf(arg)/arg` 左结合 float。
+  - `izero` 的 `fact[0..15]` 按 float 逐项乘 `j`；`win` 分母 `(N-1)*(N-1)` 是 int 乘完再转 float 除。RDFT 正反都用 `scale=1.0`，时域每帧除 `tabsize=16384`。
+  - 每块消费 8191 输入；`dst` 延迟缓冲长 16384，重叠相加后输出前 `nb_samples` 个，再把 `dst[0..8191)` 左移一个 `winlen`（读取 `dst[i+8191]`）。默认全 1 增益时滤波器冲激是 `winlen/2=4095` 处的延迟脉冲。
+  - 尾块不足 8191 时按已有 `nb_samples` 拷贝并零补齐，输出同长度；参考不会越界读尾帧。
+- **命令行**：`cmd/decode-audio/audio_superequalizer_options.mbt`（18 个增益选项 `1b`..`18b`，位置参数按同序、可只写前若干项）；`SuperEqualizer` 变体、`auto_formats`/`float_after`/Floating 域、`([FltP], None)` 协商。
+- **对拍**（`scratch/vd/cmp_supereq.py`，清单 `scratch/supereq_fx/chains.txt`）：16 条链的 s16 WAV 与原始 f64 **全部逐位一致**——默认、`1b/18b` 极值 0/20、18 段全不同、位置参数、fdn 8000/22050/44100/48000、u8/s24/f32/f64 输入、单声道/立体声/5.1、前后接 `volume`、以及 40 采样短输入。
+- **测试**：`libavfilter/audio_superequalizer_vectors_test.mbt` 5 个（4 组参考向量 + 拒绝用例，`scratch/supereq_fx/gen_supereq_vec.py`，9000 采样立体声含一个完整块和 809 采样尾块，每 5 个取 1 按位比对）；`cmd/decode-audio/audio_superequalizer_options_wbtest.mbt` 3 个（默认、具名/位置/部分位置、范围与越界）；`scripts/check_port_notices.py` 新增两条，检查通过 110 个文件。
+- **回归**：`moon check` 两目标 0 错误；`libavutil` 424/414，`libavfilter` wasm 436 / wasm-gc 435，`cmd/decode-audio` 两目标各 175，`libswresample` wasm-gc 25，`libavformat` wasm-gc 1429，全部通过。
+- **没做的 / 下一片**：其余 7 个 FFT 音频滤镜：`apsyclip`、`arnndn`（模型数据与许可核对）、`aspectralstats`、`firequalizer`、`surround`、`dialoguenhance`、`headphone`。
+
+## §819 对白增强 dialoguenhance（2026-12-15）
+
+- 接 §818，FFT 家族第四个滤镜。`libavfilter/audio_dialoguenhance.mbt`（`af_dialoguenhance.c` + `dialoguenhance_template.c`）：立体声输入变 FL/FR/FC 三声道，按协商的 FLTP/DBLP 走单精度或双精度 RDFT 路径。改动在工作树里，**未提交**。
+  - 窗长按采样率取 `>100000 → 8192`、`>50000 → 4096`、否则 2048；hop = 窗长/4；窗 `sin(M_PI*n/(fft_size-1))`；前向 RDFT scale=1，逆向 `iscale = 1 / (fft_size * 1.5f)`（float 路径按 float 除，double 路径分母先按 float 算再除）。
+  - 每帧对左右声道加窗做前向 RDFT，`get_centere` 从左右频谱取中心成分，`flux`/`fluxlr` 用 `hypot` 算 VAD，平滑 `vad = vad*0.1 + 0.9*prev_vad`（float 路径按 double 运算后窄化），`get_final` 用 `original/enhance/vad` 放大中心谱，逆 RDFT 后加窗重叠进 `left_out`；输出 FL/FR 是延迟后的 `left_in/right_in`，FC 是 `left_out` 的前 `nb_samples`。
+  - **尾帧细节**：`left_in/right_in` 左移后只覆盖 `nb_samples` 个新样本，剩余尾段保留上一帧的旧样本（不补 0）；`out->nb_samples = in->nb_samples`，尾部只输出前 `nb_samples`。
+  - **谱历史只拷 `fft_size` 个 ftype**：`center_prev`、`windowed_pleft/pright` 的 `memcpy` 长度是 `fft_size * sizeof(ftype)`，而 RDFT 输出有 `fft_size+2` 个元素（Nyquist 那对复数在末尾）——最后两个元素在历史缓冲里始终是 0，必须照抄复制长度。
+  - float 路径的 `original/enhance/voice` 是 double 选项在函数入口窄化成 float；`EPSILON` 分别用 `FLT_EPSILON=2^-23` 和 `DBL_EPSILON=2^-52`。`hypotf` 用 docker 内 gcc 探针比对 2,000,000 组随机有限 float：`hypotf(x,y)` 与 `(float)hypot((double)x,(double)y)` 逐位一致，故 float 路径用 `av_hypot` 算 double 再窄化。
+- **命令行**：`cmd/decode-audio/audio_dialoguenhance_options.mbt`（`original`、`enhance`、`voice`，范围 0–1/0–3/2–32，位置参数同序）；`DialogueEnhance` 变体、解析时在滤镜前自动插入 `Remap(AV_CH_LAYOUT_STEREO)`（非立体声输入先转立体声）、应用后把布局改成 `AV_CH_LAYOUT_3POINT0`（0x7，即 FL+FR+FC）、`([FltP, DblP], None)` 协商与 `auto_formats`/`float_after`。**注意匹配顺序**：`DialogueEnhance` 不能放在只设 `domain=Floating` 的通用分支里，否则后面设置输出掩码的分支永远到不了，WAV 头会写成 stereo 掩码（对拍时 s16 数据相同但 `fmt ` 的 channel mask 3 vs 7）。
+- **对拍**（`scratch/vd/cmp_dialogue.py`，清单 `scratch/dialog_fx/chains.txt`）：15 条链的 s16 WAV 与原始 f64 **全部逐位一致**——默认/极值/位置参数、8000/44100/48000/64000/192000（三个窗长分支）、单精度与 f64 双精度路径、u8 单声道/5.1 自动转立体声、前后接 `volume`、以及 24800/136710 等非整帧输入的尾帧。
+- **测试**：`libavfilter/audio_dialoguenhance_vectors_test.mbt` 8 个（7 组参考向量 + 拒绝用例，`scratch/dialog_fx/gen_dialog_vec.py`，2000 采样立体声含 3 个完整帧与 464 采样尾帧，每 5 个取 1 按位比对，含 f64 双精度与 64000/192000 分支）；`cmd/decode-audio/audio_dialoguenhance_options_wbtest.mbt` 3 个（默认与具名、位置、越界/未知）；`scripts/check_port_notices.py` 新增两条，检查通过 112 个文件。
+- **回归**：`moon check` 两目标 0 错误；`libavutil` 424/414，`libavfilter` wasm 444 / wasm-gc 443，`cmd/decode-audio` 两目标各 178，`libswresample` wasm-gc 25，`libavformat` wasm-gc 1429，全部通过。
+- **没做的 / 下一片**：其余 6 个 FFT 音频滤镜：`apsyclip`、`arnndn`（模型数据与许可核对）、`aspectralstats`、`firequalizer`、`surround`、`headphone`。
+
+## §820 心理声学削波 apsyclip（2026-12-15）
+
+- 接 §819，FFT 家族第五个滤镜。`libavfilter/audio_apsyclip.mbt`（`af_apsyclip.c`）：单精度 FFT 的心理声学削波，改动在工作树里，**未提交**。
+  - 窗长按采样率取 `>100000 → 1024`、`>50000 → 512`、否则 256，hop = 窗长/4；`num_psy_bins` 三个分支分别是 `fft_size/2`、`fft_size/4`、`fft_size/8`（当前三档窗长下都为 128）。
+  - Hann 窗 `0.5f * (1.f - cosf(2.f * M_PI * i / size))`，`inv_window[i] = value > 0.1f ? 1.f/value : 0.f`。
+  - 固定 10 点裕量曲线 `(0,14)…(20000,-10)` 做整数线性插值，再转 `powf(10.f, db / 20.f)`；扩展表行数 `av_log2(num_psy_bins)*2`，按每个 bin 的 `3/4..(4(bin+1)+2)/3` 邻域计算 log-log tent 函数、按和归一化，并按 2 的幂步长复用行；掩蔽计算对 `num_psy_bins` 内做卷积，超声波频段直接复制幅度，最后除以裕量曲线。
+  - 每声道维护 `in_frame`、`out_dist`、`windowed`、`clipping_delta`、`spectrum`、`mask_curve`、`in_buffer`；`r2c`/`c2r` 完成 N 个实数与 2N float 复数交错的搬运（降序搬运避免覆盖）；前向/逆向 FFT 都按 `scale=1`，逆向后再显式除以 `fft_size`。
+  - 迭代削波/限谱：`limit = double clip * float window` 收窄给 float；`clip_to_window`、`limit_clip_spectrum`（含镜像 `fft_size*2 - i*2` 与 Nyquist 项）、峰值按 `abs((windowed + delta) * inv_window) * clip_level_inv` 计算；`mask_curve_shift = 1.f + (shift - 1.f) * double adaptive` 收窄；最后三分之一迭代在 `peak < 2.f` 时 `delta_boost = 2.f`；输出顺序是 `/1.5f` →（非 `diff`）加 `in_frame` →（`level`）乘 `clip_level_inv` → 乘 `level_out`（选项先收窄到 float）。
+  - 上游尾帧：`activate` 在 EOF 消费不足 `overlap` 的短帧时，`psy_channel` 仍拷贝 `overlap` 个 float，越过 `nb_samples` 读输入缓冲（与 adrc 同类）；本实现把缺失尾样本补 0，且只输出实际 `nb_samples`。
+- **命令行**：`cmd/decode-audio/audio_apsyclip_options.mbt`（选项 `level_in`、`level_out`、`clip`、`diff`、`adaptive`、`iterations`、`level`，位置参数同序；`level_in`/`level_out` 0.015625–64，`clip` 0.015625–1，`adaptive` 0–1，`iterations` 1–20，`diff`/`level` 为布尔；结构体字段名 `diff_only`/`auto_level` 与 CLI 键名不同）；`ApsyClip` 变体、解析、应用、`auto_formats`、`float_after`、Floating 域，协商表登记 `([FltP], None)`。`ApsyClipTables` 只保留实际使用的表字段。
+- **对拍**（`scratch/vd/cmp_apsyclip.py`，输入由 `scratch/apsyclip_fx/gen_inputs.py` 生成，链清单 `scratch/apsyclip_fx/chains.txt`）：18 条对齐长度链的 16 位 WAV 与原始 f64 **全部逐位一致**——默认、`level_in=4/8`、`clip=0.25/0.1`、`level_out=0.5`、`diff=1`、`adaptive=0/1`、`iterations=1/10/20`、`level=1`、位置参数、64000/192000 Hz 三个窗长分支、单声道/5.1、前后接 `volume`。
+- **未完成的额外对拍**：`scratch/apsyclip_fx/chains_extra.txt`（非对齐 `fdn_*.wav`、u8/s24/f32/f64、5.1、64k、极值组合）未跑完；本轮后续 Docker 调用未获批准，参考尾帧越界读行为尚未观测。输入生成器、对拍脚本已留在 scratch，可后续补跑。
+- **测试**：`libavfilter/audio_apsyclip_vectors_test.mbt` 12 个（11 组参考向量 + 拒绝用例，`scratch/apsyclip_fx/gen_apsyclip_vec.py`，1024 采样立体声对齐输入每 5 个取 1 按位比较，覆盖默认、`level_in`、`clip`、`diff`、`adaptive`、`iterations`、`level`、64000/192000）；`cmd/decode-audio/audio_apsyclip_options_wbtest.mbt` 3 个（默认/具名/布尔别名、位置参数、范围与未知选项拒绝）；`scripts/check_port_notices.py` 新增两条。
+- **回归**：`moon check` wasm 与 wasm-gc 均 0 错误；`libavutil` wasm 424 / wasm-gc 414，`libavfilter` wasm 456 / wasm-gc 455，`cmd/decode-audio` 两目标各 181，`libswresample` wasm-gc 25，`libavformat` wasm-gc 1429，全部通过。新文件头部的上游版权/LGPL 通告已核对（`check_port_notices.py` 条目已加）。
+- **没做的 / 下一片**：其余 5 个 FFT 音频滤镜：`arnndn`（RNN 模型数据与许可核对）、`aspectralstats`、`firequalizer`、`surround`、`headphone`。合成长度 FFT 仍是共同缺口。
+
+## §821 频谱统计 aspectralstats（2026-12-15）
+
+- 接 §820，FFT 家族第六个滤镜。`libavfilter/audio_aspectralstats.mbt`（`af_aspectralstats.c` + `window_func.h`）：在单精度 FFT 上逐帧计算 13 项频谱统计。改动在工作树里，**未提交**。
+  - 窗函数复用 `generate_window_func`；`overlap == 1` 时换成窗默认重叠；`hop_size = int(win_size * (1.f - overlap))`，`hop_size <= 0` 报错。`av_tx` 前向 FFT `scale=1`，频谱前 `win_size/2` 个复数再乘 `1/win_size`，幅度用 `hypotf`（`av_hypot` 后窄化）。
+  - 每帧把声道 `window` 以 `hop_size` 滑动、拷入本帧最多 `hop_size` 个样本、剩余清 0；尾帧按实际 `nb_samples` 输出/记录，窗内其余位置清 0。
+  - 13 项统计与上游公式逐环对应：`mean`、`variance`、`centroid`、`spread`、`skewness`、`kurtosis`、`entropy`、`flatness`、`crest`、`flux`、`slope`、`decrease`、`rolloff`。`measure` 位选择与上游同序（`mean` bit0 … `rolloff` bit12，默认全 1）；依赖项按上游条件更新（variance 需要 mean、centroid/spread 等）。`max_freq` 为 `sample_rate / 2`，`scale = max_freq / (float)(win_size/2)`。
+  - **MoonBit 坑**：`SpectralStats` 按引用语义共享，存入结果帧时必须用 `aspectralstats_snapshot` 逐字段拷贝；否则后续帧/声道复用同一状态，先前所有帧的结果会被最后一帧覆盖。库内另保留 `st = state.stats` 的写回以防值语义差异。
+  - 库 API 返回 `Array[Array[SpectralStats]]`（帧 → 声道），不返回 PCM；上游把统计写入帧 metadata，命令行没有 metadata 通道，因此 CLI 只保留音频输出（走 FltP，样本按单精度窄化），并把 option 接到协商表 `([FltP], None)`。非 2 的幂 `win_size` 因 `AvTxFloat` 缺合成分解器被拒绝（上游接受任意 32–65536）。
+- **命令行**：`cmd/decode-audio/audio_aspectralstats_options.mbt`（`win_size` 32–65536 默认 2048，`win_func` 复用 afftfilt 的窗名/编号默认 `hann`，`overlap` 0–1 默认 0.5，`measure` 为 flags 字符串，支持 `all`/`none`/名字与 `+`/`-`）；`AspectralStats` 变体、解析/应用/`auto_formats`/`float_after`/Floating 域。`scripts/check_port_notices.py` 新增两条。
+- **测试**：`libavfilter/audio_aspectralstats_test.mbt` 5 个（拒绝项；矩形窗单位冲激的解析值：mean=1/win_size、centroid/spread/kurtosis/entropy=0.625、flux=0.125、rolloff=13 等；两帧 flux 状态与 40 样本尾帧；measure 位选择与 `overlap=1` 窗默认重叠；双声道独立）；`cmd/decode-audio/audio_aspectralstats_options_wbtest.mbt` 3 个（默认/具名、位置与 flags、非法拒绝）。
+- **未做参考对拍**：本轮后续 Docker/Python 调用未获批准，因此没有生成 aspectralstats 的 Docker 参考向量或 CLI 对拍；测试改为解析公式和属性验证。上游 metadata 的 `%g` 键名/文本未输出。
+- **回归**：`moon check` wasm 与 wasm-gc 均 0 错误（warning 389 / 425）；`libavutil` wasm 424 / wasm-gc 414，`libavfilter` wasm 461 / wasm-gc 460，`cmd/decode-audio` 两目标各 184，`libswresample` wasm-gc 25，`libavformat` wasm-gc 1429，全部通过。新文件版权/LGPL 通告已核对。
+- **没做的 / 下一片**：剩余 4 个 FFT 音频滤镜：`arnndn`（模型数据与许可核对）、`firequalizer`、`surround`、`headphone`。`headphone` 需要多个 HRIR 输入，CLI 需先定接口；`firequalizer` 可复用已移植的 `AvExpr`。
+
+## §822 FIR 均衡器 firequalizer（2026-12-15）
+
+- 接 §821，FFT 家族第七个滤镜。`libavfilter/audio_firequalizer.mbt`（`af_firequalizer.c`）：表达式增益曲线 + 增益点插值 + 单精度 RDFT/FFT 卷积的 FIR 均衡器。改动在工作树里，**未提交**。
+  - `delay` 秒乘采样率得 `delay_samples`；超 2^30 或非有限报错。`fir_len=max(2*int(delay_samples)+1,3)`，`rdft_len` 从 2^4 起找第一个使 `2*(rdft_len-fir_len+1)>=fir_len` 的长度（上限 2^16），`nsamples_max=rdft_len-fir_len+1`。`accuracy` 决定分析变换长度 `analysis_rdft_len`（从 `rdft_bits` 起满足 `sr <= accuracy*len`，上限 2^16）。
+  - 频响曲线：`gain` 用 `AvExpr`（变量 `f,sr,ch,chid,chs,chlayout`，函数 `gain_interpolate`/`cubic_interpolate`）；`gain_entry` 用 func2 回调 `entry(freq,gain)` 按递增频率登记（最多 4096，检查 NaN/乱序）。`scale` 的 `log*` 把 `f` 换成 `log2(0.05*f)`，`*log` 把曲线值按 dB 转 `pow(10,0.05·v)`；`min_phase` 且非 ylog 时取绝对值。
+  - 合成 FIR：分析逆 RDFT `scale=0.5` 后按 10 种窗函数（`wfunc` 自带的 10 项，不是 `window_func.h` 的 21 项）在中心 `fir_len/2` 加权并镜像/截断，再前向 RDFT 得到 kernel；非最小相位把实部压缩为 `rdft_len/2+1` 个实数点，最小相位走倒谱（`cepstrum_len=2^(min(16, rdft_bits+3))`）的 log-magnitude → 最小相位脉冲；检测 kernel 中 NaN/Inf。`multi=1` 逐声道生成，否则全声道共用一个 kernel。
+  - 卷积：非最小相位用实数 RDFT 的重叠相加（`fast_convolute`）或 `fft2` 双声道复数 FFT（`fast_convolute2`，交换实虚部做反变换并乘 0.5）；最小相位用复数频谱乘法（`fast_convolute_nonlinear`）。递归分块规则与上游一致；输出长度为 `N+fir_len-1`（EOF 用零帧 flush，空输入无 flush）。
+- **命令行**：`cmd/decode-audio/audio_firequalizer_options.mbt`（选项顺序 `gain,gain_entry,delay,accuracy,wfunc,fixed,multi,zero_phase,scale,dumpfile,dumpscale,fft2,min_phase`；`wfunc`/`scale` 接受名字或数字）；`Firequalizer` 变体、解析/应用、`auto_formats`/`float_after`/Floating 域、`([FltP], None)` 协商。`fixed`/`zero_phase` 对整段 PCM 命令行无样本影响，`dumpfile`/`dumpscale` 仅调试转储，均在解析时接受并忽略；`fixed` 的帧边界差异和 `zero_phase` 的 pts 偏移未建模。样本按 FLTP 输入/输出窄化。
+- **测试**：`libavfilter/audio_firequalizer_test.mbt` 6 个（拒绝项；平增益延迟/尾长解析验证含 `delay=0`；`linlin` 增益、`gain_entry` 线性/三次插值与单点；dB 尺度；最小相位无延迟；`multi` 逐声道增益与 `fft2` 与普通路径一致；`chid`/`chlayout` 变量）。`cmd/decode-audio/audio_firequalizer_options_wbtest.mbt` 3 个（默认/具名、位置参数、越界和未知拒绝）。
+- **未做参考对拍**：本轮后续 Docker/Python 调用未获批准，因此未生成 firequalizer 的参考向量/CLI 对拍；测试为解析/属性验证，卷积分块与参考的逐帧边界可能造成的浮点末位差异未实测。
+- **回归**：`moon check` wasm/wasm-gc 0 错误；`libavfilter` wasm 467 / wasm-gc 466（+6），`cmd/decode-audio` 两目标各 187（+3），其余库未受影响（`libavutil` 424/414、`libswresample` 25、`libavformat` 1429）；新文件 0 warning，版权/LGPL 通告条目已加。
+- **没做的 / 下一片**：剩余 3 个 FFT 音频滤镜：`surround`、`headphone`（需要多个 HRIR 输入，CLI 接口先定）、`arnndn`（RNN 模型数据与许可核对）。
+
+## §823 频谱上混 surround（2026-12-15）
+
+- 接 §822，FFT 家族第八个滤镜。`libavfilter/audio_surround.mbt`（`af_surround.c` + `window_func.h`）：单精度 RDFT STFT 上混，支持 stereo、2.1、3.0 以及 5.0(side)/5.1(side)/5.1(back)→7.1。改动在工作树里，**未提交**。
+  - 布局：语义声道 FL、FR、FC、LFE、BL、BR、BC、SL、SR 映射到 FFmpeg 位序；输出白名单与上游 init 的 19 个 native 布局一致；输入只接受 stereo(0x3)、2.1(0xB)、3.0(0x7)、5.0 side(0x607)、5.1 side(0x60F)、5.1 back(0x3F)，后三者要求输出 7.1(0x63F)。
+  - 窗与 hop：复用 `generate_window_func` 的 21 种窗，`overlap=1` 时取窗默认重叠；`window_lut=sqrt(raw/win_size)`，`hop=max(1,int(win_size*(1-overlap)))`，`win_gain=1/(max_overlap_sum*sqrt(win_size))`。正/逆 RDFT 都按上游初始化 `scale=1`，Hann 50% 重叠下稳态重建为约 0.7071 倍（测试按此解析验证）。
+  - 频谱：stereo/2.1/3.0 先由左右幅度与相位差算 `stereo_position`，再做 `angle_transform`/`focus_transform`；各输出声道按 `f_x`/`f_y` 计算分离因子；`lfe` 在 `lowcut`/`highcut` 频点间交叉淡入提取，`lfe_mode=sub` 从总幅度扣除；`smooth>0` 对因子做一阶时间平滑（`smooth=1` 等价于不平滑）；5.0/5.1 输入按跨声道相位关系生成 7.1；`allx`/`ally>=0` 覆盖所有声道的 spread。
+  - 重叠相加：每 hop 推进输入缓冲、加窗、RDFT、谱处理、每输出声道逆 RDFT，再按 `window_lut * level_out` 重叠相加。输出长度与输入相同，首个 hop 是 STFT 的延迟零样本；末尾不足一个 hop 的输入补零处理（上游 `activate` 只消费整 hop，会丢弃不足 hop 的尾样本）。
+- **命令行**：`cmd/decode-audio/audio_surround_options.mbt`（上游 50 个选项完整顺序；`chl_in`/`chl_out` 接受布局名、`FL+FR` 列表、掩码或 `Nc`；`lfe_mode=add/sub`；`win_func` 复用 afftfilt 的窗名/编号）；`Surround` 变体、解析/应用、`auto_formats`/Floating 域/`float_after`、`([FltP], None)` 协商；应用后把 `mask` 更新为 `chl_out`。与上游一致，`level_in`/`level_out` 会被默认 1 的逐声道 `*_in`/`*_out` 覆盖。
+- **测试**：`libavfilter/audio_surround_test.mbt` 10 个（拒绝项；6 种输入/输出布局的静音与空输入；5.0 中心声道重建为延迟 hop×0.7071；5.1 side/back 的 LFE 直通重建；7.1 输出各声道 `f_o` 映射；输入声道 `f_i` 映射；`lfe` 开关与 `lfe_mode=sub`；angle/focus/allx/ally/单声道 spread/smooth 与 smooth=1 等价；2.1/3.0 上混；尾帧、`overlap=1` 与 Blackman 窗）。`cmd/decode-audio/audio_surround_options_wbtest.mbt` 3 个（默认/具名含全部 50 项、位置参数、越界和未知拒绝）。
+- **已知差异**：本轮未做 Docker 参考对拍或参考向量（外部调用未获批准），测试为解析和属性验证；`atan2f`/`hypotf` 用双精度 `av_atan2`/`av_hypot` 后窄化为 Float，与 glibc 单精度函数可能在末位差 1 ulp；`win_size` 只接受 2 的幂（上游 av_tx 还接受合成长度）；上游逐帧 `activate` 丢弃不足 hop 的尾部，命令行改为补零并保留输入长度；帧边界/pts 未建模。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 477 / wasm-gc 476（+10），`cmd/decode-audio` 两目标各 190（+3），其余库未受影响（`libavutil` 424/414、`libswresample` 25、`libavformat` 1429）；新文件 0 warning，版权/LGPL 通告条目已加（116 个文件）。
+- **没做的 / 下一片**：剩余 2 个 FFT 音频滤镜：`headphone`（需要多个 HRIR 输入，CLI 接口要先定）、`arnndn`（RNN 模型数据与许可核对）。
+
+## §824 双耳空间化 headphone（2026-12-15）
+
+- 接 §823，FFT 家族第九个滤镜。`libavfilter/audio_headphone.mbt`（`af_headphone.c`）：支持时域/频域两种 HRTF 卷积，输出固定立体声。改动在工作树里，**未提交**。
+  - 选项：`map`、`gain`、`lfe`（内部字段 `lfe_gain`）、`type=time/freq`（默认 freq）、`size`（1024–96000，默认 1024）、`hrir=stereo/multich`（默认 stereo）。`map` 按 `|` 拆分，非法/重复声道名跳过（同上游 parse_map）；`nb_irs < 输入声道数` 报错。`lfe_channel` 从主输入 layout 查 LFE 位；LFE 声道不走 HRIR，左右直接加 `src * expf((gain-3*nb_in+lfe_gain)/20*ln10)`。
+  - 参数：`gain_lin=expf((gain-3*nb_in)/20*ln10)`；`air_len=next_pow2_strict(ir_len)`，时域再对齐 32；`buffer_length=next_pow2_strict(air_len)`；频域 `n_fft=next_pow2_strict(ir_len+size)`。`hrir=stereo` 需要 `nb_irs` 个双声道 HRIR 流，按流顺序映射；`hrir=multich` 需要一个 `2*in_channels` 以上声道的文件。
+  - 时域：HRIR 反序存到 `data_ir[L/R][slot]`，逐样本维护每输入声道的环形缓冲（`buffer_length`），按上游复制/回绕规则填 `temp_src`，用 `anlms_product_float`（复用 anlms 的 FMA3 `scalarproduct_float` 复刻）对 `FFALIGN(ir_len,32)` 点积；左右两路分别累加。频域：对每个 HRIR 做正向单精度 FFT 存频谱，按 `size` 分帧：先用环形缓冲取上一帧尾 `min(ir_len,nb_samples)` 个样本并清零，LFE 直接加，非 LFE 每输入声道补零 FFT 后与左右 HRTF 复乘累加，逆 FFT 乘 `1/n_fft`，输出前半 `nb_samples`，余下 `ir_len-1` 样本写回环形缓冲；每帧若左右共 `clipped` 个 |x|>1 的样本则产生 `N of M samples clipped. Please reduce gain.` 警告（M=nb_samples*2）。
+- **命令行/输入接口**：`--sidechain FILE` 改为可重复；headphone 占用全部 `--sidechain` 作为 HRIR 流（`decode_audio_apply_edits` 新增 `sidechains~`，旧的单 `sidechain~` 仍兼容），不能与其他双输入滤镜共用。`cmd/decode-audio/audio_headphone_options.mbt` 解析上游 6 项；`Headphone` 变体、应用（把 HRIR 重采样到当前主采样率）、`auto_formats`/`float_after`/Floating 域、输出 `mask=stereo`、`([Flt], None)` 协商。输出布局固定 stereo；`hrir=stereo` 每个 HRIR 文件须 2 声道，`hrir=multich` 声道数至少 `2*input_channels`。
+- **测试**：`libavfilter/audio_headphone_test.mbt` 8 个（拒绝项含缺 map/声道布局/HRIR 数量/声道数/空/超长/增益范围/FFT 过长；两域恒等与延迟冲激解析验证；频域长 IR 跨帧回绕；stereo 与 multich HRIR 一致；非法/重复 map 跳过；LFE 直通与 lfe 增益；gain 与裁剪警告；默认布局与空输入）；`cmd/decode-audio/audio_headphone_options_wbtest.mbt` 4 个（默认/具名、位置参数、拒绝、重复 sidechain 的应用集成测试）。`scripts/check_port_notices.py` 新增两条。
+- **已知差异**：本轮未做 Docker 参考对拍/参考向量（外部调用未获批准），测试为解析和属性验证；时域点积按 FMA3 汇编复刻（与 `anlms` 相同），频域与单精度 FFI 逐位一致性未实测；`hrir=stereo` 未自动把非双声道 HRIR 文件重混为双声道（命令行直接报错）；命令行会重采样 HRIR 采样率到主输入（上游参考的图行为未单独核对）；上游 `activate` 只消费整 `size` 帧，命令行保留输入长度按实际尾帧处理；非 2 的幂/超 131072 的 FFT 长度被拒绝。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 485 / wasm-gc 484（+8），`cmd/decode-audio` 两目标各 194（+4），其余库未受影响（`libavutil` 424/414、`libswresample` 25、`libavformat` 1429）；新文件 0 warning，版权/LGPL 通告条目已加（118 个文件）。
+- **没做的 / 下一片**：剩余 1 个 FFT 音频滤镜：`arnndn`（RNN 模型数据与许可核对）。外部库 7 个（asr、bs2b、sofalizer、ladspa、lv2、rubberband、whisper）按约定不移植。
+
+## §825 RNNoise 降噪 arnndn（2026-12-15）
+
+- 接 §824，FFT 家族第十个、也是范围内最后一个音频滤镜。`libavfilter/audio_arnndn.mbt`（`af_arnndn.c`）：移植 RNNoise 单声道/多声道语音降噪模型推理。改动在工作树里，**未提交**。
+  - 常量与帧结构：48 kHz 输入，FRAME_SIZE=480、WINDOW_SIZE=960（sin-sin 窗）、FREQ_SIZE=481、22 个频带、8 帧倒谱记忆、6 个 delta cepstra、42 维特征、MAX_NEURONS=128。前端先做 `b_hp={-2,1}`/`a_hp={-1.99599,0.99600}` 高通；`frame_analysis` 用上一帧 + 当前帧加窗做 960 点正 FFT；`compute_frame_features` 做降采样 pitch 搜索（`pitch_downsample`/`pitch_search`/`remove_doubling`）、pitch 谱、`Exp` 相关、DCT 倒谱、delta 特征、谱变化度；总能量 E<0.04 时清空特征并跳过 RNN/后处理；倒谱环 `memid` 更新顺序与上游一致。
+  - 模型文本格式：`rnnoise-nu model file version 1`，依次 input_dense、vad_gru、noise_gru、denoise_gru、denoise_output、vad_output；维度/激活限制 0–128，激活 1=sigmoid、2=relu、其余=tanh；`vad_output` 必须 1 个神经元；GRU 输入/循环权重按上游 `INPUT_ARRAY3` 映射到 `FFALIGN(nb_inputs,4)`/`FFALIGN(nb_neurons,4)` 步长。解析器为手写空白/整数扫描（不做 `fscanf` 的逐字节格式边角）。
+  - 推理与后处理：Dense/GRU 使用 `1/256` 权重缩放；`tansig_approx` 查 201 项表，`sigmoid_approx` 为 `0.5+0.5*tansig(0.5x)`；`scalarproduct_float` 复刻 x86-64 FMA3 汇编的 8 通道累加与尾部归约次序（含非 4 对齐回退）；`compute_rnn` 依次计算 vad/noise/denoise 并输出 22 个增益。`pitch_filter` 先按 `Exp`/`g` 混合 pitch 谱再按新带能量归一；增益按 `lastg` 以 0.6 平滑，插值到 481 频点后乘到频谱；`frame_synthesis` 逆 960 点 FFT（共轭镜像上半谱、除以 960）、加窗、重叠相加到 `synthesis_mem`，再按 `mix`/`imix=1-max(mix,0)` 与上一帧输入 `history` 混合。
+  - FFT 实现：`arnndn_fft64`（radix-2 64 点，位反转+twiddle）与 `arnndn_fft960`（15×64 Cooley–Tukey，列 64 点、行 15 点、960 点 twiddle），逆变换通过共轭输入/输出，未归一化，最后显式除 960；本实现未使用 `AvTxFloat`（与上游 `av_tx` 的浮点舍入次序不保证逐位相同）。
+- **命令行**：`cmd/decode-audio/audio_arnndn_options.mbt` 解析 `model`（别名 `m`，必填路径）、`mix`（-1–1，默认 1）两项；`ARnndn(model~, mix~)` 变体、应用时读取模型文件并调用 `@avfilter.audio_arnndn`，解析时在滤镜前自动插入 `Resample(48000)`（上游 `query_formats` 只接受 FLTP/48000 Hz；命令行整段 PCM 管线按 Earwax 方式预重采样）。`auto_formats`/`float_after`/Floating 域、`([FltP], None)` 协商；不改变声道布局/掩码。
+- **测试与向量**：`libavfilter/audio_arnndn_test.mbt` 3 个（拒绝非法输入/模型；`mix=0` 精确延迟一帧 480 样本；非零模型下声道独立、末尾不足 480 帧保持长度、单样本输入）；`libavfilter/audio_arnndn_wbtest.mbt` 5 个（白盒：Dense/GRU 对齐步长解析、模型头/维度/缺权重/vad_output 校验、tansig/sigmoid 边界、`scalarproduct_float` 与朴素点积、960 点 FFT 对直接 DFT 及正逆往返）；`cmd/decode-audio/audio_arnndn_options_wbtest.mbt` 3 个（命名/别名/位置参数与 48000 重采样插入顺序、拒绝项、缺模型文件应用报错）。模型文件未随仓库提供，测试使用测试内生成的小型合成模型；本轮无 Docker 参考对拍/参考向量（外部调用未获批准）。
+- **已知差异**：模型解析器是手工扫描整数而非 `fscanf`，对异常空白/非整数文本的容错略有不同；FFT 用自写 float radix 分解，未与 `av_tx` 逐位对拍；`scalarproduct_float`/激活表按 x86-64 FMA3 参考构建复刻（其它架构或构建选项可能差 1 ulp）；`tansig_table` 以十进制 double 存储后转 Float；上游按整 480 帧消费并丢弃不足一帧的尾部，命令行补零并保留输入长度；`disabled`/时间线、帧边界/pts 未建模；上游 `av_log` 错误/统计输出简化为命令行报错。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 493 / wasm-gc 492（+8，含 3 black-box + 5 white-box 测试），`cmd/decode-audio` 两目标各 197（+3），其余库未受影响（沿用上一轮 `libavutil` 424/414、`libswresample` 25、`libavformat` 1429）；新文件 0 warning，版权/LGPL/BSD 通告条目已加（120 个文件）。
+- **没做的 / 下一片**：范围内音频滤镜已全部迁移完成；剩余 7 个依赖外部库/模型的滤镜（`asr`、`bs2b`、`sofalizer`、`ladspa`、`lv2`、`rubberband`、`whisper`）按约定不移植；`arnndn` 模型文件本身不随仓库分发。
+
+## §826 补漏：tiltshelf、通用 biquad 与表达式滤镜 aeval（2026-12-15）
+
+- 接 §825。完成 §825 后对照 FFmpeg n9.0.3 的 `libavfilter/allfilters.c` 全部 141 个 `ff_af_*` 注册项与 `decode-audio` 分发表复核，发现此前清单按 99 个 `af_*.c` 文件清点，漏了同一 `af_biquads.c` 里的 `tiltshelf`/`biquad` 两个注册滤镜，以及不在 `af_*.c` 里的表达式滤镜 `aeval.c`。本片补齐这三个可处理音频样本、且不依赖外部库/多输入输出的滤镜。改动在工作树里，**未提交**。
+- **tiltshelf 与通用 biquad**（`libavfilter/audio_pass_filter.mbt`、`cmd/decode-audio/audio_pass_options.mbt`）：
+  - `AudioBiquadKind` 新增 `TiltShelf(Int32, Double)` 与 `Biquad(a0~, a1~, a2~, b0~, b1~, b2~)`。`tiltshelf` 复用低架系数路径：外层 `A=10^(g/20)`（相当于把增益翻倍当作普通搁架的 dB 计算），边缘算法与 `highshelf` 同组，归一化后再把 `b0..b2` 除以 `A`；一阶分支沿用同一套 `beta0/beta1`。`transform=zdf` 与上游 `convert_dir2zdf` 一致：`A=10^(g/20)`、`b` 直接带 `/A`，而 `quality` 的 `A` 仍按原 `g/40`（上游 `convert_width2qfactor` 用原始 `s->gain`）。
+  - 通用 `biquad` 选项为 `a0/a1/a2/b0/b1/b2`（默认 1/0/0/0/0/0，范围 ±2^31 的 double）、`mix/m`、`channels/c`、`normalize/n`、`transform/a`、`precision/r`、`blocksize/b`，位置参数按此顺序。直接形式/LATT/SVF 按 `a0` 归一化并应用 `normalize`；`transform=zdf` 按上游直接使用原始 `oa/ob`（不归一化、不受 `normalize` 影响）。
+  - 两者接入 `decode-audio --af`：识别名、分发、`Biquad(PcmBiquad)` 复用原有 precision/transform/format negotiation 路径。
+- **aeval 表达式滤镜**（`libavfilter/audio_aeval.mbt`、`cmd/decode-audio/audio_aeval_options.mbt`）：
+  - 只移植 `aeval` 滤镜（`aevalsrc` 是音频源，不属于 `decode-audio --af`）；选项 `exprs`（`|` 分隔，空项按 `av_strtok` 跳过）、`channel_layout`/`c`。变量表与上游顺序一致：`ch,n,nb_in_channels,nb_out_channels,t,s`；函数 `val(ch)` 按 `(unsigned)(int)ch` 截断/钳位到最后一个输入声道（含负值、NaN、越界；`trunc(-0.5)` 为 0、`trunc(-1.5)` 为负所以落到最后）。`t` 每样本用 `i / sample_rate`，`n` 从 0 递增。
+  - 布局规则：省略 `channel_layout` 时输出声道数等于表达式数并取 `av_channel_layout_default`；`same` 时输出等于输入声道数/布局，表达式不足补最后一个、超过报错；显式布局用 `av_channel_list_from_string` 解析名称/列表/掩码/Nc，表达式不足补最后一个、超过报错。表达式解析用已移植的 `@libavutil.av_expr_parse(..., func1_names=["val"])`。
+  - CLI 新增 `Aeval(exprs~, channel_layout~)` 变体、解析/应用；应用返回新的声道平面与掩码并更新 `mask`；domain 设为 Floating；`float_after` 列表加入；`audio_format_negotiation.mbt` 登记 `([DblP], None)`。
+  - 其余非 `af_*.c` 的音频滤镜归属复查：`acrossfade` 由 `--crossfade` 提供、`silencedetect` 由 `--silencedetect` 提供、`ebur128` 由 `--loudness` 提供；`asplit`/`ainterleave` 是多输出/多输入，`abench`/`acue`/`alatency`/`ametadata`/`aperms`/`arealtime`/`asegment`/`aselect`/`asendcmd`/`asetpts`/`asettb`/`asidedata`/`astreamselect`/`azmq` 是帧时间/元数据/脚本框架滤镜，按约定不进入整段 PCM 的 `--af`；外部库 7 个仍不移植。
+- **测试**：`libavfilter/audio_pass_filter_test.mbt` 追加 2 个（tiltshelf 在直流/奈奎斯特的 ±g dB 与 7 种 transform；raw biquad 的 `a0`、延迟、mix、normalize、7 种 transform）；`libavfilter/audio_aeval_test.mbt` 3 个（拒绝项、变量/`val`/通道号、`val` 钳位/布局补齐/5.1 布局/不改输入）；`cmd/decode-audio/audio_pass_options_wbtest.mbt` 追加 3 个（tiltshelf 默认/具名、biquad 对齐系数/位置参数、拒绝项）；`cmd/decode-audio/audio_aeval_options_wbtest.mbt` 3 个（解析/拒绝/应用改声道与 `same` 保留布局）。本轮无 Docker 参考对拍/向量。
+- **已知差异/限制**：raw biquad 系数非有限时本实现返回错误（上游会继续产出 NaN）；`aeval` 的帧边界 pts 未建模，`t` 按整段从 0 开始的样本号/采样率计算；`aeval` 带重复声道的自定义布局用掩码表示时按唯一位计数；`aeval` 表达式的 `st`/`ld`/`random` 状态每个输出声道独立保留（与上游每个表达式各自 `AVExpr` 一致）。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 498 / wasm-gc 497（+5），`cmd/decode-audio` 两目标各 203（+6）；新文件 0 warning；版权通告条目加 2 条（共 122 个文件）。
+- **没做的 / 下一片**：范围内可处理的音频滤镜（含本片补漏）已全部迁移；其余为上述 CLI 替代/框架类/外部库。
+
+## §827 `acrossfade` 滤镜与只记录日志的 `silencedetect` 滤镜（2026-12-15）
+
+- 接 §826，继续清理 `decode-audio --af` 分发表里的非外部库音频滤镜名：接入 `acrossfade` 和 `silencedetect`。改动在工作树里，**未提交**。
+- **多输入 acrossfade**（`libavfilter/audio_fades.mbt`）：新增 `audio_acrossfade(inputs, duration~, overlap~, out_curve~, in_curve~)`，对整段 PCM 按上游动态输入 `acrossfade` 的队列语义处理 1..N 路（`overlap=1` 混合上一路尾部与下一路头部 `duration` 个样本，`overlap=0` 分别淡出/淡入后拼接；中段输入短于两倍交叉长度时按上游 `queued_samples1 /= 2` 只先用一半，余下留给下一段淡出；最后一路剩余样本原样接上）。两输入时与已有 `audio_crossfade` 逐位一致（复用 `fade_curve_gain` 的操作顺序）。
+  - 选项与 CLI：`cmd/decode-audio/audio_fades.mbt` 新增 `pcm_parse_acrossfade`（`inputs/n`、`nb_samples/ns`、`duration/d`、`overlap/o`、`curve1/c1`、`curve2/c2`，位置参数按此顺序；曲线支持名字与 -1..22 数字，默认 `tri`；`duration` 上限 60s，非 0 时经 `av_rescale` 覆盖 `nb_samples`）。`AcrossFade` 变体、解析/应用；额外输入来自 `--sidechain FILE`（可重复，主文件为第 1 路），按当前速率重采样并检查声道数/布局，`mask` 不变。`main.mbt` 校验 `inputs` 与 sidechain 文件数一致、不能与 headphone/sidechain 滤镜共用、一次链最多一个 acrossfade；`audio_format_negotiation.mbt` 登记上游支持的 8 种 packed/planar 格式。
+- **silencedetect 滤镜**（`cmd/decode-audio/silence_detect.mbt`）：复用 `@avfilter.audio_detect_silence`，新增 `pcm_parse_silencedetect`（`noise/n` 线性阈值默认 0.001、`duration/d` 默认 2s 最大 24h、`mono/m` 逐声道）与日志输出函数：按检测事件发生帧排序输出 `[Parsed_silencedetect] silence_start: …` / `silence_end: … | silence_duration: …`（mono 带 `channel: N | `），音频原样通过；时间格式复用 `pcm_ts_time`。不写帧 metadata。`audio_format_negotiation.mbt` 与 acrossfade 共用 8 种格式。
+- **测试**：`libavfilter/audio_fades_test.mbt` 追加 2 个（acrossfade 与 `audio_crossfade` 四种模式一致、单路/错误平面；三路完整与短中段的精确分段值、overlap=0 拼接）；`cmd/decode-audio/audio_acrossfade_options_wbtest.mbt` 3 个（默认/具名/位置、拒绝项、应用与 duration 等价及声道不匹配报错）；`cmd/decode-audio/audio_silencedetect_options_wbtest.mbt` 3 个（默认/别名/位置、拒绝项、应用日志与音频原样）；`scripts/check_port_notices.py` 条目数不变（122）。
+- **已知差异/限制**：无 Docker 参考对拍/向量；`acrossfade` 多输入对上游帧调度下的 EOF 状态做了整段等价假设，上游短输入 WARNING 日志未输出；`silencedetect` 的 duration=0 由核心检测器按 1 样本处理，多声道 mono 模式同一帧内事件按 `(帧, 声道)` 排序近似日志次序；`ebur128` 仍由 `--loudness` 提供，`asplit` 等多输出/框架类不进入 `--af`。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 500 / wasm-gc 499（+2），`cmd/decode-audio` 两目标各 209（+6）；新代码 0 warning；版权通告条目数不变。
+
+## §828 音频滤镜迁移收尾清点（2026-12-15）
+
+- 对照 FFmpeg n9.0.3 `libavfilter/allfilters.c` 的全部 141 个 `ff_af_*` 与 `cmd/decode-audio` 分发表复核，当前剩 24 个名字未在 `--af` 中直接出现，分类如下：
+  - 外部依赖/模型（7）：`asr`、`bs2b`、`ladspa`、`lv2`、`rubberband`、`sofalizer`、`whisper`；另有 `azmq`（ZeroMQ 服务，按外部服务/框架类排除）。
+  - 由现有 CLI 选项覆盖（1）：`ebur128`（`--loudness` 使用已移植的 `audio_loudness_stats`）。
+  - 框架/多输入输出/时间元数据类（15）：`abench`、`acue`、`ainterleave`、`alatency`、`ametadata`、`aperms`、`arealtime`、`asegment`、`aselect`、`asendcmd`、`asetpts`、`asettb`、`asidedata`、`asplit`、`astreamselect`。
+  - 其余信号处理音频滤镜（含 FFT、biquad 家族、统计日志、arnndn、aeval、acrossfade、silencedetect）已全部接入 `decode-audio --af`；本轮无新代码改动，仅记录清点结果和已知限制。
+
+## §829 `volume=precision` 与 `aformat` 采样格式/采样率（2026-12-15）
+
+- 接 §828，补上 §809 记录的两个命令行缺口：`volume` 的 `precision=fixed|float|double` 与 `aformat` 的 `sample_fmts`/`sample_rates` 数组选项。改动在工作树里，**未提交**。
+- **volume 精度**（`libavfilter/audio_filters.mbt`、`cmd/decode-audio/audio_sample_edits.mbt`）：
+  - `audio_volume` 保持默认 float 路径；新增 `audio_volume_double`（单次双精度乘法）、`audio_volume_fixed(samples, gain, format)`（`AudioVolumeFormat` = `UInt8`/`Int16`/`Int32`）。fixed 按上游 `volume_i=(int)(volume*256+0.5)`（向零截断），`volume_i==256` 视为 1 倍跳过；`volume_i<=0` 时上游不执行原地缩放并新分配缓冲，本实现按静音（0）建模；u8/s16/s32 分别用 `(((src-128)*volume_i+128)>>8)+128`、`(src*volume_i+128)>>8` 与对应裁剪。
+  - 解析 `volume=volume=…:precision=fixed|float|double`（`precision` 也接受 0/1/2），位置参数按 volume、precision；缺省表达式 1.0。`PcmEdit::Volume` 变为 `Volume(gain, precision)`；`audio_format_negotiation.mbt` 的格式列表按上游：fixed=`[u8,u8p,s16,s16p,s32,s32p]`、float=`[flt,fltp]`、double=`[dbl,dblp]`，并加入自动协商触发条件（fixed 需要选整数格式）。fixed 应用前先按协商出的格式把当前域样本转换（浮点按 lrintf/lrint 四舍六入五成双裁剪，整数按移位），再调用 `audio_volume_fixed`；fixed 后 domain 留在对应整数域，float/double 后设 Floating。`pcm_edit_keeps_float` 与 Fade 双精度判断把 `volume precision=fixed` 视为离开浮点域、`precision=double` 保留双精度。
+- **aformat 三项数组**（`cmd/decode-audio/audio_sample_edits.mbt`、`audio_format_negotiation.mbt`）：
+  - `sample_fmts`/`f`（`|` 分隔的 u8/s16/s32/flt/dbl 及 u8p/s16p/s32p/fltp/dblp；s64/s64p 解析接受但转换时报错）、`sample_rates`/`r`（正整数，1..INT_MAX）、`channel_layouts`/`cl`（校验每一项、取第一项）；位置顺序同上。只给 layout 时仍解析为 `Remap`，其余生成新 `PcmEdit::AFormat(formats~, rates~, layout~)`。
+  - `pcm_edit_formats(AFormat)` 返回 `formats`（缺省 all）并触发协商；应用时按协商结果（无结果时按 `pcm_format_score` 选最接近当前域的格式）转换样本，`pcm_convert_samples_format` 实现 audioconvert.c 的矩阵：整数细化用移位（s32->s16 `>>16`、s32/s16->u8）、浮点转整数用 lrint 半数成双并裁剪、转 flt 窄化为 Float；更新 domain。随后 `sample_rates` 取 |候选-当前| 最小者（平手取列表靠前者，对应上游 `swap_samplerates_on_filter`），不同则走现有 `resample_to` 并设 Floating；layout 有变化时用与 `Remap` 相同的 `pcm_remap_layout`（共享 `pcm_edit_keeps_float` 列表）。
+- **测试**：`libavfilter/audio_fx_test.mbt` 追加 1 个（fixed u8/s16/s32、增益量化、unity 跳过、非正增益静音、double 乘法）；`cmd/decode-audio/audio_sample_edits_wbtest.mbt` 追加 4 个（precision/aformat 解析、拒绝项、fixed/double 应用含 f32 与 s32 源、aformat u8/s16 转换与最近采样率）；`audio_format_negotiation_wbtest.mbt` 追加 3 条（volume fixed/double 与 aformat sample_fmts 对 biquad 自动精度的影响）。同步更新旧测试的 `Volume` 模式与不再非法的两个用例。README 补充 precision 与 aformat 数组说明。
+- **已知差异/限制**：本轮无 Docker 参考对拍/向量（外部调用未获批准），测试为解析/属性验证；`aformat` 的采样格式走格式协商模型、采样率只按离当前最近选择（未建模相邻滤镜对采样率的共同约束）；`aformat` 同时包含多项时按重采样→格式转换→声道重映射的顺序执行，上游由自动插入的 aresample 组合完成，落点可能与参考的有界舍入不同；`aformat=sample_fmts=s64/s64p` 不支持转换；`volume` 表达式仍只支持数值/`dB`，`eval`/`replaygain*` 选项未接入。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 501 / wasm-gc 500（+1），`cmd/decode-audio` 两目标各 213（+4）；新代码 0 warning；未新增文件，`scripts/check_port_notices.py` 条目数保持 122。
+- **没做的 / 下一片**：音频滤镜与命令行两个缺口已收尾；下一步可转向视频滤镜（当前只有 `video_geometry.mbt` 的 crop/hflip/vflip/transpose 供 `extract-frame --vf` 使用）。
+
+## §830 视频像素滤镜 negate、limiter、lumakey、hue（2026-12-15）
+
+- 接 §829，开始补 `extract-frame --vf` 的像素级视频滤镜。新增 `libavfilter/video_pixel.mbt`（`vf_negate.c`、`vf_limiter.c`、`vf_lumakey.c`、`vf_hue.c`，均为 LGPL-2.1-or-later），把 `VideoTransform` 扩展出 `Negate`、`Limiter`、`LumaKey`、`Hue` 四种操作与对应选项结构；新增 `pub fn video_filter(data, width, height, layout, pixel_format, transforms)` 按顺序混排几何与像素滤镜（旧 `video_transform` 只接受几何项链，遇到像素滤镜返回错误）。改动在工作树里，**未提交**。
+- **像素格式识别**：`video_pixel.mbt` 按 FFmpeg 像素格式名解析位深（8–16 位及 f32 标记）、字节序（le/be）、打包/平面和分量顺序；支持 gray8–16、rgb24/bgr24、rgba/bgra/argb/abgr、rgb48/bgr48、rgba64/bgra64、gbrp/gbrap 8–16、gbrpf32、平面 yuv/yuvj/yuva 8–16（例如 yuv420p 系列、高位的 `yuv420p10le`/`yuva444p16be` 等）。`pal8`、`rgb565le`/`rgb555le`/`rgb444le`、`ya8` 等不支持像素滤镜（纯几何链仍可走 `video_transform`）。几何校验抽出共享的 `video_validate_frame`，`video_transform_is_geometry` 区分两类操作；`extract-frame` 在链含像素滤镜时用 `video_filter`，否则保留原 `video_transform` 路径。
+- **四个滤镜**：
+  - `negate`：`components` 分量掩码默认 0x77（y+u+v+r+g+b，不含 alpha），按上游可用分量校验、平面映射（YUV 的平面位 / GBRP 的 G=0,B=1,R=2）与打包 RGB 的 `rgba_map` 槽位位图反相；打包格式下 `negate_alpha` 与上游一样只影响平面掩码（alpha 需在 `components` 显式写 `a`）；像素值用 `(1<<depth)-1 - v`（8 位即 255-v）。
+  - `limiter`：`min`/`max`/`planes`（默认 0/65535/15），`min>max` 报错；配置时把上下界按输入位深 `FFMIN(...,(1<<depth)-1)`，按平面位掩码逐样本裁剪；只接受平面 YUV/YUVA、GBRP/GBRAP 与灰度 8–16 位。
+  - `lumakey`：只接受带 alpha 的平面 YUVA 8–16 位；`white`/`black`/`soft` 用 `av_clip`/`av_clip_uint8` 的浮点转 int 截断规则从归一化选项换算。亮度在 `[black,white]` 内 alpha 置 0，两侧按 `max - (v-black+soft)*max/soft` 与 `(v-white)*max/soft` 线性过渡，范围外保留原 alpha；软边乘积用 Int64 计算（上游 16 位深度下 32 位 int 乘法会溢出）。
+  - `hue`：`h`（度）/`H`（弧度）互斥，`s` 默认表达式 `"1"`，`b` 默认 `"0"`；用 `@libavutil.av_expr_parse` 解析表达式，变量 `n,pts,r,t,tb` 在单帧命令行都取 0（上游无帧率时 `r` 为 NaN，这里简化）；色相值与 `hue_deg` 按上游先收窄到 float，`compute_sin_and_cos` 用 `lrint(sin/cos(hue)*65536*saturation)`，8 位和 10 位分别套用上游色度定点旋转公式与亮度 `+ b*25.5`/`+ b*102.4` 截断裁剪；只支持平面 YUV/YUVA 8 位与 10 位。
+- **命令行**（`cmd/extract-frame/video_filters.mbt`、`main.mbt`）：重写滤镜链解析：支持 `\\,` 转义逗号、`name=options` 选项串（`:` 分隔、命名或按声明顺序位置参数）；`negate` 支持 `components` 的 `+`/`-` 名字组合和数值、`negate_alpha` 布尔；`limiter`/`lumakey` 做取值和 `min<=max` 校验；`hue` 在解析期用 `@libavutil.av_expr_parse` 校验表达式和 `h`/`H` 互斥。`extract_video_pixel_format` 把无图像格式名的解码帧按色度抽样和位深拼成 `yuv420p[10le]` 等名称，`extract_video_layout` 的 alpha 判定从仅 `yuva444p` 改为所有 `yuva` 前缀；main 在含像素滤镜时调用 `video_filter`。帮助文案和 README 已更新。
+- **测试**：新增 `libavfilter/video_pixel_test.mbt` 6 个（打包 RGB 分量顺序/alpha/16 位、平面 YUV/GBRP/灰度与分量校验、limiter 平面掩码与 10/16 位裁剪、lumakey 硬阈值/软边/10 位/拒绝非 alpha、hue 恒等/亮度/饱和度/180 度旋转/10 位/alpha 保留/拒绝、与 hflip 交错及旧入口拒绝像素滤镜）；`cmd/extract-frame/video_filters_wbtest.mbt` 2 个（解析与拒绝项）。在 `demo/sample.mp4`（h264 192x108 yuv420p）上冒烟验证了 `limiter=min=32:max=200:planes=7,negate,hflip` 与 `hue=h=90:s=0:b=0` 两条 CLI 链。`scripts/check_port_notices.py` 新增 `libavfilter/video_pixel.mbt` 一条（共 123 个文件）。
+- **已知差异/限制**：本轮无 Docker 参考对拍/向量，向量值由公式解析推导；`hue` 的时间/帧率变量在单帧 CLI 中按 0 求值，`r` 未置 NaN；`hue` 的 `sin`/`cos` 用 glibc 匹配实现；`extract-frame` 没有自动像素格式转换，滤镜不支持的格式直接报错；`negate` 打包格式的 `negate_alpha` 行为按上游复刻（看起来对打包 alpha 不生效）；`limiter`/`lumakey` 高位的字节序支持来自名字后缀，CLI 现有布局表未覆盖所有格式名；只处理单帧，不涉及帧时间戳/多帧状态。`scripts/check_port_notices.py` 因无法执行 Python，人工核对了新文件的版权/LGPL/免责声明字符串。
+- **回归**：`moon check` wasm / wasm-gc 均 0 错误（warning 389 / 425）；`libavfilter` wasm 507 / wasm-gc 506（+6），`cmd/extract-frame` 两目标各 2（新增测试），`cmd/decode-audio` 两目标各 213（复测通过）；新代码 0 warning。
+- **没做的 / 下一片**：视频像素滤镜可继续按同一框架加入 `eq`（注意上游 GPL 许可需先核对）、`colortemperature`、`colorchannelmixer`、`gblur`/`unsharp`、`edgedetect` 等；几何方向可补 `pad`、`rotate`、`scale` 滤镜接口。

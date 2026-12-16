@@ -291,3 +291,185 @@ pub fn audio_crossfade(
     }),
   )
 }
+
+///|
+/// Multi-input `acrossfade` over complete PCM buffers. `inputs` holds one
+/// plane array per input; all inputs must have the same channel count and
+/// equally sized planes. `duration` is the crossfade length in samples
+/// (`nb_samples` upstream). Returns the combined planes; the inputs remain
+/// reusable.
+pub fn audio_acrossfade(
+  inputs : Array[Array[Array[Double]]],
+  duration~ : Int32,
+  overlap~ : Bool = true,
+  out_curve~ : FadeCurve = Linear,
+  in_curve~ : FadeCurve = Linear,
+) -> Result[Array[Array[Double]], String] {
+  guard inputs.length() >= 1 else {
+    return Err("Crossfade requires at least one input")
+  }
+  let first = inputs[0]
+  guard audio_plane_length(first) is Some(_) else {
+    return Err("Crossfade requires equally sized PCM planes")
+  }
+  let channels = first.length()
+  for input in inputs {
+    guard input.length() == channels else {
+      return Err(
+        "Crossfade requires matching channel counts and equally sized PCM planes",
+      )
+    }
+    guard audio_plane_length(input) is Some(_) else {
+      return Err(
+        "Crossfade requires matching channel counts and equally sized PCM planes",
+      )
+    }
+  }
+  guard duration > 0 else {
+    return Err("Crossfade duration must be positive")
+  }
+  let whole = duration
+  let outputs : Array[Array[Double]] = Array::makei(channels, _ => [])
+  let append_plain = fn(
+    input_index : Int,
+    start : Int,
+    count : Int,
+  ) -> Unit {
+    if count <= 0 {
+      return
+    }
+    for channel in 0..<channels {
+      let source = inputs[input_index][channel]
+      let target = outputs[channel]
+      for i in 0..<count {
+        target.push(source[start + i])
+      }
+    }
+  }
+  let append_fade_out = fn(
+    input_index : Int,
+    start : Int,
+    count : Int,
+    curve : FadeCurve,
+  ) -> Unit {
+    if count <= 0 {
+      return
+    }
+    for channel in 0..<channels {
+      let source = inputs[input_index][channel]
+      let target = outputs[channel]
+      for i in 0..<count {
+        let gain = fade_curve_gain(
+          curve,
+          (count - 1 - i).to_double() / count.to_double(),
+        )
+        target.push(source[start + i] * gain)
+      }
+    }
+  }
+  let append_fade_in = fn(
+    input_index : Int,
+    start : Int,
+    count : Int,
+    curve : FadeCurve,
+  ) -> Unit {
+    if count <= 0 {
+      return
+    }
+    for channel in 0..<channels {
+      let source = inputs[input_index][channel]
+      let target = outputs[channel]
+      for i in 0..<count {
+        let gain = fade_curve_gain(curve, i.to_double() / count.to_double())
+        target.push(source[start + i] * gain)
+      }
+    }
+  }
+  let append_crossfade = fn(
+    first_index : Int,
+    first_start : Int,
+    second_index : Int,
+    second_start : Int,
+    count : Int,
+  ) -> Unit {
+    if count <= 0 {
+      return
+    }
+    for channel in 0..<channels {
+      let a = inputs[first_index][channel]
+      let b = inputs[second_index][channel]
+      let target = outputs[channel]
+      for i in 0..<count {
+        let gain0 = fade_curve_gain(
+          out_curve,
+          (count - 1 - i).to_double() / count.to_double(),
+        )
+        let gain1 = fade_curve_gain(in_curve, i.to_double() / count.to_double())
+        target.push(a[first_start + i] * gain0 + b[second_start + i] * gain1)
+      }
+    }
+  }
+  let lengths : Array[Int] = inputs.map(input => input[0].length())
+  let positions : Array[Int] = Array::make(inputs.length(), 0)
+  let count_inputs = inputs.length()
+  for index0 in 0..<(count_inputs - 1) {
+    let remaining0 = lengths[index0] - positions[index0]
+    let leading = if remaining0 > whole {
+      remaining0 - whole
+    } else {
+      0
+    }
+    if leading > 0 {
+      append_plain(index0, positions[index0], leading)
+      positions[index0] += leading
+    }
+    let tail = remaining0 - leading
+    let index1 = index0 + 1
+    let remaining1 = lengths[index1] - positions[index1]
+    let needed = if index1 < count_inputs - 1 { whole * 2 } else { whole }
+    let queued1 = if remaining1 >= needed {
+      if remaining1 < whole { remaining1 } else { whole }
+    } else {
+      let reserved = if index1 < count_inputs - 1 {
+        remaining1 / 2
+      } else {
+        remaining1
+      }
+      if reserved < whole { reserved } else { whole }
+    }
+    if overlap {
+      let shared = if tail < queued1 { tail } else { queued1 }
+      if shared < whole && tail > shared {
+        append_plain(index0, positions[index0], tail - shared)
+        positions[index0] += tail - shared
+      }
+      if shared > 0 {
+        append_crossfade(
+          index0,
+          positions[index0],
+          index1,
+          positions[index1],
+          shared,
+        )
+        positions[index0] += shared
+        positions[index1] += shared
+      }
+    } else {
+      if tail > 0 {
+        append_fade_out(index0, positions[index0], tail, out_curve)
+        positions[index0] += tail
+      }
+      if queued1 > 0 {
+        append_fade_in(index1, positions[index1], queued1, in_curve)
+        positions[index1] += queued1
+      }
+    }
+  }
+  let last = count_inputs - 1
+  let remaining = lengths[last] - positions[last]
+  if remaining > 0 {
+    append_plain(last, positions[last], remaining)
+    positions[last] += remaining
+  }
+  Ok(outputs)
+}

@@ -65,6 +65,9 @@ test "biquad auto precision follows the graph negotiation" {
     ("treble=g=6,afade", "s16p"),
     ("treble=g=6,asoftclip", "fltp"),
     ("asoftclip,treble=g=6", "fltp"),
+    ("volume=0.5:precision=double,treble=g=6", "dblp"),
+    ("volume=0.5:precision=fixed,treble=g=6", "s16p"),
+    ("aformat=sample_fmts=s16p,treble=g=6", "s16p"),
   ]
   for entry in cases {
     let (chain, expected) = entry

@@ -149,7 +149,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 
 编码方向用完整 CLI 从同一 48 kHz 双声道 WAV 分别生成 ADTS/AAC-LC、AC-3、E-AC-3、Ogg/Opus 和 ASF/WMA v1。FFmpeg 9.0.3 均可在 `-xerror` 下解码到文件结尾。
 
-与 FFmpeg n9.0.3 的注册表对照，MPEG-2 Video 编码、AMR-NB/WB 编码仍是已知缺口。`afftdn`、`afftfilt`、`afir`、`aspectralstats` 也尚未接入本仓库的音频滤镜入口。现有浮点 FFT/RDFT 是这些滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
+与 FFmpeg n9.0.3 的注册表对照，MPEG-2 Video 编码、AMR-NB/WB 编码仍是已知缺口。音频滤镜中除 7 个外部库/模型滤镜（`asr`、`bs2b`、`ladspa`、`lv2`、`rubberband`、`sofalizer`、`whisper`）及框架/多输入输出/时间元数据类外，信号处理滤镜均已接入本仓库的音频滤镜入口；视频滤镜已支持 crop/hflip/vflip/transpose 及 `negate`、`limiter`、`lumakey`、`hue` 像素滤镜。现有浮点 FFT/RDFT 是音频滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
 
 ## 5 物理目录分类映射（专利归类 × 解码 / 编码）
 

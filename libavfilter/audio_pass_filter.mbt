@@ -37,6 +37,15 @@ pub(all) enum AudioBiquadKind {
   Treble(Int32, Double)
   LowShelf(Int32, Double)
   HighShelf(Int32, Double)
+  TiltShelf(Int32, Double)
+  Biquad(
+    a0~ : Double,
+    a1~ : Double,
+    a2~ : Double,
+    b0~ : Double,
+    b1~ : Double,
+    b2~ : Double,
+  )
 }
 
 ///|
@@ -707,6 +716,9 @@ fn biquad_form(
       { a0: x0, a1: x1, a2: x2, b0: b1 - a1 * b0, b1: b2 - a2 * b0, b2: b0 }
     }
     ZeroDelay => {
+      if kind is Biquad(a0~, a1~, a2~, b0~, b1~, b2~) {
+        return { a0: a0, a1: a1, a2: a2, b0: b0, b1: b1, b2: b2 }
+      }
       let w0 = 2.0 * @math.PI * frequency / sample_rate.to_double()
       let amplitude = @libavutil.av_pow(10.0, db / 40.0)
       let quality = match width_type {
@@ -755,6 +767,14 @@ fn biquad_form(
           let k = 1.0 / quality
           (g, k, 1.0, k * (amplitude - 1.0), amplitude * amplitude - 1.0)
         }
+        TiltShelf(_, _) => {
+          let a = amplitude * amplitude
+          let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double()) /
+            a.sqrt()
+          let k = 1.0 / quality
+          (g, k, 1.0 / a, k * (a - 1.0) / a, (a * a - 1.0) / a)
+        }
+        Biquad(..) => (1.0, 1.0, 0.0, 0.0, 0.0)
         Treble(_, _) | HighShelf(_, _) => {
           let g = @libavutil.av_tan(@math.PI * frequency / sample_rate.to_double()) *
             amplitude.sqrt()
@@ -810,7 +830,8 @@ pub fn audio_biquad_filter(
     match kind {
       Peaking(_) => 1.0
       BandReject | BandPass(..) | Bass(_, _) | Treble(_, _) | LowShelf(_, _) |
-    HighShelf(_, _) => 0.5
+    HighShelf(_, _) | TiltShelf(_, _) => 0.5
+      Biquad(..) => 0.0
       _ => 0.707
     },
   )
@@ -818,8 +839,8 @@ pub fn audio_biquad_filter(
     LowPass(poles) | HighPass(poles) | AllPass(poles) => (poles, 0.0)
     Peaking(db) => (2, db)
     Bass(poles, db) | Treble(poles, db) | LowShelf(poles, db) |
-    HighShelf(poles, db) => (poles, db)
-    BandReject | BandPass(..) => (2, 0.0)
+    HighShelf(poles, db) | TiltShelf(poles, db) => (poles, db)
+    Biquad(..) | BandReject | BandPass(..) => (2, 0.0)
   }
   guard poles == 1 || poles == 2 else {
     return Err("Biquad filter poles must be 1 or 2")
@@ -836,16 +857,26 @@ pub fn audio_biquad_filter(
     mix <= 1.0 else {
     return Err("Invalid biquad filter sample rate, frequency, width or mix")
   }
+  let raw_biquad = kind is Biquad(..)
   let w = 2.0 * @math.PI * frequency / sample_rate.to_double()
-  if w <= 0.0 || w > @math.PI || width == 0.0 || mix == 0.0 {
+  if mix == 0.0 ||
+    (!raw_biquad && (w <= 0.0 || w > @math.PI || width == 0.0)) {
     return Ok(samples)
   }
-  let gain = @libavutil.av_pow(10.0, db / 40.0)
-  let (a1, a2, b0, b1, b2) = if kind is Bass(1, _) ||
+  let effective_db = match kind {
+    TiltShelf(_, db) => db * 2.0
+    _ => db
+  }
+  let gain = @libavutil.av_pow(10.0, effective_db / 40.0)
+  let (a1, a2, b0, b1, b2) = if kind is Biquad(a0~, a1~, a2~, b0~, b1~, b2~) {
+    (a1 / a0, a2 / a0, b0 / a0, b1 / a0, b2 / a0)
+  } else if kind is Bass(1, _) ||
     kind is Treble(1, _) ||
     kind is LowShelf(1, _) ||
+    kind is TiltShelf(1, _) ||
     kind is HighShelf(1, _) {
-    let sign = if kind is Bass(_, _) || kind is LowShelf(_, _) {
+    let sign = if kind is Bass(_, _) || kind is LowShelf(_, _) ||
+      kind is TiltShelf(_, _) {
       1.0
     } else {
       -1.0
@@ -913,14 +944,18 @@ pub fn audio_biquad_filter(
         (a0, a1, a2, edge, 0.0, -edge)
       }
       AllPass(_) => (a0, a1, a2, a2, a1, a0)
-      Bass(_, _) | Treble(_, _) | LowShelf(_, _) | HighShelf(_, _) => {
+      Biquad(..) => (a0, a1, a2, 0.0, 0.0, 0.0)
+      Bass(_, _) | Treble(_, _) | LowShelf(_, _) | HighShelf(_, _) |
+      TiltShelf(_, _) => {
         // Shelves use 2 * sqrt(A); bass and treble use sqrt(2A).
-        let beta = if kind is LowShelf(_, _) || kind is HighShelf(_, _) {
+        let beta = if kind is LowShelf(_, _) || kind is HighShelf(_, _) ||
+          kind is TiltShelf(_, _) {
           gain.sqrt() * 2.0
         } else {
           (2.0 * gain).sqrt()
         }
-        let sign = if kind is Bass(_, _) || kind is LowShelf(_, _) {
+        let sign = if kind is Bass(_, _) || kind is LowShelf(_, _) ||
+          kind is TiltShelf(_, _) {
       1.0
     } else {
       -1.0
@@ -957,6 +992,11 @@ pub fn audio_biquad_filter(
   let b0 = b0 * scale
   let b1 = b1 * scale
   let b2 = b2 * scale
+  let (b0, b1, b2) = if kind is TiltShelf(_, _) {
+    (b0 / gain, b1 / gain, b2 / gain)
+  } else {
+    (b0, b1, b2)
+  }
   let form = biquad_form(
     transform,
     kind,

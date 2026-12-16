@@ -201,3 +201,112 @@ test "afade and acrossfade: linear endpoints and invalid planes" {
     [[0.25, 0.5]],
   )
 }
+
+///|
+fn fade_assert_plane_near(
+  actual : Array[Double],
+  expected : Array[Double],
+  tolerance : Double,
+) -> Unit raise {
+  if actual.length() != expected.length() {
+    fail(
+      "length mismatch: got \{actual.length()}, expected \{expected.length()}",
+    )
+  }
+  for i in 0..<actual.length() {
+    if (actual[i] - expected[i]).abs() > tolerance {
+      fail(
+        "sample \{i}: got \{actual[i]}, expected \{expected[i]}",
+      )
+    }
+  }
+}
+
+///|
+test "audio_acrossfade matches two-input crossfade for every mode" {
+  let (first, second) = fade_reference_inputs()
+  let cases : Array[(Int32, @libavfilter.FadeCurve, @libavfilter.FadeCurve, Bool)] = [
+    (5, QuarterSine, SquareRoot, true),
+    (20, ExponentialSine, Logarithmic, true),
+    (20, Exponential, HalfSine, false),
+    (1, Linear, Linear, true),
+  ]
+  for entry in cases {
+    let (duration, out_curve, in_curve, overlap) = entry
+    let multi = match
+      @libavfilter.audio_acrossfade(
+        [first, second],
+        duration~,
+        overlap~,
+        out_curve~,
+        in_curve~,
+      ) {
+      Ok(value) => value
+      Err(message) => fail(message)
+    }
+    let pair = @libavfilter.audio_crossfade(
+      first,
+      second,
+      duration~,
+      out_curve~,
+      in_curve~,
+      overlap~,
+    ).unwrap()
+    assert_eq(multi.length(), pair.length())
+    for channel in 0..<pair.length() {
+      assert_eq(multi[channel], pair[channel])
+    }
+  }
+  let single = @libavfilter.audio_acrossfade([first], duration=4).unwrap()
+  assert_eq(single, first)
+  assert_true(@libavfilter.audio_acrossfade([], duration=2) is Err(_))
+  assert_true(
+    @libavfilter.audio_acrossfade(
+      [first, [Array::make(7, 1.0), Array::make(8, 1.0)]],
+      duration=2,
+    )
+    is Err(_),
+  )
+  assert_true(@libavfilter.audio_acrossfade([first], duration=0) is Err(_))
+}
+
+///|
+test "audio_acrossfade chains three inputs including short middle clips" {
+  let ones : Array[Array[Double]] = [Array::make(10, 1.0)]
+  let twos : Array[Array[Double]] = [Array::make(10, 2.0)]
+  let threes : Array[Array[Double]] = [Array::make(10, 3.0)]
+  let full = @libavfilter.audio_acrossfade(
+    [ones, twos, threes],
+    duration=4,
+  ).unwrap()
+  let expected : Array[Double] = [
+    1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+    0.75, 1.0, 1.25, 1.5,
+    2.0, 2.0,
+    1.5, 1.75, 2.0, 2.25,
+    3.0, 3.0, 3.0, 3.0, 3.0, 3.0,
+  ]
+  fade_assert_plane_near(full[0], expected, 1.0e-12)
+  let short_middle : Array[Array[Double]] = [Array::make(6, 2.0)]
+  let short = @libavfilter.audio_acrossfade(
+    [ones, short_middle, threes],
+    duration=4,
+  ).unwrap()
+  let expected_short : Array[Double] = [
+    1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+    2.0 / 3.0, 1.0, 4.0 / 3.0,
+    4.0 / 3.0, 5.0 / 3.0, 2.0,
+    3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0,
+  ]
+  fade_assert_plane_near(short[0], expected_short, 1.0e-12)
+  let separate = @libavfilter.audio_acrossfade(
+    [[Array::make(4, 1.0)], [Array::make(4, 2.0)], [Array::make(4, 3.0)]],
+    duration=2,
+    overlap=false,
+  ).unwrap()
+  fade_assert_plane_near(
+    separate[0],
+    [1.0, 1.0, 0.5, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.5, 3.0, 3.0],
+    1.0e-12,
+  )
+}

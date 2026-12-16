@@ -12,6 +12,15 @@ priv enum PcmTrimEnd {
 }
 
 ///|
+/// `volume`'s `precision` option: `fixed` (8-bit fixed point on integer
+/// PCM), `float` (32-bit, the default) or `double` (64-bit).
+priv enum PcmVolumePrecision {
+  VolumeFixed
+  VolumeFloat
+  VolumeDouble
+}
+
+///|
 priv enum PcmEdit {
   Null
   SetSamples(count~ : Int64, pad~ : Bool)
@@ -21,6 +30,19 @@ priv enum PcmEdit {
   Reverse
   Loop(Int64, Int64, Int64)
   Fade(PcmFade)
+  AcrossFade(
+    inputs~ : Int,
+    nb_samples~ : Int64,
+    duration~ : PcmEditAmount?,
+    overlap~ : Bool,
+    curve1~ : @avfilter.FadeCurve,
+    curve2~ : @avfilter.FadeCurve,
+  )
+  SilenceDetect(
+    noise~ : Double,
+    duration~ : PcmEditAmount,
+    mono~ : Bool,
+  )
   Echo(Array[(Float, Float)], in_gain~ : Float, out_gain~ : Float)
   Biquad(PcmBiquad)
   Dynamics(@avfilter.AudioDynamics)
@@ -187,6 +209,55 @@ priv enum PcmEdit {
     sample_noise_mode~ : @avfilter.FftDnSampleNoise,
     gain_smooth~ : Int32,
   )
+  AFftFilt(
+    real~ : String,
+    imag~ : String,
+    win_size~ : Int32,
+    win_func~ : @avfilter.WindowFunc,
+    overlap~ : Float,
+  )
+  ADrc(
+    transfer~ : String,
+    attack~ : Double,
+    release~ : Double,
+    channels~ : UInt32,
+  )
+  SuperEqualizer(gains~ : Array[Float])
+  ApsyClip(
+    level_in~ : Double,
+    level_out~ : Double,
+    clip~ : Double,
+    diff_only~ : Bool,
+    adaptive~ : Double,
+    iterations~ : Int32,
+    auto_level~ : Bool,
+  )
+  AspectralStats(
+    win_size~ : Int32,
+    win_func~ : @avfilter.WindowFunc,
+    overlap~ : Float,
+    measure~ : UInt64,
+  )
+  Firequalizer(
+    gain~ : String,
+    gain_entry~ : String,
+    delay~ : Double,
+    accuracy~ : Double,
+    wfunc~ : @avfilter.FirequalizerWindow,
+    multi~ : Bool,
+    scale~ : @avfilter.FirequalizerScale,
+    fft2~ : Bool,
+    min_phase~ : Bool,
+  )
+  Surround(@avfilter.AudioSurroundOptions)
+  Headphone(@avfilter.AudioHeadphoneOptions)
+  ARnndn(model~ : String, mix~ : Float)
+  Aeval(exprs~ : String, channel_layout~ : String)
+  DialogueEnhance(
+    original~ : Double,
+    enhance~ : Double,
+    voice~ : Double,
+  )
   ADynEq(
     threshold~ : Double,
     dfrequency~ : Double,
@@ -296,7 +367,12 @@ priv enum PcmEdit {
   ChannelMap(String, UInt32)
   ChannelSplit(UInt32, Array[Int], Array[Int])
   ACrossover(@avfilter.ACrossoverOptions)
-  Volume(Double)
+  Volume(Double, PcmVolumePrecision)
+  AFormat(
+    formats~ : Array[PcmSampleFormat]?,
+    rates~ : Array[Int32]?,
+    layout~ : UInt32?,
+  )
   SetRate(Int32)
   Tempo(Double)
   Remap(UInt32)
@@ -364,6 +440,238 @@ fn PcmDomain::phaser_scale(self : PcmDomain) -> Double {
     Signed32 => 2147483648.0
     Floating => 0.0
   }
+}
+
+///|
+/// The arithmetic format a `PcmDomain` stands for, used as the reference
+/// when `aformat` has to choose one of its sample formats without the
+/// negotiation result.
+fn pcm_domain_sample_format(domain : PcmDomain) -> PcmSampleFormat {
+  match domain {
+    Unsigned8 => U8
+    Signed16 => S16
+    Signed32 => S32
+    Floating => Flt
+  }
+}
+
+///|
+fn pcm_clip_int64(value : Int64, low : Int64, high : Int64) -> Int64 {
+  if value < low {
+    low
+  } else if value > high {
+    high
+  } else {
+    value
+  }
+}
+
+///|
+/// Round to nearest, halves to even, then clip into `[low, high]`:
+/// `lrintf`/`lrint` followed by the upstream clip. `scaled` is a value
+/// already multiplied by the target scale.
+fn pcm_scaled_round(scaled : Double, low : Int64, high : Int64) -> Int64 {
+  if scaled.is_nan() {
+    return 0L
+  }
+  if scaled <= low.to_double() {
+    return low
+  }
+  if scaled >= high.to_double() {
+    return high
+  }
+  let floor = scaled.floor()
+  let frac = scaled - floor
+  let rounded = if frac > 0.5 {
+    floor + 1.0
+  } else if frac < 0.5 {
+    floor
+  } else if (floor % 2.0) == 0.0 {
+    floor
+  } else {
+    floor + 1.0
+  }
+  pcm_clip_int64(rounded.to_int64(), low, high)
+}
+
+///|
+/// Convert planar normalized samples from one sample-format domain to
+/// another, following `audioconvert.c`'s integer conversions (shifts for
+/// integer narrowing, rounding for float narrowing).
+fn pcm_convert_samples_format(
+  samples : Array[Array[Double]],
+  from : PcmDomain,
+  target : PcmSampleFormat,
+) -> Array[Array[Double]] raise {
+  match target {
+    U8 | U8P =>
+      match from {
+        Unsigned8 => samples
+        Signed16 =>
+          samples.map(plane =>
+            plane.map(value => {
+              let raw = pcm_scaled_round(value * 32768.0, -32768L, 32767L)
+              let byte = (raw >> 8) + 128L
+              (byte.to_double() - 128.0) / 128.0
+            })
+          )
+        Signed32 =>
+          samples.map(plane =>
+            plane.map(value => {
+              let raw = pcm_scaled_round(
+                value * 2147483648.0,
+                -2147483648L,
+                2147483647L,
+              )
+              let byte = (raw >> 24) + 128L
+              (byte.to_double() - 128.0) / 128.0
+            })
+          )
+        Floating =>
+          samples.map(plane =>
+            plane.map(value => {
+              let rounded = pcm_scaled_round(
+                value * 128.0,
+                -2147483648L,
+                2147483647L,
+              )
+              let byte = pcm_clip_int64(rounded + 128L, 0L, 255L)
+              (byte.to_double() - 128.0) / 128.0
+            })
+          )
+      }
+    S16 | S16P =>
+      match from {
+        Unsigned8 | Signed16 => samples
+        Signed32 =>
+          samples.map(plane =>
+            plane.map(value => {
+              let raw = pcm_scaled_round(
+                value * 2147483648.0,
+                -2147483648L,
+                2147483647L,
+              )
+              (raw >> 16).to_double() / 32768.0
+            })
+          )
+        Floating =>
+          samples.map(plane =>
+            plane.map(value => {
+              let raw = pcm_scaled_round(value * 32768.0, -32768L, 32767L)
+              raw.to_double() / 32768.0
+            })
+          )
+      }
+    S32 | S32P =>
+      match from {
+        Unsigned8 | Signed16 | Signed32 => samples
+        Floating =>
+          samples.map(plane =>
+            plane.map(value => {
+              let raw = pcm_scaled_round(
+                value * 2147483648.0,
+                -2147483648L,
+                2147483647L,
+              )
+              raw.to_double() / 2147483648.0
+            })
+          )
+      }
+    Flt | FltP =>
+      samples.map(plane =>
+        plane.map(value => Float::from_double(value).to_double())
+      )
+    Dbl | DblP => samples
+    S64 | S64P =>
+      fail("decode-audio: aformat sample format s64 is not supported")
+  }
+}
+
+///|
+fn pcm_sample_format_domain(target : PcmSampleFormat) -> PcmDomain raise {
+  match target {
+    U8 | U8P => Unsigned8
+    S16 | S16P => Signed16
+    S32 | S32P => Signed32
+    Flt | FltP | Dbl | DblP => Floating
+    S64 | S64P =>
+      fail("decode-audio: aformat sample format s64 is not supported")
+  }
+}
+
+///|
+fn pcm_pick_format(
+  candidates : Array[PcmSampleFormat],
+  reference : PcmSampleFormat,
+) -> PcmSampleFormat {
+  let mut best = candidates[0]
+  for candidate in candidates {
+    if pcm_format_score(candidate, reference) <
+      pcm_format_score(best, reference) {
+      best = candidate
+    }
+  }
+  best
+}
+
+///|
+/// Filters that leave a layout remap in floating-point arithmetic, used to
+/// decide the domain `aformat=channel_layouts` mixes in.
+fn pcm_edit_keeps_float(edit : PcmEdit) -> Bool {
+  (edit is Volume(_, precision) && !(precision is VolumeFixed)) ||
+  edit is Biquad(_) ||
+  edit is Dynamics(_) ||
+  edit is SidechainDynamics(_, _) ||
+  edit is Loudnorm(_) ||
+  edit is Limit(_) ||
+  edit is ExtraStereo(_, ..) ||
+  edit is StereoWiden(..) ||
+  edit is SoftClip(_, ..) ||
+  edit is Tremolo(_, _) ||
+  edit is Vibrato(_, _) ||
+  edit is Chorus(_, ..) ||
+  edit is Compand(_, _, _, ..) ||
+  edit is Haas(_, _, _, ..) ||
+  edit is StereoTools(_) ||
+  edit is Crossfeed(..) ||
+  edit is SpeechNorm(_) ||
+  edit is Dynaudnorm(_) ||
+  edit is Deesser(_, _, _, _) ||
+  edit is Crystalizer(..) ||
+  edit is AContrast(_) ||
+  edit is ADenorm(..) ||
+  edit is AIntegral(_) ||
+  edit is VirtualBass(..) ||
+  edit is CompensationDelay(..) ||
+  edit is ACrusher(..) ||
+  edit is ATilt(..) ||
+  edit is AEmphasis(..) ||
+  edit is ADecorrelate(..) ||
+  edit is ASuperCut(..) ||
+  edit is APulsator(..) ||
+  edit is ASubBoost(..) ||
+  edit is AExciter(..) ||
+  edit is AFreqShift(..) ||
+  edit is ADynamicsSmooth(..) ||
+  edit is AFwtdn(..) ||
+  edit is ANlmdn(..) ||
+  edit is ADeclick(..) ||
+  edit is AFftDn(..) ||
+  edit is AFftFilt(..) ||
+  edit is ADrc(..) ||
+  edit is SuperEqualizer(..) ||
+  edit is ApsyClip(..) ||
+  edit is AspectralStats(..) ||
+  edit is Firequalizer(..) ||
+  edit is Surround(_) ||
+  edit is Headphone(_) ||
+  edit is ARnndn(..) ||
+  edit is Aeval(..) ||
+  edit is DialogueEnhance(..) ||
+  edit is ANEqualizer(_) ||
+  edit is ADynEq(..) ||
+  edit is MCompand(_) ||
+  edit is ANLMS(..)
 }
 
 ///|
@@ -578,9 +886,54 @@ fn pcm_filter_single_option(
 }
 
 ///|
-/// `volume` takes a factor, or a level with the `dB` suffix.
+fn pcm_parse_volume_precision(text : String) -> PcmVolumePrecision raise {
+  match text {
+    "fixed" | "0" => VolumeFixed
+    "float" | "1" => VolumeFloat
+    "double" | "2" => VolumeDouble
+    _ => fail("decode-audio: unsupported volume precision \{text}")
+  }
+}
+
+///|
+/// `volume` takes a factor (or a level with the `dB` suffix), an optional
+/// `precision=fixed|float|double`, and the positional order volume,
+/// precision.
 fn pcm_parse_volume(options : String) -> PcmEdit raise {
-  let value = pcm_filter_single_option(options, "volume", "volume")
+  guard options != "" else { fail("decode-audio: volume needs a value") }
+  let mut expression : String? = None
+  let mut precision = VolumeFloat
+  let mut volume_set = false
+  let mut precision_set = false
+  for option in options.split(":") {
+    let (name, value) = pcm_filter_option(option.to_owned())
+    let key = if name != "" {
+      name
+    } else if !volume_set {
+      volume_set = true
+      "volume"
+    } else if !precision_set {
+      precision_set = true
+      "precision"
+    } else {
+      fail("decode-audio: unsupported volume option \{option}")
+    }
+    match key {
+      "volume" => {
+        volume_set = true
+        expression = Some(value)
+      }
+      "precision" => {
+        precision_set = true
+        precision = pcm_parse_volume_precision(value)
+      }
+      _ => fail("decode-audio: unsupported volume option \{option}")
+    }
+  }
+  let value = match expression {
+    Some(text) => text
+    None => "1.0"
+  }
   let factor = if value.has_suffix("dB") {
     let level = @string.parse_double(value[:value.length() - 2].to_owned()) catch {
       _ => fail("decode-audio: unsupported volume expression \{value}")
@@ -594,32 +947,113 @@ fn pcm_parse_volume(options : String) -> PcmEdit raise {
   guard factor.is_finite() else {
     fail("decode-audio: volume must be a finite number")
   }
-  Volume(factor)
+  Volume(factor, precision)
 }
 
 ///|
-fn pcm_parse_layouts(options : String) -> PcmEdit raise {
+fn pcm_aformat_sample_format(text : String) -> PcmSampleFormat raise {
+  match text {
+    "u8" => U8
+    "s16" => S16
+    "s32" => S32
+    "flt" => Flt
+    "dbl" => Dbl
+    "u8p" => U8P
+    "s16p" => S16P
+    "s32p" => S32P
+    "fltp" => FltP
+    "dblp" => DblP
+    "s64" => S64
+    "s64p" => S64P
+    _ => fail("decode-audio: unsupported aformat sample format \{text}")
+  }
+}
+
+///|
+fn pcm_parse_aformat_sample_formats(
+  value : String,
+) -> Array[PcmSampleFormat] raise {
+  guard value != "" else { fail("decode-audio: aformat sample_fmts is empty") }
+  let formats : Array[PcmSampleFormat] = []
+  for item in value.split("|") {
+    formats.push(pcm_aformat_sample_format(item.to_owned()))
+  }
+  formats
+}
+
+///|
+fn pcm_parse_aformat_sample_rates(value : String) -> Array[Int32] raise {
+  guard value != "" else { fail("decode-audio: aformat sample_rates is empty") }
+  let rates : Array[Int32] = []
+  for item in value.split("|") {
+    let text = item.to_owned()
+    let rate = @string.parse_int(text) catch {
+      _ => fail("decode-audio: aformat expects a sample rate, got \{text}")
+    }
+    guard rate > 0 else {
+      fail("decode-audio: aformat sample rate must be positive")
+    }
+    rates.push(rate)
+  }
+  rates
+}
+
+///|
+fn pcm_parse_aformat_layouts(value : String) -> UInt32 raise {
+  let items = value.split("|").collect()
+  guard !items.is_empty() else {
+    fail("decode-audio: aformat needs a channel layout")
+  }
   let mut chosen : UInt32? = None
-  for option in options.split(":") {
-    let (name, value) = pcm_filter_option(option.to_owned())
-    match name {
-      "" | "channel_layouts" | "cl" =>
-        if chosen is None {
-          let first = value.split("|").map(item => item.to_owned()).collect()[0]
-          chosen = Some(
-            match @avfilter.av_channel_layout_from_name(first) {
-              Some(mask) => mask
-              None =>
-                fail("decode-audio: unsupported aformat channel layout \{first}")
-            },
-          )
-        }
-      _ => fail("decode-audio: unsupported aformat option \{option}")
+  for item in items {
+    let text = item.to_owned()
+    guard @avfilter.av_channel_layout_from_name(text) is Some(mask) else {
+      fail("decode-audio: unsupported aformat channel layout \{text}")
+    }
+    if chosen is None {
+      chosen = Some(mask)
     }
   }
   match chosen {
-    Some(mask) => Remap(mask)
-    None => fail("decode-audio: aformat needs channel_layouts")
+    Some(mask) => mask
+    None => fail("decode-audio: aformat needs a channel layout")
+  }
+}
+
+///|
+/// `aformat` carries up to three array options: `sample_fmts`/`f`,
+/// `sample_rates`/`r` and `channel_layouts`/`cl`, in that positional order.
+/// A layout-only filter still lowers to the `Remap` edit the rest of the
+/// pipeline already understands.
+fn pcm_parse_layouts(options : String) -> PcmEdit raise {
+  let mut formats : Array[PcmSampleFormat]? = None
+  let mut rates : Array[Int32]? = None
+  let mut layout : UInt32? = None
+  let mut positional = 0
+  let keys = ["sample_fmts", "sample_rates", "channel_layouts"]
+  for option in options.split(":") {
+    let (name, value) = pcm_filter_option(option.to_owned())
+    let key = if name != "" {
+      name
+    } else if positional < keys.length() {
+      let key = keys[positional]
+      positional += 1
+      key
+    } else {
+      fail("decode-audio: unsupported aformat option \{option}")
+    }
+    match key {
+      "sample_fmts" | "f" => formats = Some(pcm_parse_aformat_sample_formats(value))
+      "sample_rates" | "r" => rates = Some(pcm_parse_aformat_sample_rates(value))
+      "channel_layouts" | "cl" =>
+        layout = Some(pcm_parse_aformat_layouts(value))
+      _ => fail("decode-audio: unsupported aformat option \{option}")
+    }
+  }
+  match (formats, rates, layout) {
+    (None, None, Some(mask)) => Remap(mask)
+    (None, None, None) => fail("decode-audio: aformat needs channel_layouts")
+    _ => AFormat(formats~, rates~, layout~)
   }
 }
 
@@ -685,15 +1119,47 @@ fn pcm_parse_loop(options : String) -> PcmEdit raise {
 }
 
 ///|
+/// Split the `--af` chain on commas, with `\,` standing for a comma inside an
+/// option value (as FFmpeg's filtergraph escaping does for expressions).
+fn pcm_split_filter_chain(value : String) -> Array[String] {
+  let chars : Array[Char] = []
+  for char in value {
+    chars.push(char)
+  }
+  let out : Array[String] = []
+  let mut buf : Array[Char] = []
+  let mut i = 0
+  while i < chars.length() {
+    if chars[i] == '\\' &&
+      i + 1 < chars.length() &&
+      chars[i + 1] == ',' {
+      buf.push(',')
+      i += 2
+    } else if chars[i] == ',' {
+      out.push(String::from_array(buf))
+      buf = []
+      i += 1
+    } else {
+      buf.push(chars[i])
+      i += 1
+    }
+  }
+  out.push(String::from_array(buf))
+  out
+}
+
+///|
 fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
   let edits = []
-  for filter in value.split(",") {
-    let name = filter.to_owned()
+  for filter in pcm_split_filter_chain(value) {
+    let name = filter
     let (name, options) = if name == "atrim" ||
       name == "aresample" ||
       name == "areverse" ||
       name == "aloop" ||
       name == "afade" ||
+     name == "acrossfade" ||
+     name == "silencedetect" ||
       name == "aecho" ||
       name == "highpass" ||
       name == "lowpass" ||
@@ -705,6 +1171,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "treble" ||
       name == "lowshelf" ||
       name == "highshelf" ||
+     name == "tiltshelf" ||
+     name == "biquad" ||
       name == "acompressor" ||
       name == "agate" ||
       name == "sidechaincompress" ||
@@ -759,6 +1227,17 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       name == "anlmdn" ||
       name == "adeclick" ||
       name == "afftdn" ||
+      name == "afftfilt" ||
+      name == "adrc" ||
+      name == "superequalizer" ||
+      name == "apsyclip" ||
+      name == "aspectralstats" ||
+      name == "firequalizer" ||
+      name == "surround" ||
+      name == "headphone" ||
+     name == "arnndn" ||
+     name == "aeval" ||
+      name == "dialoguenhance" ||
       name == "afir" ||
       name == "adeclip" ||
       name == "anequalizer" ||
@@ -793,6 +1272,8 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "areverse" if options == "" => Reverse
       "aloop" => pcm_parse_loop(options)
       "afade" => pcm_parse_fade(options)
+     "acrossfade" => pcm_parse_acrossfade(options)
+     "silencedetect" => pcm_parse_silencedetect(options)
       "aecho" => pcm_parse_echo(options)
       "acompressor" | "agate" | "sidechaincompress" | "sidechaingate" =>
         pcm_parse_dynamics(name, options)
@@ -836,6 +1317,17 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "anlmdn" => pcm_parse_anlmdn(options)
       "adeclick" | "adeclip" => pcm_parse_adeclick(name, options)
       "afftdn" => pcm_parse_afftdn(options)
+      "afftfilt" => pcm_parse_afftfilt(options)
+      "adrc" => pcm_parse_adrc(options)
+      "superequalizer" => pcm_parse_superequalizer(options)
+      "apsyclip" => pcm_parse_apsyclip(options)
+      "aspectralstats" => pcm_parse_aspectralstats(options)
+      "firequalizer" => pcm_parse_firequalizer(options)
+      "surround" => pcm_parse_surround(options)
+      "headphone" => pcm_parse_headphone(options)
+     "arnndn" => pcm_parse_arnndn(options)
+     "aeval" => pcm_parse_aeval(options)
+      "dialoguenhance" => pcm_parse_dialoguenhance(options)
       "afir" => pcm_parse_afir(options)
       "anequalizer" => pcm_parse_anequalizer(options)
       "aiir" => pcm_parse_aiir(options)
@@ -866,7 +1358,7 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       "channelmap" => pcm_parse_channelmap(options)
       "channelsplit" => pcm_parse_channelsplit(options)
       "acrossover" => pcm_parse_acrossover(options)
-      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" | "lowshelf" | "highshelf" =>
+      "highpass" | "lowpass" | "equalizer" | "bandreject" | "bandpass" | "allpass" | "bass" | "treble" | "lowshelf" | "highshelf" | "tiltshelf" | "biquad" =>
         pcm_parse_biquad(name, options)
       "volume" => pcm_parse_volume(options)
       "asetrate" =>
@@ -887,8 +1379,13 @@ fn decode_audio_parse_edits(value : String) -> Array[PcmEdit] raise {
       edits.push(Resample(44100))
       edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
-    if edit is VirtualBass(..) || edit is APulsator(..) {
-      // virtualbass and apulsator negotiate stereo input only.
+    if edit is ARnndn(..) {
+      // arnndn accepts 48000 Hz only; the reference's aresample runs the
+      // rate conversion ahead of it.
+      edits.push(Resample(48000))
+    }
+   if edit is VirtualBass(..) || edit is APulsator(..) || edit is DialogueEnhance(..) {
+      // virtualbass, apulsator and dialoguenhance negotiate stereo input only.
       edits.push(Remap(@avfilter.AV_CH_LAYOUT_STEREO))
     }
     if edit is ExtraStereo(_, ..) ||
@@ -993,6 +1490,7 @@ fn decode_audio_apply_edits(
   integer_output~ : Bool,
   source_domain~ : PcmDomain? = None,
   sidechain~ : @avf.DecodedAudio? = None,
+  sidechains~ : Array[@avf.DecodedAudio] = [],
   bands~ : Array[Array[Array[Array[Double]]]] = [],
   crossover_wav_s16~ : Bool = false,
 ) -> @avf.DecodedAudio raise {
@@ -1022,11 +1520,23 @@ fn decode_audio_apply_edits(
   }
   let auto_formats = if edits.any(edit =>
     (edit is Biquad(filter) && filter.precision is None) ||
+    (edit is Volume(_, precision) && precision is VolumeFixed) ||
+    (edit is AFormat(formats~, ..) && formats is Some(_)) ||
     edit is AMultiply ||
     edit is AXCorrelate(..) ||
     edit is AAP(..) ||
     edit is ARLS(..) ||
     edit is AFftDn(..) ||
+    edit is AFftFilt(..) ||
+    edit is ADrc(..) ||
+    edit is SuperEqualizer(..) ||
+    edit is ApsyClip(..) ||
+    edit is AspectralStats(..) ||
+    edit is Firequalizer(..) ||
+    edit is Surround(_) ||
+    edit is Headphone(_) ||
+    edit is ARnndn(..) ||
+    edit is DialogueEnhance(..) ||
     edit is AFir(..) ||
     edit is Sdr(_) ||
     edit is AStats(..) ||
@@ -1035,6 +1545,18 @@ fn decode_audio_apply_edits(
     pcm_negotiate_formats(edits, source=source_format)
   } else {
     []
+  }
+  let aux_tracks : Array[@avf.DecodedAudio] = if !sidechains.is_empty() {
+    sidechains
+  } else if sidechain is Some(track) {
+    [track]
+  } else {
+    []
+  }
+  let single_sidechain : @avf.DecodedAudio? = if aux_tracks.length() == 1 {
+    Some(aux_tracks[0])
+  } else {
+    None
   }
   for index in 0..<edits.length() {
     let edit = edits[index]
@@ -1170,8 +1692,57 @@ fn decode_audio_apply_edits(
           samples,
           rate,
           domain~,
-          double=source_double && !edits[:index].any(edit => edit is Volume(_)),
+          double=source_double &&
+            !edits[:index].any(edit =>
+                edit is Volume(_, precision) && !(precision is VolumeDouble)
+              ),
         )
+      AcrossFade(inputs~, nb_samples~, duration~, overlap~, curve1~, curve2~) => {
+        guard aux_tracks.length() == inputs - 1 else {
+          fail(
+            "decode-audio: acrossfade needs \{inputs - 1} --sidechain input(s)",
+          )
+        }
+        let current_mask = if mask != 0U { mask } else { assumed }
+        let planes : Array[Array[Array[Double]]] = [samples]
+        for track in aux_tracks {
+          let resampled = track.resample_to(rate) catch {
+            error => fail("decode-audio: acrossfade input: \{error.message()}")
+          }
+          guard resampled.channels() == samples.length() else {
+            fail("decode-audio: acrossfade inputs need matching channel counts")
+          }
+          let track_mask = resampled.channel_mask()
+          guard track_mask == 0U || current_mask == 0U ||
+            track_mask == current_mask else {
+            fail("decode-audio: acrossfade inputs need matching channel layouts")
+          }
+          planes.push(resampled.samples())
+        }
+        let samples_count : Int64 = match duration {
+          Some(Microseconds(time)) if time != 0L =>
+            @avu.av_rescale(time, rate.to_int64(), 1000000L)
+          _ => nb_samples
+        }
+        guard samples_count >= 1L && samples_count <= 2147483647L else {
+          fail("decode-audio: acrossfade duration must be a positive sample count")
+        }
+        match
+          @avfilter.audio_acrossfade(
+            planes,
+            duration=samples_count.to_int(),
+            overlap~,
+            out_curve=curve1,
+            in_curve=curve2,
+          ) {
+          Ok(pcm) => Ok(pcm)
+          Err(error) => Err(error)
+        }
+      }
+      SilenceDetect(noise~, duration~, mono~) => {
+        decode_audio_silencedetect_apply(samples, rate, noise, duration, mono)
+        Ok(samples)
+      }
       Echo(taps, in_gain~, out_gain~) =>
         @avfilter.audio_echo(samples, taps, sample_rate=rate, in_gain~, out_gain~)
       Dynamics(effect) => effect.apply(samples, sample_rate=rate)
@@ -1186,7 +1757,7 @@ fn decode_audio_apply_edits(
         }
       }
       SidechainDynamics(effect, detector_gain) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: sidechaincompress and sidechaingate require --sidechain FILE")
         }
         let detector = track.resample_to(rate)
@@ -1547,6 +2118,158 @@ fn decode_audio_apply_edits(
           Err(error) => Err(error)
         }
       }
+      AFftFilt(real~, imag~, win_size~, win_func~, overlap~) =>
+        @avfilter.audio_afftfilt(
+          samples,
+          real~,
+          imag~,
+          win_size~,
+          win_func~,
+          overlap~,
+          sample_rate=rate,
+        )
+      ADrc(transfer~, attack~, release~, channels~) =>
+        @avfilter.audio_adrc(
+          samples,
+          transfer~,
+          attack~,
+          release~,
+          channels~,
+          channel_mask=if mask != 0U { mask } else { assumed },
+          sample_rate=rate,
+        )
+      SuperEqualizer(gains~) =>
+        @avfilter.audio_superequalizer(samples, gains~, sample_rate=rate)
+      ApsyClip(
+        level_in~,
+        level_out~,
+        clip~,
+        diff_only~,
+        adaptive~,
+        iterations~,
+        auto_level~,
+      ) =>
+        @avfilter.audio_apsyclip(
+          samples,
+          level_in~,
+          level_out~,
+          clip~,
+          diff_only~,
+          adaptive~,
+          iterations~,
+          auto_level~,
+          sample_rate=rate,
+        )
+      AspectralStats(win_size~, win_func~, overlap~, measure~) =>
+        match @avfilter.audio_aspectralstats(
+          samples,
+          win_size~,
+          win_func~,
+          overlap~,
+          measure~,
+          sample_rate=rate,
+        ) {
+          Ok(_) =>
+            Ok(
+              samples.map(plane =>
+                plane.map(value => Float::from_double(value).to_double())
+              ),
+            )
+          Err(error) => Err(error)
+        }
+      Firequalizer(
+        gain~,
+        gain_entry~,
+        delay~,
+        accuracy~,
+        wfunc~,
+        multi~,
+        scale~,
+        fft2~,
+        min_phase~,
+      ) =>
+        @avfilter.audio_firequalizer(
+          samples,
+          gain~,
+          gain_entry~,
+          delay~,
+          accuracy~,
+          wfunc~,
+          multi~,
+          scale~,
+          fft2~,
+          min_phase~,
+          channel_mask=if mask != 0U { mask } else { assumed },
+          sample_rate=rate,
+        )
+      Surround(options) =>
+        @avfilter.audio_surround(samples, options~, sample_rate=rate)
+      Headphone(options) => {
+        let input_mask = if mask != 0U { mask } else { assumed }
+        let hrirs : Array[Array[Array[Double]]] = []
+        for track in aux_tracks {
+          let resampled = track.resample_to(rate)
+          hrirs.push(resampled.samples())
+        }
+        match
+          @avfilter.audio_headphone(
+            samples,
+            hrirs,
+            options~,
+            channel_mask=input_mask,
+          ) {
+          Ok(result) => {
+            for warning in result.warnings {
+              pcm_stat_log("headphone", warning)
+            }
+            Ok(result.pcm)
+          }
+          Err(error) => Err(error)
+        }
+      }
+      Aeval(exprs~, channel_layout~) => {
+       let input_mask = if mask != 0U { mask } else { assumed }
+       match
+         @avfilter.audio_aeval(
+           samples,
+           exprs~,
+           channel_layout~,
+           input_mask~,
+           sample_rate=rate,
+         ) {
+         Ok(result) => {
+           let (pcm, out_mask) = result
+           mask = out_mask
+           Ok(pcm)
+         }
+         Err(error) => Err(error)
+       }
+     }
+     ARnndn(model~, mix~) => {
+        let model_text = @fs.read_file_to_string(model) catch {
+          _ => fail("decode-audio: arnndn failed to open model file: \{model}")
+        }
+        @avfilter.audio_arnndn(
+          samples,
+          model=model_text,
+          mix~,
+          sample_rate=rate,
+        )
+      }
+     DialogueEnhance(original~, enhance~, voice~) => {
+        let single = match auto_formats.get(index) {
+          Some(Some(FltP)) => true
+          _ => false
+        }
+        @avfilter.audio_dialoguenhance(
+          samples,
+          original~,
+          enhance~,
+          voice~,
+          single_precision=single,
+          sample_rate=rate,
+        )
+      }
       ADynEq(
         threshold~,
         dfrequency~,
@@ -1591,7 +2314,7 @@ fn decode_audio_apply_edits(
           },
         )
       ANLMS(order~, mu~, eps~, leakage~, output~, fourth~) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: anlms and anlmf require --sidechain FILE")
         }
         let detector = track.resample_to(rate)
@@ -1625,7 +2348,7 @@ fn decode_audio_apply_edits(
         @avfilter.audio_aiir(input, options~)
       }
       AAP(order~, projection~, mu~, delta~, output~, precision~) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: aap requires --sidechain FILE")
         }
         let detector = track.resample_to(rate)
@@ -1673,7 +2396,7 @@ fn decode_audio_apply_edits(
         out
       }
       ARLS(order~, lambda~, delta~, output~, precision~) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: arls requires --sidechain FILE")
         }
         let detector = track.resample_to(rate)
@@ -1844,7 +2567,7 @@ fn decode_audio_apply_edits(
         Ok(samples)
       }
       Sdr(measure) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: \{pcm_sdr_name(measure)} requires --sidechain FILE")
         }
         let other = track.resample_to(rate)
@@ -1867,7 +2590,7 @@ fn decode_audio_apply_edits(
         Ok(samples)
       }
       AMultiply => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: amultiply requires --sidechain FILE")
         }
         let detector = track.resample_to(rate)
@@ -1892,7 +2615,7 @@ fn decode_audio_apply_edits(
         maxp~,
         precision~,
       ) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: afir requires --sidechain FILE")
         }
         // With `irfmt=input` the reference's auto-inserted aresample spreads
@@ -1955,7 +2678,7 @@ fn decode_audio_apply_edits(
         )
       }
       AXCorrelate(size~, algo~) => {
-        guard sidechain is Some(track) else {
+        guard single_sidechain is Some(track) else {
           fail("decode-audio: axcorrelate requires --sidechain FILE")
         }
         let detector = track.resample_to(rate)
@@ -2190,10 +2913,48 @@ fn decode_audio_apply_edits(
           block_size=filter.block_size,
         )
       }
-      Volume(gain) => {
-        @avfilter.audio_volume(samples, gain)
-        Ok(samples)
-      }
+      Volume(gain, precision) =>
+        match precision {
+          VolumeFixed => {
+            let volume_format : @avfilter.AudioVolumeFormat = match auto_formats[index] {
+              Some(S16P) | Some(S16) => @avfilter.Int16
+              Some(S32P) | Some(S32) => @avfilter.Int32
+              Some(U8P) | Some(U8) => @avfilter.UInt8
+              _ =>
+                match domain {
+                  Unsigned8 => @avfilter.UInt8
+                  Signed16 => @avfilter.Int16
+                  Signed32 => @avfilter.Int32
+                  Floating => @avfilter.Int16
+                }
+            }
+            let target : PcmSampleFormat = match volume_format {
+              @avfilter.UInt8 => U8
+              @avfilter.Int16 => S16
+              @avfilter.Int32 => S32
+            }
+            let converted = if pcm_domain_sample_format(domain) == target {
+              samples
+            } else {
+              pcm_convert_samples_format(samples, domain, target)
+            }
+            @avfilter.audio_volume_fixed(converted, gain, volume_format)
+            domain = match volume_format {
+              @avfilter.UInt8 => Unsigned8
+              @avfilter.Int16 => Signed16
+              @avfilter.Int32 => Signed32
+            }
+            Ok(converted)
+          }
+          VolumeFloat => {
+            @avfilter.audio_volume(samples, gain)
+            Ok(samples)
+          }
+          VolumeDouble => {
+            @avfilter.audio_volume_double(samples, gain)
+            Ok(samples)
+          }
+        }
       SetRate(_) => Ok(samples)
       Tempo(tempo) =>
         @avfilter.audio_tempo(
@@ -2203,45 +2964,7 @@ fn decode_audio_apply_edits(
           sample_rate=rate,
         )
       Remap(mask_next) => {
-        let float_after = edits[index + 1:].any(later =>
-            later is Volume(_) || later is Biquad(_) || later is Dynamics(_) ||
-            later is SidechainDynamics(_, _) || later is Loudnorm(_) || later is Limit(_) ||
-            later is ExtraStereo(_, ..) || later is StereoWiden(..) || later is SoftClip(_, ..) ||
-            later is Tremolo(_, _) ||
-            later is Vibrato(_, _) ||
-            later is Chorus(_, ..) ||
-            later is Compand(_, _, _, ..) ||
-            later is Haas(_, _, _, ..) ||
-            later is StereoTools(_) ||
-            later is Crossfeed(..) ||
-            later is SpeechNorm(_) ||
-            later is Dynaudnorm(_) ||
-            later is Deesser(_, _, _, _) ||
-            later is Crystalizer(..) ||
-            later is AContrast(_) ||
-            later is ADenorm(..) ||
-            later is AIntegral(_) ||
-            later is VirtualBass(..) ||
-            later is CompensationDelay(..) ||
-            later is ACrusher(..) ||
-            later is ATilt(..) ||
-            later is AEmphasis(..) ||
-            later is ADecorrelate(..) ||
-            later is ASuperCut(..) ||
-            later is APulsator(..) ||
-            later is ASubBoost(..) ||
-            later is AExciter(..) ||
-            later is AFreqShift(..) ||
-            later is ADynamicsSmooth(..) ||
-            later is AFwtdn(..) ||
-            later is ANlmdn(..) ||
-            later is ADeclick(..) ||
-            later is AFftDn(..) ||
-            later is ANEqualizer(_) ||
-            later is ADynEq(..) ||
-            later is MCompand(_) ||
-            later is ANLMS(..)
-        )
+        let float_after = edits[index + 1:].any(pcm_edit_keeps_float)
         pcm_remap_layout(
           samples,
           if mask == 0U { assumed } else { mask },
@@ -2250,6 +2973,61 @@ fn decode_audio_apply_edits(
           integer_output,
           float_after~,
         )
+      }
+      AFormat(formats~, rates~, layout~) => {
+        let mut next = samples
+        let mut next_domain = domain
+        let chosen_format : PcmSampleFormat? = match formats {
+          Some(list) =>
+            match auto_formats[index] {
+              Some(format) => Some(format)
+              None => Some(pcm_pick_format(list, pcm_domain_sample_format(domain)))
+            }
+          None => None
+        }
+        if chosen_format is Some(target) {
+          next = pcm_convert_samples_format(next, domain, target)
+          next_domain = pcm_sample_format_domain(target)
+        }
+        if rates is Some(list) {
+          let mut chosen = rate
+          let mut best_diff = 2147483647
+          let mut found = false
+          for candidate in list {
+            let diff = (candidate - rate).abs()
+            if !found || diff < best_diff {
+              found = true
+              best_diff = diff
+              chosen = candidate
+            }
+          }
+          if chosen != rate {
+            let resampled = audio
+              .with_pcm_layout(next, sample_rate=rate, channel_mask=mask)
+              .resample_to(chosen)
+            next = resampled.samples()
+            rate = chosen
+            next_domain = Floating
+          }
+        }
+        if layout is Some(mask_next) && mask != mask_next {
+          let float_after = next_domain is Floating ||
+            edits[index + 1:].any(pcm_edit_keeps_float)
+          match pcm_remap_layout(
+            next,
+            if mask == 0U { assumed } else { mask },
+            mask_next,
+            next_domain,
+            integer_output,
+            float_after~,
+          ) {
+            Ok(value) => next = value
+            Err(error) => fail("decode-audio: \{error}")
+          }
+          mask = mask_next
+        }
+        domain = next_domain
+        Ok(next)
       }
       Resample(next) => {
         let target = if next == 0 { rate } else { next }
@@ -2277,12 +3055,16 @@ fn decode_audio_apply_edits(
           Int32 => Signed32
           _ => Floating
         }
-      Volume(_) | Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | StereoTools(_) | Crossfeed(..) | Deesser(_, _, _, _) | SpeechNorm(_) | Dynaudnorm(_) | SoftClip(_, ..)
+      Volume(_, precision) =>
+        if !(precision is VolumeFixed) {
+          domain = Floating
+        }
+      Dynamics(_) | SidechainDynamics(_, _) | Loudnorm(_) | Limit(_) | ExtraStereo(_, ..) | StereoWiden(..) | StereoTools(_) | Crossfeed(..) | Deesser(_, _, _, _) | SpeechNorm(_) | Dynaudnorm(_) | SoftClip(_, ..)
       | Tremolo(_, _) | Vibrato(_, _) | Chorus(_, ..) | Compand(_, _, _, ..) =>
         domain = Floating
       Crystalizer(..) | AContrast(_) | ADenorm(..) | AIntegral(_) | CompensationDelay(..) | ACrusher(..) | ATilt(..) | AEmphasis(..) | ADecorrelate(..) | ASuperCut(..)
       | APulsator(..) | ASubBoost(..) | AExciter(..) | AFreqShift(..)
-      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ADeclick(..) | AFftDn(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) | AFir(..) =>
+      | ADynamicsSmooth(..) | AFwtdn(..) | ANlmdn(..) | ADeclick(..) | AFftDn(..) | AFftFilt(..) | ADrc(..) | SuperEqualizer(..) | ApsyClip(..) | AspectralStats(..) | Firequalizer(..) | ANEqualizer(_) | ADynEq(..) | MCompand(_) | ANLMS(..) | ARLS(..) | AFir(..) | ARnndn(..) =>
         domain = Floating
       // aiir forces the sample format of its links to its precision.
       AIir(options) =>
@@ -2296,6 +3078,19 @@ fn decode_audio_apply_edits(
         domain = Floating
         mask = @avfilter.AV_CH_LAYOUT_2POINT1
       }
+      DialogueEnhance(..) => {
+        domain = Floating
+        mask = @avfilter.AV_CH_LAYOUT_3POINT0
+      }
+      Surround(options) => {
+        domain = Floating
+        mask = options.chl_out
+      }
+      Headphone(_) => {
+        domain = Floating
+        mask = @avfilter.AV_CH_LAYOUT_STEREO
+      }
+      Aeval(..) => domain = Floating
       Earwax => domain = Signed16
       DcShift(..) => domain = Signed32
       Resample(next) => if next != 0 && next != previous_rate { domain = Floating }
@@ -2316,13 +3111,18 @@ fn decode_audio_apply_edits(
     )
   }
   let result = audio.with_pcm_layout(samples, sample_rate=rate, channel_mask=mask)
-  if sidechain is Some(track) && track.read_error() != "" {
-    let message = "sidechain: " + track.read_error()
-    let read_error = if result.read_error() == "" {
-      message
-    } else {
-      result.read_error() + "\n" + message
+  let mut read_error = result.read_error()
+  for track in aux_tracks {
+    if track.read_error() != "" {
+      let message = "sidechain: " + track.read_error()
+      read_error = if read_error == "" {
+        message
+      } else {
+        read_error + "\n" + message
+      }
     }
+  }
+  if read_error != result.read_error() {
     result.with_pcm_samples(samples, read_error~)
   } else {
     result

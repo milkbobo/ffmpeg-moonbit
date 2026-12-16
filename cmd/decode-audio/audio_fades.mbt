@@ -161,3 +161,77 @@ fn decode_audio_apply_fades(
   }
   audio.with_pcm_samples(samples)
 }
+
+///|
+fn decode_audio_acrossfade_curve(value : String) -> @avfilter.FadeCurve raise {
+  if @avfilter.FadeCurve::from_name(value) is Some(curve) {
+    return curve
+  }
+  let index = pcm_filter_int("acrossfade", "curve", value, -1, 22)
+  let curve : @avfilter.FadeCurve = match index {
+    -1 => NoFade
+    0 => Linear
+    1 => QuarterSine
+    2 => ExponentialSine
+    3 => HalfSine
+    4 => Logarithmic
+    5 => InvertedParabola
+    6 => Quadratic
+    7 => Cubic
+    8 => SquareRoot
+    9 => CubeRoot
+    10 => Parabola
+    11 => Exponential
+    12 => InvertedQuarterSine
+    13 => InvertedHalfSine
+    14 => DoubleExponentialSeat
+    15 => DoubleExponentialSigmoid
+    16 => LogisticSigmoid
+    17 => Sinc
+    18 => InvertedSinc
+    19 => Quartic
+    20 => QuarticRoot
+    21 => SquaredQuarterSine
+    _ => SquaredHalfSine
+  }
+  curve
+}
+
+///|
+fn pcm_parse_acrossfade(options : String) -> PcmEdit raise {
+  let filter = "acrossfade"
+  let mut inputs = 2
+  let mut nb_samples = 44100L
+  let mut duration : PcmEditAmount? = None
+  let mut overlap = true
+  let mut curve1 : @avfilter.FadeCurve = Linear
+  let mut curve2 : @avfilter.FadeCurve = Linear
+  let keys = ["inputs", "nb_samples", "duration", "overlap", "curve1", "curve2"]
+  for pair in pcm_effect_options(filter, options, keys) {
+    let (key, value) = pair
+    match key {
+      "inputs" | "n" =>
+        inputs = pcm_filter_int(filter, key, value, 1, 2147483647)
+      "nb_samples" | "ns" =>
+        nb_samples = pcm_filter_int(filter, key, value, 1, 214748364).to_int64()
+      "duration" | "d" => {
+        let amount = pcm_edit_seconds(value)
+        match amount {
+          Microseconds(time) =>
+            if time < 0L || time > 60000000L {
+              fail(
+                "decode-audio: acrossfade duration must be between 0 and 60000000 microseconds",
+              )
+            }
+          _ => ()
+        }
+        duration = Some(amount)
+      }
+      "overlap" | "o" => overlap = pcm_parse_bool(filter, value)
+      "curve1" | "c1" => curve1 = decode_audio_acrossfade_curve(value)
+      "curve2" | "c2" => curve2 = decode_audio_acrossfade_curve(value)
+      _ => fail("decode-audio: unsupported \{filter} option \{key}")
+    }
+  }
+  AcrossFade(inputs~, nb_samples~, duration~, overlap~, curve1~, curve2~)
+}

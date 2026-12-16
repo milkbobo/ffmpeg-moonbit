@@ -181,3 +181,107 @@ test "biquads parse their block size" {
   }
   assert_eq(filter.block_size, 0)
 }
+
+///|
+test "tiltshelf parses its shelf options and default settings" {
+  guard decode_audio_parse_edits(
+      "tiltshelf=3000:q:0.5:6:1:0.75:n=1:r=f64:transform=zdf:blocksize=16",
+    )[:]
+    is [Biquad(tilt)] else {
+    fail("expected a tiltshelf filter")
+  }
+  guard tilt.kind is TiltShelf(1, tilt_gain) else {
+    fail("expected a tiltshelf filter")
+  }
+  assert_eq(tilt_gain, 6.0)
+  assert_eq(tilt.frequency, 3000.0)
+  assert_true(tilt.width_type is QFactor)
+  assert_eq(tilt.width, 0.5)
+  assert_eq(tilt.mix, 0.75)
+  assert_true(tilt.normalize)
+  assert_true(tilt.precision is Some(Double))
+  assert_true(tilt.transform is ZeroDelay)
+  assert_eq(tilt.block_size, 16)
+  guard decode_audio_parse_edits("tiltshelf")[:] is [Biquad(default_tilt)] else {
+    fail("expected a default tiltshelf filter")
+  }
+  assert_true(default_tilt.kind is TiltShelf(2, 0.0))
+  assert_eq(default_tilt.frequency, 3000.0)
+  assert_eq(default_tilt.width, 0.5)
+  assert_eq(default_tilt.mix, 1.0)
+  assert_true(!default_tilt.normalize)
+  assert_true(default_tilt.precision is None)
+  assert_true(default_tilt.transform is DirectFormI)
+  assert_eq(default_tilt.block_size, 0)
+}
+
+///|
+test "biquad parses raw coefficients and positional options" {
+  guard decode_audio_parse_edits(
+      "biquad=a0=2:a1=-0.5:a2=0.25:b0=1:b1=-0.25:b2=0.125:mix=0.75:normalize=1:transform=svf:precision=f32:blocksize=8",
+    )[:]
+    is [Biquad(raw)] else {
+    fail("expected a raw biquad filter")
+  }
+  guard raw.kind is Biquad(a0~, a1~, a2~, b0~, b1~, b2~) else {
+    fail("expected a raw biquad filter")
+  }
+  assert_eq(a0, 2.0)
+  assert_eq(a1, -0.5)
+  assert_eq(a2, 0.25)
+  assert_eq(b0, 1.0)
+  assert_eq(b1, -0.25)
+  assert_eq(b2, 0.125)
+  assert_eq(raw.mix, 0.75)
+  assert_true(raw.normalize)
+  assert_true(raw.transform is StateVariable)
+  assert_true(raw.precision is Some(Float))
+  assert_eq(raw.block_size, 8)
+  guard decode_audio_parse_edits("biquad=2:-0.5:0.25:1:-0.25:0.125:0.75:all:0:latt:f64:4")[:]
+    is [Biquad(pos)] else {
+    fail("expected a positional raw biquad filter")
+  }
+  guard pos.kind is Biquad(a0~, a1~, a2~, b0~, b1~, b2~) else {
+    fail("expected a raw biquad filter")
+  }
+  assert_eq(a0, 2.0)
+  assert_eq(a1, -0.5)
+  assert_eq(a2, 0.25)
+  assert_eq(b0, 1.0)
+  assert_eq(b1, -0.25)
+  assert_eq(b2, 0.125)
+  assert_eq(pos.mix, 0.75)
+  assert_true(!pos.normalize)
+  assert_true(pos.transform is Lattice)
+  assert_true(pos.precision is Some(Double))
+  assert_eq(pos.block_size, 4)
+  guard decode_audio_parse_edits("biquad")[:] is [Biquad(default_raw)] else {
+    fail("expected a default raw biquad filter")
+  }
+  guard default_raw.kind is Biquad(a0~, a1~, a2~, b0~, b1~, b2~) else {
+    fail("expected a raw biquad filter")
+  }
+  assert_eq(a0, 1.0)
+  assert_eq(a1, 0.0)
+  assert_eq(a2, 0.0)
+  assert_eq(b0, 0.0)
+  assert_eq(b1, 0.0)
+  assert_eq(b2, 0.0)
+}
+
+///|
+test "tiltshelf and biquad reject bad options" {
+  let bad = [
+    "tiltshelf=p=3", "tiltshelf=g=901", "tiltshelf=unknown=1",
+    "biquad=a0=2147483648", "biquad=unknown=1", "biquad=a0=bad",
+  ]
+  for chain in bad {
+    let mut rejected = false
+    ignore(decode_audio_parse_edits(chain)) catch {
+      _ => rejected = true
+    }
+    if !rejected {
+      fail("\{chain} should have been rejected")
+    }
+  }
+}
