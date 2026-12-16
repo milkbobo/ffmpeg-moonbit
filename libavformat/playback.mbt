@@ -246,6 +246,8 @@ fn playback_mov_video_codec(fourcc : String) -> String {
     "WMV2" | "wmv2" | "GXVE" | "gxve" => "wmv2"
     "rv10" | "RV10" => "rv10"
     "rv20" | "RV20" => "rv20"
+    "rv30" | "RV30" => "rv30"
+    "rv40" | "RV40" => "rv40"
     "MPG4" | "mpg4" | "MP41" | "mp41" => "msmpeg4v1"
     "MP42" | "mp42" | "DIV2" | "div2" => "msmpeg4v2"
     "MP43" | "mp43" | "DIV3" | "div3" | "DIV4" | "div4" | "DIV5" |
@@ -7220,6 +7222,7 @@ pub(all) enum VideoDec {
   Theora(@theora.TheoraDecoder)
   Wmv(@wmv.WmvDecoder)
   Rv(@realvideo.RvDecoder)
+  Rv34(@realvideo.Rv34Decoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -7545,6 +7548,42 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     }
     {
       dec: Rv(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "rv30" => {
+    let extradata = match info.extradata {
+      Some(v) => v
+      None => raise UnsupportedCodec("rv30 without extradata")
+    }
+    let dec = @realvideo.Rv34Decoder::new_rv30(
+      info.width, info.height, extradata,
+    )
+    if dec.error_count() > 0 {
+      raise DecodeError("rv30: invalid extradata or dimensions")
+    }
+    {
+      dec: Rv34(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "rv40" => {
+    let extradata = match info.extradata {
+      Some(v) => v
+      None => b""
+    }
+    let dec = @realvideo.Rv34Decoder::new_rv40(
+      info.width, info.height, extradata,
+    )
+    if dec.error_count() > 0 {
+      raise DecodeError("rv40: invalid dimensions")
+    }
+    {
+      dec: Rv34(dec),
       width: info.width,
       height: info.height,
       pending: [],
@@ -8028,6 +8067,15 @@ pub fn VideoDecoder::decode(
      }
      frames
    }
+   Rv34(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
    Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
@@ -8143,6 +8191,15 @@ pub fn VideoDecoder::finish_video(
       frames
     }
     Rv(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.flush() {
+        frames.push({
+          data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+        })
+      }
+      frames
+    }
+    Rv34(dec) => {
       let frames : Array[VideoFrame] = []
       for f in dec.flush() {
         frames.push({

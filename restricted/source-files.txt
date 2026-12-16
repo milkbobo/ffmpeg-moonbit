@@ -420,7 +420,16 @@ restricted/video_decode/realvideo/realvideo.mbt
 restricted/video_decode/realvideo/realvideo_bits.mbt
 restricted/video_decode/realvideo/realvideo_dsp.mbt
 restricted/video_decode/realvideo/realvideo_mb.mbt
+restricted/video_decode/realvideo/realvideo_rv34.mbt
+restricted/video_decode/realvideo/realvideo_rv34_dsp.mbt
+restricted/video_decode/realvideo/realvideo_rv34_lf.mbt
+restricted/video_decode/realvideo/realvideo_rv34_mb.mbt
+restricted/video_decode/realvideo/realvideo_rv34_mv.mbt
+restricted/video_decode/realvideo/realvideo_rv34_pred.mbt
+restricted/video_decode/realvideo/realvideo_rv34_vlc.mbt
+restricted/video_decode/realvideo/realvideo_rv34_wbtest.mbt
 restricted/video_decode/realvideo/realvideo_tables.mbt
+restricted/video_decode/realvideo/realvideo_tables34.mbt
 restricted/video_decode/realvideo/realvideo_wbtest.mbt
 restricted/video_decode/theora/moon.pkg
 restricted/video_decode/theora/theora.mbt

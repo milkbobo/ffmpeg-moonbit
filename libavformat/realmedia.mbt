@@ -17,7 +17,9 @@
 ///   RealVideo streams keep their frame boundaries and 9-byte slice table,
 ///   and so that interleaved files are walked correctly; the RealVideo
 ///   decoders are not part of this port. Video packets carry the timestamps
-///   of their records. FFmpeg additionally runs RV30 / RV40 through the
+///   of their records. The RV10/RV20/RV30/RV40 decoders live in the
+///   `restricted/video_decode/realvideo` package and are wired through
+///   `VideoDecoder`; FFmpeg additionally runs RV30 / RV40 through the
 ///   `rv34` parser, which rewrites the packet timestamps from the 13-bit
 ///   picture timestamps of the bitstream (B-frames do not carry usable ones
 ///   in the records); that is not reproduced here.

@@ -244,6 +244,8 @@ fn avi_video_codec_name(tag : UInt32) -> String {
     "WMV2" | "wmv2" | "GXVE" | "gxve" => "wmv2"
     "RV10" | "rv10" => "rv10"
     "RV20" | "rv20" => "rv20"
+    "RV30" | "rv30" => "rv30"
+    "RV40" | "rv40" => "rv40"
     "MPG4" | "mpg4" | "MP41" | "mp41" => "msmpeg4v1"
     "MP42" | "mp42" | "DIV2" | "div2" => "msmpeg4v2"
     "MP43" | "mp43" | "DIV3" | "div3" | "DIV4" | "div4" | "DIV5" |
