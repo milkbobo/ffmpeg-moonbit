@@ -216,6 +216,9 @@ fn avi_get_duration(ast : AviStreamState, len : Int32) -> Int64 {
 
 ///|
 fn avi_video_codec_name(tag : UInt32) -> String {
+  if tag == 1U || tag == 2U {
+    return "msrle"
+  }
   let s = avi_fourcc_str(tag)
   match s {
     "H264" | "h264" | "X264" | "x264" | "avc1" | "AVC1" => "h264"
@@ -224,7 +227,36 @@ fn avi_video_codec_name(tag : UInt32) -> String {
     "VP90" | "vp09" => "vp9"
     "AV01" | "av01" => "av1"
     "MPNG" | "PNG " => "png"
-    "FMP4" | "XVID" | "xvid" | "DIVX" | "DX50" => "mpeg4"
+    "H261" | "h261" => "h261"
+    "H263" | "h263" | "M263" | "m263" | "U263" | "u263" | "L263" |
+    "l263" | "S263" | "s263" | "D263" | "d263" | "i263" | "I263" =>
+      "h263"
+    "FLV1" | "flv1" => "flv1"
+    "CVID" | "cvid" => "cinepak"
+   "RLE " | "rle " => "qtrle"
+   "RPZA" | "rpza" => "rpza"
+   "SMC " | "smc " | "SMC" | "smc" => "smc"
+    "mrle" | "MRLE" => "msrle"
+    "msvc" | "MSVC" | "cram" | "CRAM" | "wham" | "WHAM" => "msvideo1"
+    "tscc" | "TSCC" => "camtasia"
+    "8BPS" | "8bps" => "8bps"
+    "WMV1" | "wmv1" => "wmv1"
+    "WMV2" | "wmv2" | "GXVE" | "gxve" => "wmv2"
+    "RV10" | "rv10" => "rv10"
+    "RV20" | "rv20" => "rv20"
+    "MPG4" | "mpg4" | "MP41" | "mp41" => "msmpeg4v1"
+    "MP42" | "mp42" | "DIV2" | "div2" => "msmpeg4v2"
+    "MP43" | "mp43" | "DIV3" | "div3" | "DIV4" | "div4" | "DIV5" |
+    "div5" | "DIV6" | "div6" | "MPG3" | "mpg3" | "DVX3" | "dvx3" |
+    "AP41" | "ap41" | "COL1" | "col1" | "COL0" | "col0" | "3IVD" |
+    "3ivd" => "msmpeg4v3"
+   "FMP4" | "XVID" | "xvid" | "DIVX" | "DX50" => "mpeg4"
+    "VP31" | "VP30" | "vp31" | "vp30" => "vp3"
+    "theo" | "THEO" => "theora"
+    "dvsd" | "DVSD" | "dvhd" | "DVHD" | "dvh1" | "DVH1" | "dvsl" |
+    "DVSL" | "dv25" | "DV25" | "dv50" | "DV50" | "cdvc" | "CDVC" |
+    "CDVH" | "CDV5" | "dvc " | "DVC " | "dvcs" | "DVCS" | "dvis" |
+    "DVIS" | "pdvc" | "PDVC" | "SL25" | "SLDV" | "AVd1" => "dvvideo"
     "mpg1" | "MPG1" | "PIM1" => "mpeg1video"
     "mpg2" | "MPG2" | "MPEG" | "PIM2" | "EM2V" | "mpgv" => "mpeg2video"
     "I420" | "IYUV" | "YV12" | "YUY2" | "UYVY" => "rawvideo"

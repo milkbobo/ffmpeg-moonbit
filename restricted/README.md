@@ -19,6 +19,13 @@
 | `audio_encode` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、经典 aptX |
 | `wav_decode`、`wav_encode` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `format_shared` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 元数据、RIFF/MOV 标签表、RawVideo/Y4M 与文本字幕数据结构 |
+| `video_decode/h261`、`video_decode/h263` | 仅视频解码 | H.261、H.263（基线/H.263+ 常用模式）与 FLV1（Sorenson Spark）8-bit 4:2:0 解码，输出 yuv420p 平面 |
+| `video_decode/legacy` | 仅视频解码 | Cinepak（v1/v4 码本与矢量）、QuickTime Animation（QTRLE 1/2/4/8/16/24/32 bpp）、RPZA（RGB555 块）、SMC（PAL8 块）、Microsoft RLE（4/8/24 bpp）、Microsoft Video 1（8/16 bpp）、TechSmith TSCC/Camtasia（zlib + MS RLE，8/16/24/32 bpp）、QuickTime 8BPS（8/24/32 bpp 平面 RGB），输出 rgb24 |
+| `video_decode/mpeg4` | 仅视频解码 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile 常用子集）：VOL/VOP、I/P/B、MPEG/H.263 量化、DC/AC 预测、16x16/8x8 MC、B direct，输出 yuv420p |
+| `video_decode/dv` | 仅视频解码 | DV/DVCPRO（DV25/DV50/DV100）：全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与多级 DV 位流池 |
+| `video_decode/theora` | 仅视频解码 | Theora（8-bit yuv420p/yuv422p/yuv444p）与 On2 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；拒绝 VP4 与 10-bit Theora |
+| `video_decode/wmv` | 仅视频解码 | Microsoft MPEG-4 v1/v2/v3（MSMPEG4/DivX 3）、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P、DC/AC 预测、半像素/四分之一像素 mspel MC、WMV2 8x4/4x8 ABT 与可选环路滤波；未移植 IntraX8（j_type） |
+| `video_decode/realvideo` | 仅视频解码 | RealVideo 1.0（RV10 v1/v3）与 RealVideo 2.0（RV20，含 AIC、modified quant、H.263 环路滤波与 B 帧 direct/双向预测）：8-bit 4:2:0 I/P/B、切片表、RPR 分辨率切换；拒绝 RV10 OBMC、4MV 与 PB 帧 |
 | `format_decode` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、AEA（ATRAC1）、通用 IVF、LXF、SWF（PCM、Flash ADPCM、MP3）、image2、Y4M 读取、SRT/WebVTT 解析 |
 | `format_encode` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成 |
 | `shared` | 双向编解码公共件 | 框架类型、CRC/MD5/Base64/Bessel、BitReader/BitWriter/TtaBits/VlcBook、DEFLATE、IDCT/DCT、JPEG/GIF 公共件、各音频核心件与码表、AVLFG、KBD 窗及 `gsm.COPYRIGHT` |
@@ -40,7 +47,11 @@ moon build --target wasm --release --target-dir _build/restricted restricted/cmd
 
 # 仅解码 / 解复用方向（零编码/复用 .core）
 moon build --target wasm --release --target-dir _build/decode \
-  restricted/image_decode restricted/audio_decode restricted/wav_decode restricted/format_decode
+  restricted/image_decode restricted/audio_decode restricted/wav_decode \
+  restricted/format_decode restricted/video_decode/dv restricted/video_decode/h261 \
+  restricted/video_decode/h263 restricted/video_decode/legacy restricted/video_decode/mpeg4 \
+  restricted/video_decode/theora restricted/video_decode/wmv \
+  restricted/video_decode/realvideo
 
 # 仅编码 / 复用方向（零解码/解复用 .core）
 moon build --target wasm --release --target-dir _build/encode \

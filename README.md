@@ -78,6 +78,14 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | H.264、HEVC（H.265） | 已实现 I/P/B 帧；H.264 支持裸 Annex B（`.h264`/`.264`/`.avc`）探测、按访问单元分包和抽帧 | 已实现，可输出 MP4 |
 | AV1 | 已实现关键帧、帧间帧及 film grain 等工具 | 已实现关键帧、帧间帧、多参考帧、per-SB 64x64/32x32 分割与 NEARMV 栈复用，目标码率控制待实现 |
 | MPEG-1/2 视频 | 已实现 8 位 4:2:0/4:2:2/4:4:4、帧/场图像、I/P/B。裸流（`.m1v`、`.m2v`）、MPEG-PS/VOB、MPEG-TS、AVI 和逐帧封装的 MPEG-2 MXF OP1a 可直接播放和抽帧 | 无编码器；封装器可原样写入已有码流 |
+| H.261 | 已实现 QCIF/CIF、I/P 帧、半像素运动补偿与环路滤波 | 未实现 |
+| H.263 / FLV1（Sorenson Spark） | 已实现基线 H.263 与 FLV1 8-bit 4:2:0（I/P 帧、半像素运动补偿、UMV、modified quant、loop filter；不含 OBMC/4MV、AIC、PB/B 帧） | 未实现 |
+| Cinepak / QTRLE / RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 已实现 Cinepak（v1/v4）、QuickTime Animation（1/2/4/8/16/24/32 bpp）、RPZA、SMC、Microsoft RLE、Microsoft Video 1、TechSmith TSCC/Camtasia（zlib）、QuickTime 8BPS，输出 rgb24 | 未实现 |
+| MPEG-4 Part 2 Visual（DivX/Xvid） | 已实现 Simple/Advanced Simple Profile 常用子集：VOL/VOP、I/P/B 帧、MPEG/H.263 量化、帧内 DC/AC 预测、16x16/8x8 运动补偿、B 帧 direct 模式，输出 yuv420p；未实现 GMC/静态雪碧图、四分之一像素、数据分区、RVLC、可分级与错误隐藏 | 未实现 |
+| DV / DVCPRO（DV25/DV50/DV100） | 已实现 FFmpeg 全部 9 个 DV profile：8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与跨块/跨宏块 DV 位流池；错误隐藏重试未实现 | 未实现 |
+| Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，未实现 VP4、10-bit Theora 与 Ogg/Theora 视频解复用播放 | 未实现 |
+| MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 已实现 8-bit 4:2:0 I/P、DC/AC 预测、半像素与 WMV2 mspel 运动补偿、WMV2 8x4/4x8 ABT 与可选环路滤波；支持 AVI/MOV/Matroska 标签与 Matroska VfW extradata，未实现 WMV2 IntraX8 | 未实现 |
+| RealVideo 1.0 / 2.0（RV10 / RV20） | 已实现 8-bit 4:2:0 RV10（v1/v3 DC）与 RV20（AIC、modified quant、H.263 环路滤波、B 帧 direct/双向预测、RPR）；支持 RealMedia 切片表与 AVI/MOV/Matroska 标签，未实现 RV10 OBMC、4MV 与 PB 帧 | 未实现 |
 | VP9 | 已实现 Profile 0–3 | 未实现 |
 | MJPEG、PNG/APNG | 已实现，MJPEG 支持部分格式 | 已实现 8 位 baseline MJPEG，以及 8/16 位 PNG 和全画幅 APNG |
 | AAC | 裸 ADTS（`.aac`、`.adts`）、MPEG-TS、WAV、Wave64 和 IEC 61937 支持播放单原始数据块的 AAC-LC 和 HE-AAC v1/v2。MP4、CAF 和 Matroska 支持 AAC-LC。裸 LOAS（`.loas`、`.latm`）、WAV 标签 `0x1602` 和 MPEG-TS 类型 `0x11` 支持 AAC-LC LATM | 支持 AAC-LC 编码和 MP4、CAF、Matroska、FLV、ADTS、LOAS 及 MPEG-TS 导出，可将连续 ADTS 帧重封装为 `.spdif` |

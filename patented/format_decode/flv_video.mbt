@@ -54,10 +54,15 @@ pub fn flv_video_head(
     "av1"
   } else if enhanced && fourcc == b"vp09" {
     "vp9"
+  } else if !enhanced && legacy_id == 2 {
+    "flv1"
   } else {
     return Err("flv: unsupported video codec")
   }
   let keyframe = (flags & 0x70) == 0x10
+  if codec == "flv1" {
+    return Ok(Some({ codec, pkt_type: 1, pos: body + 1, keyframe, has_cts: false }))
+  }
   let h26x_like = codec == "h264" || codec == "hevc"
   if !enhanced {
     if pos >= end {

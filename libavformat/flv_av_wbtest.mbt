@@ -256,13 +256,13 @@ test "flv av: Annex B becomes length-prefixed like ff_nal_parse_units_buf" {
 ///|
 test "flv av: unsupported streams are rejected with a specific error" {
   // The video sequence header at offset 320 carries flags 0x17 (key frame,
-  // codec id 7). Codec id 2 is Sorenson H.263, which has no decoder here.
+  // codec id 7). Codec id 4 is VP6, which has no decoder here.
   let bytes = flv_ref_bytes(flv_ref_h264_aac).to_array()
   assert_eq(bytes[331], 0x17)
-  bytes[331] = 0x12
+  bytes[331] = 0x14
   match av_flv_open(Bytes::from_array(bytes)) {
     Err(e) => assert_eq(e, "flv: unsupported video codec")
-    Ok(_) => fail("Sorenson H.263 tag was accepted")
+    Ok(_) => fail("VP6 tag was accepted")
   }
   // A file without video is left to the audio demuxer (`MediaFile::open`
   // falls back to it when this returns an error).

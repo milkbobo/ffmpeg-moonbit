@@ -232,8 +232,29 @@ fn playback_mov_video_codec(fourcc : String) -> String {
     "hvc1" | "hev1" => "hevc"
     "vp09" => "vp9"
     "av01" => "av1"
+    "mp4v" => "mpeg4"
     "jpeg" => "mjpeg"
     "png " => "png"
+    "h263" | "s263" | "H263" | "S263" => "h263"
+    "h261" | "H261" => "h261"
+    "flv1" | "FLV1" => "flv1"
+    "cvid" | "CVID" => "cinepak"
+    "rle " | "RLE " => "qtrle"
+    "rpza" | "RPZA" => "rpza"
+    "smc " | "SMC " => "smc"
+    "WMV1" | "wmv1" => "wmv1"
+    "WMV2" | "wmv2" | "GXVE" | "gxve" => "wmv2"
+    "rv10" | "RV10" => "rv10"
+    "rv20" | "RV20" => "rv20"
+    "MPG4" | "mpg4" | "MP41" | "mp41" => "msmpeg4v1"
+    "MP42" | "mp42" | "DIV2" | "div2" => "msmpeg4v2"
+    "MP43" | "mp43" | "DIV3" | "div3" | "DIV4" | "div4" | "DIV5" |
+    "div5" | "DIV6" | "div6" | "MPG3" | "mpg3" | "DVX3" | "dvx3" |
+    "AP41" | "ap41" | "COL1" | "col1" | "COL0" | "col0" | "3IVD" |
+    "3ivd" => "msmpeg4v3"
+    "dvcp" | "dvc " | "dvlp" | "dvl " | "dvpp" | "dv5p" | "dv5n" |
+    "AVdv" | "AVd1" | "dvhq" | "dvhp" | "dvh2" | "dvh4" | "dvh5" |
+    "dvh6" | "dvh3" => "dvvideo"
     other => other
   }
 }
@@ -7184,6 +7205,21 @@ pub(all) enum VideoDec {
   Vp9(@libavcodec.Vp9Decoder)
   Av1(@libavcodec.Av1Decoder)
   Mpeg12(@mpeg12.Mpeg12Decoder)
+  H261(@h261.H261Decoder)
+  H263(@h263.H263Decoder)
+  Cinepak(@legacy.CinepakDecoder)
+  Qtrle(@legacy.QtrleDecoder)
+  Rpza(@legacy.RpzaDecoder)
+  Smc(@legacy.SmcDecoder)
+  Msrle(@legacy.MsrleDecoder)
+  Msvideo1(@legacy.Msvideo1Decoder)
+  Camtasia(@legacy.TsccDecoder)
+  EightBps(@legacy.EightBpsDecoder)
+  Mpeg4(@mpeg4.Mpeg4Decoder)
+  Dv(@dv.DvDecoder)
+  Theora(@theora.TheoraDecoder)
+  Wmv(@wmv.WmvDecoder)
+  Rv(@realvideo.RvDecoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -7306,7 +7342,215 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
         height: info.height,
         pending: [],
       }
-    "jpegls" =>
+    "h261" =>
+      {
+        dec: H261(@h261.H261Decoder::new()),
+        width: info.width,
+        height: info.height,
+        pending: [],
+      }
+    "h263" | "h263p" =>
+      {
+        dec: H263(@h263.H263Decoder::new()),
+        width: info.width,
+        height: info.height,
+        pending: [],
+      }
+    "flv1" =>
+      {
+        dec: H263(@h263.H263Decoder::new_flv1()),
+        width: info.width,
+        height: info.height,
+        pending: [],
+      }
+    "cinepak" =>
+     {
+       dec: Cinepak(@legacy.CinepakDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "qtrle" =>
+     {
+       dec: Qtrle(@legacy.QtrleDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "rpza" =>
+     {
+       dec: Rpza(@legacy.RpzaDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "smc" =>
+     {
+       dec: Smc(@legacy.SmcDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "msrle" =>
+     {
+       dec: Msrle(@legacy.MsrleDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "msvideo1" =>
+     {
+       dec: Msvideo1(@legacy.Msvideo1Decoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "camtasia" =>
+     {
+       dec: Camtasia(@legacy.TsccDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "8bps" =>
+     {
+       dec: EightBps(@legacy.EightBpsDecoder::new(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "mpeg4" =>
+     {
+       let dec = @mpeg4.Mpeg4Decoder::new()
+       match info.extradata {
+         Some(v) => dec.parse_extradata(v)
+         None => ()
+       }
+       {
+         dec: Mpeg4(dec),
+         width: info.width,
+         height: info.height,
+         pending: [],
+       }
+     }
+   "dvvideo" =>
+     {
+       dec: Dv(@dv.DvDecoder::new()),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "theora" => {
+     let extradata = match info.extradata {
+       Some(v) => v
+       None => raise UnsupportedCodec("theora without extradata")
+     }
+     let dec = @theora.TheoraDecoder::new()
+     dec.parse_extradata(extradata)
+     if dec.error_count() > 0 {
+       raise DecodeError("theora: invalid extradata")
+     }
+     {
+       dec: Theora(dec),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   }
+   "vp3" => {
+     let dec = @theora.TheoraDecoder::new_vp3(info.width, info.height)
+     if dec.error_count() > 0 {
+       raise UnsupportedCodec("vp3: invalid dimensions")
+     }
+     {
+       dec: Theora(dec),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   }
+   "wmv1" =>
+     {
+       dec: Wmv(@wmv.WmvDecoder::new_wmv1(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "wmv2" => {
+     let extradata = match info.extradata {
+       Some(v) => v
+       None => raise UnsupportedCodec("wmv2 without extradata")
+     }
+     let dec = @wmv.WmvDecoder::new_wmv2(info.width, info.height)
+     dec.parse_extradata(extradata)
+     if dec.error_count() > 0 {
+       raise DecodeError("wmv2: invalid extradata")
+     }
+     {
+       dec: Wmv(dec),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   }
+   "msmpeg4v1" =>
+     {
+       dec: Wmv(@wmv.WmvDecoder::new_msmpeg4v1(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "msmpeg4v2" =>
+     {
+       dec: Wmv(@wmv.WmvDecoder::new_msmpeg4v2(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+   "msmpeg4v3" =>
+     {
+       dec: Wmv(@wmv.WmvDecoder::new_msmpeg4v3(info.width, info.height)),
+       width: info.width,
+       height: info.height,
+       pending: [],
+     }
+  "rv10" => {
+    let extradata = match info.extradata {
+      Some(v) => v
+      None => raise UnsupportedCodec("rv10 without extradata")
+    }
+    let dec = @realvideo.RvDecoder::new_rv10(
+      info.width, info.height, extradata,
+    )
+    if dec.error_count() > 0 {
+      raise DecodeError("rv10: invalid extradata or dimensions")
+    }
+    {
+      dec: Rv(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "rv20" => {
+    let extradata = match info.extradata {
+      Some(v) => v
+      None => raise UnsupportedCodec("rv20 without extradata")
+    }
+    let dec = @realvideo.RvDecoder::new_rv20(
+      info.width, info.height, extradata,
+    )
+    if dec.error_count() > 0 {
+      raise DecodeError("rv20: invalid extradata or dimensions")
+    }
+    {
+      dec: Rv(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+   "jpegls" =>
       { dec: Mjpeg(@libavcodec.MjpegDecoder::new()), width: info.width, height: info.height, pending: [] }
     "mjpeg" =>
       {
@@ -7653,7 +7897,138 @@ pub fn VideoDecoder::decode(
       }
       frames
     }
-    Av1(dec) =>
+    H261(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.decode(pkt.data) {
+        frames.push({
+          data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+        })
+      }
+      frames
+    }
+    H263(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.decode(pkt.data) {
+        frames.push({
+          data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+        })
+      }
+      frames
+    }
+    Cinepak(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Qtrle(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Rpza(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Smc(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Msrle(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Msvideo1(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Camtasia(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   EightBps(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_rgb_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Mpeg4(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Dv(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({ data: Raw(playback_dv_frame(f)) })
+     }
+     frames
+   }
+   Theora(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.decode(pkt.data) {
+        frames.push({ data: Raw(playback_theora_frame(f)) })
+      }
+      frames
+    }
+    Wmv(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Rv(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+       })
+     }
+     frames
+   }
+   Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
         Ok(None) => []
@@ -7665,6 +8040,70 @@ pub fn VideoDecoder::decode(
 ///|
 /// Wrap a decoded MPEG-1/2 picture: its planes are already the packed planar
 /// layout of `RawVideoFrame`.
+fn playback_yuv420_frame(
+  width : Int32,
+  height : Int32,
+  data : Bytes,
+) -> RawVideoFrame {
+  {
+    width,
+    height,
+    pix_fmt: "yuv420p",
+    bit_depth: 8,
+    log2_chroma_w: 1,
+    log2_chroma_h: 1,
+    has_chroma: true,
+    data,
+  }
+}
+
+///|
+fn playback_dv_frame(f : @dv.DvFrame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: 8,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: true,
+    data: f.data,
+  }
+}
+
+///|
+fn playback_theora_frame(f : @theora.TheoraFrame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: 8,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: true,
+    data: f.data,
+  }
+}
+
+///|
+fn playback_rgb_frame(
+  width : Int32,
+  height : Int32,
+  data : Bytes,
+) -> RawVideoFrame {
+  {
+    width,
+    height,
+    pix_fmt: "rgb24",
+    bit_depth: 8,
+    log2_chroma_w: 0,
+    log2_chroma_h: 0,
+    has_chroma: false,
+    data,
+  }
+}
+
+///|
 fn playback_m12_frame(f : @mpeg12.Mpeg12Frame) -> RawVideoFrame {
   {
     width: f.width,
@@ -7691,6 +8130,24 @@ pub fn VideoDecoder::finish_video(
       let frames : Array[VideoFrame] = []
       for f in dec.flush() {
         frames.push({ data: Raw(playback_m12_frame(f)) })
+      }
+      frames
+    }
+    Mpeg4(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.flush() {
+        frames.push({
+          data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+        })
+      }
+      frames
+    }
+    Rv(dec) => {
+      let frames : Array[VideoFrame] = []
+      for f in dec.flush() {
+        frames.push({
+          data: Raw(playback_yuv420_frame(f.width, f.height, f.data)),
+        })
       }
       frames
     }

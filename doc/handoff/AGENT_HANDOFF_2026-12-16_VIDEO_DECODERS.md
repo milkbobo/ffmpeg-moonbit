@@ -1,0 +1,78 @@
+# 交接：无专利常用视频解码迁移（2026-12-16）
+
+本轮接着无专利音频与容器迁移，开始补 `restricted/` 常用的无专利视频解码。
+上游仍为 `D:/project/FFmpeg` n9.0.3。本片全部改动未提交。
+
+## 已交付
+
+| 包 | 解码器 | 覆盖 | 测试 |
+| --- | --- | --- | --- |
+| `restricted/video_decode/h261` | `H261Decoder` | H.261 QCIF/CIF、I/P、半像素 MC、环路滤波 | `moon test restricted/video_decode/h261 --target wasm-gc` 5/5 |
+| `restricted/video_decode/h263` | `H263Decoder` / `H263Decoder::new_flv1()` | H.263 基线（I/P、8-bit 4:2:0、半像素 MC、UMV、modified quant、loop filter、GOB resync）与 FLV1 Sorenson Spark | `moon test restricted/video_decode/h263 --target wasm-gc` 5/5 |
+| `restricted/video_decode/legacy` | `CinepakDecoder` / `QtrleDecoder` / `RpzaDecoder` / `SmcDecoder` / `MsrleDecoder` / `Msvideo1Decoder` / `TsccDecoder` / `EightBpsDecoder` | Cinepak v1/v4 码本与矢量、QTRLE 1/2/4/8/16/24/32 bpp、RPZA RGB555 块、SMC PAL8 块、MSRLE 4/8/24 bpp（含共享 RLE 引擎）、MSVideo1 8/16 bpp、TSCC/Camtasia zlib+MS RLE 8/16/24/32 bpp、8BPS 平面 RGB 8/24/32 bpp；统一输出 rgb24 | `moon test restricted/video_decode/legacy --target wasm-gc` 13/13 |
+| `restricted/video_decode/mpeg4` | `Mpeg4Decoder` | MPEG-4 Part 2 Visual SP/ASP 常用子集：VOL/VOP、I/P/B、MPEG/H.263 量化、DC/AC 预测、16x16/8x8 半像素 MC、B direct；输出 yuv420p | `moon test restricted/video_decode/mpeg4 --target wasm-gc` 9/9 |
+| `restricted/video_decode/dv` | `DvDecoder` | DV25/DV50/DV100 全部 9 个 profile：8-bit yuv411p/yuv420p/yuv422p、2x4x8 IDCT、2x4x8/8x8 量化权重、跨块/跨宏块/跨 segment DV 位流池 | `moon test restricted/video_decode/dv --target wasm-gc` 5/5 |
+| `restricted/video_decode/theora` | `TheoraDecoder` / `TheoraDecoder::new_vp3()` | Theora 8-bit yuv420p/yuv422p/yuv444p 与 On2 VP3（版本 0/1，yuv420p）：Xiph 头/Setup 解析（Huffman/量化/环路滤波表/基础矩阵）、Hilbert 块映射、DC 预测、半像素 MC、golden/last 参考帧；拒绝 VP4/10-bit | `moon test restricted/video_decode/theora --target wasm-gc` 6/6 |
+| `restricted/video_decode/wmv` | `WmvDecoder`（`new_wmv1` / `new_wmv2` / `new_msmpeg4v1/v2/v3`） | MSMPEG4 v1/v2/v3、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P、DC/AC 预测、半像素与 WMV2 mspel MC、WMV2 8x4/4x8 ABT（自带 partial IDCT）、可选 h263 环路滤波；拒绝 WMV2 IntraX8（j_type） | `moon test restricted/video_decode/wmv --target wasm-gc` 7/7 |
+| `restricted/video_decode/realvideo` | `RvDecoder`（`new_rv10` / `new_rv20`） | RealVideo 1.0（RV10 v1/v3 DC 差分 VLC）与 RealVideo 2.0（RV20，AIC 帧内 DC/AC 预测、modified quant、H.263 环路滤波、B 帧 direct/前向/后向/双向）：8-bit 4:2:0 I/P/B、切片表、RPR 分辨率切换、半像素 MC；拒绝 RV10 OBMC、4MV、PB 帧 | `moon test restricted/video_decode/realvideo --target wasm-gc` 7/7 |
+
+接入：
+- `libavformat/playback.mbt`：新增 `VideoDec::H261` / `VideoDec::H263` /
+  `VideoDec::Cinepak` / `VideoDec::Qtrle` / `VideoDec::Rpza` / `VideoDec::Smc` /
+  `VideoDec::Mpeg4` / `VideoDec::Dv` / `VideoDec::Theora` / `VideoDec::Wmv` / `VideoDec::Rv`，
+  `VideoDecoder::open` 识别 `h261`、`h263`/`h263p`、`flv1`、`cinepak`、`qtrle`、`rpza`、`smc`、`mpeg4`、`dvvideo`、`theora`、`vp3`、`wmv1`、`wmv2`、`msmpeg4v1`、`msmpeg4v2`、`msmpeg4v3`、`rv10`、`rv20`；
+  H.261/H.263/MPEG-4/VP3/RealVideo 输出 yuv420p Raw 帧，Theora 输出 yuv420p/yuv422p/yuv444p，DV 输出 yuv411p/yuv420p/yuv422p，legacy 八个解码器输出 rgb24 Raw 帧；
+  `finish_video` 对 MPEG-4 与 RV20 调用 `flush` 输出延迟参考帧。
+  Theora `parse_extradata` 解析 Xiph 打包的三段头，解码器同时支持包流内嵌的识别/Setup 头包重配；
+  `finish_video` 对 MPEG-4 调用 `flush` 输出 B 帧重排后延迟的参考帧。
+- `libavformat/avi_demux.mbt`、`restricted/format_shared/codec_tags.mbt`、
+  `libavformat/playback.mbt`：
+  AVI/MOV fourcc（H261、H263/M263/U263/L263/S263、FLV1、CVID/cvid、RLE/rle、RPZA/rpza、SMC/smc、
+  MP4 `mp4v`、AVI FMP4/XVID/DIVX/DX50、Matroska `V_MPEG4/ISO/{ASP,AP,SP}`）映射到 `mpeg4`；
+  DV 的 AVI fourcc（dv25/dv50/dvsd/dvhd/cdvc/CDVH/CDV5 等）与 MOV fourcc（dvcp/dvc /dvpp/dv5p/dv5n/AVdv/AVd1/dvhq/dvhp/dvh2..6 等）映射到 `dvvideo`；
+  Theora/VP3 的 AVI fourcc（VP31/VP30/theo）、Matroska `V_THEORA`/`V_VP3` 映射到 `theora`/`vp3`（Matroska CodecPrivate 透传 Xiph 头）；
+  MSRLE（mrle 及 AVI 标签 1/2）、MSVideo1（msvc/CRAM/WHAM）、TSCC/Camtasia（tscc）、8BPS 的 AVI/MOV/Matroska VFW fourcc 映射到 `msrle`/`msvideo1`/`camtasia`/`8bps`；
+  MSMPEG4/WMV 的 AVI/MOV/Matroska fourcc（WMV1、WMV2/GXVE、MPG4/MP41、MP42/DIV2、MP43/DIV3/DIV4/DIV5/DIV6/DVX3/AP41/COL0/COL1/3IVD）映射到 `wmv1`/`wmv2`/`msmpeg4v1`/`msmpeg4v2`/`msmpeg4v3`；Matroska `V_MPEG4/MS/V3` 已映射，`V_MS/VFW/FOURCC` 解析 BITMAPINFOHEADER fourcc 后对 WMV/MSMPEG4 轨道剥离前 40 字节作为 extradata（含奇数长度修正），其他 VfW 轨道保留原始 CodecPrivate；
+  RealVideo RV10/RV20 的 AVI/MOV fourcc（RV10/RV20、rv10/rv20）映射到 `rv10`/`rv20`；RealMedia demuxer 给出 rv10/rv20 轨道与 extradata，Matroska `V_REAL/RV10`/`V_REAL/RV20` 已在 `ff_mkv_codec_id` 映射；facade 要求 extradata（缺失则 UnsupportedCodec）。
+- `patented/format_decode/flv_video.mbt`：FLV legacy codec id 2 识别为 `flv1`，payload 直接跟在 flags 字节后。
+- `libavformat/flv_av_wbtest.mbt`：原「Sorenson 拒绝」用例改用 VP6 id 4。
+- `libavformat/mpeg4_video_playback_wbtest.mbt`：MPEG-4 facade 解码与 flush、MOV/AVI 标签映射用例。
+- `libavformat/dv_video_playback_wbtest.mbt`：DV facade 解码（PAL 420 / NTSC 411）、MOV/AVI 标签映射用例。
+- `libavformat/theora_video_playback_wbtest.mbt`：Theora/VP3 facade 解码（Xiph 头 + 合成关键帧）与 Matroska/AVI 标签映射用例。
+- `libavformat/wmv_video_playback_wbtest.mbt`：WMV1/MSMPEG4v2/v3 与 WMV2 facade 解码、AVI/MOV/MKV 标签映射，以及 ASF WMV2 真实样本（10 帧 160x120、画面非均匀）解码冒烟用例。
+- `libavformat/rv_video_playback_wbtest.mbt`：RV10/RV20 facade 解码、AVI/MOV/MKV 标签映射，以及 RealMedia RV20（16 帧 320x240）与 RV10（22 帧 160x112）真实样本解码冒烟用例（画面非均匀）。
+- `restricted/source-files.txt`、`restricted/decode-packages.txt`、CI workflow decode 方向构建、`restricted/README.md`、`doc/FORMAT_DISTRIBUTION.md`、`README.md`、`scripts/check_port_notices.py` 已同步。
+
+验证：
+- `moon check --target wasm-gc`：0 错误。
+- `moon test libavformat --target wasm-gc --no-render`：1407/1407（含 4 个 legacy、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、4 个 realvideo facade 用例）。
+- 新包测试：h261 5/5、h263 5/5、legacy 13/13、mpeg4 9/9、dv 5/5、theora 6/6、wmv 7/7、realvideo 7/7。
+- `restricted` decode 方向 release 构建：25 个 `.core` 与 `restricted/decode-packages.txt` 完全一致；
+  受限 CLI release 构建：12 个 `.core` 与 `restricted/compiled-packages.txt` 完全一致。
+
+## 已知限制
+
+- H.263 拒绝 OBMC/4MV、AIC、PB 帧、H.263+ B 帧、slice structured、RPS/ISD、alt_inter_vlc；这些模式会返回空帧并计数错误，不输出错误画面。
+- legacy 八个解码器输出 rgb24；调色板接口为 256×3 字节 RGB，未给时用灰度渐变。QTRLE/MSRLE/MSVideo1/TSCC/8BPS 位深需构造参数指定（facade 默认：QTRLE 24 bpp、MSRLE 8 bpp、MSVideo1 8 bpp、TSCC 8 bpp、8BPS 24 bpp，因为 StreamInfo 暂未携带视频 sample depth）；MOV/AVI 容器调色板（ctab/调色板表）尚未传入解码器。
+- MSRLE/MSVideo1/TSCC/8BPS 解码器按 FFmpeg 9.0.3 的块/RLE/pixel 布局实现；TSCC 的 zlib inflate 从 `restricted/image_decode/inflate.mbt` 复制到 legacy 包（仅依赖 core 与 shared），TSCC 的 Z_DATA_ERROR「空帧」语义简化为错误计数并返回空帧；8BPS 32bpp 的 alpha 平面解码后丢弃，输出 RGB24。测试为自造 RLE/块/平面流与 stored-zlib 流，无真实参考向量。
+- Cinepak 的索引（bits_per_coded_sample==8）模式可通过 `CinepakDecoder::new_palette` 使用，facade 默认走 RGB 码本路径。
+- 无码流参考向量（本机 docker daemon 与 ffmpeg 不可用）；测试为自造码流与表/解析不变量验证。后续可用 ffmpeg 生成 FLV1/H.263/MPEG-4/Cinepak/QTRLE 样本补真实流回归。
+- `restricted` 快照的 `compiled-packages.txt` 未变化（受限 CLI/browser 没有挂视频解码 API）；`decode-packages.txt` 已加八个 `.core`（dv、h261、h263、legacy、mpeg4、realvideo、theora、wmv）。
+- MPEG-4 Part 2 仅支持 8-bit 4:2:0 矩形 progressive SP/ASP 常用子集；拒绝 studio profile、binary/gray shape、静态 sprite/GMC、quarter-pel、data partitioning、RVLC、scalability、newpred 与 OBMC。未实现多 slice/resync 标记与错误隐藏；每个包只解析第一个 VOP（常规 MP4/AVI 一帧一包足够，packed B 帧多 VOP 未支持）。B 帧 direct 依赖 future P 的 8x8/16x16 标记。
+- MPEG-4 测试为自造码流（VOL/VOP I/P/B、VLC 表回环、RL/escape、B 帧重排与 flush），无 FFmpeg/C 参考向量可比对。
+- DV 解码每包一完整帧（120000/144000/240000/288000/480000/576000 字节）；实现 FFmpeg 全部 9 个 profile 与 8-bit yuv411p/yuv420p/yuv422p 输出，未移植 FFmpeg 的错误隐藏重试，损坏 segment 会报错并计数。DV 测试为自造 DC-only 帧与 AC/IDCT 单测，无真实 DV 参考向量。
+- MOV `dvh1` 仍保留既有 HEVC 映射，未按 sample 内 `dvcC`/Dolby Vision 信息细分；其余 DV MOV fourcc 已映射到 `dvvideo`。
+- Theora/VP3 支持 8-bit Theora（yuv420p/yuv422p/yuv444p）与 On2 VP3 版本 0/1（yuv420p）；拒绝 VP4（version>=2）与 10-bit Theora。实现了识别/Setup 头解析、Setup Huffman 表与 VP3 固定 bias 表 VLC、量化矩阵/qr 表、Hilbert 块映射、DC 预测、半像素 MC、golden/last 参考帧与环路滤波；未移植错误隐藏。`playback_ogg` 目前仅接入 Ogg 音频（Vorbis/FLAC/Speex/Opus），Ogg/Theora 视频解复用与播放未接入；Theora 通过 Matroska `V_THEORA` CodecPrivate（Xiph lacing）接入，VP3 通过 Matroska `V_VP3` 与 AVI `VP31`/`VP30` 接入。Theora 测试为自造 Xiph 头/Setup Huffman/关键帧与 VP3 DC-only 合成帧及 IDCT 单测，环路滤波/帧间 MC 路径无真实参考向量覆盖。
+- WMV/MSMPEG4 仅支持 8-bit 4:2:0 I/P 帧（MSMPEG4 v1/v2/v3、WMV1、WMV2）；WMV2 IntraX8（`j_type`）未移植，遇到时计数错误并返回空帧。未移植错误隐藏；MSMPEG4 v1 起始码/切片按 FFmpeg 规则解码，V1/V2/V3 帧尾 ext header 在 I 帧解码后读取。WMV2 支持 mspel 四分之一亮度插值、8x4/4x8 ABT（partial IDCT 位于 wmv_dsp.mbt）与 extradata 中可选的 h263 环路滤波；WMV1/WMV2 使用 wmv1 DC scale 表，V3 使用 MPEG-4 DC scale 表。WMV2 需要 4 字节 extradata（AVI/MATROSKA VfW 提供；缺失/无效则 facade 报错）。合成测试覆盖 MSMPEG4 v2/v3、WMV1/WMV2 的 I 帧与 P 跳过/零运动帧；真实回归只验证 ASF `wmv2` 样本 10 帧 160x120 解码与画面非均匀，未比对 FFmpeg 像素 MD5。
+- RealVideo 仅支持 8-bit 4:2:0 RV10/RV20（RV10 支持 version 1/v3 DC 差分 VLC；RV20 支持 AIC、modified quant、H.263 环路滤波、B 帧 direct/前向/后向/双向与 RPR 分辨率切换，低延迟关闭时延迟一帧输出并在 flush 输出剩余参考帧）；拒绝 RV10 OBMC（extradata micro 版本 2）、H.263 4MV、PB 帧，以及未来参考为 8x8 帧间的 B direct（均计数错误并返回空帧）。未移植错误隐藏；测试为合成码流与 RealMedia 真实样本回归（RV20 16 帧 320x240、RV10 22 帧 160x112，仅验证帧数/尺寸/画面非均匀），未比对 FFmpeg 像素 MD5。
+
+## 下一批候选（均为未完成）
+
+优先级按常用程度：
+1. MPEG-4 Part 2 Visual（DivX/Xvid）：已在本轮完成 SP/ASP 常用子集（见上表与限制），最后一件专利于 2026-07-19 到期。
+2. DV/DVCPRO（DV25/DV50/DV100）：已在本轮完成全部 9 个 profile（见上表与限制）。
+3. Theora/VP3（`vp3.c` 约 3180 行，Xiph 明确免专利）：已在本轮完成（见上表与限制）。
+4. WMV7/WMV8（MSMPEG4 v1-v3/WMV1/WMV2）：已在本轮完成（含 WMV2 mspel/ABT/loop filter，见上表与限制）。
+5. RealVideo RV30/RV40（`rv34.c`/`rv40.c`/`rv30.c`）——RV10/RV20 已在上一轮完成（见上表与限制）。
+6. 其余旧解码器：TSCC、MSRLE、MSVideo1、8BPS 已在本轮完成（Cinepak/QTRLE/RPZA/SMC 之前已完成）。
+7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263、MOV `ctab` 调色板与 sample depth 传入 QTRLE/SMC/Cinepak 等（MP4 `mp4v` 已接入 MPEG-4）。

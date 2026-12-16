@@ -44,8 +44,12 @@ jobs:
           diff -u restricted/compiled-packages.txt \
             <(find _build/restricted/wasm/release/build -type f -name '*.core' -printf '%P\n' | sort)
           for direction in decode encode; do
+            extra=""
+            if [ "$direction" = decode ]; then
+              extra="restricted/video_decode/dv restricted/video_decode/h261 restricted/video_decode/h263 restricted/video_decode/legacy restricted/video_decode/mpeg4 restricted/video_decode/theora restricted/video_decode/wmv restricted/video_decode/realvideo"
+            fi
             moon build --target wasm --release --target-dir "_build/$direction" \
-              "restricted/image_$direction" "restricted/audio_$direction" "restricted/wav_$direction" "restricted/format_$direction"
+              "restricted/image_$direction" "restricted/audio_$direction" "restricted/wav_$direction" "restricted/format_$direction" $extra
             diff -u "restricted/${direction}-packages.txt" \
               <(find "_build/$direction/wasm/release/build" -type f -name '*.core' -printf '%P\n' | sort)
           done

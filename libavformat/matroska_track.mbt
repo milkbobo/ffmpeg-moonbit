@@ -789,6 +789,27 @@ fn matroska_vfw_codec(fourcc : UInt32) -> String {
     0x47504A4DU => "mjpeg" // "MJPG"
     0x6765706AU => "mjpeg" // "jpeg"
     0x67706A6DU => "mjpeg" // "mjpg"
+    0x656C726DU => "msrle" // "mrle"
+    0x4356534DU => "msvideo1" // "MSVC"
+    0x63637374U => "camtasia" // "tscc"
+    0x53504238U => "8bps" // "8BPS"
+    0x31564D57U => "wmv1" // "WMV1"
+    0x32564D57U => "wmv2" // "WMV2"
+    0x45565847U => "wmv2" // "GXVE"
+    0x3447504DU => "msmpeg4v1" // "MPG4"
+    0x3134504DU => "msmpeg4v1" // "MP41"
+    0x3234504DU => "msmpeg4v2" // "MP42"
+    0x32564944U => "msmpeg4v2" // "DIV2"
+    0x3334504DU => "msmpeg4v3" // "MP43"
+    0x33564944U => "msmpeg4v3" // "DIV3"
+    0x34564944U => "msmpeg4v3" // "DIV4"
+    0x35564944U => "msmpeg4v3" // "DIV5"
+    0x36564944U => "msmpeg4v3" // "DIV6"
+    0x33585644U => "msmpeg4v3" // "DVX3"
+    0x31345041U => "msmpeg4v3" // "AP41"
+    0x314C4F43U => "msmpeg4v3" // "COL1"
+    0x304C4F43U => "msmpeg4v3" // "COL0"
+    0x44564933U => "msmpeg4v3" // "3IVD"
     _ => ""
   }
 }
@@ -811,6 +832,25 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
             let codec = matroska_vfw_codec(fourcc)
             if codec != "" {
               track.codec_id = Some(codec)
+              // WMV/MSMPEG4 take the bytes after the 40-byte BITMAPINFOHEADER
+              // as the 4-byte stream ext header; other VfW tracks keep the
+              // raw CodecPrivate exposed in MatroskaHeader.
+              let needs_ext = codec == "wmv1" || codec == "wmv2" ||
+                codec == "msmpeg4v1" || codec == "msmpeg4v2" ||
+                codec == "msmpeg4v3"
+              if needs_ext && cp.length() >= 40 {
+                let size = cp[0].to_int() | (cp[1].to_int() << 8) |
+                  (cp[2].to_int() << 16) | (cp[3].to_int() << 24)
+                let mut total = cp.length()
+                if (size & 1) != 0 && size == total - 1 {
+                  total = total - 1
+                }
+                if total > 40 {
+                  track.codec_priv = Some(cp[40:total].to_owned())
+                } else {
+                  track.codec_priv = None
+                }
+              }
             }
           }
         None => ()

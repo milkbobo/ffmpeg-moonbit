@@ -16,9 +16,10 @@
 /// Out of scope for this slice (not ported):
 ///   * the `int32` input variant `ff_simple_idct_*_int32_10bit` (MPEG-4 Simple
 ///     Studio Profile; needs a 32-bit `idctin` typedef),
-///   * the partial 2x4x8 / 8x4 / 4x8 transforms `ff_simple_idct248_put`,
-///     `ff_simple_idct84_add`, `ff_simple_idct48_add`, `ff_simple_idct44_add`
-///     (DV and WMV2 specific),
+///   * the partial 8x4 / 4x8 transforms `ff_simple_idct84_add`,
+///     `ff_simple_idct48_add`, `ff_simple_idct44_add` (WMV2 specific),
+///   * `ff_simple_idct248_put` is ported below (2026-12-16) for the DV
+///     decoder (`dvdec.c`).
 ///   * the integer `FF_IDCT_INT` (`jdct`/`jrevdct.c`), FAAN and Xvid IDCTs, and
 ///     all SIMD/assembly variants (kept in C, see README "边界原则").
 ///
@@ -421,6 +422,54 @@ pub fn ff_simple_idct_int16_10bit(block : Array[Int32]) -> Unit {
 /// `ff_simple_idct_int16_12bit`. */
 pub fn ff_simple_idct_int16_12bit(block : Array[Int32]) -> Unit {
   simple_idct(block, idct_int16_12bit)
+}
+
+///|
+/// `ff_simple_idct248_put`: the 2x4x8 interlaced transform used by the DV
+/// decoder (`simple_idct.c`). Ported on 2026-12-16.
+fn idct4col_put_248(
+  dest : Array[Int32],
+  dest_off : Int,
+  row_step : Int,
+  block : Array[Int32],
+  col : Int,
+) -> Unit {
+  let a0 = i16(block[col])
+  let a1 = i16(block[col + 16])
+  let a2 = i16(block[col + 32])
+  let a3 = i16(block[col + 48])
+  let c0 = (a0 + a2) * 2048 + (1 << 16)
+  let c2 = (a0 - a2) * 2048 + (1 << 16)
+  let c1 = a1 * 2676 + a3 * 1108
+  let c3 = a1 * 1108 - a3 * 2676
+  dest[dest_off] = clip_uint8((c0 + c1) >> 17)
+  dest[dest_off + row_step] = clip_uint8((c2 + c3) >> 17)
+  dest[dest_off + row_step * 2] = clip_uint8((c2 - c3) >> 17)
+  dest[dest_off + row_step * 3] = clip_uint8((c0 - c1) >> 17)
+}
+
+///|
+pub fn ff_simple_idct248_put_int16_8bit(
+  dest : Array[Int32],
+  stride : Int32,
+  block : Array[Int32],
+) -> Unit {
+  for i = 0; i < 4; i = i + 1 {
+    let ptr = i * 16
+    for k = 0; k < 8; k = k + 1 {
+      let a0 = i16(block[ptr + k])
+      let a1 = i16(block[ptr + 8 + k])
+      block[ptr + k] = i16(a0 + a1)
+      block[ptr + 8 + k] = i16(a0 - a1)
+    }
+  }
+  for i = 0; i < 8; i = i + 1 {
+    idct_row(block, i * 8, idct_int16_8bit)
+  }
+  for i = 0; i < 8; i = i + 1 {
+    idct4col_put_248(dest, i, stride * 2, block, i)
+    idct4col_put_248(dest, stride + i, stride * 2, block, 8 + i)
+  }
 }
 
 ///|

@@ -17,6 +17,14 @@
 | 格式 | 仓库方向 | 公开依据 |
 | --- | --- | --- |
 | MPEG-1 视频 | 解码 | 专利池早已全部到期，无活跃许可计划。 |
+| H.261 | 解码 | 1988/1990 年 ITU-T 建议；运动估计相关专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/) 列为 US/EU/JP/其他 FREE）。 |
+| H.263 / H.263+ / FLV1（Sorenson Spark） | 解码 | 1996/1998/2002 年标准与 Flash 实现；所逐件核对的视频编码专利已到期，Wattenberg 表列为 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。FLV1 走 H.263 解码核。 |
+| Cinepak / QuickTime Animation（QTRLE）/ RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 解码 | 1990 年代至 2000 年代初 QuickTime/AVI/Windows 旧式帧内、块与 RLE 编码格式，无活跃专利池或授权计划，相关专利已过期；早期格式在 Wattenberg 表列为 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
+| MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile） | 解码 | 最后一组视频编码专利于 2026-07-19 到期，已无活跃许可计划；本实现覆盖 SP/ASP 常用子集（VOL/VOP、I/P/B、量化、预测、MC、B direct），不含 GMC/四分之一像素/数据分区/RVLC/可分级等高级工具。 |
+| DV / DVCPRO（DV25/DV50/DV100） | 解码 | 1990 年代 DV 格式与 SMPTE 314M/370M 规范；所核对的视频编码专利已过期，无活跃许可计划。 |
+| Theora / On2 VP3 | 解码 | Xiph.Org 以 BSD 风格许可发布 Theora/VP3 规范与参考实现并声明不主张专利；VP3 为 On2 捐赠给 Xiph 的基底格式，Theora 为其后继。 |
+| MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 解码 | 1990 年代末至 2000 年代初 Microsoft MPEG-4 变体与 Windows Media Video 7/8 早期格式；所核对的视频编码专利已到期，无活跃许可计划。本实现覆盖 MSMPEG4 v1/v2/v3 与 WMV1/WMV2 的 I/P、DC/AC 预测、MC、WMV2 ABT 与可选环路滤波，不含 WMV2 IntraX8。 |
+| RealVideo 1.0 / 2.0（RV10 / RV20） | 解码 | 1996–2000 年 RealNetworks 视频格式；所核对的视频编码专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。本实现覆盖 RV10/RV20 的 8-bit 4:2:0 I/P（RV20 含 B 帧）、AIC、modified quant、环路滤波与 RPR，不含 RV10 OBMC、4MV 与 PB 帧。 |
 | PNG / APNG | 解码 + 编码 | [W3C PNG 第三版](https://www.w3.org/TR/png-3/)说明格式设计的免专利背景。 |
 | JPEG / MJPEG（baseline） | 解码 + 编码 | 基础 JPEG 专利在 1990 年代到期；编码器为原创实现。 |
 | JPEG-LS | 解码 | HP 的核心专利已到期。 |
@@ -168,6 +176,13 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/image_decode/` | 仅解码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、JPEG/MJPEG、JPEG-LS、JPEG 2000 Part 1、DDS 及 zlib 解压 |
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
 | `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8、ATRAC1、ATRAC3、ATRAC3AL 基础层 |
+| `restricted/video_decode/h261`、`h263` | 仅解码 | H.261（QCIF/CIF，loop filter）；H.263 / H.263+ 常用模式与 FLV1（Sorenson Spark）8-bit 4:2:0（半像素 MC、UMV、modified quant、loop filter）；输出 yuv420p |
+| `restricted/video_decode/legacy` | 仅解码 | Cinepak、QTRLE、RPZA、SMC、MSRLE、MSVideo1、TSCC/Camtasia、8BPS 旧式 QuickTime/AVI 解码器；输出统一转 packed RGB24（调色板默认灰度，位深由构造参数指定） |
+| `restricted/video_decode/mpeg4` | 仅解码 | MPEG-4 Part 2 Visual SP/ASP 常用子集：VOL/VOP 头、I/P/B 帧、MPEG 与 H.263 量化、帧内 DC/AC 预测、16x16/8x8 半像素 MC、B 帧 direct 模式；输出 yuv420p |
+| `restricted/video_decode/dv` | 仅解码 | DV/DVCPRO（DV25/DV50/DV100）全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p；含 2x4x8 IDCT 与 DV 位流池 |
+| `restricted/video_decode/theora` | 仅解码 | Theora（8-bit 4:2:0/4:2:2/4:4:4）与 On2 VP3（版本 0/1，4:2:0）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC；拒绝 VP4 与 10-bit Theora |
+| `restricted/video_decode/wmv` | 仅解码 | MSMPEG4 v1/v2/v3、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P，DC/AC 预测，半像素与 WMV2 mspel MC，WMV2 8x4/4x8 ABT 与可选 h263 环路滤波；拒绝/计数 WMV2 IntraX8 |
+| `restricted/video_decode/realvideo` | 仅解码 | RealVideo 1.0（RV10 v1/v3）与 RealVideo 2.0（RV20）：8-bit 4:2:0 I/P/B，RV10 DC 差分 VLC，RV20 AIC、modified quant、H.263 环路滤波、B direct/前向/后向/双向预测、RPR；拒绝 RV10 OBMC、4MV、PB 帧 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |

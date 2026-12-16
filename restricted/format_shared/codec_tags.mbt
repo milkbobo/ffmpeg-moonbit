@@ -66,6 +66,7 @@ pub fn ff_mkv_codec_id(codec_id : String) -> String {
     "V_SNOW" => "snow"
     "V_THEORA" => "theora"
     "V_UNCOMPRESSED" => "rawvideo"
+    "V_VP3" => "vp3"
     "V_VP8" => "vp8"
     "V_VP9" => "vp9"
     _ => ""
@@ -102,6 +103,26 @@ pub fn mov_codec_name(codec : String, codec_id : String) -> String {
     "vp08" => "vp8"
     "vp09" => "vp9"
     "mp4v" => "mpeg4"
+    "h263" | "s263" | "H263" | "S263" => "h263"
+    "h261" | "H261" => "h261"
+   "cvid" | "CVID" => "cinepak"
+   "rle " | "RLE " => "qtrle"
+   "rpza" | "RPZA" => "rpza"
+   "smc " | "SMC " => "smc"
+  "8BPS" | "8bps" => "8bps"
+    "WMV1" | "wmv1" => "wmv1"
+    "WMV2" | "wmv2" | "GXVE" | "gxve" => "wmv2"
+    "rv10" | "RV10" => "rv10"
+    "rv20" | "RV20" => "rv20"
+    "MPG4" | "mpg4" | "MP41" | "mp41" => "msmpeg4v1"
+    "MP42" | "mp42" | "DIV2" | "div2" => "msmpeg4v2"
+    "MP43" | "mp43" | "DIV3" | "div3" | "DIV4" | "div4" | "DIV5" |
+    "div5" | "DIV6" | "div6" | "MPG3" | "mpg3" | "DVX3" | "dvx3" |
+    "AP41" | "ap41" | "COL1" | "col1" | "COL0" | "col0" | "3IVD" |
+    "3ivd" => "msmpeg4v3"
+    "dvcp" | "dvc " | "dvlp" | "dvl " | "dvpp" | "dv5p" | "dv5n" |
+    "AVdv" | "AVd1" | "dvhq" | "dvhp" | "dvh2" | "dvh4" | "dvh5" |
+    "dvh6" | "dvh3" => "dvvideo"
     "jpeg" | "mjpa" | "mjpg" => "mjpeg"
     "mjpb" => "mjpegb"
     "png " => "png"

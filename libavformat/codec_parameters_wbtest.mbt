@@ -30,6 +30,8 @@ test "codec_parameters: Matroska codec tag table" {
   assert_eq(ff_mkv_codec_id("A_MPEG/L3"), "mp3")
   assert_eq(ff_mkv_codec_id("A_MPEG/L2"), "mp2")
   assert_eq(ff_mkv_codec_id("V_VP9"), "vp9")
+  assert_eq(ff_mkv_codec_id("V_VP8"), "vp8")
+  assert_eq(ff_mkv_codec_id("V_THEORA"), "theora")
   assert_eq(ff_mkv_codec_id("A_OPUS"), "opus")
   assert_eq(ff_mkv_codec_id("S_TEXT/UTF8"), "subrip")
   assert_eq(ff_mkv_codec_id("V_TOTALLY_UNKNOWN"), "")
