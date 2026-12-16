@@ -855,6 +855,10 @@ fn matroska_vfw_codec(fourcc : UInt32) -> String {
     0x314C4F43U => "msmpeg4v3" // "COL1"
     0x304C4F43U => "msmpeg4v3" // "COL0"
     0x44564933U => "msmpeg4v3" // "3IVD"
+    4U => "mpeg4" // MKTAG(4, 0, 0, 0)
+    0x10000001U => "mpeg1video" // MKTAG(1, 0, 0, 16)
+    0x10000002U => "mpeg2video" // MKTAG(2, 0, 0, 16)
+    0x10000004U => "mpeg4" // MKTAG(4, 0, 0, 16)
     _ =>
       match matroska_fourcc_string(fourcc) {
         "mrle" | "MRLE" => "msrle"
@@ -869,6 +873,31 @@ fn matroska_vfw_codec(fourcc : UInt32) -> String {
         "h263" | "s263" => "h263"
         "h261" | "H261" => "h261"
         "jpeg" | "JPEG" | "mjpa" | "MJPG" | "mjpg" => "mjpeg"
+        "dmb1" => "mjpeg"
+        "H264" | "h264" | "X264" | "x264" | "avc1" | "DAVC" | "SMV2" |
+        "VSSH" | "Q264" | "V264" | "GAVC" | "UMSV" | "tshd" | "INMC" =>
+          "h264"
+        "FMP4" | "DIVX" | "DX50" | "XVID" | "MP4S" | "M4S2" | "ZMP4" |
+        "DIV1" | "BLZ0" | "mp4v" | "UMP4" | "WV1F" | "SEDG" | "RMP4" |
+        "3IV2" | "WAWV" | "FFDS" | "FVFW" | "DCOD" | "MVXM" | "PM4V" |
+        "SMP4" | "DXGM" | "VIDM" | "M4T3" | "GEOX" | "G264" | "HDX4" |
+        "DM4V" | "DMK2" | "DYM4" | "DIGI" | "EPHV" | "EM4A" | "M4CC" |
+        "SN40" | "VSPX" | "ULDX" | "GEOV" | "SIPP" | "SM4V" | "XVIX" |
+        "DreX" | "QMP4" | "PLV1" | "GLV4" | "GMP4" | "MNM4" | "GTM4" =>
+          "mpeg4"
+        "mpg1" | "PIM1" | "BW10" | "XMPG" => "mpeg1video"
+        "mpg2" | "MPEG" | "PIM2" | "VCR2" | "DVR " | "MMES" | "LMP2" |
+        "slif" | "EM2V" | "mpgv" | "M701" | "M702" | "M703" | "M704" |
+        "M705" => "mpeg2video"
+        "VP31" | "VP30" => "vp3"
+        "theo" => "theora"
+        "VP90" => "vp9"
+        "AV01" => "av1"
+        "dvsd" | "dvhd" | "dvh1" | "dvsl" | "dv25" | "dv50" | "cdvc" |
+        "CDVH" | "CDV5" | "dvc " | "dvcs" | "dvis" | "pdvc" | "SL25" |
+        "SLDV" | "AVd1" | "AVdv" | "dvcp" | "dvpp" | "dv5p" | "dv5n" |
+        "dvhq" | "dvhp" | "dvh2" | "dvh3" | "dvh4" | "dvh5" | "dvh6" =>
+          "dvvideo"
         _ => ""
       }
   }
@@ -1060,14 +1089,10 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
               if cp.length() >= 40 {
                 track.bits_per_coded_sample = cp[14].to_int() |
                   (cp[15].to_int() << 8)
-              }
-              // WMV/MSMPEG4 take the bytes after the 40-byte BITMAPINFOHEADER
-              // as the 4-byte stream ext header; other VfW tracks keep the
-              // raw CodecPrivate exposed in MatroskaHeader.
-              let needs_ext = codec == "wmv1" || codec == "wmv2" ||
-                codec == "msmpeg4v1" || codec == "msmpeg4v2" ||
-                codec == "msmpeg4v3"
-              if needs_ext && cp.length() >= 40 {
+                // As in matroskadec.c, the 40-byte BITMAPINFOHEADER is
+                // skipped for every VfW track (with an odd-size padding
+                // correction driven by the header size word); the remaining
+                // bytes become extradata.
                 let size = cp[0].to_int() | (cp[1].to_int() << 8) |
                   (cp[2].to_int() << 16) | (cp[3].to_int() << 24)
                 let mut total = cp.length()

@@ -166,7 +166,7 @@ test "Matroska MJPEG and VFW MPNG tracks decode" {
   let png = @libavutil.av_base64_decode(cmx_png_mkv, 200000).unwrap()
   let h2 = @libavformat.av_matroska_open(png).unwrap()
   assert_eq(h2.tracks[0].codec_id.unwrap(), "png")
-  assert_eq(h2.tracks[0].codec_priv.unwrap().length(), 40)
+  assert_true(h2.tracks[0].codec_priv is None)
   assert_eq(h2.packets.length(), 2)
   for i, packet in h2.packets {
     cmx_check_png_frame(packet.data, cmx_png_refs[i])
@@ -285,7 +285,7 @@ test "MKV MJPEG and PNG muxers round-trip and decode" {
   let pn_bytes = pn_mux.finish()
   let pn_header = @libavformat.av_matroska_open(pn_bytes).unwrap()
   assert_eq(pn_header.tracks[0].codec_id.unwrap(), "png")
-  assert_eq(pn_header.tracks[0].codec_priv.unwrap().length(), 40)
+  assert_true(pn_header.tracks[0].codec_priv is None)
   assert_eq(pn_header.packets.length(), 2)
   for i, packet in pn_header.packets {
     assert_eq(packet.data, pn[i])

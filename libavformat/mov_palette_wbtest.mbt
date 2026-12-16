@@ -369,8 +369,81 @@ test "matroska vfw: fixup carries depth and resolved codec name" {
   let t = mh.tracks[0]
   assert_eq(t.codec_id, Some("msrle"))
   assert_eq(t.bits_per_coded_sample, 8)
+  assert_true(t.codec_priv is None)
   let params = mkv_track_codec_parameters(t)
   assert_eq(params.codec, "msrle")
+}
+
+///|
+test "matroska vfw: BITMAPINFOHEADER is stripped into decoder extradata" {
+  let avcc = @libavutil.av_base64_decode(cp_avcc_b64, 1024).unwrap()
+  let cp = Array::make(40, b'\x00')
+  cp[0] = b'\x28'
+  cp[14] = b'\x18'
+  let tag = b"avc1"
+  for i in 0..<4 {
+    cp[16 + i] = tag[i]
+  }
+  for b in avcc {
+    cp.push(b)
+  }
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_video
+  track.codec_id = Some("V_MS/VFW/FOURCC")
+  track.codec_priv = Some(Bytes::from_array(cp))
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("h264"))
+  assert_eq(t.bits_per_coded_sample, 24)
+  match t.codec_priv {
+    Some(extra) => assert_eq(extra, avcc)
+    None => fail("expected stripped extradata")
+  }
+  let params = mkv_track_codec_parameters(t)
+  assert_eq(params.codec, "h264")
+  ignore(
+    VideoDecoder::open({
+      index: 0,
+      media_type: MediaType::Video,
+      codec_id: params.codec,
+      sample_rate: 0,
+      channels: 0,
+      width: 64,
+      height: 48,
+      extradata: t.codec_priv,
+      bits_per_coded_sample: t.bits_per_coded_sample,
+      palette: t.palette,
+    }),
+  )
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"avc1", 0)), "h264")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"XVID", 0)), "mpeg4")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"mpg2", 0)), "mpeg2video")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"VP31", 0)), "vp3")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"theo", 0)), "theora")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"dvsd", 0)), "dvvideo")
+  assert_eq(matroska_vfw_codec(matroska_fourcc_value(b"AV01", 0)), "av1")
+  assert_eq(matroska_vfw_codec(4U), "mpeg4")
+  assert_eq(matroska_vfw_codec(0x10000001U), "mpeg1video")
+  assert_eq(matroska_vfw_codec(0x10000002U), "mpeg2video")
+
+  let cp2 = Array::make(40, b'\x00')
+  cp2[14] = b'\x18'
+  let tag2 = b"XVID"
+  for i in 0..<4 {
+    cp2[16 + i] = tag2[i]
+  }
+  let track2 = new_mkv_track()
+  track2.track_type = mkv_track_type_video
+  track2.codec_id = Some("V_MS/VFW/FOURCC")
+  track2.codec_priv = Some(Bytes::from_array(cp2))
+  let mh2 = new_matroska_header()
+  mh2.tracks.push(track2)
+  matroska_fixup_codec_priv(mh2)
+  let t2 = mh2.tracks[0]
+  assert_eq(t2.codec_id, Some("mpeg4"))
+  assert_true(t2.codec_priv is None)
 }
 ///|
 /// QuickTime AudioSampleEntry (36 bytes): size, fourcc, reserved, dref id,
