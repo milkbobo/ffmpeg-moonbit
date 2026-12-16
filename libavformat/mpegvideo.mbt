@@ -30,6 +30,8 @@ fn mpegvideo_playback_open(data : Bytes) -> MediaFile raise MediaError {
       width,
       height,
       extradata: None,
+      bits_per_coded_sample: 0,
+      palette: None,
     },
   ]
   {

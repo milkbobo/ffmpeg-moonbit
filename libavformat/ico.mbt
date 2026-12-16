@@ -217,6 +217,8 @@ pub fn IcoDemux::streams(self : IcoDemux) -> Array[StreamInfo] {
       width: entry.width,
       height: entry.height,
       extradata: None,
+      bits_per_coded_sample: 0,
+      palette: None,
     })
   }
   streams

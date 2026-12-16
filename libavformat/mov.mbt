@@ -201,6 +201,9 @@ pub struct Mp4Track {
   mut sample_rate : UInt32
   mut channels : UInt32
   mut bits_per_sample : UInt32
+  /// Packed 256-entry RGB palette from the QuickTime sample-description
+  /// depth/colour table (`ff_get_qtpalette`), or `None` when not palettized.
+  mut palette : Bytes?
   /// `st->codecpar->frame_size` from the AAC AudioSpecificConfig. */
   mut frame_length : Int32
   /// `st->codecpar->bit_rate` from the `esds` DecoderConfigDescriptor. */
@@ -346,6 +349,7 @@ fn new_track() -> Mp4Track {
     sample_rate: 0,
     channels: 0,
     bits_per_sample: 0,
+    palette: None,
     frame_length: 0,
     bit_rate: 0,
     encoder: "",
@@ -1409,10 +1413,17 @@ fn parse_stsd_video(st : MovState, r : AvioContext) -> Unit {
   if len < 31 {
     let _ = r.avio_skip((31 - len).to_int64())
   }
-  st.cur.bits_per_sample = r.avio_rb16() // depth
+  let depth = r.avio_rb16().reinterpret_as_int() // depth
   // ISO VisualSampleEntry ends with `pre_defined = -1` (QuickTime writes
-  // `color_table_id` here); the child boxes (avcC/esds/sinf/...) follow it.
-  let _ = r.avio_skip(2L)
+  // `color_table_id` here); an inline colour table follows it when the id
+  // is zero, and the child boxes (avcC/esds/sinf/...) follow the palette.
+  let color_table_id = r.avio_rb16().reinterpret_as_int()
+  let codec = mov_codec_name(st.cur.codec, st.cur.codec_id)
+  let (bits_per_coded_sample, palette) = mov_read_qtpalette(
+    depth, color_table_id, codec, r,
+  )
+  st.cur.bits_per_sample = bits_per_coded_sample.reinterpret_as_uint()
+  st.cur.palette = palette
 }
 
 ///|

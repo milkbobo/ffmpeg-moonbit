@@ -25,6 +25,8 @@
   `finish_video` 对 MPEG-4 与 RV10/RV20/RV30/RV40 调用 `flush` 输出延迟参考帧。
   Theora `parse_extradata` 解析 Xiph 打包的三段头，解码器同时支持包流内嵌的识别/Setup 头包重配；
   `finish_video` 对 MPEG-4 调用 `flush` 输出 B 帧重排后延迟的参考帧。
+- `libavformat/mov_palette.mbt`、`libavformat/mov.mbt`：从 `libavformat/qtpalette.c` 移植默认 QuickTime 调色板与 `ff_get_qtpalette`；视频 sample entry 解析 depth、`color_table_id` 与内联 colour table，`Mp4Track` 携带 `palette` 与有效 `bits_per_sample`。
+- `libavformat/playback.mbt`：`StreamInfo` 新增 `bits_per_coded_sample` 与 `palette`，facade 将深度和调色板传入 QTRLE/SMC/MSRLE/MSVideo1/TSCC/8BPS/Cinepak；AVI demux 从 BITMAPINFOHEADER 取 `biBitCount` 并按 `avidec.c` 从 strf extra 提取 RGBQUAD 调色板（含尾部 `BottomUp\0` 处理）；Matroska `V_MS/VFW/FOURCC` 从 BITMAPINFOHEADER 取 `bits_per_coded_sample`，新增 H.263/H.261 fourcc 映射。
 - `libavformat/avi_demux.mbt`、`restricted/format_shared/codec_tags.mbt`、
   `libavformat/playback.mbt`：
   AVI/MOV fourcc（H261、H263/M263/U263/L263/S263、FLV1、CVID/cvid、RLE/rle、RPZA/rpza、SMC/smc、
@@ -42,12 +44,13 @@
 - `libavformat/wmv_video_playback_wbtest.mbt`：WMV1/MSMPEG4v2/v3 与 WMV2 facade 解码、AVI/MOV/MKV 标签映射，以及 ASF WMV2 真实样本（10 帧 160x120、画面非均匀）解码冒烟用例。
 - `libavformat/rv_video_playback_wbtest.mbt`：RV10/RV20 facade 解码、AVI/MOV/MKV 标签映射，以及 RealMedia RV20（16 帧 320x240）与 RV10（22 帧 160x112）真实样本解码冒烟用例（画面非均匀）。
 - `libavformat/rv34_video_playback_wbtest.mbt`：RV30/RV40 合成 I16x16 帧 facade 解码（含 flush 延迟输出）与 AVI/MOV/MKV 标签映射用例。
+- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取与 Matroska VfW H.263/H.261 fourcc 用例。
 - `restricted/video_decode/realvideo/realvideo_rv34*.mbt`：RV30/RV40 移植（rv34 核心、VLC/系数、帧内预测、DSP、环路滤波、运动矢量/补偿、白盒测试）。
 - `restricted/source-files.txt`、`restricted/decode-packages.txt`、CI workflow decode 方向构建、`restricted/README.md`、`doc/FORMAT_DISTRIBUTION.md`、`README.md`、`scripts/check_port_notices.py` 已同步。
 
 验证：
 - `moon check --target wasm-gc`：0 错误。
-- `moon test libavformat --target wasm-gc --no-render`：1409/1409（含 4 个 legacy、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
+- `moon test libavformat --target wasm-gc --no-render`：1414/1414（含 4 个 legacy、5 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
 - 新包测试：h261 5/5、h263 5/5、legacy 13/13、mpeg4 9/9、dv 5/5、theora 6/6、wmv 7/7、realvideo 15/15。
 - `restricted` decode 方向 release 构建：25 个 `.core` 与 `restricted/decode-packages.txt` 完全一致；
   受限 CLI release 构建：12 个 `.core` 与 `restricted/compiled-packages.txt` 完全一致。
@@ -55,9 +58,9 @@
 ## 已知限制
 
 - H.263 拒绝 OBMC/4MV、AIC、PB 帧、H.263+ B 帧、slice structured、RPS/ISD、alt_inter_vlc；这些模式会返回空帧并计数错误，不输出错误画面。
-- legacy 八个解码器输出 rgb24；调色板接口为 256×3 字节 RGB，未给时用灰度渐变。QTRLE/MSRLE/MSVideo1/TSCC/8BPS 位深需构造参数指定（facade 默认：QTRLE 24 bpp、MSRLE 8 bpp、MSVideo1 8 bpp、TSCC 8 bpp、8BPS 24 bpp，因为 StreamInfo 暂未携带视频 sample depth）；MOV/AVI 容器调色板（ctab/调色板表）尚未传入解码器。
+- legacy 八个解码器输出 rgb24；调色板接口为 256×3 字节 RGB，未给时用灰度渐变。QTRLE/MSRLE/MSVideo1/TSCC/8BPS 位深由构造参数指定，facade 从 `StreamInfo.bits_per_coded_sample` 传入（缺失时默认：QTRLE 24 bpp、MSRLE 8 bpp、MSVideo1 8 bpp、TSCC 8 bpp、8BPS 24 bpp）；调色板从 `StreamInfo.palette` 传入（MOV `ctab`/inline colour table、AVI BITMAPINFOHEADER RGBQUAD；Matroska VfW 仅带 depth，不提取调色板，与 FFmpeg matroskadec 一致）。
 - MSRLE/MSVideo1/TSCC/8BPS 解码器按 FFmpeg 9.0.3 的块/RLE/pixel 布局实现；TSCC 的 zlib inflate 从 `restricted/image_decode/inflate.mbt` 复制到 legacy 包（仅依赖 core 与 shared），TSCC 的 Z_DATA_ERROR「空帧」语义简化为错误计数并返回空帧；8BPS 32bpp 的 alpha 平面解码后丢弃，输出 RGB24。测试为自造 RLE/块/平面流与 stored-zlib 流，无真实参考向量。
-- Cinepak 的索引（bits_per_coded_sample==8）模式可通过 `CinepakDecoder::new_palette` 使用，facade 默认走 RGB 码本路径。
+- Cinepak 的索引（bits_per_coded_sample==8）模式可通过 `CinepakDecoder::new_palette` 使用；facade 在 depth==8 时走该路径并传入调色板，其余走 RGB 码本路径。
 - 无码流参考向量（本机 docker daemon 与 ffmpeg 不可用）；测试为自造码流与表/解析不变量验证。后续可用 ffmpeg 生成 FLV1/H.263/MPEG-4/Cinepak/QTRLE 样本补真实流回归。
 - `restricted` 快照的 `compiled-packages.txt` 未变化（受限 CLI/browser 没有挂视频解码 API）；`decode-packages.txt` 已加八个 `.core`（dv、h261、h263、legacy、mpeg4、realvideo、theora、wmv）。
 - MPEG-4 Part 2 仅支持 8-bit 4:2:0 矩形 progressive SP/ASP 常用子集；拒绝 studio profile、binary/gray shape、静态 sprite/GMC、quarter-pel、data partitioning、RVLC、scalability、newpred 与 OBMC。未实现多 slice/resync 标记与错误隐藏；每个包只解析第一个 VOP（常规 MP4/AVI 一帧一包足够，packed B 帧多 VOP 未支持）。B 帧 direct 依赖 future P 的 8x8/16x16 标记。
@@ -77,4 +80,4 @@
 4. WMV7/WMV8（MSMPEG4 v1-v3/WMV1/WMV2）：已在本轮完成（含 WMV2 mspel/ABT/loop filter，见上表与限制）。
 5. RealVideo RV30/RV40（`rv34.c`/`rv40.c`/`rv30.c`）——已完成（见上表与限制）。
 6. 其余旧解码器：TSCC、MSRLE、MSVideo1、8BPS 已在本轮完成（Cinepak/QTRLE/RPZA/SMC 之前已完成）。
-7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263、MOV `ctab` 调色板与 sample depth 传入 QTRLE/SMC/Cinepak 等（MP4 `mp4v` 已接入 MPEG-4）。
+7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：Matroska `V_QUICKTIME` sample 描述（含 `ff_get_qtpalette`）与更多 VfW fourcc。

@@ -46,6 +46,8 @@ test "DV video: facade decodes synthetic PAL 4:2:0 and NTSC 4:1:1 frames" {
     width: 720,
     height: 576,
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let frames = dec.decode({
     stream_index: 0,
@@ -71,6 +73,8 @@ test "DV video: facade decodes synthetic PAL 4:2:0 and NTSC 4:1:1 frames" {
     width: 720,
     height: 480,
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let f2 = dec2.decode({
     stream_index: 0,

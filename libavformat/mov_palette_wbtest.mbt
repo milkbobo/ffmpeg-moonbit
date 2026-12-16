@@ -1,0 +1,260 @@
+///|
+/// White-box tests for QuickTime sample-description palettes and legacy
+/// video depth/palette plumbing (2026-12-16).
+
+///|
+fn mov_palette_test_entry(
+  format : Bytes,
+  width : UInt32,
+  height : UInt32,
+  depth : UInt32,
+  color_table_id : UInt32,
+  table : Array[Byte],
+) -> Array[Byte] {
+  let entry_body = cat([
+    be16(0),
+    be16(0),
+    be32(0),
+    be32(0),
+    be32(0),
+    be16(width),
+    be16(height),
+    be32(0),
+    be32(0),
+    be32(0),
+    be16(1),
+    [b'\x00'],
+    zbytes(31),
+    be16(depth),
+    be16(color_table_id),
+    table,
+  ])
+  cat([
+    be32((entry_body.length() + 16).reinterpret_as_uint()),
+    format.to_array(),
+    zbytes(6),
+    be16(1),
+    entry_body,
+  ])
+}
+
+///|
+/// A small MOV with one 4x1 QuickTime Animation sample entry whose depth is
+/// 8 and whose inline colour table defines red and blue.
+fn mov_palette_test_movie() -> Bytes {
+  let table = cat([
+    be32(0), // seed
+    be16(0), // flags
+    be16(1), // last index
+    be16(0),
+    be16(0xFF00),
+    be16(0),
+    be16(0), // red
+    be16(1),
+    be16(0),
+    be16(0),
+    be16(0xFF00), // blue
+  ])
+  let entry = mov_palette_test_entry(b"rle ", 4, 1, 8, 0, table)
+  let moov = box(
+    b"moov",
+    cat([
+      mvhd_box(600, 600),
+      build_trak(
+        tkhd_box(1, 600, 0, 0),
+        mdhd_box(600, 600),
+        hdlr_box(b"vide"),
+        build_stbl(
+          stsd_box(entry),
+          stts_box([(1, 600)]),
+          [],
+          stsc_box([(1, 1, 1)]),
+          stsz_box(13, 1),
+          stco_box([100]),
+          [],
+        ),
+        [],
+      ),
+    ]),
+  )
+  Bytes::from_array(cat([ftyp_box(b"qt  "), moov, box(b"mdat", zbytes(16))]))
+}
+
+///|
+test "mov palette: ff_get_qtpalette inline, default and greyscale paths" {
+  let inline = cat([
+    zbytes(86),
+    be32(0),
+    be16(0),
+    be16(1),
+    be16(0),
+    be16(0xFF00),
+    be16(0),
+    be16(0),
+    be16(1),
+    be16(0),
+    be16(0),
+    be16(0xFF00),
+  ])
+  let r = AvioContext::init_read_context(Bytes::from_array(inline))
+  ignore(r.avio_skip(86L))
+  let (bits, pal) = mov_read_qtpalette(8, 0, "qtrle", r)
+  assert_eq(bits, 8)
+  match pal {
+    Some(p) => {
+      assert_eq(p.length(), 768)
+      assert_eq(p[0].to_int(), 0xFF)
+      assert_eq(p[1].to_int(), 0)
+      assert_eq(p[2].to_int(), 0)
+      assert_eq(p[3].to_int(), 0)
+      assert_eq(p[4].to_int(), 0)
+      assert_eq(p[5].to_int(), 0xFF)
+    }
+    None => fail("expected inline palette")
+  }
+  // Non-zero table id selects the default Macintosh palette.
+  let r2 = AvioContext::init_read_context(Bytes::make(86, b'\x00'))
+  ignore(r2.avio_skip(86L))
+  let (bits4, pal4) = mov_read_qtpalette(4, 1, "rle ", r2)
+  assert_eq(bits4, 4)
+  match pal4 {
+    Some(p) => {
+      assert_eq(p[0].to_int(), 0xFF)
+      assert_eq(p[1].to_int(), 0xFF)
+      assert_eq(p[2].to_int(), 0xFF)
+      assert_eq(p[3].to_int(), 0xFC)
+      assert_eq(p[4].to_int(), 0xF3)
+      assert_eq(p[5].to_int(), 0x05)
+    }
+    None => fail("expected default palette")
+  }
+  // Greyscale bit with a default table computes a ramp.
+  let r3 = AvioContext::init_read_context(Bytes::make(86, b'\x00'))
+  ignore(r3.avio_skip(86L))
+  let (bits8, pal8) = mov_read_qtpalette(8 | 0x20, 1, "smc ", r3)
+  assert_eq(bits8, 8)
+  match pal8 {
+    Some(p) => {
+      assert_eq(p[0].to_int(), 255)
+      assert_eq(p[3].to_int(), 254)
+    }
+    None => fail("expected greyscale palette")
+  }
+  // Cinepak grey keeps the raw depth and no palette.
+  let r4 = AvioContext::init_read_context(Bytes::make(86, b'\x00'))
+  ignore(r4.avio_skip(86L))
+  let (bits_c, pal_c) = mov_read_qtpalette(0x28, 1, "cinepak", r4)
+  assert_eq(bits_c, 0x28)
+  assert_true(pal_c is None)
+  // 24-bit depth is not palettized.
+  let r5 = AvioContext::init_read_context(Bytes::make(86, b'\x00'))
+  ignore(r5.avio_skip(86L))
+  let (bits24, pal24) = mov_read_qtpalette(24, 0xFFFF, "qtrle", r5)
+  assert_eq(bits24, 24)
+  assert_true(pal24 is None)
+}
+
+///|
+test "mov palette: sample entry depth and palette reach StreamInfo" {
+  let data = mov_palette_test_movie()
+  let movie = av_mov_open(data).unwrap()
+  let track = movie.tracks[0]
+  assert_eq(track.bits_per_sample.reinterpret_as_int(), 8)
+  match track.palette {
+    Some(p) => {
+      assert_eq(p[0].to_int(), 0xFF)
+      assert_eq(p[5].to_int(), 0xFF)
+    }
+    None => fail("expected track palette")
+  }
+  let mf = MediaFile::open(data)
+  let info = mf.streams()[0]
+  assert_eq(info.codec_id, "qtrle")
+  assert_eq(info.bits_per_coded_sample, 8)
+  match info.palette {
+    Some(p) => {
+      assert_eq(p[0].to_int(), 0xFF)
+      assert_eq(p[1].to_int(), 0)
+      assert_eq(p[2].to_int(), 0)
+      assert_eq(p[5].to_int(), 0xFF)
+    }
+    None => fail("expected StreamInfo palette")
+  }
+}
+
+///|
+test "legacy facade: palette and depth decode through VideoDecoder" {
+  let mutable_palette = Array::make(768, b'\x00')
+  mutable_palette[2 * 3] = 10
+  mutable_palette[2 * 3 + 1] = 20
+  mutable_palette[2 * 3 + 2] = 30
+  let dec = VideoDecoder::open({
+    index: 0,
+    media_type: MediaType::Video,
+    codec_id: "msrle",
+    sample_rate: 0,
+    channels: 0,
+    width: 4,
+    height: 2,
+    extradata: None,
+    bits_per_coded_sample: 8,
+    palette: Some(Bytes::from_array(mutable_palette)),
+  })
+  let frames = dec.decode({
+    stream_index: 0,
+    data: Bytes::from_array([4, 1, 0, 0, 4, 2, 0, 0, 0, 1]),
+    pts: 0L,
+    keyframe: true,
+  })
+  assert_eq(frames.length(), 1)
+  let pixels = frames[0].pixel_bytes()
+  assert_eq(pixels[0].to_int(), 10)
+  assert_eq(pixels[1].to_int(), 20)
+  assert_eq(pixels[2].to_int(), 30)
+}
+
+///|
+test "avi palette: extra bytes palette with BottomUp marker" {
+  let extra = Array::make(1024, b'\x00')
+  // RGBQUAD is B, G, R, A.
+  extra[2 * 4] = 30
+  extra[2 * 4 + 1] = 20
+  extra[2 * 4 + 2] = 10
+  extra[2 * 4 + 3] = 0
+  let base = avi_palette_from_extradata(Bytes::from_array(extra), 8)
+  match base {
+    Some(p) => {
+      assert_eq(p[2 * 3].to_int(), 10)
+      assert_eq(p[2 * 3 + 1].to_int(), 20)
+      assert_eq(p[2 * 3 + 2].to_int(), 30)
+    }
+    None => fail("expected AVI palette")
+  }
+  let with_marker = extra.copy()
+  for b in b"BottomUp\x00" {
+    with_marker.push(b)
+  }
+  let marked = avi_palette_from_extradata(Bytes::from_array(with_marker), 8)
+  match marked {
+    Some(p) => {
+      assert_eq(p[2 * 3].to_int(), 10)
+      assert_eq(p[2 * 3 + 2].to_int(), 30)
+    }
+    None => fail("expected AVI palette with BottomUp marker")
+  }
+}
+
+///|
+test "matroska vfw: H.263 and H.261 fourccs map to decoders" {
+  assert_eq(matroska_vfw_codec(0x33363248U), "h263") // H263
+  assert_eq(matroska_vfw_codec(0x33363258U), "h263") // X263
+  assert_eq(matroska_vfw_codec(0x33363254U), "h263") // T263
+  assert_eq(matroska_vfw_codec(0x3336324CU), "h263") // L263
+  assert_eq(matroska_vfw_codec(0x4B315856U), "h263") // VX1K
+  assert_eq(matroska_vfw_codec(0x6F47795AU), "h263") // ZyGo
+  assert_eq(matroska_vfw_codec(0x3336324DU), "h263") // M263
+  assert_eq(matroska_vfw_codec(0x6D76736CU), "h263") // lsvm
+  assert_eq(matroska_vfw_codec(0x33363255U), "h263") // U263
+  assert_eq(matroska_vfw_codec(0x34534D56U), "h263") // VSM4
+  assert_eq(matroska_vfw_codec(0x31363248U), "h261") // H261
+}

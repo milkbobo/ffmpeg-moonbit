@@ -83,6 +83,8 @@ fn playback_open_png(
         width,
         height,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       },
     ],
     source: StillImage(data),

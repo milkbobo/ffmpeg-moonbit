@@ -86,6 +86,8 @@ test "rv video: synthetic RV10/RV20 packets dispatch through VideoDecoder" {
     width: 16,
     height: 16,
     extradata: Some(rv_pb_extradata(1, 0, 0)),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let f10 = dec10.decode({
     stream_index: 0,
@@ -119,6 +121,8 @@ test "rv video: synthetic RV10/RV20 packets dispatch through VideoDecoder" {
     width: 16,
     height: 16,
     extradata: Some(rv_pb_extradata(2, 0, 0)),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let f20 = dec20.decode({
     stream_index: 0,

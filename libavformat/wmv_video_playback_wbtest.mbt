@@ -105,6 +105,8 @@ test "wmv video: WMV1, MSMPEG4v2/v3 dispatch through VideoDecoder" {
       width: 16,
       height: 16,
       extradata: None,
+      bits_per_coded_sample: 0,
+      palette: None,
     })
     let frames = dec.decode({
       stream_index: 0,
@@ -142,6 +144,8 @@ test "wmv video: WMV2 facade decodes with 4-byte extradata" {
     width: 16,
     height: 16,
     extradata: Some(ext.to_bytes()),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let b = WmvPbBits::new()
   b.put1(0) // I

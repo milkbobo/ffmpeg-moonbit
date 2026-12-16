@@ -78,6 +78,12 @@ pub(all) struct StreamInfo {
   width : Int32
   height : Int32
   extradata : Bytes?
+  /// Video only (0 on other streams): FFmpeg's `bits_per_coded_sample`
+  /// (QuickTime depth, VfW `biBitCount`, ...).
+  bits_per_coded_sample : Int32
+  /// Video only: packed 256-entry RGB palette (768 bytes) for indexed
+  /// legacy codecs from a QuickTime colour table or VfW palette.
+  palette : Bytes?
 }
 
 ///|
@@ -343,6 +349,11 @@ pub fn MediaFile::open(
           width: w,
           height: h,
           extradata: t.extradata,
+          bits_per_coded_sample: match mt {
+            MediaType::Video => t.bits_per_sample.reinterpret_as_int()
+            _ => 0
+          },
+          palette: t.palette,
         })
       }
       {
@@ -368,6 +379,8 @@ pub fn MediaFile::open(
           width: track.width,
           height: track.height,
           extradata: Some(track.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         }],
         source: RawH264(track),
         cursor: [0],
@@ -398,6 +411,8 @@ pub fn MediaFile::open(
           width: params.width,
           height: params.height,
           extradata: t.codec_priv,
+          bits_per_coded_sample: t.bits_per_coded_sample,
+          palette: None,
         })
       }
       { format_name: format.name(), streams, source: Mkv(mh), cursor: [0], }
@@ -419,6 +434,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -445,6 +462,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: AiffAudio(demux, data),
@@ -468,6 +487,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: AuAudio(demux, data),
@@ -495,6 +516,8 @@ pub fn MediaFile::open(
             } else {
               Some(demux.extradata)
             },
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: CafAudio(demux, data),
@@ -515,6 +538,8 @@ pub fn MediaFile::open(
             width: video.width,
             height: video.height,
             extradata: Some(video.extradata),
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ]
         if file.audio is Some(audio) {
@@ -527,6 +552,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: audio.extradata,
+            bits_per_coded_sample: 0,
+            palette: None,
           })
         }
         return { format_name: format.name(), streams, source: Flv(file), cursor: [0] }
@@ -547,6 +574,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: demux.extradata,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: FlvAudio(demux, data),
@@ -579,6 +608,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: DsdAudio(track, data),
@@ -685,6 +716,8 @@ pub fn MediaFile::open(
                 Some(Bytes::make(1, sol_dpcm_mode(data).to_byte()))
               _ => None
             },
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: match format {
@@ -715,6 +748,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: VivoAudio(demux, data),
@@ -742,6 +777,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         }),
         source: ProPinball(bank, data),
         cursor: Array::make(count + 1, 0),
@@ -779,6 +816,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source,
@@ -802,6 +841,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: SmjpegAudio(track, data, duration_ms),
@@ -825,6 +866,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: Some(track.extradata),
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: RawAdx(track, data),
@@ -848,6 +891,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: Some(track.extradata),
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: RawTak(track, data),
@@ -871,6 +916,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: Some(track.extradata),
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: RawTta(track, data),
@@ -894,6 +941,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: RawDts(track, data),
@@ -914,6 +963,8 @@ pub fn MediaFile::open(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       }
       let info = if track.codec == "aac" {
         guard track.frames.iter().all(frame => frame.duration == 1024) else {
@@ -953,6 +1004,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: Some(track.streaminfo),
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: NativeFlac(track, data),
@@ -989,6 +1042,8 @@ pub fn MediaFile::open(
         } else {
           None
         },
+        bits_per_coded_sample: 0,
+        palette: None,
       }
       let info = if demux.spdif_big_endian is Some(_) && info.codec_id == "aac" {
         guard demux.packets.iter().all(packet => packet.duration == 1024) else {
@@ -1040,6 +1095,8 @@ pub fn MediaFile::open(
         } else {
           Some(track.extradata)
         },
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       {
         format_name: format.name(),
@@ -1063,6 +1120,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1087,6 +1146,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "ape", streams, source: ApeAudio(demux), cursor: [0], }
@@ -1106,6 +1167,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1130,6 +1193,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1154,6 +1219,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1183,6 +1250,8 @@ pub fn MediaFile::open(
         } else {
           None
         },
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       {
         format_name: format.name(),
@@ -1207,6 +1276,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1234,6 +1305,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1254,6 +1327,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1274,6 +1349,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1294,6 +1371,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1314,6 +1393,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1334,6 +1415,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1354,6 +1437,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1373,6 +1458,8 @@ pub fn MediaFile::open(
           width: image.width(),
           height: image.height(),
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1392,6 +1479,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1411,6 +1500,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1430,6 +1521,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1450,6 +1543,8 @@ pub fn MediaFile::open(
           width: image.width,
           height: image.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: StillImage(data), cursor: [0] }
@@ -1472,6 +1567,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1507,6 +1604,8 @@ pub fn MediaFile::open(
           } else {
             Some(st.extradata)
           },
+          bits_per_coded_sample: 0,
+          palette: None,
         })
       }
       {
@@ -1534,6 +1633,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: codec, streams, source: RawMlp(demux, data), cursor: [0], }
@@ -1553,6 +1654,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1581,6 +1684,8 @@ pub fn MediaFile::open(
           } else {
             Some(demux.extradata)
           },
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "xwma", streams, source: Xwma(demux, data), cursor: [0], }
@@ -1621,6 +1726,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "oma", streams, source: Oma(demux, data), cursor: [0], }
@@ -1642,6 +1749,8 @@ pub fn MediaFile::open(
             width: 0,
             height: 0,
             extradata: None,
+            bits_per_coded_sample: 0,
+            palette: None,
           },
         ],
         source: RawAea(track, data),
@@ -1668,6 +1777,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1696,6 +1807,8 @@ pub fn MediaFile::open(
           } else {
             Some(demux.extradata)
           },
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "fsb", streams, source: Fsb(demux), cursor: [0], }
@@ -1719,6 +1832,8 @@ pub fn MediaFile::open(
           } else {
             Some(demux.extradata)
           },
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "msf", streams, source: Msf(demux), cursor: [0], }
@@ -1738,6 +1853,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "vag", streams, source: Vag(demux), cursor: [0], }
@@ -1757,6 +1874,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1781,6 +1900,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "swf", streams, source: Swf(demux), cursor: [0], }
@@ -1800,6 +1921,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "sds", streams, source: Sds(demux), cursor: [0], }
@@ -1834,6 +1957,8 @@ pub fn MediaFile::open(
           width: demux.width,
           height: demux.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -1869,6 +1994,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: format.name(), streams, source: TextSubs(cues), cursor: [0] }
@@ -1888,6 +2015,8 @@ pub fn MediaFile::open(
           width: demux.width,
           height: demux.height,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "ivf", streams, source: Ivf(demux), cursor: [0] }
@@ -1911,6 +2040,8 @@ pub fn MediaFile::open(
           Some(payload) if st.codec == "h264" || st.codec == "hevc" => Some(payload)
           _ => None
         },
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "mxf", streams, source: Mxf(demux, data), cursor: [0] }
     }
@@ -1928,6 +2059,8 @@ pub fn MediaFile::open(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "gxf", streams, source: Gxf(demux), cursor: [0], }
     }
@@ -1946,6 +2079,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
         StreamInfo::{
           index: 1,
@@ -1956,6 +2091,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "lxf", streams, source: Lxf(demux), cursor: [0], }
@@ -1979,6 +2116,8 @@ pub fn MediaFile::open(
           } else {
             Some(demux.extradata)
           },
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "genh", streams, source: Genh(demux), cursor: [0], }
@@ -1997,6 +2136,8 @@ pub fn MediaFile::open(
         width: 0,
         height: 0,
         extradata: Some(st.extradata),
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "aix", streams, source: Aix(demux), cursor: [0], }
     }
@@ -2021,6 +2162,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -2045,6 +2188,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "aax", streams, source: Aax(demux), cursor: [0], }
@@ -2063,6 +2208,8 @@ pub fn MediaFile::open(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "scd", streams, source: Scd(demux), cursor: [0], }
     }
@@ -2080,6 +2227,8 @@ pub fn MediaFile::open(
         width: st.width,
         height: st.height,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "thp", streams, source: Thp(demux), cursor: [0], }
     }
@@ -2102,6 +2251,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: Some(demux.extradata),
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -2131,6 +2282,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -2155,6 +2308,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       { format_name: "aa", streams, source: Aa(demux), cursor: [0], }
@@ -2173,6 +2328,8 @@ pub fn MediaFile::open(
         width: st.width,
         height: st.height,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "nuv", streams, source: Nuv(demux), cursor: [0], }
     }
@@ -2190,6 +2347,8 @@ pub fn MediaFile::open(
         width: st.width,
         height: st.height,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "mv", streams, source: Mv(demux), cursor: [0], }
     }
@@ -2211,6 +2370,8 @@ pub fn MediaFile::open(
         } else {
           Some(st.extradata)
         },
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "wsvqa", streams, source: WsVqa(demux), cursor: [0], }
     }
@@ -2228,6 +2389,8 @@ pub fn MediaFile::open(
         width: st.width,
         height: st.height,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       { format_name: "siff", streams, source: Siff(demux), cursor: [0], }
     }
@@ -2251,6 +2414,8 @@ pub fn MediaFile::open(
           width: 0,
           height: 0,
           extradata: None,
+          bits_per_coded_sample: 0,
+          palette: None,
         },
       ]
       {
@@ -7366,62 +7531,141 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
         height: info.height,
         pending: [],
       }
-    "cinepak" =>
-     {
-       dec: Cinepak(@legacy.CinepakDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "qtrle" =>
-     {
-       dec: Qtrle(@legacy.QtrleDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "rpza" =>
-     {
-       dec: Rpza(@legacy.RpzaDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "smc" =>
-     {
-       dec: Smc(@legacy.SmcDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "msrle" =>
-     {
-       dec: Msrle(@legacy.MsrleDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "msvideo1" =>
-     {
-       dec: Msvideo1(@legacy.Msvideo1Decoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "camtasia" =>
-     {
-       dec: Camtasia(@legacy.TsccDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
-   "8bps" =>
-     {
-       dec: EightBps(@legacy.EightBpsDecoder::new(info.width, info.height)),
-       width: info.width,
-       height: info.height,
-       pending: [],
-     }
+    "cinepak" => {
+      let dec = if info.bits_per_coded_sample == 8 {
+        @legacy.CinepakDecoder::new_palette(
+          info.width,
+          info.height,
+          palette=info.palette,
+        )
+      } else {
+        @legacy.CinepakDecoder::new(info.width, info.height)
+      }
+      {
+        dec: Cinepak(dec),
+        width: info.width,
+        height: info.height,
+        pending: [],
+      }
+    }
+  "qtrle" => {
+    let bits = if info.bits_per_coded_sample > 0 {
+      info.bits_per_coded_sample.to_int()
+    } else {
+      24
+    }
+    {
+      dec: Qtrle(
+        @legacy.QtrleDecoder::new(
+          info.width,
+          info.height,
+          bits_per_pixel=bits,
+          palette=info.palette,
+        ),
+      ),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "rpza" => {
+    {
+      dec: Rpza(@legacy.RpzaDecoder::new(info.width, info.height)),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "smc" => {
+    {
+      dec: Smc(
+        @legacy.SmcDecoder::new(
+          info.width,
+          info.height,
+          palette=info.palette,
+        ),
+      ),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "msrle" => {
+    let bits = if info.bits_per_coded_sample > 0 {
+      info.bits_per_coded_sample.to_int()
+    } else {
+      8
+    }
+    {
+      dec: Msrle(
+        @legacy.MsrleDecoder::new(
+          info.width,
+          info.height,
+          bits_per_pixel=bits,
+          palette=info.palette,
+        ),
+      ),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "msvideo1" => {
+    let bits = if info.bits_per_coded_sample == 16 { 16 } else { 8 }
+    {
+      dec: Msvideo1(
+        @legacy.Msvideo1Decoder::new(
+          info.width,
+          info.height,
+          bits_per_pixel=bits,
+          palette=info.palette,
+        ),
+      ),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "camtasia" => {
+    let bits = if info.bits_per_coded_sample > 0 {
+      info.bits_per_coded_sample.to_int()
+    } else {
+      8
+    }
+    {
+      dec: Camtasia(
+        @legacy.TsccDecoder::new(
+          info.width,
+          info.height,
+          bits_per_pixel=bits,
+          palette=info.palette,
+        ),
+      ),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "8bps" => {
+    let bits = if info.bits_per_coded_sample > 0 {
+      info.bits_per_coded_sample.to_int()
+    } else {
+      24
+    }
+    {
+      dec: EightBps(
+        @legacy.EightBpsDecoder::new(
+          info.width,
+          info.height,
+          bits_per_pixel=bits,
+          palette=info.palette,
+        ),
+      ),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
    "mpeg4" =>
      {
        let dec = @mpeg4.Mpeg4Decoder::new()
@@ -8387,6 +8631,8 @@ pub fn MediaFile::open_images(images : Array[Bytes]) -> MediaFile raise MediaErr
       width,
       height,
       extradata: None,
+      bits_per_coded_sample: 0,
+      palette: None,
     },
   ]
   { format_name: "image2pipe", streams, source: ImageSeq(codec, images), cursor: [0] }
@@ -8418,6 +8664,8 @@ fn playback_open_raw_video(
       width,
       height,
       extradata: Some(utf8_from_string(pix_fmt)),
+      bits_per_coded_sample: 0,
+      palette: None,
     },
   ]
   {

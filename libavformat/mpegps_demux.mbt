@@ -153,6 +153,8 @@ fn mpegps_playback_open(
         width: 0,
         height: 0,
         extradata,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       continue
     }
@@ -181,6 +183,8 @@ fn mpegps_playback_open(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       continue
     }
@@ -194,6 +198,8 @@ fn mpegps_playback_open(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       continue
     }
@@ -224,6 +230,8 @@ fn mpegps_playback_open(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       })
       framed[st.index] = []
       continue
@@ -340,6 +348,8 @@ fn mpegps_playback_open(
       width: 0,
       height: 0,
       extradata: extra,
+      bits_per_coded_sample: 0,
+      palette: None,
     })
     framed[st.index] = out
   }

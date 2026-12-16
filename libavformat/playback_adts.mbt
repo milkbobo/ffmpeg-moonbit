@@ -17,6 +17,8 @@ fn playback_open_adts(data : Bytes) -> MediaFile raise MediaError {
         width: 0,
         height: 0,
         extradata: Some(asc),
+        bits_per_coded_sample: 0,
+        palette: None,
       },
     ],
     source: RawAdts(track, data, multiplier),

@@ -157,6 +157,8 @@ test "mpeg4 video: facade decodes a synthetic I-VOP from VOL extradata" {
     width: 16,
     height: 16,
     extradata: Some(mpeg4_pb_extradata(false, true)),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let frames = dec.decode({
     stream_index: 0,
@@ -185,6 +187,8 @@ test "mpeg4 video: facade flushes a delayed reference frame" {
     width: 16,
     height: 16,
     extradata: Some(mpeg4_pb_extradata(true, false)),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let fi = dec.decode({
     stream_index: 0,

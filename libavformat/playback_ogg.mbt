@@ -76,6 +76,8 @@ fn playback_ogg_open(
         width: 0,
         height: 0,
         extradata: Some(extradata),
+        bits_per_coded_sample: 0,
+        palette: None,
       },
     ],
     source,

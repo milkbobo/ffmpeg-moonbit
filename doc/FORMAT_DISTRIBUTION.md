@@ -177,7 +177,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
 | `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8、ATRAC1、ATRAC3、ATRAC3AL 基础层 |
 | `restricted/video_decode/h261`、`h263` | 仅解码 | H.261（QCIF/CIF，loop filter）；H.263 / H.263+ 常用模式与 FLV1（Sorenson Spark）8-bit 4:2:0（半像素 MC、UMV、modified quant、loop filter）；输出 yuv420p |
-| `restricted/video_decode/legacy` | 仅解码 | Cinepak、QTRLE、RPZA、SMC、MSRLE、MSVideo1、TSCC/Camtasia、8BPS 旧式 QuickTime/AVI 解码器；输出统一转 packed RGB24（调色板默认灰度，位深由构造参数指定） |
+| `restricted/video_decode/legacy` | 仅解码 | Cinepak、QTRLE、RPZA、SMC、MSRLE、MSVideo1、TSCC/Camtasia、8BPS 旧式 QuickTime/AVI 解码器；输出统一转 packed RGB24（调色板与位深由构造参数指定；facade 从 MOV `ctab`/depth、AVI BITMAPINFOHEADER 与 Matroska VfW depth 传入，缺失时调色板默认灰度、位深取默认值） |
 | `restricted/video_decode/mpeg4` | 仅解码 | MPEG-4 Part 2 Visual SP/ASP 常用子集：VOL/VOP 头、I/P/B 帧、MPEG 与 H.263 量化、帧内 DC/AC 预测、16x16/8x8 半像素 MC、B 帧 direct 模式；输出 yuv420p |
 | `restricted/video_decode/dv` | 仅解码 | DV/DVCPRO（DV25/DV50/DV100）全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p；含 2x4x8 IDCT 与 DV 位流池 |
 | `restricted/video_decode/theora` | 仅解码 | Theora（8-bit 4:2:0/4:2:2/4:4:4）与 On2 VP3（版本 0/1，4:2:0）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC；拒绝 VP4 与 10-bit Theora |

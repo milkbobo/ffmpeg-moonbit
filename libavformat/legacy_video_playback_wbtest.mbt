@@ -37,6 +37,8 @@ fn legacy_playback_frame(codec : String, pkt : Bytes) -> VideoFrame raise {
     width: if codec == "qtrle" { 4 } else { 4 },
     height: if codec == "qtrle" { 1 } else { 4 },
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let frames = dec.decode({
     stream_index: 0,
@@ -188,6 +190,8 @@ fn legacy_playback_frame_wh(
     width,
     height,
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let frames = dec.decode({
     stream_index: 0,

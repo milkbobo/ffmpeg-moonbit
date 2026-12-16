@@ -43,6 +43,11 @@ pub struct AviTrack {
   audio : WavFormat?
   width : Int32
   height : Int32
+  /// `biBitCount` from the BITMAPINFOHEADER (0 for non-video tracks).
+  bits_per_coded_sample : Int32
+  /// Packed 256-entry RGB palette extracted from the BITMAPINFOHEADER
+  /// extra bytes when `bits_per_coded_sample <= 8`.
+  palette : Bytes?
   extradata : Bytes
   tags : Array[(String, String)]
 }
@@ -113,6 +118,8 @@ priv struct AviStreamState {
   mut audio : WavFormat?
   mut width : Int32
   mut height : Int32
+  mut bits_per_coded_sample : Int32
+  mut palette : Bytes?
   mut extradata : Bytes
   tags : Array[(String, String)]
   mut remaining : Int32
@@ -1237,6 +1244,8 @@ pub fn av_avi_open(data : Bytes) -> Result[AviDemux, String] {
         audio: None,
         width: 0,
         height: 0,
+        bits_per_coded_sample: 0,
+        palette: None,
         extradata: b"",
         tags: [],
         remaining: 0,
@@ -1278,6 +1287,7 @@ pub fn av_avi_open(data : Bytes) -> Result[AviDemux, String] {
           ast.width = avi_le32_u(data, chunk_start + 4L).reinterpret_as_int()
           let h = avi_le32_u(data, chunk_start + 8L).reinterpret_as_int()
           ast.height = if h < 0 { -h } else { h }
+          ast.bits_per_coded_sample = avi_le16(data, chunk_start + 14L)
           let comp = avi_le32_u(data, chunk_start + 16L)
           ast.codec_tag = comp
           ast.codec = avi_video_codec_name(comp)
@@ -1293,6 +1303,10 @@ pub fn av_avi_open(data : Bytes) -> Result[AviDemux, String] {
               extra_len).to_int()].to_owned()
             }
           }
+          ast.palette = avi_palette_from_extradata(
+            ast.extradata,
+            ast.bits_per_coded_sample,
+          )
         }
       } else if codec_type == Audio {
         ast.stream_type = Audio
@@ -1449,6 +1463,8 @@ pub fn av_avi_open(data : Bytes) -> Result[AviDemux, String] {
     audio: ast.audio,
     width: ast.width,
     height: ast.height,
+    bits_per_coded_sample: ast.bits_per_coded_sample,
+    palette: ast.palette,
     extradata: ast.extradata,
     tags: ast.tags,
   })
@@ -1473,6 +1489,45 @@ fn avi_needs_frame_parsing(track : AviTrack) -> Bool {
     "aac" => track.extradata.is_empty()
     _ => false
   }
+}
+
+///|
+/// `avidec.c`: when the BITMAPINFOHEADER extra bytes end in a palette and
+/// `bits_per_coded_sample <= 8`, take the last `(1 << bpp) * 4` bytes as
+/// RGBQUAD entries (skipping a trailing "BottomUp\0" marker). Returns a
+/// 256-entry packed RGB palette, or None when no palette is present.
+fn avi_palette_from_extradata(extra : Bytes, bits : Int) -> Bytes? {
+  if bits < 0 || bits > 8 || extra.is_empty() {
+    return None
+  }
+  let pal_size = (1 << bits) * 4
+  let total = extra.length()
+  let pal_size = if pal_size < total { pal_size } else { total }
+  let pal_src = total - pal_size
+  let bottom_up = if total >= 9 && pal_src >= 9 {
+    extra[total - 9].to_int() == 0x42 &&
+    extra[total - 8].to_int() == 0x6F &&
+    extra[total - 7].to_int() == 0x74 &&
+    extra[total - 6].to_int() == 0x74 &&
+    extra[total - 5].to_int() == 0x6F &&
+    extra[total - 4].to_int() == 0x6D &&
+    extra[total - 3].to_int() == 0x55 &&
+    extra[total - 2].to_int() == 0x70 &&
+    extra[total - 1].to_int() == 0x00
+  } else {
+    false
+  }
+  let pal_src = if bottom_up { pal_src - 9 } else { pal_src }
+  let out = Array::make(768, b'\x00')
+  let count = pal_size / 4
+  for i in 0..<count {
+    if i < 256 && pal_src + i * 4 + 2 < total {
+      out[i * 3] = extra[pal_src + i * 4 + 2]
+      out[i * 3 + 1] = extra[pal_src + i * 4 + 1]
+      out[i * 3 + 2] = extra[pal_src + i * 4]
+    }
+  }
+  Some(Bytes::from_array(out))
 }
 
 ///|
@@ -1630,6 +1685,8 @@ fn avi_playback_open(
       width: track.width,
       height: track.height,
       extradata: extra,
+      bits_per_coded_sample: track.bits_per_coded_sample,
+      palette: track.palette,
     })
   }
 

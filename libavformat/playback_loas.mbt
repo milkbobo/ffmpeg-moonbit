@@ -28,6 +28,8 @@ fn playback_open_loas(
         width: 0,
         height: 0,
         extradata: Some(track.asc),
+        bits_per_coded_sample: 0,
+        palette: None,
       },
     ],
     source: LoasAac(track, config.sample_rate, config.frame_length),

@@ -630,6 +630,8 @@ test "playback: HEVC/AV1 dispatch wiring" {
         1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFC,
       ]),
     ),
+    bits_per_coded_sample: 0,
+    palette: None,
   }
   let hevc = @libavformat.VideoDecoder::open(hvc_info)
   // A packet buffers (batch model): no frames until finish.
@@ -658,6 +660,8 @@ test "playback: HEVC/AV1 dispatch wiring" {
     width: 16,
     height: 16,
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   }
   let av1 = @libavformat.VideoDecoder::open(av1_info)
   let bad : @libavformat.MediaPacket = {

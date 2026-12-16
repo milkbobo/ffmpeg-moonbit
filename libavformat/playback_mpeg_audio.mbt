@@ -20,6 +20,8 @@ fn playback_open_mpeg_audio(
         width: 0,
         height: 0,
         extradata: None,
+        bits_per_coded_sample: 0,
+        palette: None,
       },
     ],
     source: RawMpegAudio(track, data, head, tail),

@@ -148,6 +148,8 @@ fn playback_ts_build(data : Bytes) -> MediaFile raise MediaError {
       width,
       height,
       extradata,
+      bits_per_coded_sample: 0,
+      palette: None,
     })
   }
   {

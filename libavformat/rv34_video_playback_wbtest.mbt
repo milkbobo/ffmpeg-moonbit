@@ -106,6 +106,8 @@ test "rv34 video: synthetic RV30/RV40 packets dispatch through VideoDecoder" {
     width: 16,
     height: 16,
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let p40 : MediaPacket = {
     stream_index: 0,
@@ -130,6 +132,8 @@ test "rv34 video: synthetic RV30/RV40 packets dispatch through VideoDecoder" {
     width: 16,
     height: 16,
     extradata: Some(extra),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let p30 : MediaPacket = {
     stream_index: 0,

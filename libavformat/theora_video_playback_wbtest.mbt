@@ -182,6 +182,8 @@ test "theora video: facade decodes synthetic Xiph extradata keyframe" {
     width: 32,
     height: 32,
     extradata: Some(theora_pb_extradata()),
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let frames = dec.decode({
     stream_index: 0,
@@ -210,6 +212,8 @@ test "theora video: facade decodes synthetic VP3 keyframe" {
     width: 32,
     height: 32,
     extradata: None,
+    bits_per_coded_sample: 0,
+    palette: None,
   })
   let frames = dec.decode({
     stream_index: 0,

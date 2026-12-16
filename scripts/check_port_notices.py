@@ -526,7 +526,16 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Modified for MoonBit on 2026-12-04",
     ],
-    "libavformat/probe.mbt": [
+    "libavformat/mov_palette.mbt": [
+       "libavformat/qtpalette.c",
+       "Copyright (c) 2001 Fabrice Bellard",
+       "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+       "Copyright (c) 2015 Mats Peterson",
+       "LGPL-2.1-or-later",
+       "WITHOUT ANY WARRANTY",
+       "Ported on 2026-12-16",
+   ],
+   "libavformat/probe.mbt": [
         "Copyright (c) 2000, 2001, 2002 Fabrice Bellard",
         "LGPL-2.1-or-later",
         "Modified for MoonBit on 2026-12-04",

@@ -268,6 +268,8 @@ pub struct MkvTrack {
   mut codec_id : String?
   /// CodecPrivate payload (extradata).
   mut codec_priv : Bytes?
+  /// VfW `biBitCount` from a `V_MS/VFW/FOURCC` BITMAPINFOHEADER (0 when unset).
+  mut bits_per_coded_sample : Int32
   /// CodecDelay, in time_scale units.
   mut codec_delay : UInt64
   /// TrackLanguage, default "eng".
@@ -305,6 +307,7 @@ fn new_mkv_track() -> MkvTrack {
     track_type: 0,
     codec_id: None,
     codec_priv: None,
+    bits_per_coded_sample: 0,
     codec_delay: 0,
     language: "eng",
     default_duration: 0,
@@ -793,6 +796,17 @@ fn matroska_vfw_codec(fourcc : UInt32) -> String {
     0x4356534DU => "msvideo1" // "MSVC"
     0x63637374U => "camtasia" // "tscc"
     0x53504238U => "8bps" // "8BPS"
+    0x33363248U => "h263" // "H263"
+    0x33363258U => "h263" // "X263"
+    0x33363254U => "h263" // "T263"
+    0x3336324CU => "h263" // "L263"
+    0x4B315856U => "h263" // "VX1K"
+    0x6F47795AU => "h263" // "ZyGo"
+    0x3336324DU => "h263" // "M263"
+    0x6D76736CU => "h263" // "lsvm"
+    0x33363255U => "h263" // "U263"
+    0x34534D56U => "h263" // "VSM4"
+    0x31363248U => "h261" // "H261"
     0x31564D57U => "wmv1" // "WMV1"
     0x32564D57U => "wmv2" // "WMV2"
     0x45565847U => "wmv2" // "GXVE"
@@ -832,6 +846,10 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
             let codec = matroska_vfw_codec(fourcc)
             if codec != "" {
               track.codec_id = Some(codec)
+              if cp.length() >= 40 {
+                track.bits_per_coded_sample = cp[14].to_int() |
+                  (cp[15].to_int() << 8)
+              }
               // WMV/MSMPEG4 take the bytes after the 40-byte BITMAPINFOHEADER
               // as the 4-byte stream ext header; other VfW tracks keep the
               // raw CodecPrivate exposed in MatroskaHeader.
