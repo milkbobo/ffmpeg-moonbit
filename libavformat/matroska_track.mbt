@@ -272,6 +272,8 @@ pub struct MkvTrack {
   mut bits_per_coded_sample : Int32
   /// Packed 256-entry RGB palette from a `V_QUICKTIME` sample description.
   mut palette : Bytes?
+  /// True when a fixup replaced `codec_id` with a resolved codec name.
+  mut codec_resolved : Bool
   /// CodecDelay, in time_scale units.
   mut codec_delay : UInt64
   /// TrackLanguage, default "eng".
@@ -311,6 +313,7 @@ fn new_mkv_track() -> MkvTrack {
     codec_priv: None,
     bits_per_coded_sample: 0,
     palette: None,
+    codec_resolved: false,
     codec_delay: 0,
     language: "eng",
     default_duration: 0,
@@ -891,6 +894,67 @@ fn matroska_qt_fourcc_codec(fourcc : String) -> String {
 }
 
 ///|
+/// Resolve a QuickTime audio fourcc strictly: `mov_codec_name` returns the
+/// fourcc unchanged for unknown tags, so an unchanged result maps to `""`.
+fn matroska_qt_audio_codec(fourcc : String) -> String {
+  let codec = mov_codec_name(fourcc, "")
+  if codec == fourcc {
+    ""
+  } else {
+    codec
+  }
+}
+
+///|
+/// `get_qt_codec` for `A_QUICKTIME` in `mka_parse_audio_codec`: normalize
+/// noncompliant private data that starts with a known audio fourcc, resolve
+/// the fourcc through the MOV audio tags, and apply the `raw `/`twos`
+/// sample-size fallbacks and the 8-bit `twos`/`sowt` sign rule.
+fn matroska_fixup_quicktime_audio(track : MkvTrack) -> Unit {
+  match track.codec_priv {
+    Some(cp) =>
+      if cp.length() >= 32 {
+        let mut data = cp
+        let first = matroska_fourcc_string(matroska_fourcc_value(data, 0))
+        if matroska_qt_audio_codec(first) != "" {
+          let out : Array[Byte] = []
+          let newsize = data.length() + 4
+          out.push(((newsize >> 24) & 0xFF).to_byte())
+          out.push(((newsize >> 16) & 0xFF).to_byte())
+          out.push(((newsize >> 8) & 0xFF).to_byte())
+          out.push((newsize & 0xFF).to_byte())
+          for b in data {
+            out.push(b)
+          }
+          data = Bytes::from_array(out)
+          track.codec_priv = Some(data)
+        }
+        let fourcc_val = matroska_fourcc_value(data, 4)
+        let sample_size = (data[26].to_int() << 8) | data[27].to_int()
+        let mut fourcc = matroska_fourcc_string(fourcc_val)
+        let mut codec = matroska_qt_audio_codec(fourcc)
+        if fourcc_val == 0U {
+          if sample_size == 8 {
+            fourcc = "raw "
+            codec = "pcm_u8"
+          } else if sample_size == 16 {
+            fourcc = "twos"
+            codec = "pcm_s16be"
+          }
+        }
+        if (fourcc == "twos" || fourcc == "sowt") && sample_size == 8 {
+          codec = "pcm_s8"
+        }
+        if codec != "" {
+          track.codec_id = Some(codec)
+          track.codec_resolved = true
+        }
+      }
+    None => ()
+  }
+}
+
+///|
 /// `get_qt_codec` + the QuickTime palette block of `mkv_parse_video_codec`:
 /// normalize noncompliant CodecPrivate that starts with the fourcc by
 /// prepending the 4-byte sample-description size, resolve the video fourcc
@@ -920,6 +984,7 @@ fn matroska_fixup_quicktime(track : MkvTrack) -> Unit {
           let codec = matroska_qt_fourcc_codec(fourcc)
           if codec != "" {
             track.codec_id = Some(codec)
+            track.codec_resolved = true
           }
           if data.length() >= 86 {
             let depth = (data[82].to_int() << 8) | data[83].to_int()
@@ -954,6 +1019,7 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
             let codec = matroska_vfw_codec(fourcc)
             if codec != "" {
               track.codec_id = Some(codec)
+              track.codec_resolved = true
               if cp.length() >= 40 {
                 track.bits_per_coded_sample = cp[14].to_int() |
                   (cp[15].to_int() << 8)
@@ -984,6 +1050,9 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
     }
     if track.codec_id == Some("V_QUICKTIME") {
      matroska_fixup_quicktime(track)
+   }
+   if track.codec_id == Some("A_QUICKTIME") {
+     matroska_fixup_quicktime_audio(track)
    }
    if track.codec_id == Some("A_ALAC") {
       match track.codec_priv {

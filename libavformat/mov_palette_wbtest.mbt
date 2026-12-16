@@ -372,3 +372,97 @@ test "matroska vfw: fixup carries depth and resolved codec name" {
   let params = mkv_track_codec_parameters(t)
   assert_eq(params.codec, "msrle")
 }
+///|
+/// QuickTime AudioSampleEntry (36 bytes): size, fourcc, reserved, dref id,
+/// version/revision/vendor, channels, sample size, compression id, packet size,
+/// 16.16 sample rate.
+fn matroska_qt_audio_entry(
+  fourcc : Bytes,
+  channels : UInt32,
+  sample_size : UInt32,
+) -> Array[Byte] {
+  let body = cat([
+    be16(0),
+    be16(0),
+    be32(0),
+    be16(channels),
+    be16(sample_size),
+    be16(0),
+    be16(0),
+    be32(44100 << 16),
+  ])
+  cat([
+    be32((body.length() + 16).reinterpret_as_uint()),
+    fourcc.to_array(),
+    zbytes(6),
+    be16(1),
+    body,
+  ])
+}
+
+///|
+test "matroska quicktime: A_QUICKTIME audio sample description resolves PCM" {
+  let entry = matroska_qt_audio_entry(b"twos", 2, 16)
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_audio
+  track.codec_id = Some("A_QUICKTIME")
+  track.codec_priv = Some(Bytes::from_array(entry))
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("pcm_s16be"))
+  assert_eq(mkv_track_codec_parameters(t).codec, "pcm_s16be")
+
+  // Noncompliant private data starts with the fourcc: normalization
+  // prepends the big-endian size.
+  let track2 = new_mkv_track()
+  track2.track_type = mkv_track_type_audio
+  track2.codec_id = Some("A_QUICKTIME")
+  track2.codec_priv = Some(Bytes::from_array(entry[4:].to_owned()))
+  let mh2 = new_matroska_header()
+  mh2.tracks.push(track2)
+  matroska_fixup_codec_priv(mh2)
+  let t2 = mh2.tracks[0]
+  assert_eq(t2.codec_id, Some("pcm_s16be"))
+  match t2.codec_priv {
+    Some(cp) => {
+      assert_eq(cp.length(), entry.length())
+      assert_eq(cp[0].to_int(), 0)
+      assert_eq(cp[3].to_int(), entry.length() & 0xFF)
+    }
+    None => fail("expected normalized audio codec private")
+  }
+
+  // Zero fourcc falls back to raw / twos from the sample size.
+  let zero8 = matroska_qt_audio_entry(b"\x00\x00\x00\x00", 1, 8)
+  let track3 = new_mkv_track()
+  track3.track_type = mkv_track_type_audio
+  track3.codec_id = Some("A_QUICKTIME")
+  track3.codec_priv = Some(Bytes::from_array(zero8))
+  let mh3 = new_matroska_header()
+  mh3.tracks.push(track3)
+  matroska_fixup_codec_priv(mh3)
+  assert_eq(mh3.tracks[0].codec_id, Some("pcm_u8"))
+
+  // 8-bit twos/sowt is signed PCM.
+  let sowt8 = matroska_qt_audio_entry(b"sowt", 2, 8)
+  let track4 = new_mkv_track()
+  track4.track_type = mkv_track_type_audio
+  track4.codec_id = Some("A_QUICKTIME")
+  track4.codec_priv = Some(Bytes::from_array(sowt8))
+  let mh4 = new_matroska_header()
+  mh4.tracks.push(track4)
+  matroska_fixup_codec_priv(mh4)
+  assert_eq(mh4.tracks[0].codec_id, Some("pcm_s8"))
+
+  let alaw = matroska_qt_audio_entry(b"alaw", 1, 8)
+  let track5 = new_mkv_track()
+  track5.track_type = mkv_track_type_audio
+  track5.codec_id = Some("A_QUICKTIME")
+  track5.codec_priv = Some(Bytes::from_array(alaw))
+  let mh5 = new_matroska_header()
+  mh5.tracks.push(track5)
+  matroska_fixup_codec_priv(mh5)
+  assert_eq(mh5.tracks[0].codec_id, Some("pcm_alaw"))
+}
