@@ -894,6 +894,43 @@ fn matroska_qt_fourcc_codec(fourcc : String) -> String {
 }
 
 ///|
+/// `A_MS/ACM`: parse the WAVEFORMATEX/WAVEFORMATEXTENSIBLE header with the
+/// same `wav_parse_fmt` used by the WAV/AVI demuxers, store the resolved
+/// codec and channel count, and keep only the extradata bytes FFmpeg would
+/// expose (the `cbSize` payload, or `codec_priv[min(size, 18)..]`).
+fn matroska_fixup_acm(track : MkvTrack) -> Unit {
+  match track.codec_priv {
+    Some(cp) =>
+      if cp.length() >= 14 {
+        match wav_parse_fmt(cp[:], 0, cp.length(), false) {
+          Ok(wf) => {
+            if wf.codec != "" {
+              track.codec_id = Some(wf.codec)
+              track.codec_resolved = true
+            }
+            if wf.channels > 0 {
+              track.audio.channels = wf.channels.reinterpret_as_uint().to_uint64()
+            }
+            track.bits_per_coded_sample = wf.bits_per_sample
+            if wf.extradata.length() > 0 {
+              track.codec_priv = Some(wf.extradata)
+            } else {
+              let off = if cp.length() > 18 { 18 } else { cp.length() }
+              if cp.length() > off {
+                track.codec_priv = Some(cp[off:].to_owned())
+              } else {
+                track.codec_priv = None
+              }
+            }
+          }
+          Err(_) => ()
+        }
+      }
+    None => ()
+  }
+}
+
+///|
 /// Resolve a QuickTime audio fourcc strictly: `mov_codec_name` returns the
 /// fourcc unchanged for unknown tags, so an unchanged result maps to `""`.
 fn matroska_qt_audio_codec(fourcc : String) -> String {
@@ -1053,6 +1090,9 @@ fn matroska_fixup_codec_priv(mh : MatroskaHeader) -> Unit {
    }
    if track.codec_id == Some("A_QUICKTIME") {
      matroska_fixup_quicktime_audio(track)
+   }
+   if track.codec_id == Some("A_MS/ACM") {
+     matroska_fixup_acm(track)
    }
    if track.codec_id == Some("A_ALAC") {
       match track.codec_priv {

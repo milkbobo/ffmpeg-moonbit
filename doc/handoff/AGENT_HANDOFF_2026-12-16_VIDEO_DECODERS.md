@@ -27,7 +27,7 @@
   `finish_video` 对 MPEG-4 调用 `flush` 输出 B 帧重排后延迟的参考帧。
 - `libavformat/mov_palette.mbt`、`libavformat/mov.mbt`：从 `libavformat/qtpalette.c` 移植默认 QuickTime 调色板与 `ff_get_qtpalette`；视频 sample entry 解析 depth、`color_table_id` 与内联 colour table，`Mp4Track` 携带 `palette` 与有效 `bits_per_sample`。
 - `libavformat/playback.mbt`：`StreamInfo` 新增 `bits_per_coded_sample` 与 `palette`，facade 将深度和调色板传入 QTRLE/SMC/MSRLE/MSVideo1/TSCC/8BPS/Cinepak；AVI demux 从 BITMAPINFOHEADER 取 `biBitCount` 并按 `avidec.c` 从 strf extra 提取 RGBQUAD 调色板（含尾部 `BottomUp\0` 处理）；Matroska `V_MS/VFW/FOURCC` 从 BITMAPINFOHEADER 取 `bits_per_coded_sample`，新增 H.263/H.261 fourcc 映射。
-- `libavformat/matroska_track.mbt`、`libavformat/codec_parameters.mbt`：新增 `V_QUICKTIME` 视频 sample 描述处理（`get_qt_codec` 对以 fourcc 开头的非规范 CodecPrivate 补 4 字节大小前移、MOV 视频 fourcc 解析、depth 与 `ff_get_qtpalette` 调色板写入 `MkvTrack.palette`/`bits_per_coded_sample`）；`V_MS/VFW/FOURCC` 补充 RIFF 别名与 MOV 回退 fourcc（cinepak/qtrle/rpza/smc/camtasia/8bps/flv1/h263/h261/mjpeg 等）；`mkv_track_codec_parameters` 识别 fixup 后直接存放的 codec 名称（`MkvTrack.codec_resolved`）。另新增 `A_QUICKTIME` 音频 sample 描述处理（`get_qt_codec` 音频 fourcc、零 fourcc 的 `raw `/`twos` 回退、8-bit `twos`/`sowt` 转 `pcm_s8`）。
+- `libavformat/matroska_track.mbt`、`libavformat/codec_parameters.mbt`：新增 `V_QUICKTIME` 视频 sample 描述处理（`get_qt_codec` 对以 fourcc 开头的非规范 CodecPrivate 补 4 字节大小前移、MOV 视频 fourcc 解析、depth 与 `ff_get_qtpalette` 调色板写入 `MkvTrack.palette`/`bits_per_coded_sample`）；`V_MS/VFW/FOURCC` 补充 RIFF 别名与 MOV 回退 fourcc（cinepak/qtrle/rpza/smc/camtasia/8bps/flv1/h263/h261/mjpeg 等）；`mkv_track_codec_parameters` 识别 fixup 后直接存放的 codec 名称（`MkvTrack.codec_resolved`）。另新增 `A_QUICKTIME` 音频 sample 描述处理（`get_qt_codec` 音频 fourcc、零 fourcc 的 `raw `/`twos` 回退、8-bit `twos`/`sowt` 转 `pcm_s8`）。新增 `A_MS/ACM`：用 `wav_parse_fmt` 解析 WAVEFORMATEX/WAVEFORMATEXTENSIBLE，设置解析后的 codec、声道与 bits，并按 `mkv_parse_tracks` 保留 `cbSize` 或 offset 18 之后的 extradata。
 - `libavformat/avi_demux.mbt`、`restricted/format_shared/codec_tags.mbt`、
   `libavformat/playback.mbt`：
   AVI/MOV fourcc（H261、H263/M263/U263/L263/S263、FLV1、CVID/cvid、RLE/rle、RPZA/rpza、SMC/smc、
@@ -45,13 +45,13 @@
 - `libavformat/wmv_video_playback_wbtest.mbt`：WMV1/MSMPEG4v2/v3 与 WMV2 facade 解码、AVI/MOV/MKV 标签映射，以及 ASF WMV2 真实样本（10 帧 160x120、画面非均匀）解码冒烟用例。
 - `libavformat/rv_video_playback_wbtest.mbt`：RV10/RV20 facade 解码、AVI/MOV/MKV 标签映射，以及 RealMedia RV20（16 帧 320x240）与 RV10（22 帧 160x112）真实样本解码冒烟用例（画面非均匀）。
 - `libavformat/rv34_video_playback_wbtest.mbt`：RV30/RV40 合成 I16x16 帧 facade 解码（含 flush 延迟输出）与 AVI/MOV/MKV 标签映射用例。
-- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取、Matroska VfW H.263/H.261 fourcc 与 fixup depth、`V_QUICKTIME` 规范/非规范 sample 描述与默认调色板、以及 `A_QUICKTIME` 音频 sample 描述用例。
+- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取、Matroska VfW H.263/H.261 fourcc 与 fixup depth、`V_QUICKTIME` 规范/非规范 sample 描述与默认调色板、`A_QUICKTIME` 音频 sample 描述、以及 `A_MS/ACM` 的 codec/声道/extradata 用例。
 - `restricted/video_decode/realvideo/realvideo_rv34*.mbt`：RV30/RV40 移植（rv34 核心、VLC/系数、帧内预测、DSP、环路滤波、运动矢量/补偿、白盒测试）。
 - `restricted/source-files.txt`、`restricted/decode-packages.txt`、CI workflow decode 方向构建、`restricted/README.md`、`doc/FORMAT_DISTRIBUTION.md`、`README.md`、`scripts/check_port_notices.py` 已同步。
 
 验证：
 - `moon check --target wasm-gc`：0 错误。
-- `moon test libavformat --target wasm-gc --no-render`：1417/1417（含 4 个 legacy、8 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
+- `moon test libavformat --target wasm-gc --no-render`：1418/1418（含 4 个 legacy、9 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
 - 新包测试：h261 5/5、h263 5/5、legacy 13/13、mpeg4 9/9、dv 5/5、theora 6/6、wmv 7/7、realvideo 15/15。
 - `restricted` decode 方向 release 构建：25 个 `.core` 与 `restricted/decode-packages.txt` 完全一致；
   受限 CLI release 构建：12 个 `.core` 与 `restricted/compiled-packages.txt` 完全一致。
@@ -72,6 +72,8 @@
 - WMV/MSMPEG4 仅支持 8-bit 4:2:0 I/P 帧（MSMPEG4 v1/v2/v3、WMV1、WMV2）；WMV2 IntraX8（`j_type`）未移植，遇到时计数错误并返回空帧。未移植错误隐藏；MSMPEG4 v1 起始码/切片按 FFmpeg 规则解码，V1/V2/V3 帧尾 ext header 在 I 帧解码后读取。WMV2 支持 mspel 四分之一亮度插值、8x4/4x8 ABT（partial IDCT 位于 wmv_dsp.mbt）与 extradata 中可选的 h263 环路滤波；WMV1/WMV2 使用 wmv1 DC scale 表，V3 使用 MPEG-4 DC scale 表。WMV2 需要 4 字节 extradata（AVI/MATROSKA VfW 提供；缺失/无效则 facade 报错）。合成测试覆盖 MSMPEG4 v2/v3、WMV1/WMV2 的 I 帧与 P 跳过/零运动帧；真实回归只验证 ASF `wmv2` 样本 10 帧 160x120 解码与画面非均匀，未比对 FFmpeg 像素 MD5。
 - RealVideo 仅支持 8-bit 4:2:0 RV10/RV20/RV30/RV40（RV10 支持 version 1/v3 DC 差分 VLC；RV20 支持 AIC、modified quant、H.263 环路滤波、B 帧 direct/前向/后向/双向与 RPR 分辨率切换；RV30/RV40 支持 rv34 帧内预测与 AIC 模式、I/P/B、16x16/16x8/8x16/8x8 分区、B direct/前向/后向/双向与加权预测、三分像素/四分之一像素 MC、RV30 weak 与 RV40 adaptive 环路滤波、RPR；低延迟关闭时延迟一帧输出并在 flush 输出剩余参考帧）；拒绝 RV10 OBMC（extradata micro 版本 2）、H.263 4MV、PB 帧，以及未来参考为 8x8 帧间的 B direct（均计数错误并返回空帧）。RV30/RV40 未移植 FFmpeg 错误隐藏（损坏 slice 计数错误并返回空帧），且未复刻 `rv34` parser 的时间戳重写。测试为合成码流（VLC/变换/预测/MC/环路滤波单测、I16x16 残差、I/P skip、B forward 与 RV30/RV40 facade）与 RealMedia 真实样本回归（RV20 16 帧 320x240、RV10 22 帧 160x112，仅验证帧数/尺寸/画面非均匀），未比对 FFmpeg 像素 MD5。
 
+- Matroska `A_MS/ACM` 的 PCM/G.711 等直接按 codec 名解码；ADPCM（`adpcm_ms`/`adpcm_ima_wav`）仍需要容器 block_align，而 `StreamInfo` 未携带该字段，故 Matroska 播放路径尚未接入 ADPCM。
+
 ## 下一批候选（均为未完成）
 
 优先级按常用程度：
@@ -81,4 +83,4 @@
 4. WMV7/WMV8（MSMPEG4 v1-v3/WMV1/WMV2）：已在本轮完成（含 WMV2 mspel/ABT/loop filter，见上表与限制）。
 5. RealVideo RV30/RV40（`rv34.c`/`rv40.c`/`rv30.c`）——已完成（见上表与限制）。
 6. 其余旧解码器：TSCC、MSRLE、MSVideo1、8BPS 已在本轮完成（Cinepak/QTRLE/RPZA/SMC 之前已完成）。
-7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度、Matroska `V_QUICKTIME` 视频与 `A_QUICKTIME` 音频 sample 描述（含 `ff_get_qtpalette`）与更多 legacy VfW fourcc 已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：Matroska `A_MS/ACM`（WAVEFORMATEX），以及需要解析容器 extradata 的 VfW 轨道（H.264/VP3/MPEG-4 等）。
+7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度、Matroska `V_QUICKTIME` 视频与 `A_QUICKTIME` 音频 sample 描述（含 `ff_get_qtpalette`）、`A_MS/ACM`（WAVEFORMATEX）与更多 legacy VfW fourcc 已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：需要解析容器 extradata 的 VfW 轨道（H.264/VP3/MPEG-4 等），以及 Matroska `A_MS/ACM` ADPCM 的 block_align 传递。

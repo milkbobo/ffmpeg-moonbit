@@ -466,3 +466,74 @@ test "matroska quicktime: A_QUICKTIME audio sample description resolves PCM" {
   matroska_fixup_codec_priv(mh5)
   assert_eq(mh5.tracks[0].codec_id, Some("pcm_alaw"))
 }
+///|
+test "matroska acm: A_MS/ACM parses WAVEFORMATEX codec, channels and extradata" {
+  // WAVE_FORMAT_PCM, stereo, 44.1 kHz, 16-bit, block_align 4, cbSize 0.
+  let pcm : Array[Byte] = [
+    1, 0, 2, 0, 0x44, 0xAC, 0, 0, 0x10, 0xB1, 0x02, 0, 4, 0, 16, 0, 0, 0,
+  ]
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_audio
+  track.codec_id = Some("A_MS/ACM")
+  track.codec_priv = Some(Bytes::from_array(pcm))
+  track.audio.samplerate = 48000.0
+  track.audio.channels = 1UL
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("pcm_s16le"))
+  assert_eq(t.bits_per_coded_sample, 16)
+  assert_eq(t.audio.channels, 2UL)
+  assert_true(t.codec_priv is None)
+  let params = mkv_track_codec_parameters(t)
+  assert_eq(params.codec, "pcm_s16le")
+  assert_eq(params.channels, 2)
+  assert_eq(params.sample_rate, 48000)
+
+  // A cbSize payload becomes the stream extradata.
+  let pcm_extra : Array[Byte] = [
+    1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x88, 0x58, 0x01, 0, 2, 0, 16, 0, 2, 0,
+    0xAA, 0xBB,
+  ]
+  let track2 = new_mkv_track()
+  track2.track_type = mkv_track_type_audio
+  track2.codec_id = Some("A_MS/ACM")
+  track2.codec_priv = Some(Bytes::from_array(pcm_extra))
+  let mh2 = new_matroska_header()
+  mh2.tracks.push(track2)
+  matroska_fixup_codec_priv(mh2)
+  let t2 = mh2.tracks[0]
+  assert_eq(t2.codec_id, Some("pcm_s16le"))
+  match t2.codec_priv {
+    Some(cp) => {
+      assert_eq(cp.length(), 2)
+      assert_eq(cp[0].to_int(), 0xAA)
+      assert_eq(cp[1].to_int(), 0xBB)
+    }
+    None => fail("expected cbSize extradata")
+  }
+
+  // Without cbSize, bytes after the 18-byte header are extradata.
+  let pcm_trail : Array[Byte] = [
+    1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x88, 0x58, 0x01, 0, 2, 0, 16, 0, 0, 0,
+    0xCC, 0xDD,
+  ]
+  let track3 = new_mkv_track()
+  track3.track_type = mkv_track_type_audio
+  track3.codec_id = Some("A_MS/ACM")
+  track3.codec_priv = Some(Bytes::from_array(pcm_trail))
+  let mh3 = new_matroska_header()
+  mh3.tracks.push(track3)
+  matroska_fixup_codec_priv(mh3)
+  let t3 = mh3.tracks[0]
+  assert_eq(t3.codec_id, Some("pcm_s16le"))
+  match t3.codec_priv {
+    Some(cp) => {
+      assert_eq(cp.length(), 2)
+      assert_eq(cp[0].to_int(), 0xCC)
+      assert_eq(cp[1].to_int(), 0xDD)
+    }
+    None => fail("expected trailing bytes extradata")
+  }
+}
