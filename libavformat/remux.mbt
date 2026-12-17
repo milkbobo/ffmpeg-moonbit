@@ -11,7 +11,8 @@
 /// H.264/HEVC/VP9/AV1 + optional AAC/MP3/Opus or audio-only AAC/MP3/Opus from
 /// FLV, H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS,
-/// plus audio-only Opus from MPEG-TS, and audio-only Opus/Vorbis from Ogg),
+/// plus audio-only Opus from MPEG-TS, audio-only Opus/Vorbis from Ogg, and
+/// audio-only AAC/AC-3/E-AC-3/MP3/Opus/Vorbis/FLAC from Matroska/WebM),
 /// MP4 (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3, plus H.264/HEVC + AAC/Opus/
 /// MP3/AC-3/E-AC-3 or audio-only AAC/Opus/MP3/AC-3/E-AC-3 from Matroska/WebM,
 /// H.264/HEVC + AAC/MP3/Opus or
@@ -226,11 +227,15 @@ pub fn av_matroska_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 
 ///|
 /// Remux a Matroska/WebM H.264/HEVC/VP9/AV1 +
-/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis file.
+/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis file, or a single audio-only
+/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis track.
 pub fn av_matroska_remux(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if source.tracks.length() == 1 && source.tracks[0].track_type == 2UL {
+    return matroska_audio_only_remux(source)
   }
   if source.tracks.length() != 2 {
     return Err(

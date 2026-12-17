@@ -9,7 +9,8 @@
 /// FLV H.264/HEVC + AAC/MP3/Opus, audio-only FLV
 /// AAC/MP3/Opus or audio-only Ogg Opus input;
 /// Matroska supports H.264/HEVC/VP9/AV1 +
-/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis and also accepts MP4 input with one
+/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis and also accepts audio-only
+/// Matroska/WebM AAC/AC-3/E-AC-3/MP3/Opus/Vorbis/FLAC, MP4 input with one
 /// H.264/HEVC/VP9/AV1 video track and optional AAC/Opus/MP3/AC-3/E-AC-3
 /// audio or audio-only MP4 AAC/Opus/MP3/AC-3/E-AC-3 audio,
 /// FLV input with one H.264/HEVC/VP9/AV1 video track and optional
