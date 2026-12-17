@@ -23,7 +23,8 @@
 /// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3 or E-AC-3 audio. FLV output supports one H.264/HEVC video
-/// track with optional mono/stereo AAC audio from MP4 or Matroska.
+/// track with optional mono/stereo AAC/MP3 audio from MP4, Matroska or
+/// MPEG-TS.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {

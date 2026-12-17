@@ -13,7 +13,8 @@
 /// audio-only Opus from Ogg), WebM (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
 /// Matroska/WebM, audio-only Opus/Vorbis from Ogg, and VP9/AV1 + Opus from
-/// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3 from MP4 or Matroska).
+/// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3 from MP4, Matroska or
+/// MPEG-TS).
 
 ///|
 fn remux_mkv_duration(
@@ -494,8 +495,10 @@ pub fn av_remux_to(
         av_mp4_to_flv(data)
       } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
         av_matroska_to_flv(data)
+      } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
+        av_mpegts_to_flv(data)
       } else {
-        Err("remux: FLV output supports only MP4 or Matroska input")
+        Err("remux: FLV output supports only MP4, Matroska or MPEG-TS input")
       }
     other => Err("remux: unsupported output format '\{other}'")
   }
