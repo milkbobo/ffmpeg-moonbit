@@ -1,10 +1,10 @@
 ///|
 /// MP4/Matroska to FLV stream-copy remux: one H.264/HEVC video track plus
-/// optional one mono/stereo AAC audio track. Coded samples, keyframes,
+/// optional one mono/stereo AAC or MP3 audio track. Coded samples, keyframes,
 /// B-frame PTS/DTS (FLV composition time), avcC/hvcC sequence headers and
 /// AAC AudioSpecificConfig are preserved; file tags are copied into
-/// `onMetaData`. FLV has no edit list, so source priming/trailing padding
-/// remain in the copied AAC samples.
+/// `onMetaData`. FLV has no edit list, so source AAC priming/trailing padding
+/// remain in the copied samples.
 
 ///|
 priv struct FlvRemuxEvent {
@@ -23,6 +23,17 @@ fn flv_remux_ms_from_ts(pts : Int64, time_scale : UInt64) -> Int64 {
 }
 
 ///|
+fn flv_remux_be32(data : Bytes) -> UInt32 {
+  if data.length() < 4 {
+    return 0U
+  }
+  (data[0].to_uint() << 24) |
+  (data[1].to_uint() << 16) |
+  (data[2].to_uint() << 8) |
+  data[3].to_uint()
+}
+
+///|
 fn flv_remux_finish(
   width : Int32,
   height : Int32,
@@ -33,6 +44,7 @@ fn flv_remux_finish(
   sample_rate : Int32,
   channels : Int32,
   aac_asc : Bytes,
+  audio_codec : String,
   tags : Array[(String, String)],
   events : Array[FlvRemuxEvent],
 ) -> Result[Bytes, String] {
@@ -80,6 +92,7 @@ fn flv_remux_finish(
       sample_rate~,
       channels~,
       aac_asc~,
+      audio_codec~,
       audio_bit_rate~,
       tags~,
     ) {
@@ -107,7 +120,7 @@ fn flv_remux_finish(
 
 ///|
 /// Stream-copy a clear MP4 with one H.264/HEVC video track and optional one
-/// mono/stereo AAC audio track into FLV.
+/// mono/stereo AAC or MP3 audio track into FLV.
 pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   let movie = match av_mov_open(data) {
     Ok(v) => v
@@ -162,39 +175,53 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   let mut sample_rate = 0
   let mut channels = 0
   let mut aac_asc : Bytes = b""
+  let mut audio_codec = "aac"
   let mut audio_samples : Array[Mp4Sample] = []
   let mut audio_timescale = 1U
   if ai >= 0 {
     let track = movie.tracks[ai]
-    let codec = mov_codec_name(track.codec, track.codec_id)
-    if codec != "aac" {
-      return Err("remux: FLV supports only AAC audio, found \{codec}")
+    let codec = mp4_remux_audio_codec(track)
+    let codec_name = if codec != "" {
+      codec
+    } else {
+      mov_codec_name(track.codec, track.codec_id)
+    }
+    if codec != "aac" && codec != "mp3" {
+      return Err(
+        "remux: FLV supports only AAC and MP3 audio, found \{codec_name}",
+      )
     }
     if track.timescale == 0U || track.samples.length() == 0 {
       return Err("remux: MP4 audio track needs a timescale and samples")
     }
-    let asc = match track.extradata {
-      Some(v) => v
-      None => return Err("remux: MP4 AAC track has no AudioSpecificConfig")
-    }
-    let cfg = match @patented_format_decode.aac_container_config(asc) {
-      Ok(v) => v
-      Err(_) => return Err("remux: invalid MP4 AAC AudioSpecificConfig")
-    }
-    sample_rate = if cfg.sample_rate > 0 {
-      cfg.sample_rate
+    if codec == "aac" {
+      let asc = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: MP4 AAC track has no AudioSpecificConfig")
+      }
+      let cfg = match @patented_format_decode.aac_container_config(asc) {
+        Ok(v) => v
+        Err(_) => return Err("remux: invalid MP4 AAC AudioSpecificConfig")
+      }
+      sample_rate = if cfg.sample_rate > 0 {
+        cfg.sample_rate
+      } else {
+        track.sample_rate.reinterpret_as_int()
+      }
+      channels = if cfg.channels > 0 {
+        cfg.channels
+      } else {
+        track.channels.reinterpret_as_int()
+      }
+      aac_asc = asc
     } else {
-      track.sample_rate.reinterpret_as_int()
-    }
-    channels = if cfg.channels > 0 {
-      cfg.channels
-    } else {
-      track.channels.reinterpret_as_int()
+      audio_codec = "mp3"
+      sample_rate = track.sample_rate.reinterpret_as_int()
+      channels = track.channels.reinterpret_as_int()
     }
     if sample_rate <= 0 || channels < 1 || channels > 2 {
-      return Err("remux: FLV audio supports only mono or stereo AAC")
+      return Err("remux: FLV audio supports only mono or stereo audio")
     }
-    aac_asc = asc
     audio_samples = mp4_ts_samples(track)
     if audio_samples.length() == 0 {
       return Err("remux: MP4 audio track has no samples")
@@ -303,6 +330,7 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
     sample_rate,
     channels,
     aac_asc,
+    audio_codec,
     movie.metadata.map(pair => (pair.0.to_lower(), pair.1)),
     events,
   )
@@ -310,7 +338,7 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
 
 ///|
 /// Stream-copy a Matroska/WebM file with one H.264/HEVC video track and
-/// optional one mono/stereo AAC audio track into FLV.
+/// optional one mono/stereo AAC or MP3 audio track into FLV.
 pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
@@ -359,40 +387,50 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
   let mut sample_rate = 0
   let mut channels = 0
   let mut aac_asc : Bytes = b""
+  let mut audio_codec = "aac"
   let mut aac_frame_samples = 1024
   if ai >= 0 {
     let track = source.tracks[ai]
     match track.codec_id {
-      Some("A_AAC") => ()
+      Some("A_AAC") => {
+        let asc = match track.codec_priv {
+          Some(v) => v
+          None =>
+            return Err("remux: Matroska AAC track has no AudioSpecificConfig")
+        }
+        let cfg = match @patented_format_decode.aac_container_config(asc) {
+          Ok(v) => v
+          Err(_) => return Err("remux: invalid Matroska AAC AudioSpecificConfig")
+        }
+        sample_rate = if cfg.sample_rate > 0 {
+          cfg.sample_rate
+        } else {
+          track.audio.samplerate.to_int()
+        }
+        channels = if cfg.channels > 0 {
+          cfg.channels
+        } else {
+          track.audio.channels.to_int()
+        }
+        if cfg.frame_length > 0 {
+          aac_frame_samples = cfg.frame_length
+        }
+        aac_asc = asc
+      }
+      Some("A_MPEG/L3") => {
+        audio_codec = "mp3"
+        sample_rate = track.audio.samplerate.to_int()
+        channels = track.audio.channels.to_int()
+      }
       Some(other) =>
-        return Err("remux: FLV supports only AAC audio, found \{other}")
+        return Err(
+          "remux: FLV supports only AAC and MP3 audio, found \{other}",
+        )
       None => return Err("remux: Matroska audio track has no codec id")
     }
-    let asc = match track.codec_priv {
-      Some(v) => v
-      None => return Err("remux: Matroska AAC track has no AudioSpecificConfig")
-    }
-    let cfg = match @patented_format_decode.aac_container_config(asc) {
-      Ok(v) => v
-      Err(_) => return Err("remux: invalid Matroska AAC AudioSpecificConfig")
-    }
-    sample_rate = if cfg.sample_rate > 0 {
-      cfg.sample_rate
-    } else {
-      track.audio.samplerate.to_int()
-    }
-    channels = if cfg.channels > 0 {
-      cfg.channels
-    } else {
-      track.audio.channels.to_int()
-    }
     if sample_rate <= 0 || channels < 1 || channels > 2 {
-      return Err("remux: FLV audio supports only mono or stereo AAC")
+      return Err("remux: FLV audio supports only mono or stereo audio")
     }
-    if cfg.frame_length > 0 {
-      aac_frame_samples = cfg.frame_length
-    }
-    aac_asc = asc
     has_audio = true
   }
   let video_packets : Array[MkvPacket] = []
@@ -518,8 +556,27 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
       } else {
         0L
       }
+      let frame_samples = if audio_codec == "mp3" {
+        let header = match
+          @libavcodec.avpriv_mpegaudio_decode_header(
+            flv_remux_be32(packet.data),
+          ) {
+          Ok(v) => v
+          Err(_) => return Err("remux: invalid Matroska MP3 frame")
+        }
+        if header.layer != 3 {
+          return Err("remux: FLV MP3 audio requires Layer III")
+        }
+        if header.lsf != 0 {
+          576
+        } else {
+          1152
+        }
+      } else {
+        aac_frame_samples
+      }
       let duration_ms = @libavutil.av_rescale(
-        aac_frame_samples.to_int64(),
+        frame_samples.to_int64(),
         1000L,
         sample_rate.to_int64(),
       )
@@ -568,6 +625,7 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
     sample_rate,
     channels,
     aac_asc,
+    audio_codec,
     source.metadata.map(pair => (pair.0.to_lower(), pair.1)),
     events,
   )

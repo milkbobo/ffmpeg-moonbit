@@ -1,8 +1,9 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
 /// Minimal FLV writer with one H.264 or HEVC video track, an optional AAC-LC
-/// audio track and an `onMetaData` script tag. Video packets are given in the
-/// length-prefixed (AVCC) layout; use `flv_annexb_to_avcc` for Annex B input.
+/// or MP3 audio track and an `onMetaData` script tag. Video packets are given
+/// in the length-prefixed (AVCC) layout; use `flv_annexb_to_avcc` for Annex B
+/// input.
 ///
 /// Deviation from FFmpeg: the Enhanced FLV `colorInfo` tag is written with an
 /// empty `colorConfig`, so HDR and colour description metadata is not carried.
@@ -26,6 +27,8 @@ pub(all) struct FlvAvMuxer {
   channels : Int32
   /// AudioSpecificConfig of the AAC-LC track.
   aac_asc : Bytes
+  /// "aac" (sound format 10) or "mp3" (sound format 2).
+  audio_codec : String
   tags : Array[(String, String)]
   /// Duration known before the first packet, e.g. from an input file. It is
   /// written first and replaced by the measured duration in `finish`.
@@ -46,7 +49,8 @@ pub(all) struct FlvAvMuxer {
 ///|
 /// Create the writer and emit the file header, `onMetaData` and the sequence
 /// headers, as FFmpeg does in `flv_write_header`. A positive `sample_rate`
-/// adds the AAC-LC track described by `aac_asc`.
+/// adds an audio track: AAC-LC described by `aac_asc` (default) or raw MP3
+/// frames when `audio_codec` is "mp3".
 pub fn flv_av_muxer_new(
   width : Int32,
   height : Int32,
@@ -57,11 +61,13 @@ pub fn flv_av_muxer_new(
   sample_rate~ : Int32 = 0,
   channels~ : Int32 = 2,
   aac_asc~ : Bytes = b"",
+  audio_codec~ : String = "aac",
   audio_bit_rate~ : Int64 = 0L,
   initial_duration~ : Double = 0.0,
   tags~ : Array[(String, String)] = [],
 ) -> Result[FlvAvMuxer, String] {
   let has_audio = sample_rate > 0
+  let audio_ok = audio_codec == "aac" || audio_codec == "mp3"
   if width <= 0 ||
     height <= 0 ||
     extradata.length() < (if hevc { 23 } else { 7 }) ||
@@ -70,7 +76,12 @@ pub fn flv_av_muxer_new(
     frame_rate.0 < 0 ||
     frame_rate.1 <= 0 ||
     sample_rate < 0 ||
-    (has_audio && (aac_asc.is_empty() || (channels != 1 && channels != 2))) {
+    (
+      has_audio &&
+      (!audio_ok ||
+        (audio_codec == "aac" && aac_asc.is_empty()) ||
+        (channels != 1 && channels != 2))
+    ) {
     return Err("EINVAL: invalid FLV parameters")
   }
   let muxer : FlvAvMuxer = {
@@ -85,6 +96,7 @@ pub fn flv_av_muxer_new(
     sample_rate,
     channels: if has_audio { channels } else { 2 },
     aac_asc,
+    audio_codec: if has_audio { audio_codec } else { "aac" },
     tags,
     initial_duration,
     out: [],
@@ -189,7 +201,7 @@ pub fn FlvAvMuxer::write_video(
 }
 
 ///|
-/// Write one raw AAC access unit.
+/// Write one raw AAC access unit or one MP3 frame.
 pub fn FlvAvMuxer::write_audio(
   self : FlvAvMuxer,
   packet : Bytes,
@@ -207,8 +219,28 @@ pub fn FlvAvMuxer::write_audio(
     Err(error) => return Err(error)
   }
   let body : Array[Byte] = []
-  for byte in b"\xaf\x01" {
-    body.push(byte)
+  if self.audio_codec == "mp3" {
+    let rate_code = if self.sample_rate >= 44100 {
+      3
+    } else if self.sample_rate >= 22050 {
+      2
+    } else if self.sample_rate >= 11025 {
+      1
+    } else {
+      0
+    }
+    body.push(
+      (
+        0x20 |
+        (rate_code << 2) |
+        0x02 |
+        (if self.channels == 2 { 1 } else { 0 })
+      ).to_byte(),
+    )
+  } else {
+    for byte in b"\xaf\x01" {
+      body.push(byte)
+    }
   }
   for byte in packet {
     body.push(byte)

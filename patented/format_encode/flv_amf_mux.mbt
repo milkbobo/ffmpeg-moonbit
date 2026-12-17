@@ -108,7 +108,7 @@ fn FlvAvMuxer::write_metadata(self : FlvAvMuxer) -> Result[Unit, String] {
     meta.push(1)
     meta.push(if self.channels == 2 { 1 } else { 0 })
     flv_amf_string_body(meta, "audiocodecid")
-    flv_amf_double(meta, 10.0)
+    flv_amf_double(meta, if self.audio_codec == "mp3" { 2.0 } else { 10.0 })
   }
   for tag in self.tags {
     flv_amf_string_body(meta, tag.0)
@@ -149,7 +149,7 @@ fn FlvAvMuxer::write_sequence_headers(self : FlvAvMuxer) -> Result[Unit, String]
     Ok(_) => ()
     Err(error) => return Err(error)
   }
-  if self.sample_rate > 0 {
+  if self.sample_rate > 0 && self.audio_codec == "aac" {
     let head : Array[Byte] = []
     for byte in b"\xaf\x00" {
       head.push(byte)

@@ -234,3 +234,41 @@ test "remux: FLV rejects unsupported tracks and non-MP4/Matroska input" {
     Err("remux: FLV output supports only MP4 or Matroska input"),
   )
 }
+///|
+test "remux: MP4 and Matroska H.264+MP3 to FLV keeps MP3 frames and PCM" {
+  let orig = flv_test_mp3_file()
+  let mp4 = av_flv_to_mp4(orig).unwrap()
+  let flv = av_remux_to(mp4, output_format="flv").unwrap()
+  let src = av_flv_open(orig).unwrap()
+  let out = av_flv_open(flv).unwrap()
+  let src_audio = src.audio.unwrap()
+  let out_audio = out.audio.unwrap()
+  assert_eq(out_audio.codec, "mp3")
+  assert_eq(out_audio.sample_rate, src_audio.sample_rate)
+  assert_eq(out_audio.channels, src_audio.channels)
+  let src_audio_packets = src.packets.filter(p => p.stream == 1)
+  let out_audio_packets = out.packets.filter(p => p.stream == 1)
+  assert_eq(out_audio_packets.length(), src_audio_packets.length())
+  for i, p in src_audio_packets {
+    assert_eq(out_audio_packets[i].data, p.data, msg="mp3 data \{i}")
+  }
+  let src_video = src.packets.filter(p => p.stream == 0)
+  let out_video = out.packets.filter(p => p.stream == 0)
+  assert_eq(out_video.length(), src_video.length())
+  for i, p in src_video {
+    assert_eq(out_video[i].data, p.data, msg="video data \{i}")
+  }
+  mkv_mp4_test_pcm_equal(decode_audio_file(orig), decode_audio_file(flv))
+
+  let mkv = av_mp4_to_matroska(mp4).unwrap()
+  let from_mkv = av_remux_to(mkv, output_format="flv").unwrap()
+  let mout = av_flv_open(from_mkv).unwrap()
+  assert_eq(mout.audio.unwrap().codec, "mp3")
+  assert_eq(mout.audio.unwrap().sample_rate, src_audio.sample_rate)
+  let m_audio = mout.packets.filter(p => p.stream == 1)
+  assert_eq(m_audio.length(), src_audio_packets.length())
+  for i, p in src_audio_packets {
+    assert_eq(m_audio[i].data, p.data, msg="mkv mp3 data \{i}")
+  }
+  mkv_mp4_test_pcm_equal(decode_audio_file(orig), decode_audio_file(from_mkv))
+}
