@@ -271,3 +271,96 @@ test "remux: WebM rejects unsupported MP4 tracks and non-MP4 input" {
     Err("remux: WebM output supports only MP4, Matroska or Ogg input"),
   )
 }
+///|
+test "remux: long MP4 timelines span multiple WebM Clusters" {
+  let vpcc : Bytes = b"\x01\x00\x00\x00\x00\x00\x82\x02\x02\x02\x00\x00"
+  let mux = mp4_av_muxer_new(
+    64,
+    48,
+    vpcc,
+    48000,
+    1,
+    audio_codec="opus",
+    video_codec="vp9",
+  ).unwrap()
+  for i in 0..<350 {
+    mux
+    .write_video(b"\x82\x00\x01", duration=9000, keyframe=i % 20 == 0)
+    .unwrap()
+  }
+  let opus_packet = @libavutil.av_base64_decode(mp4_opus_packet_b64, 10000).unwrap()
+  for _ in 0..<1700 {
+    mux.write_audio(opus_packet, duration=960).unwrap()
+  }
+  let source = mux.finish()
+  let output = av_remux_to(source, output_format="webm").unwrap()
+  let out = av_matroska_open(output).unwrap()
+  assert_true(out.is_webm)
+  assert_eq(out.tracks.length(), 2)
+  assert_eq(out.packets.length(), 2050)
+  let video : Array[MkvPacket] = out.packets.filter(p => p.stream_index == 0)
+  let audio : Array[MkvPacket] = out.packets.filter(p => p.stream_index == 1)
+  assert_eq(video.length(), 350)
+  assert_eq(audio.length(), 1700)
+  assert_eq(video[349].pts, 34900L)
+  let cues = av_matroska_parse_cues(output).unwrap()
+  assert_eq(cues.cues.length(), 18)
+  assert_eq(cues.cues[17].time, 34000L)
+  let clusters = mkv_index_clusters_rel(output, cues.segment_data_start)
+  assert_true(clusters.length() >= 2, msg="expected multiple Clusters")
+  assert_true(clusters.contains(cues.cues[0].cluster_position))
+  assert_true(clusters.contains(cues.cues[17].cluster_position))
+  assert_true(cues.cues[17].cluster_position > cues.cues[0].cluster_position)
+  let key_pts : Array[Int64] = []
+  for p in video {
+    if p.is_keyframe {
+      key_pts.push(p.pts)
+    }
+  }
+  assert_eq(key_pts.length(), cues.cues.length())
+  for i, cue in cues.cues {
+    assert_eq(cue.time, key_pts[i], msg="cue time \{i}")
+  }
+}
+
+///|
+test "remux: long video-only VP9 and AV1 MP4 timelines span multiple WebM Clusters" {
+  let vpcc : Bytes = b"\x01\x00\x00\x00\x00\x00\x82\x02\x02\x02\x00\x00"
+  let mux = mp4_vp9_muxer_new(64, 48, vpcc).unwrap()
+  for i in 0..<350 {
+    mux
+    .write_packet(b"\x82\x00\x01", duration=9000, keyframe=i % 20 == 0)
+    .unwrap()
+  }
+  let output = av_remux_to(mux.finish(), output_format="webm").unwrap()
+  let out = av_matroska_open(output).unwrap()
+  assert_eq(out.packets.length(), 350)
+  assert_eq(out.packets[349].pts, 34900L)
+  let cues = av_matroska_parse_cues(output).unwrap()
+  assert_eq(cues.cues.length(), 18)
+  assert_eq(cues.cues[17].time, 34000L)
+  let clusters = mkv_index_clusters_rel(output, cues.segment_data_start)
+  assert_true(clusters.length() >= 2)
+  assert_true(clusters.contains(cues.cues[17].cluster_position))
+  assert_true(cues.cues[17].cluster_position > cues.cues[0].cluster_position)
+
+  let av1c = @libavutil.av_base64_decode(mp4_av1_real_av1c_b64, 256).unwrap()
+  let av1 = mp4_av1_muxer_new(64, 48, av1c).unwrap()
+  for i in 0..<350 {
+    av1
+    .write_packet(b"\x12\x00", duration=9000, keyframe=i % 20 == 0)
+    .unwrap()
+  }
+  let output = av_remux_to(av1.finish(), output_format="webm").unwrap()
+  let out = av_matroska_open(output).unwrap()
+  assert_eq(out.tracks[0].codec_id, Some("V_AV1"))
+  assert_eq(out.tracks[0].codec_priv, Some(av1c))
+  assert_eq(out.packets.length(), 350)
+  assert_eq(out.packets[349].pts, 34900L)
+  let cues = av_matroska_parse_cues(output).unwrap()
+  assert_eq(cues.cues.length(), 18)
+  assert_eq(cues.cues[17].time, 34000L)
+  let clusters = mkv_index_clusters_rel(output, cues.segment_data_start)
+  assert_true(clusters.length() >= 2)
+  assert_true(clusters.contains(cues.cues[17].cluster_position))
+}

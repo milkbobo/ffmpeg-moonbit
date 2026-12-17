@@ -3,8 +3,8 @@
 /// optional one Opus or Vorbis audio track, or an Opus/Vorbis-only audio
 /// track. Coded samples, keyframes, av1C, Opus pre-skip/discard padding,
 /// Vorbis CodecPrivate and track languages are preserved; the timeline starts
-/// at the earliest presentation timestamp and must fit the single Cluster
-/// (16-bit block timecodes) for video files.
+/// at the earliest presentation timestamp and video files span as many
+/// Clusters as needed.
 
 ///|
 fn matroska_webm_ms(pts : Int64, time_scale : UInt64) -> Int64 {
@@ -302,7 +302,6 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
   }
   match audio {
     None => {
-      let mut total_ms = 0L
       if video_codec == "vp9" {
         let mux = match
           webm_vp9_muxer_new(
@@ -322,9 +321,6 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
             40L,
           )
           let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-          if total_ms + duration_ms > 32767L {
-            return Err("remux: Matroska exceeds the single-Cluster WebM range")
-          }
           if mux.write_packet(
             packet.data,
             duration=duration_ms.to_int(),
@@ -333,7 +329,6 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
             is Err(e) {
             return Err(e)
           }
-          total_ms = total_ms + duration_ms
         }
         Ok(mux.finish())
       } else {
@@ -356,9 +351,6 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
             40L,
           )
           let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-          if total_ms + duration_ms > 32767L {
-            return Err("remux: Matroska exceeds the single-Cluster WebM range")
-          }
           if mux.write_packet(
             packet.data,
             duration=duration_ms.to_int(),
@@ -367,7 +359,6 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
             is Err(e) {
             return Err(e)
           }
-          total_ms = total_ms + duration_ms
         }
         Ok(mux.finish())
       }
@@ -440,7 +431,7 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
           40L,
         )
         let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-        if pts_ms < 0L || pts_ms > 32767L || duration_ms > 2147483647L {
+        if pts_ms < 0L || duration_ms > 2147483647L {
           return Err("remux: Matroska video timestamp exceeds the WebM range")
         }
         if mux.write_video(
@@ -463,7 +454,7 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
           20L,
         )
         let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-        if pts_ms < 0L || pts_ms > 32767L || duration_ms > 2147483647L {
+        if pts_ms < 0L || duration_ms > 2147483647L {
           return Err("remux: Matroska audio timestamp exceeds the WebM range")
         }
         if mux.write_audio(packet.data, pts_ms, duration_ms.to_int()) is Err(e) {

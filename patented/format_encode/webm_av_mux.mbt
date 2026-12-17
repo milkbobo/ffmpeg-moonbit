@@ -1,8 +1,10 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
 /// Minimal WebM writer with one VP9 or AV1 video track and one Opus or
-/// Vorbis audio track. Packets are interleaved by millisecond timestamp in
-/// a single Cluster.
+/// Vorbis audio track. Packets are interleaved by millisecond timestamp;
+/// a new Cluster starts whenever a block leaves the signed 16-bit relative
+/// timecode range, and video keyframe cues point at the Cluster holding the
+/// keyframe.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -195,9 +197,13 @@ fn webm_av_sorted(events : Array[WebmAvEvent]) -> Array[WebmAvEvent] {
 }
 
 ///|
-fn WebmAvMuxer::cluster(self : WebmAvMuxer) -> Array[Byte] {
-  let cluster : Array[Byte] = []
-  webm_uint_elem(cluster, 0xE7, 1, 0UL)
+/// All Clusters of the Segment, stably ordered by timestamp, plus
+/// `(keyframe_pts_ms, cluster_index)` pairs for the video keyframe cues.
+fn WebmAvMuxer::clusters(
+  self : WebmAvMuxer,
+) -> (Array[Array[Byte]], Array[(Int64, Int32)]) {
+  let clusters : Array[Array[Byte]] = []
+  let cues : Array[(Int64, Int32)] = []
   let audio_offset = self.audio_offset_ms()
   let sorted = webm_av_sorted(self.events)
   let mut audio_left = 0
@@ -206,16 +212,39 @@ fn WebmAvMuxer::cluster(self : WebmAvMuxer) -> Array[Byte] {
       audio_left = audio_left + 1
     }
   }
+  let mut has_cluster = false
+  let mut base = 0L
+  let mut cluster : Array[Byte] = []
   for e in sorted {
     let pts = if e.track == 2 { e.pts_ms + audio_offset } else { e.pts_ms }
+    let mut offset = pts - base
+    if !has_cluster || offset > 32767L || offset < -32768L {
+      if has_cluster {
+        let elem : Array[Byte] = []
+        webm_elem(elem, 0x1F43B675, 4, cluster)
+        clusters.push(elem)
+      }
+      base = if !has_cluster && pts >= -32768L && pts <= 32767L {
+        0L
+      } else {
+        pts
+      }
+      offset = pts - base
+      cluster = []
+      webm_uint_elem(cluster, 0xE7, 1, base.reinterpret_as_uint64())
+      has_cluster = true
+    }
+    if e.track == 1 && e.keyframe {
+      cues.push((e.pts_ms, clusters.length()))
+    }
     let block : Array[Byte] = [
       if e.track == 1 {
         b'\x81'
       } else {
         b'\x82'
       },
-      ((pts >> 8) & 0xFF).to_int().to_byte(),
-      (pts & 0xFF).to_int().to_byte(),
+      ((offset >> 8) & 0xFF).to_int().to_byte(),
+      (offset & 0xFF).to_int().to_byte(),
       if e.keyframe {
         b'\x80'
       } else {
@@ -244,7 +273,18 @@ fn WebmAvMuxer::cluster(self : WebmAvMuxer) -> Array[Byte] {
       webm_elem(cluster, 0xA3, 1, block)
     }
   }
-  cluster
+  if has_cluster {
+    let elem : Array[Byte] = []
+    webm_elem(elem, 0x1F43B675, 4, cluster)
+    clusters.push(elem)
+  } else {
+    let body : Array[Byte] = []
+    webm_uint_elem(body, 0xE7, 1, 0UL)
+    let elem : Array[Byte] = []
+    webm_elem(elem, 0x1F43B675, 4, body)
+    clusters.push(elem)
+  }
+  (clusters, cues)
 }
 
 ///|
@@ -335,23 +375,24 @@ pub fn WebmAvMuxer::finish(self : WebmAvMuxer) -> Bytes {
   webm_elem(info_elem, 0x1549A966, 4, info)
   let tracks_elem : Array[Byte] = []
   webm_elem(tracks_elem, 0x1654AE6B, 4, tracks)
-  let cluster_body = self.cluster()
-  let cluster_elem : Array[Byte] = []
-  webm_elem(cluster_elem, 0x1F43B675, 4, cluster_body)
-  let key_times : Array[Int64] = []
-  for e in self.events {
-    if e.track == 1 && e.keyframe {
-      key_times.push(e.pts_ms)
-    }
-  }
-  let (seekhead, cues) = mkv_seekhead_cues(
-    info_elem, tracks_elem, cluster_elem, key_times,
+  let (clusters, cue_entries) = self.clusters()
+  let empty_mid : Array[Array[Byte]] = []
+  let (seekhead, cues) = mkv_seekhead_cues_clusters(
+    info_elem, tracks_elem, empty_mid, clusters, cue_entries,
   )
   let segment_body : Array[Byte] = []
-  for part in [seekhead, info_elem, tracks_elem, cluster_elem, cues] {
+  for part in [seekhead, info_elem, tracks_elem] {
     for b in part {
       segment_body.push(b)
     }
+  }
+  for cluster in clusters {
+    for b in cluster {
+      segment_body.push(b)
+    }
+  }
+  for b in cues {
+    segment_body.push(b)
   }
   let segment : Array[Byte] = []
   webm_elem(segment, 0x18538067, 4, segment_body)

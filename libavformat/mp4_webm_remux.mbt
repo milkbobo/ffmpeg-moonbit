@@ -2,7 +2,7 @@
 /// MP4 to WebM stream-copy remux: one VP9 or AV1 video track plus optional
 /// one Opus audio track. Coded samples, keyframes, audio pre-skip and file
 /// languages are preserved; the timeline starts at the earliest presentation
-/// timestamp and must fit the single Cluster (16-bit block timecodes).
+/// timestamp and spans as many Clusters as needed.
 
 ///|
 fn mp4_webm_ms(timestamp : Int64, timescale : UInt32) -> Int64 {
@@ -157,7 +157,6 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
   }
   match audio {
     None => {
-      let mut total_ms = 0L
       if video_codec == "vp9" {
         let mux = match
           webm_vp9_muxer_new(
@@ -178,9 +177,6 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
             video.timescale,
           )
           let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-          if total_ms + duration_ms > 32767L {
-            return Err("remux: MP4 exceeds the single-Cluster WebM range")
-          }
           if mux.write_packet(
             payload,
             duration=duration_ms.to_int(),
@@ -189,7 +185,6 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
             is Err(e) {
             return Err(e)
           }
-          total_ms = total_ms + duration_ms
         }
         Ok(mux.finish())
       } else {
@@ -213,9 +208,6 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
             video.timescale,
           )
           let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-          if total_ms + duration_ms > 32767L {
-            return Err("remux: MP4 exceeds the single-Cluster WebM range")
-          }
           if mux.write_packet(
             payload,
             duration=duration_ms.to_int(),
@@ -224,7 +216,6 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
             is Err(e) {
             return Err(e)
           }
-          total_ms = total_ms + duration_ms
         }
         Ok(mux.finish())
       }
@@ -259,7 +250,7 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
         let pts_ms = mp4_webm_ms(sample.pts, video.timescale) - origin
         let duration_ms = mp4_webm_ms(sample.duration.to_int64(), video.timescale)
         let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-        if pts_ms < 0L || pts_ms > 32767L || duration_ms > 2147483647L {
+        if pts_ms < 0L || duration_ms > 2147483647L {
           return Err("remux: MP4 video timestamp exceeds the WebM range")
         }
         if mux.write_video(
@@ -280,7 +271,7 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
         let pts_ms = mp4_webm_ms(sample.pts, track.timescale) - origin
         let duration_ms = mp4_webm_ms(sample.duration.to_int64(), track.timescale)
         let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-        if pts_ms < 0L || pts_ms > 32767L || duration_ms > 2147483647L {
+        if pts_ms < 0L || duration_ms > 2147483647L {
           return Err("remux: MP4 audio timestamp exceeds the WebM range")
         }
         if mux.write_audio(payload, pts_ms, duration_ms.to_int()) is Err(e) {

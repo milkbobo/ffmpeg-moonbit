@@ -20,6 +20,7 @@ using @restricted_format_encode {
   mkv_audio_document,
   mkv_sint_elem,
   mkv_seekhead_cues,
+  mkv_seekhead_cues_clusters,
   mp4_box,
   mp4_cat,
   mp4_ctts_box,
