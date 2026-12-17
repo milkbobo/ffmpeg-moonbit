@@ -36,8 +36,10 @@
 /// H.264 with AAC/MP3), plus audio-only
 /// AAC/MP3/Opus from MP4, Matroska, MPEG-TS or FLV, video-only
 /// H.264/HEVC/VP9/AV1 and audio-only Opus from Ogg; Opus and VP9/AV1 use
-/// Enhanced FLV), and AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
-/// from MP4, Matroska/WebM, MPEG-TS or FLV, plus AVI input rewritten in place).
+/// Enhanced FLV), AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
+/// from MP4, Matroska/WebM, MPEG-TS or FLV, plus AVI input rewritten in place),
+/// and Ogg Opus (audio-only Opus from MP4, Matroska/WebM, FLV, MPEG-TS or
+/// Ogg).
 
 ///|
 fn remux_mkv_duration(
@@ -566,6 +568,22 @@ pub fn av_remux_to(
           "remux: AVI output supports only MP4, Matroska, MPEG-TS, FLV or AVI input",
         )
       }
-   other => Err("remux: unsupported output format '\{other}'")
+     "ogg" | "oga" | "opus" =>
+      if probe_mov(ProbeData::new(data)) == probe_score_max {
+        av_mp4_to_ogg_opus(data)
+      } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
+        av_matroska_to_ogg_opus(data)
+      } else if probe_flv(ProbeData::new(data)) == probe_score_max {
+        av_flv_to_ogg_opus(data)
+      } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
+        av_mpegts_to_ogg_opus(data)
+      } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
+        av_ogg_opus_remux(data)
+      } else {
+        Err(
+          "remux: Ogg Opus output supports only MP4, Matroska, FLV, MPEG-TS or Ogg input",
+        )
+      }
+  other => Err("remux: unsupported output format '\{other}'")
   }
 }

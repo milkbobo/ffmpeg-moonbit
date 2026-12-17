@@ -52,11 +52,13 @@
 /// AVI output supports one H.264 video
 /// track with optional one AAC/MP3
 /// audio track, a video-only H.264 track, or an audio-only AAC/MP3 track,
-/// from MP4, Matroska, MPEG-TS, FLV or AVI.
+/// from MP4, Matroska, MPEG-TS, FLV or AVI. Ogg Opus output accepts
+/// audio-only Opus MP4, Matroska/WebM, audio-only Enhanced FLV Opus,
+/// audio-only MPEG-TS Opus or Ogg Opus input.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv|avi]")
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv|avi|ogg]")
     return
   }
   let mut input = ""
@@ -94,6 +96,9 @@ fn main raise {
       "flv"
     } else if lower.has_suffix(".avi") {
       "avi"
+    } else if lower.has_suffix(".ogg") || lower.has_suffix(".oga") ||
+      lower.has_suffix(".opus") {
+      "ogg"
     } else {
       fail("remux: cannot infer output format; use --format")
     }
