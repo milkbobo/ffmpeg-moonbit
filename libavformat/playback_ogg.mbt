@@ -387,7 +387,7 @@ fn playback_ogg_audio_packets(
         packets.push({
           stream_index: index,
           data: p.data,
-          pts: p.granule,
+          pts: p.pts.max(0L),
           keyframe: true,
         })
       }

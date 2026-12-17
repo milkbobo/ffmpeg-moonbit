@@ -2714,7 +2714,7 @@ pub fn MediaFile::seek_audio(self : MediaFile, seconds : Double) -> Bool {
       guard demux.sample_rate > 0 else { return false }
       let mut selected = -1
       for i, packet in demux.packets {
-        if packet.granule.to_double() / demux.sample_rate.to_double() <= seconds {
+        if packet.pts.to_double() / demux.sample_rate.to_double() <= seconds {
           selected = i
         }
       }
@@ -2877,7 +2877,7 @@ pub fn MediaFile::next_packet(
       Some({
         stream_index: 0,
         data: packet.data,
-        pts: packet.granule,
+        pts: packet.pts.max(0L),
         keyframe: true,
       })
     }
