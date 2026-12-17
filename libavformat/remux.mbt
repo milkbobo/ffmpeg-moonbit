@@ -17,7 +17,7 @@
 /// audio-only AAC/AC-3/E-AC-3/MP3/Opus/Vorbis/FLAC from Matroska/WebM),
 /// MP4 (H.264/HEVC/VP9/AV1 + AAC/Opus/MP3/AC-3/E-AC-3, audio-only
 /// AAC/Opus/MP3/AC-3/E-AC-3 or video-only H.264/HEVC/VP9/AV1, plus
-/// H.264/HEVC + AAC/Opus/
+/// H.264/HEVC/VP9/AV1 + AAC/Opus/
 /// MP3/AC-3/E-AC-3, audio-only AAC/Opus/MP3/AC-3/E-AC-3 or video-only
 /// H.264/HEVC/VP9/AV1 from Matroska/WebM,
 /// H.264/HEVC/VP9/AV1 + AAC/MP3/Opus, audio-only AAC/MP3/Opus or

@@ -233,7 +233,9 @@ test "remux: Matroska to MP4 rejects unsupported codecs and layouts" {
   vp9_mux.write_audio(vorbis.packets[0].data, 0L, 20).unwrap()
   assert_eq(
     av_matroska_to_mp4(vp9_mux.finish()),
-    Err("remux: MP4 supports only H.264 and HEVC video, found V_VP9"),
+    Err(
+      "remux: MP4 supports only AAC, Opus, MP3, AC-3 and E-AC-3 audio, found A_VORBIS",
+    ),
   )
   let vorbis_mux = mkv_av_muxer_new(
     64,

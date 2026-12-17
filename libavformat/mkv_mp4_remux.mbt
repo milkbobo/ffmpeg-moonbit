@@ -1,7 +1,7 @@
 ///|
-/// Matroska/WebM to MP4 stream-copy remux: one H.264/HEVC video track plus
-/// one AAC/Opus/MP3/AC-3/E-AC-3 audio track, or a single audio-only track,
-/// or a single H.264/HEVC/VP9/AV1 video-only track. Coded samples, keyframes,
+/// Matroska/WebM to MP4 stream-copy remux: one H.264/HEVC/VP9/AV1 video
+/// track plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track, or a single audio-only
+/// track, or a single H.264/HEVC/VP9/AV1 video-only track. Coded samples, keyframes,
 /// B-frame presentation timestamps, audio priming and trailing trim, and
 /// file-level tags and chapters are preserved (video-only writers drop
 /// tags and chapters).
@@ -76,31 +76,6 @@ fn mkv_mp4_select_tracks(
     return Err("remux: MP4 supports one video and one supported audio track")
   }
   Ok((video, audio))
-}
-
-///|
-fn mkv_mp4_video_config(
-  track : MkvTrack,
-) -> Result[(String, Bytes), String] {
-  match track.codec_id {
-    Some("V_MPEG4/ISO/AVC") => {
-      let avcc = match track.codec_priv {
-        Some(v) => v
-        None => return Err("remux: Matroska H.264 track has no avcC")
-      }
-      Ok(("h264", avcc))
-    }
-    Some("V_MPEGH/ISO/HEVC") => {
-      let hvcc = match track.codec_priv {
-        Some(v) => v
-        None => return Err("remux: Matroska HEVC track has no hvcC")
-      }
-      Ok(("hevc", hvcc))
-    }
-    Some(other) =>
-      Err("remux: MP4 supports only H.264 and HEVC video, found \{other}")
-    None => Err("remux: Matroska video track has no codec id")
-  }
 }
 
 ///|
@@ -284,8 +259,8 @@ fn mkv_mp4_video_pts_durations(
 }
 
 ///|
-/// Stream-copy a Matroska/WebM file into MP4: one H.264/HEVC video track
-/// plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track, a single audio-only
+/// Stream-copy a Matroska/WebM file into MP4: one H.264/HEVC/VP9/AV1 video
+/// track plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track, a single audio-only
 /// AAC/Opus/MP3/AC-3/E-AC-3 track, or a single video-only
 /// H.264/HEVC/VP9/AV1 track.
 pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
@@ -305,7 +280,7 @@ pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
   }
   let video = source.tracks[vi]
   let audio_track = source.tracks[ai]
-  let (video_codec, avcc) = match mkv_mp4_video_config(video) {
+  let (video_codec, avcc) = match mkv_mp4_video_only_config(video) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
