@@ -5,7 +5,7 @@
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
 /// AAC/Opus/MP3/AC-3/E-AC-3 from MP4), MP4
 /// (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3), WebM (VP9/AV1 + optional Opus
-/// from MP4).
+/// from MP4, or VP9/AV1 + optional Opus / Opus-only from Matroska/WebM).
 
 ///|
 fn remux_mkv_duration(
@@ -440,8 +440,10 @@ pub fn av_remux_to(
     "webm" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {
         av_mp4_to_webm(data)
+      } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
+        av_matroska_to_webm(data)
       } else {
-        Err("remux: WebM output supports only MP4 input")
+        Err("remux: WebM output supports only MP4 or Matroska input")
       }
     "mp4" | "m4v" => av_mp4_remux(data)
     other => Err("remux: unsupported output format '\{other}'")

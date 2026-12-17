@@ -263,8 +263,11 @@ test "remux: WebM rejects unsupported MP4 tracks and non-MP4 input" {
   )
   assert_true(webm_av_muxer_new(64, 48, video_codec="h264") is Err(_))
   let mkv_source = @libavutil.av_base64_decode(mkv_av_b64, 1000000).unwrap()
+  assert_true(av_remux_to(mkv_source, output_format="webm") is Err(_))
+  let wav = wav_muxer_new(8000, 1, 16).unwrap()
+  wav.write_samples(Array::makei(80, i => i * 100)[:])
   assert_eq(
-    av_remux_to(mkv_source, output_format="webm"),
-    Err("remux: WebM output supports only MP4 input"),
+    av_remux_to(wav.finish(), output_format="webm"),
+    Err("remux: WebM output supports only MP4 or Matroska input"),
   )
 }

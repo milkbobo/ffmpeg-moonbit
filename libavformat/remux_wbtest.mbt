@@ -435,7 +435,7 @@ test "remux: dispatcher supports MP4 to MPEG-TS and rejects unsupported pairs" {
   assert_true(av_remux_to(hevc_mkv, output_format="matroska") is Ok(_))
   assert_eq(
     av_remux_to(hevc_mkv, output_format="webm"),
-    Err("remux: WebM output supports only MP4 input"),
+    Err("remux: WebM supports only VP9 and AV1 video, found V_MPEGH/ISO/HEVC"),
   )
   assert_true(av_remux_to(mp4, output_format="unknown") is Err(_))
 }
