@@ -221,6 +221,100 @@ test "remux: Matroska/WebM audio-only Opus to WebM keeps pre-skip and trim" {
 }
 
 ///|
+test "remux: Matroska VP9+Vorbis to WebM keeps Vorbis CodecPrivate and PCM" {
+  let wav = wav_muxer_new(8000, 2, 16).unwrap()
+  wav.write_samples(Array::makei(8000 * 2, i => (i % 73 - 36) * 400)[:])
+  let ogg = decode_audio_file(wav.finish()).to_ogg_vorbis()
+  let vorbis = av_ogg_vorbis_open(ogg).unwrap()
+  let xiph = playback_ogg_vorbis_extradata(vorbis)
+  let frames = matroska_webm_test_vp9_frames()
+  let mux = mkv_av_muxer_new(
+    64,
+    48,
+    b"",
+    vorbis.sample_rate,
+    channels=vorbis.channels,
+    audio_codec="A_VORBIS",
+    audio_private=xiph,
+    video_codec="vp9",
+  ).unwrap()
+  for i, frame in frames {
+    mux.write_video(frame, i.to_int64() * 100L, 100, keyframe=i == 0).unwrap()
+  }
+  for i, packet in vorbis.packets {
+    mux.write_audio(packet.data, (i * 20).to_int64(), 20).unwrap()
+  }
+  let input = mux.finish()
+  assert_false(av_matroska_open(input).unwrap().is_webm)
+  let output = av_remux_to(input, output_format="webm").unwrap()
+  let src = av_matroska_open(input).unwrap()
+  let out = av_matroska_open(output).unwrap()
+  assert_true(out.is_webm)
+  assert_eq(out.tracks.length(), 2)
+  assert_eq(out.tracks[0].codec_id, Some("V_VP9"))
+  assert_eq(out.tracks[0].codec_priv.unwrap_or(b"").length(), 0)
+  assert_eq(out.tracks[1].codec_id, Some("A_VORBIS"))
+  assert_eq(out.tracks[1].codec_priv, Some(xiph))
+  assert_eq(out.tracks[1].audio.channels, vorbis.channels.reinterpret_as_uint().to_uint64())
+  assert_eq(out.tracks[1].audio.samplerate, vorbis.sample_rate.to_double())
+  assert_eq(out.tracks[1].codec_delay, 0UL)
+  for stream_index in [0, 1] {
+    let src_packets = src.packets.filter(p => p.stream_index == stream_index)
+    let out_packets = out.packets.filter(p => p.stream_index == stream_index)
+    assert_eq(out_packets.length(), src_packets.length())
+    for i, packet in src_packets {
+      let got = out_packets[i]
+      assert_eq(got.data, packet.data, msg="data \{stream_index} \{i}")
+      assert_eq(got.pts, packet.pts, msg="pts \{stream_index} \{i}")
+      assert_eq(got.is_keyframe, packet.is_keyframe, msg="key \{stream_index} \{i}")
+    }
+  }
+  let mf = MediaFile::open(output)
+  assert_eq(mf.streams()[0].codec_id, "vp9")
+  assert_eq(mf.streams()[1].codec_id, "vorbis")
+  assert_eq(mf.streams()[1].sample_rate, vorbis.sample_rate)
+  assert_eq(mf.streams()[1].channels, vorbis.channels)
+  matroska_webm_test_frames_equal(input, output)
+  mkv_codec_test_audio_equal(input, output, "vorbis")
+
+  assert_true(
+    webm_av_muxer_new(64, 48, audio_codec="vorbis") is Err(_),
+  )
+  assert_true(
+    webm_av_muxer_new(
+      64,
+      48,
+      audio_codec="vorbis",
+      audio_private=xiph,
+      sample_rate=0,
+    ) is Err(_),
+  )
+  assert_true(
+    webm_av_muxer_new(
+      64,
+      48,
+      audio_codec="vorbis",
+      audio_private=xiph,
+      sample_rate=8000,
+      pre_skip=1,
+    ) is Err(_),
+  )
+  assert_true(
+    webm_av_muxer_new(
+      64,
+      48,
+      audio_codec="vorbis",
+      audio_private=xiph,
+      sample_rate=8000,
+      audio_discard_padding=1,
+    ) is Err(_),
+  )
+  assert_true(
+    webm_av_muxer_new(64, 48, audio_codec="flac") is Err(_),
+  )
+}
+
+///|
 test "remux: Matroska to WebM rejects unsupported codecs and non-Matroska input" {
   let hevc_aac = @libavutil.av_base64_decode(mkv_av_b64, 1000000).unwrap()
   assert_eq(

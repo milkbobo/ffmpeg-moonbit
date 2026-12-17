@@ -1,8 +1,8 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
-/// Minimal WebM writer with one VP9 or AV1 video track and one Opus audio
-/// track. Packets are interleaved by millisecond timestamp in a single
-/// Cluster.
+/// Minimal WebM writer with one VP9 or AV1 video track and one Opus or
+/// Vorbis audio track. Packets are interleaved by millisecond timestamp in
+/// a single Cluster.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -23,6 +23,11 @@ pub(all) struct WebmAvMuxer {
   video_codec_id : String
   /// AV1 CodecPrivate (av1C); empty for VP9.
   video_private : Bytes
+  /// Audio CodecID: "A_OPUS" or "A_VORBIS".
+  audio_codec_id : String
+  sample_rate : Int32
+  /// Vorbis CodecPrivate (Xiph lacing); empty for Opus.
+  audio_private : Bytes
   channels : Int32
   pre_skip : Int32
   /// Samples to discard from the end of the last Opus block.
@@ -46,6 +51,13 @@ pub fn webm_av_muxer_new(
   video_codec~ : String = "vp9",
   /// AV1 codec configuration (av1C), required when `video_codec` is "av1".
   av1c~ : Bytes = b"",
+  /// Audio codec: "opus" (default) or "vorbis".
+  audio_codec~ : String = "opus",
+  /// Audio sample rate (48000 for Opus; the stream rate for Vorbis).
+  sample_rate~ : Int32 = 48000,
+  /// Vorbis CodecPrivate (Xiph lacing), required when `audio_codec` is
+  /// "vorbis".
+  audio_private~ : Bytes = b"",
 ) -> Result[WebmAvMuxer, String] {
   let video_codec_id = if video_codec == "vp9" {
     "V_VP9"
@@ -54,10 +66,22 @@ pub fn webm_av_muxer_new(
   } else {
     ""
   }
+  let audio_codec_id = if audio_codec == "opus" {
+    "A_OPUS"
+  } else if audio_codec == "vorbis" {
+    "A_VORBIS"
+  } else {
+    ""
+  }
   if width <= 0 ||
     height <= 0 ||
     video_codec_id == "" ||
     (video_codec == "av1" && av1c.length() < 4) ||
+    audio_codec_id == "" ||
+    (audio_codec == "opus" && sample_rate != 48000) ||
+    (audio_codec == "vorbis" &&
+      (sample_rate <= 0 || audio_private.length() == 0 || pre_skip != 0 ||
+        audio_discard_padding != 0)) ||
     channels < 1 ||
     channels > 2 ||
     pre_skip < 0 ||
@@ -69,6 +93,9 @@ pub fn webm_av_muxer_new(
     height,
     video_codec_id,
     video_private: if video_codec == "av1" { av1c } else { b"" },
+    audio_codec_id,
+    sample_rate,
+    audio_private: if audio_codec == "vorbis" { audio_private } else { b"" },
     channels,
     pre_skip,
     audio_discard_padding,
@@ -126,7 +153,7 @@ pub fn WebmAvMuxer::write_audio(
 /// Opus pre-skip rescaled to the millisecond cluster timescale (48 kHz),
 /// rounded half away from zero like the Opus-only writer.
 fn WebmAvMuxer::audio_offset_ms(self : WebmAvMuxer) -> Int64 {
-  if self.pre_skip <= 0 {
+  if self.audio_codec_id != "A_OPUS" || self.pre_skip <= 0 {
     0L
   } else {
     (self.pre_skip.to_int64() * 1000L + 24000L) / 48000L
@@ -201,7 +228,10 @@ fn WebmAvMuxer::cluster(self : WebmAvMuxer) -> Array[Byte] {
     if e.track == 2 {
       audio_left = audio_left - 1
     }
-    if e.track == 2 && audio_left == 0 && self.audio_discard_padding > 0 {
+    if e.track == 2 &&
+      audio_left == 0 &&
+      self.audio_codec_id == "A_OPUS" &&
+      self.audio_discard_padding > 0 {
       let group : Array[Byte] = []
       webm_elem(group, 0xA1, 1, block)
       let pad_ns = (
@@ -263,7 +293,7 @@ pub fn WebmAvMuxer::finish(self : WebmAvMuxer) -> Bytes {
   webm_elem(vtrack, 0xEC, 1, [])
 
   let audio : Array[Byte] = []
-  webm_float_elem(audio, 0xB5, 1, 48000.0)
+  webm_float_elem(audio, 0xB5, 1, self.sample_rate.to_double())
   webm_uint_elem(
     audio,
     0x9F,
@@ -275,18 +305,24 @@ pub fn WebmAvMuxer::finish(self : WebmAvMuxer) -> Bytes {
   webm_uint_elem(atrack, 0x73C5, 2, 2UL)
   webm_uint_elem(atrack, 0x83, 1, 2UL)
   webm_string_elem(atrack, 0x22B59C, 3, self.audio_language)
-  webm_string_elem(atrack, 0x86, 1, "A_OPUS")
-  let head = webm_av_opus_head(self)
+  webm_string_elem(atrack, 0x86, 1, self.audio_codec_id)
+  let head = if self.audio_codec_id == "A_OPUS" {
+    webm_av_opus_head(self)
+  } else {
+    self.audio_private
+  }
   let head_body : Array[Byte] = []
   for b in head {
     head_body.push(b)
   }
   webm_elem(atrack, 0x63A2, 2, head_body)
-  if self.pre_skip > 0 {
-    let delay_ns = (self.pre_skip.to_int64() * 1000000000L + 24000L) / 48000L
-    webm_uint_elem(atrack, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
+  if self.audio_codec_id == "A_OPUS" {
+    if self.pre_skip > 0 {
+      let delay_ns = (self.pre_skip.to_int64() * 1000000000L + 24000L) / 48000L
+      webm_uint_elem(atrack, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
+    }
+    webm_uint_elem(atrack, 0x56BB, 2, 80000000UL) // SeekPreRoll (80 ms)
   }
-  webm_uint_elem(atrack, 0x56BB, 2, 80000000UL) // SeekPreRoll (80 ms)
   webm_elem(atrack, 0xE1, 1, audio)
   webm_elem(atrack, 0xEC, 1, [])
 

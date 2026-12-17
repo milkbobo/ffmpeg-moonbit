@@ -49,28 +49,69 @@ fn matroska_webm_video_codec(track : MkvTrack) -> Result[String, String] {
 }
 
 ///|
-fn matroska_webm_opus_head(
+priv struct MatroskaWebmAudioInfo {
+  is_opus : Bool
+  channels : Int32
+  pre_skip : Int32
+  input_rate : Int32
+  sample_rate : Int32
+  codec_private : Bytes
+}
+
+///|
+fn matroska_webm_audio_info(
   track : MkvTrack,
-) -> Result[(Int32, Int32, Int32), String] {
+) -> Result[MatroskaWebmAudioInfo, String] {
   match track.codec_id {
-    Some("A_OPUS") => ()
+    Some("A_OPUS") => {
+      let extra = match track.codec_priv {
+        Some(v) => v
+        None => return Err("remux: Matroska Opus track has no OpusHead")
+      }
+      let (channels, pre_skip, input_rate) = match opus_head_parse(extra) {
+        Some(v) => v
+        None => return Err("remux: Matroska Opus track has no valid OpusHead")
+      }
+      if channels < 1 || channels > 2 {
+        return Err("remux: WebM supports only mono or stereo Opus audio")
+      }
+      let input_rate = if input_rate > 0 { input_rate } else { 48000 }
+      Ok({
+        is_opus: true,
+        channels,
+        pre_skip,
+        input_rate,
+        sample_rate: 48000,
+        codec_private: b"",
+      })
+    }
+    Some("A_VORBIS") => {
+      let extra = match track.codec_priv {
+        Some(v) => v
+        None =>
+          return Err("remux: Matroska Vorbis track has no CodecPrivate")
+      }
+      let channels = track.audio.channels.to_int()
+      let sample_rate = track.audio.samplerate.to_int()
+      if channels < 1 || channels > 2 {
+        return Err("remux: WebM supports only mono or stereo Vorbis audio")
+      }
+      if sample_rate <= 0 {
+        return Err("remux: Matroska Vorbis track has no sample rate")
+      }
+      Ok({
+        is_opus: false,
+        channels,
+        pre_skip: 0,
+        input_rate: sample_rate,
+        sample_rate,
+        codec_private: extra,
+      })
+    }
     Some(other) =>
-      return Err("remux: WebM supports only Opus audio, found \{other}")
-    None => return Err("remux: Matroska audio track has no codec id")
+      Err("remux: WebM supports only Opus and Vorbis audio, found \{other}")
+    None => Err("remux: Matroska audio track has no codec id")
   }
-  let extra = match track.codec_priv {
-    Some(v) => v
-    None => return Err("remux: Matroska Opus track has no OpusHead")
-  }
-  let (channels, pre_skip, input_rate) = match opus_head_parse(extra) {
-    Some(v) => v
-    None => return Err("remux: Matroska Opus track has no valid OpusHead")
-  }
-  if channels < 1 || channels > 2 {
-    return Err("remux: WebM supports only mono or stereo Opus audio")
-  }
-  let input_rate = if input_rate > 0 { input_rate } else { 48000 }
-  Ok((channels, pre_skip, input_rate))
 }
 
 ///|
@@ -88,10 +129,16 @@ fn matroska_webm_audio_only(
   ai : Int32,
   track : MkvTrack,
 ) -> Result[Bytes, String] {
-  let (channels, pre_skip, input_rate) = match matroska_webm_opus_head(track) {
+  let info = match matroska_webm_audio_info(track) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
+  if !info.is_opus {
+    return Err("remux: WebM audio-only output supports only Opus")
+  }
+  let channels = info.channels
+  let pre_skip = info.pre_skip
+  let input_rate = info.input_rate
   let packets : Array[Bytes] = []
   let mut total_samples = 0L
   let mut last_discard_ns = 0L
@@ -260,7 +307,7 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
       }
     }
     Some(track) => {
-      let (channels, pre_skip, _) = match matroska_webm_opus_head(track) {
+      let info = match matroska_webm_audio_info(track) {
         Ok(v) => v
         Err(e) => return Err(e)
       }
@@ -275,7 +322,14 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
       if audio_packets.length() == 0 {
         return Err("remux: Matroska audio track has no packets")
       }
-      let discard = matroska_webm_discard_samples(last_discard_ns)
+      if !info.is_opus && last_discard_ns > 0L {
+        return Err("remux: WebM Vorbis audio cannot preserve DiscardPadding")
+      }
+      let discard = if info.is_opus {
+        matroska_webm_discard_samples(last_discard_ns)
+      } else {
+        0
+      }
       let mut origin = 0L
       let mut have_origin = false
       for pair in video_packets {
@@ -296,13 +350,16 @@ pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
         webm_av_muxer_new(
           width,
           height,
-          channels~,
-          pre_skip~,
+          channels=info.channels,
+          pre_skip=info.pre_skip,
           audio_discard_padding=discard,
           video_language=video.language,
           audio_language=track.language,
           video_codec~,
           av1c~,
+          audio_codec=if info.is_opus { "opus" } else { "vorbis" },
+          sample_rate=info.sample_rate,
+          audio_private=info.codec_private,
         ) {
         Ok(v) => v
         Err(e) => return Err(e)
