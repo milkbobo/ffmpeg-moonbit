@@ -1,6 +1,6 @@
 ///|
 /// MP4 to WebM stream-copy remux: one VP9 or AV1 video track plus optional
-/// one Opus audio track. Coded samples, keyframes, audio pre-skip and file
+/// one Opus audio track, or an audio-only Opus track. Coded samples, keyframes, audio pre-skip and file
 /// languages are preserved; the timeline starts at the earliest presentation
 /// timestamp and spans as many Clusters as needed.
 
@@ -33,7 +33,7 @@ fn mp4_webm_tracks(movie : Mp4Movie) -> Result[(Int32, Int32), String] {
       _ => return Err("remux: MP4 subtitle tracks are not supported")
     }
   }
-  if video < 0 {
+  if video < 0 && audio < 0 {
     return Err("remux: MP4 has no supported video track")
   }
   Ok((video, audio))
@@ -90,6 +90,9 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
   let (vi, ai) = match mp4_webm_tracks(movie) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if vi < 0 {
+    return mp4_audio_only_to_webm(data, movie, ai)
   }
   let video = movie.tracks[vi]
   let video_codec = mp4_webm_video_codec(video)
@@ -281,4 +284,77 @@ pub fn av_mp4_to_webm(data : Bytes) -> Result[Bytes, String] {
       Ok(mux.finish())
     }
   }
+}
+
+///|
+/// Stream-copy an audio-only MP4 Opus track into WebM.
+fn mp4_audio_only_to_webm(
+  data : Bytes,
+  movie : Mp4Movie,
+  ai : Int32,
+) -> Result[Bytes, String] {
+  let track = movie.tracks[ai]
+  if mp4_remux_audio_codec(track) != "opus" {
+    return Err("remux: WebM supports only Opus audio")
+  }
+  if track.timescale == 0U || track.samples.length() == 0 {
+    return Err("remux: MP4 audio track needs a timescale and samples")
+  }
+  let head = match track.extradata {
+    Some(v) => v
+    None => return Err("remux: MP4 Opus track has no OpusHead")
+  }
+  let parsed = match @libavcodec.opus_parse_head(head) {
+    Ok(v) => v
+    Err(_) => return Err("remux: MP4 Opus track has no valid OpusHead")
+  }
+  if parsed.channels < 1 || parsed.channels > 2 {
+    return Err("remux: WebM supports only mono or stereo Opus audio")
+  }
+  let pre_skip = if parsed.pre_skip > 0 {
+    parsed.pre_skip
+  } else {
+    track.skip_samples
+  }
+  let input_rate = if parsed.input_sample_rate > 0U {
+    parsed.input_sample_rate.reinterpret_as_int()
+  } else {
+    48000
+  }
+  let discard = mov_audio_tail_discard(movie, track)
+  let samples = mp4_ts_samples(track)
+  if samples.length() == 0 {
+    return Err("remux: MP4 audio track has no samples")
+  }
+  let mux = match
+    webm_opus_muxer_new(
+      channels=parsed.channels,
+      pre_skip=pre_skip,
+      input_sample_rate=input_rate,
+      doctype="webm",
+      language=track.language,
+    ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut total = 0L
+  for sample in samples {
+    let payload = match mp4_remux_sample(data, sample) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    let parsed_packet = match @opus_shared.opus_parse_packet(payload) {
+      Ok(v) => v
+      Err(e) => return Err("remux: invalid Opus packet: \{e}")
+    }
+    total += parsed_packet.total_samples().to_int64()
+    if mux.write_packet(payload) is Err(e) {
+      return Err(e)
+    }
+  }
+  let valid = total - pre_skip.to_int64() - discard.to_int64()
+  if valid <= 0L {
+    return Err("remux: MP4 Opus track has no presentation samples")
+  }
+  mux.finish_trimmed(valid)
 }

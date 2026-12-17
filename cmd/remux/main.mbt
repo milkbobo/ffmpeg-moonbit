@@ -30,8 +30,8 @@
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or
 /// Vorbis audio (audio-only Matroska/WebM audio accepts Opus or Vorbis), and
 /// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input; WebM also
-/// accepts Enhanced FLV VP9/AV1 + optional Opus input, or audio-only
-/// Enhanced FLV Opus. The output
+/// accepts audio-only Opus MP4 input, Enhanced FLV VP9/AV1 + optional Opus
+/// input, or audio-only Enhanced FLV Opus. The output
 /// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3, E-AC-3 or Opus audio, or audio-only AAC-LC, AC-3, E-AC-3
