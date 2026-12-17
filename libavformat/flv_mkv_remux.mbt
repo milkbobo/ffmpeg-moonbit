@@ -16,11 +16,12 @@ fn flv_mkv_be32(data : Bytes) -> UInt32 {
 }
 
 ///|
-/// Stream-copy an FLV file (H.264/HEVC/VP9/AV1 + optional AAC/MP3) into
-/// Matroska.
+/// Stream-copy an FLV file (H.264/HEVC/VP9/AV1 + optional AAC/MP3/Opus, or
+/// audio-only AAC/MP3/Opus) into Matroska.
 pub fn av_flv_to_matroska(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v
+    Err("flv: no video track") => return flv_audio_only_to_matroska(data)
     Err(e) => return Err(e)
   }
   let video = match file.video {
@@ -222,4 +223,173 @@ pub fn av_flv_to_matroska(data : Bytes) -> Result[Bytes, String] {
     }
   }
   Ok(mux.finish())
+}
+///|
+/// Samples per MP3 frame from its header.
+fn flv_mkv_mp3_samples(data : Bytes) -> Result[Int32, String] {
+  let header = match
+    @libavcodec.avpriv_mpegaudio_decode_header(flv_mkv_be32(data)) {
+    Ok(v) => v
+    Err(_) => return Err("remux: invalid FLV MP3 frame")
+  }
+  Ok(
+    if header.layer == 1 {
+      384
+    } else if header.layer == 2 {
+      1152
+    } else if header.lsf != 0 {
+      576
+    } else {
+      1152
+    },
+  )
+}
+
+///|
+/// Stream-copy an audio-only FLV (AAC/MP3/Opus) into Matroska.
+fn flv_audio_only_to_matroska(data : Bytes) -> Result[Bytes, String] {
+  let track = match av_flv_audio_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  if track.sample_rate <= 0 || track.channels < 1 || track.channels > 7 {
+    return Err("remux: invalid FLV audio parameters")
+  }
+  if track.packets.length() == 0 {
+    return Err("remux: FLV audio track has no packets")
+  }
+  let mut origin = 0L
+  for packet in track.packets {
+    if packet.pts < origin {
+      origin = packet.pts
+    }
+  }
+  match track.codec {
+    "aac" => {
+      let asc = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV AAC track has no AudioSpecificConfig")
+      }
+      let delay_ns = @libavutil.av_rescale(
+        track.priming.to_int64(),
+        1000000000L,
+        track.sample_rate.to_int64(),
+      ).reinterpret_as_uint64()
+      let mux = match
+        mkv_aac_muxer_new(
+          track.sample_rate,
+          channels=track.channels,
+          asc=Some(asc),
+          codec_delay_ns=delay_ns,
+          language="und",
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let duration = @libavutil.av_rescale(
+        1024L,
+        1000L,
+        track.sample_rate.to_int64(),
+      )
+      let duration_ms = if duration > 0L { duration.to_int() } else { 1 }
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        let pts_ms = packet.pts - origin
+        if pts_ms < 0L {
+          return Err("remux: FLV audio timestamp is negative")
+        }
+        if mux.write_packet(payload, pts_ms, duration_ms) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "mp3" => {
+      let mux = match
+        mkv_mp3_muxer_new(track.sample_rate, track.channels, language="und") {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        let samples = match flv_mkv_mp3_samples(payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        let duration = @libavutil.av_rescale(
+          samples.to_int64(),
+          1000L,
+          track.sample_rate.to_int64(),
+        )
+        let duration_ms = if duration > 0L {
+          duration.to_int()
+        } else {
+          1
+        }
+        let pts_ms = packet.pts - origin
+        if pts_ms < 0L {
+          return Err("remux: FLV audio timestamp is negative")
+        }
+        if mux.write_packet(payload, pts_ms, duration_ms) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "opus" => {
+      let head = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV Opus track has no OpusHead")
+      }
+      let parsed = match @libavcodec.opus_parse_head(head) {
+        Ok(v) => v
+        Err(_) => return Err("remux: FLV Opus track has no valid OpusHead")
+      }
+      if parsed.channels < 1 || parsed.channels > 2 {
+        return Err("remux: FLV Opus supports only mono or stereo audio")
+      }
+      let pre_skip = if parsed.pre_skip > 0 {
+        parsed.pre_skip
+      } else {
+        track.priming
+      }
+      let input_rate = if parsed.input_sample_rate > 0U {
+        parsed.input_sample_rate.reinterpret_as_int()
+      } else {
+        48000
+      }
+      let mux = match
+        webm_opus_muxer_new(
+          channels=parsed.channels,
+          pre_skip=pre_skip,
+          input_sample_rate=input_rate,
+          doctype="matroska",
+          language="und",
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let mut total = 0L
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        let parsed_packet = match @opus_shared.opus_parse_packet(payload) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        total += parsed_packet.total_samples().to_int64()
+        if mux.write_packet(payload) is Err(e) {
+          return Err(e)
+        }
+      }
+      let valid = total - pre_skip.to_int64()
+      if valid <= 0L {
+        return Err("remux: FLV Opus stream has no presentation samples")
+      }
+      mux.finish_trimmed(valid)
+    }
+    other =>
+      return Err(
+        "remux: Matroska supports only AAC, MP3 and Opus audio from FLV, found \{other}",
+      )
+  }
 }

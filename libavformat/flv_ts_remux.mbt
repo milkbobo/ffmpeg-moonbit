@@ -17,10 +17,12 @@ fn flv_ts_be32(data : Bytes) -> UInt32 {
 }
 
 ///|
-/// Stream-copy an FLV file (H.264/HEVC + optional AAC/MP3) into MPEG-TS.
+/// Stream-copy an FLV file (H.264/HEVC + optional AAC/MP3/Opus, or
+/// audio-only AAC/MP3/Opus) into MPEG-TS.
 pub fn av_flv_to_mpegts(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v
+    Err("flv: no video track") => return flv_audio_only_to_mpegts(data)
     Err(e) => return Err(e)
   }
   let video = match file.video {
@@ -199,4 +201,111 @@ pub fn av_flv_to_mpegts(data : Bytes) -> Result[Bytes, String] {
     }
   }
   Ok(mux.finish())
+}
+///|
+/// Stream-copy an audio-only FLV (AAC/MP3/Opus) into MPEG-TS.
+fn flv_audio_only_to_mpegts(data : Bytes) -> Result[Bytes, String] {
+  let track = match av_flv_audio_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  if track.sample_rate <= 0 || track.channels < 1 || track.channels > 7 {
+    return Err("remux: invalid FLV audio parameters")
+  }
+  if track.packets.length() == 0 {
+    return Err("remux: FLV audio track has no packets")
+  }
+  let mut earliest = track.packets[0].pts
+  for packet in track.packets {
+    if packet.pts < earliest {
+      earliest = packet.pts
+    }
+  }
+  let offset = -earliest * 90L
+  match track.codec {
+    "aac" => {
+      let asc = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV AAC track has no AudioSpecificConfig")
+      }
+      let cfg = match @patented_format_decode.aac_container_config(asc) {
+        Ok(v) => v
+        Err(_) => return Err("remux: invalid FLV AAC AudioSpecificConfig")
+      }
+      let rate = if cfg.sample_rate > 0 {
+        cfg.sample_rate
+      } else {
+        track.sample_rate
+      }
+      let channels = if cfg.channels > 0 { cfg.channels } else { track.channels }
+      let mux = ts_muxer_new(video=false, audio_stream_type=0x0F)
+      if mux.enable_adts(rate, channels, object_type=cfg.object_type) is Err(e) {
+        return Err(e)
+      }
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        mux.write_audio(packet.pts * 90L + offset, payload)
+      }
+      Ok(mux.finish_with_probe_padding())
+    }
+    "mp3" => {
+      let first = track.packets[0]
+      let word = flv_ts_be32(data[first.pos:first.pos + first.size].to_owned())
+      if !@libavcodec.ff_mpa_check_header(word) {
+        return Err("remux: invalid FLV MP3 frame")
+      }
+      let info = match @libavcodec.ff_mpa_decode_header(word) {
+        Ok(v) => v
+        Err(_) => return Err("remux: invalid FLV MP3 frame")
+      }
+      if info.codec != "mp3" {
+        return Err("remux: MPEG-TS FLV MPEG-audio track is not Layer III")
+      }
+      let stream_type = if info.sample_rate < 32000 { 0x04 } else { 0x03 }
+      let mux = ts_muxer_new(video=false, audio_stream_type=stream_type)
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        mux.write_audio(packet.pts * 90L + offset, payload)
+      }
+      Ok(mux.finish_with_probe_padding())
+    }
+    "opus" => {
+      let head = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV Opus track has no OpusHead")
+      }
+      let parsed = match @libavcodec.opus_parse_head(head) {
+        Ok(v) => v
+        Err(_) => return Err("remux: FLV Opus track has no valid OpusHead")
+      }
+      if parsed.channels < 1 || parsed.channels > 2 {
+        return Err("remux: FLV Opus supports only mono or stereo audio")
+      }
+      let pre_skip = if parsed.pre_skip > 0 {
+        parsed.pre_skip
+      } else {
+        track.priming
+      }
+      let packets : Array[Bytes] = []
+      let mut total = 0L
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        let parsed_packet = match @opus_shared.opus_parse_packet(payload) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        total += parsed_packet.total_samples().to_int64()
+        packets.push(payload)
+      }
+      let valid = total - pre_skip.to_int64()
+      if valid <= 0L {
+        return Err("remux: FLV Opus stream has no presentation samples")
+      }
+      av_ts_mux_opus(packets, parsed.channels, pre_skip, valid)
+    }
+    other =>
+      return Err(
+        "remux: MPEG-TS supports only AAC, MP3 and Opus audio from FLV, found \{other}",
+      )
+  }
 }

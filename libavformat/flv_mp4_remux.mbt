@@ -15,10 +15,12 @@ fn flv_mp4_be32(data : Bytes) -> UInt32 {
 }
 
 ///|
-/// Stream-copy an FLV file (H.264/HEVC + AAC/MP3) into MP4.
+/// Stream-copy an FLV file (H.264/HEVC + AAC/MP3/Opus, or audio-only
+/// AAC/MP3/Opus) into MP4.
 pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v
+    Err("flv: no video track") => return flv_audio_only_to_mp4(data)
     Err(e) => return Err(e)
   }
   let video = match file.video {
@@ -189,4 +191,144 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
     }
   }
   Ok(mux.finish())
+}
+///|
+/// Samples per MP3 frame from its header.
+fn flv_mp4_mp3_samples(data : Bytes) -> Result[Int32, String] {
+  let hdr = match
+    @libavcodec.avpriv_mpegaudio_decode_header(flv_mp4_be32(data)) {
+    Ok(v) => v
+    Err(_) => return Err("remux: invalid FLV MP3 frame")
+  }
+  Ok(
+    if hdr.layer == 1 {
+      384
+    } else if hdr.layer == 2 {
+      1152
+    } else if hdr.lsf != 0 {
+      576
+    } else {
+      1152
+    },
+  )
+}
+
+///|
+/// Stream-copy an audio-only FLV (AAC/MP3/Opus) into MP4.
+fn flv_audio_only_to_mp4(data : Bytes) -> Result[Bytes, String] {
+  let track = match av_flv_audio_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  if track.sample_rate <= 0 || track.channels < 1 || track.channels > 7 {
+    return Err("remux: invalid FLV audio parameters")
+  }
+  if track.packets.length() == 0 {
+    return Err("remux: FLV audio track has no packets")
+  }
+  match track.codec {
+    "aac" => {
+      let asc = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV AAC track has no AudioSpecificConfig")
+      }
+      let config = asc
+      let entry = mp4_av_aac_entry(track.sample_rate, track.channels, config~)
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          track.sample_rate,
+          track.channels,
+          priming=track.priming,
+          language="und",
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        if mux.write_packet(payload, duration=1024) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "mp3" => {
+      let mux = match
+        mp4_mp3_muxer_new(
+          track.sample_rate,
+          channels=track.channels,
+          language="und",
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        let duration = match flv_mp4_mp3_samples(payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if mux.write_packet(payload, duration~) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "opus" => {
+      let head = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV Opus track has no OpusHead")
+      }
+      let parsed = match @libavcodec.opus_parse_head(head) {
+        Ok(v) => v
+        Err(_) => return Err("remux: FLV Opus track has no valid OpusHead")
+      }
+      if parsed.channels < 1 || parsed.channels > 2 {
+        return Err("remux: FLV Opus supports only mono or stereo audio")
+      }
+      let pre_skip = if parsed.pre_skip > 0 {
+        parsed.pre_skip
+      } else {
+        track.priming
+      }
+      let input_rate = if parsed.input_sample_rate > 0U {
+        parsed.input_sample_rate.reinterpret_as_int()
+      } else {
+        48000
+      }
+      let mux = match
+        mp4_opus_muxer_new(
+          channels=parsed.channels,
+          pre_skip=pre_skip,
+          input_sample_rate=input_rate,
+          timescale=48000,
+          language="und",
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let mut total = 0L
+      for packet in track.packets {
+        let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+        let parsed_packet = match @opus_shared.opus_parse_packet(payload) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        total += parsed_packet.total_samples().to_int64()
+        if mux.write_packet(payload) is Err(e) {
+          return Err(e)
+        }
+      }
+      let valid = total - pre_skip.to_int64()
+      if valid <= 0L {
+        return Err("remux: FLV Opus stream has no presentation samples")
+      }
+      mux.finish_trimmed(valid)
+    }
+    other =>
+      return Err(
+        "remux: MP4 supports only AAC, MP3 and Opus audio from FLV, found \{other}",
+      )
+  }
 }
