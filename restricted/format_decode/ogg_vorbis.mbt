@@ -573,3 +573,23 @@ pub fn av_ogg_vorbis_open(data : Bytes) -> Result[OggVorbisDemux, String] {
     total_samples,
   })
 }
+
+///|
+/// Decoded block duration in PCM samples for each Vorbis audio packet,
+/// using the mode table from `setup_header` (the same parser state machine
+/// as the Ogg demuxer). Header/invalid packets report zero.
+pub fn ogg_vorbis_packet_durations(
+  id_header : Bytes,
+  setup_header : Bytes,
+  packets : Array[Bytes],
+) -> Result[Array[Int32], String] {
+  let parser = match ogg_vorbis_parser_new(id_header, setup_header) {
+    Some(v) => v
+    None => return Err("ogg: invalid Vorbis setup header")
+  }
+  let durations = Array::make(packets.length(), 0)
+  for i, packet in packets {
+    durations[i] = parser.frame_duration(packet)
+  }
+  Ok(durations)
+}

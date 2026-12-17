@@ -57,15 +57,12 @@ test "remux: Ogg Opus output rejects unsupported audio and input" {
   assert_eq(
     av_remux_to(wav_bytes, output_format="ogg"),
     Err(
-      "remux: Ogg Opus output supports only MP4, Matroska, FLV, MPEG-TS or Ogg input",
+      "remux: Ogg output supports only MP4, Matroska, FLV, MPEG-TS or Ogg input",
     ),
   )
   let source = decode_audio_file(wav_bytes)
   let vorbis = source.to_ogg_vorbis()
-  assert_eq(
-    av_remux_to(vorbis, output_format="ogg"),
-    Err("remux: Ogg Opus output supports only Opus audio"),
-  )
+  assert_true(av_remux_to(vorbis, output_format="ogg") is Ok(_))
   let aac_mp4 = source.to_mp4_aac()
   assert_eq(
     av_remux_to(aac_mp4, output_format="ogg"),
@@ -74,7 +71,7 @@ test "remux: Ogg Opus output rejects unsupported audio and input" {
   let aac_mkv = source.to_mkv_aac()
   assert_eq(
     av_remux_to(aac_mkv, output_format="ogg"),
-    Err("remux: Ogg Opus output supports only Opus audio, found A_AAC"),
+    Err("remux: Ogg output supports only Opus and Vorbis audio, found A_AAC"),
   )
   let aac_flv = source.to_flv_aac()
   assert_eq(

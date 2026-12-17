@@ -54,7 +54,8 @@
 /// audio track, a video-only H.264 track, or an audio-only AAC/MP3 track,
 /// from MP4, Matroska, MPEG-TS, FLV or AVI. Ogg Opus output accepts
 /// audio-only Opus MP4, Matroska/WebM, audio-only Enhanced FLV Opus,
-/// audio-only MPEG-TS Opus or Ogg Opus input.
+/// audio-only MPEG-TS Opus or Ogg Opus input; Ogg Vorbis output accepts
+/// audio-only Vorbis Matroska/WebM or Ogg Vorbis input.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {

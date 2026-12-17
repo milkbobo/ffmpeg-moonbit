@@ -23,17 +23,22 @@ pub struct OggVorbisMuxer {
   /// Samples produced by each packet (blocksize/2 per long block here).
   durations : Array[Int32]
   tags : Array[(String, String)]
+  /// Keep the supplied comment header verbatim instead of generating one
+  /// from `tags` (used by stream-copy remux).
+  preserve_comment : Bool
 }
 
 ///|
 /// Build a Vorbis muxer from the encoder's three headers.  `tags` feed the
-/// comment header (a fresh vendor string is written).
+/// comment header (a fresh vendor string is written), unless
+/// `preserve_comment` is set, in which case `comment_header` is written as-is.
 pub fn ogg_vorbis_muxer_new(
   id_header : Bytes,
   comment_header : Bytes,
   setup_header : Bytes,
   serial~ : Int32 = 0x5147212,
   tags~ : Array[(String, String)] = [],
+  preserve_comment~ : Bool = false,
 ) -> Result[OggVorbisMuxer, String] {
   if id_header.length() < 28 || id_header[0].to_int() != 1 {
     return Err("EINVAL: not a Vorbis identification header")
@@ -52,6 +57,7 @@ pub fn ogg_vorbis_muxer_new(
     packets: [],
     durations: [],
     tags,
+    preserve_comment,
   })
 }
 
@@ -89,7 +95,11 @@ pub fn OggVorbisMuxer::finish(self : OggVorbisMuxer) -> Bytes {
   let mut seq = 0
   ogg_write_page(out, self.serial, seq, 2, 0L, self.id_header)
   seq = seq + 1
-  let comment = ogg_vorbis_mux_comment(self.tags)
+  let comment = if self.preserve_comment {
+    self.comment_header
+  } else {
+    ogg_vorbis_mux_comment(self.tags)
+  }
   seq = ogg_write_packet_pages(out, self.serial, seq, 0L, comment, false)
   seq = ogg_write_packet_pages(
     out,
