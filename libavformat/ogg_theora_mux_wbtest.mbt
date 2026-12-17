@@ -230,3 +230,51 @@ test "ogg theora mux: rejects corrupt extradata" {
   let laced = ogg_theora_muxer_new(theora_pb_extradata())
   assert_true(laced is Ok(_))
 }
+///|
+test "ogg theora seek: keyframe selection and start time" {
+  let mux = ogg_theora_muxer_new(
+    ogg_theora_mux_test_extradata(6),
+    serial=0x2233,
+  ).unwrap()
+  let key = theora_pb_keyframe()
+  // 90 frames at 30 fps with keyframes at 0, 30 and 60 (0 s, 1 s, 2 s).
+  for i in 0..<90 {
+    let keyframe = i % 30 == 0
+    let packet = if keyframe {
+      key
+    } else {
+      Bytes::from_array([b'\x01', i.to_byte()])
+    }
+    mux.write_packet(packet, i.to_int64(), keyframe)
+  }
+  let file = mux.finish()
+  let mf = MediaFile::open(file)
+  assert_eq(mf.format_name(), "ogg")
+  assert_eq(mf.start_time_seconds(), Some(0.0))
+  assert_true(mf.seek(0.5))
+  let p0 = mf.next_packet().unwrap()
+  assert_eq(p0.pts, 0L)
+  assert_true(p0.keyframe)
+  assert_eq(mf.next_packet().unwrap().pts, 1L)
+  // Exactly on the second keyframe (30 frames at 30 fps).
+  assert_true(mf.seek(1.0))
+  let p1 = mf.next_packet().unwrap()
+  assert_eq(p1.pts, 30L)
+  assert_true(p1.keyframe)
+  assert_eq(mf.next_packet().unwrap().pts, 31L)
+  // Between keyframes picks the earlier one.
+  assert_true(mf.seek(1.99))
+  let p2 = mf.next_packet().unwrap()
+  assert_eq(p2.pts, 30L)
+  assert_true(p2.keyframe)
+  assert_true(mf.seek(2.0))
+  let p3 = mf.next_packet().unwrap()
+  assert_eq(p3.pts, 60L)
+  assert_true(p3.keyframe)
+  // Past the end clamps to the last keyframe; negative targets fail.
+  assert_true(mf.seek(10.0))
+  let p4 = mf.next_packet().unwrap()
+  assert_eq(p4.pts, 60L)
+  assert_true(p4.keyframe)
+  assert_true(!mf.seek(-1.0))
+}

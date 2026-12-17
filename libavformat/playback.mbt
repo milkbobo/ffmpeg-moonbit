@@ -2476,6 +2476,15 @@ pub fn MediaFile::start_time_seconds(self : MediaFile) -> Double? {
         let packet = demux.packets[0]
         consider(packet.pts, demux.rates[packet.stream_index.to_int()])
       }
+    OggTheora(demux) =>
+      if demux.fps_num > 0 && demux.fps_den > 0 {
+        let rate = demux.fps_num.to_double() / demux.fps_den.to_double()
+        for packet in demux.packets {
+          if packet.pts >= 0L {
+            consider(packet.pts, rate)
+          }
+        }
+      }
     _ => ()
   }
   earliest
@@ -2561,6 +2570,33 @@ pub fn MediaFile::seek(
       self.cursor[2] = -1
       true
     }
+    OggTheora(demux) => {
+      let rate = match self.stream_timebase(0) {
+        Some((rate, _)) => rate
+        None => return false
+      }
+      let mut selected = -1
+      let mut first_keyframe = -1
+      for i, packet in demux.packets {
+        if !packet.keyframe || packet.pts < 0L {
+          continue
+        }
+        if first_keyframe < 0 {
+          first_keyframe = i
+        }
+        if packet.pts.to_double() / rate <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 {
+        selected = first_keyframe
+      }
+      if selected < 0 {
+        return false
+      }
+      self.cursor[0] = selected
+      true
+    }
     _ => false
   }
 }
@@ -2619,6 +2655,51 @@ pub fn MediaFile::seek_audio(self : MediaFile, seconds : Double) -> Bool {
       }
       if selected < 0 { return false }
       demux.cursor = selected
+      true
+    }
+    OggOpus(demux) => {
+      let mut selected = -1
+      for i, packet in demux.packets {
+        if packet.pts.to_double() / 48000.0 <= seconds { selected = i }
+      }
+      if selected < 0 { return false }
+      self.cursor[0] = selected
+      true
+    }
+    OggVorbis(demux) => {
+      guard demux.sample_rate > 0 else { return false }
+      let mut selected = -1
+      for i, packet in demux.packets {
+        if packet.granule.to_double() / demux.sample_rate.to_double() <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 { return false }
+      self.cursor[0] = selected
+      true
+    }
+    OggFlac(demux) => {
+      guard demux.sample_rate > 0 else { return false }
+      let mut selected = -1
+      for i, frame in demux.frames {
+        if frame.pts.to_double() / demux.sample_rate.to_double() <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 { return false }
+      self.cursor[0] = selected
+      true
+    }
+    OggSpeex(demux) => {
+      guard demux.rate > 0 else { return false }
+      let mut selected = -1
+      for i, packet in demux.packets {
+        if packet.pts.to_double() / demux.rate.to_double() <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 { return false }
+      self.cursor[0] = selected
       true
     }
     _ => false

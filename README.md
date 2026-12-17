@@ -83,7 +83,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | Cinepak / QTRLE / RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 已实现 Cinepak（v1/v4）、QuickTime Animation（1/2/4/8/16/24/32 bpp）、RPZA、SMC、Microsoft RLE、Microsoft Video 1、TechSmith TSCC/Camtasia（zlib）、QuickTime 8BPS，输出 rgb24；MOV `ctab` 与 AVI BITMAPINFOHEADER 的调色板/位深传入解码器 | 未实现 |
 | MPEG-4 Part 2 Visual（DivX/Xvid） | 已实现 Simple/Advanced Simple Profile 常用子集：VOL/VOP、I/P/B 帧、MPEG/H.263 量化、帧内 DC/AC 预测、16x16/8x8 运动补偿、B 帧 direct 模式，输出 yuv420p；未实现 GMC/静态雪碧图、四分之一像素、数据分区、RVLC、可分级与错误隐藏 | 未实现 |
 | DV / DVCPRO（DV25/DV50/DV100） | 已实现 FFmpeg 全部 9 个 DV profile：8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与跨块/跨宏块 DV 位流池；错误隐藏重试未实现 | 未实现 |
-| Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，支持 Ogg/Theora 视频解复用、播放与 Ogg 封装写入（`OggTheoraMuxer`）；未实现 VP4 与 10-bit Theora | 未实现 |
+| Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，支持 Ogg/Theora 视频解复用、播放、Ogg 封装写入（`OggTheoraMuxer`）与 `MediaFile::seek` 关键帧定位；未实现 VP4 与 10-bit Theora | 未实现 |
 | MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 已实现 8-bit 4:2:0 I/P、DC/AC 预测、半像素与 WMV2 mspel 运动补偿、WMV2 8x4/4x8 ABT 与可选环路滤波；支持 AVI/MOV/Matroska 标签与 Matroska VfW extradata，未实现 WMV2 IntraX8 | 未实现 |
 | RealVideo 1.0–4.0（RV10 / RV20 / RV30 / RV40） | 已实现 8-bit 4:2:0 RV10（v1/v3 DC）、RV20（AIC、modified quant、H.263 环路滤波、B 帧 direct/双向预测、RPR）与 RV30/RV40（rv34：16x16/4x4/8x8 DC 帧内预测与 AIC 模式 VLC、I/P/B、16x16/16x8/8x16/8x8 分区、B direct/前向/后向/双向与加权预测、RV30 三分像素与 RV40 四分之一像素 MC、RV30 weak / RV40 adaptive 环路滤波、RPR）；支持 RealMedia 切片表与 AVI/MOV/Matroska 标签，未实现 RV10 OBMC、4MV 与 PB 帧 | 未实现 |
 | VP9 | 已实现 Profile 0–3 | 未实现 |
@@ -209,11 +209,11 @@ moon run --target wasm cmd/decode-audio -- list.ffconcat --output joined.wav
 
 库调用也可显式注入 `media_fetch_from_map` 或自定义 `MediaFetch`，运行时保持纯 MoonBit。
 
-MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP9、AV1 的 TS 关键帧可用于 `MediaFile::seek`。fMP4 的 A/V 分片允许某一轨在分片边界没有样本，HLS 写入 `EXT-X-MAP` 时使用与 FFmpeg 9.0.3 一致的 playlist version 7。
+MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP9、AV1 的 TS 关键帧与 Ogg/Theora 关键帧可用于 `MediaFile::seek`。fMP4 的 A/V 分片允许某一轨在分片边界没有样本，HLS 写入 `EXT-X-MAP` 时使用与 FFmpeg 9.0.3 一致的 playlist version 7。
 
 ### 重封装与按时间 seek
 
-`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧。
+`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧；Ogg Vorbis/FLAC/Speex/Opus 音频包与 Ogg/Theora 关键帧也支持 seek。
 
 ```sh
 moon run --target wasm cmd/remux -- input.mkv --output output.mkv
