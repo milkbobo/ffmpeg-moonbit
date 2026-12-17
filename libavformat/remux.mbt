@@ -4,8 +4,9 @@
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus), Matroska
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
 /// AAC/Opus/MP3/AC-3/E-AC-3 from MP4, and audio-only Opus/Vorbis from Ogg),
-/// MP4 (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3, or audio-only Opus from
-/// Ogg), WebM (VP9/AV1 + optional Opus
+/// MP4 (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3, plus H.264/HEVC + AAC/Opus/
+/// MP3/AC-3/E-AC-3 from Matroska/WebM, or audio-only Opus from Ogg), WebM
+/// (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
 /// Matroska/WebM, and audio-only Opus/Vorbis from Ogg).
 
@@ -462,10 +463,12 @@ pub fn av_remux_to(
     "mp4" | "m4v" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {
         av_mp4_remux(data)
+      } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
+        av_matroska_to_mp4(data)
       } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
         av_ogg_to_mp4(data)
       } else {
-        Err("remux: MP4 output supports only MP4 or Ogg input")
+        Err("remux: MP4 output supports only MP4, Matroska or Ogg input")
       }
     other => Err("remux: unsupported output format '\{other}'")
   }

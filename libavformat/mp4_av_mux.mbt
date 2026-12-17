@@ -25,6 +25,8 @@ pub struct Mp4AvMuxer {
   audio_codec : String
   /// Encoder delay/pre-skip in media samples, expressed as an audio `elst`.
   aac_priming : Int32
+  /// Trailing audio samples trimmed by the `elst` edit duration.
+  audio_discard_padding : Int32
   /// Explicit audio sample entry (AC-3/E-AC-3); AAC builds its own `esds`.
   audio_entry : Array[Byte]?
   /// Packed `mdhd` language codes for the video and audio tracks.
@@ -47,6 +49,8 @@ pub fn mp4_av_muxer_new(
   /// Leading AAC/Opus/AC-3/E-AC-3 samples to skip via `edts`/`elst`
   /// (also dOps pre-skip).
   aac_priming~ : Int32 = 0,
+  /// Trailing audio samples trimmed by the edit-list duration.
+  audio_discard_padding~ : Int32 = 0,
   /// Explicit audio sample entry (e.g. `mp4_ac3_entry`); built from
   /// `audio_codec` when None.
   audio_entry~ : Array[Byte]? = None,
@@ -100,7 +104,8 @@ pub fn mp4_av_muxer_new(
     sample_rate <= 0 ||
     channels < 1 ||
     channels > 7 ||
-    aac_priming < 0 {
+    aac_priming < 0 ||
+    audio_discard_padding < 0 {
     return Err("EINVAL: invalid MP4 A/V parameters")
   }
   match audio_entry {
@@ -130,6 +135,7 @@ pub fn mp4_av_muxer_new(
     video_codec,
     audio_codec,
     aac_priming,
+    audio_discard_padding,
     audio_entry: match aac_config {
       Some(config) => Some(mp4_av_aac_entry(sample_rate, channels, config~))
       None => audio_entry
@@ -581,7 +587,13 @@ pub fn Mp4AvMuxer::finish(self : Mp4AvMuxer) -> Bytes {
     adur = adur + d
   }
   let aprim = if self.aac_priming < adur { self.aac_priming } else { adur }
-  let a_display = adur - aprim
+  let a_left = adur - aprim
+  let atrim = if self.audio_discard_padding < a_left {
+    self.audio_discard_padding
+  } else {
+    a_left
+  }
+  let a_display = a_left - atrim
   let vms = vdur.to_int64() * 1000L / 90000L
   let ams = a_display.to_int64() * 1000L / self.sample_rate.to_int64()
   let mut sub_ms = 0L
@@ -603,8 +615,8 @@ pub fn Mp4AvMuxer::finish(self : Mp4AvMuxer) -> Bytes {
   } else {
     []
   }
-  let aedts : Array[Byte] = if aprim > 0 {
-    mp4_edit_list(aprim, adur, 1000, self.sample_rate)
+  let aedts : Array[Byte] = if aprim > 0 || atrim > 0 {
+    mp4_edit_list(aprim, adur - atrim, 1000, self.sample_rate)
   } else {
     []
   }
