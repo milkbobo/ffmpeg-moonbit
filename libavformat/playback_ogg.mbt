@@ -3,6 +3,7 @@ priv enum PlaybackOggCodec {
   Vorbis
   Flac
   Speex
+  Theora
 }
 
 ///|
@@ -19,6 +20,9 @@ fn playback_ogg_codec(data : Bytes) -> PlaybackOggCodec? {
   } else if first_segment >= 8 &&
     data[start:start + 8].to_owned() == b"Speex   " {
     Some(Speex)
+  } else if first_segment >= 7 &&
+    data[start:start + 7].to_owned() == b"\x80theora" {
+    Some(Theora)
   } else {
     None
   }
@@ -63,6 +67,7 @@ fn playback_ogg_open(
       }
       (OggSpeex(d), "speex", d.rate, d.channels, d.extradata)
     }
+    Theora => abort("unreachable: Theora opens through playback_ogg_open_theora")
   }
   {
     format_name,
@@ -81,6 +86,36 @@ fn playback_ogg_open(
       },
     ],
     source,
+    cursor: [0],
+  }
+}
+
+///|
+fn playback_ogg_open_theora(
+  data : Bytes,
+  format_name : String,
+) -> MediaFile raise MediaError {
+  let d = match av_ogg_theora_open(data) {
+    Ok(value) => value
+    Err(e) => raise DemuxError(e)
+  }
+  {
+    format_name,
+    streams: [
+      {
+        index: 0,
+        media_type: Video,
+        codec_id: "theora",
+        sample_rate: 0,
+        channels: 0,
+        width: d.width,
+        height: d.height,
+        extradata: Some(d.extradata),
+        bits_per_coded_sample: 0,
+        palette: None,
+      },
+    ],
+    source: OggTheora(d),
     cursor: [0],
   }
 }

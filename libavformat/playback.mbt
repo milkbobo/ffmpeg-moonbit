@@ -120,6 +120,7 @@ pub(all) enum Source {
   OggVorbis(OggVorbisDemux)
   OggFlac(OggFlacDemux)
   OggSpeex(OggSpeexDemux)
+  OggTheora(OggTheoraDemux)
   StillImage(Bytes)
   Ico(IcoDemux)
   /// image2pipe: the images cut from the stream, in order
@@ -426,6 +427,8 @@ pub fn MediaFile::open(
       }
       { format_name: format.name(), streams, source: Mkv(mh), cursor: [0], }
     }
+    Ogg if playback_ogg_codec(data) is Some(Theora) =>
+      playback_ogg_open_theora(data, format.name())
     Ogg if playback_ogg_codec(data) is Some(codec) =>
       playback_ogg_open(data, format.name(), codec)
     Ogg => {
@@ -2755,6 +2758,18 @@ pub fn MediaFile::next_packet(
         data: packet.data,
         pts: packet.pts,
         keyframe: true,
+      })
+    }
+    OggTheora(demux) => {
+      let index = self.cursor[0]
+      guard index < demux.packets.length() else { return None }
+      self.cursor[0] = index + 1
+      let packet = demux.packets[index]
+      Some({
+        stream_index: 0,
+        data: packet.data,
+        pts: packet.pts,
+        keyframe: packet.keyframe,
       })
     }
     Wav(demux, data) => {
@@ -6569,6 +6584,15 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
       Some(demux.total_samples.to_double() / demux.sample_rate.to_double())
     OggSpeex(demux) if demux.total_samples > 0L =>
       Some(demux.total_samples.to_double() / demux.rate.to_double())
+    OggTheora(demux) =>
+      if demux.fps_num > 0 && demux.fps_den > 0 && demux.total_frames > 0L {
+        Some(
+          demux.total_frames.to_double() * demux.fps_den.to_double() /
+          demux.fps_num.to_double(),
+        )
+      } else {
+        None
+      }
     OggVorbis(_) | OggFlac(_) | OggSpeex(_) => None
     Mov(movie, _) =>
       if movie.timescale != 0U && movie.duration > 0UL {

@@ -40,6 +40,12 @@ fn MediaFile::stream_timebase(
     OggVorbis(demux) => Some((demux.sample_rate.to_double(), 0.0))
     OggFlac(demux) => Some((demux.sample_rate.to_double(), 0.0))
     OggSpeex(demux) => Some((demux.rate.to_double(), 0.0))
+    OggTheora(demux) =>
+      if demux.fps_num > 0 && demux.fps_den > 0 {
+        Some((demux.fps_num.to_double() / demux.fps_den.to_double(), 0.0))
+      } else {
+        None
+      }
     AsfAudio(_) | FlvAudio(_, _) | Flv(_) | SmjpegAudio(_, _, _) =>
       Some((1000.0, 0.0))
     MpegPs(_, _) => Some((90000.0, 0.0))

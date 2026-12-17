@@ -181,6 +181,7 @@ restricted/format_decode/musepack8.mbt
 restricted/format_decode/ogg.mbt
 restricted/format_decode/ogg_flac.mbt
 restricted/format_decode/ogg_speex.mbt
+restricted/format_decode/ogg_theora.mbt
 restricted/format_decode/ogg_vorbis.mbt
 restricted/format_decode/pcm_containers_demux.mbt
 restricted/format_decode/qoa_demux.mbt

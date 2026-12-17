@@ -526,6 +526,12 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Modified for MoonBit on 2026-12-04",
     ],
+    "restricted/format_decode/ogg_theora.mbt": [
+        "libavformat/oggparsetheora.c",
+        "Copyright (C) 2005  Matthieu CASTET, Alex Beregszaszi",
+        "Permission is hereby granted, free of charge",
+        'THE SOFTWARE IS PROVIDED "AS IS"',
+    ],
     "libavformat/mov_palette.mbt": [
        "libavformat/qtpalette.c",
        "Copyright (c) 2001 Fabrice Bellard",
