@@ -162,29 +162,8 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
       _ => return Err("remux: MP4 subtitle tracks are not supported")
     }
   }
-  if vi < 0 {
-    return Err("remux: MP4 has no video track")
-  }
-  let video = movie.tracks[vi]
-  let video_codec = mov_codec_name(video.codec, video.codec_id)
-  if video_codec != "h264" && video_codec != "hevc" {
-    return Err(
-      "remux: FLV supports only H.264 and HEVC video, found \{video_codec}",
-    )
-  }
-  if video.width <= 0 || video.height <= 0 {
-    return Err("remux: MP4 video track has no dimensions")
-  }
-  if video.timescale == 0U || video.samples.length() == 0 {
-    return Err("remux: MP4 video track needs a timescale and samples")
-  }
-  let avcc = match video.extradata {
-    Some(v) => v
-    None => return Err("remux: MP4 video track has no codec configuration")
-  }
-  let video_samples = mp4_ts_samples(video)
-  if video_samples.length() == 0 {
-    return Err("remux: MP4 video track has no samples")
+  if vi < 0 && ai < 0 {
+    return Err("remux: MP4 has no audio or video track")
   }
   let mut sample_rate = 0
   let mut channels = 0
@@ -260,6 +239,73 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
       return Err("remux: MP4 audio track has no samples")
     }
     audio_timescale = track.timescale
+  }
+  if vi < 0 {
+    let scale = audio_timescale.to_int64()
+    let mut origin = 0L
+    for sample in audio_samples {
+      let pts_ms = @libavutil.av_rescale(sample.pts, 1000L, scale)
+      if pts_ms < origin {
+        origin = pts_ms
+      }
+    }
+    let events : Array[FlvRemuxEvent] = []
+    let mut order = 0
+    for sample in audio_samples {
+      let payload = match mp4_remux_sample(data, sample) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let pts_ms = @libavutil.av_rescale(sample.pts, 1000L, scale) - origin
+      let duration_ms = @libavutil.av_rescale(
+        sample.duration.to_int64(),
+        1000L,
+        scale,
+      )
+      let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
+      if pts_ms < 0L || pts_ms > 0x7fffffffL || duration_ms > 2147483647L {
+        return Err("remux: MP4 audio timestamp exceeds the FLV range")
+      }
+      events.push({
+        time_ms: pts_ms,
+        pts_ms,
+        duration_ms: duration_ms.to_int(),
+        keyframe: true,
+        data: payload,
+        is_video: false,
+        order,
+      })
+      order += 1
+    }
+    return flv_remux_finish_audio_only(
+      sample_rate,
+      channels,
+      aac_asc,
+      audio_codec,
+      events,
+      opus_head=opus_head,
+    )
+  }
+  let video = movie.tracks[vi]
+  let video_codec = mov_codec_name(video.codec, video.codec_id)
+  if video_codec != "h264" && video_codec != "hevc" {
+    return Err(
+      "remux: FLV supports only H.264 and HEVC video, found \{video_codec}",
+    )
+  }
+  if video.width <= 0 || video.height <= 0 {
+    return Err("remux: MP4 video track has no dimensions")
+  }
+  if video.timescale == 0U || video.samples.length() == 0 {
+    return Err("remux: MP4 video track needs a timescale and samples")
+  }
+  let avcc = match video.extradata {
+    Some(v) => v
+    None => return Err("remux: MP4 video track has no codec configuration")
+  }
+  let video_samples = mp4_ts_samples(video)
+  if video_samples.length() == 0 {
+    return Err("remux: MP4 video track has no samples")
   }
   let video_scale = video.timescale.to_int64()
   let mut origin = 0L
@@ -395,27 +441,8 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
       return Err("remux: FLV supports only video and audio tracks")
     }
   }
-  if vi < 0 {
-    return Err("remux: Matroska has no video track")
-  }
-  let video = source.tracks[vi]
-  let video_codec = match video.codec_id {
-    Some("V_MPEG4/ISO/AVC") => "h264"
-    Some("V_MPEGH/ISO/HEVC") => "hevc"
-    Some(other) =>
-      return Err(
-        "remux: FLV supports only H.264 and HEVC video, found \{other}",
-      )
-    None => return Err("remux: Matroska video track has no codec id")
-  }
-  let avcc = match video.codec_priv {
-    Some(v) => v
-    None => return Err("remux: Matroska video track has no codec configuration")
-  }
-  let width = video.video.pixel_width.to_int()
-  let height = video.video.pixel_height.to_int()
-  if width <= 0 || height <= 0 {
-    return Err("remux: Matroska video track has no dimensions")
+  if vi < 0 && ai < 0 {
+    return Err("remux: Matroska has no audio or video track")
   }
   let mut has_audio = false
   let mut sample_rate = 0
@@ -492,6 +519,89 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
       return Err("remux: FLV audio supports only mono or stereo audio")
     }
     has_audio = true
+  }
+  if vi < 0 {
+    let packets : Array[MkvPacket] = []
+    for packet in source.packets {
+      if packet.stream_index == ai {
+        packets.push(packet)
+      }
+    }
+    if packets.length() == 0 {
+      return Err("remux: Matroska audio track has no packets")
+    }
+    let mut origin = 0L
+    for packet in packets {
+      if packet.pts >= 0L {
+        let ms = flv_remux_ms_from_ts(packet.pts, source.time_scale)
+        if ms < origin {
+          origin = ms
+        }
+      }
+    }
+    let events : Array[FlvRemuxEvent] = []
+    let mut order = 0
+    for packet in packets {
+      let pts_ms = if packet.pts >= 0L {
+        flv_remux_ms_from_ts(packet.pts, source.time_scale) - origin
+      } else {
+        0L
+      }
+      let frame_samples = match flv_remux_mkv_audio_frame_samples(
+        packet,
+        audio_codec,
+        aac_frame_samples,
+      ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let duration_ms = @libavutil.av_rescale(
+        frame_samples.to_int64(),
+        1000L,
+        sample_rate.to_int64(),
+      )
+      let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
+      if pts_ms < 0L || pts_ms > 0x7fffffffL || duration_ms > 2147483647L {
+        return Err("remux: Matroska audio timestamp exceeds the FLV range")
+      }
+      events.push({
+        time_ms: pts_ms,
+        pts_ms,
+        duration_ms: duration_ms.to_int(),
+        keyframe: true,
+        data: packet.data,
+        is_video: false,
+        order,
+      })
+      order += 1
+    }
+    return flv_remux_finish_audio_only(
+      sample_rate,
+      channels,
+      aac_asc,
+      audio_codec,
+      events,
+      opus_head=opus_head,
+    )
+  }
+  let video = source.tracks[vi]
+  let video_codec = match video.codec_id {
+    Some("V_MPEG4/ISO/AVC") => "h264"
+    Some("V_MPEGH/ISO/HEVC") => "hevc"
+    Some(other) =>
+      return Err(
+        "remux: FLV supports only H.264 and HEVC video, found \{other}",
+      )
+    None => return Err("remux: Matroska video track has no codec id")
+  }
+  let avcc = match video.codec_priv {
+    Some(v) => v
+    None => return Err("remux: Matroska video track has no codec configuration")
+  }
+  let width = video.video.pixel_width.to_int()
+  let height = video.video.pixel_height.to_int()
+  if width <= 0 || height <= 0 {
+    return Err("remux: Matroska video track has no dimensions")
   }
   let video_packets : Array[MkvPacket] = []
   let audio_packets : Array[MkvPacket] = []
@@ -616,30 +726,13 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
       } else {
         0L
       }
-      let frame_samples = if audio_codec == "opus" {
-        let parsed = match @opus_shared.opus_parse_packet(packet.data) {
-          Ok(v) => v
-          Err(e) => return Err("remux: invalid Opus packet: \{e}")
-        }
-        parsed.total_samples()
-      } else if audio_codec == "mp3" {
-        let header = match
-          @libavcodec.avpriv_mpegaudio_decode_header(
-            flv_remux_be32(packet.data),
-          ) {
-          Ok(v) => v
-          Err(_) => return Err("remux: invalid Matroska MP3 frame")
-        }
-        if header.layer != 3 {
-          return Err("remux: FLV MP3 audio requires Layer III")
-        }
-        if header.lsf != 0 {
-          576
-        } else {
-          1152
-        }
-      } else {
-        aac_frame_samples
+      let frame_samples = match flv_remux_mkv_audio_frame_samples(
+        packet,
+        audio_codec,
+        aac_frame_samples,
+      ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
       }
       let duration_ms = @libavutil.av_rescale(
         frame_samples.to_int64(),
@@ -696,4 +789,125 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
     events,
     opus_head~,
   )
+}
+///|
+/// Write an audio-only FLV file from sorted audio events. Unlike the
+/// audio/video writer there is no `onMetaData` tag; AAC writes the
+/// AudioSpecificConfig sequence header, Opus writes the Enhanced FLV
+/// `Opus` sequence header and native channel configuration, and MP3 frames
+/// carry the classic sound-format byte.
+fn flv_remux_finish_audio_only(
+  sample_rate : Int32,
+  channels : Int32,
+  aac_asc : Bytes,
+  audio_codec : String,
+  events : Array[FlvRemuxEvent],
+  opus_head~ : Bytes = b"",
+) -> Result[Bytes, String] {
+  if sample_rate <= 0 || channels < 1 || channels > 2 {
+    return Err("remux: FLV audio supports only mono or stereo audio")
+  }
+  events.sort_by((a, b) => if a.time_ms != b.time_ms {
+    a.time_ms.compare(b.time_ms)
+  } else {
+    a.order.compare(b.order)
+  })
+  let out = flv_audio_header.to_array()
+  if audio_codec == "aac" {
+    if aac_asc.is_empty() {
+      return Err("remux: FLV AAC track has no AudioSpecificConfig")
+    }
+    if flv_write_audio_tag(out, 0L, b"\xaf\x00", aac_asc[:]) is Err(e) {
+      return Err(e)
+    }
+  } else if audio_codec == "opus" {
+    if opus_head.length() < 19 {
+      return Err("remux: FLV Opus track has no OpusHead")
+    }
+    if flv_write_audio_tag(out, 0L, b"\x90Opus", opus_head[:]) is Err(e) {
+      return Err(e)
+    }
+    let cfg : Array[Byte] = [
+      b'\x01', channels.to_byte(), b'\x00', b'\x00', b'\x00',
+      (if channels == 2 { 0x3 } else { 0x4 }).to_byte(),
+    ]
+    if flv_write_audio_tag(out, 0L, b"\x94Opus", Bytes::from_array(cfg)[:])
+      is Err(e) {
+      return Err(e)
+    }
+  } else if audio_codec != "mp3" {
+    return Err(
+      "remux: FLV supports only AAC, MP3 and Opus audio, found \{audio_codec}",
+    )
+  }
+  for e in events {
+    if e.is_video {
+      return Err("remux: FLV audio-only output received a video packet")
+    }
+    if audio_codec == "aac" {
+      if flv_write_audio_tag(out, e.time_ms, b"\xaf\x01", e.data[:]) is Err(err) {
+        return Err(err)
+      }
+    } else if audio_codec == "opus" {
+      if flv_write_audio_tag(out, e.time_ms, b"\x91Opus", e.data[:])
+        is Err(err) {
+        return Err(err)
+      }
+    } else {
+      let rate_code = if sample_rate >= 44100 {
+        3
+      } else if sample_rate >= 22050 {
+        2
+      } else if sample_rate >= 11025 {
+        1
+      } else {
+        0
+      }
+      let header = (
+        0x20 |
+        (rate_code << 2) |
+        0x02 |
+        (if channels == 2 { 1 } else { 0 })
+      ).to_byte()
+      if flv_write_audio_tag(
+          out,
+          e.time_ms,
+          Bytes::from_array([header]),
+          e.data[:],
+        )
+        is Err(err) {
+        return Err(err)
+      }
+    }
+  }
+  Ok(Bytes::from_array(out))
+}
+
+///|
+/// Samples in one Matroska FLV-remux audio packet, derived from the codec
+/// frame header or AAC AudioSpecificConfig.
+fn flv_remux_mkv_audio_frame_samples(
+  packet : MkvPacket,
+  audio_codec : String,
+  aac_frame_samples : Int32,
+) -> Result[Int32, String] {
+  if audio_codec == "opus" {
+    let parsed = match @opus_shared.opus_parse_packet(packet.data) {
+      Ok(v) => v
+      Err(e) => return Err("remux: invalid Opus packet: \{e}")
+    }
+    Ok(parsed.total_samples())
+  } else if audio_codec == "mp3" {
+    let header = match
+      @libavcodec.avpriv_mpegaudio_decode_header(flv_remux_be32(packet.data)) {
+      Ok(v) => v
+      Err(_) => return Err("remux: invalid Matroska MP3 frame")
+    }
+    if header.layer != 3 {
+      return Err("remux: FLV MP3 audio requires Layer III")
+    }
+    Ok(if header.lsf != 0 { 576 } else { 1152 })
+  } else {
+    Ok(aac_frame_samples)
+  }
 }

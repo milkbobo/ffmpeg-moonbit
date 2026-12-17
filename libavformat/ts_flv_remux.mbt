@@ -44,8 +44,23 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
       return Err("remux: MPEG-TS supports only video and audio streams")
     }
   }
+  let video_packets : Array[TsPacket] = []
+  let audio_packets : Array[TsPacket] = []
+  for packet in source.packets {
+    if vi >= 0 && packet.stream_index == vi {
+      video_packets.push(packet)
+    } else if ai >= 0 && packet.stream_index == ai {
+      audio_packets.push(packet)
+    }
+  }
   if vi < 0 {
-    return Err("remux: MPEG-TS has no video track")
+    if ai < 0 {
+      return Err("remux: MPEG-TS has no audio or video track")
+    }
+    if audio_packets.length() == 0 {
+      return Err("remux: MPEG-TS audio track has no packets")
+    }
+    return ts_flv_audio_only(source.streams[ai], audio_packets)
   }
   let video_codec = match source.streams[vi].codec {
     "h264" => "h264"
@@ -54,15 +69,6 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
       return Err(
         "remux: FLV supports only H.264 and HEVC video, found \{other}",
       )
-  }
-  let video_packets : Array[TsPacket] = []
-  let audio_packets : Array[TsPacket] = []
-  for packet in source.packets {
-    if packet.stream_index == vi {
-      video_packets.push(packet)
-    } else if ai >= 0 && packet.stream_index == ai {
-      audio_packets.push(packet)
-    }
   }
   if video_packets.length() == 0 {
     return Err("remux: MPEG-TS video track has no packets")
@@ -479,5 +485,235 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
     [],
     events,
     opus_head~,
+  )
+}
+///|
+/// Stream-copy an audio-only MPEG-TS AAC/MP3/Opus stream into a FLV file.
+fn ts_flv_audio_only(
+  stream : TsStream,
+  audio_packets : Array[TsPacket],
+) -> Result[Bytes, String] {
+  if audio_packets.length() == 0 {
+    return Err("remux: MPEG-TS audio track has no packets")
+  }
+  let mut origin = 9223372036854775807L
+  for packet in audio_packets {
+    if packet.pts != ts_nopts && packet.pts < origin {
+      origin = packet.pts
+    }
+  }
+  if origin == 9223372036854775807L {
+    origin = 0L
+  }
+  let mut sample_rate = 0
+  let mut channels = 0
+  let mut aac_asc : Bytes = b""
+  let mut opus_head : Bytes = b""
+  let mut audio_codec = "aac"
+  let events : Array[FlvRemuxEvent] = []
+  let mut order = 0
+  match stream.codec {
+    "aac" => {
+      let payload = audio_packets[0].payload
+      if payload.length() < 7 ||
+        payload[0].to_int() != 0xFF ||
+        (payload[1].to_int() & 0xF6) != 0xF0 {
+        return Err("remux: MPEG-TS AAC payload is not ADTS")
+      }
+      let object_type = ((payload[2].to_int() >> 6) & 3) + 1
+      let sampling_index = (payload[2].to_int() >> 2) & 0xF
+      let chan_config = ((payload[2].to_int() & 1) << 2) |
+        (payload[3].to_int() >> 6)
+      let rate = ts_mkv_adts_rate(sampling_index)
+      if rate <= 0 || chan_config < 1 || chan_config > 7 {
+        return Err("remux: invalid MPEG-TS AAC ADTS header")
+      }
+      let asc = ts_adts_to_asc(object_type, sampling_index, chan_config)
+      let cfg = match @patented_format_decode.aac_container_config(asc) {
+        Ok(v) => v
+        Err(_) => return Err("remux: invalid MPEG-TS AAC AudioSpecificConfig")
+      }
+      sample_rate = if cfg.sample_rate > 0 { cfg.sample_rate } else { rate }
+      channels = if cfg.channels > 0 { cfg.channels } else { chan_config }
+      if channels < 1 || channels > 2 {
+        return Err("remux: FLV audio supports only mono or stereo audio")
+      }
+      aac_asc = asc
+      let frame_samples = if cfg.frame_length > 0 {
+        cfg.frame_length
+      } else {
+        1024
+      }
+      let frame_ms = @libavutil.av_rescale(
+        frame_samples.to_int64(),
+        1000L,
+        sample_rate.to_int64(),
+      )
+      let frame_ms = if frame_ms > 0L && frame_ms <= 2147483647L {
+        frame_ms.to_int()
+      } else {
+        1
+      }
+      for packet in audio_packets {
+        let base_pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+        let units = match remux_ts_aac_units(packet.payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        for i, unit in units {
+          let unit_pts = base_pts +
+            @libavutil.av_rescale(
+              i.to_int64() * frame_samples.to_int64(),
+              90000L,
+              sample_rate.to_int64(),
+            )
+          let time_ms = @libavutil.av_rescale(
+            unit_pts - origin,
+            1000L,
+            90000L,
+          )
+          if time_ms < 0L || time_ms > 0x7fffffffL {
+            return Err("remux: MPEG-TS audio timestamp exceeds the FLV range")
+          }
+          events.push({
+            time_ms,
+            pts_ms: time_ms,
+            duration_ms: frame_ms,
+            keyframe: true,
+            data: unit,
+            is_video: false,
+            order,
+          })
+          order += 1
+        }
+      }
+    }
+    "mp3" => {
+      let word = ts_flv_be32_at(audio_packets[0].payload, 0)
+      if !@libavcodec.ff_mpa_check_header(word) {
+        return Err("remux: invalid MPEG-TS MP3 frame")
+      }
+      let hdr = match @libavcodec.avpriv_mpegaudio_decode_header(word) {
+        Ok(v) => v
+        Err(_) => return Err("remux: invalid MPEG-TS MP3 frame")
+      }
+      if hdr.layer != 3 {
+        return Err("remux: MPEG-TS MPEG-audio track is not Layer III")
+      }
+      let mp3_rate = hdr.sample_rate
+      let mp3_channels = hdr.nb_channels
+      if mp3_rate <= 0 || mp3_channels < 1 || mp3_channels > 2 {
+        return Err("remux: FLV audio supports only mono or stereo audio")
+      }
+      sample_rate = mp3_rate
+      channels = mp3_channels
+      audio_codec = "mp3"
+      for packet in audio_packets {
+        let payload = packet.payload
+        let mut pos = 0
+        let mut samples_seen = 0L
+        let base_pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+        while pos < payload.length() {
+          let word = ts_flv_be32_at(payload, pos)
+          if !@libavcodec.ff_mpa_check_header(word) {
+            return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          let hdr = match @libavcodec.avpriv_mpegaudio_decode_header(word) {
+            Ok(v) => v
+            Err(_) => return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          if hdr.layer != 3 || hdr.frame_size <= 0 ||
+            pos + hdr.frame_size > payload.length() {
+            return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          let samples = if hdr.lsf != 0 { 576 } else { 1152 }
+          let frame_pts = base_pts +
+            @libavutil.av_rescale(samples_seen, 90000L, mp3_rate.to_int64())
+          let time_ms = @libavutil.av_rescale(
+            frame_pts - origin,
+            1000L,
+            90000L,
+          )
+          let duration_ms = @libavutil.av_rescale(
+            samples.to_int64(),
+            1000L,
+            mp3_rate.to_int64(),
+          )
+          let duration_ms = if duration_ms > 0L && duration_ms <= 2147483647L {
+            duration_ms.to_int()
+          } else {
+            1
+          }
+          if time_ms < 0L || time_ms > 0x7fffffffL {
+            return Err("remux: MPEG-TS audio timestamp exceeds the FLV range")
+          }
+          events.push({
+            time_ms,
+            pts_ms: time_ms,
+            duration_ms,
+            keyframe: true,
+            data: payload[pos:pos + hdr.frame_size].to_owned(),
+            is_video: false,
+            order,
+          })
+          order += 1
+          pos += hdr.frame_size
+          samples_seen += samples.to_int64()
+        }
+      }
+    }
+    "opus" => {
+      let plan = match ts_opus_remux_plan(stream, audio_packets) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      audio_codec = "opus"
+      sample_rate = 48000
+      channels = plan.channels
+      opus_head = plan.head
+      for i, packet in audio_packets {
+        let base_pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+        let time_ms = @libavutil.av_rescale(
+          base_pts - origin,
+          1000L,
+          90000L,
+        )
+        let duration_ms = @libavutil.av_rescale(
+          plan.samples[i].to_int64(),
+          1000L,
+          48000L,
+        )
+        let duration_ms = if duration_ms > 0L && duration_ms <= 2147483647L {
+          duration_ms.to_int()
+        } else {
+          1
+        }
+        if time_ms < 0L || time_ms > 0x7fffffffL {
+          return Err("remux: MPEG-TS audio timestamp exceeds the FLV range")
+        }
+        events.push({
+          time_ms,
+          pts_ms: time_ms,
+          duration_ms,
+          keyframe: true,
+          data: plan.packets[i],
+          is_video: false,
+          order,
+        })
+        order += 1
+      }
+    }
+    other =>
+      return Err(
+        "remux: FLV supports only AAC, MP3 and Opus audio from MPEG-TS, found \{other}",
+      )
+  }
+  flv_remux_finish_audio_only(
+    sample_rate,
+    channels,
+    aac_asc,
+    audio_codec,
+    events,
+    opus_head=opus_head,
   )
 }

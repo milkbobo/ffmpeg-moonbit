@@ -120,9 +120,16 @@ test "remux: MPEG-TS MP3 to FLV and invalid TS rejection" {
   )
   let ogg_packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
   let ots = av_ts_mux_opus([ogg_packet], 1, 0, 960L).unwrap()
-  assert_eq(
-    av_mpegts_to_flv(ots),
-    Err("remux: MPEG-TS has no video track"),
-  )
+  let audio_only = av_mpegts_to_flv(ots).unwrap()
+  assert_true(av_flv_open(audio_only) is Err("flv: no video track"))
+  let flv_audio = av_flv_audio_open(audio_only).unwrap()
+  assert_eq(flv_audio.codec, "opus")
+  assert_eq(flv_audio.sample_rate, 48000)
+  assert_eq(flv_audio.channels, 1)
+  assert_eq(flv_audio.priming, 0)
+  assert_eq(flv_audio.packets.length(), 1)
+  let p0 = flv_audio.packets[0]
+  assert_eq(audio_only[p0.pos:p0.pos + p0.size].to_owned(), ogg_packet)
+  mkv_mp4_test_pcm_equal(decode_audio_file(ots), decode_audio_file(audio_only))
   assert_true(av_mpegts_to_flv(b"not ts") is Err(_))
 }

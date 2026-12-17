@@ -246,30 +246,40 @@ fn ogg_remux_opus_flv(data : Bytes) -> Result[Bytes, String] {
   if head.length() < 19 {
     return Err("remux: Ogg Opus stream has no OpusHead")
   }
-  let out = flv_audio_header.to_array()
-  if flv_write_audio_tag(out, 0L, b"\x90Opus", head[:]) is Err(e) {
-    return Err(e)
-  }
-  let cfg : Array[Byte] = [
-    b'\x01', demux.channels.to_byte(), b'\x00', b'\x00', b'\x00',
-    (if demux.channels == 2 { 0x3 } else { 0x4 }).to_byte(),
-  ]
-  if flv_write_audio_tag(out, 0L, b"\x94Opus", Bytes::from_array(cfg)[:]) is Err(e) {
-    return Err(e)
-  }
+  let events : Array[FlvRemuxEvent] = []
   let mut offset = 0L
+  let mut order = 0
   for packet in demux.packets {
     let parsed = match @opus_shared.opus_parse_packet(packet.data) {
       Ok(v) => v
       Err(e) => return Err("remux: invalid Opus packet: \{e}")
     }
     let pts = @libavutil.av_rescale(offset, 1000L, 48000L)
-    if flv_write_audio_tag(out, pts, b"\x91Opus", packet.data[:]) is Err(e) {
-      return Err(e)
-    }
+    let duration_ms = @libavutil.av_rescale(
+      parsed.total_samples().to_int64(),
+      1000L,
+      48000L,
+    )
+    events.push({
+      time_ms: pts,
+      pts_ms: pts,
+      duration_ms: duration_ms.max(1L).to_int(),
+      keyframe: true,
+      data: packet.data,
+      is_video: false,
+      order,
+    })
+    order += 1
     offset += parsed.total_samples().to_int64()
   }
-  Ok(Bytes::from_array(out))
+  flv_remux_finish_audio_only(
+    48000,
+    demux.channels,
+    b"",
+    "opus",
+    events,
+    opus_head=head,
+  )
 }
 
 ///|

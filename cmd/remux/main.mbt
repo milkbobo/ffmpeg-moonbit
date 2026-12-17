@@ -26,7 +26,8 @@
 /// AAC-LC, AC-3, E-AC-3 or Opus audio, or audio-only Opus. FLV output
 /// supports one H.264/HEVC video
 /// track with optional mono/stereo AAC/MP3/Opus audio (Opus uses Enhanced
-/// FLV) from MP4, Matroska or MPEG-TS, plus audio-only Ogg Opus input.
+/// FLV) from MP4, Matroska or MPEG-TS, audio-only mono/stereo AAC/MP3/Opus
+/// from MP4, Matroska or MPEG-TS, plus audio-only Ogg Opus input.
 /// AVI output supports one H.264 video
 /// track and one AAC/MP3
 /// audio track from MP4, Matroska or MPEG-TS.
