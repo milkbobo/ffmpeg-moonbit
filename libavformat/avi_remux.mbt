@@ -150,6 +150,7 @@ fn avi_remux_write(
   video_frames : Array[(Bytes, Bool)],
   audio : AviRemuxAudio,
   tags : Array[(String, String)],
+  video_tag~ : UInt32 = 0U,
 ) -> Result[Bytes, String] {
   if width <= 0 || height <= 0 {
     return Err("remux: AVI video track has no dimensions")
@@ -171,12 +172,8 @@ fn avi_remux_write(
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let vcfg = AviVideoStreamConfig::new(
-    avi_mux_tag("H264"),
-    width,
-    height,
-    frame_rate~,
-  )
+  let tag = if video_tag != 0U { video_tag } else { avi_mux_tag("H264") }
+  let vcfg = AviVideoStreamConfig::new(tag, width, height, frame_rate~)
   let mux = match AviMuxer::new([audio_cfg], tags~, video=Some(vcfg)) {
     Ok(v) => v
     Err(e) => return Err(e)
@@ -576,6 +573,7 @@ fn avi_remux_write_video_only(
   frame_rate : (Int32, Int32),
   video_frames : Array[(Bytes, Bool)],
   tags : Array[(String, String)],
+  video_tag~ : UInt32 = 0U,
 ) -> Result[Bytes, String] {
   if width <= 0 || height <= 0 {
     return Err("remux: AVI video track has no dimensions")
@@ -583,12 +581,8 @@ fn avi_remux_write_video_only(
   if video_frames.length() == 0 {
     return Err("remux: AVI video track has no frames")
   }
-  let vcfg = AviVideoStreamConfig::new(
-    avi_mux_tag("H264"),
-    width,
-    height,
-    frame_rate~,
-  )
+  let tag = if video_tag != 0U { video_tag } else { avi_mux_tag("H264") }
+  let vcfg = AviVideoStreamConfig::new(tag, width, height, frame_rate~)
   let mux = match AviMuxer::new([], tags~, video=Some(vcfg)) {
     Ok(v) => v
     Err(e) => return Err(e)
@@ -957,4 +951,261 @@ fn avi_remux_ts_audio(
     extradata: audio_extradata,
     frames: audio_frames,
   })
+}
+
+///|
+/// Whether extradata is an ISO BMFF `avcC` record (AVI H.264 chunks are
+/// usually Annex B, but some muxers store avcC in the bitmap header).
+fn avi_remux_avcc_config(extra : Bytes) -> Bool {
+  extra.length() >= 7 &&
+  extra[0].to_int() == 1 &&
+  (extra[4].to_int() & 0xFC) == 0xFC
+}
+
+///|
+/// Validate and collect the AAC/MP3 audio track of an AVI file.
+fn avi_remux_avi_audio(
+  demux : AviDemux,
+  data : Bytes,
+  ai : Int32,
+) -> Result[AviRemuxAudio, String] {
+  let track = demux.tracks[ai]
+  match track.codec {
+    "aac" => {
+      let wf = match track.audio {
+        Some(v) => v
+        None => return Err("remux: AVI audio track has no format")
+      }
+      let mut asc : Bytes = track.extradata
+      if asc.is_empty() {
+        asc = wf.extradata
+      }
+      if asc.is_empty() {
+        return Err("remux: AVI AAC track has no AudioSpecificConfig")
+      }
+      let (asc_rate, asc_channels, asc_frame) = match
+        avi_remux_aac_info(asc) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let mut sample_rate = wf.sample_rate
+      let mut channels = wf.channels
+      if sample_rate <= 0 {
+        sample_rate = asc_rate
+      }
+      if channels <= 0 {
+        channels = asc_channels
+      }
+      let frames : Array[Bytes] = []
+      for pkt in demux.packets {
+        if pkt.stream_index == ai {
+          let payload = match demux.packet_data(data, pkt) {
+            Ok(v) => v
+            Err(e) => return Err(e)
+          }
+          if payload.length() > 0 {
+            frames.push(payload)
+          }
+        }
+      }
+      if frames.length() == 0 {
+        return Err("remux: AVI audio track has no packets")
+      }
+      Ok({
+        codec: "aac",
+        sample_rate,
+        channels,
+        frame_samples: asc_frame,
+        extradata: asc,
+        frames,
+      })
+    }
+    "mp3" => {
+      let raw_bytes : Array[Byte] = []
+      for pkt in demux.packets {
+        if pkt.stream_index == ai {
+          let payload = match demux.packet_data(data, pkt) {
+            Ok(v) => v
+            Err(e) => return Err(e)
+          }
+          for b in payload {
+            raw_bytes.push(b)
+          }
+        }
+      }
+      if raw_bytes.is_empty() {
+        return Err("remux: AVI audio track has no packets")
+      }
+      let bytes = Bytes::from_array(raw_bytes)
+      let (mp3_rate, mp3_channels, mp3_frame) = match
+        avi_remux_mp3_info(bytes) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let frames : Array[Bytes] = []
+      let mut pos = 0
+      while pos < bytes.length() {
+        let word = avi_remux_be32_at(bytes, pos)
+        if !@libavcodec.ff_mpa_check_header(word) {
+          return Err("remux: invalid AVI MP3 frame")
+        }
+        let hdr = match @libavcodec.avpriv_mpegaudio_decode_header(word) {
+          Ok(v) => v
+          Err(_) => return Err("remux: invalid AVI MP3 frame")
+        }
+        if hdr.layer != 3 ||
+          hdr.frame_size <= 0 ||
+          pos + hdr.frame_size > bytes.length() {
+          return Err("remux: invalid AVI MP3 frame")
+        }
+        frames.push(bytes[pos:pos + hdr.frame_size].to_owned())
+        pos += hdr.frame_size
+      }
+      let (sample_rate, channels) = match track.audio {
+        Some(wf) =>
+          (
+            if wf.sample_rate > 0 { wf.sample_rate } else { mp3_rate },
+            if wf.channels > 0 { wf.channels } else { mp3_channels },
+          )
+        None => (mp3_rate, mp3_channels)
+      }
+      Ok({
+        codec: "mp3",
+        sample_rate,
+        channels,
+        frame_samples: mp3_frame,
+        extradata: b"",
+        frames,
+      })
+    }
+    other =>
+      return Err("remux: AVI supports only AAC and MP3 audio, found \{other}")
+  }
+}
+
+///|
+/// Rewrite an AVI file in place: one H.264 video track with optional one
+/// AAC/MP3 audio track, video-only H.264, or audio-only AAC/MP3. INFO tags
+/// and the video fourcc/frame rate are preserved; stream-level titles are
+/// not carried over.
+pub fn av_avi_remux(data : Bytes) -> Result[Bytes, String] {
+  let demux = match av_avi_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut vi = -1
+  let mut ai = -1
+  for track in demux.tracks {
+    match track.stream_type {
+      Video =>
+        if vi >= 0 {
+          return Err("remux: AVI supports only one video track")
+        } else {
+          vi = track.index
+        }
+      Audio =>
+        if ai >= 0 {
+          return Err("remux: AVI supports only one audio track")
+        } else {
+          ai = track.index
+        }
+      _ => return Err("remux: AVI supports only video and audio tracks")
+    }
+  }
+  if vi < 0 && ai < 0 {
+    return Err("remux: AVI has no video or audio track")
+  }
+  let mut width = 0
+  let mut height = 0
+  let mut frame_rate = (1, 25)
+  let mut video_tag = 0U
+  let video_frames : Array[(Bytes, Bool)] = []
+  if vi >= 0 {
+    let vt = demux.tracks[vi]
+    match vt.codec {
+      "h264" => ()
+      other =>
+        return Err("remux: AVI supports only H.264 video, found \{other}")
+    }
+    let raw_frames : Array[(Bytes, Bool)] = []
+    for pkt in demux.packets {
+      if pkt.stream_index == vi {
+        let payload = match demux.packet_data(data, pkt) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if payload.length() > 0 {
+          raw_frames.push((payload, pkt.is_keyframe))
+        }
+      }
+    }
+    if raw_frames.is_empty() {
+      return Err("remux: AVI video track has no frames")
+    }
+    let convert = avi_remux_avcc_config(vt.extradata) &&
+      !avi_h264_annexb_payload(raw_frames[0].0)
+    for item in raw_frames {
+      let (payload, keyframe) = item
+      if convert {
+        let annexb = match hls_h264_annexb(vt.extradata, payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        video_frames.push((annexb, keyframe))
+      } else {
+        video_frames.push((payload, keyframe))
+      }
+    }
+    width = vt.width
+    height = vt.height
+    if width <= 0 || height <= 0 {
+      return Err("remux: AVI video track has no dimensions")
+    }
+    let scale = vt.scale.reinterpret_as_int()
+    let rate = vt.rate.reinterpret_as_int()
+    frame_rate = if scale > 0 && rate > 0 { (scale, rate) } else { (1, 25) }
+    video_tag = if vt.codec_tag != 0U {
+      vt.codec_tag
+    } else {
+      avi_mux_tag("H264")
+    }
+  }
+  let audio : AviRemuxAudio? = if ai >= 0 {
+    Some(
+      match avi_remux_avi_audio(demux, data, ai) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      },
+    )
+  } else {
+    None
+  }
+  if vi < 0 {
+    match audio {
+      Some(a) => avi_remux_write_audio_only(a, demux.tags)
+      None => Err("remux: AVI has no video or audio track")
+    }
+  } else {
+    match audio {
+      Some(a) =>
+        avi_remux_write(
+          width,
+          height,
+          frame_rate,
+          video_frames,
+          a,
+          demux.tags,
+          video_tag~,
+        )
+      None =>
+        avi_remux_write_video_only(
+          width,
+          height,
+          frame_rate,
+          video_frames,
+          demux.tags,
+          video_tag~,
+        )
+    }
+  }
 }

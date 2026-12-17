@@ -199,6 +199,6 @@ test "remux: MPEG-TS H.264+AAC/MP3 to AVI and rejections" {
   wav.write_samples(Array::makei(80, i => i * 100)[:])
   assert_eq(
     av_remux_to(wav.finish(), output_format="avi"),
-    Err("remux: AVI output supports only MP4, Matroska or MPEG-TS input"),
+    Err("remux: AVI output supports only MP4, Matroska, MPEG-TS or AVI input"),
   )
 }
