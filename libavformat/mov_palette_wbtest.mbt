@@ -651,3 +651,34 @@ test "matroska acm: ADPCM block_align reaches the decoder" {
   let dec = mf.audio_decoder(0)
   ignore(dec)
 }
+///|
+test "matroska h264: VfW track without extradata seeds from first Annex B packet" {
+  let mh = new_matroska_header()
+  let annexb = Bytes::from_array([
+    0, 0, 0, 1, 0x67, 0x42, 0, 0x1F, 0, 0, 0, 1, 0x68, 0xCE,
+  ])
+  mh.packets.push(MkvPacket::{
+    stream_index: 0,
+    data: annexb,
+    pts: 0L,
+    duration: 0UL,
+    pos: 0L,
+    is_keyframe: true,
+    discard_padding: 0L,
+  })
+  match playback_mkv_h264_seed(mh, 0) {
+    Some(seed) => assert_eq(seed, annexb)
+    None => fail("expected Annex B seed")
+  }
+  let mh2 = new_matroska_header()
+  mh2.packets.push(MkvPacket::{
+    stream_index: 0,
+    data: Bytes::from_array([1, 2, 3, 4, 5]),
+    pts: 0L,
+    duration: 0UL,
+    pos: 0L,
+    is_keyframe: true,
+    discard_padding: 0L,
+  })
+  assert_true(playback_mkv_h264_seed(mh2, 0) is None)
+}

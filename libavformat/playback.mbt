@@ -402,6 +402,15 @@ pub fn MediaFile::open(
         } else {
           MediaType::Audio
         }
+        let extradata = match t.codec_priv {
+          Some(v) => Some(v)
+          None =>
+            if params.codec == "h264" {
+              playback_mkv_h264_seed(mh, i)
+            } else {
+              None
+            }
+        }
         streams.push({
           index: i,
           media_type: mt,
@@ -410,7 +419,7 @@ pub fn MediaFile::open(
           channels: params.channels,
           width: params.width,
           height: params.height,
-          extradata: t.codec_priv,
+          extradata,
           bits_per_coded_sample: t.bits_per_coded_sample,
           palette: t.palette,
         })
@@ -8739,4 +8748,19 @@ fn tiff_log2_chroma(pix_fmt : String) -> (Int, Int) {
     "yuv410p" => (2, 2)
     _ => (0, 0)
   }
+}
+///|
+/// Matroska VfW H.264 without CodecPrivate extradata is Annex B: like the
+/// AVI path, seed the decoder from the first packet that starts with a start
+/// code (the first access unit carries SPS/PPS).
+fn playback_mkv_h264_seed(mh : MatroskaHeader, index : Int32) -> Bytes? {
+  for pkt in mh.packets {
+    if pkt.stream_index == index && pkt.data.length() > 4 {
+      if avi_h264_annexb_payload(pkt.data) {
+        return Some(pkt.data)
+      }
+      return None
+    }
+  }
+  None
 }

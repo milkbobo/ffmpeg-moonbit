@@ -27,7 +27,7 @@
   `finish_video` 对 MPEG-4 调用 `flush` 输出 B 帧重排后延迟的参考帧。
 - `libavformat/mov_palette.mbt`、`libavformat/mov.mbt`：从 `libavformat/qtpalette.c` 移植默认 QuickTime 调色板与 `ff_get_qtpalette`；视频 sample entry 解析 depth、`color_table_id` 与内联 colour table，`Mp4Track` 携带 `palette` 与有效 `bits_per_sample`。
 - `libavformat/playback.mbt`：`StreamInfo` 新增 `bits_per_coded_sample` 与 `palette`，facade 将深度和调色板传入 QTRLE/SMC/MSRLE/MSVideo1/TSCC/8BPS/Cinepak；AVI demux 从 BITMAPINFOHEADER 取 `biBitCount` 并按 `avidec.c` 从 strf extra 提取 RGBQUAD 调色板（含尾部 `BottomUp\0` 处理）；Matroska `V_MS/VFW/FOURCC` 从 BITMAPINFOHEADER 取 `bits_per_coded_sample`，新增 H.263/H.261 fourcc 映射。
-- `libavformat/matroska_track.mbt`、`libavformat/codec_parameters.mbt`：新增 `V_QUICKTIME` 视频 sample 描述处理（`get_qt_codec` 对以 fourcc 开头的非规范 CodecPrivate 补 4 字节大小前移、MOV 视频 fourcc 解析、depth 与 `ff_get_qtpalette` 调色板写入 `MkvTrack.palette`/`bits_per_coded_sample`）；`V_MS/VFW/FOURCC` 补充 RIFF 别名与 MOV 回退 fourcc（cinepak/qtrle/rpza/smc/camtasia/8bps/flv1/h263/h261/mjpeg 等）；`mkv_track_codec_parameters` 识别 fixup 后直接存放的 codec 名称（`MkvTrack.codec_resolved`）。另新增 `A_QUICKTIME` 音频 sample 描述处理（`get_qt_codec` 音频 fourcc、零 fourcc 的 `raw `/`twos` 回退、8-bit `twos`/`sowt` 转 `pcm_s8`）。新增 `A_MS/ACM`：用 `wav_parse_fmt` 解析 WAVEFORMATEX/WAVEFORMATEXTENSIBLE，设置解析后的 codec、声道与 bits，并按 `mkv_parse_tracks` 保留 `cbSize` 或 offset 18 之后的 extradata。`V_MS/VFW/FOURCC` 对所有 codec 剥离 40 字节 BITMAPINFOHEADER 作为 extradata（含奇数 padding 修正），并补充 H.264/MPEG-4/MPEG-1/2/VP3/Theora/VP9/AV1/DV fourcc 映射。WAVEFORMATEX 的 `nBlockAlign` 存入 `MkvTrack.block_align`；`MediaFile::audio_decoder` 新增 `Mkv` 分支把 block_align 与 bits 传入 `adpcm_decoder_new`。
+- `libavformat/matroska_track.mbt`、`libavformat/codec_parameters.mbt`：新增 `V_QUICKTIME` 视频 sample 描述处理（`get_qt_codec` 对以 fourcc 开头的非规范 CodecPrivate 补 4 字节大小前移、MOV 视频 fourcc 解析、depth 与 `ff_get_qtpalette` 调色板写入 `MkvTrack.palette`/`bits_per_coded_sample`）；`V_MS/VFW/FOURCC` 补充 RIFF 别名与 MOV 回退 fourcc（cinepak/qtrle/rpza/smc/camtasia/8bps/flv1/h263/h261/mjpeg 等）；`mkv_track_codec_parameters` 识别 fixup 后直接存放的 codec 名称（`MkvTrack.codec_resolved`）。另新增 `A_QUICKTIME` 音频 sample 描述处理（`get_qt_codec` 音频 fourcc、零 fourcc 的 `raw `/`twos` 回退、8-bit `twos`/`sowt` 转 `pcm_s8`）。新增 `A_MS/ACM`：用 `wav_parse_fmt` 解析 WAVEFORMATEX/WAVEFORMATEXTENSIBLE，设置解析后的 codec、声道与 bits，并按 `mkv_parse_tracks` 保留 `cbSize` 或 offset 18 之后的 extradata。`V_MS/VFW/FOURCC` 对所有 codec 剥离 40 字节 BITMAPINFOHEADER 作为 extradata（含奇数 padding 修正），并补充 H.264/MPEG-4/MPEG-1/2/VP3/Theora/VP9/AV1/DV fourcc 映射。WAVEFORMATEX 的 `nBlockAlign` 存入 `MkvTrack.block_align`；`MediaFile::audio_decoder` 新增 `Mkv` 分支把 block_align 与 bits 传入 `adpcm_decoder_new`。Matroska VfW H.264 无外置 extradata 时，用首个 Annex B 包做 seed（同 AVI 路径）。
 - `libavformat/avi_demux.mbt`、`restricted/format_shared/codec_tags.mbt`、
   `libavformat/playback.mbt`：
   AVI/MOV fourcc（H261、H263/M263/U263/L263/S263、FLV1、CVID/cvid、RLE/rle、RPZA/rpza、SMC/smc、
@@ -45,13 +45,13 @@
 - `libavformat/wmv_video_playback_wbtest.mbt`：WMV1/MSMPEG4v2/v3 与 WMV2 facade 解码、AVI/MOV/MKV 标签映射，以及 ASF WMV2 真实样本（10 帧 160x120、画面非均匀）解码冒烟用例。
 - `libavformat/rv_video_playback_wbtest.mbt`：RV10/RV20 facade 解码、AVI/MOV/MKV 标签映射，以及 RealMedia RV20（16 帧 320x240）与 RV10（22 帧 160x112）真实样本解码冒烟用例（画面非均匀）。
 - `libavformat/rv34_video_playback_wbtest.mbt`：RV30/RV40 合成 I16x16 帧 facade 解码（含 flush 延迟输出）与 AVI/MOV/MKV 标签映射用例。
-- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取、Matroska VfW H.263/H.261 fourcc 与 fixup depth、`V_QUICKTIME` 规范/非规范 sample 描述与默认调色板、`A_QUICKTIME` 音频 sample 描述、`A_MS/ACM` 的 codec/声道/extradata/ADPCM block_align 解码打开、以及 VfW 40 字节头剥离与 H.264 avcC 打开用例。
+- `libavformat/mov_palette_wbtest.mbt`：Qt palette 解析、MOV depth/palette 进入 StreamInfo、facade 调色板解码、AVI palette 提取、Matroska VfW H.263/H.261 fourcc 与 fixup depth、`V_QUICKTIME` 规范/非规范 sample 描述与默认调色板、`A_QUICKTIME` 音频 sample 描述、`A_MS/ACM` 的 codec/声道/extradata/ADPCM block_align 解码打开、VfW 40 字节头剥离与 H.264 avcC 打开、以及 Matroska VfW H.264 Annex B 首包 seed 用例。
 - `restricted/video_decode/realvideo/realvideo_rv34*.mbt`：RV30/RV40 移植（rv34 核心、VLC/系数、帧内预测、DSP、环路滤波、运动矢量/补偿、白盒测试）。
 - `restricted/source-files.txt`、`restricted/decode-packages.txt`、CI workflow decode 方向构建、`restricted/README.md`、`doc/FORMAT_DISTRIBUTION.md`、`README.md`、`scripts/check_port_notices.py` 已同步。
 
 验证：
 - `moon check --target wasm-gc`：0 错误。
-- `moon test libavformat --target wasm-gc --no-render`：1420/1420（含 4 个 legacy、11 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
+- `moon test libavformat --target wasm-gc --no-render`：1421/1421（含 4 个 legacy、12 个 mov palette、3 个 mpeg4、2 个 dv、3 个 theora、4 个 wmv、6 个 realvideo facade 用例）。
 - 新包测试：h261 5/5、h263 5/5、legacy 13/13、mpeg4 9/9、dv 5/5、theora 6/6、wmv 7/7、realvideo 15/15。
 - `restricted` decode 方向 release 构建：25 个 `.core` 与 `restricted/decode-packages.txt` 完全一致；
   受限 CLI release 构建：12 个 `.core` 与 `restricted/compiled-packages.txt` 完全一致。
@@ -74,7 +74,7 @@
 
 - Matroska `A_MS/ACM` 的 PCM/G.711 等直接按 codec 名解码；ADPCM（`adpcm_ms`/`adpcm_ima_wav`/`adpcm_ima_dk3`/`adpcm_ima_dk4`）通过 `MkvTrack.block_align` 和 `bits_per_coded_sample` 打开；其他需要容器额外字段的 A_MS/ACM codec 尚未逐一接入。
 
-- Matroska VfW H.264 依赖 CodecPrivate 中剥离 40 字节头后的 avcC/Annex B extradata；若轨道没有外置 extradata，当前 facade 尚未像 AVI 播放路径那样用首个 Annex B 包做 seed。
+- Matroska VfW H.264 优先用 CodecPrivate 中剥离 40 字节头后的 avcC/Annex B extradata；无外置 extradata 时用首个以起始码开头的包做 Annex B seed（若首包不含起始码则无 seed）。
 
 ## 下一批候选（均为未完成）
 
@@ -85,4 +85,4 @@
 4. WMV7/WMV8（MSMPEG4 v1-v3/WMV1/WMV2）：已在本轮完成（含 WMV2 mspel/ABT/loop filter，见上表与限制）。
 5. RealVideo RV30/RV40（`rv34.c`/`rv40.c`/`rv30.c`）——已完成（见上表与限制）。
 6. 其余旧解码器：TSCC、MSRLE、MSVideo1、8BPS 已在本轮完成（Cinepak/QTRLE/RPZA/SMC 之前已完成）。
-7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度、Matroska `V_QUICKTIME` 视频与 `A_QUICKTIME` 音频 sample 描述（含 `ff_get_qtpalette`）、`A_MS/ACM`（WAVEFORMATEX）、VfW 全 codec 40 字节头剥离与 H.264/MPEG-4/MPEG-1/2/VP3/Theora/DV 等 fourcc 已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：VfW H.264 无外置 extradata 时的首包 Annex B seed，以及 A_MS/ACM 其他需容器字段的音频 codec。
+7. 容器侧：Matroska `V_MS/VFW/FOURCC` 的 H.263/H.261 fourcc 与 depth、MOV `ctab` 调色板与 sample depth、AVI BITMAPINFOHEADER 调色板/深度、Matroska `V_QUICKTIME` 视频与 `A_QUICKTIME` 音频 sample 描述（含 `ff_get_qtpalette`）、`A_MS/ACM`（WAVEFORMATEX）、VfW 全 codec 40 字节头剥离与 H.264/MPEG-4/MPEG-1/2/VP3/Theora/DV 等 fourcc 已在本轮完成；MP4 `mp4v` 已接入 MPEG-4。仍待做：A_MS/ACM 其他需容器字段的音频 codec。
