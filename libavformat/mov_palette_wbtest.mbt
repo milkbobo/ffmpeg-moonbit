@@ -682,3 +682,83 @@ test "matroska h264: VfW track without extradata seeds from first Annex B packet
   })
   assert_true(playback_mkv_h264_seed(mh2, 0) is None)
 }
+///|
+test "matroska acm: G.726 and WMA WAVEFORMATEX fields reach decoders" {
+  // G.726 at 32 kbps / 8 kHz = 4 bits per sample.
+  let g726 : Array[Byte] = [
+    0x45, 0x00, 1, 0, 0x40, 0x1F, 0, 0, 0xA0, 0x0F, 0, 0, 1, 0, 4, 0, 0, 0,
+  ]
+  let track = new_mkv_track()
+  track.track_type = mkv_track_type_audio
+  track.codec_id = Some("A_MS/ACM")
+  track.codec_priv = Some(Bytes::from_array(g726))
+  track.audio.samplerate = 8000.0
+  let mh = new_matroska_header()
+  mh.tracks.push(track)
+  matroska_fixup_codec_priv(mh)
+  let t = mh.tracks[0]
+  assert_eq(t.codec_id, Some("adpcm_g726"))
+  assert_eq(t.bits_per_coded_sample, 4)
+  assert_eq(t.block_align, 1)
+  assert_eq(t.bit_rate, 32000)
+  let info : StreamInfo = {
+    index: 0,
+    media_type: MediaType::Audio,
+    codec_id: mkv_track_codec_parameters(t).codec,
+    sample_rate: 8000,
+    channels: 1,
+    width: 0,
+    height: 0,
+    extradata: t.codec_priv,
+    bits_per_coded_sample: t.bits_per_coded_sample,
+    palette: t.palette,
+  }
+  let mf : MediaFile = {
+    format_name: "matroska",
+    streams: [info],
+    source: Mkv(mh),
+    cursor: [0],
+  }
+  ignore(mf.audio_decoder(0))
+
+  // WMA v2: bit_rate/block_align/extradata flags are kept for the decoder.
+  let wma : Array[Byte] = [
+    0x61, 0x01, 2, 0, 0x44, 0xAC, 0, 0, 0x80, 0x3E, 0, 0, 0x00, 0x08, 16, 0, 10,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]
+  let track2 = new_mkv_track()
+  track2.track_type = mkv_track_type_audio
+  track2.codec_id = Some("A_MS/ACM")
+  track2.codec_priv = Some(Bytes::from_array(wma))
+  track2.audio.samplerate = 44100.0
+  let mh2 = new_matroska_header()
+  mh2.tracks.push(track2)
+  matroska_fixup_codec_priv(mh2)
+  let t2 = mh2.tracks[0]
+  assert_eq(t2.codec_id, Some("wmav2"))
+  assert_eq(t2.block_align, 2048)
+  assert_eq(t2.bit_rate, 128000)
+  assert_eq(t2.bits_per_coded_sample, 16)
+  let params2 = mkv_track_codec_parameters(t2)
+  assert_eq(params2.codec, "wmav2")
+  assert_eq(params2.channels, 2)
+  let info2 : StreamInfo = {
+    index: 0,
+    media_type: MediaType::Audio,
+    codec_id: params2.codec,
+    sample_rate: params2.sample_rate,
+    channels: params2.channels,
+    width: 0,
+    height: 0,
+    extradata: t2.codec_priv,
+    bits_per_coded_sample: t2.bits_per_coded_sample,
+    palette: t2.palette,
+  }
+  let mf2 : MediaFile = {
+    format_name: "matroska",
+    streams: [info2],
+    source: Mkv(mh2),
+    cursor: [0],
+  }
+  ignore(mf2.audio_decoder(0))
+}

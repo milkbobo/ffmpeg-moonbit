@@ -274,6 +274,8 @@ pub struct MkvTrack {
   mut palette : Bytes?
   /// `A_MS/ACM` WAVEFORMATEX `nBlockAlign` (0 when unset).
   mut block_align : Int32
+  /// `A_MS/ACM` WAVEFORMATEX average bit rate in bits/s (0 when unset).
+  mut bit_rate : Int32
   /// True when a fixup replaced `codec_id` with a resolved codec name.
   mut codec_resolved : Bool
   /// CodecDelay, in time_scale units.
@@ -316,6 +318,7 @@ fn new_mkv_track() -> MkvTrack {
     bits_per_coded_sample: 0,
     palette: None,
     block_align: 0,
+    bit_rate: 0,
     codec_resolved: false,
     codec_delay: 0,
     language: "eng",
@@ -943,8 +946,14 @@ fn matroska_fixup_acm(track : MkvTrack) -> Unit {
             if wf.channels > 0 {
               track.audio.channels = wf.channels.reinterpret_as_uint().to_uint64()
             }
-            track.bits_per_coded_sample = wf.bits_per_sample
+            track.bits_per_coded_sample = if wf.codec == "adpcm_g726" &&
+              wf.sample_rate > 0 {
+              wf.bit_rate / wf.sample_rate
+            } else {
+              wf.bits_per_sample
+            }
             track.block_align = wf.block_align
+            track.bit_rate = wf.bit_rate
             if wf.extradata.length() > 0 {
               track.codec_priv = Some(wf.extradata)
             } else {

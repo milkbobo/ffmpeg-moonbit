@@ -4673,26 +4673,8 @@ pub fn MediaFile::audio_decoder(
         Err(e) => raise DecodeError(e)
       }
     Avi(demux, _) => avi_open_audio_decoder(demux, index, info)
-    Mkv(mh) if index >= 0 && index < mh.tracks.length() &&
-      (info.codec_id == "adpcm_ms" || info.codec_id == "adpcm_ima_wav" ||
-       info.codec_id == "adpcm_ima_dk3" || info.codec_id == "adpcm_ima_dk4") => {
-      let track = mh.tracks[index]
-      match
-        @libavcodec.adpcm_decoder_new(
-          info.codec_id,
-          info.channels,
-          block_align=track.block_align,
-          bits_per_coded_sample=track.bits_per_coded_sample,
-        ) {
-        Ok(dec) =>
-          {
-            dec: Adpcm(dec),
-            channels: info.channels,
-            sample_rate: info.sample_rate,
-          }
-        Err(e) => raise DecodeError(e)
-      }
-    }
+    Mkv(mh) if index >= 0 && index < mh.tracks.length() =>
+      playback_mkv_audio_decoder(mh.tracks[index], info)
     _ => AudioDecoder::open(info)
   }
 }
@@ -8763,4 +8745,131 @@ fn playback_mkv_h264_seed(mh : MatroskaHeader, index : Int32) -> Bytes? {
     }
   }
   None
+}
+///|
+/// Open Matroska audio decoders that need fields from the `A_MS/ACM`
+/// WAVEFORMATEX (`block_align`, `bit_rate`, extradata); other codecs use
+/// the generic `AudioDecoder::open`.
+fn playback_mkv_audio_decoder(
+  track : MkvTrack,
+  info : StreamInfo,
+) -> AudioDecoder raise MediaError {
+  let extra = match info.extradata {
+    Some(v) => v
+    None => b""
+  }
+  match info.codec_id {
+    "adpcm_ms"
+    | "adpcm_ima_wav"
+    | "adpcm_ima_dk3"
+    | "adpcm_ima_dk4" =>
+      match
+        @libavcodec.adpcm_decoder_new(
+          info.codec_id,
+          info.channels,
+          block_align=track.block_align,
+          bits_per_coded_sample=track.bits_per_coded_sample,
+        ) {
+        Ok(dec) =>
+          {
+            dec: Adpcm(dec),
+            channels: info.channels,
+            sample_rate: info.sample_rate,
+          }
+        Err(e) => raise DecodeError(e)
+      }
+    "wmav1" | "wmav2" => {
+      let version = if info.codec_id == "wmav1" { 1 } else { 2 }
+      let offset = if version == 1 { 2 } else { 4 }
+      let flags2 = if extra.length() >= offset + 2 {
+        extra[offset].to_int() | (extra[offset + 1].to_int() << 8)
+      } else {
+        0
+      }
+      let flags2 = if version == 2 && extra.length() >= 8 && flags2 == 0xD {
+        flags2 & -5
+      } else {
+        flags2
+      }
+      let dec = match
+        @libavcodec.wma_decoder_new(
+          version,
+          info.sample_rate,
+          info.channels,
+          track.bit_rate,
+          track.block_align,
+          flags2,
+        ) {
+        Ok(dec) => dec
+        Err(e) => raise DecodeError(e)
+      }
+      {
+        dec: Wma(dec, Ref(dec.frame_len * 2)),
+        channels: info.channels,
+        sample_rate: info.sample_rate,
+      }
+    }
+    "wmapro" => {
+      let dec = match
+        @libavcodec.wmapro_decoder_new(
+          extra,
+          info.sample_rate,
+          info.channels,
+          track.block_align,
+        ) {
+        Ok(dec) => dec
+        Err(e) => raise DecodeError(e)
+      }
+      {
+        dec: WmaPro(dec, Ref([])),
+        channels: dec.channels(),
+        sample_rate: info.sample_rate,
+      }
+    }
+    "wmalossless" => {
+      let dec = match
+        @libavcodec.wmalossless_decoder_new(
+          extra,
+          info.sample_rate,
+          info.channels,
+          track.block_align,
+        ) {
+        Ok(dec) => dec
+        Err(e) => raise DecodeError(e)
+      }
+      {
+        dec: WmaLossless(dec, Ref([])),
+        channels: info.channels,
+        sample_rate: info.sample_rate,
+      }
+    }
+    "wmavoice" => {
+      let dec = match
+        @libavcodec.wmavoice_decoder_new(
+          extra,
+          info.sample_rate,
+          track.block_align,
+        ) {
+        Ok(dec) => dec
+        Err(e) => raise DecodeError(e)
+      }
+      {
+        dec: WmaVoice(dec, Ref([])),
+        channels: 1,
+        sample_rate: info.sample_rate,
+      }
+    }
+    "adpcm_g726" => {
+      guard info.channels == 1 else {
+        raise UnsupportedCodec("multichannel G.726")
+      }
+      let dec = match
+        @libavcodec.g726_decoder_new(track.bits_per_coded_sample) {
+        Ok(v) => v
+        Err(e) => raise DecodeError(e)
+      }
+      { dec: G726(dec), channels: 1, sample_rate: info.sample_rate, }
+    }
+    _ => AudioDecoder::open(info)
+  }
 }
