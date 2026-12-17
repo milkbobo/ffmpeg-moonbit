@@ -108,7 +108,16 @@ fn FlvAvMuxer::write_metadata(self : FlvAvMuxer) -> Result[Unit, String] {
     meta.push(1)
     meta.push(if self.channels == 2 { 1 } else { 0 })
     flv_amf_string_body(meta, "audiocodecid")
-    flv_amf_double(meta, if self.audio_codec == "mp3" { 2.0 } else { 10.0 })
+    flv_amf_double(
+      meta,
+      if self.audio_codec == "mp3" {
+        2.0
+      } else if self.audio_codec == "opus" {
+        1332770163.0 // MKBETAG('O','p','u','s')
+      } else {
+        10.0
+      },
+    )
   }
   for tag in self.tags {
     flv_amf_string_body(meta, tag.0)
@@ -158,6 +167,33 @@ fn FlvAvMuxer::write_sequence_headers(self : FlvAvMuxer) -> Result[Unit, String]
       head.push(byte)
     }
     match flv_mux_tag(self.out, 8, 0L, Bytes::from_array(head)) {
+      Ok(_) => ()
+      Err(error) => return Err(error)
+    }
+  } else if self.sample_rate > 0 && self.audio_codec == "opus" {
+    let head : Array[Byte] = [b'\x90'] // EX_HEADER | AudioPacketTypeSequenceStart
+    for byte in b"Opus" {
+      head.push(byte)
+    }
+    for byte in self.opus_head {
+      head.push(byte)
+    }
+    match flv_mux_tag(self.out, 8, 0L, Bytes::from_array(head)) {
+      Ok(_) => ()
+      Err(error) => return Err(error)
+    }
+    let cfg : Array[Byte] = [b'\x94'] // EX_HEADER | AudioPacketTypeMultichannelConfig
+    for byte in b"Opus" {
+      cfg.push(byte)
+    }
+    cfg.push(b'\x01') // AudioChannelOrderNative
+    cfg.push(self.channels.to_byte())
+    let mask = if self.channels == 2 { 0x3 } else { 0x4 }
+    cfg.push(((mask >> 24) & 0xFF).to_byte())
+    cfg.push(((mask >> 16) & 0xFF).to_byte())
+    cfg.push(((mask >> 8) & 0xFF).to_byte())
+    cfg.push((mask & 0xFF).to_byte())
+    match flv_mux_tag(self.out, 8, 0L, Bytes::from_array(cfg)) {
       Ok(_) => ()
       Err(error) => return Err(error)
     }

@@ -1,10 +1,11 @@
 ///|
 /// MP4/Matroska to FLV stream-copy remux: one H.264/HEVC video track plus
-/// optional one mono/stereo AAC or MP3 audio track. Coded samples, keyframes,
-/// B-frame PTS/DTS (FLV composition time), avcC/hvcC sequence headers and
-/// AAC AudioSpecificConfig are preserved; file tags are copied into
-/// `onMetaData`. FLV has no edit list, so source AAC priming/trailing padding
-/// remain in the copied samples.
+/// optional one mono/stereo AAC, MP3 or Opus audio track. Coded samples,
+/// keyframes, B-frame PTS/DTS (FLV composition time), avcC/hvcC sequence
+/// headers, AAC AudioSpecificConfig and OpusHead (Enhanced FLV fourCC
+/// "Opus") are preserved; file tags are copied into `onMetaData`. FLV has no
+/// edit list, so source AAC/Opus trailing padding remains in the copied
+/// samples.
 
 ///|
 priv struct FlvRemuxEvent {
@@ -34,6 +35,17 @@ fn flv_remux_be32(data : Bytes) -> UInt32 {
 }
 
 ///|
+fn flv_remux_opus_head(head : Bytes, pre_skip : Int32) -> Bytes {
+  if head.length() < 12 {
+    return head
+  }
+  let out = head.to_array()
+  out[10] = (pre_skip & 0xFF).to_byte()
+  out[11] = ((pre_skip >> 8) & 0xFF).to_byte()
+  Bytes::from_array(out)
+}
+
+///|
 fn flv_remux_finish(
   width : Int32,
   height : Int32,
@@ -47,6 +59,7 @@ fn flv_remux_finish(
   audio_codec : String,
   tags : Array[(String, String)],
   events : Array[FlvRemuxEvent],
+  opus_head~ : Bytes = b"",
 ) -> Result[Bytes, String] {
   events.sort_by((a, b) => if a.time_ms != b.time_ms {
     a.time_ms.compare(b.time_ms)
@@ -92,6 +105,7 @@ fn flv_remux_finish(
       sample_rate~,
       channels~,
       aac_asc~,
+      opus_head~,
       audio_codec~,
       audio_bit_rate~,
       tags~,
@@ -120,7 +134,7 @@ fn flv_remux_finish(
 
 ///|
 /// Stream-copy a clear MP4 with one H.264/HEVC video track and optional one
-/// mono/stereo AAC or MP3 audio track into FLV.
+/// mono/stereo AAC, MP3 or Opus audio track into FLV.
 pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   let movie = match av_mov_open(data) {
     Ok(v) => v
@@ -175,6 +189,7 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   let mut sample_rate = 0
   let mut channels = 0
   let mut aac_asc : Bytes = b""
+  let mut opus_head : Bytes = b""
   let mut audio_codec = "aac"
   let mut audio_samples : Array[Mp4Sample] = []
   let mut audio_timescale = 1U
@@ -186,9 +201,9 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
     } else {
       mov_codec_name(track.codec, track.codec_id)
     }
-    if codec != "aac" && codec != "mp3" {
+    if codec != "aac" && codec != "mp3" && codec != "opus" {
       return Err(
-        "remux: FLV supports only AAC and MP3 audio, found \{codec_name}",
+        "remux: FLV supports only AAC, MP3 and Opus audio, found \{codec_name}",
       )
     }
     if track.timescale == 0U || track.samples.length() == 0 {
@@ -214,6 +229,24 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
         track.channels.reinterpret_as_int()
       }
       aac_asc = asc
+    } else if codec == "opus" {
+      audio_codec = "opus"
+      let head = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: MP4 Opus track has no OpusHead")
+      }
+      let parsed = match @libavcodec.opus_parse_head(head) {
+        Ok(v) => v
+        Err(_) => return Err("remux: MP4 Opus track has no valid OpusHead")
+      }
+      let pre_skip = if parsed.pre_skip > 0 {
+        parsed.pre_skip
+      } else {
+        track.skip_samples
+      }
+      sample_rate = 48000
+      channels = parsed.channels
+      opus_head = flv_remux_opus_head(head, pre_skip)
     } else {
       audio_codec = "mp3"
       sample_rate = track.sample_rate.reinterpret_as_int()
@@ -333,12 +366,13 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
     audio_codec,
     movie.metadata.map(pair => (pair.0.to_lower(), pair.1)),
     events,
+    opus_head~,
   )
 }
 
 ///|
 /// Stream-copy a Matroska/WebM file with one H.264/HEVC video track and
-/// optional one mono/stereo AAC or MP3 audio track into FLV.
+/// optional one mono/stereo AAC, MP3 or Opus audio track into FLV.
 pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
@@ -387,6 +421,7 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
   let mut sample_rate = 0
   let mut channels = 0
   let mut aac_asc : Bytes = b""
+  let mut opus_head : Bytes = b""
   let mut audio_codec = "aac"
   let mut aac_frame_samples = 1024
   if ai >= 0 {
@@ -422,9 +457,34 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
         sample_rate = track.audio.samplerate.to_int()
         channels = track.audio.channels.to_int()
       }
+      Some("A_OPUS") => {
+        audio_codec = "opus"
+        let head = match track.codec_priv {
+          Some(v) => v
+          None => return Err("remux: Matroska Opus track has no OpusHead")
+        }
+        let parsed = match @libavcodec.opus_parse_head(head) {
+          Ok(v) => v
+          Err(_) =>
+            return Err("remux: Matroska Opus track has no valid OpusHead")
+        }
+        let delay_samples = @libavutil.av_rescale(
+          track.codec_delay.reinterpret_as_int64(),
+          48000L,
+          1000000000L,
+        ).to_int()
+        let pre_skip = if parsed.pre_skip > 0 {
+          parsed.pre_skip
+        } else {
+          delay_samples
+        }
+        sample_rate = 48000
+        channels = parsed.channels
+        opus_head = flv_remux_opus_head(head, pre_skip)
+      }
       Some(other) =>
         return Err(
-          "remux: FLV supports only AAC and MP3 audio, found \{other}",
+          "remux: FLV supports only AAC, MP3 and Opus audio, found \{other}",
         )
       None => return Err("remux: Matroska audio track has no codec id")
     }
@@ -556,7 +616,13 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
       } else {
         0L
       }
-      let frame_samples = if audio_codec == "mp3" {
+      let frame_samples = if audio_codec == "opus" {
+        let parsed = match @opus_shared.opus_parse_packet(packet.data) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        parsed.total_samples()
+      } else if audio_codec == "mp3" {
         let header = match
           @libavcodec.avpriv_mpegaudio_decode_header(
             flv_remux_be32(packet.data),
@@ -628,5 +694,6 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
     audio_codec,
     source.metadata.map(pair => (pair.0.to_lower(), pair.1)),
     events,
+    opus_head~,
   )
 }

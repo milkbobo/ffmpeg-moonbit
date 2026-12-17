@@ -14,8 +14,8 @@
 /// from MPEG-TS/Ogg), WebM (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
 /// Matroska/WebM, audio-only Opus/Vorbis from Ogg, and VP9/AV1 + Opus from
-/// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3 from MP4, Matroska or
-/// MPEG-TS), and AVI (H.264 + AAC/MP3 from MP4, Matroska/WebM or
+/// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3/Opus from MP4, Matroska
+/// or MPEG-TS; Opus is Enhanced FLV), and AVI (H.264 + AAC/MP3 from MP4, Matroska/WebM or
 /// MPEG-TS).
 
 ///|

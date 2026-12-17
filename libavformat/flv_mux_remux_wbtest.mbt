@@ -218,8 +218,11 @@ test "remux: HEVC MP4 and H.264 Matroska to FLV preserve decoded streams" {
 
 ///|
 test "remux: FLV rejects unsupported tracks and non-MP4/Matroska input" {
-  let h264_opus = remux_mp4_audio_source("opus", 48000, 312, 960)
-  assert_true(av_mp4_to_flv(h264_opus) is Err(_))
+  let h264_ac3 = remux_mp4_ac3_source(false, "h264")
+  assert_eq(
+    av_mp4_to_flv(h264_ac3),
+    Err("remux: FLV supports only AAC, MP3 and Opus audio, found ac3"),
+  )
   let vpcc : Bytes = b"\x01\x00\x00\x00\x00\x00\x82\x02\x02\x02\x00\x00"
   let vp9 = mp4_av_muxer_new(64, 48, vpcc, 48000, 1, video_codec="vp9").unwrap()
   vp9.write_video(b"\x82\x00\x01", duration=3000, keyframe=true).unwrap()

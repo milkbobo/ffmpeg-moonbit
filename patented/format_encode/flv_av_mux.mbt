@@ -1,7 +1,8 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
-/// Minimal FLV writer with one H.264 or HEVC video track, an optional AAC-LC
-/// or MP3 audio track and an `onMetaData` script tag. Video packets are given
+/// Minimal FLV writer with one H.264 or HEVC video track, an optional AAC-LC,
+/// MP3 or Enhanced FLV Opus audio track and an `onMetaData` script tag. Video
+/// packets are given
 /// in the length-prefixed (AVCC) layout; use `flv_annexb_to_avcc` for Annex B
 /// input.
 ///
@@ -27,7 +28,10 @@ pub(all) struct FlvAvMuxer {
   channels : Int32
   /// AudioSpecificConfig of the AAC-LC track.
   aac_asc : Bytes
-  /// "aac" (sound format 10) or "mp3" (sound format 2).
+  /// OpusHead of the Enhanced FLV Opus track.
+  opus_head : Bytes
+  /// "aac" (sound format 10), "mp3" (sound format 2) or "opus" (Enhanced
+  /// FLV fourCC "Opus").
   audio_codec : String
   tags : Array[(String, String)]
   /// Duration known before the first packet, e.g. from an input file. It is
@@ -49,8 +53,9 @@ pub(all) struct FlvAvMuxer {
 ///|
 /// Create the writer and emit the file header, `onMetaData` and the sequence
 /// headers, as FFmpeg does in `flv_write_header`. A positive `sample_rate`
-/// adds an audio track: AAC-LC described by `aac_asc` (default) or raw MP3
-/// frames when `audio_codec` is "mp3".
+/// adds an audio track: AAC-LC described by `aac_asc` (default), raw MP3
+/// frames when `audio_codec` is "mp3", or Enhanced FLV Opus described by
+/// `opus_head` when `audio_codec` is "opus".
 pub fn flv_av_muxer_new(
   width : Int32,
   height : Int32,
@@ -61,13 +66,16 @@ pub fn flv_av_muxer_new(
   sample_rate~ : Int32 = 0,
   channels~ : Int32 = 2,
   aac_asc~ : Bytes = b"",
+  opus_head~ : Bytes = b"",
   audio_codec~ : String = "aac",
   audio_bit_rate~ : Int64 = 0L,
   initial_duration~ : Double = 0.0,
   tags~ : Array[(String, String)] = [],
 ) -> Result[FlvAvMuxer, String] {
   let has_audio = sample_rate > 0
-  let audio_ok = audio_codec == "aac" || audio_codec == "mp3"
+  let audio_ok = audio_codec == "aac" ||
+    audio_codec == "mp3" ||
+    audio_codec == "opus"
   if width <= 0 ||
     height <= 0 ||
     extradata.length() < (if hevc { 23 } else { 7 }) ||
@@ -80,6 +88,11 @@ pub fn flv_av_muxer_new(
       has_audio &&
       (!audio_ok ||
         (audio_codec == "aac" && aac_asc.is_empty()) ||
+        (audio_codec == "opus" &&
+          (opus_head.length() < 19 ||
+            opus_head[0:8].to_owned() != b"OpusHead" ||
+            opus_head[8].to_int() != 1 ||
+            opus_head[9].to_int() != channels)) ||
         (channels != 1 && channels != 2))
     ) {
     return Err("EINVAL: invalid FLV parameters")
@@ -96,6 +109,7 @@ pub fn flv_av_muxer_new(
     sample_rate,
     channels: if has_audio { channels } else { 2 },
     aac_asc,
+    opus_head: if has_audio { opus_head } else { b"" },
     audio_codec: if has_audio { audio_codec } else { "aac" },
     tags,
     initial_duration,
@@ -201,17 +215,18 @@ pub fn FlvAvMuxer::write_video(
 }
 
 ///|
-/// Write one raw AAC access unit or one MP3 frame.
+/// Write one raw AAC access unit, one MP3 frame or one raw Opus packet.
 pub fn FlvAvMuxer::write_audio(
   self : FlvAvMuxer,
   packet : Bytes,
   dts_ms : Int64,
   duration_ms~ : Int32 = 0,
 ) -> Result[Unit, String] {
+  let header_len = if self.audio_codec == "opus" { 5 } else { 2 }
   if self.sample_rate <= 0 ||
     packet.is_empty() ||
     duration_ms < 0 ||
-    packet.length() > 0xffffff - 2 {
+    packet.length() > 0xffffff - header_len {
     return Err("EINVAL: invalid FLV audio packet")
   }
   match self.account(dts_ms, dts_ms, duration_ms) {
@@ -237,6 +252,11 @@ pub fn FlvAvMuxer::write_audio(
         (if self.channels == 2 { 1 } else { 0 })
       ).to_byte(),
     )
+  } else if self.audio_codec == "opus" {
+    body.push(b'\x91') // FLV_CODECID_EX_HEADER | AudioPacketTypeCodedFrames
+    for byte in b"Opus" {
+      body.push(byte)
+    }
   } else {
     for byte in b"\xaf\x01" {
       body.push(byte)

@@ -116,7 +116,7 @@ test "remux: MPEG-TS MP3 to FLV and invalid TS rejection" {
   mux.write_audio(0L, ac3)
   assert_eq(
     av_mpegts_to_flv(mux.finish()),
-    Err("remux: FLV supports only AAC and MP3 audio from MPEG-TS, found ac3"),
+    Err("remux: FLV supports only AAC, MP3 and Opus audio from MPEG-TS, found ac3"),
   )
   let ogg_packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
   let ots = av_ts_mux_opus([ogg_packet], 1, 0, 960L).unwrap()

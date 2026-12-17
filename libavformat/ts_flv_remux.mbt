@@ -1,9 +1,10 @@
 ///|
 /// MPEG-TS to FLV stream-copy remux: one H.264/HEVC video track plus
-/// optional one AAC or MP3 audio track. In-band H.264/HEVC parameter sets
-/// become the avcC/hvcC sequence header and Annex B access units are
+/// optional one AAC, MP3 or Opus audio track. In-band H.264/HEVC parameter
+/// sets become the avcC/hvcC sequence header and Annex B access units are
 /// converted to the length-prefixed layout; AAC ADTS frames are stripped
-/// and carry the AudioSpecificConfig derived from the ADTS header. B-frame
+/// and carry the AudioSpecificConfig derived from the ADTS header, while
+/// Opus DVB access units lose their control headers and carry an OpusHead. B-frame
 /// PTS/DTS and the FLV composition time are preserved; the TS lead-in is
 /// removed.
 
@@ -139,8 +140,10 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
   let mut sample_rate = 0
   let mut channels = 0
   let mut aac_asc : Bytes = b""
+  let mut opus_head : Bytes = b""
   let mut audio_codec = "aac"
   let mut mp3_rate = 0
+  let mut opus_plan : TsOpusRemuxPlan? = None
   if ai >= 0 {
     if audio_packets.length() == 0 {
       return Err("remux: MPEG-TS audio track has no packets")
@@ -195,9 +198,20 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
         channels = mp3_channels
         audio_codec = "mp3"
       }
+      "opus" => {
+        let plan = match ts_opus_remux_plan(source.streams[ai], audio_packets) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        audio_codec = "opus"
+        sample_rate = 48000
+        channels = plan.channels
+        opus_head = plan.head
+        opus_plan = Some(plan)
+      }
       other =>
         return Err(
-          "remux: FLV supports only AAC and MP3 audio from MPEG-TS, found \{other}",
+          "remux: FLV supports only AAC, MP3 and Opus audio from MPEG-TS, found \{other}",
         )
     }
   }
@@ -353,6 +367,48 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
           order += 1
         }
       }
+    } else if audio_codec == "opus" {
+      match opus_plan {
+        Some(plan) => {
+          for i, packet in audio_packets {
+            let base_pts = if packet.pts != ts_nopts {
+              packet.pts
+            } else {
+              origin
+            }
+            let time_ms = @libavutil.av_rescale(
+              base_pts - origin,
+              1000L,
+              90000L,
+            )
+            let duration_ms = @libavutil.av_rescale(
+              plan.samples[i].to_int64(),
+              1000L,
+              48000L,
+            )
+            let duration_ms = if duration_ms > 0L &&
+              duration_ms <= 2147483647L {
+              duration_ms.to_int()
+            } else {
+              1
+            }
+            if time_ms < 0L || time_ms > 0x7fffffffL {
+              return Err("remux: MPEG-TS audio timestamp exceeds the FLV range")
+            }
+            events.push({
+              time_ms,
+              pts_ms: time_ms,
+              duration_ms,
+              keyframe: true,
+              data: plan.packets[i],
+              is_video: false,
+              order,
+            })
+            order += 1
+          }
+        }
+        None => return Err("remux: MPEG-TS Opus plan is missing")
+      }
     } else {
       for packet in audio_packets {
         let payload = packet.payload
@@ -422,5 +478,6 @@ pub fn av_mpegts_to_flv(data : Bytes) -> Result[Bytes, String] {
     audio_codec,
     [],
     events,
+    opus_head~,
   )
 }
