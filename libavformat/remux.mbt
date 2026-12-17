@@ -23,7 +23,8 @@
 /// H.264/HEVC/VP9/AV1 + AAC/MP3/Opus, audio-only AAC/MP3/Opus or
 /// video-only H.264/HEVC/VP9/AV1 from FLV, H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus, audio-only Opus/AAC/AC-3/E-AC-3/MP3 or
-/// video-only H.264/HEVC from MPEG-TS, or audio-only Opus from Ogg),
+/// video-only H.264/HEVC from MPEG-TS, H.264 + optional AAC/MP3, video-only
+/// H.264 or audio-only AAC/MP3 from AVI, or audio-only Opus from Ogg),
 /// WebM (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, audio-only Opus from MP4, VP9/AV1 + optional Opus/Vorbis
 /// or Opus/Vorbis-only from Matroska/WebM, audio-only Opus/Vorbis from Ogg,
@@ -517,9 +518,11 @@ pub fn av_remux_to(
         av_flv_to_mp4(data)
       } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
         av_mpegts_to_mp4(data)
+      } else if probe_avi(ProbeData::new(data)) == probe_score_max {
+        av_avi_to_mp4(data)
       } else {
         Err(
-          "remux: MP4 output supports only MP4, Matroska, Ogg, FLV or MPEG-TS input",
+          "remux: MP4 output supports only MP4, Matroska, Ogg, FLV, MPEG-TS or AVI input",
         )
       }
     "flv" =>
