@@ -9,8 +9,9 @@
 /// or Opus from FLV, H.264/HEVC + AAC/AC-3/E-AC-3/MP3 from MPEG-TS, and
 /// audio-only Opus/Vorbis from Ogg),
 /// MP4 (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3, plus H.264/HEVC + AAC/Opus/
-/// MP3/AC-3/E-AC-3 from Matroska/WebM, H.264/HEVC + AAC/MP3 from FLV, or
-/// audio-only Opus from Ogg), WebM (VP9/AV1 + optional Opus
+/// MP3/AC-3/E-AC-3 from Matroska/WebM, H.264/HEVC + AAC/MP3 from FLV,
+/// H.264/HEVC + AAC/AC-3/E-AC-3/MP3 from MPEG-TS, or audio-only Opus from
+/// Ogg), WebM (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
 /// Matroska/WebM, audio-only Opus/Vorbis from Ogg, and VP9/AV1 + Opus from
 /// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3 from MP4, Matroska or
@@ -487,8 +488,12 @@ pub fn av_remux_to(
         av_ogg_to_mp4(data)
       } else if probe_flv(ProbeData::new(data)) == probe_score_max {
         av_flv_to_mp4(data)
+      } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
+        av_mpegts_to_mp4(data)
       } else {
-        Err("remux: MP4 output supports only MP4, Matroska, Ogg or FLV input")
+        Err(
+          "remux: MP4 output supports only MP4, Matroska, Ogg, FLV or MPEG-TS input",
+        )
       }
     "flv" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {

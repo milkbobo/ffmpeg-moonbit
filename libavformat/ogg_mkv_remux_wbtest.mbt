@@ -190,7 +190,9 @@ test "remux: Ogg audio remux rejects unsupported input" {
   )
   assert_eq(
     av_remux_to(wav.finish(), output_format="mp4"),
-    Err("remux: MP4 output supports only MP4, Matroska, Ogg or FLV input"),
+    Err(
+      "remux: MP4 output supports only MP4, Matroska, Ogg, FLV or MPEG-TS input",
+    ),
   )
   let vorbis = ogg_mkv_test_vorbis_file()
   assert_eq(
