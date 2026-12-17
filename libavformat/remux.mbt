@@ -16,7 +16,7 @@
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
 /// Matroska/WebM, audio-only Opus/Vorbis from Ogg, and VP9/AV1 + Opus from
 /// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3/Opus from MP4, Matroska
-/// or MPEG-TS; Opus is Enhanced FLV), and AVI (H.264 + AAC/MP3 from MP4, Matroska/WebM or
+/// or MPEG-TS, plus audio-only Opus from Ogg; Opus is Enhanced FLV), and AVI (H.264 + AAC/MP3 from MP4, Matroska/WebM or
 /// MPEG-TS).
 
 ///|
@@ -504,8 +504,12 @@ pub fn av_remux_to(
         av_matroska_to_flv(data)
       } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
         av_mpegts_to_flv(data)
+      } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
+        av_ogg_to_flv(data)
       } else {
-        Err("remux: FLV output supports only MP4, Matroska or MPEG-TS input")
+        Err(
+          "remux: FLV output supports only MP4, Matroska, MPEG-TS or Ogg input",
+        )
       }
     "avi" =>
      if probe_mov(ProbeData::new(data)) == probe_score_max {

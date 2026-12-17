@@ -234,3 +234,50 @@ pub fn av_ogg_to_mpegts(data : Bytes) -> Result[Bytes, String] {
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
 }
+
+///|
+/// Stream-copy an Ogg Opus file into an audio-only Enhanced FLV file.
+fn ogg_remux_opus_flv(data : Bytes) -> Result[Bytes, String] {
+  let (demux, _) = match ogg_opus_remux_plan(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let head = demux.extradata
+  if head.length() < 19 {
+    return Err("remux: Ogg Opus stream has no OpusHead")
+  }
+  let out = flv_audio_header.to_array()
+  if flv_write_audio_tag(out, 0L, b"\x90Opus", head[:]) is Err(e) {
+    return Err(e)
+  }
+  let cfg : Array[Byte] = [
+    b'\x01', demux.channels.to_byte(), b'\x00', b'\x00', b'\x00',
+    (if demux.channels == 2 { 0x3 } else { 0x4 }).to_byte(),
+  ]
+  if flv_write_audio_tag(out, 0L, b"\x94Opus", Bytes::from_array(cfg)[:]) is Err(e) {
+    return Err(e)
+  }
+  let mut offset = 0L
+  for packet in demux.packets {
+    let parsed = match @opus_shared.opus_parse_packet(packet.data) {
+      Ok(v) => v
+      Err(e) => return Err("remux: invalid Opus packet: \{e}")
+    }
+    let pts = @libavutil.av_rescale(offset, 1000L, 48000L)
+    if flv_write_audio_tag(out, pts, b"\x91Opus", packet.data[:]) is Err(e) {
+      return Err(e)
+    }
+    offset += parsed.total_samples().to_int64()
+  }
+  Ok(Bytes::from_array(out))
+}
+
+///|
+/// Stream-copy an Ogg Opus file into an audio-only Enhanced FLV file.
+pub fn av_ogg_to_flv(data : Bytes) -> Result[Bytes, String] {
+  match ogg_remux_audio_kind(data) {
+    Some(RemuxOpus) => ogg_remux_opus_flv(data)
+    Some(RemuxVorbis) => Err("remux: FLV output supports Ogg Opus input only")
+    None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
+  }
+}
