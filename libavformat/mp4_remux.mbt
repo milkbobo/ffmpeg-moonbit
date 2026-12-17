@@ -233,11 +233,17 @@ pub fn av_mp4_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Remux an H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3 MP4 without re-encoding.
+/// Remux an H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3 MP4, or a single
+/// audio-only AAC/Opus/MP3/AC-3/E-AC-3 track, without re-encoding.
 pub fn av_mp4_remux(data : Bytes) -> Result[Bytes, String] {
   let movie = match av_mov_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if movie.tracks.length() == 1 &&
+    movie.tracks[0].media_type is Audio &&
+    movie.tracks[0].cenc_scheme == 0U {
+    return mp4_audio_only_remux(data, movie, movie.tracks[0])
   }
   let (vi, _) = match mp4_remux_tracks(movie) {
     Ok(v) => v
@@ -247,5 +253,207 @@ pub fn av_mp4_remux(data : Bytes) -> Result[Bytes, String] {
     "h264" => mp4_remux_movie(data, movie, "h264", None)
     "hevc" => mp4_remux_movie(data, movie, "hevc", None)
     other => Err("remux: unsupported MP4 video codec '\{other}'")
+  }
+}
+
+///|
+/// Remux a single audio-only MP4 audio track (AAC/Opus/MP3/AC-3/E-AC-3)
+/// without re-encoding, preserving priming and trailing discard.
+fn mp4_audio_only_remux(
+  data : Bytes,
+  movie : Mp4Movie,
+  track : Mp4Track,
+) -> Result[Bytes, String] {
+  let codec = mp4_remux_audio_codec(track)
+  if codec == "" {
+    return Err("remux: MP4 supports only AAC, Opus, MP3, AC-3 and E-AC-3 audio")
+  }
+  if track.timescale == 0U || track.samples.length() == 0 {
+    return Err("remux: MP4 audio track needs a timescale and samples")
+  }
+  let rate = track.sample_rate.reinterpret_as_int()
+  let channels = track.channels.reinterpret_as_int()
+  if rate <= 0 || channels < 1 || channels > 7 {
+    return Err("remux: invalid MP4 audio parameters")
+  }
+  let samples = mp4_ts_samples(track)
+  if samples.length() == 0 {
+    return Err("remux: MP4 audio track has no samples")
+  }
+  let priming = track.skip_samples
+  let discard = mov_audio_tail_discard(movie, track)
+  match codec {
+    "opus" => {
+      let head = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: MP4 Opus track has no OpusHead")
+      }
+      let parsed = match @libavcodec.opus_parse_head(head) {
+        Ok(v) => v
+        Err(_) => return Err("remux: MP4 Opus track has no valid OpusHead")
+      }
+      if parsed.channels < 1 || parsed.channels > 2 {
+        return Err("remux: MP4 Opus supports only mono or stereo audio")
+      }
+      let pre_skip = if priming > 0 { priming } else { parsed.pre_skip }
+      let input_rate = if parsed.input_sample_rate > 0U {
+        parsed.input_sample_rate.reinterpret_as_int()
+      } else {
+        48000
+      }
+      let mux = match
+        mp4_opus_muxer_new(
+          channels=parsed.channels,
+          pre_skip=pre_skip,
+          input_sample_rate=input_rate,
+          timescale=48000,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let mut total = 0L
+      for sample in samples {
+        let payload = match mp4_remux_sample(data, sample) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        let parsed_packet = match @opus_shared.opus_parse_packet(payload) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        total += parsed_packet.total_samples().to_int64()
+        if mux.write_packet(payload) is Err(e) {
+          return Err(e)
+        }
+      }
+      let valid = total - pre_skip.to_int64() - discard.to_int64()
+      if valid <= 0L {
+        return Err("remux: MP4 Opus track has no presentation samples")
+      }
+      mux.finish_trimmed(valid)
+    }
+    "aac" => {
+      let asc = match track.extradata {
+        Some(v) => v
+        None => return Err("remux: MP4 AAC track has no AudioSpecificConfig")
+      }
+      let config = asc
+      let entry = mp4_av_aac_entry(rate, channels, config~)
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          rate,
+          channels,
+          priming=priming,
+          audio_discard_padding=discard,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for sample in samples {
+        let payload = match mp4_remux_sample(data, sample) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if sample.duration == 0U || sample.duration > 2147483647U {
+          return Err("remux: invalid MP4 audio sample duration")
+        }
+        if mux.write_packet(
+          payload,
+          duration=sample.duration.reinterpret_as_int(),
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "mp3" => {
+      let mux = match
+        mp4_mp3_muxer_new(
+          rate,
+          channels=channels,
+          timescale=track.timescale.reinterpret_as_int(),
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      // `Mp4Mp3Muxer` has no priming/discard fields; preserve sample
+      // durations and payloads directly.
+      for sample in samples {
+        let payload = match mp4_remux_sample(data, sample) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if sample.duration == 0U || sample.duration > 2147483647U {
+          return Err("remux: invalid MP4 audio sample duration")
+        }
+        if mux.write_packet(
+          payload,
+          duration=sample.duration.reinterpret_as_int(),
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "ac3" | "eac3" => {
+      let first = match mp4_remux_sample(data, samples[0]) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let hdr = match @libavcodec.ac3_parse_header(first) {
+        Ok(v) => v
+        Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+      }
+      let entry = if codec == "ac3" {
+        if hdr.bitstream_id > 10 {
+          return Err("remux: E-AC-3 frame in an AC-3 track")
+        }
+        mp4_ac3_entry(hdr)
+      } else {
+        if hdr.bitstream_id <= 10 || hdr.frame_type == 1 {
+          return Err("remux: frame is not an independent E-AC-3 frame")
+        }
+        mp4_eac3_entry(hdr)
+      }
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          rate,
+          channels,
+          priming=priming,
+          audio_discard_padding=discard,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for sample in samples {
+        let payload = match mp4_remux_sample(data, sample) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if sample.duration == 0U || sample.duration > 2147483647U {
+          return Err("remux: invalid MP4 audio sample duration")
+        }
+        if mux.write_packet(
+          payload,
+          duration=sample.duration.reinterpret_as_int(),
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ =>
+      return Err(
+        "remux: MP4 supports only AAC, Opus, MP3, AC-3 and E-AC-3 audio",
+      )
   }
 }
