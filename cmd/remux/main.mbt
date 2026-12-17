@@ -19,8 +19,8 @@
 /// MPEG-TS input with one H.264/HEVC video track and
 /// optional AAC/AC-3/E-AC-3/MP3/Opus audio (or audio-only
 /// Opus/AAC/AC-3/E-AC-3/MP3);
-/// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3 or audio-only
-/// AAC/Opus/MP3/AC-3/E-AC-3, also accepts
+/// MP4 same-container rewrite supports H.264/HEVC/VP9/AV1 +
+/// AAC/Opus/MP3/AC-3/E-AC-3 or audio-only AAC/Opus/MP3/AC-3/E-AC-3, also accepts
 /// Matroska/WebM with one H.264/HEVC video track and optional AAC/Opus/MP3/
 /// AC-3/E-AC-3 audio or audio-only Matroska/WebM AAC/Opus/MP3/AC-3/E-AC-3,
 /// FLV H.264/HEVC + AAC/MP3/Opus or audio-only FLV

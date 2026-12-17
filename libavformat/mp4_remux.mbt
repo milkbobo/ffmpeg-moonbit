@@ -1,6 +1,6 @@
 ///|
-/// MP4 remux helpers for one H.264 or HEVC video track plus one AAC, Opus,
-/// MP3, AC-3 or E-AC-3 audio track. Coded samples, keyframes, relative DTS/CTS,
+/// MP4 remux helpers for one H.264, HEVC, VP9 or AV1 video track plus one
+/// AAC, Opus, MP3, AC-3 or E-AC-3 audio track. Coded samples, keyframes, relative DTS/CTS,
 /// audio priming, file-level tags and chapters are preserved. The output
 /// timeline starts at the first displayed video frame. Per-stream tags are
 /// not retained.
@@ -52,6 +52,10 @@ fn mp4_remux_video_codec(track : Mp4Track) -> String {
     track.codec == "hvc1" ||
     track.codec == "hev1" {
     "hevc"
+  } else if track.codec_id == "vp9" || track.codec == "vp09" {
+    "vp9"
+  } else if track.codec_id == "av1" || track.codec == "av01" {
+    "av1"
   } else {
     ""
   }
@@ -119,9 +123,20 @@ fn mp4_remux_movie(
   if video.timescale == 0U || audio.timescale == 0U {
     return Err("remux: MP4 track has no timescale")
   }
-  let avcc = match video.extradata {
+  let mut avcc = match video.extradata {
     Some(v) => v
     None => return Err("remux: MP4 video track has no codec configuration")
+  }
+  if video_codec == "vp9" {
+    // `av_mov_open` keeps the four normalized vpcC fields; rebuild a v1
+    // vpcC payload for the sample entry with the default BT.709 colour
+    // fields and an empty codec initialization record.
+    if avcc.length() < 4 {
+      return Err("remux: MP4 VP9 track has an invalid vpcC")
+    }
+    avcc = Bytes::from_array([
+      avcc[0], 0, 0, 0, avcc[1], avcc[2], avcc[3], 2, 2, 2, 0, 0,
+    ])
   }
   let audio_entry = match audio_codec {
     "ac3" | "eac3" => {
@@ -233,7 +248,7 @@ pub fn av_mp4_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Remux an H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3 MP4, or a single
+/// Remux an H.264/HEVC/VP9/AV1 + AAC/Opus/MP3/AC-3/E-AC-3 MP4, or a single
 /// audio-only AAC/Opus/MP3/AC-3/E-AC-3 track, without re-encoding.
 pub fn av_mp4_remux(data : Bytes) -> Result[Bytes, String] {
   let movie = match av_mov_open(data) {
@@ -252,6 +267,8 @@ pub fn av_mp4_remux(data : Bytes) -> Result[Bytes, String] {
   match mp4_remux_video_codec(movie.tracks[vi]) {
     "h264" => mp4_remux_movie(data, movie, "h264", None)
     "hevc" => mp4_remux_movie(data, movie, "hevc", None)
+    "vp9" => mp4_remux_movie(data, movie, "vp9", None)
+    "av1" => mp4_remux_movie(data, movie, "av1", None)
     other => Err("remux: unsupported MP4 video codec '\{other}'")
   }
 }
