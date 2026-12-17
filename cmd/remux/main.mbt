@@ -23,7 +23,7 @@
 /// AAC/Opus/MP3/AC-3/E-AC-3 or audio-only AAC/Opus/MP3/AC-3/E-AC-3, also accepts
 /// Matroska/WebM with one H.264/HEVC video track and optional AAC/Opus/MP3/
 /// AC-3/E-AC-3 audio or audio-only Matroska/WebM AAC/Opus/MP3/AC-3/E-AC-3,
-/// FLV H.264/HEVC + AAC/MP3/Opus or audio-only FLV
+/// FLV H.264/HEVC/VP9/AV1 + AAC/MP3/Opus or audio-only FLV
 /// AAC/MP3/Opus, MPEG-TS H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus (or audio-only Opus/AAC/AC-3/E-AC-3/MP3), and
 /// audio-only Ogg Opus

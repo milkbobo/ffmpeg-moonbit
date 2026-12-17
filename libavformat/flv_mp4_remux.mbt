@@ -1,6 +1,6 @@
 ///|
-/// FLV to MP4 stream-copy remux: one H.264/HEVC video track plus one AAC,
-/// MP3 or Opus audio track. Coded samples, keyframes, B-frame presentation
+/// FLV to MP4 stream-copy remux: one H.264/HEVC/VP9/AV1 video track plus one
+/// AAC, MP3 or Opus audio track. Coded samples, keyframes, B-frame presentation
 /// timestamps, audio priming and onMetaData tags are preserved.
 
 ///|
@@ -32,9 +32,11 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
     None => return Err("remux: MP4 remux requires a video and an audio track")
   }
   let video_codec = match video.codec {
-    "h264" | "hevc" => video.codec
+    "h264" | "hevc" | "vp9" | "av1" => video.codec
     other =>
-      return Err("remux: MP4 supports only H.264 and HEVC video, found \{other}")
+      return Err(
+        "remux: MP4 supports only H.264, HEVC, VP9 and AV1 video, found \{other}",
+      )
   }
   let params = codec_parameters_from_extradata(
     video.codec,
@@ -48,6 +50,27 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
   let height = params.height
   if width <= 0 || height <= 0 {
     return Err("remux: FLV video track has no dimensions")
+  }
+  let video_config = if video_codec == "vp9" {
+    if video.extradata.length() == 0 {
+      Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0])
+    } else if video.extradata.length() == 4 {
+      let e = video.extradata
+      Bytes::from_array([
+        e[0], 0, 0, 0, e[1], e[2], e[3], 2, 2, 2, 0, 0,
+      ])
+    } else if video.extradata.length() >= 8 {
+      video.extradata
+    } else {
+      return Err("remux: FLV VP9 track has an invalid vpcC")
+    }
+  } else if video_codec == "av1" {
+    if video.extradata.length() < 4 || av1c_parse(video.extradata) is None {
+      return Err("remux: FLV AV1 track has an invalid av1C")
+    }
+    video.extradata
+  } else {
+    video.extradata
   }
   if audio.sample_rate <= 0 || audio.channels < 1 || audio.channels > 7 {
     return Err("remux: invalid FLV audio parameters")
@@ -84,7 +107,7 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
     mp4_av_muxer_new(
       width,
       height,
-      video.extradata,
+      video_config,
       audio.sample_rate,
       audio.channels,
       aac_priming=audio.priming,
