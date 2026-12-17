@@ -1,7 +1,8 @@
 ///|
-/// Audio-only Ogg Opus/Vorbis stream-copy remux into WebM or Matroska.
-/// Packet payloads, Opus pre-skip/end trim, Vorbis Xiph headers and the
-/// presentation length are preserved; Ogg comment tags are not carried.
+/// Audio-only Ogg Opus/Vorbis stream-copy remux into WebM or Matroska (and
+/// Ogg Opus into MP4). Packet payloads, Opus pre-skip/end trim, Vorbis Xiph
+/// headers and the presentation length are preserved; Ogg comment tags are
+/// not carried.
 
 ///|
 priv enum OggRemuxAudio {
@@ -39,7 +40,9 @@ fn ogg_remux_audio_kind(data : Bytes) -> OggRemuxAudio? {
 }
 
 ///|
-fn ogg_remux_opus(data : Bytes, doctype : String) -> Result[Bytes, String] {
+/// Validate an Ogg Opus stream for audio-only remux and compute its
+/// presentation length (total packet samples minus pre-skip and end trim).
+fn ogg_opus_remux_plan(data : Bytes) -> Result[(OggOpusDemux, Int64), String] {
   let demux = match av_ogg_opus_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
@@ -49,6 +52,29 @@ fn ogg_remux_opus(data : Bytes, doctype : String) -> Result[Bytes, String] {
   }
   if demux.packets.length() == 0 {
     return Err("remux: Ogg Opus stream has no packets")
+  }
+  let mut total_samples = 0L
+  for packet in demux.packets {
+    let parsed = match @opus_shared.opus_parse_packet(packet.data) {
+      Ok(v) => v
+      Err(e) => return Err("remux: invalid Opus packet: \{e}")
+    }
+    total_samples += parsed.total_samples().to_int64()
+  }
+  let valid_frames = total_samples -
+    demux.pre_skip.to_int64() -
+    demux.end_trim.to_int64()
+  if valid_frames <= 0L {
+    return Err("remux: Ogg Opus stream has no presentation samples")
+  }
+  Ok((demux, valid_frames))
+}
+
+///|
+fn ogg_remux_opus(data : Bytes, doctype : String) -> Result[Bytes, String] {
+  let (demux, valid_frames) = match ogg_opus_remux_plan(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
   }
   let input_rate = if demux.input_sample_rate > 0 {
     demux.input_sample_rate
@@ -66,22 +92,40 @@ fn ogg_remux_opus(data : Bytes, doctype : String) -> Result[Bytes, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let mut total_samples = 0L
   for packet in demux.packets {
-    let parsed = match @opus_shared.opus_parse_packet(packet.data) {
-      Ok(v) => v
-      Err(e) => return Err("remux: invalid Opus packet: \{e}")
-    }
-    total_samples += parsed.total_samples().to_int64()
     if mux.write_packet(packet.data) is Err(e) {
       return Err(e)
     }
   }
-  let valid_frames = total_samples -
-    demux.pre_skip.to_int64() -
-    demux.end_trim.to_int64()
-  if valid_frames <= 0L {
-    return Err("remux: Ogg Opus stream has no presentation samples")
+  mux.finish_trimmed(valid_frames)
+}
+
+///|
+fn ogg_remux_opus_mp4(data : Bytes) -> Result[Bytes, String] {
+  let (demux, valid_frames) = match ogg_opus_remux_plan(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let input_rate = if demux.input_sample_rate > 0 {
+    demux.input_sample_rate
+  } else {
+    48000
+  }
+  let mux = match
+    mp4_opus_muxer_new(
+      channels=demux.channels,
+      pre_skip=demux.pre_skip,
+      input_sample_rate=input_rate,
+      timescale=48000,
+      language="und",
+    ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  for packet in demux.packets {
+    if mux.write_packet(packet.data) is Err(e) {
+      return Err(e)
+    }
   }
   mux.finish_trimmed(valid_frames)
 }
@@ -140,6 +184,17 @@ pub fn av_ogg_to_webm(data : Bytes) -> Result[Bytes, String] {
   match ogg_remux_audio_kind(data) {
     Some(RemuxOpus) => ogg_remux_opus(data, "webm")
     Some(RemuxVorbis) => ogg_remux_vorbis(data, "webm")
+    None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
+  }
+}
+
+///|
+/// Stream-copy an Ogg Opus file into audio-only MP4 (`Opus` sample entry
+/// with dOps pre-skip and an edit-list trim).
+pub fn av_ogg_to_mp4(data : Bytes) -> Result[Bytes, String] {
+  match ogg_remux_audio_kind(data) {
+    Some(RemuxOpus) => ogg_remux_opus_mp4(data)
+    Some(RemuxVorbis) => Err("remux: MP4 output supports Ogg Opus input only")
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
 }

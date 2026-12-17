@@ -114,7 +114,9 @@ pub fn mp4_opus_entry(
   mp4_u16(body, 16)
   mp4_u16(body, 0)
   mp4_u16(body, 0)
-  mp4_u32(body, (input_sample_rate << 16).reinterpret_as_uint())
+  // Opus-in-ISOBMFF: the sample entry's rate is the 48 kHz decode rate
+  // (movenc writes 48000); the original source rate lives in dOps.
+  mp4_u32(body, (48000 << 16).reinterpret_as_uint())
   body.append(mp4_opus_dops(channels, pre_skip, input_sample_rate))
   mp4_box("Opus", body)
 }
@@ -126,10 +128,54 @@ fn Mp4OpusMuxer::entry(self : Mp4OpusMuxer) -> Array[Byte] {
 
 ///|
 pub fn Mp4OpusMuxer::finish(self : Mp4OpusMuxer) -> Bytes {
+  self.serialize(None)
+}
+
+///|
+/// Finish with the exact presentation length in samples per channel at
+/// 48 kHz.  An `edts`/`elst` edit list skips the pre-skip and ends at
+/// `valid_samples`, so the padding after the last kept sample is trimmed on
+/// read-back; the media duration stays the full coded length.
+pub fn Mp4OpusMuxer::finish_trimmed(
+  self : Mp4OpusMuxer,
+  valid_samples : Int64,
+) -> Result[Bytes, String] {
+  let mut total = 0L
+  for d in self.durations {
+    total += d.to_int64()
+  }
+  let skip = self.pre_skip.to_int64()
+  if valid_samples <= 0L || total < skip || valid_samples > total - skip {
+    return Err(
+      "EINVAL: MP4 Opus presentation length exceeds packet data or is empty",
+    )
+  }
+  Ok(self.serialize(Some(valid_samples)))
+}
+
+///|
+fn Mp4OpusMuxer::serialize(
+  self : Mp4OpusMuxer,
+  valid_samples : Int64?,
+) -> Bytes {
   let sample_count = self.packets.length()
   let mut total_duration = 0
   for d in self.durations {
     total_duration = total_duration + d
+  }
+  let movie_duration = match valid_samples {
+    Some(valid) =>
+      ((valid * self.timescale.to_int64() + 24000L) / 48000L).to_int()
+    None => total_duration
+  }
+  let edts : Array[Byte] = match valid_samples {
+    Some(_) => {
+      let skip = ((self.pre_skip.to_int64() * self.timescale.to_int64() +
+        24000L) /
+        48000L).to_int()
+      mp4_edit_list(skip, skip + movie_duration, self.timescale, self.timescale)
+    }
+    None => []
   }
   let data : Array[Byte] = []
   for packet in self.packets {
@@ -151,7 +197,7 @@ pub fn Mp4OpusMuxer::finish(self : Mp4OpusMuxer) -> Bytes {
   mp4_u32(mvhd_body, 0U)
   mp4_u32(mvhd_body, 0U)
   mp4_u32(mvhd_body, self.timescale.reinterpret_as_uint())
-  mp4_u32(mvhd_body, total_duration.reinterpret_as_uint())
+  mp4_u32(mvhd_body, movie_duration.reinterpret_as_uint())
   mp4_u32(mvhd_body, 0x00010000U)
   mp4_u16(mvhd_body, 0x0100)
   mp4_u16(mvhd_body, 0)
@@ -170,7 +216,7 @@ pub fn Mp4OpusMuxer::finish(self : Mp4OpusMuxer) -> Bytes {
   mp4_u32(tkhd_body, 0U)
   mp4_u32(tkhd_body, 1U)
   mp4_u32(tkhd_body, 0U)
-  mp4_u32(tkhd_body, total_duration.reinterpret_as_uint())
+  mp4_u32(tkhd_body, movie_duration.reinterpret_as_uint())
   for _ in 0..<2 {
     mp4_u32(tkhd_body, 0U)
   }
@@ -264,7 +310,7 @@ pub fn Mp4OpusMuxer::finish(self : Mp4OpusMuxer) -> Bytes {
   let stbl = mp4_box("stbl", mp4_cat([stsd, stts, stsc, stsz, stco]))
   let minf = mp4_box("minf", mp4_cat([smhd, dinf, stbl]))
   let mdia = mp4_box("mdia", mp4_cat([mdhd, hdlr, minf]))
-  let trak = mp4_box("trak", mp4_cat([tkhd, mdia]))
+  let trak = mp4_box("trak", mp4_cat([tkhd, edts, mdia]))
   let moov = mp4_box("moov", mp4_cat([mvhd, trak]))
   Bytes::from_array(mp4_cat([ftyp, mdat, moov]))
 }

@@ -8,7 +8,8 @@
 /// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis and also accepts MP4 input with one
 /// H.264/HEVC/VP9/AV1 video track and optional AAC/Opus/MP3/AC-3/E-AC-3
 /// audio;
-/// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3; WebM accepts MP4
+/// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3 and audio-only Ogg
+/// Opus input; WebM accepts MP4
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or
 /// Vorbis audio (audio-only Matroska/WebM audio accepts Opus or Vorbis), and
 /// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input. The output

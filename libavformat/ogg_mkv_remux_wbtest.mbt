@@ -188,4 +188,60 @@ test "remux: Ogg audio remux rejects unsupported input" {
     av_remux_to(wav.finish(), output_format="webm"),
     Err("remux: WebM output supports only MP4, Matroska or Ogg input"),
   )
+  assert_eq(
+    av_remux_to(wav.finish(), output_format="mp4"),
+    Err("remux: MP4 output supports only MP4 or Ogg input"),
+  )
+  let vorbis = ogg_mkv_test_vorbis_file()
+  assert_eq(
+    av_ogg_to_mp4(vorbis),
+    Err("remux: MP4 output supports Ogg Opus input only"),
+  )
+  assert_eq(
+    av_remux_to(vorbis, output_format="mp4"),
+    Err("remux: MP4 output supports Ogg Opus input only"),
+  )
+}
+
+///|
+test "remux: Ogg Opus to MP4 keeps pre-skip, edit-list trim and PCM" {
+  let packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
+  let mux = ogg_opus_muxer_new(
+    channels=1,
+    pre_skip=312,
+    input_sample_rate=44100,
+    serial=0x1357,
+  ).unwrap()
+  for _ in 0..<20 {
+    mux.write_packet(packet).unwrap()
+  }
+  let ogg = mux.finish_trimmed(18000L).unwrap()
+  let source = decode_audio_file(ogg)
+  assert_eq(source.codec_id(), "opus")
+  assert_eq(source.samples()[0].length(), 18000)
+  for format in ["mp4", "m4v"] {
+    let output = av_remux_to(ogg, output_format=format).unwrap()
+    let movie = av_mov_open(output).unwrap()
+    assert_eq(movie.tracks.length(), 1)
+    let track = movie.tracks[0]
+    assert_eq(track.codec, "Opus")
+    assert_eq(track.sample_rate, 48000U)
+    assert_eq(track.channels, 1U)
+    assert_eq(track.skip_samples, 312)
+    assert_eq(track.duration, 18000UL)
+    assert_eq(track.samples.length(), 20)
+    let head = @libavcodec.opus_parse_head(track.extradata.unwrap()).unwrap()
+    assert_eq(head.pre_skip, 312)
+    assert_eq(head.input_sample_rate, 44100U)
+    let decoded = decode_audio_file(output)
+    assert_eq(decoded.codec_id(), "opus")
+    assert_eq(decoded.sample_rate(), 48000)
+    assert_eq(decoded.channels(), 1)
+    assert_eq(decoded.samples()[0].length(), 18000)
+    ogg_mkv_test_audio_equal(source, decoded)
+  }
+  assert_true(
+    mp4_opus_muxer_new(channels=1, pre_skip=312).unwrap().finish_trimmed(0L)
+    is Err(_),
+  )
 }

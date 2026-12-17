@@ -39,7 +39,7 @@ moon run --target wasm cmd/decode-audio -- demo/sample.mp4 --output audio.wav --
 moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
 ```
 
-以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 也可将 H.264/HEVC MP4 换封装为 MPEG-TS 或 Matroska，将 VP9/AV1 + Opus/Vorbis 的 MP4 或 Matroska/WebM 换封装为 WebM，也支持把 Ogg Opus/Vorbis 音频换封装为 WebM 或 Matroska。MP4 → Matroska 支持 H.264/HEVC 视频与可选 AAC/Opus/MP3/AC-3/E-AC-3 音频；WebM 输出支持 VP9/AV1 视频与可选 Opus/Vorbis 音频，纯音频也支持 Opus 与 Vorbis。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
+以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 也可将 H.264/HEVC MP4 换封装为 MPEG-TS 或 Matroska，将 VP9/AV1 + Opus/Vorbis 的 MP4 或 Matroska/WebM 换封装为 WebM，也支持把 Ogg Opus/Vorbis 音频换封装为 WebM 或 Matroska，Ogg Opus 音频还可换封装为 MP4。MP4 → Matroska 支持 H.264/HEVC 视频与可选 AAC/Opus/MP3/AC-3/E-AC-3 音频；WebM 输出支持 VP9/AV1 视频与可选 Opus/Vorbis 音频，纯音频也支持 Opus 与 Vorbis。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
 
 ## 本地构建
 
@@ -93,7 +93,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | MPEG 音频 Layer I/II/III | 支持裸 MP1、MP2、MP3、MPEG-TS 音轨（PMT 类型 `0x03`、`0x04`）和 IEC 61937 音频（裸 `.spdif`、WAV、Wave64）。裸 MP3 读取 Xing/Info 中的 LAME 延迟与填充信息，导出 PCM 时裁掉首尾填充 | 支持 MP2 和 MP3 编码：MP3 可导出带 Xing/Info 帧（含 LAME 延迟与填充）和可选 ID3v2.3/2.4 标签、封面、ID3v1 尾标签的 `.mp3` 文件，MP2 导出为裸流；MP1、MP2 和 MP3 连续帧可重封装为 `.spdif` |
 | FLAC | 支持原生 `.flac`、WAV 和 Wave64（标签 `0xF1AC`）的逐帧解复用与 CRC 校验（含 `PICTURE` 封面与 Vorbis 评论读取），也支持 Ogg、MP4 和 Matroska 等容器内的 FLAC 音轨解码 | 支持原生 `.flac` 容器封装写入（`FlacMuxer` / `DecodedAudio::to_flac`，含 `STREAMINFO` 回填、`VORBIS_COMMENT`、内嵌 `PICTURE` 封面、`SEEKTABLE` 与 `PADDING`，经 FFmpeg 9.0.3 验证无损逐字节一致），也可导出 16/24/32 位 CAF、Ogg、WAV、Wave64、MP4 和 Matroska FLAC |
 | ALAC | 支持 MP4、CAF 和 Matroska 解码 | 支持 16/24/32 位单声道或立体声 MP4、CAF 和 Matroska 导出 |
-| Opus | 支持 Ogg 和 MPEG-TS 中的单声道、立体声及标准多声道映射，保留 5.1、7.1 的 WAV 声道布局。支持 WebM 和 Matroska 回读 | 支持单声道和立体声编码，导出 Ogg、CAF、WebM、Matroska 或 MPEG-TS |
+| Opus | 支持 Ogg 和 MPEG-TS 中的单声道、立体声及标准多声道映射，保留 5.1、7.1 的 WAV 声道布局。支持 WebM 和 Matroska 回读 | 支持单声道和立体声编码，导出 Ogg、CAF、WebM、Matroska 或 MPEG-TS；支持 Opus-in-MP4 写出（`Mp4OpusMuxer`，dOps pre-skip 与 `edts`/`elst` 精确裁剪）与 Ogg Opus 换封装为 MP4/WebM/Matroska |
 | APE（Monkey's Audio） | 支持读取 v3.80–3.99 文件及解码 | 未实现 |
 | TTA（True Audio） | 支持未加密的原生 `.tta`，8/16/24 位无损解码，可校验文件头、寻址表和压缩帧的 CRC | 支持写入 8/16/24 位原生 `.tta` |
 | TAK（Tom's lossless Audio Kompressor） | 支持原生 `.tak` 的 16 位单声道和立体声无损解码，可校验元数据、帧头与帧负载 CRC；FATE `luckynight-partial.tak` 与 FFmpeg PCM 逐字节一致 | 未实现 |
@@ -213,7 +213,7 @@ MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP
 
 ### 重封装与按时间 seek
 
-`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC/VP9/AV1 + AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth；MP4 输入也可换封装为 MKV（H.264/HEVC/VP9/AV1 + 可选 AAC/Opus/MP3/AC-3/E-AC-3，单视频轨 MP4 写成纯视频 MKV），保留 B 帧呈现时间、音轨 priming（CodecDelay/DiscardPadding）、文件级标签与章节，时间轴归零到最早呈现时间。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。MP4 或 Matroska/WebM 的 VP9/AV1 视频与 Opus/Vorbis 音频也可换封装为 WebM（纯视频输入写成纯视频 WebM，保留 av1C、Vorbis CodecPrivate、语言与 Opus pre-skip/discard padding）；Matroska/WebM 的纯 Vorbis 音轨也可写出为 WebM（保留 Xiph CodecPrivate、时间戳与语言，不保留源 DiscardPadding）；Ogg Opus 与 Ogg Vorbis 音频可换封装为 WebM 或 Matroska（保留 Opus pre-skip 与尾部裁剪、Vorbis Xiph 头与时间戳，Ogg Vorbis 的末尾裁剪写成 DiscardPadding；Ogg 评论标签不保留，Opus 仅支持单声道/立体声）；WebM 输出接受 MP4、Matroska/WebM 或 Ogg 输入。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧；Ogg Vorbis/FLAC/Speex/Opus 音频包与 Ogg/Theora 关键帧也支持 seek，其中 Vorbis 按回溯得到的每包起始时间戳定位。
+`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC/VP9/AV1 + AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth；MP4 输入也可换封装为 MKV（H.264/HEVC/VP9/AV1 + 可选 AAC/Opus/MP3/AC-3/E-AC-3，单视频轨 MP4 写成纯视频 MKV），保留 B 帧呈现时间、音轨 priming（CodecDelay/DiscardPadding）、文件级标签与章节，时间轴归零到最早呈现时间。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。MP4 或 Matroska/WebM 的 VP9/AV1 视频与 Opus/Vorbis 音频也可换封装为 WebM（纯视频输入写成纯视频 WebM，保留 av1C、Vorbis CodecPrivate、语言与 Opus pre-skip/discard padding）；Matroska/WebM 的纯 Vorbis 音轨也可写出为 WebM（保留 Xiph CodecPrivate、时间戳与语言，不保留源 DiscardPadding）；Ogg Opus 与 Ogg Vorbis 音频可换封装为 WebM 或 Matroska（保留 Opus pre-skip 与尾部裁剪、Vorbis Xiph 头与时间戳，Ogg Vorbis 的末尾裁剪写成 DiscardPadding；Ogg 评论标签不保留，Opus 仅支持单声道/立体声）；Ogg Opus 音频还可换封装为纯音频 MP4（`Opus`/`dOps`，pre-skip 与尾部裁剪写成 `edts`/`elst` 编辑列表）；WebM 输出接受 MP4、Matroska/WebM 或 Ogg 输入，MP4 输出接受 MP4 或 Ogg 输入（Ogg 仅 Opus）。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧；Ogg Vorbis/FLAC/Speex/Opus 音频包与 Ogg/Theora 关键帧也支持 seek，其中 Vorbis 按回溯得到的每包起始时间戳定位。
 
 ```sh
 moon run --target wasm cmd/remux -- input.mkv --output output.mkv
