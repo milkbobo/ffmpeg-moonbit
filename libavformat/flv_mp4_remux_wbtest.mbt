@@ -98,7 +98,7 @@ test "remux: FLV HEVC+AAC to MP4 keeps packets and PCM" {
 }
 
 ///|
-test "remux: FLV without audio is rejected by the MP4 remux" {
+test "remux: FLV without audio writes a video-only MP4" {
   let source = flv_ref_bytes(flv_ref_h264_aac)
   let file = av_flv_open(source).unwrap()
   let video = file.video.unwrap()
@@ -107,9 +107,17 @@ test "remux: FLV without audio is rejected by the MP4 remux" {
   mux.write_video(packet.data, packet.dts, pts_ms=packet.pts, keyframe=true)
     .unwrap()
   let video_only = mux.finish()
+  let output = av_flv_to_mp4(video_only).unwrap()
+  let movie = av_mov_open(output).unwrap()
+  assert_eq(movie.tracks.length(), 1)
+  assert_eq(mp4_remux_video_codec(movie.tracks[0]), "h264")
+  assert_eq(movie.tracks[0].width, 160)
+  assert_eq(movie.tracks[0].height, 120)
+  assert_eq(movie.tracks[0].extradata.unwrap(), video.extradata)
+  assert_eq(movie.tracks[0].samples.length(), 1)
   assert_eq(
-    av_flv_to_mp4(video_only),
-    Err("remux: MP4 remux requires a video and an audio track"),
+    mp4_remux_sample(output, movie.tracks[0].samples[0]).unwrap(),
+    packet.data,
   )
   assert_eq(
     av_flv_to_mp4(b"not an flv"),

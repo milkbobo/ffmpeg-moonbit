@@ -15,8 +15,8 @@ fn flv_mp4_be32(data : Bytes) -> UInt32 {
 }
 
 ///|
-/// Stream-copy an FLV file (H.264/HEVC + AAC/MP3/Opus, or audio-only
-/// AAC/MP3/Opus) into MP4.
+/// Stream-copy an FLV file (H.264/HEVC/VP9/AV1 + AAC/MP3/Opus,
+/// audio-only AAC/MP3/Opus, or video-only H.264/HEVC/VP9/AV1) into MP4.
 pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v
@@ -26,10 +26,6 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
   let video = match file.video {
     Some(v) => v
     None => return Err("remux: FLV has no video track")
-  }
-  let audio = match file.audio {
-    Some(v) => v
-    None => return Err("remux: MP4 remux requires a video and an audio track")
   }
   let video_codec = match video.codec {
     "h264" | "hevc" | "vp9" | "av1" => video.codec
@@ -51,26 +47,22 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
   if width <= 0 || height <= 0 {
     return Err("remux: FLV video track has no dimensions")
   }
-  let video_config = if video_codec == "vp9" {
-    if video.extradata.length() == 0 {
-      Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0])
-    } else if video.extradata.length() == 4 {
-      let e = video.extradata
-      Bytes::from_array([
-        e[0], 0, 0, 0, e[1], e[2], e[3], 2, 2, 2, 0, 0,
-      ])
-    } else if video.extradata.length() >= 8 {
-      video.extradata
-    } else {
-      return Err("remux: FLV VP9 track has an invalid vpcC")
+  let video_config = match flv_mp4_video_config(video, video_codec) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let audio = match file.audio {
+    Some(v) => v
+    None => {
+      return flv_video_only_to_mp4(
+        file,
+        video,
+        video_codec,
+        width,
+        height,
+        video_config,
+      )
     }
-  } else if video_codec == "av1" {
-    if video.extradata.length() < 4 || av1c_parse(video.extradata) is None {
-      return Err("remux: FLV AV1 track has an invalid av1C")
-    }
-    video.extradata
-  } else {
-    video.extradata
   }
   if audio.sample_rate <= 0 || audio.channels < 1 || audio.channels > 7 {
     return Err("remux: invalid FLV audio parameters")
@@ -353,5 +345,177 @@ fn flv_audio_only_to_mp4(data : Bytes) -> Result[Bytes, String] {
       return Err(
         "remux: MP4 supports only AAC, MP3 and Opus audio from FLV, found \{other}",
       )
+  }
+}
+
+///|
+/// Normalize the FLV video codec configuration for the MP4 sample entry.
+fn flv_mp4_video_config(
+  video : FlvVideoStream,
+  video_codec : String,
+) -> Result[Bytes, String] {
+  if video_codec == "vp9" {
+    if video.extradata.length() == 0 {
+      Ok(Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0]))
+    } else if video.extradata.length() == 4 {
+      let e = video.extradata
+      Ok(
+        Bytes::from_array([
+          e[0], 0, 0, 0, e[1], e[2], e[3], 2, 2, 2, 0, 0,
+        ]),
+      )
+    } else if video.extradata.length() >= 8 {
+      Ok(video.extradata)
+    } else {
+      Err("remux: FLV VP9 track has an invalid vpcC")
+    }
+  } else if video_codec == "av1" {
+    if video.extradata.length() < 4 || av1c_parse(video.extradata) is None {
+      return Err("remux: FLV AV1 track has an invalid av1C")
+    }
+    Ok(video.extradata)
+  } else {
+    Ok(video.extradata)
+  }
+}
+
+///|
+/// Stream-copy a video-only Enhanced FLV (H.264/HEVC/VP9/AV1) into MP4.
+/// The single-track writers do not carry FLV onMetaData tags.
+fn flv_video_only_to_mp4(
+  file : FlvFile,
+  video : FlvVideoStream,
+  video_codec : String,
+  width : Int32,
+  height : Int32,
+  config : Bytes,
+) -> Result[Bytes, String] {
+  let video_packets : Array[FlvPacket] = []
+  for packet in file.packets {
+    if packet.stream == 0 {
+      video_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: FLV video track has no packets")
+  }
+  let fallback_duration = if video.frame_rate_num > 0 &&
+    video.frame_rate_den > 0 {
+    let d = @libavutil.av_rescale(
+      video.frame_rate_den.to_int64(),
+      90000L,
+      video.frame_rate_num.to_int64(),
+    )
+    if d > 0L {
+      d
+    } else {
+      3000L
+    }
+  } else {
+    3000L
+  }
+  let durations : Array[Int32] = []
+  let keys : Array[Bool] = []
+  let cts_values : Array[Int32] = []
+  let mut last_gap = fallback_duration
+  for i, packet in video_packets {
+    let duration = if i + 1 < video_packets.length() {
+      let gap = (video_packets[i + 1].dts - packet.dts) * 90L
+      if gap > 0L {
+        gap
+      } else {
+        fallback_duration
+      }
+    } else {
+      last_gap
+    }
+    let cts = (packet.pts - packet.dts) * 90L
+    if duration > 2147483647L || cts < -2147483648L || cts > 2147483647L {
+      return Err("remux: FLV video timestamp exceeds 32-bit range")
+    }
+    durations.push(duration.to_int())
+    keys.push(packet.keyframe)
+    cts_values.push(cts.to_int())
+    if i + 1 < video_packets.length() {
+      last_gap = duration
+    }
+  }
+  match video_codec {
+    "h264" => {
+      let mux = match
+        mp4_h264_muxer_new(width, height, config, timescale=90000) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i, packet in video_packets {
+        if mux.write_packet(
+          packet.data,
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "hevc" => {
+      let mux = match
+        mp4_hevc_muxer_new(width, height, config, timescale=90000) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i, packet in video_packets {
+        if mux.write_packet(
+          packet.data,
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "vp9" => {
+      let mux = match
+        mp4_vp9_muxer_new(width, height, config, timescale=90000) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i, packet in video_packets {
+        if mux.write_packet(
+          packet.data,
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ => {
+      let mux = match
+        mp4_av1_muxer_new(width, height, config, timescale=90000) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i, packet in video_packets {
+        if mux.write_packet(
+          packet.data,
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
   }
 }

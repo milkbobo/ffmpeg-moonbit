@@ -19,8 +19,8 @@
 /// AAC/Opus/MP3/AC-3/E-AC-3 or video-only H.264/HEVC/VP9/AV1, plus
 /// H.264/HEVC + AAC/Opus/
 /// MP3/AC-3/E-AC-3 or audio-only AAC/Opus/MP3/AC-3/E-AC-3 from Matroska/WebM,
-/// H.264/HEVC/VP9/AV1 + AAC/MP3/Opus or
-/// audio-only AAC/MP3/Opus from FLV, H.264/HEVC +
+/// H.264/HEVC/VP9/AV1 + AAC/MP3/Opus, audio-only AAC/MP3/Opus or
+/// video-only H.264/HEVC/VP9/AV1 from FLV, H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS, or audio-only
 /// Opus/AAC/AC-3/E-AC-3/MP3 from MPEG-TS, or audio-only Opus from Ogg),
 /// WebM (VP9/AV1 + optional Opus
