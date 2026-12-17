@@ -223,6 +223,7 @@ restricted/format_encode/mp4_still_mux.mbt
 restricted/format_encode/mp4_subtitle_mux.mbt
 restricted/format_encode/mxf_mux_tags.mbt
 restricted/format_encode/ogg_flac_write.mbt
+restricted/format_encode/ogg_theora_mux.mbt
 restricted/format_encode/ogg_vorbis_mux.mbt
 restricted/format_encode/ogg_write.mbt
 restricted/format_encode/pcm_container_write.mbt

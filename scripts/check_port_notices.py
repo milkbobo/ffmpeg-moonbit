@@ -532,6 +532,12 @@ CHECKS = {
         "Permission is hereby granted, free of charge",
         'THE SOFTWARE IS PROVIDED "AS IS"',
     ],
+    "restricted/format_encode/ogg_theora_mux.mbt": [
+        "libavformat/oggenc.c",
+        "Copyright (c) 2007 Baptiste Coudurier",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavformat/mov_palette.mbt": [
        "libavformat/qtpalette.c",
        "Copyright (c) 2001 Fabrice Bellard",

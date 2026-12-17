@@ -82,7 +82,7 @@ fn ogg_theora_test_file() -> Bytes raise {
   for part in [
     ogg_theora_test_page(2, 0L, 0x1234, 0, [h0]),
     ogg_theora_test_page(0, 0L, 0x1234, 1, [h1, h2]),
-    ogg_theora_test_page(4, 0L, 0x1234, 2, [key]),
+    ogg_theora_test_page(4, 1L, 0x1234, 2, [key]),
   ] {
     for b in part {
       out.push(b)

@@ -280,7 +280,11 @@ pub fn av_ogg_theora_open(data : Bytes) -> Result[OggTheoraDemux, String] {
         if version < 0x030201 {
           iframe += 1L
         }
-        let last_pts = iframe + pframe
+        // Theora granules count the frame after the last packet on the page
+        // (oggenc.c writes pts + duration), so the last packet's frame number
+        // is `gptopts - 1`, matching theora_gptopts plus the demuxer's
+        // page-relative back count.
+        let last_pts = iframe + pframe - 1L
         for j, packet in page_packets {
           let back = (count - 1 - j).to_int64()
           let pts = last_pts - back
