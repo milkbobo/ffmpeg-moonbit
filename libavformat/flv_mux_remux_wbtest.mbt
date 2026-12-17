@@ -237,7 +237,7 @@ test "remux: FLV rejects unsupported tracks and non-MP4/Matroska input" {
   assert_eq(
     av_remux_to(wav.finish(), output_format="flv"),
     Err(
-      "remux: FLV output supports only MP4, Matroska, MPEG-TS, Ogg or FLV input",
+      "remux: FLV output supports only MP4, Matroska, MPEG-TS, Ogg, FLV or AVI input",
     ),
   )
 }
