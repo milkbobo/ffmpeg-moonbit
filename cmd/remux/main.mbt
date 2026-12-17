@@ -51,7 +51,7 @@
 /// AVI output supports one H.264 video
 /// track with optional one AAC/MP3
 /// audio track, a video-only H.264 track, or an audio-only AAC/MP3 track,
-/// from MP4, Matroska, MPEG-TS or AVI.
+/// from MP4, Matroska, MPEG-TS, FLV or AVI.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {

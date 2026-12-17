@@ -36,7 +36,7 @@
 /// AAC/MP3/Opus from MP4, Matroska, MPEG-TS or FLV, video-only
 /// H.264/HEVC/VP9/AV1 and audio-only Opus from Ogg; Opus and VP9/AV1 use
 /// Enhanced FLV), and AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
-/// from MP4, Matroska/WebM or MPEG-TS, plus AVI input rewritten in place).
+/// from MP4, Matroska/WebM, MPEG-TS or FLV, plus AVI input rewritten in place).
 
 ///|
 fn remux_mkv_duration(
@@ -554,11 +554,13 @@ pub fn av_remux_to(
         av_matroska_to_avi(data)
       } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
         av_mpegts_to_avi(data)
+      } else if probe_flv(ProbeData::new(data)) == probe_score_max {
+        av_flv_to_avi(data)
       } else if probe_avi(ProbeData::new(data)) == probe_score_max {
         av_avi_remux(data)
       } else {
         Err(
-          "remux: AVI output supports only MP4, Matroska, MPEG-TS or AVI input",
+          "remux: AVI output supports only MP4, Matroska, MPEG-TS, FLV or AVI input",
         )
       }
    other => Err("remux: unsupported output format '\{other}'")
