@@ -135,7 +135,7 @@ test "remux: video-only FLV to Matroska and invalid input" {
 }
 
 ///|
-fn flv_mkv_test_tag(
+fn flv_test_tag(
   out : Array[Byte],
   tag : Int32,
   timestamp : Int32,
@@ -163,7 +163,9 @@ fn flv_mkv_test_tag(
 }
 
 ///|
-test "remux: FLV H.264+MP3 to Matroska keeps MP3 frames and PCM" {
+/// Minimal FLV with one H.264 keyframe (from the baseline reference sample)
+/// and four MP3 frames, without an onMetaData script tag.
+fn flv_test_mp3_file() -> Bytes {
   let real = av_flv_open(flv_ref_bytes(flv_ref_h264_aac)).unwrap()
   let avcc = real.video.unwrap().extradata
   let h264 = real.packets.filter(p => p.stream == 0)[0]
@@ -179,22 +181,27 @@ test "remux: FLV H.264+MP3 to Matroska keeps MP3 frames and PCM" {
   for b in avcc {
     seq.push(b)
   }
-  flv_mkv_test_tag(out, 9, 0, seq)
+  flv_test_tag(out, 9, 0, seq)
   let video_body : Array[Byte] = [b'\x17', b'\x01', b'\x00', b'\x00', b'\x00']
   for b in h264.data {
     video_body.push(b)
   }
-  flv_mkv_test_tag(out, 9, 0, video_body)
+  flv_test_tag(out, 9, 0, video_body)
   let mut ts = 0
   for frame in frames {
     let body : Array[Byte] = [b'\x2f']
     for b in frame {
       body.push(b)
     }
-    flv_mkv_test_tag(out, 8, ts, body)
+    flv_test_tag(out, 8, ts, body)
     ts += 26
   }
-  let flv = Bytes::from_array(out)
+  Bytes::from_array(out)
+}
+
+///|
+test "remux: FLV H.264+MP3 to Matroska keeps MP3 frames and PCM" {
+  let flv = flv_test_mp3_file()
   let file = av_flv_open(flv).unwrap()
   let audio = file.audio.unwrap()
   assert_eq(audio.codec, "mp3")

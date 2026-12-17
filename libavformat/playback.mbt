@@ -7759,7 +7759,10 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
           Some(seed) => [seed]
           None =>
             if hevc_is_annexb(extradata) {
-              [extradata]
+              match playback_hevc_annexb_paramsets(extradata) {
+                Some(seed) => [seed]
+                None => []
+              }
             } else {
               []
             }
@@ -9141,5 +9144,62 @@ fn playback_mkv_audio_decoder(
       { dec: G726(dec), channels: 1, sample_rate: info.sample_rate, }
     }
     _ => AudioDecoder::open(info)
+  }
+}
+///|
+/// Keep only the VPS/SPS/PPS NAL units of an Annex B HEVC stream as a seed.
+/// An Annex B extradata from the TS demuxer carries the first access unit
+/// (parameter sets plus its slices), and the same payload is also delivered
+/// as the first packet; seeding the whole access unit would decode that
+/// picture twice and fail the batch decoder. Returns `None` when no
+/// parameter set is present.
+fn playback_hevc_annexb_paramsets(data : Bytes) -> Bytes? {
+  let n = data.length()
+  let prefix_starts : Array[Int32] = []
+  let data_starts : Array[Int32] = []
+  let mut i = 0
+  while i + 3 <= n {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 {
+      prefix_starts.push(i)
+      data_starts.push(i + 3)
+      i += 3
+    } else if i + 4 <= n &&
+      data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 0 &&
+      data[i + 3].to_int() == 1 {
+      prefix_starts.push(i)
+      data_starts.push(i + 4)
+      i += 4
+    } else {
+      i += 1
+    }
+  }
+  let out : Array[Byte] = []
+  for j, start in data_starts {
+    let end = if j + 1 < prefix_starts.length() {
+      prefix_starts[j + 1]
+    } else {
+      n
+    }
+    if start < end {
+      let nal_type = (data[start].to_int() >> 1) & 0x3F
+      if nal_type >= 32 && nal_type <= 34 {
+        out.push(b'\x00')
+        out.push(b'\x00')
+        out.push(b'\x00')
+        out.push(b'\x01')
+        for k = start; k < end; k = k + 1 {
+          out.push(data[k])
+        }
+      }
+    }
+  }
+  if out.length() == 0 {
+    None
+  } else {
+    Some(Bytes::from_array(out))
   }
 }

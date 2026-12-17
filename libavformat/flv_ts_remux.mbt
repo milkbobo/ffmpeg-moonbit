@@ -1,0 +1,147 @@
+///|
+/// FLV to MPEG-TS stream-copy remux: one H.264/HEVC video track plus
+/// optional AAC or MP3 audio. Video samples are converted from FLV's
+/// length-prefixed layout to Annex B, AAC access units are wrapped in ADTS,
+/// B-frame PTS/DTS and the 1.4 s MPEG-TS lead-in are preserved.
+
+///|
+fn flv_ts_be32(data : Bytes) -> UInt32 {
+  if data.length() < 4 {
+    return 0U
+  }
+  (data[0].to_uint() << 24) |
+  (data[1].to_uint() << 16) |
+  (data[2].to_uint() << 8) |
+  data[3].to_uint()
+}
+
+///|
+/// Stream-copy an FLV file (H.264/HEVC + optional AAC/MP3) into MPEG-TS.
+pub fn av_flv_to_mpegts(data : Bytes) -> Result[Bytes, String] {
+  let file = match av_flv_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let video = match file.video {
+    Some(v) => v
+    None => return Err("remux: FLV has no video track")
+  }
+  let video_codec = match video.codec {
+    "h264" | "hevc" => video.codec
+    other =>
+      return Err(
+        "remux: MPEG-TS supports only H.264 and HEVC video from FLV, found \{other}",
+      )
+  }
+  let video_packets : Array[FlvPacket] = []
+  let audio_packets : Array[FlvPacket] = []
+  for packet in file.packets {
+    if packet.stream == 0 {
+      video_packets.push(packet)
+    } else if packet.stream == 1 {
+      audio_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: FLV video track has no packets")
+  }
+  let audio = file.audio
+  let mut audio_codec = ""
+  let mut audio_stream_type = 0
+  let mut aac_rate = 0
+  let mut aac_channels = 0
+  let mut aac_object_type = 2
+  if audio is Some(track) {
+    if audio_packets.length() == 0 {
+      return Err("remux: FLV audio track has no packets")
+    }
+    if track.sample_rate <= 0 || track.channels < 1 || track.channels > 7 {
+      return Err("remux: invalid FLV audio parameters")
+    }
+    match track.codec {
+      "aac" => {
+        let asc = match track.extradata {
+          Some(v) => v
+          None => return Err("remux: FLV AAC track has no AudioSpecificConfig")
+        }
+        let cfg = match @patented_format_decode.aac_container_config(asc) {
+          Ok(v) => v
+          Err(_) => return Err("remux: invalid FLV AAC AudioSpecificConfig")
+        }
+        audio_codec = "aac"
+        audio_stream_type = 0x0F
+        aac_rate = if cfg.sample_rate > 0 {
+          cfg.sample_rate
+        } else {
+          track.sample_rate
+        }
+        aac_channels = if cfg.channels > 0 {
+          cfg.channels
+        } else {
+          track.channels
+        }
+        aac_object_type = cfg.object_type
+      }
+      "mp3" => {
+        let word = flv_ts_be32(audio_packets[0].data)
+        if !@libavcodec.ff_mpa_check_header(word) {
+          return Err("remux: invalid FLV MP3 frame")
+        }
+        let info = match @libavcodec.ff_mpa_decode_header(word) {
+          Ok(v) => v
+          Err(_) => return Err("remux: invalid FLV MP3 frame")
+        }
+        if info.codec != "mp3" {
+          return Err("remux: MPEG-TS FLV MPEG-audio track is not Layer III")
+        }
+        audio_codec = "mp3"
+        audio_stream_type = if info.sample_rate < 32000 { 0x04 } else { 0x03 }
+      }
+      other =>
+        return Err(
+          "remux: MPEG-TS supports only AAC and MP3 audio from FLV, found \{other}",
+        )
+    }
+  }
+  let video_stream_type = if video_codec == "hevc" { 0x24 } else { 0x1B }
+  let has_audio = match audio {
+    Some(_) => true
+    None => false
+  }
+  let mux = ts_muxer_new(
+    video_stream_type~,
+    audio_stream_type~,
+    audio=has_audio,
+  )
+  if audio_codec == "aac" &&
+    mux.enable_adts(aac_rate, aac_channels, object_type=aac_object_type) is Err(e) {
+    return Err(e)
+  }
+  // Use one lead-in shift matching the 1.4 s default TS offset.
+  let mut earliest = video_packets[0].dts * 90L
+  if audio is Some(_) {
+    let astart = audio_packets[0].pts * 90L
+    if astart < earliest {
+      earliest = astart
+    }
+  }
+  let offset = 126000L - earliest
+  for packet in file.packets {
+    if packet.stream == 0 {
+      let converted = match video_codec {
+        "hevc" => hls_hevc_annexb(video.extradata, packet.data)
+        _ => hls_h264_annexb(video.extradata, packet.data)
+      }
+      let unit = match converted {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let pts = packet.pts * 90L + offset
+      let dts = packet.dts * 90L + offset
+      mux.write_video(pts, unit, dts=dts)
+    } else if packet.stream == 1 {
+      mux.write_audio(packet.pts * 90L + offset, packet.data)
+    }
+  }
+  Ok(mux.finish())
+}
