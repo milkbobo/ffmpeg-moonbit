@@ -208,3 +208,29 @@ pub fn av_ogg_to_matroska(data : Bytes) -> Result[Bytes, String] {
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
 }
+
+///|
+/// Stream-copy an Ogg Opus file into audio-only MPEG-TS with DVB Opus
+/// access units (start/end trims from pre-skip and end trim).
+fn ogg_remux_opus_ts(data : Bytes) -> Result[Bytes, String] {
+  let (demux, valid_frames) = match ogg_opus_remux_plan(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let packets : Array[Bytes] = []
+  for packet in demux.packets {
+    packets.push(packet.data)
+  }
+  av_ts_mux_opus(packets, demux.channels, demux.pre_skip, valid_frames)
+}
+
+///|
+/// Stream-copy an Ogg Opus file into audio-only MPEG-TS.
+pub fn av_ogg_to_mpegts(data : Bytes) -> Result[Bytes, String] {
+  match ogg_remux_audio_kind(data) {
+    Some(RemuxOpus) => ogg_remux_opus_ts(data)
+    Some(RemuxVorbis) =>
+      Err("remux: MPEG-TS output supports Ogg Opus input only")
+    None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
+  }
+}

@@ -4,7 +4,8 @@
 ///   moon run cmd/remux -- input --output output [--format FORMAT]
 ///
 /// ASF supports H.264/MJPEG + WMA; MPEG-TS supports H.264/HEVC +
-/// AAC/AC-3/E-AC-3/MP3/Opus; Matroska supports H.264/HEVC/VP9/AV1 +
+/// AAC/AC-3/E-AC-3/MP3/Opus and accepts audio-only Ogg Opus input;
+/// Matroska supports H.264/HEVC/VP9/AV1 +
 /// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis and also accepts MP4 input with one
 /// H.264/HEVC/VP9/AV1 video track and optional AAC/Opus/MP3/AC-3/E-AC-3
 /// audio, FLV input with one H.264/HEVC/VP9/AV1 video track and optional

@@ -245,3 +245,53 @@ test "remux: Ogg Opus to MP4 keeps pre-skip, edit-list trim and PCM" {
     is Err(_),
   )
 }
+///|
+test "remux: Ogg Opus to MPEG-TS preserves pre-skip, trim and PCM" {
+  let packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
+  let mux = ogg_opus_muxer_new(
+    channels=1,
+    pre_skip=312,
+    input_sample_rate=48000,
+    serial=0x2468,
+  ).unwrap()
+  for _ in 0..<20 {
+    mux.write_packet(packet).unwrap()
+  }
+  let ogg = mux.finish_trimmed(18000L).unwrap()
+  let source = decode_audio_file(ogg)
+  assert_eq(source.samples()[0].length(), 18000)
+  let output = av_remux_to(ogg, output_format="ts").unwrap()
+  assert_eq(av_remux_to(ogg, output_format="mpegts").unwrap(), output)
+  let demux = av_mpegts_open(output).unwrap()
+  assert_eq(demux.streams.length(), 1)
+  assert_eq(demux.streams[0].codec, "opus")
+  assert_eq(demux.streams[0].stream_type, 0x06)
+  assert_eq(demux.streams[0].registration, "Opus")
+  assert_eq(demux.streams[0].opus_channel_config, Some(1))
+  assert_eq(demux.packets.length(), 20)
+  assert_eq(demux.packets[0].pts, 0L)
+  assert_eq(demux.packets[1].pts, 1800L)
+  let first = ts_opus_control(demux.packets[0].payload[:]).unwrap()
+  assert_eq(first.trim_start, 312)
+  assert_eq(first.trim_end, 0)
+  let last = ts_opus_control(demux.packets[19].payload[:]).unwrap()
+  assert_eq(last.trim_start, 0)
+  assert_eq(last.trim_end, 888)
+  let media = MediaFile::open(output)
+  assert_eq(media.streams().length(), 1)
+  assert_eq(media.streams()[0].codec_id, "opus")
+  assert_eq(media.streams()[0].sample_rate, 48000)
+  assert_eq(media.streams()[0].channels, 1)
+  let decoded = decode_audio_file(output)
+  assert_eq(decoded.codec_id(), "opus")
+  assert_eq(decoded.samples()[0].length(), 18000)
+  ogg_mkv_test_audio_equal(source, decoded)
+  assert_eq(
+    av_ogg_to_mpegts(ogg_mkv_test_vorbis_file()),
+    Err("remux: MPEG-TS output supports Ogg Opus input only"),
+  )
+  assert_eq(
+    av_ogg_to_mpegts(b"not ogg"),
+    Err("remux: Ogg input supports only Opus and Vorbis audio streams"),
+  )
+}
