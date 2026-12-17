@@ -5,7 +5,8 @@
 ///
 /// ASF supports H.264/MJPEG + WMA; MPEG-TS supports H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus and accepts Matroska H.264/HEVC + AAC/AC-3/
-/// E-AC-3/MP3/Opus, FLV H.264/HEVC + AAC/MP3/Opus, audio-only FLV
+/// E-AC-3/MP3/Opus, audio-only Matroska/WebM AAC/AC-3/E-AC-3/MP3/Opus,
+/// FLV H.264/HEVC + AAC/MP3/Opus, audio-only FLV
 /// AAC/MP3/Opus or audio-only Ogg Opus input;
 /// Matroska supports H.264/HEVC/VP9/AV1 +
 /// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis and also accepts MP4 input with one

@@ -239,11 +239,15 @@ fn mkv_ts_audio_plan(
 
 ///|
 /// Stream-copy a Matroska/WebM file with one H.264/HEVC video track and
-/// optional one AAC/AC-3/E-AC-3/MP3/Opus audio track into MPEG-TS.
+/// optional one AAC/AC-3/E-AC-3/MP3/Opus audio track, or a single audio-only
+/// AAC/AC-3/E-AC-3/MP3/Opus track, into MPEG-TS.
 pub fn av_matroska_to_mpegts(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if source.tracks.length() == 1 && source.tracks[0].track_type == 2UL {
+    return mkv_audio_only_to_mpegts(source, 0)
   }
   let (vi, ai) = match mkv_ts_select(source) {
     Ok(v) => v
@@ -445,4 +449,110 @@ pub fn av_matroska_to_mpegts(data : Bytes) -> Result[Bytes, String] {
     }
   }
   Ok(mux.finish())
+}
+///|
+/// Stream-copy a single audio-only Matroska/WebM audio track
+/// (AAC/AC-3/E-AC-3/MP3/Opus) into MPEG-TS with timestamps starting at zero.
+fn mkv_audio_only_to_mpegts(
+  source : MatroskaHeader,
+  ai : Int32,
+) -> Result[Bytes, String] {
+  let track = source.tracks[ai]
+  let audio_packets : Array[MkvPacket] = []
+  let mut last_discard_ns = 0L
+  for packet in source.packets {
+    if packet.stream_index == ai {
+      audio_packets.push(packet)
+      last_discard_ns = packet.discard_padding
+    }
+  }
+  if audio_packets.length() == 0 {
+    return Err("remux: Matroska audio track has no packets")
+  }
+  let plan = match mkv_ts_audio_plan(track, audio_packets, last_discard_ns) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut audio_language = ""
+  let mut opus_channels : Int32? = None
+  if plan.codec == "opus" {
+    opus_channels = Some(plan.opus_channels)
+  } else if track.language != "und" {
+    audio_language = track.language
+  }
+  let base = ts_muxer_new(
+    video=false,
+    audio_stream_type=plan.stream_type,
+    audio_registration=plan.registration,
+    audio_language~,
+  )
+  let mux = { ..base, audio_opus_config: opus_channels }
+  if plan.codec == "aac" &&
+    mux.enable_adts(
+      plan.adts_rate,
+      plan.adts_channels,
+      object_type=plan.adts_object_type,
+    )
+    is Err(e) {
+    return Err(e)
+  }
+  let nopts = -9223372036854775807L - 1L
+  let mut earliest = 0L
+  let mut have = false
+  for packet in audio_packets {
+    if packet.pts != nopts {
+      let p = mkv_mp4_90k(packet.pts, source.time_scale)
+      if !have || p < earliest {
+        earliest = p
+        have = true
+      }
+    }
+  }
+  let offset = -earliest
+  let events : Array[MkvTsEvent] = []
+  let mut order = 0
+  let mut skip = plan.opus_pre_skip
+  let valid_end = plan.opus_total - plan.opus_discard.to_int64()
+  let mut sample_offset = 0L
+  for i, packet in audio_packets {
+    let pts = if packet.pts != nopts {
+      mkv_mp4_90k(packet.pts, source.time_scale) + offset
+    } else {
+      0L
+    }
+    let payload = if plan.codec == "opus" {
+      let samples = plan.opus_samples[i]
+      let start_trim = skip.min(samples)
+      let stop = sample_offset + samples.to_int64()
+      let end_trim = (stop - valid_end).max(0L).to_int()
+      skip -= start_trim
+      sample_offset = stop
+      ts_opus_access_unit(packet.data, start_trim, end_trim)
+    } else {
+      packet.data
+    }
+    events.push({
+      time: pts,
+      pts,
+      is_video: false,
+      data: payload,
+      order,
+    })
+    order += 1
+  }
+  events.sort_by((a, b) => if a.time != b.time {
+    a.time.compare(b.time)
+  } else {
+    a.order.compare(b.order)
+  })
+  let mut last_tables = if events.length() > 0 { events[0].time } else { 0L }
+  for e in events {
+    if e.time - last_tables >= 9000L && mux.wrote_tables {
+      mux.pat()
+      mux.pmt()
+      last_tables = e.time
+    }
+    mux.write_audio(e.pts, e.data)
+  }
+  Ok(mux.finish_with_probe_padding())
 }
