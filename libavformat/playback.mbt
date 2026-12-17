@@ -8859,6 +8859,10 @@ fn playback_mkv_audio_decoder(
         sample_rate: info.sample_rate,
       }
     }
+    "atrac3" => {
+      let dec = playback_open_atrac3(info, track.block_align, extra)
+      { dec, channels: info.channels, sample_rate: info.sample_rate }
+    }
     "adpcm_g726" => {
       guard info.channels == 1 else {
         raise UnsupportedCodec("multichannel G.726")
