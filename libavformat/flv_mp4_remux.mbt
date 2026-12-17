@@ -1,0 +1,171 @@
+///|
+/// FLV to MP4 stream-copy remux: one H.264/HEVC video track plus one AAC or
+/// MP3 audio track. Coded samples, keyframes, B-frame presentation
+/// timestamps, audio priming and onMetaData tags are preserved.
+
+///|
+fn flv_mp4_be32(data : Bytes) -> UInt32 {
+  if data.length() < 4 {
+    return 0U
+  }
+  (data[0].to_uint() << 24) |
+  (data[1].to_uint() << 16) |
+  (data[2].to_uint() << 8) |
+  data[3].to_uint()
+}
+
+///|
+/// Stream-copy an FLV file (H.264/HEVC + AAC/MP3) into MP4.
+pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
+  let file = match av_flv_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let video = match file.video {
+    Some(v) => v
+    None => return Err("remux: FLV has no video track")
+  }
+  let audio = match file.audio {
+    Some(v) => v
+    None => return Err("remux: MP4 remux requires a video and an audio track")
+  }
+  let video_codec = match video.codec {
+    "h264" | "hevc" => video.codec
+    other =>
+      return Err("remux: MP4 supports only H.264 and HEVC video, found \{other}")
+  }
+  let params = codec_parameters_from_extradata(
+    video.codec,
+    Some(video.extradata),
+    video.width,
+    video.height,
+    0,
+    0,
+  )
+  let width = params.width
+  let height = params.height
+  if width <= 0 || height <= 0 {
+    return Err("remux: FLV video track has no dimensions")
+  }
+  if audio.sample_rate <= 0 || audio.channels < 1 || audio.channels > 7 {
+    return Err("remux: invalid FLV audio parameters")
+  }
+  let (audio_codec, aac_config) = match audio.codec {
+    "aac" => {
+      let asc = match audio.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV AAC track has no AudioSpecificConfig")
+      }
+      ("aac", Some(asc))
+    }
+    "mp3" => ("mp3", None)
+    other =>
+      return Err(
+        "remux: MP4 supports only AAC and MP3 audio from FLV, found \{other}",
+      )
+  }
+  let mux = match
+    mp4_av_muxer_new(
+      width,
+      height,
+      video.extradata,
+      audio.sample_rate,
+      audio.channels,
+      aac_priming=audio.priming,
+      aac_config~,
+      audio_codec~,
+      video_codec~,
+      video_language="und",
+      audio_language="und",
+    ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  mux.set_tags(file.metadata.map(pair => (pair.0.to_lower(), pair.1)))
+  let video_packets : Array[FlvPacket] = []
+  let audio_packets : Array[FlvPacket] = []
+  for packet in file.packets {
+    if packet.stream == 0 {
+      video_packets.push(packet)
+    } else if packet.stream == 1 {
+      audio_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: FLV video track has no packets")
+  }
+  if audio_packets.length() == 0 {
+    return Err("remux: FLV audio track has no packets")
+  }
+  let fallback_duration = if video.frame_rate_num > 0 &&
+    video.frame_rate_den > 0 {
+    let d = @libavutil.av_rescale(
+      video.frame_rate_den.to_int64(),
+      90000L,
+      video.frame_rate_num.to_int64(),
+    )
+    if d > 0L {
+      d
+    } else {
+      3000L
+    }
+  } else {
+    3000L
+  }
+  let mut last_gap = fallback_duration
+  for i, packet in video_packets {
+    let duration = if i + 1 < video_packets.length() {
+      let gap = (video_packets[i + 1].dts - packet.dts) * 90L
+      if gap > 0L {
+        gap
+      } else {
+        fallback_duration
+      }
+    } else {
+      last_gap
+    }
+    let cts = (packet.pts - packet.dts) * 90L
+    if duration > 2147483647L || cts < -2147483648L || cts > 2147483647L {
+      return Err("remux: FLV video timestamp exceeds 32-bit range")
+    }
+    if mux.write_video(
+      packet.data,
+      duration=duration.to_int(),
+      keyframe=packet.keyframe,
+      cts=cts.to_int(),
+    )
+      is Err(e) {
+      return Err(e)
+    }
+    if i + 1 < video_packets.length() {
+      last_gap = duration
+    }
+  }
+  for packet in audio_packets {
+    let duration = match audio_codec {
+      "aac" => 1024
+      _ => {
+        let hdr = match
+          @libavcodec.avpriv_mpegaudio_decode_header(
+            flv_mp4_be32(packet.data),
+          ) {
+          Ok(v) => v
+          Err(_) => return Err("remux: invalid FLV MP3 frame")
+        }
+        if hdr.layer == 1 {
+          384
+        } else if hdr.layer == 2 {
+          1152
+        } else if hdr.lsf != 0 {
+          576
+        } else {
+          1152
+        }
+      }
+    }
+    if mux.write_audio(packet.data, duration~) is Err(e) {
+      return Err(e)
+    }
+  }
+  Ok(mux.finish())
+}
