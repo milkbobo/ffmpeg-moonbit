@@ -1,6 +1,7 @@
 ///|
 /// MPEG-TS to MP4 stream-copy remux: one H.264/HEVC video track plus one
-/// AAC/AC-3/E-AC-3/MP3 audio track. In-band H.264/HEVC parameter sets become
+/// AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only Opus.
+/// In-band H.264/HEVC parameter sets become
 /// the avcC/hvcC configuration and Annex B access units are converted to the
 /// length-prefixed layout; AAC ADTS frames are stripped and carry the
 /// AudioSpecificConfig derived from the ADTS header. B-frame composition
@@ -43,6 +44,40 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
     }
   }
   if vi < 0 {
+    if ai >= 0 && source.streams[ai].codec == "opus" {
+      let audio_packets : Array[TsPacket] = []
+      for packet in source.packets {
+        if packet.stream_index == ai {
+          audio_packets.push(packet)
+        }
+      }
+      let plan = match ts_opus_remux_plan(source.streams[ai], audio_packets) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let lang = source.streams[ai].language
+      let language = if lang != "" { lang } else { "und" }
+      let mux = match
+        mp4_opus_muxer_new(
+          channels=plan.channels,
+          pre_skip=plan.pre_skip,
+          input_sample_rate=48000,
+          timescale=48000,
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for raw in plan.packets {
+        if mux.write_packet(raw) is Err(e) {
+          return Err(e)
+        }
+      }
+      let valid = plan.total_samples -
+        plan.pre_skip.to_int64() -
+        plan.discard.to_int64()
+      return mux.finish_trimmed(valid)
+    }
     return Err("remux: MPEG-TS has no video track")
   }
   if ai < 0 {
@@ -58,10 +93,10 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
   }
   let audio_stream = source.streams[ai]
   match audio_stream.codec {
-    "aac" | "ac3" | "eac3" | "mp3" => ()
+    "aac" | "ac3" | "eac3" | "mp3" | "opus" => ()
     other =>
       return Err(
-        "remux: MP4 supports only AAC, AC-3, E-AC-3 and MP3 audio from MPEG-TS, found \{other}",
+        "remux: MP4 supports only AAC, AC-3, E-AC-3, MP3 and Opus audio from MPEG-TS, found \{other}",
       )
   }
   let video_packets : Array[TsPacket] = []
@@ -130,36 +165,63 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
   if width <= 0 || height <= 0 {
     return Err("remux: MPEG-TS video track has no dimensions")
   }
-  let info = match ts_mkv_audio_info(audio_stream, audio_packets) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
-  if info.sample_rate <= 0 || info.channels < 1 || info.channels > 7 {
-    return Err("remux: invalid MPEG-TS audio parameters")
-  }
-  let mp4_audio_codec = ts_mp4_audio_codec(info.codec_id)
-  if mp4_audio_codec == "" {
-    return Err(
-      "remux: MP4 supports only AAC, AC-3, E-AC-3 and MP3 audio from MPEG-TS",
-    )
-  }
+  let mut mp4_audio_codec = ""
+  let mut audio_sample_rate = 0
+  let mut audio_channels = 0
+  let mut audio_priming = 0
+  let mut audio_discard = 0
+  let mut aac_frame_samples = 1024
   let mut aac_config : Bytes? = None
   let mut audio_entry : Array[Byte]? = None
-  if mp4_audio_codec == "aac" {
-    aac_config = Some(info.private_data)
-  } else if mp4_audio_codec == "ac3" || mp4_audio_codec == "eac3" {
-    let eac3 = mp4_audio_codec == "eac3"
-    let hdr = match @libavcodec.ac3_parse_header(audio_packets[0].payload) {
+  let mut opus_plan : TsOpusRemuxPlan? = None
+  if audio_stream.codec == "opus" {
+    let plan = match ts_opus_remux_plan(audio_stream, audio_packets) {
       Ok(v) => v
-      Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+      Err(e) => return Err(e)
     }
-    audio_entry = Some(
-      if eac3 {
-        mp4_eac3_entry(hdr)
+    mp4_audio_codec = "opus"
+    audio_sample_rate = 48000
+    audio_channels = plan.channels
+    audio_priming = plan.pre_skip
+    audio_discard = plan.discard
+    opus_plan = Some(plan)
+  } else {
+    let info = match ts_mkv_audio_info(audio_stream, audio_packets) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    if info.sample_rate <= 0 || info.channels < 1 || info.channels > 7 {
+      return Err("remux: invalid MPEG-TS audio parameters")
+    }
+    mp4_audio_codec = ts_mp4_audio_codec(info.codec_id)
+    if mp4_audio_codec == "" {
+      return Err(
+        "remux: MP4 supports only AAC, AC-3, E-AC-3, MP3 and Opus audio from MPEG-TS",
+      )
+    }
+    audio_sample_rate = info.sample_rate
+    audio_channels = info.channels
+    if mp4_audio_codec == "aac" {
+      aac_frame_samples = if info.frame_samples > 0 {
+        info.frame_samples
       } else {
-        mp4_ac3_entry(hdr)
-      },
-    )
+        1024
+      }
+      aac_config = Some(info.private_data)
+    } else if mp4_audio_codec == "ac3" || mp4_audio_codec == "eac3" {
+      let eac3 = mp4_audio_codec == "eac3"
+      let hdr = match @libavcodec.ac3_parse_header(audio_packets[0].payload) {
+        Ok(v) => v
+        Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+      }
+      audio_entry = Some(
+        if eac3 {
+          mp4_eac3_entry(hdr)
+        } else {
+          mp4_ac3_entry(hdr)
+        },
+      )
+    }
   }
   let video_language = if source.streams[vi].language != "" {
     source.streams[vi].language
@@ -176,8 +238,10 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
       width,
       height,
       config,
-      info.sample_rate,
-      info.channels,
+      audio_sample_rate,
+      audio_channels,
+      aac_priming=audio_priming,
+      audio_discard_padding=audio_discard,
       audio_entry~,
       aac_config~,
       audio_codec=mp4_audio_codec,
@@ -272,7 +336,7 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
     }
   }
   if mp4_audio_codec == "aac" {
-    let frame_samples = if info.frame_samples > 0 { info.frame_samples } else { 1024 }
+    let frame_samples = aac_frame_samples
     for packet in audio_packets {
       let units = match remux_ts_aac_units(packet.payload) {
         Ok(v) => v
@@ -311,6 +375,18 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
         }
         pos += hdr.frame_size
       }
+    }
+  } else if mp4_audio_codec == "opus" {
+    match opus_plan {
+      Some(plan) => {
+        for i, raw in plan.packets {
+          let samples = if plan.samples[i] > 0 { plan.samples[i] } else { 1 }
+          if mux.write_audio(raw, duration=samples) is Err(e) {
+            return Err(e)
+          }
+        }
+      }
+      None => return Err("remux: MPEG-TS Opus plan is missing")
     }
   } else {
     let eac3 = mp4_audio_codec == "eac3"

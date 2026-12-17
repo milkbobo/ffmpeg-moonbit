@@ -1,6 +1,7 @@
 ///|
 /// MPEG-TS to Matroska stream-copy remux: one H.264/HEVC video track plus
-/// optional one AAC/AC-3/E-AC-3/MP3 audio track. In-band H.264/HEVC
+/// optional one AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only Opus.
+/// In-band H.264/HEVC
 /// parameter sets become the avcC/hvcC CodecPrivate and Annex B access
 /// units are converted to the length-prefixed layout; AAC ADTS frames are
 /// stripped and carry the AudioSpecificConfig derived from the ADTS
@@ -286,7 +287,7 @@ fn ts_mkv_audio_info(
     }
     other =>
       Err(
-        "remux: Matroska supports only AAC, AC-3, E-AC-3 and MP3 audio from MPEG-TS, found \{other}",
+        "remux: Matroska supports only AAC, AC-3, E-AC-3, MP3 and Opus audio from MPEG-TS, found \{other}",
       )
   }
 }
@@ -317,6 +318,40 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
     }
   }
   if vi < 0 {
+    if ai >= 0 && source.streams[ai].codec == "opus" {
+      let audio_packets : Array[TsPacket] = []
+      for packet in source.packets {
+        if packet.stream_index == ai {
+          audio_packets.push(packet)
+        }
+      }
+      let plan = match ts_opus_remux_plan(source.streams[ai], audio_packets) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let lang = source.streams[ai].language
+      let language = if lang != "" { lang } else { "und" }
+      let mux = match
+        webm_opus_muxer_new(
+          channels=plan.channels,
+          pre_skip=plan.pre_skip,
+          input_sample_rate=48000,
+          doctype="matroska",
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for raw in plan.packets {
+        if mux.write_packet(raw) is Err(e) {
+          return Err(e)
+        }
+      }
+      let valid = plan.total_samples -
+        plan.pre_skip.to_int64() -
+        plan.discard.to_int64()
+      return mux.finish_trimmed(valid)
+    }
     return Err("remux: MPEG-TS has no video track")
   }
   let video_codec = match source.streams[vi].codec {
@@ -391,17 +426,27 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
     return Err("remux: MPEG-TS video track has no dimensions")
   }
   let mut audio_info : TsMkvAudio? = None
+  let mut opus_plan : TsOpusRemuxPlan? = None
   let mut audio_language = "und"
   if ai >= 0 {
     if audio_packets.length() == 0 {
       return Err("remux: MPEG-TS audio track has no packets")
     }
-    audio_info = Some(
-      match ts_mkv_audio_info(source.streams[ai], audio_packets) {
-        Ok(v) => v
-        Err(e) => return Err(e)
-      },
-    )
+    if source.streams[ai].codec == "opus" {
+      opus_plan = Some(
+        match ts_opus_remux_plan(source.streams[ai], audio_packets) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        },
+      )
+    } else {
+      audio_info = Some(
+        match ts_mkv_audio_info(source.streams[ai], audio_packets) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        },
+      )
+    }
     let lang = source.streams[ai].language
     if lang != "" {
       audio_language = lang
@@ -454,8 +499,8 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
       durations[unique[last]] = if prev > 0L { prev } else { 40L }
     }
   }
-  let mux_result = match audio_info {
-    Some(info) =>
+  let mux_result = match (audio_info, opus_plan) {
+    (Some(info), _) =>
       mkv_av_muxer_new(
         width,
         height,
@@ -467,7 +512,21 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
         audio_language~,
         video_codec~,
       )
-    None => mkv_video_muxer_new(width, height, config, video_codec~)
+    (None, Some(plan)) =>
+      mkv_av_muxer_new(
+        width,
+        height,
+        config,
+        48000,
+        channels=plan.channels,
+        audio_codec="A_OPUS",
+        audio_private=plan.head,
+        audio_priming=plan.pre_skip,
+        audio_discard_padding=plan.discard,
+        audio_language~,
+        video_codec~,
+      )
+    (None, None) => mkv_video_muxer_new(width, height, config, video_codec~)
   }
   let mux = match mux_result {
     Ok(v) => v
@@ -576,7 +635,35 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
         }
       }
     }
-    None => ()
+    None =>
+      match opus_plan {
+        Some(plan) => {
+          for i, packet in audio_packets {
+            let pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+            let pts_ms = @libavutil.av_rescale(pts - origin, 1000L, 90000L)
+            if pts_ms < 0L || pts_ms > 32767L {
+              return Err(
+                "remux: MPEG-TS audio timestamp exceeds the Matroska range",
+              )
+            }
+            let duration_ms = @libavutil.av_rescale(
+              plan.samples[i].to_int64(),
+              1000L,
+              48000L,
+            )
+            let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
+            if mux.write_audio(
+              plan.packets[i],
+              pts_ms,
+              duration_ms.to_int(),
+            )
+              is Err(e) {
+              return Err(e)
+            }
+          }
+        }
+        None => ()
+      }
   }
   Ok(mux.finish())
 }

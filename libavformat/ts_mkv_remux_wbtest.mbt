@@ -142,8 +142,11 @@ test "remux: MPEG-TS MP3 and AC-3/E-AC-3 to Matroska" {
   assert_true(av_mpegts_to_matroska(b"not ts") is Err(_))
   let ogg_packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
   let ots = av_ts_mux_opus([ogg_packet], 1, 0, 960L).unwrap()
-  assert_eq(
-    av_mpegts_to_matroska(ots),
-    Err("remux: MPEG-TS has no video track"),
-  )
+  let audio_only = av_mpegts_to_matroska(ots).unwrap()
+  let mkv_audio = av_matroska_open(audio_only).unwrap()
+  assert_eq(mkv_audio.tracks.length(), 1)
+  assert_eq(mkv_audio.tracks[0].codec_id, Some("A_OPUS"))
+  assert_eq(mkv_audio.packets.length(), 1)
+  assert_eq(mkv_audio.packets[0].data, ogg_packet)
+  mkv_mp4_test_pcm_equal(decode_audio_file(ots), decode_audio_file(audio_only))
 }

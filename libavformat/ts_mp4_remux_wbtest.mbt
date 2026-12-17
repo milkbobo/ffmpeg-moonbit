@@ -149,10 +149,12 @@ test "remux: MPEG-TS MP3 and AC-3/E-AC-3 to MP4" {
   assert_true(av_mpegts_to_mp4(b"not ts") is Err(_))
   let ogg_packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
   let ots = av_ts_mux_opus([ogg_packet], 1, 0, 960L).unwrap()
-  assert_eq(
-    av_mpegts_to_mp4(ots),
-    Err("remux: MPEG-TS has no video track"),
-  )
+  let audio_only = av_mpegts_to_mp4(ots).unwrap()
+  let mp4_audio = av_mov_open(audio_only).unwrap()
+  assert_eq(mp4_audio.tracks.length(), 1)
+  assert_eq(mp4_audio.tracks[0].codec, "Opus")
+  assert_eq(mp4_audio.tracks[0].samples.length(), 1)
+  mkv_mp4_test_pcm_equal(decode_audio_file(ots), decode_audio_file(audio_only))
   let vmux = ts_muxer_new(video_stream_type=0x1B, audio=false)
   vmux.write_video(0L, h264_au, dts=0L)
   assert_eq(
