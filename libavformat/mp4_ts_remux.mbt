@@ -198,7 +198,8 @@ pub fn av_mp4_to_mpegts(data : Bytes) -> Result[Bytes, String] {
   }
   if movie.tracks.length() == 1 &&
     movie.tracks[0].media_type is Audio &&
-    movie.tracks[0].cenc_scheme == 0U {
+    movie.tracks[0].cenc_scheme == 0U &&
+    mp4_remux_audio_codec(movie.tracks[0]) == "opus" {
     return mp4_ts_write_audio_only(data, movie, movie.tracks[0])
   }
   let (video, audio) = if movie.tracks.length() == 1 &&
