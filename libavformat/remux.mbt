@@ -28,10 +28,11 @@
 /// or Vorbis from MP4, audio-only Opus from MP4, VP9/AV1 + optional Opus/Vorbis
 /// or Opus/Vorbis-only from Matroska/WebM, audio-only Opus/Vorbis from Ogg,
 /// VP9/AV1 + Opus from Enhanced FLV, and audio-only Opus from Enhanced FLV),
-/// FLV (H.264/HEVC + optional AAC/MP3/Opus from MP4, Matroska,
-/// MPEG-TS or FLV, plus audio-only AAC/MP3/Opus from MP4, Matroska, MPEG-TS or
-/// FLV, video-only H.264/HEVC and audio-only Opus from Ogg; Opus is Enhanced
-/// FLV), and AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
+/// FLV (H.264/HEVC/VP9/AV1 + optional AAC/MP3/Opus from MP4, Matroska,
+/// MPEG-TS or FLV (VP9/AV1 only from MP4, Matroska or FLV), plus audio-only
+/// AAC/MP3/Opus from MP4, Matroska, MPEG-TS or FLV, video-only
+/// H.264/HEVC/VP9/AV1 and audio-only Opus from Ogg; Opus and VP9/AV1 use
+/// Enhanced FLV), and AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
 /// from MP4, Matroska/WebM or MPEG-TS, plus AVI input rewritten in place).
 
 ///|

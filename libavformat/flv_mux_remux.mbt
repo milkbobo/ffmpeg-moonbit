@@ -1,6 +1,7 @@
 ///|
-/// MP4/Matroska to FLV stream-copy remux: one H.264/HEVC video track plus
-/// optional one mono/stereo AAC, MP3 or Opus audio track. Coded samples,
+/// MP4/Matroska to FLV stream-copy remux: one H.264/HEVC/VP9/AV1 video
+/// track plus optional one mono/stereo AAC, MP3 or Opus audio track. Coded
+/// samples,
 /// keyframes, B-frame PTS/DTS (FLV composition time), avcC/hvcC sequence
 /// headers, AAC AudioSpecificConfig and OpusHead (Enhanced FLV fourCC
 /// "Opus") are preserved; file tags are copied into `onMetaData`. FLV has no
@@ -101,6 +102,7 @@ fn flv_remux_finish(
       avcc,
       video_bit_rate~,
       hevc=video_codec == "hevc",
+      video_codec~,
       frame_rate=(fps_num, fps_den),
       sample_rate~,
       channels~,
@@ -288,9 +290,12 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   }
   let video = movie.tracks[vi]
   let video_codec = mov_codec_name(video.codec, video.codec_id)
-  if video_codec != "h264" && video_codec != "hevc" {
+  if video_codec != "h264" &&
+    video_codec != "hevc" &&
+    video_codec != "vp9" &&
+    video_codec != "av1" {
     return Err(
-      "remux: FLV supports only H.264 and HEVC video, found \{video_codec}",
+      "remux: FLV supports only H.264, HEVC, VP9 and AV1 video, found \{video_codec}",
     )
   }
   if video.width <= 0 || video.height <= 0 {
@@ -299,9 +304,27 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   if video.timescale == 0U || video.samples.length() == 0 {
     return Err("remux: MP4 video track needs a timescale and samples")
   }
-  let avcc = match video.extradata {
-    Some(v) => v
-    None => return Err("remux: MP4 video track has no codec configuration")
+  let config : Bytes = if video_codec == "vp9" {
+    match video.extradata {
+      None => Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0])
+      Some(v) if v.length() >= 8 => v
+      Some(v) if v.length() == 4 =>
+        Bytes::from_array([
+          v[0], 0, 0, 0, v[1], v[2], v[3], 2, 2, 2, 0, 0,
+        ])
+      Some(_) => return Err("remux: MP4 VP9 track has an invalid vpcC")
+    }
+  } else if video_codec == "av1" {
+    match video.extradata {
+      Some(v) if v.length() >= 4 => v
+      Some(_) => return Err("remux: MP4 AV1 track has an invalid av1C")
+      None => return Err("remux: MP4 AV1 track has no av1C")
+    }
+  } else {
+    match video.extradata {
+      Some(v) => v
+      None => return Err("remux: MP4 video track has no codec configuration")
+    }
   }
   let video_samples = mp4_ts_samples(video)
   if video_samples.length() == 0 {
@@ -402,7 +425,7 @@ pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
   flv_remux_finish(
     video.width,
     video.height,
-    avcc,
+    config,
     video_codec,
     fps_num,
     fps_den,
@@ -588,15 +611,35 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
   let video_codec = match video.codec_id {
     Some("V_MPEG4/ISO/AVC") => "h264"
     Some("V_MPEGH/ISO/HEVC") => "hevc"
+    Some("V_VP9") => "vp9"
+    Some("V_AV1") => "av1"
     Some(other) =>
       return Err(
-        "remux: FLV supports only H.264 and HEVC video, found \{other}",
+        "remux: FLV supports only H.264, HEVC, VP9 and AV1 video, found \{other}",
       )
     None => return Err("remux: Matroska video track has no codec id")
   }
-  let avcc = match video.codec_priv {
-    Some(v) => v
-    None => return Err("remux: Matroska video track has no codec configuration")
+  let config : Bytes = if video_codec == "vp9" {
+    match video.codec_priv {
+      Some(v) if v.length() >= 8 => v
+      Some(v) if v.length() == 4 =>
+        Bytes::from_array([
+          v[0], 0, 0, 0, v[1], v[2], v[3], 2, 2, 2, 0, 0,
+        ])
+      Some(_) => return Err("remux: Matroska VP9 track has an invalid vpcC")
+      None => Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0])
+    }
+  } else if video_codec == "av1" {
+    match video.codec_priv {
+      Some(v) if v.length() >= 4 => v
+      Some(_) => return Err("remux: Matroska AV1 track has an invalid av1C")
+      None => return Err("remux: Matroska AV1 track has no av1C")
+    }
+  } else {
+    match video.codec_priv {
+      Some(v) => v
+      None => return Err("remux: Matroska video track has no codec configuration")
+    }
   }
   let width = video.video.pixel_width.to_int()
   let height = video.video.pixel_height.to_int()
@@ -777,7 +820,7 @@ pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
   flv_remux_finish(
     width,
     height,
-    avcc,
+    config,
     video_codec,
     fps_num,
     fps_den,

@@ -1,7 +1,7 @@
 ///|
-/// FLV in-place stream-copy remux: H.264/HEVC video plus optional mono/stereo
-/// AAC/MP3/Opus audio, or audio-only AAC/MP3/Opus. Packets, composition
-/// offsets and onMetaData tags are preserved.
+/// FLV in-place stream-copy remux: H.264/HEVC/VP9/AV1 video plus optional
+/// mono/stereo AAC/MP3/Opus audio, or audio-only AAC/MP3/Opus. Packets,
+/// composition offsets and onMetaData tags are preserved.
 
 ///|
 fn flv_self_audio_duration(
@@ -98,8 +98,8 @@ fn flv_audio_only_self_remux(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Stream-copy an FLV file (H.264/HEVC + AAC/MP3/Opus, audio-only
-/// AAC/MP3/Opus, or video-only H.264/HEVC) into FLV.
+/// Stream-copy an FLV file (H.264/HEVC/VP9/AV1 + AAC/MP3/Opus, audio-only
+/// AAC/MP3/Opus, or video-only H.264/HEVC/VP9/AV1) into FLV.
 pub fn av_flv_remux(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v
@@ -111,15 +111,34 @@ pub fn av_flv_remux(data : Bytes) -> Result[Bytes, String] {
     None => return Err("remux: FLV has no video track")
   }
   let video_codec = match video.codec {
-    "h264" | "hevc" => video.codec
+    "h264" | "hevc" | "vp9" | "av1" => video.codec
     other =>
       return Err(
-        "remux: FLV output supports only H.264 and HEVC video, found \{other}",
+        "remux: FLV output supports only H.264, HEVC, VP9 and AV1 video, found \{other}",
       )
+  }
+  let config : Bytes = if video_codec == "vp9" {
+    if video.extradata.length() >= 8 {
+      video.extradata
+    } else if video.extradata.length() == 4 {
+      let v = video.extradata
+      Bytes::from_array([v[0], 0, 0, 0, v[1], v[2], v[3], 2, 2, 2, 0, 0])
+    } else if video.extradata.length() == 0 {
+      Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0])
+    } else {
+      return Err("remux: FLV VP9 track has an invalid vpcC")
+    }
+  } else if video_codec == "av1" {
+    if video.extradata.length() < 4 {
+      return Err("remux: FLV AV1 track has an invalid av1C")
+    }
+    video.extradata
+  } else {
+    video.extradata
   }
   let video_params = codec_parameters_from_extradata(
     video.codec,
-    Some(video.extradata),
+    Some(config),
     video.width,
     video.height,
     0,
@@ -259,7 +278,7 @@ pub fn av_flv_remux(data : Bytes) -> Result[Bytes, String] {
   flv_remux_finish(
     width,
     height,
-    video.extradata,
+    config,
     video_codec,
     fps_num,
     fps_den,

@@ -95,8 +95,19 @@ fn FlvAvMuxer::write_metadata(self : FlvAvMuxer) -> Result[Unit, String] {
     )
   }
   flv_amf_string_body(meta, "videocodecid")
-  // Codec tag of H.264 (7) or of Enhanced FLV HEVC ('hvc1').
-  flv_amf_double(meta, if self.hevc { 1752589105.0 } else { 7.0 })
+  // Codec tag of H.264 (7) or the fourCC of an Enhanced FLV video codec.
+  flv_amf_double(
+    meta,
+    if self.video_codec == "hevc" {
+      1752589105.0 // MKBETAG('h','v','c','1')
+    } else if self.video_codec == "vp9" {
+      1987063865.0 // MKBETAG('v','p','0','9')
+    } else if self.video_codec == "av1" {
+      1635135537.0 // MKBETAG('a','v','0','1')
+    } else {
+      7.0
+    },
+  )
   if has_audio {
     flv_amf_string_body(meta, "audiodatarate")
     flv_amf_double(meta, self.audio_bit_rate.to_double() / 1024.0)
@@ -142,8 +153,16 @@ let flv_hevc_color_info : Bytes = b"\xd4hvc1\x02\x00\x09colorInfo\x03\x00\x0bcol
 /// Emit the video and audio sequence headers.
 fn FlvAvMuxer::write_sequence_headers(self : FlvAvMuxer) -> Result[Unit, String] {
   let head : Array[Byte] = []
-  if self.hevc {
+  if self.video_codec == "hevc" {
     for byte in b"\x90hvc1" {
+      head.push(byte)
+    }
+  } else if self.video_codec == "vp9" {
+    for byte in b"\x90vp09" {
+      head.push(byte)
+    }
+  } else if self.video_codec == "av1" {
+    for byte in b"\x90av01" {
       head.push(byte)
     }
   } else {

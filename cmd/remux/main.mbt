@@ -40,11 +40,12 @@
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3, E-AC-3 or Opus audio, or audio-only AAC-LC, AC-3, E-AC-3
 /// or Opus. FLV output
-/// supports one H.264/HEVC video
-/// track with optional mono/stereo AAC/MP3/Opus audio (Opus uses Enhanced
-/// FLV) from MP4, Matroska, MPEG-TS or FLV, audio-only mono/stereo
-/// AAC/MP3/Opus from MP4, Matroska, MPEG-TS or FLV, plus audio-only Ogg Opus
-/// input; FLV input may also be video-only H.264/HEVC.
+/// supports one H.264/HEVC video track (or H.264/HEVC/VP9/AV1 from MP4,
+/// Matroska or FLV) with optional mono/stereo AAC/MP3/Opus audio (Opus and
+/// VP9/AV1 use Enhanced FLV) from MP4, Matroska, MPEG-TS or FLV, audio-only
+/// mono/stereo AAC/MP3/Opus from MP4, Matroska, MPEG-TS or FLV, plus
+/// audio-only Ogg Opus input; FLV input may also be video-only
+/// H.264/HEVC/VP9/AV1.
 /// AVI output supports one H.264 video
 /// track with optional one AAC/MP3
 /// audio track, a video-only H.264 track, or an audio-only AAC/MP3 track,

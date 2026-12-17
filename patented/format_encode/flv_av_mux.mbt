@@ -14,6 +14,8 @@
 ///|
 pub(all) struct FlvAvMuxer {
   hevc : Bool
+  /// "h264" (legacy AVC tags), "hevc", "vp9" or "av1" (Enhanced FLV).
+  video_codec : String
   width : Int32
   height : Int32
   /// Decoder configuration (avcC or hvcC) written as the sequence header.
@@ -52,7 +54,10 @@ pub(all) struct FlvAvMuxer {
 
 ///|
 /// Create the writer and emit the file header, `onMetaData` and the sequence
-/// headers, as FFmpeg does in `flv_write_header`. A positive `sample_rate`
+/// headers, as FFmpeg does in `flv_write_header`. `video_codec` selects
+/// "h264" (default), "hevc", "vp9" or "av1"; `hevc=true` keeps the older
+/// spelling of "hevc". VP9 and AV1 use Enhanced FLV video tags whose
+/// sequence header carries the vpcC/av1C payload. A positive `sample_rate`
 /// adds an audio track: AAC-LC described by `aac_asc` (default), raw MP3
 /// frames when `audio_codec` is "mp3", or Enhanced FLV Opus described by
 /// `opus_head` when `audio_codec` is "opus".
@@ -62,6 +67,7 @@ pub fn flv_av_muxer_new(
   extradata : Bytes,
   video_bit_rate~ : Int64 = 0L,
   hevc~ : Bool = false,
+  video_codec~ : String = "",
   frame_rate~ : (Int32, Int32) = (0, 1),
   sample_rate~ : Int32 = 0,
   channels~ : Int32 = 2,
@@ -76,9 +82,27 @@ pub fn flv_av_muxer_new(
   let audio_ok = audio_codec == "aac" ||
     audio_codec == "mp3" ||
     audio_codec == "opus"
+  let codec = if video_codec != "" {
+    video_codec
+  } else if hevc {
+    "hevc"
+  } else {
+    "h264"
+  }
+  let video_ok = codec == "h264" ||
+    codec == "hevc" ||
+    codec == "vp9" ||
+    codec == "av1"
+  let min_extra = match codec {
+    "hevc" => 23
+    "vp9" | "av1" => 4
+    _ => 7
+  }
+  let is_hevc = codec == "hevc"
   if width <= 0 ||
     height <= 0 ||
-    extradata.length() < (if hevc { 23 } else { 7 }) ||
+    !video_ok ||
+    extradata.length() < min_extra ||
     video_bit_rate < 0L ||
     audio_bit_rate < 0L ||
     frame_rate.0 < 0 ||
@@ -98,7 +122,8 @@ pub fn flv_av_muxer_new(
     return Err("EINVAL: invalid FLV parameters")
   }
   let muxer : FlvAvMuxer = {
-    hevc,
+    hevc: is_hevc,
+    video_codec: codec,
     width,
     height,
     extradata,
@@ -118,7 +143,7 @@ pub fn flv_av_muxer_new(
     filesize_offset: 0,
     duration_ms: 0L,
     first_dts: -0x7fffffffffffffffL,
-    color_info_pending: hevc,
+    color_info_pending: is_hevc,
     last_video_dts: 0L,
   }
   for byte in b"FLV\x01" {
@@ -193,7 +218,7 @@ pub fn FlvAvMuxer::write_video(
   }
   let body : Array[Byte] = []
   let frame_type = if keyframe { 0x10 } else { 0x20 }
-  if self.hevc {
+  if self.video_codec == "hevc" {
     // CodedFramesX omits the composition time when DTS equals PTS.
     let coded_frames = pts != dts_ms
     body.push((0x80 | (if coded_frames { 1 } else { 3 }) | frame_type).to_byte())
@@ -203,10 +228,17 @@ pub fn FlvAvMuxer::write_video(
     if coded_frames {
       flv_mux_u24(body, (pts - dts_ms).to_int())
     }
-  } else {
+  } else if self.video_codec == "h264" {
     body.push((7 | frame_type).to_byte())
     body.push(1) // AVC NALU
     flv_mux_u24(body, (pts - dts_ms).to_int())
+  } else {
+    // Enhanced FLV CodedFrames has no composition time for VP9/AV1.
+    body.push((0x80 | 1 | frame_type).to_byte())
+    let fourcc = if self.video_codec == "av1" { b"av01" } else { b"vp09" }
+    for byte in fourcc {
+      body.push(byte)
+    }
   }
   for byte in packet {
     body.push(byte)
@@ -271,7 +303,7 @@ pub fn FlvAvMuxer::write_audio(
 ///|
 /// Append the H.264 end-of-sequence tag and fill in `duration` and `filesize`.
 pub fn FlvAvMuxer::finish(self : FlvAvMuxer) -> Bytes {
-  if !self.hevc {
+  if self.video_codec == "h264" {
     // The end tag fails only on size limits already checked per packet.
     ignore(flv_mux_tag(self.out, 9, self.last_video_dts, b"\x17\x02\x00\x00\x00"))
   }

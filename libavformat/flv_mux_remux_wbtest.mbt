@@ -227,9 +227,11 @@ test "remux: FLV rejects unsupported tracks and non-MP4/Matroska input" {
   let vp9 = mp4_av_muxer_new(64, 48, vpcc, 48000, 1, video_codec="vp9").unwrap()
   vp9.write_video(b"\x82\x00\x01", duration=3000, keyframe=true).unwrap()
   vp9.write_audio(b"\x11\x22\x33", duration=1024).unwrap()
-  assert_true(av_mp4_to_flv(vp9.finish()) is Err(_))
+  let vp9_flv = av_flv_open(av_mp4_to_flv(vp9.finish()).unwrap()).unwrap()
+  assert_eq(vp9_flv.video.unwrap().codec, "vp9")
   let vp9_mkv = mkv_codec_test_mkv_with_opus("vp9")
-  assert_true(av_matroska_to_flv(vp9_mkv) is Err(_))
+  let vp9_mkv_flv = av_flv_open(av_matroska_to_flv(vp9_mkv).unwrap()).unwrap()
+  assert_eq(vp9_mkv_flv.video.unwrap().codec, "vp9")
   let wav = wav_muxer_new(8000, 1, 16).unwrap()
   wav.write_samples(Array::makei(80, i => i * 100)[:])
   assert_eq(
