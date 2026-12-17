@@ -5,7 +5,8 @@
 /// E-AC-3/Opus from MP4 (audio-only AAC/AC-3/E-AC-3/Opus too), H.264/HEVC +
 /// AAC/MP3/Opus or audio-only AAC/MP3/Opus from FLV, H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus or audio-only AAC/AC-3/E-AC-3/MP3/Opus from
-/// Matroska, and audio-only Opus from Ogg), Matroska
+/// Matroska, or audio-only AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS, and
+/// audio-only Opus from Ogg), Matroska
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
 /// AAC/Opus/MP3/AC-3/E-AC-3 or audio-only AAC/Opus/MP3/AC-3/E-AC-3 from MP4,
 /// H.264/HEVC/VP9/AV1 + optional AAC/MP3/Opus or audio-only AAC/MP3/Opus from
@@ -423,11 +424,16 @@ pub fn av_mpegts_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Remux an MPEG-TS H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus file.
+/// Remux an MPEG-TS H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus file, or a single
+/// audio-only AAC/AC-3/E-AC-3/MP3/Opus track.
 pub fn av_mpegts_remux(data : Bytes) -> Result[Bytes, String] {
   let source = match av_mpegts_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if source.streams.length() == 1 &&
+    source.streams[0].codec_type == "audio" {
+    return mpegts_audio_only_remux(source)
   }
   if source.streams.length() != 2 {
     return Err(
