@@ -31,8 +31,8 @@
 /// FLV (H.264/HEVC + optional AAC/MP3/Opus from MP4, Matroska,
 /// MPEG-TS or FLV, plus audio-only AAC/MP3/Opus from MP4, Matroska, MPEG-TS or
 /// FLV, video-only H.264/HEVC and audio-only Opus from Ogg; Opus is Enhanced
-/// FLV), and AVI (H.264 + AAC/MP3 or video-only H.264 from MP4,
-/// Matroska/WebM or MPEG-TS).
+/// FLV), and AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
+/// from MP4, Matroska/WebM or MPEG-TS).
 
 ///|
 fn remux_mkv_duration(

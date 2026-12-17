@@ -47,8 +47,8 @@
 /// input; FLV input may also be video-only H.264/HEVC.
 /// AVI output supports one H.264 video
 /// track with optional one AAC/MP3
-/// audio track, or a video-only H.264 track, from MP4, Matroska or
-/// MPEG-TS.
+/// audio track, a video-only H.264 track, or an audio-only AAC/MP3 track,
+/// from MP4, Matroska or MPEG-TS.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {

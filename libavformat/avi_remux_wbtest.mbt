@@ -180,7 +180,7 @@ test "remux: MPEG-TS H.264+AAC/MP3 to AVI and rejections" {
   let ots = av_ts_mux_opus([ogg_packet], 1, 0, 960L).unwrap()
   assert_eq(
     av_mpegts_to_avi(ots),
-    Err("remux: MPEG-TS has no video track"),
+    Err("remux: AVI supports only AAC and MP3 audio, found opus"),
   )
   let vmux = ts_muxer_new(video_stream_type=0x1B, audio=false)
   vmux.write_video(0L, h264_au, dts=0L)
