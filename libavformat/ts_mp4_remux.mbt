@@ -1,7 +1,7 @@
 ///|
 /// MPEG-TS to MP4 stream-copy remux: one H.264/HEVC video track plus one
 /// AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only
-/// Opus/AAC/AC-3/E-AC-3/MP3.
+/// Opus/AAC/AC-3/E-AC-3/MP3, or video-only H.264/HEVC.
 /// In-band H.264/HEVC parameter sets become
 /// the avcC/hvcC configuration and Annex B access units are converted to the
 /// length-prefixed layout; AAC ADTS frames are stripped and carry the
@@ -85,7 +85,7 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
     return Err("remux: MPEG-TS has no video track")
   }
   if ai < 0 {
-    return Err("remux: MPEG-TS has no audio track")
+    return ts_mp4_video_only_to_mp4(source, vi)
   }
   let video_codec = match source.streams[vi].codec {
     "h264" => "h264"
@@ -118,43 +118,9 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
   if audio_packets.length() == 0 {
     return Err("remux: MPEG-TS audio track has no packets")
   }
-  let sps_list : Array[Bytes] = []
-  let pps_list : Array[Bytes] = []
-  let vps_list : Array[Bytes] = []
-  for packet in video_packets {
-    for nal in ts_mkv_annexb_nals(packet.payload) {
-      let t = ts_mkv_nal_type(video_codec, nal)
-      if video_codec == "h264" {
-        if t == 7 && !sps_list.contains(nal) {
-          sps_list.push(nal)
-        } else if t == 8 && !pps_list.contains(nal) {
-          pps_list.push(nal)
-        }
-      } else if t == 32 && !vps_list.contains(nal) {
-        vps_list.push(nal)
-      } else if t == 33 && !sps_list.contains(nal) {
-        sps_list.push(nal)
-      } else if t == 34 && !pps_list.contains(nal) {
-        pps_list.push(nal)
-      }
-    }
-  }
-  if sps_list.length() == 0 || pps_list.length() == 0 {
-    return Err("remux: MPEG-TS video has no parameter sets")
-  }
-  let config = if video_codec == "h264" {
-    if sps_list[0].length() < 4 {
-      return Err("remux: invalid MPEG-TS H.264 SPS")
-    }
-    ts_mkv_build_avcc(sps_list, pps_list)
-  } else {
-    if vps_list.length() == 0 {
-      return Err("remux: MPEG-TS HEVC video has no VPS")
-    }
-    match ts_mkv_build_hvcc(vps_list, sps_list, pps_list) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
+  let config = match ts_mp4_video_config(video_codec, video_packets) {
+    Ok(v) => v
+    Err(e) => return Err(e)
   }
   let params = codec_parameters_from_extradata(
     video_codec,
@@ -256,49 +222,10 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let v_data : Array[Bytes] = []
-  let v_dts : Array[Int64] = []
-  let v_pts : Array[Int64] = []
-  let v_key : Array[Bool] = []
-  for packet in video_packets {
-    let nals = ts_mkv_annexb_nals(packet.payload)
-    let body : Array[Byte] = []
-    for nal in nals {
-      let t = ts_mkv_nal_type(video_codec, nal)
-      let keep = if video_codec == "h264" {
-        t != 7 && t != 8
-      } else {
-        t != 32 && t != 33 && t != 34
-      }
-      if keep {
-        let len = nal.length()
-        body.push(((len >> 24) & 0xFF).to_byte())
-        body.push(((len >> 16) & 0xFF).to_byte())
-        body.push(((len >> 8) & 0xFF).to_byte())
-        body.push((len & 0xFF).to_byte())
-        for b in nal {
-          body.push(b)
-        }
-      }
-    }
-    if body.length() == 0 {
-      continue
-    }
-    let dts = if packet.dts != ts_nopts {
-      packet.dts
-    } else if packet.pts != ts_nopts {
-      packet.pts
-    } else {
-      0L
-    }
-    let pts = if packet.pts != ts_nopts { packet.pts } else { dts }
-    v_data.push(Bytes::from_array(body))
-    v_dts.push(dts)
-    v_pts.push(pts)
-    v_key.push(ts_video_keyframe(video_codec, packet.payload))
-  }
-  if v_data.length() == 0 {
-    return Err("remux: MPEG-TS video track has no frames")
+  let (v_data, v_dts, v_pts, v_key) = match
+    ts_mp4_video_frames(video_codec, video_packets) {
+    Ok(v) => v
+    Err(e) => return Err(e)
   }
   let fallback_duration = if params.fps_num > 0 && params.fps_den > 0 {
     let d = @libavutil.av_rescale(
@@ -593,6 +520,249 @@ fn mpegts_audio_only_to_mp4(
             return Err(e)
           }
           pos += hdr.frame_size
+        }
+      }
+      Ok(mux.finish())
+    }
+  }
+}
+
+///|
+/// Build the avcC/hvcC configuration from the in-band parameter sets of an
+/// MPEG-TS H.264/HEVC video stream.
+fn ts_mp4_video_config(
+  video_codec : String,
+  video_packets : Array[TsPacket],
+) -> Result[Bytes, String] {
+  let sps_list : Array[Bytes] = []
+  let pps_list : Array[Bytes] = []
+  let vps_list : Array[Bytes] = []
+  for packet in video_packets {
+    for nal in ts_mkv_annexb_nals(packet.payload) {
+      let t = ts_mkv_nal_type(video_codec, nal)
+      if video_codec == "h264" {
+        if t == 7 && !sps_list.contains(nal) {
+          sps_list.push(nal)
+        } else if t == 8 && !pps_list.contains(nal) {
+          pps_list.push(nal)
+        }
+      } else if t == 32 && !vps_list.contains(nal) {
+        vps_list.push(nal)
+      } else if t == 33 && !sps_list.contains(nal) {
+        sps_list.push(nal)
+      } else if t == 34 && !pps_list.contains(nal) {
+        pps_list.push(nal)
+      }
+    }
+  }
+  if sps_list.length() == 0 || pps_list.length() == 0 {
+    return Err("remux: MPEG-TS video has no parameter sets")
+  }
+  if video_codec == "h264" {
+    if sps_list[0].length() < 4 {
+      return Err("remux: invalid MPEG-TS H.264 SPS")
+    }
+    Ok(ts_mkv_build_avcc(sps_list, pps_list))
+  } else {
+    if vps_list.length() == 0 {
+      return Err("remux: MPEG-TS HEVC video has no VPS")
+    }
+    ts_mkv_build_hvcc(vps_list, sps_list, pps_list)
+  }
+}
+
+///|
+/// Convert Annex B video packets to the length-prefixed MP4 sample layout
+/// and collect their DTS/PTS/keyframe flags.
+fn ts_mp4_video_frames(
+  video_codec : String,
+  video_packets : Array[TsPacket],
+) -> Result[(Array[Bytes], Array[Int64], Array[Int64], Array[Bool]), String] {
+  let v_data : Array[Bytes] = []
+  let v_dts : Array[Int64] = []
+  let v_pts : Array[Int64] = []
+  let v_key : Array[Bool] = []
+  for packet in video_packets {
+    let nals = ts_mkv_annexb_nals(packet.payload)
+    let body : Array[Byte] = []
+    for nal in nals {
+      let t = ts_mkv_nal_type(video_codec, nal)
+      let keep = if video_codec == "h264" {
+        t != 7 && t != 8
+      } else {
+        t != 32 && t != 33 && t != 34
+      }
+      if keep {
+        let len = nal.length()
+        body.push(((len >> 24) & 0xFF).to_byte())
+        body.push(((len >> 16) & 0xFF).to_byte())
+        body.push(((len >> 8) & 0xFF).to_byte())
+        body.push((len & 0xFF).to_byte())
+        for b in nal {
+          body.push(b)
+        }
+      }
+    }
+    if body.length() == 0 {
+      continue
+    }
+    let dts = if packet.dts != ts_nopts {
+      packet.dts
+    } else if packet.pts != ts_nopts {
+      packet.pts
+    } else {
+      0L
+    }
+    let pts = if packet.pts != ts_nopts { packet.pts } else { dts }
+    v_data.push(Bytes::from_array(body))
+    v_dts.push(dts)
+    v_pts.push(pts)
+    v_key.push(ts_video_keyframe(video_codec, packet.payload))
+  }
+  if v_data.length() == 0 {
+    return Err("remux: MPEG-TS video track has no frames")
+  }
+  Ok((v_data, v_dts, v_pts, v_key))
+}
+
+///|
+/// Stream-copy a video-only MPEG-TS H.264/HEVC track into MP4.
+fn ts_mp4_video_only_to_mp4(
+  source : TsDemux,
+  vi : Int32,
+) -> Result[Bytes, String] {
+  let video_stream = source.streams[vi]
+  let video_codec = match video_stream.codec {
+    "h264" => "h264"
+    "hevc" => "hevc"
+    other =>
+      return Err(
+        "remux: MP4 supports only H.264 and HEVC video, found \{other}",
+      )
+  }
+  let video_packets : Array[TsPacket] = []
+  for packet in source.packets {
+    if packet.stream_index == vi {
+      video_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: MPEG-TS video track has no packets")
+  }
+  let config = match ts_mp4_video_config(video_codec, video_packets) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let params = codec_parameters_from_extradata(
+    video_codec,
+    Some(config),
+    0,
+    0,
+    0,
+    0,
+  )
+  let width = params.width
+  let height = params.height
+  if width <= 0 || height <= 0 {
+    return Err("remux: MPEG-TS video track has no dimensions")
+  }
+  let (v_data, v_dts, v_pts, v_key) = match
+    ts_mp4_video_frames(video_codec, video_packets) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let fallback_duration = if params.fps_num > 0 && params.fps_den > 0 {
+    let d = @libavutil.av_rescale(
+      params.fps_den.to_int64(),
+      90000L,
+      params.fps_num.to_int64(),
+    )
+    if d > 0L && d <= 2147483647L {
+      d.to_int()
+    } else {
+      3000
+    }
+  } else {
+    3000
+  }
+  let payloads : Array[Bytes] = []
+  let durations : Array[Int32] = []
+  let keys : Array[Bool] = []
+  let cts_values : Array[Int32] = []
+  let mut last_gap = fallback_duration
+  let n = v_data.length()
+  for i in 0..<n {
+    let duration = if i + 1 < n {
+      let gap = v_dts[i + 1] - v_dts[i]
+      if gap > 0L && gap <= 2147483647L {
+        gap.to_int()
+      } else {
+        fallback_duration
+      }
+    } else {
+      last_gap
+    }
+    if i + 1 < n {
+      last_gap = duration
+    }
+    let cts = v_pts[i] - v_dts[i]
+    if cts < -2147483648L || cts > 2147483647L {
+      return Err("remux: MPEG-TS video timestamp exceeds 32-bit range")
+    }
+    payloads.push(v_data[i])
+    durations.push(duration)
+    keys.push(v_key[i])
+    cts_values.push(cts.to_int())
+  }
+  let lang = video_stream.language
+  let language = if lang != "" { lang } else { "und" }
+  match video_codec {
+    "h264" => {
+      let mux = match
+        mp4_h264_muxer_new(
+          width,
+          height,
+          config,
+          timescale=90000,
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<n {
+        if mux.write_packet(
+          payloads[i],
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ => {
+      let mux = match
+        mp4_hevc_muxer_new(
+          width,
+          height,
+          config,
+          timescale=90000,
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<n {
+        if mux.write_packet(
+          payloads[i],
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
         }
       }
       Ok(mux.finish())

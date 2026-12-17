@@ -157,8 +157,9 @@ test "remux: MPEG-TS MP3 and AC-3/E-AC-3 to MP4" {
   mkv_mp4_test_pcm_equal(decode_audio_file(ots), decode_audio_file(audio_only))
   let vmux = ts_muxer_new(video_stream_type=0x1B, audio=false)
   vmux.write_video(0L, h264_au, dts=0L)
-  assert_eq(
-    av_mpegts_to_mp4(vmux.finish()),
-    Err("remux: MPEG-TS has no audio track"),
-  )
+  let video_only = av_mpegts_to_mp4(vmux.finish()).unwrap()
+  let mp4_video = av_mov_open(video_only).unwrap()
+  assert_eq(mp4_video.tracks.length(), 1)
+  assert_eq(mp4_video.tracks[0].codec, "avc1")
+  assert_eq(mp4_video.tracks[0].samples.length(), 1)
 }

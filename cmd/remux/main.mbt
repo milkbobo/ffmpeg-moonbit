@@ -27,7 +27,8 @@
 /// video-only H.264/HEVC/VP9/AV1, FLV H.264/HEVC/VP9/AV1 + AAC/MP3/Opus,
 /// audio-only FLV AAC/MP3/Opus or video-only FLV H.264/HEVC/VP9/AV1,
 /// MPEG-TS H.264/HEVC +
-/// AAC/AC-3/E-AC-3/MP3/Opus (or audio-only Opus/AAC/AC-3/E-AC-3/MP3), and
+/// AAC/AC-3/E-AC-3/MP3/Opus (or audio-only Opus/AAC/AC-3/E-AC-3/MP3, or
+/// video-only H.264/HEVC), and
 /// audio-only Ogg Opus
 /// input; WebM accepts MP4
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or
