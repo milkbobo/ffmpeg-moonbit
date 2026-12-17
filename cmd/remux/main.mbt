@@ -24,11 +24,12 @@
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3 or E-AC-3 audio. FLV output supports one H.264/HEVC video
 /// track with optional mono/stereo AAC/MP3 audio from MP4, Matroska or
-/// MPEG-TS.
+/// MPEG-TS. AVI output supports one H.264 video track and one AAC/MP3
+/// audio track from MP4, Matroska or MPEG-TS.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv]")
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv|avi]")
     return
   }
   let mut input = ""
@@ -64,6 +65,8 @@ fn main raise {
       "webm"
     } else if lower.has_suffix(".flv") {
       "flv"
+    } else if lower.has_suffix(".avi") {
+      "avi"
     } else {
       fail("remux: cannot infer output format; use --format")
     }

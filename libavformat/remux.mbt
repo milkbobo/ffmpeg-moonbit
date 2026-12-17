@@ -15,6 +15,7 @@
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
 /// Matroska/WebM, audio-only Opus/Vorbis from Ogg, and VP9/AV1 + Opus from
 /// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3 from MP4, Matroska or
+/// MPEG-TS), and AVI (H.264 + AAC/MP3 from MP4, Matroska/WebM or
 /// MPEG-TS).
 
 ///|
@@ -505,6 +506,16 @@ pub fn av_remux_to(
       } else {
         Err("remux: FLV output supports only MP4, Matroska or MPEG-TS input")
       }
-    other => Err("remux: unsupported output format '\{other}'")
+    "avi" =>
+     if probe_mov(ProbeData::new(data)) == probe_score_max {
+       av_mp4_to_avi(data)
+     } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
+       av_matroska_to_avi(data)
+     } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
+       av_mpegts_to_avi(data)
+     } else {
+       Err("remux: AVI output supports only MP4, Matroska or MPEG-TS input")
+     }
+   other => Err("remux: unsupported output format '\{other}'")
   }
 }
