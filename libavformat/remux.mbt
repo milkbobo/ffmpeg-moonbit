@@ -1,10 +1,10 @@
 ///|
 /// Small remux dispatcher and format-specific helpers for the `remux` CLI.
 /// Supported matrix: ASF (H.264/MJPEG + WMA), MPEG-TS
-/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus, plus H.264/HEVC + AAC/MP3/Opus from
-/// FLV,
-/// H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus from Matroska, and audio-only Opus
-/// from Ogg), Matroska
+/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus, plus H.264/HEVC + AAC-LC/AC-3/
+/// E-AC-3/Opus from MP4 (audio-only Opus too), H.264/HEVC + AAC/MP3/Opus from
+/// FLV, H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus from Matroska, and audio-only
+/// Opus from Ogg), Matroska
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
 /// AAC/Opus/MP3/AC-3/E-AC-3 from MP4, H.264/HEVC/VP9/AV1 + optional AAC/MP3
 /// or Opus from FLV, H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS,

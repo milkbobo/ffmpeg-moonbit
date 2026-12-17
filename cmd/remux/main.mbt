@@ -23,7 +23,8 @@
 /// accepts Enhanced FLV VP9/AV1 + optional Opus input. The output
 /// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
-/// AAC-LC, AC-3 or E-AC-3 audio. FLV output supports one H.264/HEVC video
+/// AAC-LC, AC-3, E-AC-3 or Opus audio, or audio-only Opus. FLV output
+/// supports one H.264/HEVC video
 /// track with optional mono/stereo AAC/MP3/Opus audio (Opus uses Enhanced
 /// FLV) from MP4, Matroska or MPEG-TS. AVI output supports one H.264 video
 /// track and one AAC/MP3

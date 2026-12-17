@@ -20,14 +20,37 @@ pub fn mp4_ts_muxer(
     "aac" => 0x0f
     "ac3" => 0x81
     "eac3" => 0x87
+    "opus" => 0x06
     _ =>
-      return Err("remux: MP4 to MPEG-TS accepts AAC-LC, AC-3 or E-AC-3 audio")
+      return Err(
+        "remux: MP4 to MPEG-TS accepts AAC-LC, AC-3, E-AC-3 or Opus audio",
+      )
   }
-  let mux = ts_muxer_new(
+  let mut opus_channels = 0
+  if audio_stream_type == 0x06 {
+    guard extradata is Some(head) else {
+      return Err("remux: MP4 Opus track has no OpusHead")
+    }
+    let parsed = match @opus_shared.opus_parse_head(head) {
+      Ok(v) => v
+      Err(_) => return Err("remux: MP4 Opus track has no valid OpusHead")
+    }
+    guard parsed.channels == 1 || parsed.channels == 2 else {
+      return Err("remux: MPEG-TS Opus supports only mono or stereo audio")
+    }
+    opus_channels = parsed.channels
+  }
+  let base = ts_muxer_new(
     video_stream_type~,
     audio_stream_type~,
     audio_language=if language == "und" { "" } else { language },
+    audio_registration=if audio_stream_type == 0x06 { b"Opus" } else { b"" },
   )
+  let mux = if audio_stream_type == 0x06 {
+    { ..base, audio_opus_config: Some(opus_channels) }
+  } else {
+    base
+  }
   if audio_stream_type == 0x0f {
     guard extradata is Some(asc) && asc.length() >= 2 else {
       return Err("remux: MP4 AAC track has no AudioSpecificConfig")
