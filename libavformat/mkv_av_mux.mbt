@@ -43,6 +43,8 @@ pub struct MkvAvMuxer {
   cues : Array[MkvSubtitleCue]
   tags : Array[(String, String)]
   chapters : Array[MkvChapter]
+  /// Whether an audio TrackEntry is written (`false` for video-only files).
+  has_audio : Bool
 }
 
 ///|
@@ -117,6 +119,54 @@ pub fn mkv_av_muxer_new(
     cues: [],
     tags: [],
     chapters: [],
+    has_audio: true,
+  })
+}
+
+///|
+/// Video-only Matroska muxer: one H.264 or HEVC video track and no audio
+/// track.
+pub fn mkv_video_muxer_new(
+  width : Int32,
+  height : Int32,
+  avcc : Bytes,
+  video_codec~ : String = "h264",
+) -> Result[MkvAvMuxer, String] {
+  let video_codec_id = if video_codec == "hevc" {
+    "V_MPEGH/ISO/HEVC"
+  } else if video_codec == "h264" {
+    "V_MPEG4/ISO/AVC"
+  } else {
+    ""
+  }
+  let min_config = if video_codec == "hevc" { 23 } else { 7 }
+  if width <= 0 ||
+    height <= 0 ||
+    video_codec_id == "" ||
+    avcc.length() < min_config {
+    return Err("EINVAL: invalid MKV video parameters")
+  }
+  Ok({
+    width,
+    height,
+    avcc,
+    video_codec_id,
+    sample_rate: 0,
+    channels: 0,
+    audio_codec_id: "",
+    audio_private: b"",
+    audio_bit_depth: 0,
+    audio_priming: 0,
+    audio_discard_padding: 0,
+    video_language: "und",
+    audio_language: "und",
+    subtitle_language: "und",
+    subtitle_forced: false,
+    events: [],
+    cues: [],
+    tags: [],
+    chapters: [],
+    has_audio: false,
   })
 }
 
@@ -142,6 +192,9 @@ pub fn MkvAvMuxer::write_audio(
   pts_ms : Int64,
   duration_ms : Int32,
 ) -> Result[Unit, String] {
+  if !self.has_audio {
+    return Err("EINVAL: this Matroska muxer has no audio track")
+  }
   let min_pts = -self.audio_offset_ms()
   if packet.length() == 0 || duration_ms <= 0 || pts_ms < min_pts {
     return Err("EINVAL: invalid WebM audio packet")
@@ -393,59 +446,60 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
   webm_elem(vtrack, 0xE0, 1, video)
   webm_elem(vtrack, 0xEC, 1, [])
 
-  let audio : Array[Byte] = []
-  webm_float_elem(audio, 0xB5, 1, self.sample_rate.to_double())
-  webm_uint_elem(
-    audio,
-    0x9F,
-    1,
-    self.channels.reinterpret_as_uint().to_uint64(),
-  )
-  if self.audio_bit_depth > 0 {
-    webm_uint_elem(
-      audio,
-      0x6264,
-      2,
-      self.audio_bit_depth.reinterpret_as_uint().to_uint64(),
-    )
-  }
-  let atrack : Array[Byte] = []
-  webm_uint_elem(atrack, 0xD7, 1, 2UL)
-  webm_uint_elem(atrack, 0x73C5, 2, 2UL)
-  webm_uint_elem(atrack, 0x83, 1, 2UL)
-  webm_string_elem(atrack, 0x22B59C, 3, self.audio_language)
-  webm_string_elem(atrack, 0x86, 1, self.audio_codec_id)
-  if self.audio_priming > 0 {
-    let delay_ns = (
-        self.audio_priming.to_int64() * 1000000000L +
-        self.sample_rate.to_int64() / 2L
-      ) /
-      self.sample_rate.to_int64()
-    webm_uint_elem(atrack, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
-  }
-  if self.audio_codec_id == "A_OPUS" {
-    @pending_format_encode.webm_opus_seek_preroll(atrack)
-  }
-  let private = if self.audio_private.length() > 0 {
-    self.audio_private
-  } else if self.audio_codec_id == "A_AAC" {
-    mkv_av_aac_asc(self.sample_rate, self.channels)
-  } else {
-    b""
-  }
-  if private.length() > 0 {
-    let private_body : Array[Byte] = []
-    for b in private {
-      private_body.push(b)
-    }
-    webm_elem(atrack, 0x63A2, 2, private_body)
-  }
-  webm_elem(atrack, 0xE1, 1, audio)
-  webm_elem(atrack, 0xEC, 1, [])
-
   let tracks : Array[Byte] = []
   webm_elem(tracks, 0xAE, 1, vtrack)
-  webm_elem(tracks, 0xAE, 1, atrack)
+  if self.has_audio {
+    let audio : Array[Byte] = []
+    webm_float_elem(audio, 0xB5, 1, self.sample_rate.to_double())
+    webm_uint_elem(
+      audio,
+      0x9F,
+      1,
+      self.channels.reinterpret_as_uint().to_uint64(),
+    )
+    if self.audio_bit_depth > 0 {
+      webm_uint_elem(
+        audio,
+        0x6264,
+        2,
+        self.audio_bit_depth.reinterpret_as_uint().to_uint64(),
+      )
+    }
+    let atrack : Array[Byte] = []
+    webm_uint_elem(atrack, 0xD7, 1, 2UL)
+    webm_uint_elem(atrack, 0x73C5, 2, 2UL)
+    webm_uint_elem(atrack, 0x83, 1, 2UL)
+    webm_string_elem(atrack, 0x22B59C, 3, self.audio_language)
+    webm_string_elem(atrack, 0x86, 1, self.audio_codec_id)
+    if self.audio_priming > 0 {
+      let delay_ns = (
+          self.audio_priming.to_int64() * 1000000000L +
+          self.sample_rate.to_int64() / 2L
+        ) /
+        self.sample_rate.to_int64()
+      webm_uint_elem(atrack, 0x56AA, 2, delay_ns.reinterpret_as_uint64())
+    }
+    if self.audio_codec_id == "A_OPUS" {
+      @pending_format_encode.webm_opus_seek_preroll(atrack)
+    }
+    let private = if self.audio_private.length() > 0 {
+      self.audio_private
+    } else if self.audio_codec_id == "A_AAC" {
+      mkv_av_aac_asc(self.sample_rate, self.channels)
+    } else {
+      b""
+    }
+    if private.length() > 0 {
+      let private_body : Array[Byte] = []
+      for b in private {
+        private_body.push(b)
+      }
+      webm_elem(atrack, 0x63A2, 2, private_body)
+    }
+    webm_elem(atrack, 0xE1, 1, audio)
+    webm_elem(atrack, 0xEC, 1, [])
+    webm_elem(tracks, 0xAE, 1, atrack)
+  }
   if self.cues.length() > 0 {
     let strack : Array[Byte] = []
     webm_uint_elem(strack, 0xD7, 1, 3UL) // TrackNumber

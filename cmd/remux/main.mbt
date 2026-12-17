@@ -5,9 +5,10 @@
 ///
 /// ASF supports H.264/MJPEG + WMA; MPEG-TS supports H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus; Matroska supports H.264/HEVC +
-/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC; MP4 supports H.264/HEVC +
-/// AAC/Opus/MP3/AC-3/E-AC-3. The output container is inferred from the
-/// extension unless `--format` is supplied.
+/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC and also accepts MP4 input with one
+/// H.264/HEVC video track and optional AAC/Opus/MP3/AC-3/E-AC-3 audio;
+/// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3. The output
+/// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3 or E-AC-3 audio.
 fn main raise {

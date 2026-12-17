@@ -2,7 +2,8 @@
 /// Small remux dispatcher and format-specific helpers for the `remux` CLI.
 /// Supported matrix: ASF (H.264/MJPEG + WMA), MPEG-TS
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus), Matroska
-/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC), MP4
+/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
+/// AAC/Opus/MP3/AC-3/E-AC-3 from MP4), MP4
 /// (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3).
 
 ///|
@@ -429,7 +430,12 @@ pub fn av_remux_to(
       } else {
         av_mpegts_remux(data)
       }
-    "matroska" | "mkv" => av_matroska_remux(data)
+    "matroska" | "mkv" =>
+      if probe_mov(ProbeData::new(data)) == probe_score_max {
+        av_mp4_to_matroska(data)
+      } else {
+        av_matroska_remux(data)
+      }
     "webm" => Err("remux: WebM output is unsupported")
     "mp4" | "m4v" => av_mp4_remux(data)
     other => Err("remux: unsupported output format '\{other}'")

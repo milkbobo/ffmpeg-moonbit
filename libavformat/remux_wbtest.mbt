@@ -428,7 +428,7 @@ test "remux: dispatcher supports MP4 to MPEG-TS and rejects unsupported pairs" {
   let mp4 = @libavutil.av_base64_decode(mp4_av_bframes_src_b64, 100000).unwrap()
   assert_true(av_remux_to(mp4, output_format="mp4") is Ok(_))
   assert_true(av_remux_to(mp4, output_format="ts") is Ok(_))
-  assert_true(av_remux_to(mp4, output_format="mkv") is Err(_))
+  assert_true(av_remux_to(mp4, output_format="mkv") is Ok(_))
   let hevc_ts = @libavutil.av_base64_decode(hevc_ts_b64, 100000).unwrap()
   assert_true(av_remux_to(hevc_ts, output_format="mpegts") is Ok(_))
   let hevc_mkv = @libavutil.av_base64_decode(mkv_av_b64, 1000000).unwrap()

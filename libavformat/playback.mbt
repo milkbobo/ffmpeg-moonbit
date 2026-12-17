@@ -7097,8 +7097,8 @@ pub fn decode_audio_file(
     }
     _ => (None, 0)
   }
-  let mkv_audio = match (mf.source, dec.dec) {
-    (Mkv(mkv), Aac(_) | Opus(_)) => Some(mkv)
+  let mkv_audio = match mf.source {
+    Mkv(mkv) => Some(mkv)
     _ => None
   }
   // Matroska stores priming in the track and signed trim in each block.
