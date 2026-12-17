@@ -79,3 +79,42 @@ test "mkv muxer: H.264 track language" {
   let mkv = av_matroska_open(mux.finish()).unwrap()
   assert_eq(mkv.tracks[0].language, "jpn")
 }
+
+///|
+/// Count `0x1F43B675` Cluster element ids in raw Matroska bytes.
+fn mkv_test_cluster_count(data : Bytes) -> Int32 {
+  let mut count = 0
+  for i in 0..<(data.length() - 3) {
+    if data[i] == b'\x1F' &&
+      data[i + 1] == b'\x43' &&
+      data[i + 2] == b'\xB6' &&
+      data[i + 3] == b'\x75' {
+      count += 1
+    }
+  }
+  count
+}
+
+///|
+test "mkv muxer: H.264 long timeline splits Clusters" {
+  let avcc = @libavutil.av_base64_decode(mkv_h264_avcc_b64, 1024).unwrap()
+  let mux = mkv_h264_muxer_new(64, 48, avcc).unwrap()
+  for i in 0..<40 {
+    mux.write_packet(
+      b"\x00\x00\x01\x02",
+      duration=1000,
+      keyframe=i == 0 || i == 20 || i == 34,
+    )
+      .unwrap()
+  }
+  let bytes = mux.finish()
+  assert_eq(mkv_test_cluster_count(bytes), 2)
+  let mkv = av_matroska_open(bytes).unwrap()
+  assert_eq(mkv.packets.length(), 40)
+  for i, p in mkv.packets {
+    assert_eq(p.pts, i.to_int64() * 1000L, msg="pts \{i}")
+  }
+  assert_true(mkv.packets[0].is_keyframe)
+  assert_true(mkv.packets[34].is_keyframe)
+  assert_eq(mkv.packets[39].pts, 39000L)
+}

@@ -163,3 +163,24 @@ test "mkv muxer: HEVC track language" {
   let mkv = av_matroska_open(mux.finish()).unwrap()
   assert_eq(mkv.tracks[0].language, "ita")
 }
+
+///|
+test "mkv muxer: HEVC long timeline splits Clusters" {
+  let hvcc = @libavutil.av_base64_decode(mkv_hevc_hvcc_b64, 1024).unwrap()
+  let mux = mkv_hevc_muxer_new(64, 48, hvcc).unwrap()
+  for i in 0..<40 {
+    mux.write_packet(
+      b"\x00\x00\x01\x02",
+      duration=1000,
+      keyframe=i == 0 || i == 33,
+    )
+      .unwrap()
+  }
+  let bytes = mux.finish()
+  assert_eq(mkv_test_cluster_count(bytes), 2)
+  let mkv = av_matroska_open(bytes).unwrap()
+  assert_eq(mkv.packets.length(), 40)
+  for i, p in mkv.packets {
+    assert_eq(p.pts, i.to_int64() * 1000L, msg="pts \{i}")
+  }
+}

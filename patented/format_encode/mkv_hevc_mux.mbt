@@ -1,9 +1,10 @@
 // Moved to patented/format_encode on 2026-12-08.
 ///|
 /// Minimal MKV/HEVC writer: EBML header, Segment Info, one
-/// `V_MPEGH/ISO/HEVC` track and a single Cluster of SimpleBlocks.  Codec
-/// packets are written verbatim (the caller supplies length-prefixed NALs
-/// matching the hvcC `lengthSizeMinusOne`), mirroring the H.264 writer.
+/// `V_MPEGH/ISO/HEVC` track and SimpleBlock Clusters (a new Cluster starts
+/// whenever a block leaves the signed 16-bit relative timecode range).
+/// Codec packets are written verbatim (the caller supplies length-prefixed
+/// NALs matching the hvcC `lengthSizeMinusOne`), mirroring the H.264 writer.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -64,32 +65,7 @@ pub fn MkvHevcMuxer::write_packet(
   Ok(())
 }
 
-///|
-fn MkvHevcMuxer::cluster(self : MkvHevcMuxer) -> Array[Byte] {
-  let cluster : Array[Byte] = []
-  webm_uint_elem(cluster, 0xE7, 1, 0UL)
-  let mut ms = 0
-  for i in 0..<self.packets.length() {
-    let packet = self.packets[i]
-    let t = if self.pts[i] >= 0L { self.pts[i].to_int() } else { ms }
-    let block : Array[Byte] = [
-      b'\x81',
-      ((t >> 8) & 0xFF).to_byte(),
-      (t & 0xFF).to_byte(),
-      if self.keyframes[i] {
-        b'\x80'
-      } else {
-        b'\x00'
-      },
-    ]
-    for b in packet {
-      block.push(b)
-    }
-    webm_elem(cluster, 0xA3, 1, block)
-    ms = ms + self.durations[i]
-  }
-  cluster
-}
+
 
 ///|
 pub fn MkvHevcMuxer::finish(self : MkvHevcMuxer) -> Bytes {
@@ -140,26 +116,26 @@ pub fn MkvHevcMuxer::finish(self : MkvHevcMuxer) -> Bytes {
   webm_elem(info_elem, 0x1549A966, 4, info)
   let tracks_elem : Array[Byte] = []
   webm_elem(tracks_elem, 0x1654AE6B, 4, tracks)
-  let cluster_body = self.cluster()
-  let cluster_elem : Array[Byte] = []
-  webm_elem(cluster_elem, 0x1F43B675, 4, cluster_body)
-  let key_times : Array[Int64] = []
-  let mut key_ms = 0L
-  for i in 0..<self.packets.length() {
-    let t = if self.pts[i] >= 0L { self.pts[i] } else { key_ms }
-    if self.keyframes[i] {
-      key_times.push(t)
-    }
-    key_ms = key_ms + self.durations[i].to_int64()
-  }
-  let (seekhead, cues) = mkv_seekhead_cues(
-    info_elem, tracks_elem, cluster_elem, key_times,
+  let (clusters, cue_entries) = mkv_video_clusters(
+    self.packets, self.durations, self.keyframes, self.pts,
+  )
+  let no_mid : Array[Array[Byte]] = []
+  let (seekhead, cues) = mkv_seekhead_cues_clusters(
+    info_elem, tracks_elem, no_mid, clusters, cue_entries,
   )
   let segment_body : Array[Byte] = []
-  for part in [seekhead, info_elem, tracks_elem, cluster_elem, cues] {
+  for part in [seekhead, info_elem, tracks_elem] {
     for b in part {
       segment_body.push(b)
     }
+  }
+  for cluster in clusters {
+    for b in cluster {
+      segment_body.push(b)
+    }
+  }
+  for b in cues {
+    segment_body.push(b)
   }
   let segment : Array[Byte] = []
   webm_elem(segment, 0x18538067, 4, segment_body)
