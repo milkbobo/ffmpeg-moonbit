@@ -330,6 +330,6 @@ test "remux: Matroska to WebM rejects unsupported codecs and non-Matroska input"
   wav.write_samples(Array::makei(80, i => i * 100)[:])
   assert_eq(
     av_remux_to(wav.finish(), output_format="webm"),
-    Err("remux: WebM output supports only MP4 or Matroska input"),
+    Err("remux: WebM output supports only MP4, Matroska or Ogg input"),
   )
 }

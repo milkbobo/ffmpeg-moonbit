@@ -3,9 +3,10 @@
 /// Supported matrix: ASF (H.264/MJPEG + WMA), MPEG-TS
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus), Matroska
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
-/// AAC/Opus/MP3/AC-3/E-AC-3 from MP4), MP4
-/// (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3), WebM (VP9/AV1 + optional Opus
-/// from MP4, or VP9/AV1 + optional Opus / Opus-only from Matroska/WebM).
+/// AAC/Opus/MP3/AC-3/E-AC-3 from MP4, and audio-only Opus/Vorbis from Ogg),
+/// MP4 (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3), WebM (VP9/AV1 + optional Opus
+/// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
+/// Matroska/WebM, and audio-only Opus/Vorbis from Ogg).
 
 ///|
 fn remux_mkv_duration(
@@ -442,6 +443,8 @@ pub fn av_remux_to(
     "matroska" | "mkv" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {
         av_mp4_to_matroska(data)
+      } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
+        av_ogg_to_matroska(data)
       } else {
         av_matroska_remux(data)
       }
@@ -450,8 +453,10 @@ pub fn av_remux_to(
         av_mp4_to_webm(data)
       } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
         av_matroska_to_webm(data)
+      } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
+        av_ogg_to_webm(data)
       } else {
-        Err("remux: WebM output supports only MP4 or Matroska input")
+        Err("remux: WebM output supports only MP4, Matroska or Ogg input")
       }
     "mp4" | "m4v" => av_mp4_remux(data)
     other => Err("remux: unsupported output format '\{other}'")

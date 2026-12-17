@@ -1,9 +1,10 @@
 ///|
 /// Matroska/WebM to WebM stream-copy remux: one VP9 or AV1 video track plus
-/// optional one Opus audio track, or an Opus-only audio track. Coded samples,
-/// keyframes, av1C, Opus pre-skip/discard padding and track languages are
-/// preserved; the timeline starts at the earliest presentation timestamp and
-/// must fit the single Cluster (16-bit block timecodes).
+/// optional one Opus or Vorbis audio track, or an Opus/Vorbis-only audio
+/// track. Coded samples, keyframes, av1C, Opus pre-skip/discard padding,
+/// Vorbis CodecPrivate and track languages are preserved; the timeline starts
+/// at the earliest presentation timestamp and must fit the single Cluster
+/// (16-bit block timecodes) for video files.
 
 ///|
 fn matroska_webm_ms(pts : Int64, time_scale : UInt64) -> Int64 {
@@ -124,6 +125,70 @@ fn matroska_webm_discard_samples(ns : Int64) -> Int32 {
 }
 
 ///|
+/// Audio-only Vorbis track: the Xiph CodecPrivate and millisecond packet
+/// timestamps are preserved; source DiscardPadding is rejected like the A/V
+/// path. New clusters start whenever a block leaves the signed 16-bit range.
+fn matroska_webm_audio_only_vorbis(
+  source : MatroskaHeader,
+  ai : Int32,
+  track : MkvTrack,
+  info : MatroskaWebmAudioInfo,
+) -> Result[Bytes, String] {
+  let packets : Array[(Int, MkvPacket)] = []
+  let mut last_discard_ns = 0L
+  for i, packet in source.packets {
+    if packet.stream_index == ai {
+      packets.push((i, packet))
+      last_discard_ns = packet.discard_padding
+    }
+  }
+  if packets.length() == 0 {
+    return Err("remux: Matroska audio track has no packets")
+  }
+  if last_discard_ns > 0L {
+    return Err("remux: WebM Vorbis audio cannot preserve DiscardPadding")
+  }
+  let mux = match
+    mkv_vorbis_muxer_new(
+      info.codec_private,
+      language=track.language,
+      doctype="webm",
+    ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut origin = packets[0].1.pts
+  for pair in packets {
+    if pair.1.pts < origin {
+      origin = pair.1.pts
+    }
+  }
+  let fallback_ms = @libavutil.av_rescale(
+    1024L,
+    1000L,
+    info.sample_rate.to_int64(),
+  ).max(1L)
+  for pair in packets {
+    let (index, packet) = pair
+    let pts_ms = matroska_webm_ms(packet.pts - origin, source.time_scale)
+    let duration_ms = remux_mkv_duration(
+      source.packets,
+      index,
+      source.time_scale,
+      fallback_ms,
+    )
+    let duration_ms = if duration_ms > 0L { duration_ms } else { fallback_ms }
+    if pts_ms < 0L || duration_ms > 2147483647L {
+      return Err("remux: Matroska audio timestamp exceeds the WebM range")
+    }
+    if mux.write_packet(packet.data, pts_ms, duration_ms.to_int()) is Err(e) {
+      return Err(e)
+    }
+  }
+  Ok(mux.finish())
+}
+
+///|
 fn matroska_webm_audio_only(
   source : MatroskaHeader,
   ai : Int32,
@@ -134,7 +199,7 @@ fn matroska_webm_audio_only(
     Err(e) => return Err(e)
   }
   if !info.is_opus {
-    return Err("remux: WebM audio-only output supports only Opus")
+    return matroska_webm_audio_only_vorbis(source, ai, track, info)
   }
   let channels = info.channels
   let pre_skip = info.pre_skip
@@ -183,7 +248,8 @@ fn matroska_webm_audio_only(
 
 ///|
 /// Stream-copy a Matroska or WebM file into WebM: one VP9 or AV1 video
-/// track with optional one Opus audio track, or one Opus audio track.
+/// track with optional one Opus or Vorbis audio track, or one Opus/Vorbis
+/// audio track.
 pub fn av_matroska_to_webm(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v

@@ -38,6 +38,8 @@ test "Ogg Vorbis packet timestamps follow mode block sizes and page granules" {
   assert_eq(track.packets[8].granule, 8000L)
   assert_eq(track.packets[8].pts, 7168L)
   assert_eq(track.packets[8].duration, 832)
+  assert_eq(track.packets[8].end_trim, 192)
+  assert_eq(track.packets[1].end_trim, 0)
   let audio = decode_audio_file(file)
   assert_eq(audio.samples()[0].length(), 8000)
 }
@@ -109,6 +111,7 @@ test "Ogg Vorbis multi-packet page walks timestamps back from the granule" {
   assert_eq(track.packets[3].granule, 2560L)
   assert_eq(track.packets[3].pts, 2048L)
   assert_eq(track.packets[3].duration, 512)
+  assert_eq(track.packets[3].end_trim, 512)
   let audio = decode_audio_file(rebuilt)
   assert_eq(audio.samples()[0].length(), 2560)
 }

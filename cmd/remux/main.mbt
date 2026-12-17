@@ -10,8 +10,9 @@
 /// audio;
 /// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3; WebM accepts MP4
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or
-/// Vorbis audio (audio-only input accepts Opus only). The output container
-/// is inferred from the extension unless `--format` is supplied.
+/// Vorbis audio (audio-only Matroska/WebM audio accepts Opus or Vorbis), and
+/// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input. The output
+/// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3 or E-AC-3 audio.
 fn main raise {

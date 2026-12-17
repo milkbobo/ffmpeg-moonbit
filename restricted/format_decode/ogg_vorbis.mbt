@@ -27,6 +27,10 @@ pub(all) struct OggVorbisPacket {
   /// PCM samples this packet contributes, capped by the EOS granule on the
   /// last packet of the final page.
   duration : Int32
+  /// Samples to discard from the end of the packet's decoded block
+  /// (FFmpeg `end_trimming`), non-zero only on the final packet of an EOS
+  /// page whose granule ends before the decoded block does.
+  end_trim : Int32
 }
 
 ///|
@@ -337,24 +341,25 @@ fn ogg_vorbis_append_page(
     for i in 0..<count {
       let raw = durations[i]
       let last = i + 1 == count
-      let duration = if last && granule >= 0L {
+      let mut duration = raw
+      if last && granule >= 0L {
         let remaining = granule - start
-        if remaining < 0L {
+        duration = if remaining < 0L {
           0
         } else if remaining < raw.to_int64() {
           remaining.to_int()
         } else {
           raw
         }
-      } else {
-        raw
       }
+      let trim = if last && granule >= 0L { raw - duration } else { 0 }
       packets.push({
         data: page_packets[i],
         granule,
         pos: page_pos,
         pts: start,
         duration,
+        end_trim: trim,
       })
       if last && granule >= 0L {
         start = granule
@@ -381,6 +386,7 @@ fn ogg_vorbis_append_page(
         pos: page_pos,
         pts,
         duration: durations[i],
+        end_trim: 0,
       })
     }
     end = granule
@@ -393,6 +399,7 @@ fn ogg_vorbis_append_page(
         pos: page_pos,
         pts: start,
         duration: durations[i],
+        end_trim: 0,
       })
       start = start + durations[i].to_int64()
     }
@@ -522,6 +529,7 @@ pub fn av_ogg_vorbis_open(data : Bytes) -> Result[OggVorbisDemux, String] {
               pos: page_pos,
               pts: granule,
               duration: 0,
+              end_trim: 0,
             })
           }
       }

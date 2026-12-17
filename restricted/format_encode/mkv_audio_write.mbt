@@ -86,13 +86,15 @@ pub fn mkv_audio_document(
   discard_padding~ : Int64 = 0L,
   language~ : String = "und",
   duration_ms? : Double,
+  /// EBML DocType: "matroska" (default) or "webm".
+  doctype~ : String = "matroska",
 ) -> Bytes {
   let header_body : Array[Byte] = []
   webm_uint_elem(header_body, 0x4286, 2, 1UL)
   webm_uint_elem(header_body, 0x42F7, 2, 1UL)
   webm_uint_elem(header_body, 0x42F2, 2, 4UL)
   webm_uint_elem(header_body, 0x42F3, 2, 8UL)
-  webm_string_elem(header_body, 0x4282, 2, "matroska")
+  webm_string_elem(header_body, 0x4282, 2, doctype)
   webm_uint_elem(header_body, 0x4287, 2, 4UL)
   webm_uint_elem(header_body, 0x4285, 2, 2UL)
   let ebml : Array[Byte] = []
