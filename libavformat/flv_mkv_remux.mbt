@@ -1,8 +1,8 @@
 ///|
 /// FLV to Matroska stream-copy remux: one H.264/HEVC/VP9/AV1 video track
-/// plus optional one AAC or MP3 audio track. Coded samples, keyframes,
-/// B-frame presentation timestamps, AAC priming, onMetaData tags and long
-/// timelines (multiple Clusters) are preserved.
+/// plus optional one AAC, MP3 or Opus audio track. Coded samples, keyframes,
+/// B-frame presentation timestamps, AAC/Opus priming, onMetaData tags and
+/// long timelines (multiple Clusters) are preserved.
 
 ///|
 fn flv_mkv_be32(data : Bytes) -> UInt32 {
@@ -85,9 +85,24 @@ pub fn av_flv_to_matroska(data : Bytes) -> Result[Bytes, String] {
         audio_private = asc
       }
       "mp3" => audio_codec_id = "A_MPEG/L3"
+      "opus" => {
+        let head = match track.extradata {
+          Some(v) => v
+          None => return Err("remux: FLV Opus track has no OpusHead")
+        }
+        let parsed = match @libavcodec.opus_parse_head(head) {
+          Ok(v) => v
+          Err(_) => return Err("remux: FLV Opus track has no valid OpusHead")
+        }
+        if parsed.channels < 1 || parsed.channels > 2 {
+          return Err("remux: FLV Opus supports only mono or stereo audio")
+        }
+        audio_codec_id = "A_OPUS"
+        audio_private = head
+      }
       other =>
         return Err(
-          "remux: Matroska supports only AAC and MP3 audio from FLV, found \{other}",
+          "remux: Matroska supports only AAC, MP3 and Opus audio from FLV, found \{other}",
         )
     }
   }
@@ -166,6 +181,13 @@ pub fn av_flv_to_matroska(data : Bytes) -> Result[Bytes, String] {
   for packet in audio_packets {
     let samples = match audio_codec_id {
       "A_AAC" => 1024
+      "A_OPUS" => {
+        let parsed = match @opus_shared.opus_parse_packet(packet.data) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        parsed.total_samples()
+      }
       _ => {
         let header = match
           @libavcodec.avpriv_mpegaudio_decode_header(

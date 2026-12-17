@@ -5,16 +5,16 @@
 ///
 /// ASF supports H.264/MJPEG + WMA; MPEG-TS supports H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus and accepts Matroska H.264/HEVC + AAC/AC-3/
-/// E-AC-3/MP3/Opus, FLV H.264/HEVC + AAC/MP3 or audio-only Ogg Opus input;
+/// E-AC-3/MP3/Opus, FLV H.264/HEVC + AAC/MP3/Opus or audio-only Ogg Opus input;
 /// Matroska supports H.264/HEVC/VP9/AV1 +
 /// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis and also accepts MP4 input with one
 /// H.264/HEVC/VP9/AV1 video track and optional AAC/Opus/MP3/AC-3/E-AC-3
 /// audio, FLV input with one H.264/HEVC/VP9/AV1 video track and optional
-/// AAC/MP3 audio, MPEG-TS input with one H.264/HEVC video track and
+/// AAC/MP3/Opus audio, MPEG-TS input with one H.264/HEVC video track and
 /// optional AAC/AC-3/E-AC-3/MP3/Opus audio (or audio-only Opus);
 /// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3, also accepts
 /// Matroska/WebM with one H.264/HEVC video track and optional AAC/Opus/MP3/
-/// AC-3/E-AC-3 audio, FLV H.264/HEVC + AAC/MP3, MPEG-TS H.264/HEVC +
+/// AC-3/E-AC-3 audio, FLV H.264/HEVC + AAC/MP3/Opus, MPEG-TS H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus (or audio-only Opus), and audio-only Ogg Opus
 /// input; WebM accepts MP4
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or

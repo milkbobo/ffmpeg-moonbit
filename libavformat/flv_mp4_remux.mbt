@@ -1,6 +1,6 @@
 ///|
-/// FLV to MP4 stream-copy remux: one H.264/HEVC video track plus one AAC or
-/// MP3 audio track. Coded samples, keyframes, B-frame presentation
+/// FLV to MP4 stream-copy remux: one H.264/HEVC video track plus one AAC,
+/// MP3 or Opus audio track. Coded samples, keyframes, B-frame presentation
 /// timestamps, audio priming and onMetaData tags are preserved.
 
 ///|
@@ -59,9 +59,23 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
       ("aac", Some(asc))
     }
     "mp3" => ("mp3", None)
+    "opus" => {
+      let head = match audio.extradata {
+        Some(v) => v
+        None => return Err("remux: FLV Opus track has no OpusHead")
+      }
+      let parsed = match @libavcodec.opus_parse_head(head) {
+        Ok(v) => v
+        Err(_) => return Err("remux: FLV Opus track has no valid OpusHead")
+      }
+      if parsed.channels < 1 || parsed.channels > 2 {
+        return Err("remux: FLV Opus supports only mono or stereo audio")
+      }
+      ("opus", None)
+    }
     other =>
       return Err(
-        "remux: MP4 supports only AAC and MP3 audio from FLV, found \{other}",
+        "remux: MP4 supports only AAC, MP3 and Opus audio from FLV, found \{other}",
       )
   }
   let mux = match
@@ -144,6 +158,13 @@ pub fn av_flv_to_mp4(data : Bytes) -> Result[Bytes, String] {
   for packet in audio_packets {
     let duration = match audio_codec {
       "aac" => 1024
+      "opus" => {
+        let parsed = match @opus_shared.opus_parse_packet(packet.data) {
+          Ok(v) => v
+          Err(e) => return Err("remux: invalid Opus packet: \{e}")
+        }
+        parsed.total_samples()
+      }
       _ => {
         let hdr = match
           @libavcodec.avpriv_mpegaudio_decode_header(

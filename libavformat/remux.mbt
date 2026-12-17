@@ -1,7 +1,8 @@
 ///|
 /// Small remux dispatcher and format-specific helpers for the `remux` CLI.
 /// Supported matrix: ASF (H.264/MJPEG + WMA), MPEG-TS
-/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus, plus H.264/HEVC + AAC/MP3 from FLV,
+/// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus, plus H.264/HEVC + AAC/MP3/Opus from
+/// FLV,
 /// H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus from Matroska, and audio-only Opus
 /// from Ogg), Matroska
 /// (H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC, plus H.264/HEVC + optional
@@ -9,7 +10,7 @@
 /// or Opus from FLV, H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS,
 /// plus audio-only Opus from MPEG-TS, and audio-only Opus/Vorbis from Ogg),
 /// MP4 (H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3, plus H.264/HEVC + AAC/Opus/
-/// MP3/AC-3/E-AC-3 from Matroska/WebM, H.264/HEVC + AAC/MP3 from FLV,
+/// MP3/AC-3/E-AC-3 from Matroska/WebM, H.264/HEVC + AAC/MP3/Opus from FLV,
 /// H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS, or audio-only Opus
 /// from MPEG-TS/Ogg), WebM (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
