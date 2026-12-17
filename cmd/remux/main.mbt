@@ -17,7 +17,8 @@
 /// input; WebM accepts MP4
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or
 /// Vorbis audio (audio-only Matroska/WebM audio accepts Opus or Vorbis), and
-/// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input. The output
+/// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input; WebM also
+/// accepts Enhanced FLV VP9/AV1 + optional Opus input. The output
 /// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3 or E-AC-3 audio. FLV output supports one H.264/HEVC video

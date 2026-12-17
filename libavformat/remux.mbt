@@ -11,8 +11,8 @@
 /// MP3/AC-3/E-AC-3 from Matroska/WebM, H.264/HEVC + AAC/MP3 from FLV, or
 /// audio-only Opus from Ogg), WebM (VP9/AV1 + optional Opus
 /// or Vorbis from MP4, VP9/AV1 + optional Opus/Vorbis or Opus/Vorbis-only from
-/// Matroska/WebM, and audio-only Opus/Vorbis from Ogg), FLV (H.264/HEVC +
-/// optional AAC from MP4 or Matroska).
+/// Matroska/WebM, audio-only Opus/Vorbis from Ogg, and VP9/AV1 + Opus from
+/// Enhanced FLV), FLV (H.264/HEVC + optional AAC/MP3 from MP4 or Matroska).
 
 ///|
 fn remux_mkv_duration(
@@ -469,8 +469,10 @@ pub fn av_remux_to(
         av_matroska_to_webm(data)
       } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
         av_ogg_to_webm(data)
+      } else if probe_flv(ProbeData::new(data)) == probe_score_max {
+        av_flv_to_webm(data)
       } else {
-        Err("remux: WebM output supports only MP4, Matroska or Ogg input")
+        Err("remux: WebM output supports only MP4, Matroska, Ogg or FLV input")
       }
     "mp4" | "m4v" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {
