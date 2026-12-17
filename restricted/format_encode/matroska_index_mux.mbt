@@ -1,6 +1,6 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
-/// SeekHead + Cues writer shared by the single-cluster WebM muxers.
+/// SeekHead + Cues writer shared by the WebM/Matroska muxers.
 /// Positions are relative to the Segment data start, as Matroska requires.
 
 ///|
@@ -48,7 +48,7 @@ pub fn mkv_seekhead_cues(
 ///|
 /// Same as `mkv_seekhead_cues` with additional level-1 elements (Tags,
 /// Chapters) placed between Tracks and the Cluster; SeekHead entries only
-/// cover Info/Tracks/Cues.
+/// cover Info/Tracks/Cues. All cues point at the first Cluster.
 pub fn mkv_seekhead_cues_mid(
   info : Array[Byte],
   tracks : Array[Byte],
@@ -56,7 +56,26 @@ pub fn mkv_seekhead_cues_mid(
   cluster : Array[Byte],
   key_times_ms : Array[Int64],
 ) -> (Array[Byte], Array[Byte]) {
-  let has_cues = key_times_ms.length() > 0
+  let clusters : Array[Array[Byte]] = [cluster]
+  let cues : Array[(Int64, Int32)] = []
+  for t in key_times_ms {
+    cues.push((t, 0))
+  }
+  mkv_seekhead_cues_clusters(info, tracks, mid, clusters, cues)
+}
+
+///|
+/// Build `(SeekHead, Cues)` for one or more Clusters laid out as
+/// `SeekHead | Info | Tracks | mid... | Cluster0 Cluster1 ... | Cues`.
+/// `cues` holds `(time_ms, cluster_index)` pairs for the video keyframes.
+pub fn mkv_seekhead_cues_clusters(
+  info : Array[Byte],
+  tracks : Array[Byte],
+  mid : Array[Array[Byte]],
+  clusters : Array[Array[Byte]],
+  cues : Array[(Int64, Int32)],
+) -> (Array[Byte], Array[Byte]) {
+  let has_cues = cues.length() > 0
   // Measure the SeekHead with the final number of entries (fixed widths).
   let dummy : Array[Byte] = []
   mkv_seek_entry(dummy, 0x1549A966U, 0L) // Info
@@ -74,7 +93,12 @@ pub fn mkv_seekhead_cues_mid(
     mid_len = mid_len + e.length().to_int64()
   }
   let cluster_pos = tracks_pos + tracks.length().to_int64() + mid_len
-  let cues_pos = cluster_pos + cluster.length().to_int64()
+  let cluster_positions : Array[Int64] = []
+  let mut cues_pos = cluster_pos
+  for cluster in clusters {
+    cluster_positions.push(cues_pos)
+    cues_pos = cues_pos + cluster.length().to_int64()
+  }
   let seekhead_body : Array[Byte] = []
   mkv_seek_entry(seekhead_body, 0x1549A966U, info_pos)
   mkv_seek_entry(seekhead_body, 0x1654AE6BU, tracks_pos)
@@ -83,19 +107,26 @@ pub fn mkv_seekhead_cues_mid(
   }
   let seekhead : Array[Byte] = []
   webm_elem(seekhead, 0x114D9B74, 4, seekhead_body)
-  let cues : Array[Byte] = []
+  let out_cues : Array[Byte] = []
   if has_cues {
     let cues_body : Array[Byte] = []
-    for t in key_times_ms {
+    for pair in cues {
+      let (t, cluster_index) = pair
+      let pos = if cluster_index >= 0 &&
+        cluster_index < cluster_positions.length() {
+        cluster_positions[cluster_index]
+      } else {
+        cluster_pos
+      }
       let pos_body : Array[Byte] = []
       webm_uint_elem(pos_body, 0xF7, 1, 1UL) // CueTrack
-      webm_uint_elem(pos_body, 0xF1, 1, cluster_pos.reinterpret_as_uint64())
+      webm_uint_elem(pos_body, 0xF1, 1, pos.reinterpret_as_uint64())
       let point : Array[Byte] = []
       webm_uint_elem(point, 0xB3, 1, t.reinterpret_as_uint64())
       webm_elem(point, 0xB7, 1, pos_body)
       webm_elem(cues_body, 0xBB, 1, point)
     }
-    webm_elem(cues, 0x1C53BB6B, 4, cues_body)
+    webm_elem(out_cues, 0x1C53BB6B, 4, cues_body)
   }
-  (seekhead, cues)
+  (seekhead, out_cues)
 }

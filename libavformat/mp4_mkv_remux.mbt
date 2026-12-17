@@ -3,7 +3,7 @@
 /// Opus, MP3, AC-3 or E-AC-3 audio). Coded samples, keyframes, video
 /// presentation timestamps (B-frames), audio priming and file-level tags and
 /// chapters are preserved; the timeline starts at the earliest presentation
-/// timestamp and must fit the muxer's single Cluster (16-bit timecodes).
+/// timestamp and spans as many Clusters as needed.
 
 ///|
 fn mp4_mkv_ms(timestamp : Int64, timescale : UInt32) -> Int64 {
@@ -211,7 +211,7 @@ pub fn av_mp4_to_matroska(data : Bytes) -> Result[Bytes, String] {
     let pts_ms = mp4_mkv_ms(sample.pts, video.timescale) - origin
     let duration_ms = mp4_mkv_ms(sample.duration.to_int64(), video.timescale)
     let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-    if pts_ms < 0L || pts_ms > 32767L || duration_ms > 2147483647L {
+    if pts_ms < 0L || duration_ms > 2147483647L {
       return Err("remux: MP4 video timestamp exceeds the Matroska range")
     }
     if mux.write_video(
@@ -234,7 +234,7 @@ pub fn av_mp4_to_matroska(data : Bytes) -> Result[Bytes, String] {
         let pts_ms = mp4_mkv_ms(sample.pts, track.timescale) - origin
         let duration_ms = mp4_mkv_ms(sample.duration.to_int64(), track.timescale)
         let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
-        if pts_ms < 0L || pts_ms > 32767L || duration_ms > 2147483647L {
+        if pts_ms < 0L || duration_ms > 2147483647L {
           return Err("remux: MP4 audio timestamp exceeds the Matroska range")
         }
         if mux.write_audio(payload, pts_ms, duration_ms.to_int()) is Err(e) {

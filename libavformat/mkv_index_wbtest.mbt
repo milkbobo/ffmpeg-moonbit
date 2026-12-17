@@ -168,3 +168,78 @@ test "mkv A/V: audio priming writes CodecDelay and DiscardPadding" {
   assert_eq(audio_packets[0].pts, 0L)
   assert_true(audio_packets[1].discard_padding != 0L)
 }
+///|
+/// Segment-relative offsets of every Cluster element; the test payloads avoid
+/// the Cluster ID byte pattern.
+fn mkv_index_clusters_rel(
+  bytes : Bytes,
+  segment_start : Int64,
+) -> Array[Int64] {
+  let out : Array[Int64] = []
+  for i in 0..<(bytes.length() - 4) {
+    if bytes[i].to_int() == 0x1F &&
+      bytes[i + 1].to_int() == 0x43 &&
+      bytes[i + 2].to_int() == 0xB6 &&
+      bytes[i + 3].to_int() == 0x75 {
+      out.push((i - segment_start.to_int()).to_int64())
+    }
+  }
+  out
+}
+
+///|
+test "mkv A/V: long tracks split Clusters and cue every keyframe" {
+  let avcc = @libavutil.av_base64_decode(fmp4_h264_avcc_b64, 1024).unwrap()
+  let mux = mkv_av_muxer_new(64, 48, avcc, 48000, channels=2).unwrap()
+  // 900 video frames at 25 fps (36 s) with a keyframe every 30 frames,
+  // plus one 100 ms audio block per 100 ms (36 s).
+  for i in 0..<900 {
+    mux
+    .write_video(b"V", i.to_int64() * 40L, 40, keyframe=i % 30 == 0)
+    .unwrap()
+  }
+  for i in 0..<360 {
+    mux.write_audio(b"A", i.to_int64() * 100L, 100).unwrap()
+  }
+  let bytes = mux.finish()
+  let mkv = av_matroska_open(bytes).unwrap()
+  assert_eq(mkv.packets.length(), 1260)
+  let video : Array[MkvPacket] = mkv.packets.filter(p => p.stream_index == 0)
+  let audio : Array[MkvPacket] = mkv.packets.filter(p => p.stream_index == 1)
+  assert_eq(video.length(), 900)
+  assert_eq(audio.length(), 360)
+  assert_eq(video[0].pts, 0L)
+  assert_eq(video[899].pts, 35960L)
+  assert_eq(audio[0].pts, 0L)
+  assert_eq(audio[359].pts, 35900L)
+  let cues = av_matroska_parse_cues(bytes).unwrap()
+  assert_eq(cues.cues.length(), 30)
+  let clusters = mkv_index_clusters_rel(bytes, cues.segment_data_start)
+  assert_true(clusters.length() >= 2, msg="expected at least two Clusters")
+  assert_eq(cues.cues[0].time, 0L)
+  assert_eq(cues.cues[0].cluster_position, clusters[0])
+  let distinct : Array[Int64] = []
+  for cue in cues.cues {
+    assert_true(
+      clusters.contains(cue.cluster_position),
+      msg="cue points at a Cluster",
+    )
+    if !distinct.contains(cue.cluster_position) {
+      distinct.push(cue.cluster_position)
+    }
+  }
+  assert_eq(distinct.length(), 2)
+  assert_eq(cues.cues[29].time, 34800L)
+  assert_true(cues.cues[29].cluster_position > cues.cues[0].cluster_position)
+  // Every cue time matches a keyframe packet presentation timestamp.
+  let key_pts : Array[Int64] = []
+  for p in video {
+    if p.is_keyframe {
+      key_pts.push(p.pts)
+    }
+  }
+  assert_eq(key_pts.length(), cues.cues.length())
+  for i, cue in cues.cues {
+    assert_eq(cue.time, key_pts[i], msg="cue time \{i}")
+  }
+}

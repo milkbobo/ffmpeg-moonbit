@@ -1,8 +1,9 @@
 ///|
 /// Minimal Matroska writer with one H.264/HEVC/VP9/AV1 video track, one audio
 /// track and an optional `S_TEXT/UTF8` subtitle track. Packets are interleaved by
-/// millisecond timestamp in a single Cluster (16-bit relative timecodes, so all
-/// timestamps must stay below 32768 ms).
+/// millisecond timestamp; a new Cluster starts whenever a block leaves the
+/// signed 16-bit relative timecode range, and video keyframe cues point at
+/// the Cluster holding the keyframe.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -300,7 +301,7 @@ fn MkvAvMuxer::audio_offset_ms(self : MkvAvMuxer) -> Int64 {
 }
 
 ///|
-/// All blocks of the single Cluster, stably ordered by timestamp.
+/// All blocks, stably ordered by timestamp.
 fn mkv_av_blocks(mux : MkvAvMuxer) -> Array[MkvAvBlock] {
   let out : Array[MkvAvBlock] = []
   // Per-track decode order is preserved: blocks interleave by accumulated
@@ -378,10 +379,41 @@ fn mkv_av_blocks(mux : MkvAvMuxer) -> Array[MkvAvBlock] {
 }
 
 ///|
-fn MkvAvMuxer::cluster(self : MkvAvMuxer) -> Array[Byte] {
-  let cluster : Array[Byte] = []
-  webm_uint_elem(cluster, 0xE7, 1, 0UL)
+/// All Clusters of the Segment, stably ordered by timestamp, plus
+/// `(keyframe_pts_ms, cluster_index)` pairs for the video keyframe cues.
+fn MkvAvMuxer::clusters(
+  self : MkvAvMuxer,
+) -> (Array[Array[Byte]], Array[(Int64, Int32)]) {
+  let clusters : Array[Array[Byte]] = []
+  let cues : Array[(Int64, Int32)] = []
+  let mut has_cluster = false
+  let mut base = 0L
+  let mut cluster : Array[Byte] = []
   for e in mkv_av_blocks(self) {
+    let mut offset = e.pts_ms - base
+    if !has_cluster || offset > 32767L || offset < -32768L {
+      if has_cluster {
+        // Keep the last child a leaf so a level ending exactly at the Cluster
+        // end does not swallow a following Cluster (same workaround as the
+        // subtitle writer).
+        webm_elem(cluster, 0xEC, 1, [])
+        let elem : Array[Byte] = []
+        webm_elem(elem, 0x1F43B675, 4, cluster)
+        clusters.push(elem)
+      }
+      base = if !has_cluster && e.pts_ms >= -32768L && e.pts_ms <= 32767L {
+        0L
+      } else {
+        e.pts_ms
+      }
+      offset = e.pts_ms - base
+      cluster = []
+      webm_uint_elem(cluster, 0xE7, 1, base.reinterpret_as_uint64())
+      has_cluster = true
+    }
+    if e.track == 1 && e.keyframe {
+      cues.push((e.pts_ms, clusters.length()))
+    }
     let block : Array[Byte] = [
       if e.track == 1 {
         b'\x81'
@@ -390,8 +422,8 @@ fn MkvAvMuxer::cluster(self : MkvAvMuxer) -> Array[Byte] {
       } else {
         b'\x83'
       },
-      ((e.pts_ms >> 8) & 0xFF).to_int().to_byte(),
-      (e.pts_ms & 0xFF).to_int().to_byte(),
+      ((offset >> 8) & 0xFF).to_int().to_byte(),
+      (offset & 0xFF).to_int().to_byte(),
       if e.keyframe {
         b'\x80'
       } else {
@@ -415,11 +447,21 @@ fn MkvAvMuxer::cluster(self : MkvAvMuxer) -> Array[Byte] {
       webm_elem(cluster, 0xA3, 1, block)
     }
   }
-  // Keep the last child a leaf so a level ending exactly at the Cluster end
-  // does not swallow a following Cluster (same workaround as the subtitle
-  // writer).
-  webm_elem(cluster, 0xEC, 1, [])
-  cluster
+  if has_cluster {
+    webm_elem(cluster, 0xEC, 1, [])
+    let elem : Array[Byte] = []
+    webm_elem(elem, 0x1F43B675, 4, cluster)
+    clusters.push(elem)
+  } else {
+    // Keep the historical empty Cluster for empty or subtitle-only files.
+    let body : Array[Byte] = []
+    webm_uint_elem(body, 0xE7, 1, 0UL)
+    webm_elem(body, 0xEC, 1, [])
+    let elem : Array[Byte] = []
+    webm_elem(elem, 0x1F43B675, 4, body)
+    clusters.push(elem)
+  }
+  (clusters, cues)
 }
 
 ///|
@@ -553,17 +595,9 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
   if self.tags.length() > 0 {
     mid.push(mkv_tags_element(self.tags))
   }
-  let cluster_body = self.cluster()
-  let cluster_elem : Array[Byte] = []
-  webm_elem(cluster_elem, 0x1F43B675, 4, cluster_body)
-  let key_times : Array[Int64] = []
-  for e in self.events {
-    if e.track == 1 && e.keyframe {
-      key_times.push(e.pts_ms)
-    }
-  }
-  let (seekhead, cues) = mkv_seekhead_cues_mid(
-    info_elem, tracks_elem, mid, cluster_elem, key_times,
+  let (clusters, cue_entries) = self.clusters()
+  let (seekhead, cues) = mkv_seekhead_cues_clusters(
+    info_elem, tracks_elem, mid, clusters, cue_entries,
   )
   let segment_body : Array[Byte] = []
   for part in [seekhead, info_elem, tracks_elem] {
@@ -576,10 +610,13 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
       segment_body.push(b)
     }
   }
-  for part in [cluster_elem, cues] {
-    for b in part {
+  for cluster in clusters {
+    for b in cluster {
       segment_body.push(b)
     }
+  }
+  for b in cues {
+    segment_body.push(b)
   }
   let segment : Array[Byte] = []
   webm_elem(segment, 0x18538067, 4, segment_body)

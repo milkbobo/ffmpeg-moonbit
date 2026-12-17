@@ -351,3 +351,66 @@ test "remux: MP4 to Matroska rejects unsupported video codecs" {
   assert_true(av_mp4_to_matroska(mux.finish()) is Err(_))
   assert_true(av_remux_to(mux.finish(), output_format="mkv") is Err(_))
 }
+///|
+test "remux: long MP4 and Matroska timelines span multiple Clusters" {
+  // A 33.3 s H.264-only MP4 (1000 frames of 1/30 s).
+  let avcc = @libavutil.av_base64_decode(mp4_h264_avcc_b64, 1024).unwrap()
+  let mux = mp4_h264_muxer_new(64, 48, avcc).unwrap()
+  for i in 0..<1000 {
+    mux
+    .write_packet(
+      b"\x00\x00\x00\x02\x65\x88",
+      duration=3000,
+      keyframe=i % 30 == 0,
+    )
+    .unwrap()
+  }
+  let source = mux.finish()
+  let output = av_remux_to(source, output_format="matroska").unwrap()
+  let out = av_matroska_open(output).unwrap()
+  assert_eq(out.tracks.length(), 1)
+  assert_eq(out.packets.length(), 1000)
+  assert_eq(out.packets[999].pts, 33300L)
+  let cues = av_matroska_parse_cues(output).unwrap()
+  assert_eq(cues.cues.length(), 34)
+  let key_pts : Array[Int64] = []
+  for p in out.packets {
+    if p.is_keyframe {
+      key_pts.push(p.pts)
+    }
+  }
+  assert_eq(key_pts.length(), 34)
+  let clusters = mkv_index_clusters_rel(output, cues.segment_data_start)
+  assert_true(clusters.length() >= 2, msg="expected multiple Clusters")
+  for i, cue in cues.cues {
+    assert_eq(cue.time, key_pts[i], msg="cue time \{i}")
+  }
+  assert_true(cues.cues[33].time > 32000L)
+  assert_true(clusters.contains(cues.cues[33].cluster_position))
+  assert_true(cues.cues[33].cluster_position > cues.cues[0].cluster_position)
+
+  // The same long timeline as Matroska H.264+AAC remuxed to Matroska.
+  let mkv_mux = mkv_av_muxer_new(64, 48, avcc, 48000, channels=2).unwrap()
+  for i in 0..<900 {
+    mkv_mux
+    .write_video(b"V", i.to_int64() * 40L, 40, keyframe=i % 30 == 0)
+    .unwrap()
+  }
+  for i in 0..<360 {
+    mkv_mux.write_audio(b"A", i.to_int64() * 100L, 100).unwrap()
+  }
+  let long_mkv = mkv_mux.finish()
+  let remuxed = av_remux_to(long_mkv, output_format="mkv").unwrap()
+  let mkv_out = av_matroska_open(remuxed).unwrap()
+  assert_eq(mkv_out.packets.length(), 1260)
+  let video : Array[MkvPacket] = mkv_out.packets.filter(p => p.stream_index == 0)
+  assert_eq(video.length(), 900)
+  assert_eq(video[899].pts, 35960L)
+  let long_cues = av_matroska_parse_cues(remuxed).unwrap()
+  assert_eq(long_cues.cues.length(), 30)
+  let long_clusters = mkv_index_clusters_rel(
+    remuxed,
+    long_cues.segment_data_start,
+  )
+  assert_true(long_clusters.length() >= 2)
+}

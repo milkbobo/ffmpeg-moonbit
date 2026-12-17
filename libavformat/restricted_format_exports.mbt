@@ -203,6 +203,7 @@ pub using @format_encode {
   mkv_mjpeg_muxer_new,
   mkv_png_muxer_new,
   mkv_seekhead_cues,
+  mkv_seekhead_cues_clusters,
   mkv_seekhead_cues_mid,
   mkv_sint_elem,
   mkv_subtitle_cue_new,
