@@ -57,6 +57,7 @@ fn remux_matroska_audio_codec(codec_id : String?) -> String {
     Some("A_MPEG/L3") => "mp3"
     Some("A_OPUS") => "opus"
     Some("A_FLAC") => "flac"
+    Some("A_VORBIS") => "vorbis"
     _ => ""
   }
 }
@@ -67,10 +68,12 @@ fn remux_matroska_video_audio(
   expected_video : String,
   expected_audio : String,
 ) -> Result[Bytes, String] {
-  let expected_codec = if expected_video == "hevc" {
-    "V_MPEGH/ISO/HEVC"
-  } else {
-    "V_MPEG4/ISO/AVC"
+  let expected_codec = match expected_video {
+    "h264" => "V_MPEG4/ISO/AVC"
+    "hevc" => "V_MPEGH/ISO/HEVC"
+    "vp9" => "V_VP9"
+    "av1" => "V_AV1"
+    _ => ""
   }
   let expected_audio_codec = match expected_audio {
     "aac" => "A_AAC"
@@ -79,6 +82,7 @@ fn remux_matroska_video_audio(
     "mp3" => "A_MPEG/L3"
     "opus" => "A_OPUS"
     "flac" => "A_FLAC"
+    "vorbis" => "A_VORBIS"
     _ => ""
   }
   if source.tracks.length() != 2 ||
@@ -105,6 +109,7 @@ fn remux_matroska_video_audio(
     "mp3" => 1152L
     "opus" => 960L
     "flac" => 4096L
+    "vorbis" => 1024L
     _ => 1536L
   }
   let priming = @libavutil.av_rescale(
@@ -202,7 +207,8 @@ pub fn av_matroska_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Remux a Matroska/WebM H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC file.
+/// Remux a Matroska/WebM H.264/HEVC/VP9/AV1 +
+/// AAC/AC-3/E-AC-3/MP3/Opus/FLAC/Vorbis file.
 pub fn av_matroska_remux(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
@@ -216,12 +222,14 @@ pub fn av_matroska_remux(data : Bytes) -> Result[Bytes, String] {
   let audio = remux_matroska_audio_codec(source.tracks[1].codec_id)
   if audio == "" {
     return Err(
-      "remux: Matroska supports only AAC, AC-3, E-AC-3, MP3, Opus and FLAC audio",
+      "remux: Matroska supports only AAC, AC-3, E-AC-3, MP3, Opus, FLAC and Vorbis audio",
     )
   }
   let video = match source.tracks[0].codec_id {
     Some("V_MPEG4/ISO/AVC") => "h264"
     Some("V_MPEGH/ISO/HEVC") => "hevc"
+    Some("V_VP9") => "vp9"
+    Some("V_AV1") => "av1"
     _ => return Err("remux: unsupported Matroska video codec")
   }
   remux_matroska_video_audio(source, video, audio)

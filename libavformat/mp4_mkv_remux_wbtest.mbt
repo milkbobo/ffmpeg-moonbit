@@ -332,7 +332,7 @@ test "remux: video-only MP4 to Matroska writes a single video track" {
 
   // The video-only muxer rejects audio packets and invalid parameters.
   assert_true(
-    mkv_video_muxer_new(64, 48, avcc, video_codec="vp9") is Err(_),
+    mkv_video_muxer_new(64, 48, avcc, video_codec="mjpeg") is Err(_),
   )
   assert_true(mkv_video_muxer_new(64, 48, b"") is Err(_))
   let vmux = mkv_video_muxer_new(64, 48, avcc).unwrap()

@@ -97,16 +97,29 @@ pub fn av_mp4_to_matroska(data : Bytes) -> Result[Bytes, String] {
     Err(e) => return Err(e)
   }
   let video = movie.tracks[vi]
-  let video_codec = mp4_remux_video_codec(video)
+  let video_codec = {
+    let name = mov_codec_name(video.codec, video.codec_id)
+    if name == "h264" || name == "hevc" || name == "vp9" || name == "av1" {
+      name
+    } else {
+      ""
+    }
+  }
   if video_codec == "" {
-    return Err("remux: Matroska supports only H.264 and HEVC video")
+    return Err(
+      "remux: Matroska supports only H.264, HEVC, VP9 and AV1 video",
+    )
   }
   if video.timescale == 0U || video.samples.length() == 0 {
     return Err("remux: MP4 video track needs a timescale and samples")
   }
-  let avcc = match video.extradata {
-    Some(v) => v
-    None => return Err("remux: MP4 video track has no codec configuration")
+  let avcc = if video_codec == "vp9" {
+    b""
+  } else {
+    match video.extradata {
+      Some(v) => v
+      None => return Err("remux: MP4 video track has no codec configuration")
+    }
   }
   let video_samples = mp4_ts_samples(video)
   if video_samples.length() == 0 {

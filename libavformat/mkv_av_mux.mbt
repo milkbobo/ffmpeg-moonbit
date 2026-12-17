@@ -1,5 +1,5 @@
 ///|
-/// Minimal Matroska writer with one H.264 or HEVC video track, one AAC audio
+/// Minimal Matroska writer with one H.264/HEVC/VP9/AV1 video track, one audio
 /// track and an optional `S_TEXT/UTF8` subtitle track. Packets are interleaved by
 /// millisecond timestamp in a single Cluster (16-bit relative timecodes, so all
 /// timestamps must stay below 32768 ms).
@@ -23,8 +23,8 @@ pub struct MkvAvMuxer {
   video_codec_id : String
   sample_rate : Int32
   channels : Int32
-  /// Audio CodecID ("A_AAC", "A_AC3", "A_EAC3", "A_MPEG/L3", "A_OPUS", "A_FLAC")
-  /// and optional CodecPrivate.
+  /// Audio CodecID ("A_AAC", "A_AC3", "A_EAC3", "A_MPEG/L3", "A_OPUS", "A_FLAC",
+  /// "A_VORBIS") and optional CodecPrivate.
   audio_codec_id : String
   audio_private : Bytes
   /// PCM bit depth for codecs such as FLAC; zero omits the Matroska element.
@@ -63,17 +63,29 @@ pub fn mkv_av_muxer_new(
   audio_language~ : String = "und",
   subtitle_language~ : String = "und",
   subtitle_forced~ : Bool = false,
-  /// Video codec: "h264" (default) or "hevc".
+  /// Video codec: "h264" (default), "hevc", "vp9" or "av1".
   video_codec~ : String = "h264",
 ) -> Result[MkvAvMuxer, String] {
   let video_codec_id = if video_codec == "hevc" {
     "V_MPEGH/ISO/HEVC"
   } else if video_codec == "h264" {
     "V_MPEG4/ISO/AVC"
+  } else if video_codec == "vp9" {
+    "V_VP9"
+  } else if video_codec == "av1" {
+    "V_AV1"
   } else {
     ""
   }
-  let min_config = if video_codec == "hevc" { 23 } else { 7 }
+  let min_config = if video_codec == "hevc" {
+    23
+  } else if video_codec == "av1" {
+    4
+  } else if video_codec == "vp9" {
+    0
+  } else {
+    7
+  }
   if width <= 0 ||
     height <= 0 ||
     video_codec_id == "" ||
@@ -124,8 +136,8 @@ pub fn mkv_av_muxer_new(
 }
 
 ///|
-/// Video-only Matroska muxer: one H.264 or HEVC video track and no audio
-/// track.
+/// Video-only Matroska muxer: one H.264/HEVC/VP9/AV1 video track and no
+/// audio track.
 pub fn mkv_video_muxer_new(
   width : Int32,
   height : Int32,
@@ -136,10 +148,22 @@ pub fn mkv_video_muxer_new(
     "V_MPEGH/ISO/HEVC"
   } else if video_codec == "h264" {
     "V_MPEG4/ISO/AVC"
+  } else if video_codec == "vp9" {
+    "V_VP9"
+  } else if video_codec == "av1" {
+    "V_AV1"
   } else {
     ""
   }
-  let min_config = if video_codec == "hevc" { 23 } else { 7 }
+  let min_config = if video_codec == "hevc" {
+    23
+  } else if video_codec == "av1" {
+    4
+  } else if video_codec == "vp9" {
+    0
+  } else {
+    7
+  }
   if width <= 0 ||
     height <= 0 ||
     video_codec_id == "" ||
@@ -438,11 +462,13 @@ pub fn MkvAvMuxer::finish(self : MkvAvMuxer) -> Bytes {
   webm_uint_elem(vtrack, 0x83, 1, 1UL)
   webm_string_elem(vtrack, 0x22B59C, 3, self.video_language)
   webm_string_elem(vtrack, 0x86, 1, self.video_codec_id)
-  let avcc_body : Array[Byte] = []
-  for b in self.avcc {
-    avcc_body.push(b)
+  if self.avcc.length() > 0 {
+    let avcc_body : Array[Byte] = []
+    for b in self.avcc {
+      avcc_body.push(b)
+    }
+    webm_elem(vtrack, 0x63A2, 2, avcc_body)
   }
-  webm_elem(vtrack, 0x63A2, 2, avcc_body)
   webm_elem(vtrack, 0xE0, 1, video)
   webm_elem(vtrack, 0xEC, 1, [])
 
