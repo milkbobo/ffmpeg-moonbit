@@ -1,0 +1,574 @@
+///|
+/// MP4/Matroska to FLV stream-copy remux: one H.264/HEVC video track plus
+/// optional one mono/stereo AAC audio track. Coded samples, keyframes,
+/// B-frame PTS/DTS (FLV composition time), avcC/hvcC sequence headers and
+/// AAC AudioSpecificConfig are preserved; file tags are copied into
+/// `onMetaData`. FLV has no edit list, so source priming/trailing padding
+/// remain in the copied AAC samples.
+
+///|
+priv struct FlvRemuxEvent {
+  time_ms : Int64
+  pts_ms : Int64
+  duration_ms : Int32
+  keyframe : Bool
+  data : Bytes
+  is_video : Bool
+  order : Int32
+}
+
+///|
+fn flv_remux_ms_from_ts(pts : Int64, time_scale : UInt64) -> Int64 {
+  @libavutil.av_rescale(pts, time_scale.reinterpret_as_int64(), 1000000L)
+}
+
+///|
+fn flv_remux_finish(
+  width : Int32,
+  height : Int32,
+  avcc : Bytes,
+  video_codec : String,
+  fps_num : Int32,
+  fps_den : Int32,
+  sample_rate : Int32,
+  channels : Int32,
+  aac_asc : Bytes,
+  tags : Array[(String, String)],
+  events : Array[FlvRemuxEvent],
+) -> Result[Bytes, String] {
+  events.sort_by((a, b) => if a.time_ms != b.time_ms {
+    a.time_ms.compare(b.time_ms)
+  } else {
+    a.order.compare(b.order)
+  })
+  let mut video_bytes = 0L
+  let mut video_end = 0L
+  let mut audio_bytes = 0L
+  let mut audio_end = 0L
+  for e in events {
+    let end = e.pts_ms + e.duration_ms.to_int64()
+    if e.is_video {
+      video_bytes += e.data.length().to_int64()
+      if end > video_end {
+        video_end = end
+      }
+    } else {
+      audio_bytes += e.data.length().to_int64()
+      if end > audio_end {
+        audio_end = end
+      }
+    }
+  }
+  let video_bit_rate = if video_end > 0L {
+    video_bytes * 8000L / video_end
+  } else {
+    0L
+  }
+  let audio_bit_rate = if audio_end > 0L {
+    audio_bytes * 8000L / audio_end
+  } else {
+    0L
+  }
+  let mux = match
+    flv_av_muxer_new(
+      width,
+      height,
+      avcc,
+      video_bit_rate~,
+      hevc=video_codec == "hevc",
+      frame_rate=(fps_num, fps_den),
+      sample_rate~,
+      channels~,
+      aac_asc~,
+      audio_bit_rate~,
+      tags~,
+    ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  for e in events {
+    let result = if e.is_video {
+      mux.write_video(
+        e.data,
+        e.time_ms,
+        pts_ms=e.pts_ms,
+        keyframe=e.keyframe,
+        duration_ms=e.duration_ms,
+      )
+    } else {
+      mux.write_audio(e.data, e.time_ms, duration_ms=e.duration_ms)
+    }
+    if result is Err(err) {
+      return Err(err)
+    }
+  }
+  Ok(mux.finish())
+}
+
+///|
+/// Stream-copy a clear MP4 with one H.264/HEVC video track and optional one
+/// mono/stereo AAC audio track into FLV.
+pub fn av_mp4_to_flv(data : Bytes) -> Result[Bytes, String] {
+  let movie = match av_mov_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut vi = -1
+  let mut ai = -1
+  for i, track in movie.tracks {
+    if track.cenc_scheme != 0U {
+      return Err("remux: encrypted MP4 tracks are not supported")
+    }
+    match track.media_type {
+      Mp4MediaType::Video => {
+        if vi >= 0 {
+          return Err("remux: FLV supports only one video track")
+        }
+        vi = i
+      }
+      Mp4MediaType::Audio => {
+        if ai >= 0 {
+          return Err("remux: FLV supports only one audio track")
+        }
+        ai = i
+      }
+      _ => return Err("remux: MP4 subtitle tracks are not supported")
+    }
+  }
+  if vi < 0 {
+    return Err("remux: MP4 has no video track")
+  }
+  let video = movie.tracks[vi]
+  let video_codec = mov_codec_name(video.codec, video.codec_id)
+  if video_codec != "h264" && video_codec != "hevc" {
+    return Err(
+      "remux: FLV supports only H.264 and HEVC video, found \{video_codec}",
+    )
+  }
+  if video.width <= 0 || video.height <= 0 {
+    return Err("remux: MP4 video track has no dimensions")
+  }
+  if video.timescale == 0U || video.samples.length() == 0 {
+    return Err("remux: MP4 video track needs a timescale and samples")
+  }
+  let avcc = match video.extradata {
+    Some(v) => v
+    None => return Err("remux: MP4 video track has no codec configuration")
+  }
+  let video_samples = mp4_ts_samples(video)
+  if video_samples.length() == 0 {
+    return Err("remux: MP4 video track has no samples")
+  }
+  let mut sample_rate = 0
+  let mut channels = 0
+  let mut aac_asc : Bytes = b""
+  let mut audio_samples : Array[Mp4Sample] = []
+  let mut audio_timescale = 1U
+  if ai >= 0 {
+    let track = movie.tracks[ai]
+    let codec = mov_codec_name(track.codec, track.codec_id)
+    if codec != "aac" {
+      return Err("remux: FLV supports only AAC audio, found \{codec}")
+    }
+    if track.timescale == 0U || track.samples.length() == 0 {
+      return Err("remux: MP4 audio track needs a timescale and samples")
+    }
+    let asc = match track.extradata {
+      Some(v) => v
+      None => return Err("remux: MP4 AAC track has no AudioSpecificConfig")
+    }
+    let cfg = match @patented_format_decode.aac_container_config(asc) {
+      Ok(v) => v
+      Err(_) => return Err("remux: invalid MP4 AAC AudioSpecificConfig")
+    }
+    sample_rate = if cfg.sample_rate > 0 {
+      cfg.sample_rate
+    } else {
+      track.sample_rate.reinterpret_as_int()
+    }
+    channels = if cfg.channels > 0 {
+      cfg.channels
+    } else {
+      track.channels.reinterpret_as_int()
+    }
+    if sample_rate <= 0 || channels < 1 || channels > 2 {
+      return Err("remux: FLV audio supports only mono or stereo AAC")
+    }
+    aac_asc = asc
+    audio_samples = mp4_ts_samples(track)
+    if audio_samples.length() == 0 {
+      return Err("remux: MP4 audio track has no samples")
+    }
+    audio_timescale = track.timescale
+  }
+  let video_scale = video.timescale.to_int64()
+  let mut origin = 0L
+  for sample in video_samples {
+    let dts_ms = @libavutil.av_rescale(sample.dts, 1000L, video_scale)
+    let pts_ms = @libavutil.av_rescale(sample.pts, 1000L, video_scale)
+    if dts_ms < origin {
+      origin = dts_ms
+    }
+    if pts_ms < origin {
+      origin = pts_ms
+    }
+  }
+  if ai >= 0 {
+    let scale = audio_timescale.to_int64()
+    for sample in audio_samples {
+      let pts_ms = @libavutil.av_rescale(sample.pts, 1000L, scale)
+      if pts_ms < origin {
+        origin = pts_ms
+      }
+    }
+  }
+  let events : Array[FlvRemuxEvent] = []
+  let mut order = 0
+  for sample in video_samples {
+    let payload = match mp4_remux_sample(data, sample) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    let dts_ms = @libavutil.av_rescale(sample.dts, 1000L, video_scale) - origin
+    let pts_ms = @libavutil.av_rescale(sample.pts, 1000L, video_scale) - origin
+    let duration_ms = @libavutil.av_rescale(
+      sample.duration.to_int64(),
+      1000L,
+      video_scale,
+    )
+    let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
+    let cts = pts_ms - dts_ms
+    if dts_ms < 0L ||
+      dts_ms > 0x7fffffffL ||
+      duration_ms > 2147483647L ||
+      cts < -8388608L ||
+      cts > 8388607L {
+      return Err("remux: MP4 video timestamp exceeds the FLV range")
+    }
+    events.push({
+      time_ms: dts_ms,
+      pts_ms,
+      duration_ms: duration_ms.to_int(),
+      keyframe: sample.keyframe,
+      data: payload,
+      is_video: true,
+      order,
+    })
+    order += 1
+  }
+  if ai >= 0 {
+    let scale = audio_timescale.to_int64()
+    for sample in audio_samples {
+      let payload = match mp4_remux_sample(data, sample) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let pts_ms = @libavutil.av_rescale(sample.pts, 1000L, scale) - origin
+      let duration_ms = @libavutil.av_rescale(
+        sample.duration.to_int64(),
+        1000L,
+        scale,
+      )
+      let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
+      if pts_ms < 0L || pts_ms > 0x7fffffffL || duration_ms > 2147483647L {
+        return Err("remux: MP4 audio timestamp exceeds the FLV range")
+      }
+      events.push({
+        time_ms: pts_ms,
+        pts_ms,
+        duration_ms: duration_ms.to_int(),
+        keyframe: true,
+        data: payload,
+        is_video: false,
+        order,
+      })
+      order += 1
+    }
+  }
+  let (fps_num, fps_den) = if video_scale > 0L &&
+    video_samples[0].duration > 0U &&
+    video_scale <= 0x7fffffffL &&
+    video_samples[0].duration <= 0x7fffffffU {
+    (video_scale.to_int(), video_samples[0].duration.reinterpret_as_int())
+  } else {
+    (0, 1)
+  }
+  flv_remux_finish(
+    video.width,
+    video.height,
+    avcc,
+    video_codec,
+    fps_num,
+    fps_den,
+    sample_rate,
+    channels,
+    aac_asc,
+    movie.metadata.map(pair => (pair.0.to_lower(), pair.1)),
+    events,
+  )
+}
+
+///|
+/// Stream-copy a Matroska/WebM file with one H.264/HEVC video track and
+/// optional one mono/stereo AAC audio track into FLV.
+pub fn av_matroska_to_flv(data : Bytes) -> Result[Bytes, String] {
+  let source = match av_matroska_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut vi = -1
+  let mut ai = -1
+  for i, track in source.tracks {
+    if track.track_type == 1UL {
+      if vi >= 0 {
+        return Err("remux: FLV supports only one video track")
+      }
+      vi = i
+    } else if track.track_type == 2UL {
+      if ai >= 0 {
+        return Err("remux: FLV supports only one audio track")
+      }
+      ai = i
+    } else {
+      return Err("remux: FLV supports only video and audio tracks")
+    }
+  }
+  if vi < 0 {
+    return Err("remux: Matroska has no video track")
+  }
+  let video = source.tracks[vi]
+  let video_codec = match video.codec_id {
+    Some("V_MPEG4/ISO/AVC") => "h264"
+    Some("V_MPEGH/ISO/HEVC") => "hevc"
+    Some(other) =>
+      return Err(
+        "remux: FLV supports only H.264 and HEVC video, found \{other}",
+      )
+    None => return Err("remux: Matroska video track has no codec id")
+  }
+  let avcc = match video.codec_priv {
+    Some(v) => v
+    None => return Err("remux: Matroska video track has no codec configuration")
+  }
+  let width = video.video.pixel_width.to_int()
+  let height = video.video.pixel_height.to_int()
+  if width <= 0 || height <= 0 {
+    return Err("remux: Matroska video track has no dimensions")
+  }
+  let mut has_audio = false
+  let mut sample_rate = 0
+  let mut channels = 0
+  let mut aac_asc : Bytes = b""
+  let mut aac_frame_samples = 1024
+  if ai >= 0 {
+    let track = source.tracks[ai]
+    match track.codec_id {
+      Some("A_AAC") => ()
+      Some(other) =>
+        return Err("remux: FLV supports only AAC audio, found \{other}")
+      None => return Err("remux: Matroska audio track has no codec id")
+    }
+    let asc = match track.codec_priv {
+      Some(v) => v
+      None => return Err("remux: Matroska AAC track has no AudioSpecificConfig")
+    }
+    let cfg = match @patented_format_decode.aac_container_config(asc) {
+      Ok(v) => v
+      Err(_) => return Err("remux: invalid Matroska AAC AudioSpecificConfig")
+    }
+    sample_rate = if cfg.sample_rate > 0 {
+      cfg.sample_rate
+    } else {
+      track.audio.samplerate.to_int()
+    }
+    channels = if cfg.channels > 0 {
+      cfg.channels
+    } else {
+      track.audio.channels.to_int()
+    }
+    if sample_rate <= 0 || channels < 1 || channels > 2 {
+      return Err("remux: FLV audio supports only mono or stereo AAC")
+    }
+    if cfg.frame_length > 0 {
+      aac_frame_samples = cfg.frame_length
+    }
+    aac_asc = asc
+    has_audio = true
+  }
+  let video_packets : Array[MkvPacket] = []
+  let audio_packets : Array[MkvPacket] = []
+  for packet in source.packets {
+    if packet.stream_index == vi {
+      video_packets.push(packet)
+    } else if has_audio && packet.stream_index == ai {
+      audio_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: Matroska video track has no packets")
+  }
+  if has_audio && audio_packets.length() == 0 {
+    return Err("remux: Matroska audio track has no packets")
+  }
+  let fallback_ms = if video.default_duration > 0UL {
+    let d = @libavutil.av_rescale(
+      video.default_duration.reinterpret_as_int64(),
+      1000L,
+      1000000000L,
+    )
+    if d > 0L {
+      d
+    } else {
+      40L
+    }
+  } else if video.video.frame_rate > 0.0 {
+    let d = (1000.0 / video.video.frame_rate).round().to_int64()
+    if d > 0L {
+      d
+    } else {
+      40L
+    }
+  } else {
+    40L
+  }
+  let pts_values : Array[Int64] = []
+  for packet in video_packets {
+    if packet.pts >= 0L {
+      pts_values.push(packet.pts)
+    }
+  }
+  pts_values.sort()
+  let unique : Array[Int64] = []
+  for p in pts_values {
+    if unique.length() == 0 || unique[unique.length() - 1] != p {
+      unique.push(p)
+    }
+  }
+  let durations : Map[Int64, Int64] = Map([])
+  if unique.length() >= 2 {
+    let ms : Array[Int64] = Array::make(unique.length(), 0L)
+    for i in 0..<unique.length() {
+      ms[i] = flv_remux_ms_from_ts(unique[i], source.time_scale)
+    }
+    for i in 0..<(unique.length() - 1) {
+      let d = ms[i + 1] - ms[i]
+      durations[unique[i]] = if d > 0L { d } else { fallback_ms }
+    }
+    let last = unique.length() - 1
+    let d = ms[last] - ms[last - 1]
+    durations[unique[last]] = if d > 0L { d } else { fallback_ms }
+  }
+  let mut origin = 0L
+  for packet in video_packets {
+    if packet.pts >= 0L {
+      let ms = flv_remux_ms_from_ts(packet.pts, source.time_scale)
+      if ms < origin {
+        origin = ms
+      }
+    }
+  }
+  if has_audio {
+    for packet in audio_packets {
+      if packet.pts >= 0L {
+        let ms = flv_remux_ms_from_ts(packet.pts, source.time_scale)
+        if ms < origin {
+          origin = ms
+        }
+      }
+    }
+  }
+  let events : Array[FlvRemuxEvent] = []
+  let mut order = 0
+  let mut dts_ms = 0L
+  for packet in video_packets {
+    let duration_ms = match durations.get(packet.pts) {
+      Some(d) => d
+      None => fallback_ms
+    }
+    let duration_ms = if duration_ms > 0L { duration_ms } else { fallback_ms }
+    let pts_ms = if packet.pts >= 0L {
+      flv_remux_ms_from_ts(packet.pts, source.time_scale) - origin
+    } else {
+      dts_ms
+    }
+    let cts = pts_ms - dts_ms
+    if dts_ms < 0L ||
+      dts_ms > 0x7fffffffL ||
+      duration_ms > 2147483647L ||
+      cts < -8388608L ||
+      cts > 8388607L {
+      return Err("remux: Matroska video timestamp exceeds the FLV range")
+    }
+    events.push({
+      time_ms: dts_ms,
+      pts_ms,
+      duration_ms: duration_ms.to_int(),
+      keyframe: packet.is_keyframe,
+      data: packet.data,
+      is_video: true,
+      order,
+    })
+    order += 1
+    dts_ms = dts_ms + duration_ms
+  }
+  if has_audio {
+    for packet in audio_packets {
+      let pts_ms = if packet.pts >= 0L {
+        flv_remux_ms_from_ts(packet.pts, source.time_scale) - origin
+      } else {
+        0L
+      }
+      let duration_ms = @libavutil.av_rescale(
+        aac_frame_samples.to_int64(),
+        1000L,
+        sample_rate.to_int64(),
+      )
+      let duration_ms = if duration_ms > 0L { duration_ms } else { 1L }
+      if pts_ms < 0L || pts_ms > 0x7fffffffL || duration_ms > 2147483647L {
+        return Err("remux: Matroska audio timestamp exceeds the FLV range")
+      }
+      events.push({
+        time_ms: pts_ms,
+        pts_ms,
+        duration_ms: duration_ms.to_int(),
+        keyframe: true,
+        data: packet.data,
+        is_video: false,
+        order,
+      })
+      order += 1
+    }
+  }
+  let (fps_num, fps_den) = if video.video.frame_rate > 0.0 {
+    let q = @libavutil.av_d2q(video.video.frame_rate, 1000)
+    if q.num > 0 && q.den > 0 {
+      (q.num, q.den)
+    } else {
+      (0, 1)
+    }
+  } else if video.default_duration > 0UL {
+    let fps = 1000000000.0 /
+      video.default_duration.reinterpret_as_int64().to_double()
+    let q = @libavutil.av_d2q(fps, 1000)
+    if q.num > 0 && q.den > 0 {
+      (q.num, q.den)
+    } else {
+      (0, 1)
+    }
+  } else {
+    (0, 1)
+  }
+  flv_remux_finish(
+    width,
+    height,
+    avcc,
+    video_codec,
+    fps_num,
+    fps_den,
+    sample_rate,
+    channels,
+    aac_asc,
+    source.metadata.map(pair => (pair.0.to_lower(), pair.1)),
+    events,
+  )
+}

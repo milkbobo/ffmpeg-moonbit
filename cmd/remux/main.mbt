@@ -20,11 +20,12 @@
 /// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input. The output
 /// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
-/// AAC-LC, AC-3 or E-AC-3 audio.
+/// AAC-LC, AC-3 or E-AC-3 audio. FLV output supports one H.264/HEVC video
+/// track with optional mono/stereo AAC audio from MP4 or Matroska.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm]")
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv]")
     return
   }
   let mut input = ""
@@ -58,6 +59,8 @@ fn main raise {
       "mp4"
     } else if lower.has_suffix(".webm") {
       "webm"
+    } else if lower.has_suffix(".flv") {
+      "flv"
     } else {
       fail("remux: cannot infer output format; use --format")
     }
