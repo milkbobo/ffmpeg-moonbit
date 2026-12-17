@@ -1,6 +1,7 @@
 ///|
 /// MPEG-TS to Matroska stream-copy remux: one H.264/HEVC video track plus
-/// optional one AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only Opus.
+/// optional one AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only
+/// Opus/AAC/AC-3/E-AC-3/MP3.
 /// In-band H.264/HEVC
 /// parameter sets become the avcC/hvcC CodecPrivate and Annex B access
 /// units are converted to the length-prefixed layout; AAC ADTS frames are
@@ -352,6 +353,9 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
         plan.discard.to_int64()
       return mux.finish_trimmed(valid)
     }
+    if ai >= 0 {
+      return mpegts_audio_only_to_matroska(source, ai)
+    }
     return Err("remux: MPEG-TS has no video track")
   }
   let video_codec = match source.streams[vi].codec {
@@ -666,4 +670,213 @@ pub fn av_mpegts_to_matroska(data : Bytes) -> Result[Bytes, String] {
       }
   }
   Ok(mux.finish())
+}
+
+///|
+/// Stream-copy an audio-only MPEG-TS (AAC/AC-3/E-AC-3/MP3) into Matroska.
+fn mpegts_audio_only_to_matroska(
+  source : TsDemux,
+  ai : Int32,
+) -> Result[Bytes, String] {
+  let stream = source.streams[ai]
+  let audio_packets : Array[TsPacket] = []
+  for packet in source.packets {
+    if packet.stream_index == ai {
+      audio_packets.push(packet)
+    }
+  }
+  if audio_packets.length() == 0 {
+    return Err("remux: MPEG-TS audio track has no packets")
+  }
+  let info = match ts_mkv_audio_info(stream, audio_packets) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  if info.sample_rate <= 0 || info.channels < 1 || info.channels > 7 {
+    return Err("remux: invalid MPEG-TS audio parameters")
+  }
+  let language = if stream.language != "" { stream.language } else { "und" }
+  let mut origin = 9223372036854775807L
+  for packet in audio_packets {
+    if packet.pts != ts_nopts && packet.pts < origin {
+      origin = packet.pts
+    }
+  }
+  if origin == 9223372036854775807L {
+    origin = 0L
+  }
+  match info.codec_id {
+    "A_AAC" => {
+      let frame_samples = if info.frame_samples > 0 {
+        info.frame_samples
+      } else {
+        1024
+      }
+      let mux = match
+        mkv_aac_muxer_new(
+          info.sample_rate,
+          channels=info.channels,
+          asc=Some(info.private_data),
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let duration = @libavutil.av_rescale(
+        frame_samples.to_int64(),
+        1000L,
+        info.sample_rate.to_int64(),
+      )
+      let duration_ms = if duration > 0L { duration.to_int() } else { 1 }
+      for packet in audio_packets {
+        let pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+        let units = match remux_ts_aac_units(packet.payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        for i, unit in units {
+          let unit_pts = pts +
+            @libavutil.av_rescale(
+              i.to_int64() * frame_samples.to_int64(),
+              90000L,
+              info.sample_rate.to_int64(),
+            )
+          let pts_ms = @libavutil.av_rescale(unit_pts - origin, 1000L, 90000L)
+          if pts_ms < 0L || pts_ms > 32767L {
+            return Err(
+              "remux: MPEG-TS audio timestamp exceeds the Matroska range",
+            )
+          }
+          if mux.write_packet(unit, pts_ms, duration_ms) is Err(e) {
+            return Err(e)
+          }
+        }
+      }
+      Ok(mux.finish())
+    }
+    "A_MPEG/L3" => {
+      let mux = match
+        mkv_mp3_muxer_new(info.sample_rate, info.channels, language~) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let payload = packet.payload
+        let pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+        let mut pos = 0
+        let mut frame_offset = 0L
+        while pos < payload.length() {
+          let word = ts_flv_be32_at(payload, pos)
+          if !@libavcodec.ff_mpa_check_header(word) {
+            return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          let hdr = match @libavcodec.avpriv_mpegaudio_decode_header(word) {
+            Ok(v) => v
+            Err(_) => return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          if hdr.layer != 3 ||
+            hdr.frame_size <= 0 ||
+            pos + hdr.frame_size > payload.length() {
+            return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          let samples = if hdr.lsf != 0 { 576 } else { 1152 }
+          let frame_pts = pts +
+            @libavutil.av_rescale(
+              frame_offset,
+              90000L,
+              info.sample_rate.to_int64(),
+            )
+          let pts_ms = @libavutil.av_rescale(frame_pts - origin, 1000L, 90000L)
+          if pts_ms < 0L || pts_ms > 32767L {
+            return Err(
+              "remux: MPEG-TS audio timestamp exceeds the Matroska range",
+            )
+          }
+          let duration = @libavutil.av_rescale(
+            samples.to_int64(),
+            1000L,
+            info.sample_rate.to_int64(),
+          )
+          let duration_ms = if duration > 0L { duration.to_int() } else { 1 }
+          if mux.write_packet(
+            payload[pos:pos + hdr.frame_size].to_owned(),
+            pts_ms,
+            duration_ms,
+          )
+            is Err(e) {
+            return Err(e)
+          }
+          frame_offset += samples.to_int64()
+          pos += hdr.frame_size
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ => {
+      let eac3 = info.codec_id == "A_EAC3"
+      let mux = match
+        (if eac3 {
+          mkv_eac3_muxer_new(info.sample_rate, info.channels, language~)
+        } else {
+          mkv_ac3_muxer_new(info.sample_rate, info.channels, language~)
+        }) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let payload = packet.payload
+        let pts = if packet.pts != ts_nopts { packet.pts } else { origin }
+        let mut pos = 0
+        let mut frame_offset = 0L
+        while pos < payload.length() {
+          let hdr = match
+            @libavcodec.ac3_parse_header(payload[pos:].to_owned()) {
+            Ok(v) => v
+            Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+          }
+          if eac3 {
+            if hdr.bitstream_id <= 10 || hdr.frame_type == 1 {
+              return Err("remux: frame is not an independent E-AC-3 frame")
+            }
+          } else if hdr.bitstream_id > 10 {
+            return Err("remux: E-AC-3 frame in an AC-3 track")
+          }
+          if hdr.frame_size <= 0 ||
+            pos + hdr.frame_size > payload.length() {
+            return Err("remux: invalid AC-3/E-AC-3 frame size")
+          }
+          let samples = hdr.num_blocks * 256
+          let frame_pts = pts +
+            @libavutil.av_rescale(
+              frame_offset,
+              90000L,
+              info.sample_rate.to_int64(),
+            )
+          let pts_ms = @libavutil.av_rescale(frame_pts - origin, 1000L, 90000L)
+          if pts_ms < 0L || pts_ms > 32767L {
+            return Err(
+              "remux: MPEG-TS audio timestamp exceeds the Matroska range",
+            )
+          }
+          let duration = @libavutil.av_rescale(
+            samples.to_int64(),
+            1000L,
+            info.sample_rate.to_int64(),
+          )
+          let duration_ms = if duration > 0L { duration.to_int() } else { 1 }
+          if mux.write_packet(
+            payload[pos:pos + hdr.frame_size].to_owned(),
+            pts_ms,
+            duration_ms,
+          )
+            is Err(e) {
+            return Err(e)
+          }
+          frame_offset += samples.to_int64()
+          pos += hdr.frame_size
+        }
+      }
+      Ok(mux.finish())
+    }
+  }
 }

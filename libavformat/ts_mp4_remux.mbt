@@ -1,6 +1,7 @@
 ///|
 /// MPEG-TS to MP4 stream-copy remux: one H.264/HEVC video track plus one
-/// AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only Opus.
+/// AAC/AC-3/E-AC-3/MP3/Opus audio track, or audio-only
+/// Opus/AAC/AC-3/E-AC-3/MP3.
 /// In-band H.264/HEVC parameter sets become
 /// the avcC/hvcC configuration and Annex B access units are converted to the
 /// length-prefixed layout; AAC ADTS frames are stripped and carry the
@@ -77,6 +78,9 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
         plan.pre_skip.to_int64() -
         plan.discard.to_int64()
       return mux.finish_trimmed(valid)
+    }
+    if ai >= 0 {
+      return mpegts_audio_only_to_mp4(source, ai)
     }
     return Err("remux: MPEG-TS has no video track")
   }
@@ -421,4 +425,177 @@ pub fn av_mpegts_to_mp4(data : Bytes) -> Result[Bytes, String] {
     }
   }
   Ok(mux.finish())
+}
+
+///|
+/// Stream-copy an audio-only MPEG-TS (AAC/AC-3/E-AC-3/MP3) into MP4.
+fn mpegts_audio_only_to_mp4(
+  source : TsDemux,
+  ai : Int32,
+) -> Result[Bytes, String] {
+  let stream = source.streams[ai]
+  match stream.codec {
+    "aac" | "ac3" | "eac3" | "mp3" => ()
+    other =>
+      return Err(
+        "remux: MP4 supports only AAC, AC-3, E-AC-3, MP3 and Opus audio from MPEG-TS, found \{other}",
+      )
+  }
+  let audio_packets : Array[TsPacket] = []
+  for packet in source.packets {
+    if packet.stream_index == ai {
+      audio_packets.push(packet)
+    }
+  }
+  if audio_packets.length() == 0 {
+    return Err("remux: MPEG-TS audio track has no packets")
+  }
+  let info = match ts_mkv_audio_info(stream, audio_packets) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  if info.sample_rate <= 0 || info.channels < 1 || info.channels > 7 {
+    return Err("remux: invalid MPEG-TS audio parameters")
+  }
+  let codec = ts_mp4_audio_codec(info.codec_id)
+  if codec == "" {
+    return Err(
+      "remux: MP4 supports only AAC, AC-3, E-AC-3, MP3 and Opus audio from MPEG-TS",
+    )
+  }
+  let language = if stream.language != "" { stream.language } else { "und" }
+  match codec {
+    "aac" => {
+      let frame_samples = if info.frame_samples > 0 {
+        info.frame_samples
+      } else {
+        1024
+      }
+      let config = info.private_data
+      let entry = mp4_av_aac_entry(info.sample_rate, info.channels, config~)
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          info.sample_rate,
+          info.channels,
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let units = match remux_ts_aac_units(packet.payload) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        for unit in units {
+          if mux.write_packet(unit, duration=frame_samples) is Err(e) {
+            return Err(e)
+          }
+        }
+      }
+      Ok(mux.finish())
+    }
+    "mp3" => {
+      let object_type = if info.sample_rate > 24000 { 0x6B } else { 0x69 }
+      let entry = mp4_mp3_entry(info.sample_rate, info.channels, object_type)
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          info.sample_rate,
+          info.channels,
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let payload = packet.payload
+        let mut pos = 0
+        while pos < payload.length() {
+          let word = ts_flv_be32_at(payload, pos)
+          if !@libavcodec.ff_mpa_check_header(word) {
+            return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          let hdr = match @libavcodec.avpriv_mpegaudio_decode_header(word) {
+            Ok(v) => v
+            Err(_) => return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          if hdr.layer != 3 ||
+            hdr.frame_size <= 0 ||
+            pos + hdr.frame_size > payload.length() {
+            return Err("remux: invalid MPEG-TS MP3 frame")
+          }
+          let samples = if hdr.lsf != 0 { 576 } else { 1152 }
+          if mux.write_packet(
+            payload[pos:pos + hdr.frame_size].to_owned(),
+            duration=samples,
+          )
+            is Err(e) {
+            return Err(e)
+          }
+          pos += hdr.frame_size
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ => {
+      let eac3 = codec == "eac3"
+      let hdr = match
+        @libavcodec.ac3_parse_header(audio_packets[0].payload) {
+        Ok(v) => v
+        Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+      }
+      if eac3 {
+        if hdr.bitstream_id <= 10 || hdr.frame_type == 1 {
+          return Err("remux: frame is not an independent E-AC-3 frame")
+        }
+      } else if hdr.bitstream_id > 10 {
+        return Err("remux: E-AC-3 frame in an AC-3 track")
+      }
+      let entry = if eac3 { mp4_eac3_entry(hdr) } else { mp4_ac3_entry(hdr) }
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          info.sample_rate,
+          info.channels,
+          language~,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let payload = packet.payload
+        let mut pos = 0
+        while pos < payload.length() {
+          let hdr = match
+            @libavcodec.ac3_parse_header(payload[pos:].to_owned()) {
+            Ok(v) => v
+            Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+          }
+          if eac3 {
+            if hdr.bitstream_id <= 10 || hdr.frame_type == 1 {
+              return Err("remux: frame is not an independent E-AC-3 frame")
+            }
+          } else if hdr.bitstream_id > 10 {
+            return Err("remux: E-AC-3 frame in an AC-3 track")
+          }
+          if hdr.frame_size <= 0 ||
+            pos + hdr.frame_size > payload.length() {
+            return Err("remux: invalid AC-3/E-AC-3 frame size")
+          }
+          let samples = hdr.num_blocks * 256
+          if mux.write_packet(
+            payload[pos:pos + hdr.frame_size].to_owned(),
+            duration=samples,
+          )
+            is Err(e) {
+            return Err(e)
+          }
+          pos += hdr.frame_size
+        }
+      }
+      Ok(mux.finish())
+    }
+  }
 }
