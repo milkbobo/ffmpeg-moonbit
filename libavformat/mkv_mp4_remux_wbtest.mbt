@@ -211,10 +211,11 @@ test "remux: Matroska to MP4 rejects unsupported codecs and layouts" {
   let avcc = @libavutil.av_base64_decode(mp4_h264_avcc_b64, 1024).unwrap()
   let vmux = mkv_video_muxer_new(64, 48, avcc).unwrap()
   vmux.write_video(b"\x00\x00\x00\x02\x65\x88", 0L, 40, keyframe=true).unwrap()
-  assert_eq(
-    av_matroska_to_mp4(vmux.finish()),
-    Err("remux: MP4 supports one video and one supported audio track"),
-  )
+  let vout = av_matroska_to_mp4(vmux.finish()).unwrap()
+  let vmovie = av_mov_open(vout).unwrap()
+  assert_eq(vmovie.tracks.length(), 1)
+  assert_eq(mp4_remux_video_codec(vmovie.tracks[0]), "h264")
+  assert_eq(vmovie.tracks[0].samples.length(), 1)
   let ogg = ogg_mkv_test_vorbis_file()
   let vorbis = av_ogg_vorbis_open(ogg).unwrap()
   let xiph = playback_ogg_vorbis_extradata(vorbis)

@@ -1,8 +1,10 @@
 ///|
 /// Matroska/WebM to MP4 stream-copy remux: one H.264/HEVC video track plus
-/// one AAC/Opus/MP3/AC-3/E-AC-3 audio track. Coded samples, keyframes,
+/// one AAC/Opus/MP3/AC-3/E-AC-3 audio track, or a single audio-only track,
+/// or a single H.264/HEVC/VP9/AV1 video-only track. Coded samples, keyframes,
 /// B-frame presentation timestamps, audio priming and trailing trim, and
-/// file-level tags and chapters are preserved.
+/// file-level tags and chapters are preserved (video-only writers drop
+/// tags and chapters).
 
 ///|
 priv struct MkvMp4AudioInfo {
@@ -283,8 +285,9 @@ fn mkv_mp4_video_pts_durations(
 
 ///|
 /// Stream-copy a Matroska/WebM file into MP4: one H.264/HEVC video track
-/// plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track, or a single audio-only
-/// AAC/Opus/MP3/AC-3/E-AC-3 track.
+/// plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track, a single audio-only
+/// AAC/Opus/MP3/AC-3/E-AC-3 track, or a single video-only
+/// H.264/HEVC/VP9/AV1 track.
 pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
@@ -292,6 +295,9 @@ pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
   }
   if source.tracks.length() == 1 && source.tracks[0].track_type == 2UL {
     return mkv_audio_only_to_mp4(source, 0)
+  }
+  if source.tracks.length() == 1 && source.tracks[0].track_type == 1UL {
+    return mkv_video_only_to_mp4(source, 0)
   }
   let (vi, ai) = match mkv_mp4_select_tracks(source) {
     Ok(v) => v
@@ -650,5 +656,237 @@ fn mkv_audio_only_to_mp4(
       return Err(
         "remux: MP4 supports only AAC, Opus, MP3, AC-3 and E-AC-3 audio",
       )
+  }
+}
+
+///|
+/// Video codec configuration for a single video-only Matroska track.
+fn mkv_mp4_video_only_config(
+  track : MkvTrack,
+) -> Result[(String, Bytes), String] {
+  match track.codec_id {
+    Some("V_MPEG4/ISO/AVC") => {
+      let avcc = match track.codec_priv {
+        Some(v) => v
+        None => return Err("remux: Matroska H.264 track has no avcC")
+      }
+      Ok(("h264", avcc))
+    }
+    Some("V_MPEGH/ISO/HEVC") => {
+      let hvcc = match track.codec_priv {
+        Some(v) => v
+        None => return Err("remux: Matroska HEVC track has no hvcC")
+      }
+      Ok(("hevc", hvcc))
+    }
+    Some("V_VP9") => {
+      let config = match track.codec_priv {
+        Some(v) if v.length() >= 8 => v
+        Some(v) if v.length() == 4 =>
+          Bytes::from_array([
+            v[0], 0, 0, 0, v[1], v[2], v[3], 2, 2, 2, 0, 0,
+          ])
+        Some(_) => return Err("remux: Matroska VP9 track has an invalid vpcC")
+        None => Bytes::from_array([1, 0, 0, 0, 0, 0, 0x82, 2, 2, 2, 0, 0])
+      }
+      Ok(("vp9", config))
+    }
+    Some("V_AV1") => {
+      let av1c = match track.codec_priv {
+        Some(v) => v
+        None => return Err("remux: Matroska AV1 track has no av1C")
+      }
+      if av1c.length() < 4 {
+        return Err("remux: Matroska AV1 track has an invalid av1C")
+      }
+      Ok(("av1", av1c))
+    }
+    Some(other) =>
+      Err(
+        "remux: MP4 supports only H.264, HEVC, VP9 and AV1 video, found \{other}",
+      )
+    None => Err("remux: Matroska video track has no codec id")
+  }
+}
+
+///|
+/// Stream-copy a single video-only Matroska/WebM track into MP4.
+/// The single-track writers do not carry file tags or chapters.
+fn mkv_video_only_to_mp4(
+  source : MatroskaHeader,
+  vi : Int32,
+) -> Result[Bytes, String] {
+  let video = source.tracks[vi]
+  let (video_codec, config) = match mkv_mp4_video_only_config(video) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let width = video.video.pixel_width.to_int()
+  let height = video.video.pixel_height.to_int()
+  if width <= 0 || height <= 0 {
+    return Err("remux: Matroska video track has no dimensions")
+  }
+  let video_packets : Array[MkvPacket] = []
+  for packet in source.packets {
+    if packet.stream_index == vi {
+      video_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: Matroska video track has no packets")
+  }
+  let fallback_duration = if video.default_duration > 0UL {
+    let d = @libavutil.av_rescale(
+      video.default_duration.reinterpret_as_int64(),
+      90000L,
+      1000000000L,
+    )
+    if d > 0L {
+      d
+    } else {
+      3000L
+    }
+  } else if video.video.frame_rate > 0.0 {
+    let d = (90000.0 / video.video.frame_rate).round().to_int64()
+    if d > 0L {
+      d
+    } else {
+      3000L
+    }
+  } else {
+    3000L
+  }
+  let durations = mkv_mp4_video_pts_durations(
+    video_packets,
+    source.time_scale,
+    fallback_duration,
+  )
+  let payloads : Array[Bytes] = []
+  let durs : Array[Int32] = []
+  let cts_values : Array[Int32] = []
+  let keys : Array[Bool] = []
+  let mut dts = 0L
+  for packet in video_packets {
+    let pts = if packet.pts >= 0L {
+      mkv_mp4_90k(packet.pts, source.time_scale)
+    } else {
+      dts
+    }
+    let duration = match durations.get(packet.pts) {
+      Some(d) => d
+      None => fallback_duration
+    }
+    let duration = if duration > 0L { duration } else { fallback_duration }
+    let cts = pts - dts
+    if duration > 2147483647L || cts < -2147483648L || cts > 2147483647L {
+      return Err("remux: Matroska video timestamp exceeds 32-bit range")
+    }
+    payloads.push(packet.data)
+    durs.push(duration.to_int())
+    cts_values.push(cts.to_int())
+    keys.push(packet.is_keyframe)
+    dts = dts + duration
+  }
+  match video_codec {
+    "h264" => {
+      let mux = match
+        mp4_h264_muxer_new(
+          width,
+          height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durs[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "hevc" => {
+      let mux = match
+        mp4_hevc_muxer_new(
+          width,
+          height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durs[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "vp9" => {
+      let mux = match
+        mp4_vp9_muxer_new(
+          width,
+          height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durs[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ => {
+      let mux = match
+        mp4_av1_muxer_new(
+          width,
+          height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durs[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
   }
 }
