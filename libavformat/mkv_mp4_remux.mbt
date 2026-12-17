@@ -283,11 +283,15 @@ fn mkv_mp4_video_pts_durations(
 
 ///|
 /// Stream-copy a Matroska/WebM file into MP4: one H.264/HEVC video track
-/// plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track.
+/// plus one AAC/Opus/MP3/AC-3/E-AC-3 audio track, or a single audio-only
+/// AAC/Opus/MP3/AC-3/E-AC-3 track.
 pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if source.tracks.length() == 1 && source.tracks[0].track_type == 2UL {
+    return mkv_audio_only_to_mp4(source, 0)
   }
   let (vi, ai) = match mkv_mp4_select_tracks(source) {
     Ok(v) => v
@@ -408,38 +412,13 @@ pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
     dts = dts + duration
   }
   for packet in audio_packets {
-    let duration = match audio.codec {
-      "aac" => audio.default_samples
-      "opus" => {
-        let parsed = match @opus_shared.opus_parse_packet(packet) {
-          Ok(v) => v
-          Err(e) => return Err("remux: invalid Opus packet: \{e}")
-        }
-        parsed.total_samples()
-      }
-      "mp3" => {
-        let hdr = match
-          @libavcodec.avpriv_mpegaudio_decode_header(mkv_mp4_be32(packet)) {
-          Ok(v) => v
-          Err(_) => return Err("remux: invalid Matroska MP3 frame")
-        }
-        if hdr.layer == 1 {
-          384
-        } else if hdr.layer == 2 {
-          1152
-        } else if hdr.lsf != 0 {
-          576
-        } else {
-          1152
-        }
-      }
-      _ => {
-        let hdr = match @libavcodec.ac3_parse_header(packet) {
-          Ok(v) => v
-          Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
-        }
-        hdr.num_blocks * 256
-      }
+    let duration = match mkv_mp4_audio_packet_duration(
+      audio.codec,
+      packet,
+      audio.default_samples,
+    ) {
+      Ok(v) => v
+      Err(e) => return Err(e)
     }
     if duration <= 0 {
       return Err("remux: invalid MP4 audio packet duration")
@@ -449,4 +428,227 @@ pub fn av_matroska_to_mp4(data : Bytes) -> Result[Bytes, String] {
     }
   }
   Ok(mux.finish())
+}
+
+///|
+/// Samples in one Matroska audio packet for MP4 sample tables.
+fn mkv_mp4_audio_packet_duration(
+  codec : String,
+  packet : Bytes,
+  default_samples : Int32,
+) -> Result[Int32, String] {
+  match codec {
+    "aac" => Ok(default_samples)
+    "opus" => {
+      let parsed = match @opus_shared.opus_parse_packet(packet) {
+        Ok(v) => v
+        Err(e) => return Err("remux: invalid Opus packet: \{e}")
+      }
+      Ok(parsed.total_samples())
+    }
+    "mp3" => {
+      let hdr = match
+        @libavcodec.avpriv_mpegaudio_decode_header(mkv_mp4_be32(packet)) {
+        Ok(v) => v
+        Err(_) => return Err("remux: invalid Matroska MP3 frame")
+      }
+      Ok(
+        if hdr.layer == 1 {
+          384
+        } else if hdr.layer == 2 {
+          1152
+        } else if hdr.lsf != 0 {
+          576
+        } else {
+          1152
+        },
+      )
+    }
+    _ => {
+      let hdr = match @libavcodec.ac3_parse_header(packet) {
+        Ok(v) => v
+        Err(e) => return Err("remux: invalid AC-3/E-AC-3 audio frame: \{e}")
+      }
+      Ok(hdr.num_blocks * 256)
+    }
+  }
+}
+
+///|
+/// Stream-copy a single audio-only Matroska audio track (AAC/Opus/MP3/
+/// AC-3/E-AC-3) into MP4, preserving priming and trailing trim.
+fn mkv_audio_only_to_mp4(
+  source : MatroskaHeader,
+  ai : Int32,
+) -> Result[Bytes, String] {
+  let track = source.tracks[ai]
+  let audio_packets : Array[MkvPacket] = []
+  let audio_data : Array[Bytes] = []
+  let mut last_discard_ns = 0L
+  for packet in source.packets {
+    if packet.stream_index == ai {
+      audio_packets.push(packet)
+      audio_data.push(packet.data)
+      last_discard_ns = packet.discard_padding
+    }
+  }
+  if audio_packets.length() == 0 {
+    return Err("remux: Matroska audio track has no packets")
+  }
+  let audio = match mkv_mp4_audio_config(track, audio_data, last_discard_ns) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let sample_rate = audio.sample_rate
+  let channels = audio.channels
+  match audio.codec {
+    "opus" => {
+      let extra = match track.codec_priv {
+        Some(v) => v
+        None => return Err("remux: Matroska Opus track has no OpusHead")
+      }
+      let head = match @libavcodec.opus_parse_head(extra) {
+        Ok(v) => v
+        Err(_) => return Err("remux: Matroska Opus track has no valid OpusHead")
+      }
+      let input_rate = if head.input_sample_rate > 0U {
+        head.input_sample_rate.reinterpret_as_int()
+      } else {
+        48000
+      }
+      let mux = match
+        mp4_opus_muxer_new(
+          channels=channels,
+          pre_skip=audio.priming,
+          input_sample_rate=input_rate,
+          timescale=48000,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let mut total = 0L
+      for packet in audio_packets {
+        let duration = match mkv_mp4_audio_packet_duration(
+          "opus",
+          packet.data,
+          0,
+        ) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        total += duration.to_int64()
+        if mux.write_packet(packet.data) is Err(e) {
+          return Err(e)
+        }
+      }
+      let valid = total - audio.priming.to_int64() - audio.discard.to_int64()
+      if valid <= 0L {
+        return Err("remux: Matroska Opus track has no presentation samples")
+      }
+      mux.finish_trimmed(valid)
+    }
+    "mp3" => {
+      let object_type = if sample_rate > 24000 { 0x6B } else { 0x69 }
+      let entry = mp4_mp3_entry(sample_rate, channels, object_type)
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          sample_rate,
+          channels,
+          priming=audio.priming,
+          audio_discard_padding=audio.discard,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let duration = match mkv_mp4_audio_packet_duration(
+          "mp3",
+          packet.data,
+          audio.default_samples,
+        ) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if duration <= 0 {
+          return Err("remux: invalid MP4 audio packet duration")
+        }
+        if mux.write_packet(packet.data, duration~) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "aac" => {
+      let config = match audio.aac_config {
+        Some(v) => v
+        None =>
+          return Err("remux: Matroska AAC track has no AudioSpecificConfig")
+      }
+      let entry = mp4_av_aac_entry(sample_rate, channels, config~)
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          sample_rate,
+          channels,
+          priming=audio.priming,
+          audio_discard_padding=audio.discard,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let duration = audio.default_samples
+        if duration <= 0 {
+          return Err("remux: invalid MP4 audio packet duration")
+        }
+        if mux.write_packet(packet.data, duration~) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "ac3" | "eac3" => {
+      let entry = match audio.audio_entry {
+        Some(v) => v
+        None => return Err("remux: invalid MP4 audio entry")
+      }
+      let mux = match
+        mp4_audio_muxer_new(
+          entry,
+          sample_rate,
+          channels,
+          priming=audio.priming,
+          audio_discard_padding=audio.discard,
+          language=track.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for packet in audio_packets {
+        let duration = match mkv_mp4_audio_packet_duration(
+          audio.codec,
+          packet.data,
+          audio.default_samples,
+        ) {
+          Ok(v) => v
+          Err(e) => return Err(e)
+        }
+        if duration <= 0 {
+          return Err("remux: invalid MP4 audio packet duration")
+        }
+        if mux.write_packet(packet.data, duration~) is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ =>
+      return Err(
+        "remux: MP4 supports only AAC, Opus, MP3, AC-3 and E-AC-3 audio",
+      )
+  }
 }

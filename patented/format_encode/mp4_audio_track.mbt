@@ -11,6 +11,8 @@ pub struct Mp4AacMuxer {
   channels : Int32
   /// Encoder delay in media samples, expressed as an `elst` edit.
   priming : Int32
+  /// Trailing samples trimmed by the `elst` edit duration.
+  audio_discard_padding : Int32
   /// The `stsd` sample entry (AAC, AC-3, E-AC-3, ...).
   entry : Array[Byte]
   language : Int32
@@ -24,9 +26,14 @@ pub fn mp4_aac_muxer_new(
   channels : Int32,
   /// Leading samples (AAC encoder delay) to skip via `edts`/`elst`.
   priming~ : Int32 = 0,
+  audio_discard_padding~ : Int32 = 0,
   language~ : String = "und",
 ) -> Result[Mp4AacMuxer, String] {
-  if sample_rate <= 0 || channels < 1 || channels > 7 || priming < 0 {
+  if sample_rate <= 0 ||
+    channels < 1 ||
+    channels > 7 ||
+    priming < 0 ||
+    audio_discard_padding < 0 {
     return Err("EINVAL: invalid AAC MP4 stream parameters")
   }
   let mut rate_ok = false
@@ -43,6 +50,7 @@ pub fn mp4_aac_muxer_new(
     sample_rate,
     channels,
     priming~,
+    audio_discard_padding~,
     language~,
   )
 }
@@ -55,15 +63,21 @@ pub fn mp4_audio_muxer_new(
   sample_rate : Int32,
   channels : Int32,
   priming~ : Int32 = 0,
+  audio_discard_padding~ : Int32 = 0,
   language~ : String = "und",
 ) -> Result[Mp4AacMuxer, String] {
-  if sample_rate <= 0 || channels < 1 || entry.length() == 0 || priming < 0 {
+  if sample_rate <= 0 ||
+    channels < 1 ||
+    entry.length() == 0 ||
+    priming < 0 ||
+    audio_discard_padding < 0 {
     return Err("EINVAL: invalid MP4 audio stream parameters")
   }
   Ok({
     sample_rate,
     channels,
     priming,
+    audio_discard_padding,
     entry,
     language: mp4_language_code(language),
     packets: [],
@@ -115,11 +129,17 @@ pub fn Mp4AacMuxer::finish(self : Mp4AacMuxer) -> Bytes {
   } else {
     total_duration
   }
-  let display_duration = total_duration - priming
-  let edts : Array[Byte] = if priming > 0 {
+  let left = total_duration - priming
+  let trim = if self.audio_discard_padding < left {
+    self.audio_discard_padding
+  } else {
+    left
+  }
+  let display_duration = left - trim
+  let edts : Array[Byte] = if priming > 0 || trim > 0 {
     @restricted_format_encode.mp4_edit_list(
       priming,
-      total_duration,
+      total_duration - trim,
       self.sample_rate,
       self.sample_rate,
     )
