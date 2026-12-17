@@ -1,6 +1,7 @@
 ///|
 /// MP4 remux helpers for one H.264, HEVC, VP9 or AV1 video track plus one
-/// AAC, Opus, MP3, AC-3 or E-AC-3 audio track. Coded samples, keyframes, relative DTS/CTS,
+/// AAC, Opus, MP3, AC-3 or E-AC-3 audio track, or a single audio-only or
+/// video-only track. Coded samples, keyframes, relative DTS/CTS,
 /// audio priming, file-level tags and chapters are preserved. The output
 /// timeline starts at the first displayed video frame. Per-stream tags are
 /// not retained.
@@ -249,7 +250,8 @@ pub fn av_mp4_remux_hevc_aac(data : Bytes) -> Result[Bytes, String] {
 
 ///|
 /// Remux an H.264/HEVC/VP9/AV1 + AAC/Opus/MP3/AC-3/E-AC-3 MP4, or a single
-/// audio-only AAC/Opus/MP3/AC-3/E-AC-3 track, without re-encoding.
+/// audio-only AAC/Opus/MP3/AC-3/E-AC-3 track, or a single
+/// H.264/HEVC/VP9/AV1 video-only track, without re-encoding.
 pub fn av_mp4_remux(data : Bytes) -> Result[Bytes, String] {
   let movie = match av_mov_open(data) {
     Ok(v) => v
@@ -259,6 +261,11 @@ pub fn av_mp4_remux(data : Bytes) -> Result[Bytes, String] {
     movie.tracks[0].media_type is Audio &&
     movie.tracks[0].cenc_scheme == 0U {
     return mp4_audio_only_remux(data, movie, movie.tracks[0])
+  }
+  if movie.tracks.length() == 1 &&
+    movie.tracks[0].media_type is Video &&
+    movie.tracks[0].cenc_scheme == 0U {
+    return mp4_video_only_remux(data, movie.tracks[0])
   }
   let (vi, _) = match mp4_remux_tracks(movie) {
     Ok(v) => v
@@ -472,5 +479,169 @@ fn mp4_audio_only_remux(
       return Err(
         "remux: MP4 supports only AAC, Opus, MP3, AC-3 and E-AC-3 audio",
       )
+  }
+}
+
+///|
+/// Remux a single video-only MP4 (H.264/HEVC/VP9/AV1) without re-encoding.
+/// File-level tags and chapters are not carried by the video-only writers.
+fn mp4_video_only_remux(
+  data : Bytes,
+  video : Mp4Track,
+) -> Result[Bytes, String] {
+  let video_codec = mp4_remux_video_codec(video)
+  if video_codec == "" {
+    return Err("remux: MP4 supports only H.264, HEVC, VP9 and AV1 video")
+  }
+  if video.timescale == 0U || video.samples.length() == 0 {
+    return Err("remux: MP4 video track needs a timescale and samples")
+  }
+  let mut config = match video.extradata {
+    Some(v) => v
+    None => return Err("remux: MP4 video track has no codec configuration")
+  }
+  if video_codec == "vp9" {
+    if config.length() < 4 {
+      return Err("remux: MP4 VP9 track has an invalid vpcC")
+    }
+    if config.length() == 4 {
+      config = Bytes::from_array([
+        config[0], 0, 0, 0, config[1], config[2], config[3], 2, 2, 2, 0, 0,
+      ])
+    }
+  } else if video_codec == "av1" {
+    if config.length() < 4 {
+      return Err("remux: MP4 AV1 track has an invalid av1C")
+    }
+  }
+  let payloads : Array[Bytes] = []
+  let durations : Array[Int32] = []
+  let keys : Array[Bool] = []
+  let cts_values : Array[Int32] = []
+  for sample in video.samples {
+    let payload = match mp4_remux_sample(data, sample) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    let duration = @libavutil.av_rescale(
+      sample.duration.to_int64(),
+      90000L,
+      video.timescale.to_int64(),
+    ).to_int()
+    let cts = @libavutil.av_rescale(
+      sample.pts - sample.dts,
+      90000L,
+      video.timescale.to_int64(),
+    ).to_int()
+    let duration = if duration > 0 { duration } else { 1 }
+    if duration > 2147483647 || cts < -2147483648 || cts > 2147483647 {
+      return Err("remux: MP4 video timestamp exceeds 32-bit range")
+    }
+    payloads.push(payload)
+    durations.push(duration)
+    keys.push(sample.keyframe)
+    cts_values.push(cts)
+  }
+  match video_codec {
+    "h264" => {
+      let mux = match
+        mp4_h264_muxer_new(
+          video.width,
+          video.height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "hevc" => {
+      let mux = match
+        mp4_hevc_muxer_new(
+          video.width,
+          video.height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    "vp9" => {
+      let mux = match
+        mp4_vp9_muxer_new(
+          video.width,
+          video.height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
+    _ => {
+      let mux = match
+        mp4_av1_muxer_new(
+          video.width,
+          video.height,
+          config,
+          timescale=90000,
+          language=video.language,
+        ) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      for i in 0..<payloads.length() {
+        if mux.write_packet(
+          payloads[i],
+          duration=durations[i],
+          keyframe=keys[i],
+          cts=cts_values[i],
+        )
+          is Err(e) {
+          return Err(e)
+        }
+      }
+      Ok(mux.finish())
+    }
   }
 }
