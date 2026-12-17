@@ -11,7 +11,8 @@
 /// AAC/Opus/MP3/AC-3/E-AC-3 or audio-only AAC/Opus/MP3/AC-3/E-AC-3 from MP4,
 /// H.264/HEVC/VP9/AV1 + optional AAC/MP3/Opus or audio-only AAC/MP3/Opus from
 /// FLV, H.264/HEVC +
-/// AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS,
+/// AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS, H.264 + optional AAC/MP3,
+/// video-only H.264 or audio-only AAC/MP3 from AVI,
 /// plus audio-only Opus/AAC/AC-3/E-AC-3/MP3 from MPEG-TS, audio-only
 /// Opus/Vorbis from Ogg, and
 /// audio-only AAC/AC-3/E-AC-3/MP3/Opus/Vorbis/FLAC from Matroska/WebM),
@@ -492,6 +493,8 @@ pub fn av_remux_to(
         av_flv_to_matroska(data)
       } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
         av_mpegts_to_matroska(data)
+      } else if probe_avi(ProbeData::new(data)) == probe_score_max {
+        av_avi_to_matroska(data)
       } else {
         av_matroska_remux(data)
       }

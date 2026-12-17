@@ -18,7 +18,8 @@
 /// AAC/MP3/Opus audio or audio-only FLV AAC/MP3/Opus,
 /// MPEG-TS input with one H.264/HEVC video track and
 /// optional AAC/AC-3/E-AC-3/MP3/Opus audio (or audio-only
-/// Opus/AAC/AC-3/E-AC-3/MP3);
+/// Opus/AAC/AC-3/E-AC-3/MP3), or AVI input with H.264 + optional
+/// AAC/MP3 (or video-only H.264 / audio-only AAC/MP3);
 /// MP4 same-container rewrite supports H.264/HEVC/VP9/AV1 +
 /// AAC/Opus/MP3/AC-3/E-AC-3, audio-only AAC/Opus/MP3/AC-3/E-AC-3 or
 /// video-only H.264/HEVC/VP9/AV1, also accepts
