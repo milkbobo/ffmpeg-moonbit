@@ -4,10 +4,12 @@
 /// Opus pre-skip are preserved; FLV onMetaData tags are not carried.
 
 ///|
-/// Stream-copy an Enhanced FLV file (VP9/AV1 + optional Opus) into WebM.
+/// Stream-copy an Enhanced FLV file (VP9/AV1 + optional Opus, or audio-only
+/// Opus) into WebM.
 pub fn av_flv_to_webm(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v
+    Err("flv: no video track") => return flv_audio_only_to_webm(data)
     Err(e) => return Err(e)
   }
   let video = match file.video {
@@ -190,4 +192,66 @@ pub fn av_flv_to_webm(data : Bytes) -> Result[Bytes, String] {
       Ok(mux.finish())
     }
   }
+}
+///|
+/// Stream-copy an audio-only Enhanced FLV Opus file into WebM.
+fn flv_audio_only_to_webm(data : Bytes) -> Result[Bytes, String] {
+  let track = match av_flv_audio_open(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  if track.codec != "opus" {
+    return Err(
+      "remux: WebM supports only Opus audio, found \{track.codec}",
+    )
+  }
+  if track.packets.length() == 0 {
+    return Err("remux: FLV audio track has no packets")
+  }
+  let extra = match track.extradata {
+    Some(v) => v
+    None => return Err("remux: FLV Opus track has no OpusHead")
+  }
+  let head = match @libavcodec.opus_parse_head(extra) {
+    Ok(v) => v
+    Err(_) => return Err("remux: FLV Opus track has no valid OpusHead")
+  }
+  if head.channels < 1 || head.channels > 2 {
+    return Err("remux: WebM Opus supports only mono or stereo audio")
+  }
+  let channels = head.channels
+  let pre_skip = if head.pre_skip > 0 { head.pre_skip } else { track.priming }
+  let input_rate = if head.input_sample_rate > 0U {
+    head.input_sample_rate.reinterpret_as_int()
+  } else {
+    48000
+  }
+  let mux = match
+    webm_opus_muxer_new(
+      channels~,
+      pre_skip~,
+      input_sample_rate=input_rate,
+      doctype="webm",
+      language="und",
+    ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let mut total = 0L
+  for packet in track.packets {
+    let payload = data[packet.pos:packet.pos + packet.size].to_owned()
+    let parsed = match @opus_shared.opus_parse_packet(payload) {
+      Ok(v) => v
+      Err(e) => return Err("remux: invalid Opus packet: \{e}")
+    }
+    total += parsed.total_samples().to_int64()
+    if mux.write_packet(payload) is Err(e) {
+      return Err(e)
+    }
+  }
+  let valid = total - pre_skip.to_int64()
+  if valid <= 0L {
+    return Err("remux: FLV Opus stream has no presentation samples")
+  }
+  mux.finish_trimmed(valid)
 }
