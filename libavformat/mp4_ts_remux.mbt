@@ -18,49 +18,92 @@ fn mp4_ts_samples(track : Mp4Track) -> Array[Mp4Sample] {
 }
 
 ///|
-/// Stream-copy an audio-only Opus MP4 track to MPEG-TS. The DVB Opus
-/// access units carry the edit-list pre-skip and trailing discard.
+/// Stream-copy an audio-only MP4 audio track to MPEG-TS. Opus keeps the
+/// DVB Opus access units with edit-list pre-skip and trailing discard; AAC
+/// is wrapped in ADTS and AC-3/E-AC-3 frames are copied unchanged.
 fn mp4_ts_write_audio_only(
   data : Bytes,
   movie : Mp4Movie,
   track : Mp4Track,
 ) -> Result[Bytes, String] {
-  let head = match track.extradata {
-    Some(v) => v
-    None => return Err("remux: MP4 Opus track has no OpusHead")
+  let codec = mp4_remux_audio_codec(track)
+  if codec == "opus" {
+    let head = match track.extradata {
+      Some(v) => v
+      None => return Err("remux: MP4 Opus track has no OpusHead")
+    }
+    let parsed = match @libavcodec.opus_parse_head(head) {
+      Ok(v) => v
+      Err(_) => return Err("remux: MP4 Opus track has no valid OpusHead")
+    }
+    if parsed.channels < 1 || parsed.channels > 2 {
+      return Err("remux: MPEG-TS Opus supports only mono or stereo audio")
+    }
+    let samples = mp4_ts_samples(track)
+    if samples.length() == 0 {
+      return Err("remux: MP4 audio track has no samples")
+    }
+    let packets : Array[Bytes] = []
+    let mut total = 0L
+    for sample in samples {
+      let payload = match mp4_remux_sample(data, sample) {
+        Ok(v) => v
+        Err(e) => return Err(e)
+      }
+      let packet = match @opus_shared.opus_parse_packet(payload) {
+        Ok(v) => v
+        Err(e) => return Err("remux: invalid Opus packet: \{e}")
+      }
+      total += packet.total_samples().to_int64()
+      packets.push(payload)
+    }
+    let priming = track.skip_samples
+    let discard = mov_audio_tail_discard(movie, track)
+    let valid = total - priming.to_int64() - discard.to_int64()
+    if valid <= 0L {
+      return Err("remux: MP4 Opus track has no presentation samples")
+    }
+    return av_ts_mux_opus(packets, parsed.channels, priming, valid)
   }
-  let parsed = match @libavcodec.opus_parse_head(head) {
-    Ok(v) => v
-    Err(_) => return Err("remux: MP4 Opus track has no valid OpusHead")
+  let mux = match
+    @patented_format_encode.mp4_ts_audio_muxer((
+      codec,
+      track.language,
+      track.extradata,
+    )) {
+    Ok(mux) => mux
+    Err(e) => return Err(e)
   }
-  if parsed.channels < 1 || parsed.channels > 2 {
-    return Err("remux: MPEG-TS Opus supports only mono or stereo audio")
+  if track.timescale == 0U || track.samples.length() == 0 {
+    return Err("remux: MP4 audio track needs a timescale and samples")
   }
   let samples = mp4_ts_samples(track)
   if samples.length() == 0 {
     return Err("remux: MP4 audio track has no samples")
   }
-  let packets : Array[Bytes] = []
-  let mut total = 0L
+  let mut origin = mp4_ts_time(samples[0].dts, track.timescale)
+  for sample in samples {
+    let pts = mp4_ts_time(sample.pts, track.timescale)
+    if pts < origin {
+      origin = pts
+    }
+  }
   for sample in samples {
     let payload = match mp4_remux_sample(data, sample) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
-    let packet = match @opus_shared.opus_parse_packet(payload) {
-      Ok(v) => v
-      Err(e) => return Err("remux: invalid Opus packet: \{e}")
+    if payload.length() == 0 ||
+      (
+        mux.adts_rate != 0 &&
+        payload.length() > 0x1fff - @libavcodec.av_aac_adts_header_size
+      ) {
+      return Err("remux: invalid MP4 audio sample size for MPEG-TS")
     }
-    total += packet.total_samples().to_int64()
-    packets.push(payload)
+    let pts = mp4_ts_time(sample.pts, track.timescale) - origin
+    mux.write_audio(pts, payload)
   }
-  let priming = track.skip_samples
-  let discard = mov_audio_tail_discard(movie, track)
-  let valid = total - priming.to_int64() - discard.to_int64()
-  if valid <= 0L {
-    return Err("remux: MP4 Opus track has no presentation samples")
-  }
-  av_ts_mux_opus(packets, parsed.channels, priming, valid)
+  Ok(mux.finish_with_probe_padding())
 }
 
 ///|
@@ -189,8 +232,8 @@ fn mp4_ts_write(
 
 ///|
 /// Stream-copy a clear MP4 with one H.264/HEVC video track and optional
-/// AAC-LC, AC-3, E-AC-3 or Opus audio (or audio-only Opus) to 188-byte
-/// MPEG-TS packets.
+/// AAC-LC, AC-3, E-AC-3 or Opus audio (or audio-only AAC-LC, AC-3, E-AC-3
+/// or Opus) to 188-byte MPEG-TS packets.
 pub fn av_mp4_to_mpegts(data : Bytes) -> Result[Bytes, String] {
   let movie = match av_mov_open(data) {
     Ok(movie) => movie
@@ -198,9 +241,14 @@ pub fn av_mp4_to_mpegts(data : Bytes) -> Result[Bytes, String] {
   }
   if movie.tracks.length() == 1 &&
     movie.tracks[0].media_type is Audio &&
-    movie.tracks[0].cenc_scheme == 0U &&
-    mp4_remux_audio_codec(movie.tracks[0]) == "opus" {
-    return mp4_ts_write_audio_only(data, movie, movie.tracks[0])
+    movie.tracks[0].cenc_scheme == 0U {
+    let codec = mp4_remux_audio_codec(movie.tracks[0])
+    if codec == "opus" || codec == "aac" || codec == "ac3" || codec == "eac3" {
+      return mp4_ts_write_audio_only(data, movie, movie.tracks[0])
+    }
+    return Err(
+      "remux: MP4 to MPEG-TS accepts AAC-LC, AC-3, E-AC-3 or Opus audio",
+    )
   }
   let (video, audio) = if movie.tracks.length() == 1 &&
     movie.tracks[0].media_type is Video &&

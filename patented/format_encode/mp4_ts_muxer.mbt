@@ -12,9 +12,31 @@ pub fn mp4_ts_muxer(
   video : Mp4TsVideoConfig,
   audio : (String, String, Bytes?)?,
 ) -> Result[TsMuxer, String] {
-  let video_stream_type = if video.hevc { 0x24 } else { 0x1b }
+  mp4_ts_muxer_build(Some(video.hevc), audio)
+}
+
+///|
+/// Configure an audio-only TS writer from one MP4 audio track's codec name,
+/// language and extradata.
+pub fn mp4_ts_audio_muxer(
+  audio : (String, String, Bytes?),
+) -> Result[TsMuxer, String] {
+  mp4_ts_muxer_build(None, Some(audio))
+}
+
+///|
+fn mp4_ts_muxer_build(
+  video_hevc : Bool?,
+  audio : (String, String, Bytes?)?,
+) -> Result[TsMuxer, String] {
+  let video_stream_type = if video_hevc == Some(true) { 0x24 } else { 0x1b }
   guard audio is Some((codec, language, extradata)) else {
-    return Ok(ts_muxer_new(video_stream_type~, audio=false))
+    if video_hevc is Some(_) {
+      return Ok(ts_muxer_new(video_stream_type~, audio=false))
+    }
+    return Err(
+      "remux: MP4 to MPEG-TS accepts AAC-LC, AC-3, E-AC-3 or Opus audio",
+    )
   }
   let audio_stream_type = match codec {
     "aac" => 0x0f
@@ -43,6 +65,7 @@ pub fn mp4_ts_muxer(
   let base = ts_muxer_new(
     video_stream_type~,
     audio_stream_type~,
+    video=video_hevc is Some(_),
     audio_language=if language == "und" { "" } else { language },
     audio_registration=if audio_stream_type == 0x06 { b"Opus" } else { b"" },
   )
