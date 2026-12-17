@@ -121,6 +121,7 @@ pub(all) enum Source {
   OggFlac(OggFlacDemux)
   OggSpeex(OggSpeexDemux)
   OggTheora(OggTheoraDemux)
+  OggAv(OggAvDemux)
   StillImage(Bytes)
   Ico(IcoDemux)
   /// image2pipe: the images cut from the stream, in order
@@ -427,36 +428,41 @@ pub fn MediaFile::open(
       }
       { format_name: format.name(), streams, source: Mkv(mh), cursor: [0], }
     }
-    Ogg if playback_ogg_codec(data) is Some(Theora) =>
-      playback_ogg_open_theora(data, format.name())
-    Ogg if playback_ogg_codec(data) is Some(codec) =>
-      playback_ogg_open(data, format.name(), codec)
-    Ogg => {
-      let demux = match av_ogg_opus_open(data) {
-        Ok(v) => v
-        Err(e) => raise DemuxError(e)
+    Ogg =>
+      match playback_ogg_open_multiplexed(data, format.name()) {
+        Some(file) => file
+        None =>
+          if playback_ogg_codec(data) is Some(Theora) {
+            playback_ogg_open_theora(data, format.name())
+          } else if playback_ogg_codec(data) is Some(codec) {
+            playback_ogg_open(data, format.name(), codec)
+          } else {
+            let demux = match av_ogg_opus_open(data) {
+              Ok(v) => v
+              Err(e) => raise DemuxError(e)
+            }
+            let streams : Array[StreamInfo] = [
+              {
+                index: 0,
+                media_type: Audio,
+                codec_id: "opus",
+                sample_rate: 48000,
+                channels: demux.channels,
+                width: 0,
+                height: 0,
+                extradata: Some(demux.extradata),
+                bits_per_coded_sample: 0,
+                palette: None,
+              },
+            ]
+            {
+              format_name: format.name(),
+              streams,
+              source: OggOpus(demux),
+              cursor: [0],
+            }
+          }
       }
-      let streams : Array[StreamInfo] = [
-        {
-          index: 0,
-          media_type: Audio,
-          codec_id: "opus",
-          sample_rate: 48000,
-          channels: demux.channels,
-          width: 0,
-          height: 0,
-          extradata: Some(demux.extradata),
-          bits_per_coded_sample: 0,
-          palette: None,
-        },
-      ]
-      {
-        format_name: format.name(),
-        streams,
-        source: OggOpus(demux),
-        cursor: [0],
-      }
-    }
     Aiff => {
       let demux = match av_aiff_open(data) {
         Ok(v) => v
@@ -2485,6 +2491,16 @@ pub fn MediaFile::start_time_seconds(self : MediaFile) -> Double? {
           }
         }
       }
+    OggAv(demux) =>
+      for packet in demux.packets {
+        if packet.pts >= 0L {
+          let rate = match self.stream_timebase(packet.stream_index) {
+            Some((rate, _)) => rate
+            None => 1000000.0
+          }
+          consider(packet.pts, rate)
+        }
+      }
     _ => ()
   }
   earliest
@@ -2585,6 +2601,34 @@ pub fn MediaFile::seek(
           first_keyframe = i
         }
         if packet.pts.to_double() / rate <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 {
+        selected = first_keyframe
+      }
+      if selected < 0 {
+        return false
+      }
+      self.cursor[0] = selected
+      true
+    }
+    OggAv(demux) => {
+      let mut selected = -1
+      let mut first_keyframe = -1
+      for i, packet in demux.packets {
+        if self.streams[packet.stream_index].media_type != MediaType::Video ||
+          !packet.keyframe || packet.pts < 0L {
+          continue
+        }
+        if first_keyframe < 0 {
+          first_keyframe = i
+        }
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((rate, _)) => rate
+          None => 0.0
+        }
+        if rate > 0.0 && packet.pts.to_double() / rate <= seconds {
           selected = i
         }
       }
@@ -2699,6 +2743,26 @@ pub fn MediaFile::seek_audio(self : MediaFile, seconds : Double) -> Bool {
         }
       }
       if selected < 0 { return false }
+      self.cursor[0] = selected
+      true
+    }
+    OggAv(demux) => {
+      let mut selected = -1
+      for i, packet in demux.packets {
+        if self.streams[packet.stream_index].media_type != MediaType::Audio {
+          continue
+        }
+        let rate = match self.stream_timebase(packet.stream_index) {
+          Some((rate, _)) => rate
+          None => 0.0
+        }
+        if rate > 0.0 && packet.pts.to_double() / rate <= seconds {
+          selected = i
+        }
+      }
+      if selected < 0 {
+        return false
+      }
       self.cursor[0] = selected
       true
     }
@@ -2848,6 +2912,18 @@ pub fn MediaFile::next_packet(
       let packet = demux.packets[index]
       Some({
         stream_index: 0,
+        data: packet.data,
+        pts: packet.pts,
+        keyframe: packet.keyframe,
+      })
+    }
+    OggAv(demux) => {
+      let index = self.cursor[0]
+      guard index < demux.packets.length() else { return None }
+      self.cursor[0] = index + 1
+      let packet = demux.packets[index]
+      Some({
+        stream_index: packet.stream_index,
         data: packet.data,
         pts: packet.pts,
         keyframe: packet.keyframe,
@@ -6674,6 +6750,56 @@ pub fn MediaFile::duration_seconds(self : MediaFile) -> Double? {
       } else {
         None
       }
+    OggAv(demux) => {
+      let best : Double? = if demux.theora.fps_num > 0 &&
+        demux.theora.fps_den > 0 &&
+        demux.theora.total_frames > 0L {
+        Some(
+          demux.theora.total_frames.to_double() *
+          demux.theora.fps_den.to_double() /
+          demux.theora.fps_num.to_double(),
+        )
+      } else {
+        None
+      }
+      let audio_sec : Double? = match demux.audio {
+        PlaybackOggOpus(d) =>
+          if d.packets.length() > 0 {
+            let last = d.packets[d.packets.length() - 1].granule
+            let samples = last - d.pre_skip.to_int64()
+            if samples > 0L {
+              Some(samples.to_double() / 48000.0)
+            } else {
+              None
+            }
+          } else {
+            None
+          }
+        PlaybackOggVorbis(d) =>
+          if d.total_samples > 0L && d.sample_rate > 0 {
+            Some(d.total_samples.to_double() / d.sample_rate.to_double())
+          } else {
+            None
+          }
+        PlaybackOggFlac(d) =>
+          if d.total_samples > 0L && d.sample_rate > 0 {
+            Some(d.total_samples.to_double() / d.sample_rate.to_double())
+          } else {
+            None
+          }
+        PlaybackOggSpeex(d) =>
+          if d.total_samples > 0L && d.rate > 0 {
+            Some(d.total_samples.to_double() / d.rate.to_double())
+          } else {
+            None
+          }
+      }
+      match (best, audio_sec) {
+        (Some(a), Some(b)) => Some(if a > b { a } else { b })
+        (Some(a), _) => Some(a)
+        (None, b) => b
+      }
+    }
     OggVorbis(_) | OggFlac(_) | OggSpeex(_) => None
     Mov(movie, _) =>
       if movie.timescale != 0U && movie.duration > 0UL {
@@ -6997,6 +7123,17 @@ pub fn decode_audio_file(
     OggOpus(demux) => demux.channel_mask
     OggFlac(demux) if demux.channels > 2 =>
       flac_default_channel_mask(demux.channels)
+    OggAv(demux) =>
+      match demux.audio {
+        PlaybackOggOpus(a) => a.channel_mask
+        PlaybackOggFlac(a) =>
+          if a.channels > 2 {
+            flac_default_channel_mask(a.channels)
+          } else {
+            0U
+          }
+        _ => 0U
+      }
     Mov(_, _) | Mkv(_) | FlvAudio(_, _) | Flv(_) if dec.dec is Flac(_) &&
       dec.channels > 2 &&
       dec.channels <= 8 => flac_default_channel_mask(dec.channels)
@@ -7117,6 +7254,11 @@ pub fn decode_audio_file(
   let head = match mf.source {
     RawMpegAudio(_, _, head, _) => head
     OggOpus(demux) => demux.pre_skip
+    OggAv(demux) =>
+      match demux.audio {
+        PlaybackOggOpus(a) => a.pre_skip
+        _ => 0
+      }
     FlvAudio(demux, _) => demux.priming
     Flv(file) => match file.audio {
       Some(audio) => audio.priming
@@ -7149,6 +7291,25 @@ pub fn decode_audio_file(
       .max(0L)
       .to_int()
     }
+    (OggAv(av), Vorbis(_, first)) =>
+      match av.audio {
+        PlaybackOggVorbis(demux) =>
+          if rows.is_empty() {
+            0
+          } else {
+            playback_ogg_vorbis_tail(
+              demux,
+              first.val.max(0).to_int64(),
+              rows[0].length(),
+            )
+          }
+        _ => 0
+      }
+    (OggAv(av), _) =>
+      match av.audio {
+        PlaybackOggOpus(demux) => demux.end_trim
+        _ => tail
+      }
     _ => tail
   }
   if rows.length() > 0 && (head > 0 || tail > 0) {

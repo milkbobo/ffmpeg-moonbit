@@ -83,7 +83,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | Cinepak / QTRLE / RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 已实现 Cinepak（v1/v4）、QuickTime Animation（1/2/4/8/16/24/32 bpp）、RPZA、SMC、Microsoft RLE、Microsoft Video 1、TechSmith TSCC/Camtasia（zlib）、QuickTime 8BPS，输出 rgb24；MOV `ctab` 与 AVI BITMAPINFOHEADER 的调色板/位深传入解码器 | 未实现 |
 | MPEG-4 Part 2 Visual（DivX/Xvid） | 已实现 Simple/Advanced Simple Profile 常用子集：VOL/VOP、I/P/B 帧、MPEG/H.263 量化、帧内 DC/AC 预测、16x16/8x8 运动补偿、B 帧 direct 模式，输出 yuv420p；未实现 GMC/静态雪碧图、四分之一像素、数据分区、RVLC、可分级与错误隐藏 | 未实现 |
 | DV / DVCPRO（DV25/DV50/DV100） | 已实现 FFmpeg 全部 9 个 DV profile：8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与跨块/跨宏块 DV 位流池；错误隐藏重试未实现 | 未实现 |
-| Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，支持 Ogg/Theora 视频解复用、播放、Ogg 封装写入（`OggTheoraMuxer`）与 `MediaFile::seek` 关键帧定位；未实现 VP4 与 10-bit Theora | 未实现 |
+| Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，支持 Ogg/Theora 视频解复用、播放、Ogg 封装写入（`OggTheoraMuxer`）与 `MediaFile::seek` 关键帧定位；同一 Ogg 文件内的 Theora 视频与 Vorbis/Opus/FLAC/Speex 音频可多流播放（`Source::OggAv`，按时间戳合并音视频包、分别定位视频关键帧与音频包）；未实现 VP4 与 10-bit Theora | 未实现 |
 | MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 已实现 8-bit 4:2:0 I/P、DC/AC 预测、半像素与 WMV2 mspel 运动补偿、WMV2 8x4/4x8 ABT 与可选环路滤波；支持 AVI/MOV/Matroska 标签与 Matroska VfW extradata，未实现 WMV2 IntraX8 | 未实现 |
 | RealVideo 1.0–4.0（RV10 / RV20 / RV30 / RV40） | 已实现 8-bit 4:2:0 RV10（v1/v3 DC）、RV20（AIC、modified quant、H.263 环路滤波、B 帧 direct/双向预测、RPR）与 RV30/RV40（rv34：16x16/4x4/8x8 DC 帧内预测与 AIC 模式 VLC、I/P/B、16x16/16x8/8x16/8x8 分区、B direct/前向/后向/双向与加权预测、RV30 三分像素与 RV40 四分之一像素 MC、RV30 weak / RV40 adaptive 环路滤波、RPR）；支持 RealMedia 切片表与 AVI/MOV/Matroska 标签，未实现 RV10 OBMC、4MV 与 PB 帧 | 未实现 |
 | VP9 | 已实现 Profile 0–3 | 未实现 |
@@ -209,7 +209,7 @@ moon run --target wasm cmd/decode-audio -- list.ffconcat --output joined.wav
 
 库调用也可显式注入 `media_fetch_from_map` 或自定义 `MediaFetch`，运行时保持纯 MoonBit。
 
-MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP9、AV1 的 TS 关键帧与 Ogg/Theora 关键帧可用于 `MediaFile::seek`。fMP4 的 A/V 分片允许某一轨在分片边界没有样本，HLS 写入 `EXT-X-MAP` 时使用与 FFmpeg 9.0.3 一致的 playlist version 7。
+MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP9、AV1 的 TS 关键帧与 Ogg/Theora 关键帧可用于 `MediaFile::seek`；多流 Ogg 文件的 Theora 视频与 Vorbis/Opus/FLAC/Speex 音频同时暴露为两条流。fMP4 的 A/V 分片允许某一轨在分片边界没有样本，HLS 写入 `EXT-X-MAP` 时使用与 FFmpeg 9.0.3 一致的 playlist version 7。
 
 ### 重封装与按时间 seek
 

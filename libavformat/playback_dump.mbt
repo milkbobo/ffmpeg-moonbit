@@ -46,6 +46,24 @@ fn MediaFile::stream_timebase(
       } else {
         None
       }
+    OggAv(demux) =>
+      if index == demux.video_index {
+        let theora = demux.theora
+        if theora.fps_num > 0 && theora.fps_den > 0 {
+          Some((theora.fps_num.to_double() / theora.fps_den.to_double(), 0.0))
+        } else {
+          None
+        }
+      } else if index == demux.audio_index {
+        match demux.audio {
+          PlaybackOggOpus(_) => Some((48000.0, 0.0))
+          PlaybackOggVorbis(d) => Some((d.sample_rate.to_double(), 0.0))
+          PlaybackOggFlac(d) => Some((d.sample_rate.to_double(), 0.0))
+          PlaybackOggSpeex(d) => Some((d.rate.to_double(), 0.0))
+        }
+      } else {
+        None
+      }
     AsfAudio(_) | FlvAudio(_, _) | Flv(_) | SmjpegAudio(_, _, _) =>
       Some((1000.0, 0.0))
     MpegPs(_, _) => Some((90000.0, 0.0))
