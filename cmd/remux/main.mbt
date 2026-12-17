@@ -7,14 +7,15 @@
 /// AAC/AC-3/E-AC-3/MP3/Opus; Matroska supports H.264/HEVC +
 /// AAC/AC-3/E-AC-3/MP3/Opus/FLAC and also accepts MP4 input with one
 /// H.264/HEVC video track and optional AAC/Opus/MP3/AC-3/E-AC-3 audio;
-/// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3. The output
+/// MP4 supports H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3; WebM accepts MP4
+/// with one VP9/AV1 video track and optional Opus audio. The output
 /// container is inferred from the extension unless `--format` is supplied.
 /// MP4 to MPEG-TS accepts one H.264/HEVC video track with optional
 /// AAC-LC, AC-3 or E-AC-3 audio.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4]")
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm]")
     return
   }
   let mut input = ""
@@ -36,9 +37,6 @@ fn main raise {
     }
   }
   if input == "" || output == "" { fail("remux: input and --output are required") }
-  if output.to_lower().has_suffix(".webm") || format.to_lower() == "webm" {
-    fail("remux: WebM output is unsupported")
-  }
   if format == "" {
     let lower = output.to_lower()
     format = if lower.has_suffix(".wmv") || lower.has_suffix(".wma") || lower.has_suffix(".asf") {
@@ -49,6 +47,8 @@ fn main raise {
       "matroska"
     } else if lower.has_suffix(".mp4") || lower.has_suffix(".m4v") {
       "mp4"
+    } else if lower.has_suffix(".webm") {
+      "webm"
     } else {
       fail("remux: cannot infer output format; use --format")
     }

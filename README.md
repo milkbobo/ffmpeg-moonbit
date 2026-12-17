@@ -39,7 +39,7 @@ moon run --target wasm cmd/decode-audio -- demo/sample.mp4 --output audio.wav --
 moon run --target wasm cmd/remux -- demo/sample.mp4 --output rewritten.mp4
 ```
 
-以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 也可将 H.264/HEVC MP4 换封装为 MPEG-TS 或 Matroska。MP4 → Matroska 支持 H.264/HEVC 视频与可选 AAC/Opus/MP3/AC-3/E-AC-3 音频；WebM 输出暂未实现。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
+以上命令会显示媒体信息，生成一张 PNG、48 kHz WAV 和重写后的 MP4。`remux` 也可将 H.264/HEVC MP4 换封装为 MPEG-TS 或 Matroska，并将 VP9/AV1 + Opus MP4 换封装为 WebM。MP4 → Matroska 支持 H.264/HEVC 视频与可选 AAC/Opus/MP3/AC-3/E-AC-3 音频；MP4 → WebM 支持 VP9/AV1 视频与可选 Opus 音频。通过 `write-hls` 和 `write-dash` 打包 HLS 和 DASH。视频文件转码、裁剪和拼接可在下方的浏览器 Demo 中试用。
 
 ## 本地构建
 
@@ -213,7 +213,7 @@ MKV/WebM 与 MPEG-TS 的视频流现在会显示真实宽高；H.264、HEVC、VP
 
 ### 重封装与按时间 seek
 
-`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth；MP4 输入也可换封装为 MKV（H.264/HEVC + 可选 AAC/Opus/MP3/AC-3/E-AC-3，单视频轨 MP4 写成纯视频 MKV），保留 B 帧呈现时间、音轨 priming（CodecDelay/DiscardPadding）、文件级标签与章节，时间轴归零到最早呈现时间。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧；Ogg Vorbis/FLAC/Speex/Opus 音频包与 Ogg/Theora 关键帧也支持 seek。
+`remux` 可在不重编码的情况下重写 ASF/WMV、MPEG-TS、Matroska 和 MP4：ASF 支持 H.264/MJPEG + WMA，TS 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus，MKV 支持 H.264/HEVC + AAC/AC-3/E-AC-3/MP3/Opus/FLAC，MP4 支持 H.264/HEVC + AAC/Opus/MP3/AC-3/E-AC-3。TS 的 MP3 按采样率选择 `0x03`/`0x04`，Opus 保留 `Opus` registration 与 DVB 声道配置；MKV 保留 Opus CodecPrivate/CodecDelay/SeekPreRoll 和 FLAC STREAMINFO/BitDepth；MP4 输入也可换封装为 MKV（H.264/HEVC + 可选 AAC/Opus/MP3/AC-3/E-AC-3，单视频轨 MP4 写成纯视频 MKV），保留 B 帧呈现时间、音轨 priming（CodecDelay/DiscardPadding）、文件级标签与章节，时间轴归零到最早呈现时间。MP4 会保留 B 帧 CTS/DTS、AAC/AC-3/E-AC-3 priming、Opus pre-skip、文件级标签和章节，并把时间轴归零到首个可显示帧；流级标签暂不保留。MP4 的 VP9/AV1 视频与 Opus 音频也可换封装为 WebM（单视频轨 MP4 写成纯视频 WebM，保留 av1C 与 Opus pre-skip/discard padding）；WebM 输出仅接受 MP4 输入。ASF 重封装会保留标题、作者、评论、流派等元数据。`dump-packets`、`extract-frame` 和 `decode-audio` 的 `--seek` 使用相对文件起点的秒数；MPEG-TS 的 1.4 秒 PTS 偏移会自动处理，音频 seek 使用音频包而不是视频关键帧；Ogg Vorbis/FLAC/Speex/Opus 音频包与 Ogg/Theora 关键帧也支持 seek。
 
 ```sh
 moon run --target wasm cmd/remux -- input.mkv --output output.mkv

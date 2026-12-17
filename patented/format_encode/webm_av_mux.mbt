@@ -1,7 +1,8 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
-/// Minimal WebM writer with one VP9 video track and one Opus audio track.
-/// Packets are interleaved by millisecond timestamp in a single Cluster.
+/// Minimal WebM writer with one VP9 or AV1 video track and one Opus audio
+/// track. Packets are interleaved by millisecond timestamp in a single
+/// Cluster.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
@@ -18,6 +19,10 @@ pub(all) struct WebmAvEvent {
 pub(all) struct WebmAvMuxer {
   width : Int32
   height : Int32
+  /// Video CodecID: "V_VP9" or "V_AV1".
+  video_codec_id : String
+  /// AV1 CodecPrivate (av1C); empty for VP9.
+  video_private : Bytes
   channels : Int32
   pre_skip : Int32
   /// Samples to discard from the end of the last Opus block.
@@ -37,9 +42,22 @@ pub fn webm_av_muxer_new(
   audio_discard_padding~ : Int32 = 0,
   video_language~ : String = "und",
   audio_language~ : String = "und",
+  /// Video codec: "vp9" (default) or "av1".
+  video_codec~ : String = "vp9",
+  /// AV1 codec configuration (av1C), required when `video_codec` is "av1".
+  av1c~ : Bytes = b"",
 ) -> Result[WebmAvMuxer, String] {
+  let video_codec_id = if video_codec == "vp9" {
+    "V_VP9"
+  } else if video_codec == "av1" {
+    "V_AV1"
+  } else {
+    ""
+  }
   if width <= 0 ||
     height <= 0 ||
+    video_codec_id == "" ||
+    (video_codec == "av1" && av1c.length() < 4) ||
     channels < 1 ||
     channels > 2 ||
     pre_skip < 0 ||
@@ -49,6 +67,8 @@ pub fn webm_av_muxer_new(
   Ok({
     width,
     height,
+    video_codec_id,
+    video_private: if video_codec == "av1" { av1c } else { b"" },
     channels,
     pre_skip,
     audio_discard_padding,
@@ -231,7 +251,14 @@ pub fn WebmAvMuxer::finish(self : WebmAvMuxer) -> Bytes {
   webm_uint_elem(vtrack, 0x73C5, 2, 1UL)
   webm_uint_elem(vtrack, 0x83, 1, 1UL)
   webm_string_elem(vtrack, 0x22B59C, 3, self.video_language)
-  webm_string_elem(vtrack, 0x86, 1, "V_VP9")
+  webm_string_elem(vtrack, 0x86, 1, self.video_codec_id)
+  if self.video_private.length() > 0 {
+    let private_body : Array[Byte] = []
+    for b in self.video_private {
+      private_body.push(b)
+    }
+    webm_elem(vtrack, 0x63A2, 2, private_body)
+  }
   webm_elem(vtrack, 0xE0, 1, video)
   webm_elem(vtrack, 0xEC, 1, [])
 
