@@ -184,10 +184,11 @@ test "remux: MPEG-TS H.264+AAC/MP3 to AVI and rejections" {
   )
   let vmux = ts_muxer_new(video_stream_type=0x1B, audio=false)
   vmux.write_video(0L, h264_au, dts=0L)
-  assert_eq(
-    av_mpegts_to_avi(vmux.finish()),
-    Err("remux: MPEG-TS has no audio track"),
-  )
+  let vavi = av_mpegts_to_avi(vmux.finish()).unwrap()
+  let vmf = MediaFile::open(vavi)
+  assert_eq(vmf.format_name(), "avi")
+  assert_eq(vmf.streams().length(), 1)
+  assert_eq(vmf.streams()[0].codec_id, "h264")
   assert_true(av_mpegts_to_avi(b"not ts") is Err(_))
   let hevc = @libavutil.av_base64_decode(mp4_av_hevc_src_b64, 200000).unwrap()
   assert_eq(

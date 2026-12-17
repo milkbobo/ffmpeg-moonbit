@@ -304,8 +304,8 @@ pub fn AviMuxer::new(
   tags~ : Array[(String, String)] = [],
   video~ : AviVideoStreamConfig? = None,
 ) -> Result[AviMuxer, String] {
-  if configs.is_empty() || configs.length() > 99 {
-    return Err("avi mux: expected 1..99 audio streams")
+  if configs.length() > 99 || (configs.is_empty() && video is None) {
+    return Err("avi mux: expected 1..99 audio streams or a video stream")
   }
   if video is Some(v) &&
     (v.width <= 0 ||

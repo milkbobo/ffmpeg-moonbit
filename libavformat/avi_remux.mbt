@@ -195,49 +195,33 @@ pub fn av_mp4_to_avi(data : Bytes) -> Result[Bytes, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
+  if movie.tracks.length() == 1 &&
+    movie.tracks[0].media_type is Video &&
+    movie.tracks[0].cenc_scheme == 0U {
+    let video = movie.tracks[0]
+    let (width, height, frame_rate, video_frames) = match
+      avi_remux_mp4_video(data, video) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    return avi_remux_write_video_only(
+      width,
+      height,
+      frame_rate,
+      video_frames,
+      movie.metadata,
+    )
+  }
   let (vi, ai) = match mp4_remux_tracks(movie) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
   let video = movie.tracks[vi]
   let audio = movie.tracks[ai]
-  let video_codec = mp4_remux_video_codec(video)
-  if video_codec != "h264" {
-    let found = if video_codec == "" { video.codec } else { video_codec }
-    return Err("remux: AVI supports only H.264 video, found \{found}")
-  }
-  let avcc = match video.extradata {
-    Some(v) if v.length() >= 7 => v
-    _ => return Err("remux: MP4 H.264 track has no avcC")
-  }
-  let video_samples = mp4_ts_samples(video)
-  if video_samples.length() == 0 {
-    return Err("remux: MP4 video track has no packets")
-  }
-  let mut frame_rate = (1, 25)
-  for sample in video_samples {
-    if sample.duration > 0U && video.timescale > 0U {
-      frame_rate = avi_remux_reduce(
-        sample.duration.to_int64(),
-        video.timescale.to_int64(),
-      )
-      break
-    }
-  }
-  let video_frames : Array[(Bytes, Bool)] = []
-  for sample in video_samples {
-    let payload = match mp4_remux_sample(data, sample) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    if payload.length() == 0 {
-      continue
-    }
-    let annexb = match hls_h264_annexb(avcc, payload) {
-      Ok(v) => v
-      Err(e) => return Err(e)
-    }
-    video_frames.push((annexb, sample.keyframe))
+  let (width, height, frame_rate, video_frames) = match
+    avi_remux_mp4_video(data, video) {
+    Ok(v) => v
+    Err(e) => return Err(e)
   }
   let audio_kind = mp4_remux_audio_codec(audio)
   if audio_kind != "aac" && audio_kind != "mp3" {
@@ -301,8 +285,8 @@ pub fn av_mp4_to_avi(data : Bytes) -> Result[Bytes, String] {
     frame_samples = mp3_frame
   }
   avi_remux_write(
-    video.width,
-    video.height,
+    width,
+    height,
     frame_rate,
     video_frames,
     audio_kind,
@@ -344,7 +328,18 @@ pub fn av_matroska_to_avi(data : Bytes) -> Result[Bytes, String] {
     return Err("remux: Matroska has no video track")
   }
   if ai < 0 {
-    return Err("remux: Matroska has no audio track")
+    let (width, height, frame_rate, video_frames) = match
+      avi_remux_mkv_video(source, vi) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    return avi_remux_write_video_only(
+      width,
+      height,
+      frame_rate,
+      video_frames,
+      source.metadata,
+    )
   }
   let video = source.tracks[vi]
   let audio = source.tracks[ai]
@@ -503,9 +498,6 @@ pub fn av_mpegts_to_avi(data : Bytes) -> Result[Bytes, String] {
   if vi < 0 {
     return Err("remux: MPEG-TS has no video track")
   }
-  if ai < 0 {
-    return Err("remux: MPEG-TS has no audio track")
-  }
   let video_codec = match source.streams[vi].codec {
     "h264" => "h264"
     other =>
@@ -523,7 +515,7 @@ pub fn av_mpegts_to_avi(data : Bytes) -> Result[Bytes, String] {
   if video_packets.length() == 0 {
     return Err("remux: MPEG-TS video track has no packets")
   }
-  if audio_packets.length() == 0 {
+  if ai >= 0 && audio_packets.length() == 0 {
     return Err("remux: MPEG-TS audio track has no packets")
   }
   let sps_list : Array[Bytes] = []
@@ -606,6 +598,9 @@ pub fn av_mpegts_to_avi(data : Bytes) -> Result[Bytes, String] {
       frame_rate = avi_remux_reduce(best, 90000L)
     }
   }
+  if ai < 0 {
+    return avi_remux_write_video_only(width, height, frame_rate, video_frames, [])
+  }
   let audio_stream = source.streams[ai]
   let mut audio_kind = ""
   let mut sample_rate = 0
@@ -684,4 +679,163 @@ pub fn av_mpegts_to_avi(data : Bytes) -> Result[Bytes, String] {
     audio_frames,
     [],
   )
+}
+
+///|
+/// Write video-only AVI chunks without an audio stream.
+fn avi_remux_write_video_only(
+  width : Int32,
+  height : Int32,
+  frame_rate : (Int32, Int32),
+  video_frames : Array[(Bytes, Bool)],
+  tags : Array[(String, String)],
+) -> Result[Bytes, String] {
+  if width <= 0 || height <= 0 {
+    return Err("remux: AVI video track has no dimensions")
+  }
+  if video_frames.length() == 0 {
+    return Err("remux: AVI video track has no frames")
+  }
+  let vcfg = AviVideoStreamConfig::new(
+    avi_mux_tag("H264"),
+    width,
+    height,
+    frame_rate~,
+  )
+  let mux = match AviMuxer::new([], tags~, video=Some(vcfg)) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  for frame in video_frames {
+    let (data, keyframe) = frame
+    if mux.write_packet(0, data, is_keyframe=keyframe) is Err(e) {
+      return Err(e)
+    }
+  }
+  Ok(mux.finish())
+}
+
+///|
+/// Validate the H.264 MP4 video track and convert its samples to Annex B.
+fn avi_remux_mp4_video(
+  data : Bytes,
+  video : Mp4Track,
+) -> Result[(Int32, Int32, (Int32, Int32), Array[(Bytes, Bool)]), String] {
+  let video_codec = mp4_remux_video_codec(video)
+  if video_codec != "h264" {
+    let found = if video_codec == "" { video.codec } else { video_codec }
+    return Err("remux: AVI supports only H.264 video, found \{found}")
+  }
+  let avcc = match video.extradata {
+    Some(v) if v.length() >= 7 => v
+    _ => return Err("remux: MP4 H.264 track has no avcC")
+  }
+  let video_samples = mp4_ts_samples(video)
+  if video_samples.length() == 0 {
+    return Err("remux: MP4 video track has no packets")
+  }
+  let mut frame_rate = (1, 25)
+  for sample in video_samples {
+    if sample.duration > 0U && video.timescale > 0U {
+      frame_rate = avi_remux_reduce(
+        sample.duration.to_int64(),
+        video.timescale.to_int64(),
+      )
+      break
+    }
+  }
+  let video_frames : Array[(Bytes, Bool)] = []
+  for sample in video_samples {
+    let payload = match mp4_remux_sample(data, sample) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    if payload.length() == 0 {
+      continue
+    }
+    let annexb = match hls_h264_annexb(avcc, payload) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    video_frames.push((annexb, sample.keyframe))
+  }
+  Ok((video.width, video.height, frame_rate, video_frames))
+}
+
+///|
+/// Validate the H.264 Matroska video track and convert its samples to Annex B.
+fn avi_remux_mkv_video(
+  source : MatroskaHeader,
+  vi : Int32,
+) -> Result[(Int32, Int32, (Int32, Int32), Array[(Bytes, Bool)]), String] {
+  let video = source.tracks[vi]
+  match video.codec_id {
+    Some("V_MPEG4/ISO/AVC") => ()
+    Some(other) =>
+      return Err("remux: AVI supports only H.264 video, found \{other}")
+    None => return Err("remux: Matroska video track has no codec id")
+  }
+  let avcc = match video.codec_priv {
+    Some(v) if v.length() >= 7 => v
+    _ => return Err("remux: Matroska H.264 track has no avcC")
+  }
+  let video_packets : Array[MkvPacket] = []
+  for packet in source.packets {
+    if packet.stream_index == vi {
+      video_packets.push(packet)
+    }
+  }
+  if video_packets.length() == 0 {
+    return Err("remux: Matroska video track has no packets")
+  }
+  let video_frames : Array[(Bytes, Bool)] = []
+  for packet in video_packets {
+    if packet.data.length() == 0 {
+      continue
+    }
+    let annexb = match hls_h264_annexb(avcc, packet.data) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    video_frames.push((annexb, packet.is_keyframe))
+  }
+  let mut frame_rate = (1, 25)
+  let mut have_fps = false
+  if video.default_duration > 0UL {
+    frame_rate = avi_remux_reduce(
+      video.default_duration.reinterpret_as_int64(),
+      1000000000L,
+    )
+    have_fps = true
+  }
+  if !have_fps {
+    let pts_values : Array[Int64] = []
+    for packet in video_packets {
+      if packet.pts >= 0L {
+        pts_values.push(packet.pts)
+      }
+    }
+    pts_values.sort()
+    if pts_values.length() >= 2 {
+      let mut best = 0L
+      for i in 1..<pts_values.length() {
+        let gap = pts_values[i] - pts_values[i - 1]
+        if gap > 0L && (best == 0L || gap < best) {
+          best = gap
+        }
+      }
+      if best > 0L {
+        frame_rate = avi_remux_reduce(
+          best,
+          source.time_scale.reinterpret_as_int64(),
+        )
+      }
+    }
+  }
+  Ok((
+    video.video.pixel_width.to_int(),
+    video.video.pixel_height.to_int(),
+    frame_rate,
+    video_frames,
+  ))
 }
