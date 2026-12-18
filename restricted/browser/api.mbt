@@ -1077,3 +1077,10 @@ pub fn ff_subtitles_to_mkv(data : String, from : String, language : String) -> S
     error => media_error("MUX_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_aea_to_wav")
+pub fn ff_aea_to_wav(data : String) -> String {
+  tool_output(@media.aea_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}

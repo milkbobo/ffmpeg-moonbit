@@ -317,6 +317,8 @@ restricted/media/animation_wbtest.mbt
 restricted/media/archival_audio.mbt
 restricted/media/archival_audio2.mbt
 restricted/media/archival_audio2_wbtest.mbt
+restricted/media/atrac_audio.mbt
+restricted/media/atrac_audio_wbtest.mbt
 restricted/media/audio_containers.mbt
 restricted/media/audio_containers_wbtest.mbt
 restricted/media/audio_encoders.mbt

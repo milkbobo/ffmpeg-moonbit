@@ -22,6 +22,7 @@ pub fn run() -> Unit raise {
       println("restricted images-to-mkv png|mjpeg WIDTH HEIGHT FRAME_MS FRAMES_PACKED OUTPUT")
       println("restricted subtitles-to-mp4 srt|vtt INPUT OUTPUT [LANGUAGE]")
       println("restricted subtitles-to-mkv srt|vtt INPUT OUTPUT [LANGUAGE]")
+      println("restricted aea-to-wav INPUT.aea OUTPUT.wav")
       println("restricted md5 INPUT")
       println("restricted crc32 INPUT")
       println("restricted ogg-vorbis-to-wav INPUT.ogg OUTPUT.wav")
@@ -686,6 +687,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.subtitles_to_mkv(@fs.read_file_to_bytes(input), from, "und"),
+      )
+    [_, "aea-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.aea_to_wav(@fs.read_file_to_bytes(input)),
       )
     _ => fail("restricted: invalid arguments; use --help")
   }
