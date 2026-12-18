@@ -1324,6 +1324,32 @@ pub fn ff_wav_to_mp3_tagged(
 }
 
 ///|
+#export_name("ff_flac_set_tags")
+pub fn ff_flac_set_tags(data : String, tags_text : String) -> String {
+  let tags = flac_tags_parse(tags_text) catch {
+    error => return media_error("ENCODE_ERROR", error.to_string())
+  }
+  tool_output(@media.flac_set_tags(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+fn flac_tags_parse(text : String) -> Array[(String, String)] raise {
+  let out : Array[(String, String)] = []
+  if text != "" {
+    for entry in text.split("\u{0}") {
+      let line = entry.to_owned()
+      match line.split_once("=") {
+        Some((key, value)) => out.push((key.to_owned(), value.to_owned()))
+        None => fail("invalid FLAC tag entry")
+      }
+    }
+  }
+  out
+}
+
+///|
 #export_name("ff_wav_set_tags")
 pub fn ff_wav_set_tags(
   data : String,

@@ -595,6 +595,17 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     flacToWav(input) {
       return decodeMediaBytes(media.call("flac_to_wav", bytes(input)).data);
     },
+    flacSetTags(input, tags = {}) {
+      if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new TypeError("tags must be an object of key/value pairs");
+      }
+      const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+      if (entries.some(([key, value]) => key.includes("=") || key.includes("\0") || value.includes("\0"))) {
+        throw new TypeError("FLAC tag keys cannot contain '=' or NUL and values cannot contain NUL");
+      }
+      const encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
+      return decodeMediaBytes(media.call("flac_set_tags", bytes(input), encoded).data);
+    },
     faststart(input) {
       return decodeMediaBytes(media.call("faststart", bytes(input)).data);
     },

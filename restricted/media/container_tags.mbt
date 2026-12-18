@@ -1,7 +1,8 @@
 ///|
 /// Container metadata tag writers/readers exposed by the JavaScript API and
 /// CLI. WAV `LIST`/`INFO` writing uses the shared RIFF tag implementation in
-/// `format_shared/wav_tags.mbt` (FFmpeg `riffenc.c` / `riffdec.c`).
+/// `format_shared/wav_tags.mbt` (FFmpeg `riffenc.c` / `riffdec.c`); FLAC
+/// `VORBIS_COMMENT` block writing uses `format_shared/flac_tags.mbt`.
 
 ///|
 /// Replace the RIFF `LIST`/`INFO` tags of a RIFF/WAVE (or RF64) file with
@@ -30,4 +31,14 @@ pub fn wav_set_tags(data : Bytes, tags : Array[(String, String)]) -> Bytes raise
     }
   }
   require(@format_shared.wav_add_tags(data, normalized))
+}
+
+///|
+/// Replace the FLAC `VORBIS_COMMENT` metadata block with `tags` (arbitrary
+/// `KEY=value` Vorbis comment entries; conventional names are uppercase such
+/// as `TITLE`, `ARTIST`, `ALBUM`, `DATE`, `GENRE`, `TRACKNUMBER`). Empty keys
+/// or keys containing `=`/NUL are rejected, an empty list removes the comment
+/// block, and all other metadata blocks plus the audio frames are preserved.
+pub fn flac_set_tags(data : Bytes, tags : Array[(String, String)]) -> Bytes raise {
+  require(@format_shared.flac_add_tags(data, tags))
 }

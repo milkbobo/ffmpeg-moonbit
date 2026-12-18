@@ -441,6 +441,58 @@ test "aifc ima4 decodes a silent block" {
 }
 
 ///|
+test "flac_set_tags writes, replaces and clears Vorbis comments" {
+  let pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00\x05\x00\x06\x00"
+  let wav = test_wav(1, 44100, 16, pcm)
+  let flac = wav_to_flac(wav)
+  let tagged = flac_set_tags(flac, [
+    ("TITLE", "Song"),
+    ("ARTIST", "Band"),
+    ("TRACKNUMBER", "3"),
+    ("CUSTOM", "Value"),
+  ])
+  let tags = require(@format_shared.flac_read_tags(tagged))
+  assert_eq(tags.length(), 4)
+  let mut title = ""
+  let mut artist = ""
+  let mut track = ""
+  let mut custom = ""
+  for pair in tags {
+    match pair.0 {
+      "TITLE" => title = pair.1
+      "ARTIST" => artist = pair.1
+      "track" => track = pair.1
+      "CUSTOM" => custom = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Song")
+  assert_eq(artist, "Band")
+  assert_eq(track, "3")
+  assert_eq(custom, "Value")
+  assert_eq(require(@wav.pcm_wav_read(flac_to_wav(tagged))).samples.to_owned(), pcm)
+  let replaced = flac_set_tags(tagged, [("ALBUM", "Only")])
+  let relist = require(@format_shared.flac_read_tags(replaced))
+  assert_eq(relist.length(), 1)
+  assert_eq(relist[0].0, "ALBUM")
+  assert_eq(relist[0].1, "Only")
+  assert_eq(require(@wav.pcm_wav_read(flac_to_wav(replaced))).samples.to_owned(), pcm)
+  let cleared = flac_set_tags(replaced, [])
+  assert_eq(require(@format_shared.flac_read_tags(cleared)).length(), 0)
+  assert_eq(require(@wav.pcm_wav_read(flac_to_wav(cleared))).samples.to_owned(), pcm)
+  try flac_set_tags(flac, [("BAD=KEY", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Vorbis comment key with '=' to be rejected")
+  }
+  try flac_set_tags(b"junk", []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-FLAC input to be rejected")
+  }
+}
+
+///|
 test "wav_set_tags replaces, clears and validates RIFF INFO tags" {
   let pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00"
   let wav = test_wav(2, 8000, 16, pcm)

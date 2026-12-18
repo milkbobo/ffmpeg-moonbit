@@ -59,6 +59,7 @@ pub fn run() -> Unit raise {
       println("restricted ogg-vorbis-to-wav INPUT.ogg OUTPUT.wav")
       println("restricted mpeg-audio-to-wav INPUT.mp3 OUTPUT.wav")
       println("restricted wav-to-flac INPUT.wav OUTPUT.flac")
+     println("restricted flac-set-tags INPUT.flac OUTPUT.flac [KEY=VALUE ...]")
       println("restricted flac-to-wav INPUT.flac OUTPUT.wav")
       println("restricted faststart INPUT.mp4 OUTPUT.mp4")
       println("restricted zlib-compress INPUT OUTPUT.zlib")
@@ -931,6 +932,20 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_wve(@fs.read_file_to_bytes(input)),
       )
+    [_, "flac-set-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("flac-set-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.flac_set_tags(@fs.read_file_to_bytes(input), tags),
+      )
+    }
     [_, "wav-set-tags", input, output, ..pairs] => {
       let tags : Array[(String, String)] = []
       for pair in pairs {
