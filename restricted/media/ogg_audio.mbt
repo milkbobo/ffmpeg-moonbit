@@ -1,0 +1,261 @@
+///|
+/// Ogg audio container paths built on the restricted Ogg demuxers/muxers and
+/// the FLAC, Speex and Vorbis codecs.
+///
+/// - `ogg_flac_to_wav`: Ogg FLAC (RFC 5334 mapping) -> native `fLaC` stream
+///   reassembled by the demuxer -> FLAC decode -> integer PCM WAV with the
+///   source bit depth preserved (`flac_to_wav` alignment).
+/// - `wav_to_ogg_flac`: integer PCM WAV -> FLAC encode -> Ogg FLAC muxer.
+/// - `ogg_speex_to_wav`: Ogg Speex -> native Speex decode -> s16 WAV.
+/// - `wav_to_ogg_vorbis`: stereo integer PCM WAV -> native Vorbis encode ->
+///   Ogg Vorbis muxer. The reverse direction is `ogg_vorbis_to_wav`.
+
+///|
+/// Decode a native FLAC stream (as reassembled by the Ogg FLAC demuxer) into
+/// an integer PCM WAV. Keeps the source sample rate, channel count and bit
+/// depth, with the same sample alignment as `flac_to_wav`: 8-bit samples are
+/// stored unsigned (biased by 128), wider samples are sign-extended
+/// little-endian in `(bits + 7) / 8` bytes.
+fn ogg_flac_stream_to_wav(input : Bytes) -> Bytes raise {
+  let audio = require(@audio_decode.ff_flac_decode(input))
+  let width = (audio.bits + 7) / 8
+  guard audio.samples.length() <= (0x7fffffff - 44) / width else {
+    fail("restricted: decoded PCM exceeds WAV capacity")
+  }
+  let storage_bits = if audio.bits <= 16 { 16 } else { 32 }
+  let pcm = Bytes::makei(audio.samples.length() * width, i => {
+    let aligned = audio.samples[i / width] >> (storage_bits - width * 8)
+    if width == 1 {
+      (aligned + 128).to_byte()
+    } else {
+      (aligned >> (8 * (i % width))).to_byte()
+    }
+  })
+  encode_wav(audio.channels, audio.sample_rate, width * 8, pcm)
+}
+
+///|
+/// Decode a single Ogg FLAC logical stream to an integer PCM WAV. The Ogg
+/// mapping is reassembled into a native FLAC stream and decoded with the
+/// native FLAC decoder; source sample rate, channels and bit depth are kept.
+pub fn ogg_flac_to_wav(data : Bytes) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_flac_open(data))
+  ogg_flac_stream_to_wav(stream.stream)
+}
+
+///|
+/// Convert interleaved little-endian integer PCM bytes into signed integers:
+/// 8-bit WAV samples are unsigned (offset by 128), wider samples are two's
+/// complement sign-extended to 32 bits.
+fn ogg_wav_pcm_to_i32(samples : BytesView, bits : Int32) -> Array[Int32] {
+  let width = bits / 8
+  let out : Array[Int32] = []
+  for i in 0..<(samples.length() / width) {
+    let pos = i * width
+    if width == 1 {
+      out.push(samples[pos].to_int() - 128)
+    } else {
+      let mut sample = 0
+      for j in 0..<width {
+        sample = sample | (samples[pos + j].to_int() << (8 * j))
+      }
+      let shift = 32 - 8 * width
+      out.push(sample << shift >> shift)
+    }
+  }
+  out
+}
+
+///|
+/// Encode an integer PCM WAV (8/16/24/32-bit, one to eight channels) as an
+/// Ogg FLAC stream. The PCM samples are encoded losslessly with the native
+/// FLAC encoder and framed with the Ogg FLAC mapping.
+///
+/// The mapping carries one VORBIS_COMMENT metadata block after STREAMINFO.
+/// FFmpeg's Ogg demuxer rejects Ogg FLAC streams whose first packet is only
+/// the mapping header ("Headers mismatch for stream 0: expected 2 received
+/// 1"); with the comment block the output is accepted by FFmpeg and by
+/// `ogg_flac_to_wav`.
+pub fn wav_to_ogg_flac(data : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  guard wave.bits_per_sample == 8 ||
+    wave.bits_per_sample == 16 ||
+    wave.bits_per_sample == 24 ||
+    wave.bits_per_sample == 32 else {
+    fail("restricted: Ogg FLAC encoding needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let samples = ogg_wav_pcm_to_i32(wave.samples, wave.bits_per_sample)
+  let encoded = require(
+    @audio_encode.flac_encode(
+      samples,
+      wave.channels,
+      wave.sample_rate,
+      wave.bits_per_sample,
+    ),
+  )
+  // Metadata block header: last-block flag | VORBIS_COMMENT (4), 24-bit size.
+  let body = @format_shared.vorbis_comment_body("moonbit", [])
+  let comment : Array[Byte] = [b'\x84']
+  let size = body.length()
+  comment.push(((size >> 16) & 0xFF).to_byte())
+  comment.push(((size >> 8) & 0xFF).to_byte())
+  comment.push((size & 0xFF).to_byte())
+  comment.append(body)
+  let mux = require(
+    @format_encode.ogg_flac_muxer_new(
+      encoded.streaminfo,
+      [Bytes::from_array(comment)],
+      encoded.total_samples,
+    ),
+  )
+  for packet in encoded.frames {
+    require(mux.write_packet(packet))
+  }
+  mux.finish()
+}
+
+///|
+/// Decode a single Ogg Speex logical stream to signed 16-bit PCM WAV. The
+/// first header packet is passed as extradata; every audio packet decodes to
+/// planar float rows (one per channel), which are interleaved, scaled to
+/// 16-bit and written as a WAV in the stream's rate and channel count.
+///
+/// All decoded samples are kept. The EOS granule (`total_samples`) may sit
+/// below the decoded packet total because libspeex records its encoder
+/// lookahead there: for the verification stream (25 packets x 160 samples)
+/// the granule is 3960 while 4000 samples decode, and FFmpeg's own decode of
+/// that stream yields all 4000 samples. Trimming to `total_samples` would
+/// therefore drop 40 trailing samples relative to FFmpeg, so the decoded
+/// plane length is used instead.
+pub fn ogg_speex_to_wav(data : Bytes) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_speex_open(data))
+  let decoder = require(
+    @audio_decode.speex_decoder_new(
+      Some(stream.extradata),
+      stream.rate,
+      stream.channels,
+    ),
+  )
+  let planes : Array[Array[Double]] = []
+  for _channel in 0..<stream.channels {
+    planes.push([])
+  }
+  for packet in stream.packets {
+    let rows = require(decoder.decode_packet(packet.data))
+    guard rows.length() == stream.channels else {
+      fail("restricted: inconsistent Speex channel data")
+    }
+    for channel in 0..<stream.channels {
+      planes[channel].append(rows[channel])
+    }
+  }
+  guard !planes.is_empty() else {
+    fail("restricted: invalid Speex channel data")
+  }
+  let frames = planes[0].length()
+  for plane in planes {
+    guard plane.length() == frames else {
+      fail("restricted: inconsistent Speex channel data")
+    }
+  }
+  guard frames > 0 else { fail("restricted: Speex stream has no decoded audio") }
+  guard frames <= (0x7fffffff - 44) / (2 * stream.channels) else {
+    fail("restricted: decoded audio exceeds WAV capacity")
+  }
+  let pcm = Bytes::makei(frames * stream.channels * 2, i => {
+    let channel = (i / 2) % stream.channels
+    let frame = i / (2 * stream.channels)
+    let sample = (planes[channel][frame] * 32768.0).round().to_int().clamp(
+      min=-32768,
+      max=32767,
+    )
+    (sample >> (8 * (i % 2))).to_byte()
+  })
+  encode_wav(stream.channels, stream.rate, 16, pcm)
+}
+
+///|
+/// Encode a stereo integer PCM WAV as an Ogg Vorbis stream using the native
+/// Vorbis encoder (stereo only, quality 8 => roughly 64). The WAV may be
+/// 8/16/24/32-bit PCM; samples are normalised to [-1, 1) with the same
+/// full-scale divisors FFmpeg uses for s16/s32/u8 PCM, queued in
+/// `frame_size`-sample MDCT blocks (the final partial block is zero padded),
+/// encoded one packet per block, and flushed for the last packet.
+///
+/// The three Xiph-laced headers from `extradata` are split into the
+/// identification, comment and setup headers and written verbatim
+/// (`preserve_comment`). Presentation granules advance by real input samples:
+/// each packet carries `frame_size` samples except the final ones, which
+/// carry only the remainder, so the last page granule equals the input frame
+/// count and decoding returns exactly that many frames (zero padding of the
+/// final block is not reported).
+pub fn wav_to_ogg_vorbis(data : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  guard wave.channels == 2 else {
+    fail("restricted: the Vorbis encoder supports stereo input only")
+  }
+  guard wave.bits_per_sample == 8 ||
+    wave.bits_per_sample == 16 ||
+    wave.bits_per_sample == 24 ||
+    wave.bits_per_sample == 32 else {
+    fail("restricted: Vorbis encoding needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let encoder = require(@audio_encode.vorbis_encoder_new(wave.sample_rate, 2))
+  let block = encoder.frame_size
+  guard block > 0 else { fail("restricted: invalid Vorbis frame size") }
+  let samples = ogg_wav_pcm_to_i32(wave.samples, wave.bits_per_sample)
+  let width = wave.bits_per_sample / 8
+  // Full-scale divisor: 128 for unsigned 8-bit PCM, 2^(8*width-1) otherwise.
+  let scale = 1.0 /
+    (if width == 1 {
+      128.0
+    } else {
+      32768.0 * (1 << (8 * (width - 2))).to_double()
+    })
+  let total_frames = samples.length() / 2
+  guard total_frames > 0 else { fail("restricted: WAV has no audio frames") }
+  let nframes = (total_frames + block - 1) / block
+  let queue : Array[Array[Double]] = []
+  for f in 0..<nframes {
+    let frame : Array[Double] = Array::make(block * 2, 0.0)
+    for i in 0..<block {
+      let pos = f * block + i
+      if pos < total_frames {
+        frame[i * 2] = samples[pos * 2].to_double() * scale
+        frame[i * 2 + 1] = samples[pos * 2 + 1].to_double() * scale
+      }
+    }
+    queue.push(frame)
+  }
+  let packets : Array[Bytes] = []
+  for k in 0..<nframes {
+    let pkt = require(encoder.encode(queue, k, 1, false))
+    if pkt.length() > 0 {
+      packets.push(pkt)
+    }
+  }
+  let tail = require(encoder.encode(queue, nframes, 0, true))
+  if tail.length() > 0 {
+    packets.push(tail)
+  }
+  guard !packets.is_empty() else {
+    fail("restricted: Vorbis encoder produced no packets")
+  }
+  let extradata = match encoder.extradata() {
+    Some(value) => value
+    None => fail("restricted: Vorbis encoder did not produce headers")
+  }
+  let (h0, h1, h2) = @audio_encode.vorbis_e2e_split_extradata(extradata)
+  let mux = require(
+    @format_encode.ogg_vorbis_muxer_new(h0, h1, h2, preserve_comment=true),
+  )
+  // Real-sample presentation granules: the decoder drops the first packet's
+  // block (pre-skip) and trims the remainder to the final granule.
+  let mut written = 0
+  for pkt in packets {
+    let samples_in_packet = (total_frames - written).clamp(min=0, max=block)
+    mux.write_packet(pkt, samples_in_packet)
+    written += samples_in_packet
+  }
+  mux.finish()
+}

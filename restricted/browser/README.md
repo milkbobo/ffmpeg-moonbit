@@ -37,8 +37,9 @@ console.log(ffmpeg.probe(bytes));
 
 ## Image operations
 
-- **`probe(input)`** returns `{ format, streams }`. Image streams report dimensions and native pixel format. WAV and Wave64 report codec, channels, sample rate, and duration in seconds. The Wave64 probe accepts integer PCM, float PCM and G.711.
-- **`decode(input)`** returns `{ info, data }` for PNG/APNG (default image), QOI, PNM (PBM/PGM/PPM/PAM), BMP, PCX, GIF (first frame), DPX, SGI, Sun Raster, TIFF, DDS, Radiance HDR and JPEG 2000 Part 1. It also extracts raw, interleaved PCM from integer WAV. Read `info.pixel_format` before using the raw pixels. Indexed PNG places RGBA palette entries after the index plane. Other indexed formats retain their native palette layout. HDR uses planar green, blue and red float32 little-endian samples. JPEG 2000 may return packed or concatenated planar samples.
+- **`probe(input)`** returns `{ format, streams }`. Image streams report dimensions and native pixel format. WAV and Wave64 report codec, channels, sample rate, and duration in seconds. The Wave64 probe accepts integer PCM, float PCM and G.711. Audio and raw-video containers are also probed ffprobe-style: VOC, PVF, EPAF, Amiga SVX, QOA, WavPack, APE, Shorten, TTA, native FLAC, Ogg (FLAC/Vorbis/Speex), MLP, TrueHD, DSF/DFF, WSD, SDS, AEA, xWMA, sound-only SIFF, LXF audio, SWF audio, Westwood VQA audio, Y4M and IVF. Magic-less raw byte streams (GSM/SBC/G.723.1) are intentionally not probed to avoid false positives.
+- **`decode(input)`** returns `{ info, data }` for PNG/APNG (default image), QOI, PNM (PBM/PGM/PPM/PAM), BMP, PCX, GIF (first frame), JPEG/MJPEG (one JPEG image), JPEG-LS, DPX, SGI, Sun Raster, TIFF, DDS, Radiance HDR and JPEG 2000 Part 1. It also extracts raw, interleaved PCM from integer WAV. Read `info.pixel_format` before using the raw pixels. Indexed PNG places RGBA palette entries after the index plane. Other indexed formats retain their native palette layout. HDR uses planar green, blue and red float32 little-endian samples. JPEG 2000 may return packed or concatenated planar samples. JPEG and JPEG-LS return concatenated planar samples in the native `info.pixel_format`: `yuvj420p`, `yuvj422p`, `yuvj444p`, `gray`, `gray16le`, `rgb24` or the palette layout. `info.format` is `jpeg` or `jpegls`; JPEG-LS covers 2- to 16-bit sample depths, with samples wider than 8 bits stored little-endian.
+- **`decodeImageAs(input, { format })`** decodes an image with an explicitly named format and returns the same `{ info, data }` shape. `format: "tga"` selects the TGA decoder because TGA has no mandatory leading signature; any other supported image format name first decodes normally and rejects the input if its detected `info.format` differs. Use it for `.tga` files and when a container signature is ambiguous.
 - **`encodeImage(pixels, { format, pixelFormat, width, height })`** needs the native layout accepted by the selected encoder. Dimensions are positive integers. The table gives an example of a compatible layout for each output. Each array row must already have that layout. Convert RGB to BGR by exchanging the first and third component of each pixel if necessary.
 
 | `format` | Example `pixelFormat` | Example byte layout |
@@ -48,6 +49,39 @@ console.log(ffmpeg.probe(bytes));
 | `bmp`, `tga`, `sunrast` | `bgr24` | B, G, R per pixel |
 | `pcx`, `dpx`, `sgi`, `tiff`, `pnm` | `rgb24` | R, G, B per pixel |
 | `hdr` | `gbrpf32le` | Three tightly packed float32 little-endian planes in G, B, R order |
+| `jpeg`, `mjpeg` | `rgb24` | R, G, B per pixel; also accepts `gray`, `yuvj420p` and `yuvj444p` |
+
+JPEG encoding writes a baseline sequential JPEG at quality 85. `rgb24` and `gray` are interleaved rows; `yuvj420p` and `yuvj444p` are planar Y, Cb, Cr with full-range JPEG levels and visible (non-padded) chroma planes. The output can be read by FFmpeg; the library does not expose a quality argument.
+
+## Animation operations
+
+- **`decodeAnimation(input)`** decodes a GIF (`GIF87a`/`GIF89a`), an APNG (PNG with an `acTL` chunk), or a static PNG and returns `{ info, frames }`. `frames` is an array of full-canvas composited images: BGRA (`pixel_format: "bgra"`) for GIF and RGBA (`pixel_format: "rgba"`) for APNG and static PNG. `info` has `format` (`gif`, `apng` or `png`), `width`, `height`, `pixel_format`, `loop_count`, `frame_count`, `total_duration_seconds` and a `frames` metadata array. Each metadata entry has `width`, `height`, `x_offset`, `y_offset`, `delay_num`, `delay_den`, `delay_ms`, `pts_ms`, `dispose_op` and `blend_op`. GIF delays use hundredths of a second (`delay_den: 100`, `pts_ms` in milliseconds); APNG and static PNG delays keep the `fcTL` `delay_num`/`delay_den` values (a zero denominator means 100) with millisecond `delay_ms`/`pts_ms`. For GIF, `loop_count` is `0` for a NETSCAPE infinite loop (`-1`) and otherwise the stream's repeat count; for APNG it is `num_plays` (0 means infinite). GIF frames are composited by the decoder according to disposal and transparency (a transparent pixel keeps the previous canvas colour; disposal 2 restores the background), and APNG frames apply blend and dispose rules. Damaged files and non-animation inputs raise `DECODE_ERROR`.
+- **`encodeApng(frames, { width, height, pixelFormat = "rgba", delays, loopCount = 0 })`** writes an APNG whose first frame is also the default PNG image. `frames` is an array of full-canvas pixel buffers in `pixelFormat` (`rgba`, `rgb24`, `gray`, `gray16be`, `rgb48be`, `ya8`, `ya16be` or `rgba64be`); `delays` has one `[delay_num, delay_den]` pair per frame in seconds (a zero denominator means 100, numerator and denominator are 0..65535); `loopCount` is `0` for infinite or a positive play count written to `num_plays`. Up to 10000 frames and 64 MB of raw pixels are accepted. Every frame is written as a full-canvas replace (`dispose_op=0`, `blend_op=0`), so decoded frames are byte-identical to the supplied pixels.
+- **`encodeGif(frames, { width, height, delays, loopCount = 0 })`** writes a GIF89a animation from full-canvas RGBA frames. `delays` is an array of frame durations in hundredths of a second (0..65535); `loopCount` is `0` for infinite or the NETSCAPE repeat count to write. Pixels are quantised to a fixed midpoint 3-3-2 RGB palette (8 red levels, 8 green levels, 4 blue levels; index 255 is reserved transparent, index 254 covers the merged top blue buckets). Encoding is lossy: the worst measured per-channel error is up to 64 on the blue channel of pure white and at most about 32 elsewhere. Pixels with alpha exactly zero become transparent; any other alpha is treated as opaque. Every frame is written as a full opaque/transparent canvas (`offsetting=false`, `transdiff=false`), so the decoded canvas reflects the quantised frames directly rather than delta cropping.
+
+```js
+const gif = await readFile("animation.gif");
+const { info, frames } = ffmpeg.decodeAnimation(gif);
+console.log(info.frame_count, info.loop_count, info.frames.map(f => f.delay_ms));
+
+// decodeAnimation returns GIF frames as BGRA; APNG and encodeGif expect RGBA.
+const rgbaFrames = frames.map(frame => {
+  const rgba = new Uint8Array(frame.length);
+  for (let i = 0; i < frame.length; i += 4) {
+    rgba[i] = frame[i + 2]; rgba[i + 1] = frame[i + 1];
+    rgba[i + 2] = frame[i]; rgba[i + 3] = frame[i + 3];
+  }
+  return rgba;
+});
+const apng = ffmpeg.encodeApng(rgbaFrames, {
+  width: info.width, height: info.height, pixelFormat: "rgba",
+  delays: info.frames.map(f => [f.delay_ms, 1000]), loopCount: info.loop_count,
+});
+const smallGif = ffmpeg.encodeGif(rgbaFrames, {
+  width: info.width, height: info.height,
+  delays: info.frames.map(f => Math.round(f.delay_ms / 10)), loopCount: 0,
+});
+```
 
 ## Video frame decoding
 
@@ -62,16 +96,42 @@ await writeFile("frame.yuv", data);
 
 To extract the same frame with the CLI, run `moonrun "$cli" -- decode-video-frame video.ogv 3 frame.yuv`. Its JSON output describes the pixel layout.
 
+## H.263 and H.261 frame decoding
+
+**`decodeH263Frame(input, { index })`** decodes one zero-based frame from a raw H.263 elementary stream (FFmpeg `-c:v h263` output, 22-bit `00 00 80` picture start codes). **`decodeH261Frame(input, { index })`** decodes a raw H.261 stream (FFmpeg `-c:v h261`, 20-bit `00 01 0X` picture start codes; group headers stay in their picture). Both split the stream per picture the way FFmpeg's parsers do, feed the stateful decoders one picture at a time, and return tightly packed planar Y, Cb, Cr bytes. `info` reports `width`, `height`, `pixel_format` (`yuv420p`), `picture_type` (`"I"`/`"P"`), `keyframe`, `droppable` (H.263 only), the requested `frame_index` and the total `frame_count`. Damaged bitstreams and out-of-range indices raise `DECODE_ERROR`. The decoders match FFmpeg's reference output byte-for-byte on encoded test streams.
+
+```js
+const h263 = await readFile("clip.h263");
+const { info, data } = ffmpeg.decodeH263Frame(h263, { index: 10 });
+await writeFile("frame10.yuv", data);
+```
+
+CLI: `moonrun "$cli" -- h263-decode clip.h263 10 frame10.yuv` and `moonrun "$cli" -- h261-decode clip.h261 10 frame10.yuv`. Not wired: DV (the FFmpeg muxer writes B-play-interleaved layouts needing demuxer extraction), MPEG-4 Part 2 (FFmpeg's encoder always emits Advanced Simple quarter-pel/GMC streams the restricted port rejects), VP3/MSMPEG4/WMV/RealVideo/legacy and FLV1-in-container paths.
+
 ## Release coverage
 
-The npm API exposes the operations documented on this page. The source inventory contains additional codecs and container operations that still need JavaScript or CLI integration and validation, including MP1/MP2/MP3, Vorbis and telephony audio, most audio encoders, JPEG and JPEG-LS, animation encoding, and container read/write workflows. The source guide lists the libraries and their directional coverage.
+The npm API exposes the operations documented on this page: still-image decode/encode including JPEG and JPEG-LS; GIF/APNG/static-PNG animation decode and APNG/GIF encode; WAV, Wave64, AIFF/AIFF-C, AU, VOC, PVF, EPAF, Amiga 8SVX/16SV, Wideband WSD, MIDI SDS, Ogg FLAC, Ogg Vorbis and Ogg Speex audio paths; native FLAC; MP1/MP2/MP3 decode; lossless and archival audio decode for WavPack, TTA, Shorten, QOA, APE, Musepack SV7/SV8, MLP/TrueHD, DSD (DSF/DFF) and G.723.1; PCM/telephony encode and decode for G.711 A-law/mu-law, G.722, G.726, GSM 06.10 and DFPWM; block/packet codecs for SBC/mSBC, classic aptX, SMPTE 302M, Blu-ray LPCM, D-Cinema DAUD and planar s16le/s16be; audio encoding for TTA, WavPack, QOA, RoQ DPCM, ADPCM WAV (IMA/MS/Yamaha), MP2, MP3 and Ogg Vorbis; Ogg FLAC encoding; Y4M and IVF raw video containers; Ogg Theora, H.263 and H.261 frame decoding; subtitles (SRT ↔ WebVTT, and muxing to MP4 tx3g / Matroska text tracks), MP4/Matroska still-image tracks (PNG/MJPEG), zlib and MP4 Fast Start. The source inventory still contains additional reviewed codecs and containers that are not yet wired to JavaScript or the CLI and have not been validated through the package: remaining telephony/block codecs (MACE, MSN Siren, DVD LPCM and the other ADPCM variants), remaining lossless/archival audio decode (ALAC, needing container magic cookies; DST-compressed DFF; WMA families; RealAudio; ATRAC), remaining audio encoders (ALAC, WMA v1/v2, S302M/Blu-ray LPCM encoders are exposed while SBC/aptX/S302M/Blu-ray advanced parameters remain at defaults), video decoders beyond Theora/H.263/H.261 (MPEG-4 Part 2, DV, VP3, MSMPEG4, WMV7/8, RealVideo, legacy codecs and the FLV1 container path), and the remaining container/tool surface (Matroska/WebM and MP4 still/subtitle muxers, SWF, LXF, image2, MXF tags, Ogg Theora writing, filters). The [checklist](../../doc/NPM_FEATURE_CHECKLIST.md) records the status of each row and the [MoonBit library guide](../USAGE.md) lists the directional library APIs.
+
+For a TGA file, call `decodeImageAs(input, { format: "tga" })`. TGA has no mandatory leading signature, so this explicit format selects its decoder. CLI usage is `decode-image-as tga input.tga pixels.raw`. JPEG encoding uses `encodeImage` with `format: "jpeg"` and `pixelFormat: "rgb24"`, `"gray"`, `"yuvj420p"` or `"yuvj444p"`. The default JPEG quality is 85.
 
 ## Audio operations
 
+- **`mpegAudioToWav(input)`** decodes an MP1, MP2 or MP3 elementary stream into signed 16-bit WAV using its stream sample rate and channel count. The input may start with ID3v2. The decoder skips an informational Xing/Info/VBRI frame. Encoder delay and padding metadata are not applied.
+- **`oggVorbisToWav(input)`** decodes a single Ogg Vorbis logical stream into interleaved signed 16-bit WAV, using the final Ogg granule to trim the presentation length. Supply a single-stream Ogg file.
 - **`encodeWav(samples, { channels, sampleRate, bitsPerSample })`** wraps interleaved raw PCM samples. Use unsigned samples for 8 bit and signed little-endian samples for 16, 24, or 32 bit. Provide the channel count and sample rate in Hz. Each sample frame must contain one sample per channel.
 - **`toWav16(input)`** converts integer PCM WAV to signed 16-bit PCM WAV at the source rate. It returns `{ data, channels, sampleRate, duration }`. Duration is in seconds. The conversion rounds to nearest even and clips to the signed 16-bit range.
 - **`wavToFlac(input)`** losslessly encodes an integer PCM WAV as native FLAC. Use 8-, 16-, 24-, or 32-bit PCM with one to eight channels. The encoded stream preserves the sample rate and PCM data.
 - **`flacToWav(input)`** decodes native FLAC into an integer PCM WAV. It retains the source sample rate and channels. Sample depths other than 8, 16, 24 or 32 are left aligned in the next wider WAV sample width. Input file metadata is outside these sample conversion operations.
+- **`oggFlacToWav(input)`** decodes a single Ogg FLAC logical stream (RFC 5334 mapping, as produced by `wavToOggFlac` or FFmpeg's `-c:a flac -f ogg`) into an integer PCM WAV. It reassembles the native FLAC stream from the mapping headers and decodes it with the native FLAC decoder, preserving the sample rate, channels, bit depth and samples. Chained or multiplexed streams are not supported.
+- **`wavToOggFlac(input)`** encodes an integer PCM WAV (8-, 16-, 24- or 32-bit, one to eight channels) as Ogg FLAC. The PCM samples are encoded losslessly with the native FLAC encoder and framed with the Ogg FLAC mapping plus a Vorbis-comment metadata packet. The output is readable by FFmpeg and round-trips byte-identically through `oggFlacToWav`.
+- **`oggSpeexToWav(input)`** decodes a single Ogg Speex stream into signed 16-bit PCM WAV at the header's sample rate (mono or stereo). It passes the first Speex header packet as extradata and decodes each Ogg packet in order. All decoded samples are kept, including libspeex encoder lookahead, so the sample count matches FFmpeg's decoder rather than the smaller final granule. Chained/multiplexed streams and invalid packets raise `DECODE_ERROR`.
+- **`wavToOggVorbis(input)`** encodes a stereo 8-, 16-, 24- or 32-bit integer PCM WAV as Ogg Vorbis using the restricted Vorbis encoder (stereo only, quality 8). Samples are normalised to [-1, 1), processed in 1024-sample blocks and zero-padded to a complete block. The final Ogg granule includes the 1024-sample pre-skip block, so `oggVorbisToWav` returns the original frame count (the signal is lossy; a 440 Hz tone round-trips with a mean error of about 8 S16 units at quality 8). Other channel counts or sample rates the encoder rejects raise `ENCODE_ERROR`.
+- **`w64ToWav(input)`** decodes a Wave64 file containing 8/16/24/32-bit little-endian integer PCM, IEEE float32, A-law or mu-law into WAV. Integer PCM keeps its bit depth (8-bit becomes unsigned WAV); G.711 is expanded to signed 16-bit; float32 is written as an IEEE-float WAV. Float64 Wave64 is not converted and raises `DECODE_ERROR`.
+- **`wavToW64(input)`** encodes a 1- or 2-channel 8/16/24/32-bit integer PCM WAV as Wave64, preserving sample rate, channel count and samples. More than two channels or non-integer input raise `ENCODE_ERROR`.
+- **`aiffToWav(input)`** decodes AIFF or AIFF-C with signed/unsigned integer PCM (8/16/24/32-bit big-endian, and AIFC `sowt` 16-bit little-endian), G.711 A-law/mu-law, or big-endian float32 into WAV. Sample counts are trimmed using the `COMM` frame count. AIFF-C compression types such as IMA4, MACE, GSM, G.72x and float64 are rejected with `DECODE_ERROR`.
+- **`wavToAiff(input)`** encodes an 8/16/24/32-bit integer PCM WAV as AIFF (big-endian samples, `FORM`/`COMM`/`SSND`, 80-bit extended sample rate). 8-bit WAV samples are converted from unsigned to signed AIFF. The sample rate, channel count and samples are preserved.
+- **`auToWav(input)`** decodes a Sun/NeXT AU file containing G.711 mu-law/A-law, signed 8/16/24/32-bit big-endian PCM, or big-endian float32 into WAV. The header annotation field is skipped. Float64 and G.72x AU encodings raise `DECODE_ERROR`.
+- **`wavToAu(input)`** encodes an 8/16/24/32-bit integer PCM WAV as Sun AU (signed big-endian PCM, 24-byte header). The sample rate, channel count and samples are preserved.
 
 ```js
 const wav = await readFile("recording.wav");
@@ -79,6 +139,202 @@ const flac = ffmpeg.wavToFlac(wav);
 await writeFile("recording.flac", flac);
 await writeFile("roundtrip.wav", ffmpeg.flacToWav(flac));
 await writeFile("16bit.wav", ffmpeg.toWav16(wav).data);
+
+const oggFlac = ffmpeg.wavToOggFlac(wav);
+await writeFile("recording.oga", oggFlac);
+await writeFile("restored.oga.wav", ffmpeg.oggFlacToWav(oggFlac));
+await writeFile("recording.w64", ffmpeg.wavToW64(wav));
+await writeFile("recording.aiff", ffmpeg.wavToAiff(wav));
+await writeFile("recording.au", ffmpeg.wavToAu(wav));
+await writeFile("from-speex.wav", ffmpeg.oggSpeexToWav(await readFile("speech.spx")));
+await writeFile("recording.ogg", ffmpeg.wavToOggVorbis(wav));
+```
+
+## Lossless and archival audio decoding
+
+Each method takes the complete encoded file as a `Uint8Array`/`ArrayBuffer` and returns a RIFF/WAVE file (`Uint8Array`). Sample rate, channel count and sample depth come from the stream itself; no parameters are needed. Errors raise `DECODE_ERROR`.
+
+- **`wavpackToWav(input)`** decodes a WavPack (`.wv`) file. 8/16-bit streams produce 16-bit WAV; 24/32-bit streams are stored as left-aligned 32-bit samples and produce 32-bit WAV (matching FFmpeg's `s32` output for >16-bit WavPack). Lossless and bit-exact against FFmpeg on 16-, 24- and 32-bit fixtures.
+- **`ttaToWav(input)`** decodes a True Audio (`.tta`) file. 8-bit produces 8-bit WAV, 16-bit produces 16-bit WAV, and 24/32-bit produce 32-bit WAV (left-aligned). Verified bit-exact against FFmpeg for 8-, 16- and 24-bit stereo and 16-bit mono.
+- **`shortenToWav(input)`** decodes a Shorten (`.shn`) file at its native 8/16/24/32-bit depth. Like FFmpeg, complete blocks of a truncated stream are decoded without raising. Verified bit-exact against FFmpeg on the truncated FATE sample.
+- **`qoaToWav(input)`** decodes a QOA ("Quite OK Audio") file to 16-bit WAV. Frame chain length is validated against the file header's sample count. Deterministic across the reference fixtures.
+- **`apeToWav(input)`** decodes a Monkey's Audio (`.ape`) file at its native 8/16/24/32-bit depth, trimming to the header's total sample count. Verified bit-exact against FFmpeg on full and short APE fixtures (the decoder is re-fed each packet until the whole frame is consumed).
+- **`mpc7ToWav(input)`** decodes a Musepack SV7 (`.mpc`) file to 16-bit stereo WAV (SV7 is always stereo). Output length matches FFmpeg; sample values agree to within ±1 S16 (FFmpeg's float synthesis versus this fixed-point port).
+- **`mpc8ToWav(input)`** decodes a Musepack SV8 (`.mpc`) file to 16-bit WAV at the stream's channel count, trimmed to the header sample count. Output agrees with FFmpeg to within ±1 S16; FFmpeg additionally emits its padded final frame (1035 extra stereo frames on the 11.7 s fixture).
+
+```js
+const wv = await readFile("track.wv");
+await writeFile("track.wav", ffmpeg.wavpackToWav(wv));
+await writeFile("lossless.tta.wav", ffmpeg.ttaToWav(await readFile("lossless.tta")));
+await writeFile("clip.shn.wav", ffmpeg.shortenToWav(await readFile("clip.shn")));
+await writeFile("tone.qoa.wav", ffmpeg.qoaToWav(await readFile("tone.qoa")));
+await writeFile("archive.ape.wav", ffmpeg.apeToWav(await readFile("archive.ape")));
+await writeFile("sv7.wav", ffmpeg.mpc7ToWav(await readFile("sv7.mpc")));
+await writeFile("sv8.wav", ffmpeg.mpc8ToWav(await readFile("sv8.mpc")));
+```
+## Audio encoding
+
+Each method takes an integer PCM WAV and returns the complete encoded file or elementary stream as a `Uint8Array`. Samples deeper than the codec's native depth are reduced as noted. Errors raise `ENCODE_ERROR`.
+
+- **`wavToTta(input)`** encodes an 8-, 16- or 24-bit mono/stereo (up to 16-channel) integer PCM WAV as a complete native TTA1 file with header, seek table and range-coded frames. Output of 8/16-bit input round-trips byte-exactly through `ttaToWav`; 24-bit input decodes to 32-bit WAV with the 24-bit samples left aligned. FFmpeg and this library decode the produced files byte-identically for 8-, 16- and 24-bit stereo inputs. 32-bit input is rejected.
+- **`wavToWavpack(input)`** encodes a mono or stereo 16-, 24- or 32-bit integer PCM WAV as a complete WavPack `.wv` file. Encoding is lossless: 16- and 32-bit inputs round-trip byte-exactly through `wavpackToWav`, and 24-bit input decodes to 32-bit WAV with the same samples left aligned. FFmpeg and this library decode the produced 16/24/32-bit files byte-identically.
+- **`wavToQoa(input)`** encodes a mono-to-8-channel integer PCM WAV as a complete `qoaf` QOA file (samples reduced to signed 16-bit). QOA is lossy: on the verification tones a round trip measured 52.74 dB SNR at 8 kHz mono, 68.15 dB at 48 kHz mono and 68.31 dB at 44.1 kHz stereo, with the original frame count preserved.
+- **`wavToRoqDpcm(input)`** encodes a mono or stereo integer PCM WAV as raw RoQ DPCM audio chunks (samples reduced to signed 16-bit, final 735-frame chunk zero-padded). **`roqDpcmToWav(input, { channels = 2, sampleRate = 48000 } = {})`** decodes the chunk stream back to signed 16-bit WAV; `channels` is 1 or 2 and `sampleRate` is explicit. Aligned round-trip SNR measured 50.33 dB for 44.1 kHz stereo and 43.29 dB for 8 kHz mono. Decoding returns whole 735-frame chunks including padding.
+- **`wavToAdpcmWav(input, { codec = "adpcm_ima_wav", blockSize = 1024 } = {})`** encodes a mono or stereo integer PCM WAV as a complete ADPCM RIFF/WAVE file. `codec` is `adpcm_ima_wav`, `adpcm_ms` or `adpcm_yamaha`; `blockSize` is a power of two from 32 to 8192. The final block is zero-padded and the `fact` chunk records the original frame count. **`adpcmWavToWav(input)`** decodes such WAV files (IMA/MS/Yamaha, plain or extensible tags) to signed 16-bit PCM WAV, trimming zero padding with the `fact` count. On 44.1 kHz stereo tones, encoded round trips measured about 42-45 dB SNR; MS and Yamaha decodes are bit-identical between FFmpeg and this library, while the IMA WAV decoder differs from FFmpeg by up to a few tens of LSB (about 46 dB SNR between the two decoders; both are close to the encoded signal). Unknown codecs and invalid block sizes are rejected.
+- **`wavToMp3(input, { bitRate = 128000 } = {})`** encodes a mono or stereo integer PCM WAV (samples reduced to signed 16-bit) as a raw MPEG-1/2 Layer III elementary stream at `bitRate` bits/s, using 576/1152-sample frames and zero-padding the final partial frame. No ID3 or Xing header is written. This is the shine-derived fixed-point encoder; on a 440 Hz stereo tone the encoded stream decodes to about 15.3 dB SNR relative to the source after alignment (libmp3lame's reference MP3 measures about 16.0 dB on the same tone, so this reflects MP3 coding of a pure tone rather than a wiring issue). FFmpeg confirms the streams decode cleanly; at 192 kbit/s this library and FFmpeg decode identically, and at 128 kbit/s they differ by at most 2 S16 on about 2% of samples.
+- **`wavToMp2(input, { bitRate = 192000 } = {})`** encodes a mono or stereo integer PCM WAV as a raw MPEG-1/2 Layer II elementary stream in 1152-sample frames per channel, zero-padding the final partial frame. On the 440 Hz stereo tone, aligned round-trip SNR is 42.41 dB at 192 kbit/s and 30.73 dB at 128 kbit/s; this library and FFmpeg decode the produced streams identically at both bitrates.
+
+```js
+const wav = await readFile("recording.wav");
+await writeFile("track.tta", ffmpeg.wavToTta(wav));
+await writeFile("track.wv", ffmpeg.wavToWavpack(wav));
+await writeFile("tone.qoa", ffmpeg.wavToQoa(wav));
+const roq = ffmpeg.wavToRoqDpcm(wav);
+await writeFile("tone.roq", roq);
+await writeFile("tone.roq.wav", ffmpeg.roqDpcmToWav(roq, { channels: 2, sampleRate: 44100 }));
+const adpcm = ffmpeg.wavToAdpcmWav(wav, { codec: "adpcm_ms", blockSize: 1024 });
+await writeFile("adpcm.wav", adpcm);
+await writeFile("adpcm.pcm.wav", ffmpeg.adpcmWavToWav(adpcm));
+const mp3 = ffmpeg.wavToMp3(wav, { bitRate: 128000 });
+const mp2 = ffmpeg.wavToMp2(wav, { bitRate: 192000 });
+const mp3Pcm = ffmpeg.mpegAudioToWav(mp3);
+```
+## PCM, telephony and bit-packed audio codecs
+
+These raw codecs carry no stream parameters, so rate, channel count, codeword width or endianness are explicit options. Decoding methods return WAV; encoding methods return the raw coded bytes. Input WAVs use integer PCM (8/16/24/32-bit); samples deeper than 16 bits are reduced to 16-bit before encoding.
+
+- **`alawToWav(input, { channels = 1, sampleRate = 8000 } = {})`** and **`mulawToWav(input, { channels = 1, sampleRate = 8000 } = {})`** expand raw G.711 A-law / mu-law bytes to interleaved signed 16-bit WAV. `channels` and `sampleRate` only describe the raw stream for the WAV header (any positive values are accepted). **`wavToAlaw(input)`** / **`wavToMulaw(input)`** encode an integer PCM WAV to raw G.711 bytes, one byte per sample. Encoded bytes and decoded samples are bit-identical to FFmpeg for 8 kHz mono.
+- **`g722ToWav(input)`** decodes raw G.722 (64 kbit/s, 8 kHz codewords) to mono signed 16-bit WAV at 16000 Hz; each input byte produces two output samples. **`wavToG722(input)`** encodes a mono integer PCM WAV (expected 16000 Hz) to raw G.722; two input samples form one codeword, so an odd trailing sample is paired with itself. Stereo input raises `ENCODE_ERROR`. Encoding is byte-identical to FFmpeg and decoding is sample-identical for a 0.5 s tone.
+- **`g726ToWav(input, { bits = 4, sampleRate = 8000, littleEndian = false } = {})`** decodes raw G.726 to mono signed 16-bit WAV. `bits` is the codeword width 2, 3, 4 or 5; `littleEndian` selects little-endian bit packing (otherwise big-endian). **`wavToG726(input, { bits = 4, littleEndian = false } = {})`** encodes a mono integer PCM WAV to raw G.726. For all four codeword widths the encoded bytes and the decoded samples are bit-identical to FFmpeg (at 32 kbit/s etc.); the little-endian variant round-trips through the same pair.
+- **`gsmToWav(input, { sampleRate = 8000, wav49 = false } = {})`** decodes raw GSM 06.10 to mono signed 16-bit WAV. The native format uses 33-byte frames (160 samples each, 0xD magic nibble); `wav49: true` uses 65-byte WAV49 blocks (320 samples each). Decoder state carries across frames, and malformed or truncated frame lengths raise `DECODE_ERROR`. **`wavToGsm(input, { wav49 = false } = {})`** encodes a mono WAV to raw GSM frames; a final incomplete 160- or 320-sample block is zero-padded. Decoding the FFmpeg GSM fixture is sample-identical to FFmpeg, and FFmpeg's raw GSM demuxer decodes our encoded output identically to this library. GSM is a lossy speech codec, so round-trip error on synthetic tones is expected.
+- **`dfpwmToWav(input, { sampleRate = 48000 } = {})`** decodes raw DFPWM1a (1 bit per sample, LSB first) to mono 8-bit unsigned PCM WAV; each input byte yields eight samples. **`wavToDfpwm(input)`** encodes a mono 8-bit or 16-bit integer PCM WAV to raw DFPWM1a bytes (16-bit input uses its high byte; eight samples pack into one byte, low bit first). DFPWM is designed for high sample rates: a 48 kHz sine round-trips with about 19.7 dB SNR once the decoder's fixed group delay is accounted for; do not judge it at 8 kHz.
+
+```js
+const wav = await readFile("base8k.wav");
+await writeFile("alaw.wav", ffmpeg.alawToWav(await readFile("voice.alaw"), { channels: 1, sampleRate: 8000 }));
+await writeFile("voice.alaw", ffmpeg.wavToAlaw(wav));
+await writeFile("voice.mulaw", ffmpeg.wavToMulaw(wav));
+await writeFile("g722.wav", ffmpeg.g722ToWav(await readFile("g722.raw")));
+await writeFile("out.g722", ffmpeg.wavToG722(await readFile("base16k.wav")));
+const g726 = ffmpeg.wavToG726(wav, { bits: 4 });
+await writeFile("out.g726", g726);
+await writeFile("g726.wav", ffmpeg.g726ToWav(g726, { bits: 4, sampleRate: 8000 }));
+const gsm = ffmpeg.wavToGsm(wav);
+await writeFile("out.gsm", gsm);
+await writeFile("gsm.wav", ffmpeg.gsmToWav(gsm));
+const dfpwm = ffmpeg.wavToDfpwm(await readFile("base8k.wav"));
+await writeFile("out.dfpwm", dfpwm);
+await writeFile("dfpwm.wav", ffmpeg.dfpwmToWav(dfpwm, { sampleRate: 8000 }));
+```
+## Lossless speech and DSD decoders
+
+- **`mlpToWav(input)`** decodes a raw MLP (Meridian Lossless Packing) stream to WAV: 16-bit streams produce 16-bit WAV, 20/24-bit streams produce 24-bit WAV. The samples are identical to FFmpeg's `mlp` decoder output. **`truehdToWav(input)`** decodes a raw Dolby TrueHD stream to 24-bit WAV (stereo and 5.1 verified). Both are lossless at the coded depth.
+- **`g7231ToWav(input)`** decodes a raw G.723.1 bitstream (24-byte 6.3 kbit/s frames, 20-byte 5.3 kbit/s frames and 4-byte SID frames, self-framed by the low bits of each first byte) to mono signed 16-bit WAV at 8000 Hz; every frame yields 240 samples and decoder state carries across frames. The output is identical to FFmpeg's `g723_1` decoder. There is no encoder for G.723.1 in this package.
+- **`dsfToWav(input)`** decodes a DSD Stream File (DSF) and **`dffToWav(input)`** an uncompressed DSDIFF (DFF, no DST frames) to an IEEE float32 WAV. DSD is bit-based: the decoder emits one float sample per DSD byte, so the WAV rate is one eighth of the DSD clock (2.8 MHz DSD becomes a 352800 Hz WAV). The bit order and plane layout come from the file header (`dsd_msbf_planar`/`dsd_lsbf_planar` for DSF, big-endian interleaved for DFF); DSF final-block channel padding is handled. There is no DSD encoder.
+
+```js
+await writeFile("mlp.wav", ffmpeg.mlpToWav(await readFile("disc.mlp")));
+await writeFile("thd.wav", ffmpeg.truehdToWav(await readFile("disc.thd")));
+await writeFile("speech.wav", ffmpeg.g7231ToWav(await readFile("voice.g723")));
+await writeFile("dsd.wav", ffmpeg.dsfToWav(await readFile("album.dsf")));
+```
+## Still image tracks and subtitle muxing
+
+- **`imagesToMp4(frames, { codec, width, height, frameDurationMs })`** muxes PNG or MJPEG frames into a still-video MP4 track (one image per entry, `frameDurationMs` per frame). **`imagesToMkv(...)`** writes the same into a Matroska still-video track. FFmpeg reads both containers (png/mpng codec ids).
+- **`subtitlesToMp4(input, { from, language })`** parses an SRT or WebVTT file and muxes it as a `tx3g` text track (timescale 1000, ms cues; the muxer validates ordering/overlap/empty text). **`subtitlesToMkv(...)`** writes a Matroska subtitle track. FFmpeg extracts the cues back to SRT identically (title text and timings preserved).
+
+```js
+const png = await readFile("still.png");
+await writeFile("still.mp4", ffmpeg.imagesToMp4([png, png], { codec: "png", width: 64, height: 48, frameDurationMs: 500 }));
+await writeFile("still.mkv", ffmpeg.imagesToMkv([png, png], { codec: "png", width: 64, height: 48, frameDurationMs: 500 }));
+const srt = await readFile("subs.srt");
+await writeFile("subs.mp4", ffmpeg.subtitlesToMp4(srt, { from: "srt", language: "eng" }));
+await writeFile("subs.mkv", ffmpeg.subtitlesToMkv(srt, { from: "srt", language: "eng" }));
+```
+
+CLI: `moonrun "$cli" -- subtitles-to-mp4 srt subs.srt subs.mp4`, `moonrun "$cli" -- subtitles-to-mkv srt subs.srt subs.mkv`, `moonrun "$cli" -- images-to-mp4 png 64 48 500 FRAMES_PACKED still.mp4` (frames packed as `[u32 LE length][image]` sequences), `moonrun "$cli" -- images-to-mkv png 64 48 500 FRAMES_PACKED still.mkv`.
+## Checksums
+
+- **`md5(input)`** returns the RFC 1321 MD5 digest as `{ ok, md5 }` with 32 lowercase hex digits. The pure-MoonBit implementation is validated against all seven RFC test vectors.
+- **`crc32(input)`** returns the IEEE CRC-32 as `{ ok, crc32 }` with eight lowercase hex digits (the zlib/PNG polynomial). Validated against the standard check value and Node's `zlib.crc32`.
+
+```js
+const { md5 } = ffmpeg.md5(await readFile("clip.wav"));
+console.log(md5); // "aa18a84d..."
+const { crc32 } = ffmpeg.crc32(await readFile("clip.wav"));
+console.log(crc32);
+```
+
+CLI: `moonrun "$cli" -- md5 clip.wav` and `moonrun "$cli" -- crc32 clip.wav`.
+## More audio containers
+
+- **`vocToWav(input)`** decodes a Creative VOC file to 16-bit WAV. Supported block codecs: `pcm_u8` (the FFmpeg muxer's default), `pcm_s16le`, `pcm_alaw` and `pcm_mulaw`. Creative ADPCM and Sound Blaster Pro blocks raise `DECODE_ERROR`.
+- **`pvfToWav(input)`** decodes a Portable Voice Format file (big-endian signed PCM at 8/16/32 bits per sample) to a 16- or 32-bit WAV.
+- **`epafToWav(input)`** decodes an Ensoniq EPAF file (little- or big-endian signed 16-bit or signed 8-bit PCM) to WAV.
+- **`svxToWav(input)`** decodes Amiga 8SVX/16SV files: planar signed 8-bit, Fibonacci/exponential delta or planar big-endian 16-bit, to a 16-bit WAV. Note the IFF 8SVX sample semantics: uncompressed samples are decoded as **signed** per the IFF spec, while FFmpeg's decoder treats them as unsigned, so the two outputs differ wherever a byte has its high bit set (the 16SV path matches FFmpeg byte-for-byte).
+- **`wsdToWav(input)`** decodes a Wideband Single-bit Data file to an IEEE float32 WAV at one eighth of the DSD rate (like `dffToWav`).
+- **`sdsToWav(input)`** decodes a MIDI Sample Dump Standard file to a 24- or 32-bit WAV; the demuxer expands the MIDI packets to PCM and the coded bit depth selects the output width.
+- **`swfAudioToWav(input)`** extracts the audio track of a Shockwave Flash file to a 16-bit WAV. MP3 streams (what FFmpeg's muxer writes) are decoded per frame and the container's `skip_samples` encoder delay is trimmed, matching FFmpeg byte-for-byte; uncompressed PCM (`pcm_u8`, `pcm_s16le`) and Shockwave ADPCM streams are also supported.
+- **`siffAudioToWav(input)`** decodes the audio of a Beam Software SIFF file to a 16-bit WAV. Both the sound-only form and the VBV1 video+audio form carry unsigned 8-bit mono PCM; VBV1 video packets are skipped. Verified byte-exact against FFmpeg for both forms.
+- **`lxfAudioToWav(input)`** decodes the audio track of a VR native stream (Lexicon LXF) file to a 16-, 24- or 32-bit WAV. Audio packets carry per-channel planar little-endian PCM; the 20-bit `pcm_lxf` variant raises `DECODE_ERROR`.
+- **`wsvqaAudioToWav(input)`** decodes the audio track of a Westwood Studios VQA file to a 16-bit WAV. `SND0` chunks carry PCM and match FFmpeg byte-for-byte; `SND2` chunks carry Westwood-flavour IMA ADPCM (same sample count as FFmpeg, decoded values differ — documented deviation); `SND1` Westwood DPCM uses this package's own decoder (the synthetic FFmpeg-written reference did not decode, so no external comparison).
+
+```js
+await writeFile("swf.wav", ffmpeg.swfAudioToWav(await readFile("clip.swf")));
+await writeFile("siff.wav", ffmpeg.siffAudioToWav(await readFile("tape.siff")));
+await writeFile("lxf.wav", ffmpeg.lxfAudioToWav(await readFile("tape.lxf")));
+await writeFile("vqa.wav", ffmpeg.wsvqaAudioToWav(await readFile("intro.vqa")));
+await writeFile("voc.wav", ffmpeg.vocToWav(await readFile("clip.voc")));
+await writeFile("pvf.wav", ffmpeg.pvfToWav(await readFile("take.pvf")));
+await writeFile("epaf.wav", ffmpeg.epafToWav(await readFile("take.epaf")));
+await writeFile("amiga.wav", ffmpeg.svxToWav(await readFile("sample.svx")));
+await writeFile("sds.wav", ffmpeg.sdsToWav(await readFile("dump.sds")));
+```
+## Block and packet audio codecs
+
+- **`sbcToWav(input)`** decodes a raw SBC or mSBC stream (concatenated frames, each carrying its own header) to signed 16-bit WAV. The sample rate (16/32/44.1/48 kHz) and channel count come from the frame headers and must stay constant. The SBC/mSBC synthesis filter adds algorithmic latency (about 146 samples for SBC, 73 for mSBC); a 48 kHz stereo sine round-trips at about 63.6 dB SNR once aligned, and mSBC at about 62 dB. **`wavToSbc(input, { msbc = false } = {})`** encodes a mono or stereo integer PCM WAV (16/32/44.1/48 kHz) to raw SBC frames, or a mono 16 kHz WAV to mSBC frames when `msbc` is true. Only whole frames are emitted (128 samples per SBC frame, 120 per mSBC frame), so an incomplete final frame is dropped.
+- **`aptxToWav(input, { sampleRate = 44100 } = {})`** decodes a raw classic aptX stream (4-byte stereo blocks, 4 frames per block) to 32-bit stereo WAV. `sampleRate` is explicit because aptX carries no rate. Sample values use the native aptX s32 scale emitted by FFmpeg's aptx decoder; a fixture decode is bit-identical to the 64000-byte reference PCM. **`wavToAptx(input)`** encodes a stereo integer PCM WAV (8/16/24/32-bit) to raw classic aptX. Stereo is required; samples are reduced to the 16-bit internal precision and left aligned, and the final partial 4-sample block is zero-padded. The QMF bank latency is about 180 samples on encode→decode (best-aligned SNR about 45 dB in the round trip).
+- **`s302mToWav(input)`** decodes SMPTE 302M packets (4-byte length/format header plus payload; multiple concatenated packets are accepted) to WAV at 48 kHz with 2/4/6/8 channels. 16-bit samples produce 16-bit WAV; 20- or 24-bit samples produce 24-bit WAV with full scale preserved. **`wavToS302m(input, { bits = 24 } = {})`** encodes a 48 kHz integer PCM WAV with 2/4/6/8 channels as SMPTE 302M packets at `bits` 16, 20 or 24. Input of other rates or channel layouts is rejected. 16- and 24-bit inputs round-trip byte-exactly (including 4/6/8-channel layouts); a 20-bit encode of 24-bit input keeps about 76.5 dB SNR. Long input is split into packets of at most 4096 frames.
+- **`blurayLpcmToWav(input)`** decodes Blu-ray LPCM packets (4-byte PES audio header plus payload; multiple concatenated packets accepted) to WAV at the native 16/24-bit depth and 48/96/192 kHz. **`wavToBlurayLpcm(input, { bits = 24 } = {})`** encodes a 48, 96 or 192 kHz integer PCM WAV with a supported Blu-ray channel layout as packets at `bits` 16 or 24; input of another depth is rescaled to `bits`. 16- and 24-bit stereo inputs and 4/6/8-channel 16-bit inputs round-trip byte-exactly. Long input is split to fit the 16-bit payload length field.
+- **`daudToWav(input, { channels = 6, sampleRate = 96000 } = {})`** decodes a D-Cinema DAUD (`.302`) stream to signed 16-bit WAV. Each packet is a 4-byte big-endian payload size plus the 0x8010 flags word followed by packed 3-byte DAUD words; the defaults match the D-Cinema 5.1 at 96 kHz profile, and other `channels`/`sampleRate` descriptions are accepted for the WAV header. **`wavToDaud(input)`** encodes a 6-channel 96000 Hz integer PCM WAV as DAUD packets of 2000 frames (samples above 16 bits are reduced to signed 16-bit). On the repository DAUD fixture the output is byte-identical to FFmpeg's `-f daud` file (93666 bytes) and decoding the FFmpeg file reproduces its reference PCM exactly.
+- **`planarS16leToWav(input, { channels = 2, sampleRate = 48000 } = {})`** and **`planarS16beToWav(input, { channels = 2, sampleRate = 48000 } = {})`** interleave headerless planar signed 16-bit PCM (all samples of channel 0, then channel 1, ...; little- or big-endian) into a standard WAV. Truncated or non-frame-aligned input raises `DECODE_ERROR`.
+
+```js
+const sbc = ffmpeg.wavToSbc(await readFile("base48s.wav"));
+await writeFile("out.sbc", sbc);
+await writeFile("sbc.wav", ffmpeg.sbcToWav(sbc));
+const aptx = ffmpeg.wavToAptx(await readFile("base.wav"));
+await writeFile("out.aptx", aptx);
+await writeFile("aptx.wav", ffmpeg.aptxToWav(aptx, { sampleRate: 44100 }));
+const s302 = ffmpeg.wavToS302m(await readFile("base48s.wav"), { bits: 16 });
+await writeFile("out.s302", s302);
+await writeFile("s302.wav", ffmpeg.s302mToWav(s302));
+const bd = ffmpeg.wavToBlurayLpcm(await readFile("base48s.wav"), { bits: 16 });
+await writeFile("out.lpcm", bd);
+await writeFile("bluray.wav", ffmpeg.blurayLpcmToWav(bd));
+const daud = ffmpeg.wavToDaud(await readFile("daud-input.wav"));
+await writeFile("out.302", daud);
+await writeFile("daud.wav", ffmpeg.daudToWav(daud));
+await writeFile("planar.wav", ffmpeg.planarS16leToWav(await readFile("planar.raw"), { channels: 2, sampleRate: 48000 }));
+```
+## Raw video container operations
+
+- **`y4mDecode(input)`** reads a YUV4MPEG2 file and returns `{ info, frames }`. `info` has `format: "y4m"`, `width`, `height`, `pixel_format` (the FFmpeg name, such as `yuv420p`), `frame_rate_num`, `frame_rate_den`, `frame_count` and `duration_seconds`. `frames` holds one raw planar buffer per picture in the order of the `C` colour space. No pixel conversion is performed.
+- **`y4mEncode(frames, { width, height, pixelFormat = "yuv420p", frameRateNum = 25, frameRateDen = 1 })`** writes a Y4M file from planar frames. The supported pixel formats are those of the restricted Y4M writer: `gray`, `gray9le`/`10le`/`12le`/`16le`, `yuv411p`, `yuv420p`, `yuv422p`, `yuv444p`, `yuva444p` and the 9/10/12/14/16-bit little-endian `yuv420p`/`yuv422p`/`yuv444p` variants. Each frame must contain exactly the planar size for those dimensions and format. `frameRateNum`/`frameRateDen` are positive integers; the file is progressive with centre chroma location.
+- **`ivfDecode(input)`** reads an IVF file and returns `{ info, frames }`. `info` has `format: "ivf"`, `fourcc` (`VP80`, `VP90`, `AV01`, or the four bytes as text), `codec` (`vp8`, `vp9`, `av1` or empty when the fourcc is unknown), `width`, `height`, `time_base_num`, `time_base_den`, `frame_count`, `pts` (integer presentation timestamps in the stream time base) and `duration_seconds` when the stream exposes it. `frames` contains the raw coded packet bytes; no video codec decoding is performed.
+- **`ivfEncode(frames, { codec, width, height, timeBaseNum = 1, timeBaseDen = 30 })`** writes an IVF file. `codec` is `vp8`, `vp9` or `av1` (which selects the fourcc); `frames` is a non-empty array of coded packets, either `Uint8Array`/`ArrayBuffer` values (PTS defaults to the zero-based index) or `{ data, pts }` objects with a safe-integer PTS. Width and height are 1..65535; the time base values are positive 32-bit integers. Packet bytes are written unchanged. This is a container muxer, not an encoder.
+
+```js
+const { info, frames } = ffmpeg.y4mDecode(await readFile("input.y4m"));
+const sameY4m = ffmpeg.y4mEncode(frames, {
+  width: info.width, height: info.height, pixelFormat: info.pixel_format,
+  frameRateNum: info.frame_rate_num, frameRateDen: info.frame_rate_den,
+});
+const { info: ivfInfo, frames: packets } = ffmpeg.ivfDecode(await readFile("coded.ivf"));
+const rebuilt = ffmpeg.ivfEncode(packets.map((data, i) => ({ data, pts: ivfInfo.pts[i] })), {
+  codec: ivfInfo.codec, width: ivfInfo.width, height: ivfInfo.height,
+  timeBaseNum: ivfInfo.time_base_num, timeBaseDen: ivfInfo.time_base_den,
+});
 ```
 
 ## File tools
@@ -107,15 +363,104 @@ moonrun "$cli" -- probe image.ppm
 moonrun "$cli" -- decode image.ppm pixels.raw
 moonrun "$cli" -- encode-image png rgb24 640 480 pixels.raw image.png
 moonrun "$cli" -- encode-wav 2 48000 16 samples.pcm recording.wav
+moonrun "$cli" -- mpeg-audio-to-wav input.mp3 decoded.wav
+moonrun "$cli" -- ogg-vorbis-to-wav input.ogg decoded-vorbis.wav
 moonrun "$cli" -- wav-to-flac recording.wav recording.flac
 moonrun "$cli" -- flac-to-wav recording.flac restored.wav
 moonrun "$cli" -- convert-subtitles srt vtt captions.srt captions.vtt
 moonrun "$cli" -- faststart input.mp4 progressive.mp4
 moonrun "$cli" -- zlib-compress pixels.raw pixels.zlib
 moonrun "$cli" -- zlib-decompress 16777216 pixels.zlib restored.raw
+
+moonrun "$cli" -- decode-image-as tga input.tga pixels.raw
+moonrun "$cli" -- encode-image jpeg rgb24 640 480 pixels.rgb image.jpg
+moonrun "$cli" -- decode-animation animation.gif frame
+moonrun "$cli" -- encode-apng rgba 64 48 0 1/10,2/10,3/10 frames.rgba animation.apng
+moonrun "$cli" -- encode-gif 64 48 0 10,10,10 frames.rgba animation.gif
+moonrun "$cli" -- ogg-flac-to-wav input.oga restored.wav
+moonrun "$cli" -- wav-to-ogg-flac recording.wav recording.oga
+moonrun "$cli" -- ogg-speex-to-wav speech.spx speech.wav
+moonrun "$cli" -- wav-to-ogg-vorbis recording.wav recording.ogg
+moonrun "$cli" -- w64-to-wav input.w64 restored.wav
+moonrun "$cli" -- wav-to-w64 recording.wav recording.w64
+moonrun "$cli" -- aiff-to-wav input.aiff restored.wav
+moonrun "$cli" -- wav-to-aiff recording.wav recording.aiff
+moonrun "$cli" -- au-to-wav input.au restored.wav
+moonrun "$cli" -- wav-to-au recording.wav recording.au
+moonrun "$cli" -- decode-y4m input.y4m frame
+moonrun "$cli" -- encode-y4m yuv420p 64 48 10 1 frames.yuv video.y4m
+moonrun "$cli" -- decode-ivf input.ivf packet
+moonrun "$cli" -- encode-ivf vp9 160 144 1 10 0,1,2 packets.pack rebuilt.ivf
+moonrun "$cli" -- wavpack-to-wav track.wv track.wav
+moonrun "$cli" -- tta-to-wav lossless.tta lossless.wav
+moonrun "$cli" -- shorten-to-wav clip.shn clip.wav
+moonrun "$cli" -- qoa-to-wav tone.qoa tone.wav
+moonrun "$cli" -- ape-to-wav archive.ape archive.wav
+moonrun "$cli" -- mpc7-to-wav sv7.mpc sv7.wav
+moonrun "$cli" -- mpc8-to-wav sv8.mpc sv8.wav
+moonrun "$cli" -- alaw-to-wav 1 8000 voice.alaw voice.wav
+moonrun "$cli" -- mulaw-to-wav 1 8000 voice.mulaw voice.wav
+moonrun "$cli" -- wav-to-alaw base8k.wav voice.alaw
+moonrun "$cli" -- wav-to-mulaw base8k.wav voice.mulaw
+moonrun "$cli" -- g722-to-wav voice.g722 voice.wav
+moonrun "$cli" -- wav-to-g722 base16k.wav out.g722
+moonrun "$cli" -- g726-to-wav 4 8000 0 out.g726 voice.wav
+moonrun "$cli" -- wav-to-g726 4 0 base8k.wav out.g726
+moonrun "$cli" -- gsm-to-wav voice.gsm voice.wav
+moonrun "$cli" -- gsm49-to-wav voice.gsm voice.wav
+moonrun "$cli" -- wav-to-gsm base8k.wav out.gsm
+moonrun "$cli" -- wav-to-gsm49 base8k.wav out49.gsm
+moonrun "$cli" -- dfpwm-to-wav 48000 out.dfpwm voice.wav
+moonrun "$cli" -- wav-to-dfpwm base8k.wav out.dfpwm
+moonrun "$cli" -- wav-to-tta recording.wav track.tta
+moonrun "$cli" -- wav-to-wavpack recording.wav track.wv
+moonrun "$cli" -- wav-to-qoa recording.wav tone.qoa
+moonrun "$cli" -- wav-to-roq-dpcm recording.wav tone.roq
+moonrun "$cli" -- roq-dpcm-to-wav 2 44100 tone.roq tone.wav
+moonrun "$cli" -- wav-to-adpcm-wav adpcm_ima_wav 1024 recording.wav adpcm.wav
+moonrun "$cli" -- adpcm-wav-to-wav adpcm.wav adpcm.pcm.wav
+moonrun "$cli" -- wav-to-mp3 128000 recording.wav out.mp3
+moonrun "$cli" -- wav-to-mp2 192000 recording.wav out.mp2
+moonrun "$cli" -- sbc-to-wav out.sbc sbc.wav
+moonrun "$cli" -- wav-to-sbc base48s.wav out.sbc
+moonrun "$cli" -- wav-to-msbc base16k.wav out49.sbc
+moonrun "$cli" -- aptx-to-wav 44100 out.aptx aptx.wav
+moonrun "$cli" -- wav-to-aptx base.wav out.aptx
+moonrun "$cli" -- s302m-to-wav out.s302 s302.wav
+moonrun "$cli" -- wav-to-s302m 16 base48s.wav out.s302
+moonrun "$cli" -- bluray-lpcm-to-wav out.lpcm bluray.wav
+moonrun "$cli" -- wav-to-bluray-lpcm 16 base48s.wav out.lpcm
+moonrun "$cli" -- daud-to-wav 6 96000 out.302 daud.wav
+moonrun "$cli" -- wav-to-daud daud-input.wav out.302
+moonrun "$cli" -- planar-s16le-to-wav 2 48000 planar.raw planar.wav
+moonrun "$cli" -- planar-s16be-to-wav 2 48000 planar-be.raw planar.wav
+moonrun "$cli" -- mlp-to-wav disc.mlp mlp.wav
+moonrun "$cli" -- truehd-to-wav disc.thd thd.wav
+moonrun "$cli" -- g7231-to-wav voice.g723 speech.wav
+moonrun "$cli" -- dsf-to-wav album.dsf dsd.wav
+moonrun "$cli" -- dff-to-wav album.dff dsd.wav
+moonrun "$cli" -- voc-to-wav clip.voc voc.wav
+moonrun "$cli" -- swf-audio-to-wav clip.swf swf.wav
+moonrun "$cli" -- siff-audio-to-wav tape.siff siff.wav
+moonrun "$cli" -- lxf-audio-to-wav tape.lxf lxf.wav
+moonrun "$cli" -- wsvqa-audio-to-wav intro.vqa vqa.wav
+moonrun "$cli" -- pvf-to-wav take.pvf pvf.wav
+moonrun "$cli" -- epaf-to-wav take.epaf epaf.wav
+moonrun "$cli" -- svx-to-wav sample.svx amiga.wav
+moonrun "$cli" -- sds-to-wav dump.sds sds.wav
+moonrun "$cli" -- wsd-to-wav album.wsd wsd.wav
+moonrun "$cli" -- dff-to-wav album.dff dsd.wav
+moonrun "$cli" -- pvf-to-wav take.pvf pvf.wav
+moonrun "$cli" -- epaf-to-wav take.epaf epaf.wav
+moonrun "$cli" -- svx-to-wav sample.svx amiga.wav
+moonrun "$cli" -- sds-to-wav dump.sds sds.wav
 ```
 
 `probe` prints the CLI's JSON metadata for inputs supported by `decode`. `decode` writes native pixels or PCM and prints metadata for interpreting the output. Change width and height in `encode-image` to match the raw input exactly. The WAV arguments are channels, sample rate in Hz, and bits per sample. The zlib limit counts uncompressed bytes.
+
+`decode-animation INPUT PREFIX` writes composited frames as `PREFIX.0.raw`, `PREFIX.1.raw`, ... and prints the animation metadata JSON (the same `info` object as `decodeAnimation`). `decode-y4m` and `decode-ivf` use the same prefix convention: Y4M frames are written as `PREFIX.N.raw` planar pictures and IVF packets as `PREFIX.N.bin` coded bytes; their metadata JSON goes to standard output.
+
+`encode-apng PIX_FMT WIDTH HEIGHT LOOP_COUNT DELAYS INPUT.raw OUTPUT.apng` reads concatenated full-canvas frames from `INPUT.raw`; `PIX_FMT` is one of the APNG pixel formats above and `DELAYS` is a comma-separated list of `num/den` pairs, one per frame (for example `1/10,2/10`). `encode-gif WIDTH HEIGHT LOOP_COUNT DELAYS INPUT.rgba OUTPUT.gif` reads concatenated RGBA frames and takes `DELAYS` as comma-separated centiseconds. In both commands `LOOP_COUNT` is 0 for infinite or the total number of plays. `encode-y4m PIX_FMT WIDTH HEIGHT FPS_NUM FPS_DEN INPUT.raw OUTPUT.y4m` reads concatenated raw planar frames and writes one Y4M picture per frame. `encode-ivf CODEC WIDTH HEIGHT TB_NUM TB_DEN PTS_CSV INPUT.pack OUTPUT.ivf` reads `INPUT.pack`, a binary file of length-prefixed coded packets: each packet is a 4-byte little-endian byte length followed by that many packet bytes. `PTS_CSV` is a comma-separated integer PTS list, one per packet, in the given time base. All encode commands exit non-zero with an error message when counts, dimensions or buffer sizes do not match.
 
 ## Corresponding source and additional library operations
 

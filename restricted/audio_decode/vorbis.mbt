@@ -1477,7 +1477,6 @@ fn VorbisDecoder::decode_stream_impl(
     decoded.push([])
   }
   let mut first = true
-  let mut first_len = 0
   for packet in packets {
     let frames = match self.decode_packet(packet) {
       Ok(v) => v
@@ -1485,7 +1484,6 @@ fn VorbisDecoder::decode_stream_impl(
     }
     if first {
       first = false
-      first_len = frames[0].length()
       continue
     }
     for ch = 0; ch < self.channels; ch = ch + 1 {
@@ -1497,7 +1495,7 @@ fn VorbisDecoder::decode_stream_impl(
   // The Ogg granule gives the total sample count; the final packet is trimmed
   // to it (FFmpeg's oggparsevorbis end_trimming).
   if total_samples > 0L {
-    let target = total_samples - first_len.to_int64()
+    let target = total_samples
     for ch = 0; ch < self.channels; ch = ch + 1 {
       let n = decoded[ch].length()
       if target >= 0L && target < n.to_int64() {

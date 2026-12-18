@@ -1,0 +1,419 @@
+///|
+/// Container conversion facade for Wave64 (SonyPictures Sony W64), AIFF/AIFC
+/// and Sun/NeXT AU. All functions take and return `Bytes` and propagate
+/// errors with `raise`.
+///
+/// Supported conversions:
+/// - `w64_to_wav`  : pcm_u8/s16le/s24le/s32le, pcm_alaw/mulaw (to s16),
+///   pcm_f32le (IEEE float WAV). `pcm_s64le` and `pcm_f64le` are unsupported.
+/// - `wav_to_w64`  : integer PCM 8/16/24/32-bit, at most 2 channels (the
+///   Wave64 muxer limit, reported as an explicit error beyond that).
+/// - `aiff_to_wav` : pcm_s8, pcm_s16be, pcm_s24be, pcm_s32be, pcm_s16le
+///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be (float WAV).
+///   Every other AIFC codec (fl64, ima4, MAC3/MAC6, GSM, G722, G726, SDX2,
+///   CBD2, ADP4) is rejected with an explicit unsupported error.
+/// - `wav_to_aiff` : integer PCM 8/16/24/32-bit.
+/// - `au_to_wav`   : tags 1/2/3/4/5/27 (mulaw/s8/s16be/s24be/s32be/alaw).
+/// - `wav_to_au`   : integer PCM 8/16/24/32-bit.
+
+///|
+fn acw_le_int(data : BytesView, off : Int32, width : Int32) -> Int32 {
+  let mut v = 0
+  for i in 0..<width {
+    v = v | (data[off + i].to_int() << (8 * i))
+  }
+  let shift = 32 - width * 8
+  (v << shift) >> shift
+}
+
+///|
+fn acw_be_int(data : BytesView, off : Int32, width : Int32) -> Int32 {
+  let mut v = 0
+  for i in 0..<width {
+    v = (v << 8) | data[off + i].to_int()
+  }
+  let shift = 32 - width * 8
+  (v << shift) >> shift
+}
+
+///|
+/// Little-endian 32-bit group as raw bits (sign carried through `Int32`).
+fn acw_le_u32(data : BytesView, off : Int32) -> Int32 {
+  data[off].to_int() |
+  (data[off + 1].to_int() << 8) |
+  (data[off + 2].to_int() << 16) |
+  (data[off + 3].to_int() << 24)
+}
+
+///|
+/// Big-endian 32-bit group as raw bits (sign carried through `Int32`).
+fn acw_be_u32(data : BytesView, off : Int32) -> Int32 {
+  (data[off].to_int() << 24) |
+  (data[off + 1].to_int() << 16) |
+  (data[off + 2].to_int() << 8) |
+  data[off + 3].to_int()
+}
+
+///|
+/// Copy a positioned slice of `data` into an owned `Bytes`, clamped to the
+/// file length.
+fn acw_slice(data : Bytes, pos : Int64, size : Int32) -> Bytes {
+  let start = pos.to_int().max(0)
+  guard start <= data.length() else { return Bytes::from_array([]) }
+  let end = (start + size).min(data.length())
+  data[start:end].to_owned()
+}
+
+///|
+/// Decode interleaved integer PCM (any endianness, G.711 included) into
+/// signed `Int32` samples. Returns the samples and the matching WAV bit width.
+fn acw_decode_int_samples(
+  payload : Bytes,
+  codec : String,
+) -> (Array[Int32], Int32) raise {
+  let samples : Array[Int32] = []
+  let bits = match codec {
+    "pcm_u8" => {
+      for b in payload {
+        samples.push(b.to_int() - 128)
+      }
+      8
+    }
+    "pcm_s8" => {
+      for b in payload {
+        samples.push((b.to_int() << 24) >> 24)
+      }
+      8
+    }
+    "pcm_s16le" => {
+      for i in 0..<(payload.length() / 2) {
+        samples.push(acw_le_int(payload, i * 2, 2))
+      }
+      16
+    }
+    "pcm_s24le" => {
+      for i in 0..<(payload.length() / 3) {
+        samples.push(acw_le_int(payload, i * 3, 3))
+      }
+      24
+    }
+    "pcm_s32le" => {
+      for i in 0..<(payload.length() / 4) {
+        samples.push(acw_le_int(payload, i * 4, 4))
+      }
+      32
+    }
+    "pcm_s16be" => {
+      for i in 0..<(payload.length() / 2) {
+        samples.push(acw_be_int(payload, i * 2, 2))
+      }
+      16
+    }
+    "pcm_s24be" => {
+      for i in 0..<(payload.length() / 3) {
+        samples.push(acw_be_int(payload, i * 3, 3))
+      }
+      24
+    }
+    "pcm_s32be" => {
+      for i in 0..<(payload.length() / 4) {
+        samples.push(acw_be_int(payload, i * 4, 4))
+      }
+      32
+    }
+    "pcm_alaw" => {
+      for s in @audio_decode.pcm_alaw_decode(payload) {
+        samples.push(s)
+      }
+      16
+    }
+    "pcm_mulaw" => {
+      for s in @audio_decode.pcm_mulaw_decode(payload) {
+        samples.push(s)
+      }
+      16
+    }
+    _ => fail("audio_containers: unsupported integer codec \{codec}")
+  }
+  (samples, bits)
+}
+
+///|
+/// Pack signed `Int32` samples into the little-endian PCM payload used by
+/// RIFF/WAVE (8-bit output is offset to the unsigned range).
+fn acw_encode_samples_le(samples : Array[Int32], bits : Int32) -> Bytes {
+  let bytes = bits / 8
+  let out : Array[Byte] = []
+  for sample in samples {
+    let v = if bits == 8 {
+      (sample + 128).reinterpret_as_uint()
+    } else {
+      sample.reinterpret_as_uint()
+    }
+    for i in 0..<bytes {
+      out.push(((v >> (8 * i)) & 0xFFU).to_byte())
+    }
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Build an integer PCM WAV from signed samples.
+fn acw_wav_from_samples(
+  samples : Array[Int32],
+  bits : Int32,
+  rate : Int32,
+  channels : Int32,
+) -> Bytes raise {
+  let payload = acw_encode_samples_le(samples, bits)
+  require(
+    @wav_encoder.pcm_wav_write({
+      channels,
+      sample_rate: rate,
+      bits_per_sample: bits,
+      samples: payload[:],
+    }),
+  )
+}
+
+///|
+/// Build an IEEE-float WAV (32-bit) from raw float bits in `payload`.
+/// `big` selects the input byte order.
+fn acw_float_wav_from_bits(
+  payload : Bytes,
+  big : Bool,
+  rate : Int32,
+  channels : Int32,
+) -> Bytes raise {
+  let floats : Array[Float] = []
+  let count = payload.length() / 4
+  for i in 0..<count {
+    let bits = if big {
+      acw_be_u32(payload, i * 4)
+    } else {
+      acw_le_u32(payload, i * 4)
+    }
+    floats.push(Float::reinterpret_from_int(bits))
+  }
+  let mux = require(
+    @format_encode.wav_muxer_new(rate, channels, 32, float=true),
+  )
+  mux.write_float_samples(floats[:])
+  mux.finish()
+}
+
+///|
+/// Concatenate the packet payload of a positioned track.
+fn acw_collect(
+  data : Bytes,
+  packets : Array[(Int64, Int32)],
+) -> Bytes {
+  let out : Array[Byte] = []
+  for packet in packets {
+    out.append(acw_slice(data, packet.0, packet.1).to_array()[:])
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Trim a decoded payload down to `sample_count` frames of `align` bytes.
+fn acw_trim(payload : Bytes, align : Int32, sample_count : Int64) -> Bytes {
+  if align <= 0 {
+    return payload
+  }
+  let frames = (payload.length() / align).min(sample_count.to_int()).max(0)
+  payload[0:frames * align].to_owned()
+}
+
+///|
+/// Convert a Wave64 file (integer PCM, G.711 or 32-bit IEEE float) to WAV.
+pub fn w64_to_wav(data : Bytes) -> Bytes raise {
+  let track = require(@format_decode.w64_pcm_open(data))
+  let packets : Array[(Int64, Int32)] = []
+  for frame in track.frames {
+    packets.push((frame.pos, frame.size))
+  }
+  let payload = acw_collect(data, packets)
+  match track.codec {
+    "pcm_u8" | "pcm_s16le" | "pcm_s24le" | "pcm_s32le" => {
+      let (samples, bits) = acw_decode_int_samples(payload, track.codec)
+      acw_wav_from_samples(samples, bits, track.sample_rate, track.channels)
+    }
+    "pcm_alaw" | "pcm_mulaw" => {
+      let (samples, bits) = acw_decode_int_samples(payload, track.codec)
+      acw_wav_from_samples(samples, bits, track.sample_rate, track.channels)
+    }
+    "pcm_f32le" =>
+    acw_float_wav_from_bits(payload, false, track.sample_rate, track.channels)
+    "pcm_f64le" =>
+      fail(
+        "w64_to_wav: pcm_f64le is unsupported; use 32-bit float Wave64 input",
+      )
+    "pcm_s64le" =>
+      fail("w64_to_wav: pcm_s64le is unsupported; use 32-bit integer input")
+    codec => fail("w64_to_wav: unsupported codec \{codec}")
+  }
+}
+
+///|
+/// Read an integer PCM WAV into interleaved signed samples.
+fn acw_wav_to_int_samples(wave : @shared.PcmWave) -> Array[Int32] raise {
+  let data = wave.samples
+  let samples : Array[Int32] = []
+  match wave.bits_per_sample {
+    8 => {
+      for i in 0..<data.length() {
+        samples.push(data[i].to_int() - 128)
+      }
+    }
+    16 =>
+      for i in 0..<(data.length() / 2) {
+        samples.push(acw_le_int(data, i * 2, 2))
+      }
+    24 =>
+      for i in 0..<(data.length() / 3) {
+        samples.push(acw_le_int(data, i * 3, 3))
+      }
+    32 =>
+      for i in 0..<(data.length() / 4) {
+        samples.push(acw_le_int(data, i * 4, 4))
+      }
+    bits => fail("audio_containers: unsupported WAV bit width \{bits}")
+  }
+  samples
+}
+
+///|
+/// Convert an integer PCM WAV to a Wave64 file. The Wave64 muxer accepts at
+/// most two channels; wider layouts raise an explicit error.
+pub fn wav_to_w64(data : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  guard wave.channels <= 2 else {
+    fail(
+      "wav_to_w64: the Wave64 muxer supports at most 2 channels, got \{wave.channels}",
+    )
+  }
+  let samples = acw_wav_to_int_samples(wave)
+  let mux = require(
+    @format_encode.w64_muxer_new(
+      wave.sample_rate,
+      wave.channels,
+      wave.bits_per_sample,
+    ),
+  )
+  mux.write_samples(samples[:])
+  mux.finish()
+}
+
+///|
+/// Convert an AIFF/AIFC file to WAV. Integer PCM (including AIFC `sowt`
+/// little-endian and G.711) becomes integer WAV; `fl32` becomes a 32-bit
+/// IEEE float WAV. All other AIFC codecs are rejected as unsupported.
+pub fn aiff_to_wav(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_aiff_open(data))
+  let codec = demux.format.codec
+  if codec == "pcm_f64be" {
+    fail("aiff_to_wav: AIFC fl64 (pcm_f64be) is unsupported")
+  }
+  if codec == "pcm_f32be" {
+    let packets : Array[(Int64, Int32)] = []
+    for packet in demux.packets {
+      packets.push((packet.pos, packet.size))
+    }
+    let payload = acw_collect(data, packets)
+    let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
+    return acw_float_wav_from_bits(
+      payload,
+      true,
+      demux.format.sample_rate,
+      demux.format.channels,
+    )
+  }
+  match codec {
+    "pcm_u8"
+    | "pcm_s8"
+    | "pcm_s16be"
+    | "pcm_s24be"
+    | "pcm_s32be"
+    | "pcm_s16le"
+    | "pcm_alaw"
+    | "pcm_mulaw" => ()
+    other =>
+      fail("aiff_to_wav: unsupported AIFC codec \{other}; only PCM/G.711/fl32 are supported")
+  }
+  let packets : Array[(Int64, Int32)] = []
+  for packet in demux.packets {
+    packets.push((packet.pos, packet.size))
+  }
+  let payload = acw_collect(data, packets)
+  let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
+  let (samples, bits) = acw_decode_int_samples(payload, codec)
+  acw_wav_from_samples(
+    samples,
+    bits,
+    demux.format.sample_rate,
+    demux.format.channels,
+  )
+}
+
+///|
+/// Convert an integer PCM WAV to an AIFF file (8/16/24/32-bit signed PCM).
+pub fn wav_to_aiff(data : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  let samples = acw_wav_to_int_samples(wave)
+  let mux = require(
+    @format_encode.aiff_muxer_new(
+      wave.sample_rate,
+      wave.channels,
+      bits=wave.bits_per_sample,
+    ),
+  )
+  mux.write_samples(samples[:])
+  mux.finish()
+}
+
+///|
+/// Convert a Sun/NeXT AU file (tags 1/2/3/4/5/27) to integer WAV.
+pub fn au_to_wav(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_au_open(data))
+  let codec = demux.format.codec
+  match codec {
+    "pcm_mulaw"
+    | "pcm_s8"
+    | "pcm_s16be"
+    | "pcm_s24be"
+    | "pcm_s32be"
+    | "pcm_alaw" => ()
+    other =>
+      fail("au_to_wav: unsupported AU encoding \{other} (only tags 1/2/3/4/5/27 are supported)")
+  }
+  let packets : Array[(Int64, Int32)] = []
+  for packet in demux.packets {
+    packets.push((packet.pos, packet.size))
+  }
+  let payload = acw_collect(data, packets)
+  let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
+  let (samples, bits) = acw_decode_int_samples(payload, codec)
+  acw_wav_from_samples(
+    samples,
+    bits,
+    demux.format.sample_rate,
+    demux.format.channels,
+  )
+}
+
+///|
+/// Convert an integer PCM WAV to a Sun/NeXT AU file (8/16/24/32-bit).
+pub fn wav_to_au(data : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  let samples = acw_wav_to_int_samples(wave)
+  let mux = require(
+    @format_encode.au_muxer_new(
+      wave.sample_rate,
+      wave.channels,
+      bits=wave.bits_per_sample,
+    ),
+  )
+  mux.write_samples(samples[:])
+  mux.finish()
+}

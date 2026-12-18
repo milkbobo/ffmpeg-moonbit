@@ -37,7 +37,7 @@
 /// orientation, and JPEG-LS palettes, sample interleaving and oversize images.
 
 ///|
-pub struct JpegImage {
+pub(all) struct JpegImage {
   width : Int32
   height : Int32
   pix_fmt : String

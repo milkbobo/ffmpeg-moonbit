@@ -21,7 +21,7 @@
 
 ///|
 /// One composited APNG frame.
-pub struct ApngFrame {
+pub(all) struct ApngFrame {
   /// Full canvas dimensions (the IHDR dimensions).
   canvas_width : Int32
   canvas_height : Int32
@@ -44,7 +44,7 @@ pub struct ApngFrame {
 
 ///|
 /// A decoded APNG animation.
-pub struct ApngImage {
+pub(all) struct ApngImage {
   width : Int32
   height : Int32
   /// `num_plays` from acTL; 0 means infinite.

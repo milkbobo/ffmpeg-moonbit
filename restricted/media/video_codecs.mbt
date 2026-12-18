@@ -1,0 +1,123 @@
+///|
+/// Legacy video decoders wired to frames: H.263 and H.261. Each takes a raw
+/// codec elementary stream (FFmpeg writes compatible streams with
+/// `-c:v h263 -f rawvideo out.h263` and `-c:v h261 out.h261`) and returns one
+/// decoded frame as planar pixels plus a JSON descriptor. The stream is split
+/// per picture with the same start-code tests FFmpeg's parsers use, and the
+/// stateful decoders are fed one picture at a time; all frames up to the
+/// requested index are decoded on every call.
+///
+/// Not wired: DV (FFmpeg's `dv` muxer writes B-play-interleaved layouts that
+/// need the dv demuxer's extraction before the decoder sees linear DIF) and
+/// MPEG-4 Part 2 (FFmpeg's encoder always emits Advanced Simple streams with
+/// quarter-pel/GMC, which the restricted port counts as errors). Ogg Theora
+/// frames are decoded by `decode_ogg_theora_frame`.
+
+///|
+fn video_pict_type_name(pict_type : Int32) -> String {
+  match pict_type {
+    1 => "I"
+    2 => "P"
+    3 => "B"
+    4 => "S"
+    5 => "SI"
+    6 => "SP"
+    7 => "N"
+    _ => "unknown"
+  }
+}
+
+///|
+/// Split a raw ES at three-byte picture start codes accepted by `is_psc`.
+/// Data before the first marker is dropped.
+fn video_split_pictures(
+  data : Bytes,
+  is_psc : (Int32, Int32, Int32) -> Bool,
+) -> Array[Bytes] {
+  let cuts : Array[Int] = []
+  let mut i = 0
+  while i + 3 <= data.length() {
+    if is_psc(data[i].to_int(), data[i + 1].to_int(), data[i + 2].to_int()) {
+      cuts.push(i)
+      i += 3
+    } else {
+      i += 1
+    }
+  }
+  let pics : Array[Bytes] = []
+  for k in 0..<cuts.length() {
+    let end = if k + 1 < cuts.length() { cuts[k + 1] } else { data.length() }
+    pics.push(data[cuts[k]:end].to_owned())
+  }
+  pics
+}
+
+///|
+/// Decode one H.263 frame from a raw H.263 bitstream (22-bit picture start
+/// codes `00 00 80`, as written by FFmpeg's h263 encoder). The info reports
+/// `picture_type` (I/P), `keyframe`, `droppable` and the total frame count.
+/// Inter frames reference earlier pictures, so frames before `index` are
+/// decoded first.
+pub fn h263_decode_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
+  guard index >= 0 else { fail("restricted: frame index must be nonnegative") }
+  let decoder = @h263.H263Decoder::new()
+  let frames : Array[@h263.H263Frame] = []
+  for pic in video_split_pictures(data, (a, b, c) => a == 0 && b == 0 && c == 0x80) {
+    frames.append(decoder.decode(pic))
+    guard decoder.error_count() == 0 else {
+      fail("restricted: H.263 decoding produced \{decoder.error_count()} errors")
+    }
+  }
+  frames.append(decoder.flush())
+  guard index < frames.length() else {
+    fail(
+      "restricted: H.263 frame index \{index} beyond \{frames.length()} frames",
+    )
+  }
+  let frame = frames[index]
+  let info : Json = {
+    "format": "h263",
+    "width": frame.width,
+    "height": frame.height,
+    "pixel_format": frame.pix_fmt,
+    "picture_type": video_pict_type_name(frame.pict_type),
+    "keyframe": frame.keyframe,
+    "droppable": frame.droppable,
+    "frame_index": index,
+    "frame_count": frames.length(),
+  }
+  (info, frame.data)
+}
+
+///|
+/// Decode one H.261 frame from a raw H.261 bitstream. The 20-bit picture
+/// start code appears byte-aligned as `00 01 0X` (group block start codes are
+/// `00 01 GX` with a nonzero top nibble in this encoder's output); group
+/// headers stay inside their picture slice. QCIF and CIF sizes only.
+pub fn h261_decode_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
+  guard index >= 0 else { fail("restricted: frame index must be nonnegative") }
+  let decoder = @h261.H261Decoder::new()
+  let frames : Array[@h261.H261Frame] = []
+  for pic in video_split_pictures(data, (a, b, c) => a == 0 && b == 1 && (c & 0xF0) == 0x00) {
+    frames.append(decoder.decode(pic))
+    guard decoder.error_count() == 0 else {
+      fail("restricted: H.261 decoding produced \{decoder.error_count()} errors")
+    }
+  }
+  frames.append(decoder.flush())
+  guard index < frames.length() else {
+    fail("restricted: H.261 frame index \{index} beyond \{frames.length()} frames")
+  }
+  let frame = frames[index]
+  let info : Json = {
+    "format": "h261",
+    "width": frame.width,
+    "height": frame.height,
+    "pixel_format": frame.pix_fmt,
+    "picture_type": video_pict_type_name(frame.pict_type),
+    "keyframe": frame.keyframe,
+    "frame_index": index,
+    "frame_count": frames.length(),
+  }
+  (info, frame.data)
+}

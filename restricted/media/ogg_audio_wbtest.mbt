@@ -1,0 +1,227 @@
+///|
+/// In-memory tests for the Ogg audio container paths in `ogg_audio.mbt`.
+/// They do not touch the filesystem: WAV inputs are produced with the
+/// package's WAV writer, Ogg streams are round-tripped through the native
+/// codecs, and outputs are checked with `@wav.pcm_wav_read`. Real-file
+/// cross-checks against FFmpeg live in `scratch/agent-ogg/`.
+
+///|
+fn ogg_test_wav(
+  samples : Bytes,
+  channels : Int32,
+  sample_rate : Int32,
+  bits : Int32,
+) -> Bytes raise {
+  require(
+    @wav_encoder.pcm_wav_write({
+      channels,
+      sample_rate,
+      bits_per_sample: bits,
+      samples: samples[:],
+    }),
+  )
+}
+
+///|
+/// Interleaved s16 samples of the encoder test tone (440 Hz + 4400 Hz, right
+/// channel phase-shifted by 0.31 rad) for `frames` frames.
+fn ogg_test_tone16(frames : Int32) -> Array[Int] {
+  let out : Array[Int] = []
+  let mut done = 0
+  while done < frames {
+    let n = if frames - done < 1024 { frames - done } else { 1024 }
+    for v in @audio_encode.vorbis_e2e_tone(n, 2, done) {
+      out.push((v * 32768.0).round().to_int())
+    }
+    done += n
+  }
+  out
+}
+
+///|
+fn ogg_test_pack_s16(samples : Array[Int]) -> Bytes {
+  Bytes::makei(samples.length() * 2, i => {
+    (samples[i / 2] >> (8 * (i % 2))).to_byte()
+  })
+}
+
+///|
+/// Unpack little-endian s16 bytes into signed integers.
+fn ogg_test_unpack_s16(bytes : BytesView) -> Array[Int] {
+  let out : Array[Int] = []
+  for i in 0..<(bytes.length() / 2) {
+    let v = bytes[i * 2].to_int() | (bytes[i * 2 + 1].to_int() << 8)
+    out.push(v << 16 >> 16)
+  }
+  out
+}
+
+///|
+/// Signal-to-noise ratio of one channel of `got` against `expect`, both
+/// interleaved stereo s16.
+fn ogg_test_channel_snr(got : Array[Int], expect : Array[Int], channel : Int) -> Double {
+  let frames = expect.length() / 2
+  let mut sig = 0.0
+  let mut noise = 0.0
+  for i in 0..<frames {
+    let o = expect[i * 2 + channel]
+    let d = got[i * 2 + channel] - o
+    sig = sig + o.to_double() * o.to_double()
+    noise = noise + d.to_double() * d.to_double()
+  }
+  if noise == 0.0 { 999.0 } else { sig / noise }
+}
+
+///|
+test "Ogg FLAC round trip preserves 16-bit stereo PCM" {
+  let frames = 5000
+  let pcm = Bytes::makei(frames * 2 * 2, i => {
+    let sample = i / 2
+    let frame = sample / 2
+    let channel = sample % 2
+    let v = ((frame * (channel * 2 + 1) * 131 + channel * 977) % 40001) - 20000
+    ((v >> (8 * (i % 2))) & 0xFF).to_byte()
+  })
+  let wav = ogg_test_wav(pcm, 2, 44100, 16)
+  let ogg = wav_to_ogg_flac(wav)
+  assert_true(ogg.has_prefix(b"OggS"))
+  let stream = require(@format_decode.av_ogg_flac_open(ogg))
+  assert_eq(stream.headers.length(), 1) // VORBIS_COMMENT metadata block
+  assert_eq(stream.total_samples, 5000L)
+  assert_eq(stream.bits, 16)
+  assert_eq(stream.channels, 2)
+  assert_eq(stream.sample_rate, 44100)
+  let back = require(@wav.pcm_wav_read(ogg_flac_to_wav(ogg)))
+  assert_eq(back.bits_per_sample, 16)
+  assert_eq(back.channels, 2)
+  assert_eq(back.sample_rate, 44100)
+  // FLAC is lossless: the round-tripped PCM must be byte-identical.
+  assert_true(back.samples.to_owned() == pcm)
+}
+
+///|
+test "Ogg FLAC round trip keeps 8-bit mono and 24-bit stereo depth" {
+  // 8-bit WAV is unsigned; FLAC stores it as signed 8-bit and the decode
+  // path re-applies the 128 bias, so the exact bytes must come back.
+  let mono8 = Bytes::makei(1000, i => ((i * 37 + 11) % 256).to_byte())
+  let wav8 = ogg_test_wav(mono8, 1, 8000, 8)
+  let ogg8 = wav_to_ogg_flac(wav8)
+  let stream8 = require(@format_decode.av_ogg_flac_open(ogg8))
+  assert_eq(stream8.bits, 8)
+  assert_eq(stream8.channels, 1)
+  assert_eq(stream8.sample_rate, 8000)
+  let back8 = require(@wav.pcm_wav_read(ogg_flac_to_wav(ogg8)))
+  assert_eq(back8.bits_per_sample, 8)
+  assert_eq(back8.channels, 1)
+  assert_eq(back8.sample_rate, 8000)
+  assert_true(back8.samples.to_owned() == mono8)
+  // 24-bit stereo: sign-extended little-endian samples in 3 bytes.
+  let stereo24 = Bytes::makei(3000 * 2 * 3, i => {
+    let sample = i / 3
+    let frame = sample / 2
+    let value = ((frame * 7919 + sample * 104729 + 1234567) % 16777216) - 8388608
+    ((value >> (8 * (i % 3))) & 0xFF).to_byte()
+  })
+  let wav24 = ogg_test_wav(stereo24, 2, 48000, 24)
+  let ogg24 = wav_to_ogg_flac(wav24)
+  let stream24 = require(@format_decode.av_ogg_flac_open(ogg24))
+  assert_eq(stream24.bits, 24)
+  assert_eq(stream24.channels, 2)
+  assert_eq(stream24.sample_rate, 48000)
+  let back24 = require(@wav.pcm_wav_read(ogg_flac_to_wav(ogg24)))
+  assert_eq(back24.bits_per_sample, 24)
+  assert_eq(back24.channels, 2)
+  assert_eq(back24.sample_rate, 48000)
+  assert_true(back24.samples.to_owned() == stereo24)
+}
+
+///|
+test "Ogg Vorbis encode: block-aligned tone round trip" {
+  let frames = 6144 // six 1024-sample encoder blocks
+  let input = ogg_test_tone16(frames)
+  let wav = ogg_test_wav(ogg_test_pack_s16(input), 2, 44100, 16)
+  let ogg = wav_to_ogg_vorbis(wav)
+  assert_true(ogg.has_prefix(b"OggS"))
+  let stream = require(@format_decode.av_ogg_vorbis_open(ogg))
+  assert_eq(stream.channels, 2)
+  assert_eq(stream.sample_rate, 44100)
+  assert_eq(stream.total_samples, 6144L)
+  assert_eq(stream.packets.length(), 7) // one packet per block + flush
+  let decoded = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(ogg)))
+  assert_eq(decoded.bits_per_sample, 16)
+  assert_eq(decoded.channels, 2)
+  assert_eq(decoded.sample_rate, 44100)
+  let got = ogg_test_unpack_s16(decoded.samples)
+  assert_eq(got.length(), frames * 2)
+  // Quality gate: the existing encoder test tone reconstructs well above
+  // 20 dB (power ratio > 100) on both channels.
+  let snr0 = ogg_test_channel_snr(got, input, 0)
+  let snr1 = ogg_test_channel_snr(got, input, 1)
+  assert_true(snr0 > 100.0)
+  assert_true(snr1 > 100.0)
+}
+
+///|
+test "Ogg Vorbis encode: unaligned tail and 24-bit input keep the real length" {
+  // 2500 frames: two full blocks plus a 452-sample partial block that the
+  // encoder pads with zeros; the presentation granule must stay 2500 so the
+  // decoded length is the real input length, not the padded block total.
+  let frames = 2500
+  let input = ogg_test_tone16(frames)
+  let wav = ogg_test_wav(ogg_test_pack_s16(input), 2, 44100, 16)
+  let ogg = wav_to_ogg_vorbis(wav)
+  let stream = require(@format_decode.av_ogg_vorbis_open(ogg))
+  assert_eq(stream.total_samples, 2500L)
+  assert_eq(stream.packets.length(), 4) // 3 blocks + flush
+  let decoded = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(ogg)))
+  let got = ogg_test_unpack_s16(decoded.samples)
+  assert_eq(got.length(), frames * 2)
+  assert_true(ogg_test_channel_snr(got, input, 0) > 100.0)
+  assert_true(ogg_test_channel_snr(got, input, 1) > 100.0)
+  // 24-bit stereo input: 24-bit full scale (2^23) maps onto the same [-1, 1)
+  // range; after decoding to s16 the tone must still match within 20 dB SNR.
+  let tone = @audio_encode.vorbis_e2e_tone(frames, 2, 0)
+  let pcm24 = Bytes::makei(frames * 2 * 3, i => {
+    let v = tone[i / 3]
+    let s = (v * 8388608.0).round().to_int().clamp(
+      min=-8388608,
+      max=8388607,
+    )
+    ((s >> (8 * (i % 3))) & 0xFF).to_byte()
+  })
+  let expect16 : Array[Int] = []
+  for v in tone {
+    expect16.push((v * 32768.0).round().to_int())
+  }
+  let wav24 = ogg_test_wav(pcm24, 2, 44100, 24)
+  let ogg24 = wav_to_ogg_vorbis(wav24)
+  let stream24 = require(@format_decode.av_ogg_vorbis_open(ogg24))
+  assert_eq(stream24.total_samples, 2500L)
+  let decoded24 = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(ogg24)))
+  let got24 = ogg_test_unpack_s16(decoded24.samples)
+  assert_eq(got24.length(), frames * 2)
+  assert_true(ogg_test_channel_snr(got24, expect16, 0) > 100.0)
+  assert_true(ogg_test_channel_snr(got24, expect16, 1) > 100.0)
+}
+
+///|
+test "Ogg audio helpers reject invalid input" {
+  let junk = b"not an ogg stream"
+  try ogg_flac_to_wav(junk) catch { _ => () } noraise {
+    _ => fail("ogg_flac_to_wav accepted junk")
+  }
+  try ogg_speex_to_wav(junk) catch { _ => () } noraise {
+    _ => fail("ogg_speex_to_wav accepted junk")
+  }
+  try wav_to_ogg_flac(junk) catch { _ => () } noraise {
+    _ => fail("wav_to_ogg_flac accepted junk")
+  }
+  try wav_to_ogg_vorbis(junk) catch { _ => () } noraise {
+    _ => fail("wav_to_ogg_vorbis accepted junk")
+  }
+  // The native Vorbis encoder is stereo-only: a valid mono WAV is rejected.
+  let mono = ogg_test_wav(Bytes::make(64 * 2, 0), 1, 44100, 16)
+  try wav_to_ogg_vorbis(mono) catch { _ => () } noraise {
+    _ => fail("wav_to_ogg_vorbis accepted a mono WAV")
+  }
+}

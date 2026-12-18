@@ -6,14 +6,136 @@ function bytes(input) {
   throw new TypeError("Expected a Uint8Array or ArrayBuffer");
 }
 
+function concatFrames(frames) {
+  if (!Array.isArray(frames) || frames.length === 0) {
+    throw new TypeError("Expected a non-empty array of frames");
+  }
+  const parts = frames.map(frame => bytes(frame));
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    output.set(part, offset);
+    offset += part.length;
+  }
+  return output;
+}
+
+function packFrames(frames) {
+  if (!Array.isArray(frames) || frames.length === 0) {
+    throw new TypeError("Expected a non-empty array of frames");
+  }
+  const parts = frames.map(frame => bytes(frame));
+  const total = parts.reduce((acc, part) => acc + 4 + part.length, 0);
+  const packed = new Uint8Array(total);
+  let pos = 0;
+  for (const part of parts) {
+    packed[pos] = part.length & 0xff;
+    packed[pos+1] = (part.length >>> 8) & 0xff;
+    packed[pos+2] = (part.length >>> 16) & 0xff;
+    packed[pos+3] = (part.length >>> 24) & 0xff;
+    packed.set(part, pos + 4);
+    pos += 4 + part.length;
+  }
+  return packed;
+}
+function positiveDimensions(width, height) {
+  if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+    throw new RangeError("Image dimensions must be positive 32-bit integers");
+  }
+}
+
+function checkDelays(delays, count) {
+  if (!Array.isArray(delays) || delays.length !== count) {
+    throw new RangeError("Expected one delay per frame");
+  }
+}
+
 export async function createFFmpeg(source = new URL("./browser.wasm", import.meta.url)) {
   const media = await loadMediaWasm(source);
   return Object.freeze({
+    wsvqaAudioToWav(input) {
+      return decodeMediaBytes(media.call("wsvqa_audio_to_wav", bytes(input)).data);
+    },
+    lxfAudioToWav(input) {
+      return decodeMediaBytes(media.call("lxf_audio_to_wav", bytes(input)).data);
+    },
+    siffAudioToWav(input) {
+      return decodeMediaBytes(media.call("siff_audio_to_wav", bytes(input)).data);
+    },
+    swfAudioToWav(input) {
+      return decodeMediaBytes(media.call("swf_audio_to_wav", bytes(input)).data);
+    },
+    md5(input) {
+      return media.call("md5", bytes(input)).md5;
+    },
+    crc32(input) {
+      return media.call("crc32", bytes(input)).crc32;
+    },
+
+    imagesToMp4(frames, { codec = "png", width, height, frameDurationMs = 1000 } = {}) {
+      positiveDimensions(width, height);
+      if (!Array.isArray(frames) || frames.length === 0) {
+        throw new RangeError("frames must be a nonempty array");
+      }
+      if (!Number.isInteger(frameDurationMs) || frameDurationMs <= 0 || frameDurationMs > 0x7fffffff) {
+        throw new RangeError("frameDurationMs must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("images_to_mp4", packFrames(frames), codec, width, height, frameDurationMs).data);
+    },
+    imagesToMkv(frames, { codec = "png", width, height, frameDurationMs = 1000 } = {}) {
+      positiveDimensions(width, height);
+      if (!Array.isArray(frames) || frames.length === 0) {
+        throw new RangeError("frames must be a nonempty array");
+      }
+      if (!Number.isInteger(frameDurationMs) || frameDurationMs <= 0 || frameDurationMs > 0x7fffffff) {
+        throw new RangeError("frameDurationMs must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("images_to_mkv", packFrames(frames), codec, width, height, frameDurationMs).data);
+    },
+    subtitlesToMp4(input, { from = "srt", language = "eng" } = {}) {
+      return decodeMediaBytes(media.call("subtitles_to_mp4", bytes(input), from, language).data);
+    },
+    subtitlesToMkv(input, { from = "srt", language = "und" } = {}) {
+      return decodeMediaBytes(media.call("subtitles_to_mkv", bytes(input), from, language).data);
+    },
+    vocToWav(input) {
+      return decodeMediaBytes(media.call("voc_to_wav", bytes(input)).data);
+    },
+    pvfToWav(input) {
+      return decodeMediaBytes(media.call("pvf_to_wav", bytes(input)).data);
+    },
+    epafToWav(input) {
+      return decodeMediaBytes(media.call("epaf_to_wav", bytes(input)).data);
+    },
+    svxToWav(input) {
+      return decodeMediaBytes(media.call("svx_to_wav", bytes(input)).data);
+    },
+    wsdToWav(input) {
+      return decodeMediaBytes(media.call("wsd_to_wav", bytes(input)).data);
+    },
+    sdsToWav(input) {
+      return decodeMediaBytes(media.call("sds_to_wav", bytes(input)).data);
+    },
     decodeVideoFrame(input, { index = 0 } = {}) {
       if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
         throw new RangeError("index must be a nonnegative 32-bit integer");
       }
       const { info, data } = media.call("decode_video_frame", bytes(input), index);
+      return { info, data: decodeMediaBytes(data) };
+    },
+    decodeH263Frame(input, { index = 0 } = {}) {
+      if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
+        throw new RangeError("index must be a nonnegative 32-bit integer");
+      }
+      const { info, data } = media.call("h263_decode_frame", bytes(input), index);
+      return { info, data: decodeMediaBytes(data) };
+    },
+    decodeH261Frame(input, { index = 0 } = {}) {
+      if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
+        throw new RangeError("index must be a nonnegative 32-bit integer");
+      }
+      const { info, data } = media.call("h261_decode_frame", bytes(input), index);
       return { info, data: decodeMediaBytes(data) };
     },
     probe(input) {
@@ -22,6 +144,45 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     decode(input) {
       const { info, data } = media.call("decode", bytes(input));
       return { info, data: decodeMediaBytes(data) };
+    },
+    decodeImageAs(input, { format }) {
+      const { info, data } = media.call("decode_image_as", bytes(input), format);
+      return { info, data: decodeMediaBytes(data) };
+    },
+    decodeAnimation(input) {
+      const { info, frames } = media.call("decode_animation", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
+    encodeApng(frames, { width, height, pixelFormat = "rgba", delays, loopCount = 0 }) {
+      positiveDimensions(width, height);
+      checkDelays(delays, frames.length);
+      if (!Number.isInteger(loopCount) || loopCount < 0 || loopCount > 0x7fffffff) {
+        throw new RangeError("loopCount must be a nonnegative 32-bit integer");
+      }
+      const delayText = delays.map(([num, den]) => {
+        if (![num, den].every(value => Number.isInteger(value) && value >= 0 && value <= 65535)) {
+          throw new RangeError("APNG delays must be [num, den] pairs of 0..65535");
+        }
+        return `${num}/${den}`;
+      }).join(",");
+      const { data } = media.call(
+        "encode_apng", concatFrames(frames), pixelFormat, width, height, loopCount, delayText,
+      );
+      return decodeMediaBytes(data);
+    },
+    encodeGif(frames, { width, height, delays, loopCount = 0 }) {
+      positiveDimensions(width, height);
+      checkDelays(delays, frames.length);
+      if (!Number.isInteger(loopCount) || loopCount < 0 || loopCount > 0x7fffffff) {
+        throw new RangeError("loopCount must be a nonnegative 32-bit integer");
+      }
+      if (!delays.every(value => Number.isInteger(value) && value >= 0 && value <= 0x7fffffff)) {
+        throw new RangeError("GIF delays must be nonnegative integers in centiseconds");
+      }
+      const { data } = media.call(
+        "encode_gif", concatFrames(frames), width, height, loopCount, delays.join(","),
+      );
+      return decodeMediaBytes(data);
     },
     encodeImage(input, { format = "png", pixelFormat = "rgba", width, height }) {
       if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
@@ -39,6 +200,273 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     convertSubtitles(input, { from, to }) {
       return decodeMediaBytes(media.call("convert_subtitles", bytes(input), from, to).data);
+    },
+    oggVorbisToWav(input) {
+      return decodeMediaBytes(media.call("ogg_vorbis_to_wav", bytes(input)).data);
+    },
+    oggFlacToWav(input) {
+      return decodeMediaBytes(media.call("ogg_flac_to_wav", bytes(input)).data);
+    },
+    wavToOggFlac(input) {
+      return decodeMediaBytes(media.call("wav_to_ogg_flac", bytes(input)).data);
+    },
+    oggSpeexToWav(input) {
+      return decodeMediaBytes(media.call("ogg_speex_to_wav", bytes(input)).data);
+    },
+    wavToOggVorbis(input) {
+      return decodeMediaBytes(media.call("wav_to_ogg_vorbis", bytes(input)).data);
+    },
+    w64ToWav(input) {
+      return decodeMediaBytes(media.call("w64_to_wav", bytes(input)).data);
+    },
+    wavToW64(input) {
+      return decodeMediaBytes(media.call("wav_to_w64", bytes(input)).data);
+    },
+    aiffToWav(input) {
+      return decodeMediaBytes(media.call("aiff_to_wav", bytes(input)).data);
+    },
+    wavToAiff(input) {
+      return decodeMediaBytes(media.call("wav_to_aiff", bytes(input)).data);
+    },
+    auToWav(input) {
+      return decodeMediaBytes(media.call("au_to_wav", bytes(input)).data);
+    },
+    wavpackToWav(input) {
+      return decodeMediaBytes(media.call("wavpack_to_wav", bytes(input)).data);
+    },
+    ttaToWav(input) {
+      return decodeMediaBytes(media.call("tta_to_wav", bytes(input)).data);
+    },
+    shortenToWav(input) {
+      return decodeMediaBytes(media.call("shorten_to_wav", bytes(input)).data);
+    },
+    qoaToWav(input) {
+      return decodeMediaBytes(media.call("qoa_to_wav", bytes(input)).data);
+    },
+    apeToWav(input) {
+      return decodeMediaBytes(media.call("ape_to_wav", bytes(input)).data);
+    },
+    mpc7ToWav(input) {
+      return decodeMediaBytes(media.call("mpc7_to_wav", bytes(input)).data);
+    },
+    mpc8ToWav(input) {
+      return decodeMediaBytes(media.call("mpc8_to_wav", bytes(input)).data);
+    },
+    alawToWav(input, { channels = 1, sampleRate = 8000 } = {}) {
+      if (![channels, sampleRate].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("channels and sampleRate must be positive 32-bit integers");
+      }
+      return decodeMediaBytes(media.call("alaw_to_wav", bytes(input), channels, sampleRate).data);
+    },
+    mulawToWav(input, { channels = 1, sampleRate = 8000 } = {}) {
+      if (![channels, sampleRate].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("channels and sampleRate must be positive 32-bit integers");
+      }
+      return decodeMediaBytes(media.call("mulaw_to_wav", bytes(input), channels, sampleRate).data);
+    },
+    wavToAlaw(input) {
+      return decodeMediaBytes(media.call("wav_to_alaw", bytes(input)).data);
+    },
+    wavToMulaw(input) {
+      return decodeMediaBytes(media.call("wav_to_mulaw", bytes(input)).data);
+    },
+    g722ToWav(input) {
+      return decodeMediaBytes(media.call("g722_to_wav", bytes(input)).data);
+    },
+    wavToG722(input) {
+      return decodeMediaBytes(media.call("wav_to_g722", bytes(input)).data);
+    },
+    g726ToWav(input, { bits = 4, sampleRate = 8000, littleEndian = false } = {}) {
+      if (![bits, sampleRate].every(value => Number.isInteger(value)) || bits < 2 || bits > 5 || sampleRate <= 0 || sampleRate > 0x7fffffff) {
+        throw new RangeError("bits must be 2..5 and sampleRate a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("g726_to_wav", bytes(input), bits, sampleRate, littleEndian ? 1 : 0).data);
+    },
+    wavToG726(input, { bits = 4, littleEndian = false } = {}) {
+      if (!Number.isInteger(bits) || bits < 2 || bits > 5) {
+        throw new RangeError("bits must be 2..5");
+      }
+      return decodeMediaBytes(media.call("wav_to_g726", bytes(input), bits, littleEndian ? 1 : 0).data);
+    },
+    gsmToWav(input, { sampleRate = 8000, wav49 = false } = {}) {
+      if (!Number.isInteger(sampleRate) || sampleRate <= 0 || sampleRate > 0x7fffffff) {
+        throw new RangeError("sampleRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("gsm_to_wav", bytes(input), sampleRate, wav49 ? 1 : 0).data);
+    },
+    wavToGsm(input, { wav49 = false } = {}) {
+      return decodeMediaBytes(media.call("wav_to_gsm", bytes(input), wav49 ? 1 : 0).data);
+    },
+    dfpwmToWav(input, { sampleRate = 48000 } = {}) {
+      if (!Number.isInteger(sampleRate) || sampleRate <= 0 || sampleRate > 0x7fffffff) {
+        throw new RangeError("sampleRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("dfpwm_to_wav", bytes(input), sampleRate).data);
+    },
+    wavToDfpwm(input) {
+      return decodeMediaBytes(media.call("wav_to_dfpwm", bytes(input)).data);
+    },
+    sbcToWav(input) {
+      return decodeMediaBytes(media.call("sbc_to_wav", bytes(input)).data);
+    },
+    wavToSbc(input, { msbc = false } = {}) {
+      return decodeMediaBytes(media.call("wav_to_sbc", bytes(input), msbc ? 1 : 0).data);
+    },
+    aptxToWav(input, { sampleRate = 44100 } = {}) {
+      if (!Number.isInteger(sampleRate) || sampleRate <= 0 || sampleRate > 0x7fffffff) {
+        throw new RangeError("sampleRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("aptx_to_wav", bytes(input), sampleRate).data);
+    },
+    wavToAptx(input) {
+      return decodeMediaBytes(media.call("wav_to_aptx", bytes(input)).data);
+    },
+    s302mToWav(input) {
+      return decodeMediaBytes(media.call("s302m_to_wav", bytes(input)).data);
+    },
+    wavToS302m(input, { bits = 24 } = {}) {
+      if (!Number.isInteger(bits) || ![16, 20, 24].includes(bits)) {
+        throw new RangeError("S302M bits must be 16, 20 or 24");
+      }
+      return decodeMediaBytes(media.call("wav_to_s302m", bytes(input), bits).data);
+    },
+    blurayLpcmToWav(input) {
+      return decodeMediaBytes(media.call("bluray_lpcm_to_wav", bytes(input)).data);
+    },
+    wavToBlurayLpcm(input, { bits = 24 } = {}) {
+      if (!Number.isInteger(bits) || ![16, 24].includes(bits)) {
+        throw new RangeError("Blu-ray LPCM bits must be 16 or 24");
+      }
+      return decodeMediaBytes(media.call("wav_to_bluray_lpcm", bytes(input), bits).data);
+    },
+    daudToWav(input, { channels = 6, sampleRate = 96000 } = {}) {
+      if (![channels, sampleRate].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("channels and sampleRate must be positive 32-bit integers");
+      }
+      return decodeMediaBytes(media.call("daud_to_wav", bytes(input), channels, sampleRate).data);
+    },
+    wavToDaud(input) {
+      return decodeMediaBytes(media.call("wav_to_daud", bytes(input)).data);
+    },
+    planarS16leToWav(input, { channels = 2, sampleRate = 48000 } = {}) {
+      if (![channels, sampleRate].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("channels and sampleRate must be positive 32-bit integers");
+      }
+      return decodeMediaBytes(media.call("planar_s16le_to_wav", bytes(input), channels, sampleRate).data);
+    },
+    planarS16beToWav(input, { channels = 2, sampleRate = 48000 } = {}) {
+      if (![channels, sampleRate].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("channels and sampleRate must be positive 32-bit integers");
+      }
+      return decodeMediaBytes(media.call("planar_s16be_to_wav", bytes(input), channels, sampleRate).data);
+    },
+    wavToTta(input) {
+      return decodeMediaBytes(media.call("wav_to_tta", bytes(input)).data);
+    },
+    wavToWavpack(input) {
+      return decodeMediaBytes(media.call("wav_to_wavpack", bytes(input)).data);
+    },
+    wavToQoa(input) {
+      return decodeMediaBytes(media.call("wav_to_qoa", bytes(input)).data);
+    },
+    roqDpcmToWav(input, { channels = 2, sampleRate = 48000 } = {}) {
+      if (![channels, sampleRate].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff) || channels < 1 || channels > 2) {
+        throw new RangeError("channels must be 1 or 2 and sampleRate a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("roq_dpcm_to_wav", bytes(input), channels, sampleRate).data);
+    },
+    wavToRoqDpcm(input) {
+      return decodeMediaBytes(media.call("wav_to_roq_dpcm", bytes(input)).data);
+    },
+    wavToAdpcmWav(input, { codec = "adpcm_ima_wav", blockSize = 1024 } = {}) {
+      if (!Number.isInteger(blockSize) || blockSize < 32 || blockSize > 8192 || (blockSize & (blockSize - 1)) !== 0) {
+        throw new RangeError("blockSize must be a power of two from 32 to 8192");
+      }
+      return decodeMediaBytes(media.call("wav_to_adpcm_wav", bytes(input), codec, blockSize).data);
+    },
+    adpcmWavToWav(input) {
+      return decodeMediaBytes(media.call("adpcm_wav_to_wav", bytes(input)).data);
+    },
+    wavToMp3(input, { bitRate = 128000 } = {}) {
+      if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
+        throw new RangeError("bitRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("wav_to_mp3", bytes(input), bitRate).data);
+    },
+    wavToMp2(input, { bitRate = 192000 } = {}) {
+      if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
+        throw new RangeError("bitRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("wav_to_mp2", bytes(input), bitRate).data);
+    },
+    mlpToWav(input) {
+      return decodeMediaBytes(media.call("mlp_to_wav", bytes(input)).data);
+    },
+    truehdToWav(input) {
+      return decodeMediaBytes(media.call("truehd_to_wav", bytes(input)).data);
+    },
+    g7231ToWav(input) {
+      return decodeMediaBytes(media.call("g7231_to_wav", bytes(input)).data);
+    },
+    dsfToWav(input) {
+      return decodeMediaBytes(media.call("dsf_to_wav", bytes(input)).data);
+    },
+    dffToWav(input) {
+      return decodeMediaBytes(media.call("dff_to_wav", bytes(input)).data);
+    },
+    wavToAu(input) {
+      return decodeMediaBytes(media.call("wav_to_au", bytes(input)).data);
+    },
+    y4mDecode(input) {
+      const { info, frames } = media.call("y4m_decode", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
+    y4mEncode(frames, { width, height, pixelFormat = "yuv420p", frameRateNum = 25, frameRateDen = 1 }) {
+      positiveDimensions(width, height);
+      if (![frameRateNum, frameRateDen].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("Y4M frame rate must be positive 32-bit integers");
+      }
+      const { data } = media.call(
+        "y4m_encode", concatFrames(frames), pixelFormat, width, height, frameRateNum, frameRateDen,
+      );
+      return decodeMediaBytes(data);
+    },
+    ivfDecode(input) {
+      const { info, frames } = media.call("ivf_decode", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
+    ivfEncode(frames, { codec, width, height, timeBaseNum = 1, timeBaseDen = 30 }) {
+      positiveDimensions(width, height);
+      if (!Array.isArray(frames) || frames.length === 0) {
+        throw new TypeError("Expected a non-empty array of IVF packets");
+      }
+      if (![timeBaseNum, timeBaseDen].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("IVF time base must be positive 32-bit integers");
+      }
+      const entries = frames.map((frame, index) => {
+        const packet = frame instanceof Uint8Array || frame instanceof ArrayBuffer
+          ? bytes(frame) : bytes(frame.data);
+        const pts = frame instanceof Uint8Array || frame instanceof ArrayBuffer ? index : (frame.pts ?? index);
+        if (!Number.isSafeInteger(pts)) throw new RangeError("IVF pts must be a safe integer");
+        return { packet, pts };
+      });
+      const total = entries.reduce((sum, entry) => sum + 4 + entry.packet.length, 0);
+      const packed = new Uint8Array(total);
+      const view = new DataView(packed.buffer);
+      let offset = 0;
+      for (const entry of entries) {
+        view.setUint32(offset, entry.packet.length, true);
+        packed.set(entry.packet, offset + 4);
+        offset += 4 + entry.packet.length;
+      }
+      const { data } = media.call(
+        "ivf_encode", codec, width, height, timeBaseNum, timeBaseDen,
+        entries.map(entry => String(entry.pts)).join(","), packed,
+      );
+      return decodeMediaBytes(data);
+    },
+    mpegAudioToWav(input) {
+      return decodeMediaBytes(media.call("mpeg_audio_to_wav", bytes(input)).data);
     },
     wavToFlac(input) {
       return decodeMediaBytes(media.call("wav_to_flac", bytes(input)).data);

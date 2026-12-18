@@ -53,6 +53,15 @@ pub fn decode(data : Bytes) -> (Json, BytesView) raise {
     let decoder = @image.gif_decoder_new()
     let pixels = require(decoder.decode(packets[0]))
     (image_info("gif", gif.width(), gif.height(), "bgra"), pixels[:])
+  } else if data.has_prefix(b"\xff\xd8") {
+    let image = require(@image.av_mjpeg_decode(data))
+    let pixels : Array[Byte] = []
+    for plane in image.planes { pixels.append(plane.to_array()) }
+    let format = if @format_decode.av_jpegls_probe(data) > 0 { "jpegls" } else { "jpeg" }
+    (
+      image_info(format, image.width, image.height, image.pix_fmt),
+      Bytes::from_array(pixels)[:],
+    )
   } else if data.has_prefix(b"BM") {
     let image = require(@image.av_bmp_decode(data))
     let pixels = with_palette(image.pixels, image.palette, image.pix_fmt)
@@ -150,6 +159,8 @@ pub fn encode_image(
       }
       require(@encoder.av_qoi_encode(image))
     }
+    "jpeg" | "mjpeg" =>
+      require(@encoder.av_mjpeg_encode(width, height, data, format=pixel_format))
     "bmp" => require(@encoder.av_bmp_encode(data, width, height, pixel_format))
     "pcx" =>
       require(
@@ -357,4 +368,64 @@ pub fn decode_ogg_theora_frame(data : Bytes, index : Int) -> (Json, Bytes) raise
     }
   }
   fail("restricted: Theora frame index is outside the stream")
+}
+
+///|
+/// Decode an MPEG audio elementary stream to signed 16-bit WAV.
+pub fn mpeg_audio_to_wav(data : Bytes) -> Bytes raise {
+  let track = require(@format_shared.av_mp3_open(data))
+  let decoder = @audio_decode.new_mp3_decoder()
+  let samples : Array[Byte] = []
+  for frame in track.frames {
+    let start = frame.pos.to_int()
+    let pcm = require(decoder.decode_frame(data[start:start + frame.size].to_owned()))
+    guard pcm.sample_rate == track.sample_rate && pcm.channels == track.channels else {
+      fail("restricted: MPEG audio stream parameters change")
+    }
+    samples.append(pcm.pcm_bytes().to_array())
+  }
+  guard !samples.is_empty() else { fail("restricted: MPEG audio stream has no frames") }
+  encode_wav(track.channels, track.sample_rate, 16, Bytes::from_array(samples))
+}
+
+///|
+/// Decode an image with an explicitly specified format.
+pub fn decode_image_as(data : Bytes, format : String) -> (Json, BytesView) raise {
+  if format == "tga" {
+    let image = require(@image.av_targa_decode(data))
+    let pixels = with_palette(image.data, image.palette, image.pix_fmt)
+    return (image_info("tga", image.width, image.height, image.pix_fmt), pixels[:])
+  }
+  let (info, pixels) = decode(data)
+  guard info is Object(fields) && fields.get("format") is Some(String(found)) && found == format else {
+    fail("restricted: input does not match the selected image format")
+  }
+  (info, pixels)
+}
+
+///|
+/// Decode a single Ogg Vorbis stream to signed 16-bit WAV.
+pub fn ogg_vorbis_to_wav(data : Bytes) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_vorbis_open(data))
+  let decoder = require(@audio_decode.vorbis_decoder_new(stream.id_header, stream.setup_header))
+  let planes = require(decoder.decode_stream_trimmed(
+    stream.packets.map(packet => packet.data), stream.total_samples,
+  ))
+  guard planes.length() == stream.channels && !planes.is_empty() else {
+    fail("restricted: invalid Vorbis channel data")
+  }
+  let frames = planes[0].length()
+  guard frames <= (0x7fffffff - 44) / (2 * stream.channels) else {
+    fail("restricted: decoded audio exceeds WAV capacity")
+  }
+  for plane in planes {
+    guard plane.length() == frames else { fail("restricted: inconsistent Vorbis channel data") }
+  }
+  let pcm = Bytes::makei(frames * stream.channels * 2, i => {
+    let channel = (i / 2) % stream.channels
+    let frame = i / (2 * stream.channels)
+    let sample = (planes[channel][frame] * 32768.0).round().to_int().clamp(min=-32768, max=32767)
+    (sample >> (8 * (i % 2))).to_byte()
+  })
+  encode_wav(stream.channels, stream.sample_rate, 16, pcm)
 }

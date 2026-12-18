@@ -1,0 +1,163 @@
+///|
+/// White-box round-trip tests for the file/elementary-stream audio encoders.
+
+///|
+fn aenc_test_pcm(frames : Int32, channels : Int32) -> Bytes {
+  let out : Array[Byte] = []
+  for i in 0..<(frames * channels) {
+    let phase = (i * 41) % 2400
+    let v = if phase < 1200 { phase - 600 } else { 600 - (phase - 1200) }
+    let s = v * 3
+    out.push((s & 0xff).to_byte())
+    out.push(((s >> 8) & 0xff).to_byte())
+  }
+  Bytes::from_array(out)
+}
+
+///|
+fn aenc_test_data(wav : Bytes) -> Bytes {
+  wav[44:].to_owned()
+}
+
+///|
+test "encoders: TTA and WavPack are lossless round trips" {
+  let pcm = aenc_test_pcm(400, 2)
+  let wav = encode_wav(2, 8000, 16, pcm)
+  // TTA: stereo 8 kHz, 16-bit.
+  let tta = wav_to_tta(wav)
+  assert_true(tta.has_prefix(b"TTA1"))
+  let tta_back = tta_to_wav(tta)
+  assert_eq(tta_back.length(), 44 + 400 * 2 * 2)
+  assert_eq(aenc_test_data(tta_back), pcm)
+  let tta8wav = encode_wav(1, 8000, 8, Bytes::makei(400, i => ((i * 7) & 0xff).to_byte()))
+  let tta8 = wav_to_tta(tta8wav)
+  assert_eq(aenc_test_data(tta_to_wav(tta8)), aenc_test_data(tta8wav))
+  // WavPack: stereo 16-bit and mono 32-bit.
+  let wv = wav_to_wavpack(wav)
+  assert_true(wv.length() > 4)
+  let wv_back = wavpack_to_wav(wv)
+  assert_eq(wv_back.length(), 44 + 400 * 2 * 2)
+  assert_eq(aenc_test_data(wv_back), pcm)
+  let pcm32 : Array[Byte] = Array::makei(400 * 4, i => {
+    let idx = i / 4
+    let phase = (idx * 41) % 2400
+    let v = if phase < 1200 { phase - 600 } else { 600 - (phase - 1200) }
+    let s = v * 50000
+    ((s >> (8 * (i % 4))) & 0xff).to_byte()
+  })
+  let wav32 = encode_wav(1, 8000, 32, Bytes::from_array(pcm32))
+  let wv32 = wav_to_wavpack(wav32)
+  assert_eq(aenc_test_data(wavpack_to_wav(wv32)), Bytes::from_array(pcm32))
+  // TTA rejects 32-bit input.
+  try wav_to_tta(wav32) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 32-bit TTA input to be rejected")
+  }
+}
+
+///|
+test "encoders: QOA file round trip is lossy but keeps length" {
+  let pcm = aenc_test_pcm(500, 1)
+  let wav = encode_wav(1, 8000, 16, pcm)
+  let qoa = wav_to_qoa(wav)
+  assert_true(qoa.has_prefix(b"qoaf"))
+  let back = qoa_to_wav(qoa)
+  assert_eq(back.length(), 44 + 500 * 2)
+  let mut signal = 0.0
+  let mut noise = 0.0
+  for i in 0..<500 {
+    let want = (pcm[i * 2].to_int() | (pcm[i * 2 + 1].to_int() << 8)) << 16 >> 16
+    let got = (back[44 + i * 2].to_int() | (back[45 + i * 2].to_int() << 8)) << 16 >> 16
+    signal = signal + want.to_double() * want.to_double()
+    let diff = (want - got).to_double()
+    noise = noise + diff * diff
+  }
+  // 16-bit QOA should be within 20 dB of the source: noise under 1% energy.
+  assert_true(noise < signal / 100.0)
+}
+
+///|
+test "encoders: RoQ DPCM chunks round trip with 735-frame padding" {
+  let pcm = aenc_test_pcm(100, 2)
+  let wav = encode_wav(2, 8000, 16, pcm)
+  let raw = wav_to_roq_dpcm(wav)
+  assert_true(raw.length() > 8)
+  assert_eq(raw[0].to_int(), 0x21)
+  assert_eq(raw[1], b'\x10')
+  let back = roq_dpcm_to_wav(raw, 2, 8000)
+  // One 735-frame chunk is produced and zero padded.
+  assert_eq(back.length(), 44 + 735 * 2 * 2)
+  // Mono also round-trips to a whole chunk.
+  let mono = encode_wav(1, 8000, 16, aenc_test_pcm(100, 1))
+  let raw_mono = wav_to_roq_dpcm(mono)
+  assert_eq(raw_mono[0].to_int(), 0x20)
+  assert_eq(roq_dpcm_to_wav(raw_mono, 1, 8000).length(), 44 + 735 * 2)
+  // Invalid channels are rejected.
+  try roq_dpcm_to_wav(raw, 3, 8000) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel RoQ DPCM to be rejected")
+  }
+}
+
+///|
+test "encoders: ADPCM WAV round trip for IMA, MS and Yamaha" {
+  let pcm = aenc_test_pcm(400, 2)
+  let wav = encode_wav(2, 8000, 16, pcm)
+  for codec in ["adpcm_ima_wav", "adpcm_ms", "adpcm_yamaha"] {
+    for block in [256, 1024] {
+      let coded = wav_to_adpcm_wav(wav, codec, block)
+      assert_true(coded.has_prefix(b"RIFF"))
+      assert_eq(coded[8:12], b"WAVE")
+      let decoded = adpcm_wav_to_wav(coded)
+      assert_eq(decoded.length(), 44 + 400 * 2 * 2)
+      let mut energy = 0
+      for b in aenc_test_data(decoded) {
+        if b != 0 {
+          energy += 1
+        }
+      }
+      assert_true(energy > 0)
+    }
+  }
+  // Unknown codec and invalid block sizes are rejected.
+  try wav_to_adpcm_wav(wav, "adpcm_unknown", 1024) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unknown ADPCM codec to be rejected")
+  }
+  try wav_to_adpcm_wav(wav, "adpcm_ms", 1000) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-power-of-two block size to be rejected")
+  }
+}
+
+///|
+test "encoders: MP2 and MP3 elementary streams decode" {
+  let pcm = aenc_test_pcm(3 * 1152, 2)
+  let wav = encode_wav(2, 44100, 16, pcm)
+  // MP2 at 192 kbit/s: three frames of 1152 samples decode back at full length.
+  let mp2 = wav_to_mp2(wav, 192000)
+  assert_true(mp2.length() > 100)
+  let mp2_wav = mpeg_audio_to_wav(mp2)
+  assert_eq(mp2_wav.length(), 44 + 3 * 1152 * 2 * 2)
+  // MP3 at 128 kbit/s: framed stream decodes, with encoder/decoder delay.
+  let mp3 = wav_to_mp3(wav, 128000)
+  assert_true(mp3.length() > 100)
+  let mp3_wav = mpeg_audio_to_wav(mp3)
+  assert_true(mp3_wav.length() > 44 + 2 * 1152 * 2 * 2)
+  // Unsupported configurations fail cleanly.
+  try wav_to_mp3(wav, 12345) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid MP3 bitrate to be rejected")
+  }
+  try wav_to_mp2(wav, 12345) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid MP2 bitrate to be rejected")
+  }
+}
+

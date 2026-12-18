@@ -1,0 +1,251 @@
+///|
+/// White-box tests for the PCM container wiring (VOC / PVF / EPAF / SVX).
+
+///|
+fn pc_aenc_wav_data(wav : Bytes) -> (Int32, Int32, Int32, Int32, Bytes) {
+  // (channels, rate, bits, format_tag, payload)
+  let ch = wav[22].to_int() | (wav[23].to_int() << 8)
+  let rate = wav[24].to_int() | (wav[25].to_int() << 8) |
+    (wav[26].to_int() << 16) | (wav[27].to_int() << 24)
+  let bits = wav[34].to_int() | (wav[35].to_int() << 8)
+  let fmt = wav[20].to_int() | (wav[21].to_int() << 8)
+  let mut pos = 12
+  let mut payload = b""
+  while pos + 8 <= wav.length() {
+    let id = wav[pos:pos + 4]
+    let size = wav[pos + 4].to_int() | (wav[pos + 5].to_int() << 8) |
+      (wav[pos + 6].to_int() << 16) | (wav[pos + 7].to_int() << 24)
+    if id == b"data"[:] {
+      payload = wav[pos + 8:pos + 8 + size].to_owned()
+    }
+    pos += 8 + size + (size & 1)
+  }
+  (ch, rate, bits, fmt, payload)
+}
+
+///|
+fn pc_pvf(channels : Int, rate : Int, s16be : Bytes) -> Bytes {
+  let head = "PVF1\n\{channels} \{rate} 16\n"
+  let out : Array[Byte] = []
+  for c in head {
+    out.push(c.to_int().to_byte())
+  }
+  for b in s16be {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+fn pc_s16be(v : Int32) -> (Byte, Byte) {
+  let u = v & 0xffff
+  ((u >> 8).to_byte(), (u & 0xff).to_byte())
+}
+
+///|
+test "pcm containers: PVF big-endian PCM becomes little-endian WAV" {
+  let body : Array[Byte] = []
+  for v in [1, -1, 1234, -1234, 32767, -32768, 258] {
+    let (hi, lo) = pc_s16be(v)
+    body.push(hi)
+    body.push(lo)
+  }
+  let wav = pvf_to_wav(pc_pvf(1, 8000, Bytes::from_array(body)))
+  let (ch, rate, bits, fmt, payload) = pc_aenc_wav_data(wav)
+  assert_eq(ch, 1)
+  assert_eq(rate, 8000)
+  assert_eq(bits, 16)
+  assert_eq(fmt, 1)
+  assert_eq(payload.length(), 14)
+  // s16be 0x0001 -> s16le bytes (1, 0)
+  assert_eq(payload[0].to_int(), 1)
+  assert_eq(payload[1].to_int(), 0)
+  // s16be 0xffff -> s16le bytes (255, 255)
+  assert_eq(payload[2].to_int(), 255)
+  assert_eq(payload[3].to_int(), 255)
+}
+
+///|
+test "pcm containers: VOC rate header and rejection paths" {
+  // A VOC header (magic + le16(26) + 4 reserved bytes) followed by one
+  // type-9 block with a 12-byte sound header (rate 8000, mono, tag 0
+  // pcm_u8) and 4 samples.
+  let rate = 8000
+  let out : Array[Byte] = []
+  let magic = "Creative Voice File\x1a"
+  for c in magic {
+    out.push(c.to_int().to_byte())
+  }
+  out.push(26) // header size, little-endian u16
+  out.push(0)
+  for i in 0..<4 {
+    out.push(b'\x00')
+  }
+  out.push(9)
+  out.push(16)
+  out.push(0)
+  out.push(0)
+  out.push(rate.to_byte())
+  out.push(((rate >> 8) & 0xff).to_byte())
+  out.push(((rate >> 16) & 0xff).to_byte())
+  out.push(0)
+  out.push(0) // unused field
+  out.push(1) // channels
+  out.push(0) // codec tag 0 = pcm_u8, little-endian u16
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  for i in 0..<4 {
+    out.push((100 + i).to_byte())
+  }
+  let wav = voc_to_wav(Bytes::from_array(out))
+  let (ch, wrate, bits, fmt, payload) = pc_aenc_wav_data(wav)
+  assert_eq(ch, 1)
+  assert_eq(wrate, rate)
+  assert_eq(bits, 16)
+  assert_eq(fmt, 1)
+  assert_eq(payload.length(), 8)
+  // pcm_u8 100 -> (100-128)<<8 = -7168 -> s16le bytes (0x00, 0xE4)
+  assert_eq(payload[0].to_int(), 0)
+  assert_eq(payload[1].to_int(), 228)
+  // Garbage headers are rejected.
+  try voc_to_wav(b"Creative Voice File") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated VOC header to be rejected")
+  }
+  try pvf_to_wav(b"PVF1\n") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated PVF header to be rejected")
+  }
+  try epaf_to_wav(b"fap ") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated EPAF header to be rejected")
+  }
+  try svx_to_wav(b"FORM") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated SVX header to be rejected")
+  }
+}
+
+///|
+test "pcm containers: SDS and WSD reject empty inputs" {
+  try sds_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected an empty SDS to be rejected")
+  }
+  try wsd_to_wav(b"WSD ") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated WSD to be rejected")
+  }
+}
+
+///|
+test "pcm containers: SWF audio rejects garbage and empty streams" {
+  try swf_audio_to_wav(b"FWS") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated SWF to be rejected")
+  }
+  try swf_audio_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected an empty SWF to be rejected")
+  }
+}///|
+/// White-box tests for the PCM container wiring (VOC / PVF / EPAF / SVX).
+
+///|
+fn pc_be32(v : Int32, out : Array[Byte]) -> Unit {
+  out.push(((v >> 24) & 0xff).to_byte())
+  out.push(((v >> 16) & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+  out.push((v & 0xff).to_byte())
+}
+
+///|
+test "pcm containers: sound-only SIFF decodes unsigned PCM" {
+  let rate = 8000
+  let out : Array[Byte] = []
+  let head = "SIFF"
+  for c in head {
+    out.push(c.to_int().to_byte())
+  }
+  pc_be32(36 + 5, out)
+  let soun = "SOUN"
+  for c in soun {
+    out.push(c.to_int().to_byte())
+  }
+  let shdr = "SHDR"
+  for c in shdr {
+    out.push(c.to_int().to_byte())
+  }
+  pc_be32(8, out)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push(0)
+  out.push((rate & 0xff).to_byte())
+  out.push(((rate >> 8) & 0xff).to_byte())
+  out.push(8)
+  out.push(0)
+  let body = "BODY"
+  for c in body {
+    out.push(c.to_int().to_byte())
+  }
+  pc_be32(5, out)
+  for v in [128, 129, 127, 255, 0] {
+    out.push(v.to_byte())
+  }
+  let wav = siff_audio_to_wav(Bytes::from_array(out))
+  let (ch, wrate, bits, fmt, payload) = pc_aenc_wav_data(wav)
+  assert_eq(ch, 1)
+  assert_eq(wrate, rate)
+  assert_eq(bits, 16)
+  assert_eq(fmt, 1)
+  assert_eq(payload.length(), 10)
+  // unsigned 128 is the zero point
+  assert_eq(payload[0].to_int(), 0)
+  assert_eq(payload[1].to_int(), 0)
+  // unsigned 255 -> (255-128)<<8 = 0x7F00 -> s16le (0, 127)
+  assert_eq(payload[6].to_int(), 0)
+  assert_eq(payload[7].to_int(), 127)
+  // unsigned 0 -> (0-128)<<8 = 0x8000 -> s16le (0, 128)
+  assert_eq(payload[8].to_int(), 0)
+  assert_eq(payload[9].to_int(), 128)
+  try siff_audio_to_wav(b"SIFF") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated SIFF to be rejected")
+  }
+}
+///|
+test "pcm containers: LXF without audio packets is rejected" {
+  try lxf_audio_to_wav(b"LEITCH") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated LXF to be rejected")
+  }
+}///|
+/// White-box tests for the PCM container wiring (VOC / PVF / EPAF / SVX).
+
+///|
+test "pcm containers: VQA rejects truncated and video-only inputs" {
+  try wsvqa_audio_to_wav(b"FORM") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected a truncated VQA to be rejected")
+  }
+  try wsvqa_audio_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected an empty VQA to be rejected")
+  }
+}
