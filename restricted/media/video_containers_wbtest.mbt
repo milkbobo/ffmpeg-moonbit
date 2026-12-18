@@ -629,3 +629,98 @@ test "mjpeg_decode_frames splits concatenated JPEG frames and rejects changes" {
     _ => fail("expected truncated MJPEG rejection")
   }
 }
+
+///|
+let tiff_pages_fixture_b64 = "SUkqAAgAAAAJAAABAwABAAAACAAAAAEBAwABAAAACAAAAAIBAwABAAAACAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAegAAABUBAwABAAAAAQAAABYBBAABAAAACAAAABcBBAABAAAAQAAAALoAAAAAAwYJDA8SFRgbHiEkJyotMDM2OTw/QkVIS05RVFdaXWBjZmlsb3J1eHt+gYSHio2Qk5aZnJ+ipairrrG0t7q9CQAAAQMAAQAAAAgAAAABAQMAAQAAAAgAAAACAQMAAQAAAAgAAAADAQMAAQAAAAEAAAAGAQMAAQAAAAEAAAARAQQAAQAAACwBAAAVAQMAAQAAAAEAAAAWAQQAAQAAAAgAAAAXAQQAAQAAAEAAAAAAAAAA//z59vPw7ern5OHe29jV0s/MycbDwL26t7SxrquopaKfnJmWk5CNioeEgX57eHVyb2xpZmNgXVpXVFFOS0hFQg=="
+
+///|
+test "tiff_decode_pages decodes IFD chain pages and rejects malformed chains" {
+  let tif = @base64.decode(tiff_pages_fixture_b64) catch {
+    _ => fail("invalid multi-page TIFF fixture")
+  }
+  let (info, frames) = tiff_decode_pages(tif)
+  assert_eq(
+    info.stringify(),
+    "{\"format\":\"tiff\",\"page_count\":2,\"pages\":[{\"width\":8,\"height\":8,\"pixel_format\":\"gray8\"},{\"width\":8,\"height\":8,\"pixel_format\":\"gray8\"}]}",
+  )
+  assert_eq(frames.length(), 2)
+  assert_eq(frames[0].length(), 64)
+  assert_eq(frames[1].length(), 64)
+  for i in 0..<64 {
+    assert_eq(frames[0][i].to_int(), i * 3)
+    assert_eq(frames[1][i].to_int(), 255 - i * 3)
+  }
+  // Single-image decode returns the first page with the same pixels.
+  let (single_info, single_data) = decode(tif)
+  guard single_info is { "format": "tiff", .. } else {
+    fail("unexpected single-page TIFF info")
+  }
+  assert_eq(single_data.to_owned(), frames[0])
+  // Patch page 2 to 4x4 so pages may differ in dimensions.
+  let mix = tif.to_array()
+  mix[196] = (4).to_byte()
+  mix[197] = (0).to_byte()
+  mix[208] = (4).to_byte()
+  mix[209] = (0).to_byte()
+  mix[280] = (4).to_byte()
+  mix[281] = (0).to_byte()
+  mix[282] = (0).to_byte()
+  mix[283] = (0).to_byte()
+  mix[292] = (16).to_byte()
+  mix[293] = (0).to_byte()
+  mix[294] = (0).to_byte()
+  mix[295] = (0).to_byte()
+  let (mix_info, mix_frames) = tiff_decode_pages(Bytes::from_array(mix))
+  assert_eq(
+    mix_info.stringify(),
+    "{\"format\":\"tiff\",\"page_count\":2,\"pages\":[{\"width\":8,\"height\":8,\"pixel_format\":\"gray8\"},{\"width\":4,\"height\":4,\"pixel_format\":\"gray8\"}]}",
+  )
+  assert_eq(mix_frames.length(), 2)
+  assert_eq(mix_frames[1].length(), 16)
+  // A next IFD offset pointing backwards (cycle) is rejected.
+  let cycle = tif.to_array()
+  cycle[296] = (186).to_byte()
+  cycle[297] = (0).to_byte()
+  cycle[298] = (0).to_byte()
+  cycle[299] = (0).to_byte()
+  try tiff_decode_pages(Bytes::from_array(cycle)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected cyclic TIFF IFD chain rejection")
+  }
+  // A next IFD offset of zero ends the chain after one page.
+  let one = tif.to_array()
+  one[118] = (0).to_byte()
+  one[119] = (0).to_byte()
+  one[120] = (0).to_byte()
+  one[121] = (0).to_byte()
+  let (_, one_frames) = tiff_decode_pages(Bytes::from_array(one))
+  assert_eq(one_frames.length(), 1)
+  // An out-of-range IFD offset is rejected.
+  let large = tif.to_array()
+  large[118] = (0xFF).to_byte()
+  large[119] = (0xFF).to_byte()
+  large[120] = (0).to_byte()
+  large[121] = (0).to_byte()
+  try tiff_decode_pages(Bytes::from_array(large)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected out-of-range TIFF IFD offset rejection")
+  }
+  // Junk, empty and truncated inputs are rejected.
+  try tiff_decode_pages(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk TIFF rejection")
+  }
+  try tiff_decode_pages(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty TIFF rejection")
+  }
+  try tiff_decode_pages(tif[:100].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated TIFF rejection")
+  }
+}

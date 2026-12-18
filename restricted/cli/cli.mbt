@@ -28,6 +28,7 @@ pub fn run() -> Unit raise {
       println("restricted lxf-decode-frames INPUT.lxf OUTPUT_PREFIX")
       println("restricted wsvqa-decode-frames INPUT.vqa OUTPUT_PREFIX")
       println("restricted mjpeg-decode-frames INPUT.mjpeg OUTPUT_PREFIX")
+      println("restricted tiff-decode-pages INPUT.tif OUTPUT_PREFIX")
       println("restricted ogg-theora-remux INPUT.ogv OUTPUT.ogv [KEY=VALUE ...]")
       println(
         "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT [QUALITY]",
@@ -300,6 +301,11 @@ pub fn run() -> Unit raise {
     }
     [_, "mjpeg-decode-frames", input, output] => {
       let (info, frames) = @media.mjpeg_decode_frames(@fs.read_file_to_bytes(input))
+      write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
+    [_, "tiff-decode-pages", input, output] => {
+      let (info, frames) = @media.tiff_decode_pages(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".raw")
       println(info.stringify())
     }

@@ -1714,3 +1714,11 @@ pub fn ff_mjpeg_decode_frames(data : String) -> String {
   }
   frames_output(info, frames)
 }
+///|
+#export_name("ff_tiff_decode_pages")
+pub fn ff_tiff_decode_pages(data : String) -> String {
+  let (info, frames) = @media.tiff_decode_pages(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}

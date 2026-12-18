@@ -256,7 +256,7 @@ fn TiffCtx::decode_strips(self : TiffCtx, frame : Array[Byte]) -> Unit raise {
 }
 
 ///|
-fn tiff_decode(data : Bytes) -> @shared.TiffImage raise {
+fn tiff_header(data : Bytes) -> (Bool, Int64) raise {
   if data.length() < 8 {
     raise TiffFailure("Invalid TIFF header")
   }
@@ -272,6 +272,25 @@ fn tiff_decode(data : Bytes) -> @shared.TiffImage raise {
   if off64 >= (data.length() - 14).to_int64() {
     raise TiffFailure("IFD offset is greater than image size")
   }
+  (le, off64)
+}
+
+///|
+/// Decode one TIFF page starting at the IFD offset `off`, returning the
+/// decoded picture and the next IFD offset from this IFD's header.
+fn tiff_decode_page(
+  data : Bytes,
+  le : Bool,
+  off : Int,
+) -> (@shared.TiffImage, Int) raise {
+  if off < 0 || off.to_int64() >= (data.length() - 14).to_int64() {
+    raise TiffFailure("IFD offset is greater than image size")
+  }
+  let entries = tiff_rd16(data, le, off)
+  if off + 2 + entries * 12 + 4 > data.length() {
+    raise TiffFailure("Invalid data")
+  }
+  let next = tiff_rd32(data, le, off + 2 + entries * 12).to_int()
   let s : TiffCtx = {
     data,
     le,
@@ -305,7 +324,7 @@ fn tiff_decode(data : Bytes) -> @shared.TiffImage raise {
     log2_cw: 0,
     log2_ch: 0,
   }
-  s.read_ifd(off64.to_int())
+  s.read_ifd(off)
   if s.is_dng {
     raise TiffFailure("DNG pictures are not supported")
   }
@@ -357,7 +376,7 @@ fn tiff_decode(data : Bytes) -> @shared.TiffImage raise {
       }
     }
   }
-  @shared.TiffImage::{
+  let image : @shared.TiffImage = {
     width: s.width,
     height: s.height,
     pix_fmt: s.pix_fmt,
@@ -365,6 +384,7 @@ fn tiff_decode(data : Bytes) -> @shared.TiffImage raise {
     palette: Bytes::from_array(palette),
     data: Bytes::from_array(frame),
   }
+  (image, next)
 }
 
 ///|
@@ -372,7 +392,49 @@ fn tiff_decode(data : Bytes) -> @shared.TiffImage raise {
 /// floating point and DNG files, and pictures over 128 MiB.
 pub fn av_tiff_decode(data : Bytes) -> Result[@shared.TiffImage, String] {
   try {
-    Ok(tiff_decode(data))
+    let (le, off64) = tiff_header(data)
+    let (image, _) = tiff_decode_page(data, le, off64.to_int())
+    Ok(image)
+  } catch {
+    TiffFailure(msg) => Err(msg)
+    _ => Err("Invalid data")
+  }
+}
+
+///|
+/// Decode every page of a multi-page TIFF along the IFD chain. The next IFD
+/// offset must strictly increase (preventing loops); up to 4096 pages are
+/// accepted. Refuses the same unsupported TIFF variants as `av_tiff_decode`.
+pub fn av_tiff_decode_pages(
+  data : Bytes,
+) -> Result[Array[@shared.TiffImage], String] {
+  try {
+    let (le, off64) = tiff_header(data)
+    let mut off = off64.to_int()
+    let mut last_off = -1
+    let pages : Array[@shared.TiffImage] = []
+    while true {
+      if off <= last_off {
+        raise TiffFailure("Non increasing TIFF IFD offset")
+      }
+      if pages.length() >= 4096 {
+        raise TiffFailure("Too many TIFF pages")
+      }
+      let (image, next) = tiff_decode_page(data, le, off)
+      pages.push(image)
+      last_off = off
+      if next == 0 {
+        break
+      }
+      if next <= last_off {
+        raise TiffFailure("Non increasing TIFF IFD offset")
+      }
+      if next.to_int64() >= (data.length() - 14).to_int64() {
+        raise TiffFailure("IFD offset is greater than image size")
+      }
+      off = next
+    }
+    Ok(pages)
   } catch {
     TiffFailure(msg) => Err(msg)
     _ => Err("Invalid data")
