@@ -54,10 +54,10 @@ pub fn wav_muxer_new(
   if companding != "" && (float || bits != 8 || big_endian) {
     return Err("EINVAL: A-law/mu-law requires 8-bit little-endian PCM")
   }
-  if float && bits != 32 {
-    return Err("EINVAL: IEEE float WAV requires 32-bit samples")
+  if float && bits != 32 && bits != 64 {
+    return Err("EINVAL: IEEE float WAV requires 32- or 64-bit samples")
   }
-  if bits != 8 && bits != 16 && bits != 24 && bits != 32 {
+  if !float && bits != 8 && bits != 16 && bits != 24 && bits != 32 {
     return Err("EINVAL: WAV muxer supports 8/16/24/32-bit PCM")
   }
   if big_endian && (rf64 || channels > 2 || channel_mask != 0U) {
@@ -78,7 +78,7 @@ pub fn wav_muxer_new(
     channels,
     bits,
     channel_mask,
-    extensible: channels > 2 || other_layout || wide,
+    extensible: channels > 2 || other_layout || wide || (float && bits == 64),
     float_samples: float,
     companding,
     rf64,

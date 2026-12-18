@@ -14,7 +14,8 @@
 ///   (Westwood IMA), GSM, G.722 and G.726LE decode to 16-bit WAV where
 ///   applicable. AIFC float64 is rejected with an explicit unsupported error.
 /// - `wav_to_aiff` : integer PCM 8/16/24/32-bit.
-/// - `au_to_wav`   : tags 1/2/3/4/5/27 (mulaw/s8/s16be/s24be/s32be/alaw).
+/// - `au_to_wav`   : tags 1/2/3/4/5/6/7/23/24/25/26/27/0x37323632
+///   (mulaw/s8/s16be/s24be/s32be/f32be/f64be/G.726LE/G.722/G.726LE/alaw).
 /// - `wav_to_au`   : integer PCM 8/16/24/32-bit.
 
 ///|
@@ -214,6 +215,50 @@ fn acw_float_wav_from_bits(
     @format_encode.wav_muxer_new(rate, channels, 32, float=true),
   )
   mux.write_float_samples(floats[:])
+  mux.finish()
+}
+
+///|
+/// Build a 64-bit IEEE-float WAV from raw float64 bits in `payload`.
+/// `big` selects the input byte order; the WAV is WAVE_FORMAT_EXTENSIBLE
+/// (format tag 3, 64-bit samples) with little-endian data.
+fn acw_float64_wav_from_bits(
+  payload : Bytes,
+  big : Bool,
+  rate : Int32,
+  channels : Int32,
+) -> Bytes raise {
+  let count = payload.length() / 8
+  let swapped : Array[Byte] = []
+  for i in 0..<count {
+    let base = i * 8
+    if big {
+      for j in 0..<8 {
+        swapped.push(payload[base + 7 - j])
+      }
+    } else {
+      for j in 0..<8 {
+        swapped.push(payload[base + j])
+      }
+    }
+  }
+  let mask : UInt32 = if channels == 1 {
+    0x4U
+  } else if channels == 2 {
+    0x3U
+  } else {
+    0U
+  }
+  let mux = require(
+    @format_encode.wav_muxer_new(
+      rate,
+      channels,
+      64,
+      channel_mask=mask,
+      float=true,
+    ),
+  )
+  mux.data.append(swapped[:])
   mux.finish()
 }
 
@@ -551,10 +596,58 @@ pub fn wav_to_aiff(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Convert a Sun/NeXT AU file (tags 1/2/3/4/5/27) to integer WAV.
+/// Convert a Sun/NeXT AU file (integer PCM, G.711, IEEE float32/float64,
+/// G.722 and G.726LE) to WAV. Float32/float64 become IEEE-float WAV; G.72x
+/// decodes to signed 16-bit WAV.
 pub fn au_to_wav(data : Bytes) -> Bytes raise {
   let demux = require(@format_decode.av_au_open(data))
   let codec = demux.format.codec
+  let packets : Array[(Int64, Int32)] = [for packet in demux.packets => (packet.pos, packet.size)]
+  let rate = demux.format.sample_rate
+  let channels = demux.format.channels
+  if codec == "pcm_f32be" {
+    let payload = acw_collect(data, packets)
+    let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
+    return acw_float_wav_from_bits(payload, true, rate, channels)
+  }
+  if codec == "pcm_f64be" {
+    let payload = acw_collect(data, packets)
+    let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
+    return acw_float64_wav_from_bits(payload, true, rate, channels)
+  }
+  if codec == "adpcm_g722" {
+    guard channels == 1 else { fail("au_to_wav: G.722 AU must be mono") }
+    let payload = acw_collect(data, packets)
+    let decoder = @audio_decode.g722_decoder_new()
+    let samples = decoder.decode(payload)
+    let want = demux.sample_count.to_int()
+    let trimmed = if want > 0 && want < samples.length() {
+      samples[:want].to_owned()
+    } else {
+      samples
+    }
+    guard !trimmed.is_empty() else {
+      fail("au_to_wav: G.722 stream has no samples")
+    }
+    return acw_wav_from_samples(trimmed, 16, rate, 1)
+  }
+  if codec == "adpcm_g726le" {
+    guard channels == 1 else { fail("au_to_wav: G.726 AU must be mono") }
+    let bits = demux.format.bits
+    let decoder = require(@audio_decode.g726_decoder_new(bits, little_endian=true))
+    let payload = acw_collect(data, packets)
+    let samples = decoder.decode(payload)
+    let want = demux.sample_count.to_int()
+    let trimmed = if want > 0 && want < samples.length() {
+      samples[:want].to_owned()
+    } else {
+      samples
+    }
+    guard !trimmed.is_empty() else {
+      fail("au_to_wav: G.726 stream has no samples")
+    }
+    return acw_wav_from_samples(trimmed, 16, rate, 1)
+  }
   match codec {
     "pcm_mulaw"
     | "pcm_s8"
@@ -563,21 +656,12 @@ pub fn au_to_wav(data : Bytes) -> Bytes raise {
     | "pcm_s32be"
     | "pcm_alaw" => ()
     other =>
-      fail("au_to_wav: unsupported AU encoding \{other} (only tags 1/2/3/4/5/27 are supported)")
-  }
-  let packets : Array[(Int64, Int32)] = []
-  for packet in demux.packets {
-    packets.push((packet.pos, packet.size))
+      fail("au_to_wav: unsupported AU encoding \{other}")
   }
   let payload = acw_collect(data, packets)
   let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
   let (samples, bits) = acw_decode_int_samples(payload, codec)
-  acw_wav_from_samples(
-    samples,
-    bits,
-    demux.format.sample_rate,
-    demux.format.channels,
-  )
+  acw_wav_from_samples(samples, bits, rate, channels)
 }
 
 ///|

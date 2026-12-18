@@ -549,3 +549,77 @@ test "wav_set_tags replaces, clears and validates RIFF INFO tags" {
     _ => fail("expected non-RIFF input to be rejected")
   }
 }
+
+
+///|
+fn test_au_raw(
+  tag : Int32,
+  rate : Int32,
+  channels : Int32,
+  payload : Bytes,
+) -> Bytes {
+  let out : Array[Byte] = []
+  test_tag(out, ".snd")
+  test_be32(out, 24)
+  test_be32(out, payload.length())
+  test_be32(out, tag)
+  test_be32(out, rate)
+  test_be32(out, channels)
+  for b in payload {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "au_to_wav: float32/float64 and G.72x encodings" {
+  let f32 = au_to_wav(
+    test_au_raw(6, 8000, 1, b"\x3f\x80\x00\x00\xbf\x00\x00\x00"),
+  )
+  let (ch, rate, bits, fmt, payload) = aenc_wav_data(f32)
+  assert_eq(ch, 1)
+  assert_eq(rate, 8000)
+  assert_eq(bits, 32)
+  assert_eq(fmt, 3)
+  assert_eq(payload, b"\x00\x00\x80\x3f\x00\x00\x00\xbf")
+  let f64 = au_to_wav(
+    test_au_raw(
+      7,
+      8000,
+      1,
+      b"\x3f\xf0\x00\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00\x00",
+    ),
+  )
+  let (ch64, rate64, bits64, fmt64, payload64) = aenc_wav_data(f64)
+  assert_eq(ch64, 1)
+  assert_eq(rate64, 8000)
+  assert_eq(bits64, 64)
+  assert_eq(fmt64, 0xFFFE)
+  assert_eq(
+    payload64,
+    b"\x00\x00\x00\x00\x00\x00\xf0\x3f\x00\x00\x00\x00\x00\x00\x00\xc0",
+  )
+  let g722 = au_to_wav(
+    test_au_raw(24, 8000, 1, b"\x00\x01\x7f\x80\x40\xc0\x20\x60"),
+  )
+  let (ch7, rate7, bits7, fmt7, payload7) = aenc_wav_data(g722)
+  assert_eq(ch7, 1)
+  assert_eq(rate7, 8000)
+  assert_eq(bits7, 16)
+  assert_eq(fmt7, 1)
+  assert_eq(payload7.length(), 8 * 2 * 2)
+  let raw12 = b"\x01\x23\x45\x67\x89\xab\xcd\xef\x12\x34\x56\x78"
+  let (_, _, _, _, p2) = aenc_wav_data(au_to_wav(test_au_raw(0x37323632, 8000, 1, raw12)))
+  assert_eq(p2.length(), 12 * 8 / 2 * 2)
+  let (_, _, _, _, p3) = aenc_wav_data(au_to_wav(test_au_raw(25, 8000, 1, raw12)))
+  assert_eq(p3.length(), 12 * 8 / 3 * 2)
+  let (_, _, _, _, p4) = aenc_wav_data(au_to_wav(test_au_raw(23, 8000, 1, raw12)))
+  assert_eq(p4.length(), 12 * 8 / 4 * 2)
+  let (_, _, _, _, p5) = aenc_wav_data(au_to_wav(test_au_raw(26, 8000, 1, raw12)))
+  assert_eq(p5.length(), 12 * 8 / 5 * 2)
+  try au_to_wav(test_au_raw(24, 8000, 2, b"\x00\x01\x02\x03")) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected stereo G.722 AU to be rejected")
+  }
+}
