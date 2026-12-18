@@ -1098,3 +1098,10 @@ pub fn ff_xwma_to_wav(data : String) -> String {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_caf_alac_to_wav")
+pub fn ff_caf_alac_to_wav(data : String) -> String {
+  tool_output(@media.caf_alac_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}

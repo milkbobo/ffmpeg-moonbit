@@ -325,6 +325,8 @@ restricted/media/audio_encoders.mbt
 restricted/media/audio_encoders_wbtest.mbt
 restricted/media/block_audio.mbt
 restricted/media/block_audio_wbtest.mbt
+restricted/media/caf_alac.mbt
+restricted/media/caf_alac_wbtest.mbt
 restricted/media/checksums.mbt
 restricted/media/checksums_wbtest.mbt
 restricted/media/media.mbt
