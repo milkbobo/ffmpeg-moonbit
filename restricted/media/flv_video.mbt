@@ -1,9 +1,10 @@
 ///|
 /// Minimal FLV demuxer for the restricted package: parses the FLV header and
 /// tag stream, skips audio and script/metadata tags, and decodes video tags
-/// carrying Sorenson H.263 / FLV1 (codec ID 2) with the restricted H.263
-/// decoder in FLV1 mode. Other FLV video codecs (VP6, Screen, AVC/HEVC) are
-/// rejected explicitly.
+/// carrying Sorenson H.263 / FLV1 (codec ID 2, yuv420p) with the restricted
+/// H.263 decoder in FLV1 mode, or Flash Screen Video v1/v2 (codec IDs 3/6,
+/// bgr24) with the restricted ScreenVideoDecoder. Other FLV video codecs
+/// (VP6, AVC/HEVC) are rejected explicitly.
 
 ///|
 fn flv_be24(data : Bytes, off : Int) -> Int {
@@ -36,7 +37,8 @@ fn flv_codec_label(codec_id : Int) -> String {
 ///|
 /// Decode every video frame of the first video stream in an FLV file in one
 /// pass. Returns the summary (`format`, `codec`, `width`, `height`,
-/// `pixel_format`, `frame_count`) and packed planar yuv420p frames.
+/// `pixel_format`, `frame_count`) and packed frames: planar yuv420p for FLV1
+/// and packed bgr24 for Flash Screen Video v1/v2.
 pub fn flv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   guard data.length() >= 9 &&
     data[0] == b'F' &&
@@ -53,6 +55,9 @@ pub fn flv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   }
   let mut pos = header_size + 4
   let decoder = @h263.H263Decoder::new_flv1()
+  let mut screen_decoder : @legacy.ScreenVideoDecoder? = None
+  let mut codec_id_sel = -1
+  let mut codec_name = ""
   let frames : Array[Bytes] = []
   let mut width : Int32 = 0
   let mut height : Int32 = 0
@@ -61,6 +66,31 @@ pub fn flv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
 
   fn flv_append_frames(
     decoded : Array[@h263.H263Frame],
+    frames : Array[Bytes],
+    width : Int32,
+    height : Int32,
+    pix_fmt : String,
+  ) -> (Int32, Int32, String) raise {
+    let mut w = width
+    let mut h = height
+    let mut fmt = pix_fmt
+    for frame in decoded {
+      if frames.is_empty() {
+        w = frame.width
+        h = frame.height
+        fmt = frame.pix_fmt
+      } else {
+        guard frame.width == w && frame.height == h else {
+          fail("restricted: FLV stream changes dimensions")
+        }
+      }
+      frames.push(frame.data)
+    }
+    (w, h, fmt)
+  }
+
+  fn flv_append_screen_frames(
+    decoded : Array[@legacy.LegacyFrame],
     frames : Array[Bytes],
     width : Int32,
     height : Int32,
@@ -115,25 +145,69 @@ pub fn flv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
         guard frame_type >= 1 && frame_type <= 4 else {
           fail("restricted: invalid FLV video frame type")
         }
-        guard codec_id == 2 else {
-          fail(
-            "restricted: unsupported FLV video codec \{flv_codec_label(codec_id)}",
-          )
+        if codec_id_sel < 0 {
+          codec_id_sel = codec_id
+          if codec_id == 2 {
+            codec_name = "flv1"
+          } else if codec_id == 3 {
+            codec_name = "flashsv"
+            screen_decoder = Some(@legacy.ScreenVideoDecoder::new(1))
+          } else if codec_id == 6 {
+            codec_name = "flashsv2"
+            screen_decoder = Some(@legacy.ScreenVideoDecoder::new(2))
+          } else {
+            fail(
+              "restricted: unsupported FLV video codec \{flv_codec_label(codec_id)}",
+            )
+          }
+        } else {
+          guard codec_id == codec_id_sel else {
+            fail("restricted: FLV stream changes video codec")
+          }
         }
         guard data_size >= 2 else {
-          fail("restricted: empty FLV1 video packet")
+          fail("restricted: empty FLV video packet")
         }
         let packet = data[payload + 1:payload + data_size].to_owned()
-        let decoded = decoder.decode(packet)
-        guard decoder.error_count() == 0 else {
-          fail(
-            "restricted: FLV1 decoding produced \{decoder.error_count()} errors",
+        if codec_id == 2 {
+          let decoded = decoder.decode(packet)
+          guard decoder.error_count() == 0 else {
+            fail(
+              "restricted: FLV1 decoding produced \{decoder.error_count()} errors",
+            )
+          }
+          let (w, h, fmt) = flv_append_frames(
+            decoded,
+            frames,
+            width,
+            height,
+            pix_fmt,
           )
+          width = w
+          height = h
+          pix_fmt = fmt
+        } else {
+          let dec = match screen_decoder {
+            Some(d) => d
+            None => fail("restricted: missing FLV Screen Video decoder")
+          }
+          let decoded = dec.decode(packet, frame_type == 1)
+          guard dec.error_count() == 0 else {
+            fail(
+              "restricted: FLV \{codec_name} decoding produced \{dec.error_count()} errors",
+            )
+          }
+          let (w, h, fmt) = flv_append_screen_frames(
+            decoded,
+            frames,
+            width,
+            height,
+            pix_fmt,
+          )
+          width = w
+          height = h
+          pix_fmt = fmt
         }
-        let (w, h, fmt) = flv_append_frames(decoded, frames, width, height, pix_fmt)
-        width = w
-        height = h
-        pix_fmt = fmt
       }
     }
     pos = payload + data_size + 4
@@ -156,7 +230,7 @@ pub fn flv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   }
   let info : Json = {
     "format": "flv",
-    "codec": "flv1",
+    "codec": codec_name,
     "width": width,
     "height": height,
     "pixel_format": pix_fmt,

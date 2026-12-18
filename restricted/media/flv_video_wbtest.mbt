@@ -204,3 +204,67 @@ test "FLV video track: rejects malformed, unsupported and empty streams" {
     }
   }
 }
+///|
+/// Real FFmpeg-generated 32x32 Flash Screen Video FLV fixtures (two frames v1,
+/// four frames v2 with inter diff/priming); reference frames are FFmpeg's
+/// `-cpuflags 0 -vsync 0` bgr24 output.
+let flv_screen1_fixture_b64 = "RkxWAQEAAAAJAAAAABIAALgAAAAAAAAAAgAKb25NZXRhRGF0YQgAAAAIAAhkdXJhdGlvbgA/tHrhR64UewAFd2lkdGgAQEAAAAAAAAAABmhlaWdodABAQAAAAAAAAAANdmlkZW9kYXRhcmF0ZQBAaGoAAAAAAAAJZnJhbWVyYXRlAEA5AAAAAAAAAAx2aWRlb2NvZGVjaWQAQAgAAAAAAAAAB2VuY29kZXICAA1MYXZmNTcuMjQuMTAwAAhmaWxlc2l6ZQBAhaAAAAAAAAAACQAAAMMJAADeAAAAAAAAABMwIDAgANd42u2WjQ0BQRCFvw7ogA7ogA7ogA7ogA7ogA7ogA7ogA7o4Dl/t3Mne8Kdk0t2M8lmdvd9u8lMNg/skAs3y6xyzVzEB5RYNgM/3yiy+I/jn/CllOI93wnTfNEWQzEXW3GOtg9ohSaohxp10RVjsRT7u3yHFmiEOqgW6ZuiL6ZiLY4ntEEzNEAtAv/v/FvfPKttWuOb/omTGFsC33Zrsfzk4wM/8AO/evyq/2/miiL5Kf/wa/6LNBff538K4Wf7q5z80v3bH/xnOf7ZVswp8bzaw78AuGW8igAAAOkJAADkAAAoAAAAABMwIDAgAN142u3WLQzCMBCG4ddg8Bg8Bo/BY/AYPAaPwWPwGDwGj8Fj8Bg8Bo/BfIwA622kI7CxZcmaJkt/7mmTXpYD2+S6+8rMch+5Hm5QZNo0/L6JSPKf27/xpVjEZ98Fxvy66IqxWIq9uAbLB7RCE9RDjaboi6lYi2OweEE7tEAj1EG1wG2LoZiLrTif0AbN0AC1qPyi/UfevF7bpMYv+RMOQjYH32Zrtn708pVf+ZVfPr/s/zdzRJZ+rH74t/8Wmsr31T+Z+Mn1VUo/7/qtiPozn/rZvpiLxHNrj38D8KW8igAAAO8="
+
+///|
+let flv_screen2_fixture_b64 = "RkxWAQEAAAAJAAAAABIAALgAAAAAAAAAAgAKb25NZXRhRGF0YQgAAAAIAAhkdXJhdGlvbgA/xHrhR64UewAFd2lkdGgAQEAAAAAAAAAABmhlaWdodABAQAAAAAAAAAANdmlkZW9kYXRhcmF0ZQBAaGoAAAAAAAAJZnJhbWVyYXRlAEA5AAAAAAAAAAx2aWRlb2NvZGVjaWQAQBgAAAAAAAAAB2VuY29kZXICAA1MYXZmNTcuMjQuMTAwAAhmaWxlc2l6ZQBAhiAAAAAAAAAACQAAAMMJAAC8AAAAAAAAABYwIDAgAAC0EHjaY2BgYOACAn5+fmURIJAEAiBTWQ4IWIGAASavrIwkz8+PJi+njCYPFALLc/058Lfhn8N/hv8H3j+4/mD/g+UP+h80P2p+0fyu+UvzL7lm+6b6xv0N/0UmyK+QPyB/Q/6DvPIf8T+Cf7j/jDi9DAysrKBwxQxLLi5gMBOWZ8UrzzAqT6E8pfEDxLjlWYmRZ8ApD8uLOOQReRWrPFF5mciygHBZAgQgOZAakF0weQByTu2kAAAAxwkAAFMAACgAAAAAJjAgMCAAAEsVAwXj+vPg74J/Cf8VJF8/uPxg94PFD7ofND9uftn8vvlr82+5Zvmm+Mb5DfdFpsivkT8if0f+i/wfmT9ifwT+cP1hGWl6AWQhndAAAABeCQAAUwAAUAAAAAAmMCAwIAAASxUDBfvj8Jfh74F/Df8dJJ8/OP9g+4P5D/ibnzS/av7Q/K35T/P+pv9N9o31DftFZshvkD8h/wCYc6T/iP7h/8P5h3mk6QUAgSKeAgAAAF4JAABSAAB4AAAAACYwIDAgAABKFQMF+5PwV+Hvg38L/idIPn5w+sHmB7Mf8Dc/bX7d/LH5u1zz/Kb7TfKN8Q3zRebIb5E/I/8EmHGk/oj84fvD8YdpJGkFAGeglxgAAABd"
+
+///|
+test "FLV video track: Flash Screen Video v1/v2 decode to bgr24" {
+  let v1 = @base64.decode(flv_screen1_fixture_b64) catch {
+    _ => fail("invalid FLV screen v1 fixture base64")
+  }
+  let (info1, frames1) = flv_decode_frames(v1)
+  guard info1 is {
+    "format": "flv",
+    "codec": "flashsv",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "bgr24",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected FLV Screen Video v1 info shape")
+  }
+  assert_eq(w.to_int(), 32)
+  assert_eq(h.to_int(), 32)
+  assert_eq(n.to_int(), 2)
+  assert_eq(frames1.length(), 2)
+  assert_eq(frames1[0].length(), 32 * 32 * 3)
+  assert_eq(md5_hex(frames1[0]), "4770186253e479e8449b0e84c14a9af4")
+  assert_eq(md5_hex(frames1[1]), "3a832fe572aa901487dc5b7440a5fb87")
+
+  let v2 = @base64.decode(flv_screen2_fixture_b64) catch {
+    _ => fail("invalid FLV screen v2 fixture base64")
+  }
+  let (info2, frames2) = flv_decode_frames(v2)
+  guard info2 is {
+    "format": "flv",
+    "codec": "flashsv2",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "bgr24",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected FLV Screen Video v2 info shape")
+  }
+  assert_eq(w.to_int(), 32)
+  assert_eq(h.to_int(), 32)
+  assert_eq(n.to_int(), 4)
+  assert_eq(frames2.length(), 4)
+  assert_eq(md5_hex(frames2[0]), "6eef0671289cb8e3d9897276c5e1f2d1")
+  assert_eq(md5_hex(frames2[1]), "8930f0ba781347ed94a06357b20549dc")
+  assert_eq(md5_hex(frames2[2]), "2a20a54371e423c349b3461f69d3bba9")
+  assert_eq(md5_hex(frames2[3]), "4b9b358fa6499591ce08df88fcb66acb")
+
+  try flv_decode_frames(v2[:200].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated FLV Screen Video rejection")
+  }
+}
