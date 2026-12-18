@@ -21,6 +21,9 @@ let asf_guid_data_header : Bytes = b"\x36\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x0
 let asf_guid_audio_stream : Bytes = b"\x40\x9E\x69\xF8\x4D\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
 
 ///|
+let asf_guid_video_stream : Bytes = b"\xC0\xEF\x19\xBC\x4D\x5B\xCF\x11\xA8\xFD\x00\x80\x5F\x5C\x44\x2B"
+
+///|
 fn asf_u16(data : Bytes, off : Int) -> Int {
   data[off].to_int() | (data[off + 1].to_int() << 8)
 }
@@ -51,7 +54,11 @@ fn asf_guid_is(data : Bytes, off : Int, guid : Bytes) -> Bool {
 ///|
 priv struct AsfWmaTrack {
   stream_number : Int
+  codec : String
   codec_tag : Int
+  is_video : Bool
+  width : Int
+  height : Int
   sample_rate : Int
   channels : Int
   bit_rate : Int
@@ -67,22 +74,59 @@ priv struct AsfWmaPacket {
 }
 
 ///|
-/// Parse an audio Stream Properties object for WMA v1/v2.
+/// Parse an audio (WMA v1/v2) or video (WMV1/WMV2) Stream Properties object.
 fn asf_parse_stream_properties(
   data : Bytes,
   body : Int,
   size : Int,
 ) -> AsfWmaTrack? {
-  if size < 16 + 16 + 8 + 8 + 2 + 4 + 16 {
-    return None
-  }
-  if !asf_guid_is(data, body, asf_guid_audio_stream) {
+  if size < 16 + 16 + 8 + 8 + 2 + 4 {
     return None
   }
   let type_specific_size = asf_u32(data, body + 16 + 16 + 8)
   let flags = asf_u16(data, body + 16 + 16 + 8 + 8)
   let stream_number = flags & 0x7F
   let wav = body + 16 + 16 + 8 + 8 + 2 + 4
+  if asf_guid_is(data, body, asf_guid_video_stream) {
+    if size < 54 + 51 || wav + 51 > body + size {
+      return None
+    }
+    let tag_bytes = data[wav + 27:wav + 31]
+    let codec = if tag_bytes == b"WMV1"[:] {
+      "wmv1"
+    } else if tag_bytes == b"WMV2"[:] {
+      "wmv2"
+    } else {
+      return None
+    }
+    let size_x = asf_u32(data, wav + 11)
+    let extra = if size_x > 40 &&
+      body.to_int64() + size.to_int64() >=
+      wav.to_int64() + 51 + (size_x - 40).to_int64() {
+      data[wav + 51:wav + 51 + size_x - 40].to_owned()
+    } else {
+      Bytes::from_array([])
+    }
+    return Some({
+      stream_number,
+      codec,
+      codec_tag: asf_u32(data, wav + 27),
+      is_video: true,
+      width: asf_u32(data, wav + 15),
+      height: asf_u32(data, wav + 19),
+      sample_rate: 0,
+      channels: 0,
+      bit_rate: 0,
+      block_align: 0,
+      extradata: extra,
+    })
+  }
+  if !asf_guid_is(data, body, asf_guid_audio_stream) {
+    return None
+  }
+  if size < 16 + 16 + 8 + 8 + 2 + 4 + 16 {
+    return None
+  }
   if type_specific_size < 16 || wav + type_specific_size > body + size {
     return None
   }
@@ -90,6 +134,7 @@ fn asf_parse_stream_properties(
   if format_tag != 0x160 && format_tag != 0x161 {
     return None
   }
+  let codec = if format_tag == 0x160 { "wmav1" } else { "wmav2" }
   let channels = asf_u16(data, wav + 2)
   let sample_rate = asf_u32(data, wav + 4)
   let avg_bytes = asf_u32(data, wav + 8)
@@ -109,7 +154,11 @@ fn asf_parse_stream_properties(
   }
   Some({
     stream_number,
+    codec,
     codec_tag: format_tag,
+    is_video: false,
+    width: 0,
+    height: 0,
     sample_rate,
     channels,
     bit_rate: avg_bytes * 8,
@@ -403,12 +452,17 @@ fn asf_decode_float_samples(
 }
 
 ///|
-/// Decode an ASF file containing WMA v1 or WMA v2 audio to a 16-bit WAV.
-/// Supports File/Stream Properties, Data Object packet fragments,
-/// multi-payload packets and the WMA decoder's two-frame delay plus EOF
-/// flush semantics. Other ASF stream types or codecs are ignored; an ASF
-/// without a supported WMA audio stream is rejected.
-pub fn wma_to_wav(data : Bytes) -> Bytes raise {
+///|
+priv struct AsfFile {
+  packet_size : Int
+  tracks : Array[AsfWmaTrack]
+  data_start : Int
+  data_size : Int64
+}
+
+///|
+/// Parse an ASF file's header objects and locate the Data Object.
+fn asf_parse_file(data : Bytes) -> AsfFile raise {
   guard data.length() >= 30 && asf_guid_is(data, 0, asf_guid_header) else {
     fail("restricted: not an ASF file")
   }
@@ -445,7 +499,6 @@ pub fn wma_to_wav(data : Bytes) -> Bytes raise {
     }
     pos += size.to_int()
   }
-  // Find the Data Object immediately following the Header Object.
   let mut obj = header_size.to_int()
   let mut data_start = -1
   let mut data_size = 0L
@@ -468,15 +521,25 @@ pub fn wma_to_wav(data : Bytes) -> Bytes raise {
   guard data_start >= 0 && packet_size > 0 else {
     fail("restricted: ASF file has no data object or packet size")
   }
+  { packet_size, tracks, data_start, data_size }
+}
+
+///|
+/// Assemble complete media objects for the selected tracks.
+fn asf_collect_packets(
+  data : Bytes,
+  file : AsfFile,
+  tracks : Array[AsfWmaTrack],
+) -> Array[AsfWmaPacket] raise {
   guard !tracks.is_empty() else {
-    fail("restricted: ASF file has no WMA v1/v2 audio stream")
+    fail("restricted: ASF track selection is empty")
   }
-  let packets_start = data_start + 50
-  let packets_end = if data_start.to_int64() + data_size >
+  let packets_start = file.data_start + 50
+  let packets_end = if file.data_start.to_int64() + file.data_size >
     data.length().to_int64() {
     data.length()
   } else {
-    (data_start.to_int64() + data_size).to_int()
+    (file.data_start.to_int64() + file.data_size).to_int()
   }
   guard packets_start <= packets_end else {
     fail("restricted: truncated ASF data object")
@@ -490,14 +553,35 @@ pub fn wma_to_wav(data : Bytes) -> Bytes raise {
   let mut p = packets_start
   while p < packets_end {
     asf_parse_one_packet(
-      data, p, packet_size, packets_end, tracks, packets,
+      data, p, file.packet_size, packets_end, tracks, packets,
       pending, pending_off, pending_filled,
     ) catch {
       _ => ()
     }
-    p += packet_size
+    p += file.packet_size
   }
-  let track = tracks[0]
+  packets
+}
+
+///|
+/// Decode an ASF file containing WMA v1 or WMA v2 audio to a 16-bit WAV.
+/// Supports File/Stream Properties, Data Object packet fragments,
+/// multi-payload packets and the WMA decoder's two-frame delay plus EOF
+/// flush semantics. Other ASF stream types or codecs are ignored; an ASF
+/// without a supported WMA audio stream is rejected.
+pub fn wma_to_wav(data : Bytes) -> Bytes raise {
+  let file = asf_parse_file(data)
+  let audio_tracks : Array[AsfWmaTrack] = []
+  for t in file.tracks {
+    if !t.is_video && (t.codec == "wmav1" || t.codec == "wmav2") {
+      audio_tracks.push(t)
+    }
+  }
+  guard !audio_tracks.is_empty() else {
+    fail("restricted: ASF file has no WMA v1/v2 audio stream")
+  }
+  let packets = asf_collect_packets(data, file, audio_tracks)
+  let track = audio_tracks[0]
   guard track.channels > 0 && track.sample_rate > 0 &&
     track.block_align > 0 else {
     fail("restricted: ASF WMA stream has invalid parameters")

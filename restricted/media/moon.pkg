@@ -3,6 +3,7 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/theora",
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/h263" @h263,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/h261" @h261,
+  "milkbobo/ffmpeg-moonbit/restricted/video_decode/wmv" @wmv,
   "milkbobo/ffmpeg-moonbit/restricted/audio_decode",
   "milkbobo/ffmpeg-moonbit/restricted/audio_encode",
   "milkbobo/ffmpeg-moonbit/restricted/format_decode" @format_decode,

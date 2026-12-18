@@ -1553,3 +1553,11 @@ pub fn ff_wma_to_wav(data : String) -> String {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_wmv_decode_frames")
+pub fn ff_wmv_decode_frames(data : String) -> String {
+  let (info, frames) = @media.wmv_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}
