@@ -3,8 +3,8 @@
 /// stream in `hdrl/strl` (`strh` + `strf` BITMAPINFOHEADER and optional
 /// palette), scans the `movi` lists for the stream's video chunks and
 /// decodes them with the restricted video decoders: Microsoft RLE and
-/// TechSmith Screen Capture / TSCC (RGB24 output), plus VP31/VP30 (VP3) and
-/// MPG4/MP41 (MSMPEG4 v1) to yuv420p.
+/// TechSmith Screen Capture / TSCC (RGB24 output), plus VP31/VP30 (VP3),
+/// MPG4/MP41 (MSMPEG4 v1) and FMP4/XVID/DIVX/DX50 (MPEG-4 Part 2) to yuv420p.
 
 ///|
 priv struct AviStreamInfo {
@@ -97,8 +97,9 @@ fn avi_palette_from_extra(extra : Bytes, bpp : Int) -> Bytes? {
 ///|
 /// Map an AVI BITMAPINFOHEADER compression tag to a restricted codec name.
 /// `1`/`2` are BI_RLE8/BI_RLE4; `mrle` is Microsoft RLE, `tscc` is
-/// TechSmith Screen Capture, `VP31`/`VP30` are VP3 and `MPG4`/`MP41` are
-/// MSMPEG4 v1 (matching FFmpeg's AVI codec tag table).
+/// TechSmith Screen Capture, `VP31`/`VP30` are VP3, `MPG4`/`MP41` are
+/// MSMPEG4 v1 and `FMP4`/`XVID`/`DIVX`/`DX50` are MPEG-4 Part 2 (matching
+/// FFmpeg's AVI codec tag table).
 fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
   if comp == 1 || comp == 2 {
     return "msrle"
@@ -120,6 +121,13 @@ fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
     avi_tag_is(data, comp_off, "MP41") ||
     avi_tag_is(data, comp_off, "mp41") {
     return "msmpeg4v1"
+  }
+  if avi_tag_is(data, comp_off, "FMP4") ||
+    avi_tag_is(data, comp_off, "XVID") ||
+    avi_tag_is(data, comp_off, "xvid") ||
+    avi_tag_is(data, comp_off, "DIVX") ||
+    avi_tag_is(data, comp_off, "DX50") {
+    return "mpeg4"
   }
   ""
 }
@@ -350,7 +358,9 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
       stream.bpp == 32 else {
       fail("restricted: unsupported AVI TSCC depth \{stream.bpp}")
     }
-  } else if stream.codec == "vp3" || stream.codec == "msmpeg4v1" {
+  } else if stream.codec == "vp3" ||
+    stream.codec == "msmpeg4v1" ||
+    stream.codec == "mpeg4" {
     ()
   } else {
     fail("restricted: unsupported AVI video codec \{stream.codec}")
@@ -375,10 +385,11 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
 ///|
 /// Decode every video frame of a RIFF AVI file whose video stream uses
 /// Microsoft RLE (`BI_RLE8`/`BI_RLE4` or `mrle`), TechSmith Screen Capture
-/// (`tscc`, 8/16/24/32-bit), VP3 (`VP31`/`VP30`) or MSMPEG4 v1
-/// (`MPG4`/`MP41`). Returns the summary (`format`, `codec`, `width`,
-/// `height`, `pixel_format`, `frame_count`) and packed frames (`rgb24` for
-/// MSRLE/TSCC, `yuv420p` for VP3/MSMPEG4 v1).
+/// (`tscc`, 8/16/24/32-bit), VP3 (`VP31`/`VP30`), MSMPEG4 v1
+/// (`MPG4`/`MP41`) or MPEG-4 Part 2 (`FMP4`/`XVID`/`DIVX`/`DX50`). Returns
+/// the summary (`format`, `codec`, `width`, `height`, `pixel_format`,
+/// `frame_count`) and packed frames (`rgb24` for MSRLE/TSCC, `yuv420p` for
+/// VP3/MSMPEG4 v1/MPEG-4 Part 2).
 pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = avi_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -458,6 +469,25 @@ pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     guard decoder.error_count() == 0 else {
       fail(
         "restricted: AVI MSMPEG4 v1 decoding produced \{decoder.error_count()} errors",
+      )
+    }
+    pixel_format = "yuv420p"
+  } else if track.codec == "mpeg4" {
+    guard track.width > 0 && track.height > 0 else {
+      fail("restricted: AVI MPEG-4 stream has invalid dimensions")
+    }
+    let decoder = @mpeg4.Mpeg4Decoder::new()
+    for (off, size) in track.frames {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        frames.push(frame.data)
+      }
+    }
+    for frame in decoder.flush() {
+      frames.push(frame.data)
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: AVI MPEG-4 decoding produced \{decoder.error_count()} errors",
       )
     }
     pixel_format = "yuv420p"

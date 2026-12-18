@@ -391,3 +391,65 @@ test "AVI container: VP3 and MSMPEG4 v1 streams decode to yuv420p" {
     _ => fail("expected invalid AVI VP3 dimensions rejection")
   }
 }
+///|
+test "AVI container: MPEG-4 Part 2 stream decodes to yuv420p and rejects bad input" {
+  let raw = @base64.decode(mpeg4_video_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 fixture base64")
+  }
+  let first = mpeg4_video_test_find_vop(raw)
+  assert_true(first >= 0)
+  let mut second = -1
+  let mut i = first + 4
+  while i + 4 <= raw.length() {
+    if raw[i].to_int() == 0 &&
+      raw[i + 1].to_int() == 0 &&
+      raw[i + 2].to_int() == 1 &&
+      raw[i + 3].to_int() == 0xB6 {
+      second = i
+      break
+    }
+    i += 1
+  }
+  assert_true(second > first)
+  let packet = raw[:second].to_owned()
+  let avi = avi_test_make_avi("FMP4", 32, 32, [packet.to_array()])
+  let (info, frames) = avi_decode_frames(avi)
+  guard info is {
+    "format": "avi",
+    "codec": "mpeg4",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected AVI MPEG-4 info shape")
+  }
+  assert_eq(w.to_int(), 32)
+  assert_eq(h.to_int(), 32)
+  assert_eq(n.to_int(), 1)
+  assert_eq(frames.length(), 1)
+  assert_eq(frames[0].length(), 32 * 32 * 3 / 2)
+  assert_eq(md5_hex(frames[0]), "144c479d50885e3e993b6ae4ad25d0d3")
+
+  for tag in ["FMP4", "XVID", "xvid", "DIVX", "DX50"] {
+    let avi = avi_test_make_avi(tag, 32, 32, [packet.to_array()])
+    let (i2, f2) = avi_decode_frames(avi)
+    guard i2 is { "codec": String(c), .. } else { fail("missing codec") }
+    assert_eq(c, "mpeg4")
+    assert_eq(md5_hex(f2[0]), "144c479d50885e3e993b6ae4ad25d0d3")
+  }
+
+  let bad = avi_test_make_avi("FMP4", 32, 32, [Array::make(64, b'\x00')])
+  try avi_decode_frames(bad) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected damaged AVI MPEG-4 rejection")
+  }
+  let zero_dims = avi_test_make_avi("FMP4", 0, 32, [packet.to_array()])
+  try avi_decode_frames(zero_dims) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid AVI MPEG-4 dimensions rejection")
+  }
+}
