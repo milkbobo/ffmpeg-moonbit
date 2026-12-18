@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/math",
+  "moonbitlang/core/simd",
+  "milkbobo/ffmpeg-moonbit/restricted/mpegaudiodsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/g722_dsp_v128",
+  "milkbobo/ffmpeg-moonbit/restricted/ttadsp_v128",
+}
+
+warnings = "-alert_experimental"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+)
