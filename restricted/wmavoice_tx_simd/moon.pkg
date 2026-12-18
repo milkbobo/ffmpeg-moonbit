@@ -1,0 +1,25 @@
+import {
+  "moonbitlang/core/math",
+  "moonbitlang/core/simd",
+}
+
+// The FFT-64 SIMD port and its golden vectors live in their own package.
+//
+// Two reasons:
+//   1. `libavcodec` already exceeds the Windows 32K command-line limit when
+//      `moon test` builds that package's test driver, so a whitebox test in
+//      the main package cannot run at all on this platform. Splitting the
+//      fixtures out (same approach as `av1_mc_core` / `aac_mdct_tx`) keeps the
+//      regression executable.
+//   2. The fixture alone is ~27 KB of base64/hex literals; keeping it out of
+//      the main Wasm test module also avoids inflating that module's
+//      initialisation function.
+//
+// `@simd` is experimental and only fuses on some targets, so the allow-list is
+// needed here as well as in `libavcodec`.
+
+warnings = "-alert_experimental"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+)

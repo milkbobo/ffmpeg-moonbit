@@ -1,0 +1,85 @@
+# Using the MoonFFmpeg restricted source libraries
+
+The npm README documents the CLI and JavaScript operations. This guide covers the MoonBit libraries in this source release. Build and run the examples from the root of the corresponding source checkout. The [format inventory](../doc/FORMAT_DISTRIBUTION.md) records direction and profile support.
+
+## Build and look up an API
+
+Run `moon doc --serve` from the snapshot root and open the address it prints. It serves the public functions, methods, signatures and source comments for every package, including packages that do not appear in the JavaScript or CLI API. To build a particular package, run `moon build --target wasm --release restricted/<package>`. To run its tests, use `moon test --target wasm restricted/<package>`.
+
+For a MoonBit application in the checkout, add imports to its `moon.pkg` as follows. Add only the directional packages the app uses.
+
+```moonbit
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/image_decode" @images,
+  "milkbobo/ffmpeg-moonbit/restricted/format_decode" @readers,
+  "milkbobo/ffmpeg-moonbit/restricted/format_encode" @writers,
+}
+```
+
+The examples below use aliases. For paths and samples in another application, use that application's filesystem I/O to obtain `Bytes` and write returned bytes. In application code, handle `Err` from input parsing and file writes. The examples use `unwrap()` to keep the data flow visible.
+
+## Still images and animation
+
+Use the matching decoder in [image_decode](image_decode) and encoder in [image_encode](image_encode). Supply the entire file for the one-shot decoders. Preserve dimensions, pixel format, row layout and palette when passing decoded pixels to an encoder. Pixel formats do not imply a conversion between RGB, BGR and YUV.
+
+| Input | MoonBit entry point and usage |
+| --- | --- |
+| PNG | `av_png_decode_ex(file, true)` retains indexed pixels and palette. Use `av_png_encode(width, height, pixels, format=...)` with a supported input format. |
+| APNG | `av_apng_decode(file)` returns the animation. Keep frame timing and play count when working with `av_apng_encode`. The npm `decode` call returns the default PNG image. |
+| GIF | `av_gif_open(file)` yields the packet list and frame delays. Feed packets in order to one `gif_decoder_new()` session and retain each decoded screen image. Use `gif_encoder_new` and finish the encoded image stream with its GIF trailer when writing a GIF. |
+| QOI | `av_qoi_decode(file)` returns dimensions, format and pixels. Pass that image to `av_qoi_encode`. Use RGB24 or RGBA for new input. |
+| PNM | `av_pnm_decode(file)` parses PBM, PGM, PPM or PAM. `av_pnm_encode` writes P4/P5/P6 from its accepted planar or packed sample format. Read the bit depth and pixel format separately. |
+| BMP, PCX, DPX | Use `av_bmp_decode(file)`, `av_pcx_decode(file[:])` or `av_dpx_decode(file[:])`. Their corresponding `av_*_encode` APIs take dimensions and a native-format pixel buffer. Preserve BMP palette entries when encoding indexed pixels. |
+| TGA, Sun Raster, SGI | Call `av_targa_decode`, `av_sunrast_decode` or `av_sgi_decode`. Pass the returned image to the corresponding encoder and set its `rle` option as needed. |
+| TIFF | `av_tiff_decode(file)` provides pixels, palette and depth. Construct a `TiffEncImage` with the dimensions, format, pixels and palette and pass it to `av_tiff_encode`. Pick a supported compression from the encoder documentation. |
+| Radiance HDR | `av_hdr_decode(file)` returns little-endian float32 planes in G, B, R order. `av_hdr_encode` accepts the same shape. |
+| JPEG/MJPEG | `av_mjpeg_decode` exposes visible plane dimensions and planar samples. Pass the matching planes and layout to `av_mjpeg_encode` for baseline JPEG output. |
+| JPEG-LS and JPEG 2000 Part 1 | Use the JPEG-LS and JPEG 2000 decoder modules for coded image bytes. JPEG 2000 accepts a codestream or JP2 file via `av_jpeg2000_decode`; honor the native pixel layout and optional palette. |
+| DDS | `av_dds_decode(file[:])` returns the visible width, height and packed pixels in its reported format. |
+
+## Audio
+
+Keep one decoder or encoder session per stream for stateful codecs. Pass packet boundaries supplied by the matching container reader and pass codec extradata when the constructor requires it. For raw PCM, retain its signedness, channel count, byte order, sample rate and interleaving. Frame lengths count PCM sample frames unless the specific signature documents bytes.
+
+| Family | How to use the source library |
+| --- | --- |
+| WAV and Wave64 | `wav_decode.pcm_wav_read` reads integer RIFF/WAVE samples. `wav_encode.pcm_wav_write` wraps the resulting PCM struct. For Wave64, use `format_decode.w64_pcm_open` to examine the payload and `format_encode.w64_muxer_new` for writing. |
+| Native FLAC and Ogg FLAC | `audio_decode.ff_flac_decode` reads native FLAC; `flac_decode_packet` handles container packets with STREAMINFO. `audio_encode.flac_encode` takes signed interleaved samples, channels, sample rate and valid bit depth. For Ogg, use `av_ogg_flac_open` or `ogg_flac_muxer_new` with STREAMINFO and the FLAC frames. |
+| MP1, MP2, MP3 | Use the MPEG audio frame index and the matching decoder. MP3 encoding starts with `mp3_encode_config` and `mp3_encoder_new`; MP2 uses its encoder in `audio_encode`. Preserve rate, mode and packet boundaries when remuxing. |
+| Vorbis and Speex | Read Ogg packets with the corresponding `format_decode` reader. For Vorbis initialize from identification/comment/setup headers, feed the packets in order and use container timing for end trim. Vorbis encoding uses `vorbis_encoder_new`, then `ogg_vorbis_muxer_new` if an Ogg file is required. Speex is a decoder path. |
+| PCM and telephony | Select the exact PCM, G.711, G.722, G.726, G.723.1, GSM, SBC/mSBC, classic aptX or DFPWM module. Supply its rate, channel layout, bit width or mode explicitly. The write side provides only the codecs with modules in `audio_encode`. |
+| ADPCM and DPCM | Use the format-specific block decoder, for example `adpcm_decoder_new` and `decode_block`. Supply the block size and channels from the enclosing file. Use a corresponding ADPCM/RoQ encoder where provided. |
+| Lossless and archival | ALAC, WavPack, TTA and QOA have read and write directions. Shorten, APE, MLP/TrueHD and DST have decode APIs. Keep block sizes and track metadata supplied by the reader; do not concatenate packets before decoding unless the API accepts a full stream. |
+| Other audio | Musepack SV7/SV8, WMA families, MACE, MSN Siren, DSD, RealAudio 14.4/28.8, ATRAC1, ATRAC3 and ATRAC3AL base layer have distinct decoders. Use the exact codec/profile and initialize using its track parameters. WMA v1/v2 also have encoders. |
+
+The public signatures and per-family sample and packet types are in [audio_decode](audio_decode) and [audio_encode](audio_encode).
+
+## Video decoder sessions
+
+Open the corresponding codec package and initialize one decoder per stream. Pass packets in decoding order, collect every returned frame, and call `flush()` at end of stream where implemented. A call can return zero or multiple frames. Use the returned dimensions and pixel format to calculate strides. Reinitialize after a discontinuity unless the decoder documents a reset operation.
+
+| Format | Session setup and input |
+| --- | --- |
+| H.261 | `H261Decoder::new()`; supply coded H.261 pictures. |
+| H.263 and FLV1 | `H263Decoder::new()` for H.263, or `H263Decoder::new_flv1()` for Sorenson Spark payloads. |
+| MPEG-4 Part 2 | `Mpeg4Decoder::new()`; call `parse_extradata` for a separate VOL header, then `decode` on VOP packets. Flush delayed pictures. |
+| DV/DVCPRO | `DvDecoder::new()`; feed complete DV frames. Use the reported chroma sampling when reading planes. |
+| Theora or VP3 | `TheoraDecoder::new()` with Theora header extradata, or `new_vp3` with the VP3 dimensions and version. Feed packet bodies; use the Ogg reader for Theora packet boundaries. |
+| MSMPEG4, WMV7 and WMV8 | Select `new_msmpeg4v1`, `new_msmpeg4v2`, `new_msmpeg4v3`, `new_wmv1` or `new_wmv2` and give the coded dimensions. Pass WMV2 extradata to `parse_extradata`. |
+| RealVideo | Use `RvDecoder::new_rv10` or `new_rv20`, or `Rv34Decoder::new_rv30` or `new_rv40`. Configure from track data and pass the reassembled coded frame with its slice table as documented by the decoder. |
+| Legacy codecs | Select `CinepakDecoder`, `QtrleDecoder`, `RpzaDecoder`, `SmcDecoder`, `MsrleDecoder`, `Msvideo1Decoder`, `TsccDecoder` or `EightBpsDecoder`. Pass the track dimensions and bit depth and, where applicable, palette or compression metadata. Output is packed RGB24. |
+
+See the [video decoder packages](video_decode) for profile limits and frame types. The restricted decoder libraries do not require the complete playback facade.
+
+## Containers, subtitles and utilities
+
+- Use [format_decode](format_decode) to open supported AIFF, AU, raw or containerized PCM, image sequences, raw coded audio, Ogg and Y4M inputs. The results expose stream fields and packet offsets or payload bytes. Keep time bases when converting timestamps.
+- Use [format_encode](format_encode) to write supported AIFF/AU/WAV/Wave64, IVF, SWF, WavPack, Ogg audio, Ogg Theora packets, generic MP4/EBML boxes, still-video and subtitle tracks, WAV/Matroska metadata, and Y4M. Create a muxer with stream parameters, write timestamped packets in order, then call its finish method. A container writer does not encode the supplied payload. Ogg/Theora requires correctly formed headers and coded Theora packets.
+- Parse `av_srt_parse(file)` or `av_webvtt_parse(file)` into timed cues, then write with `av_srt_write(cues)` or `av_webvtt_write(cues)`. For a container subtitle track, create the matching Matroska or MP4 subtitle muxer and feed timed cues.
+- To move MP4 metadata before media data, call `format_encode.mp4_faststart(file)` and save its result. To write raw video with Y4M headers, use `av_y4m_write` with the dimensions, chroma layout, rational frame rate and complete raw frames. `av_y4m_open` reads the same framing.
+- For zlib, call `image_encode.av_zlib_compress(bytes)` and `image_decode.inflate_zlib(bytes, max_output)`. The output limit is in bytes. Keep this limit when reading externally supplied compressed data.
+- [format_shared](format_shared) contains byte-order routines, raw packet types, metadata helpers, pixel/format tag lookups and text cue types. [shared](shared) contains CRC, MD5, Base64, bit readers and writers, transform and codec shared utilities. For MD5, allocate a 16-byte output and call `av_md5_sum(output, input, input.length())`. For DSP, use the directional package from the inventory and the matching scalar or Wasm SIMD API documented in `moon doc`.
+
+## Supported scope
+
+The [restricted package inventory](README.md) describes direction and codec coverage and lists build commands for read-only and write-only use. The source tag includes these libraries and the restricted tools. The npm Wasm entry points expose the operations listed in the [npm README](browser/README.md).
