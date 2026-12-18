@@ -423,20 +423,184 @@ pub fn decode_ogg_theora_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
 }
 
 ///|
-/// Decode an MPEG audio elementary stream to signed 16-bit WAV.
+priv struct Mp3GaplessInfo {
+  start_skip : Int
+  has_frames : Bool
+  first_discard : Int64
+  last_discard : Int64
+}
+
+///|
+fn mp3_be32_u64(data : Bytes, off : Int) -> Int64 {
+  (data[off].to_int64() << 24) |
+  (data[off + 1].to_int64() << 16) |
+  (data[off + 2].to_int64() << 8) |
+  data[off + 3].to_int64()
+}
+
+///|
+/// Parse the Xing/Info frame's LAME-style encoder delay and padding, matching
+/// FFmpeg's `mp3_parse_info_tag` (only when the encoder version starts with
+/// LAME, Lavf or Lavc). `start_skip` covers the encoder delay plus the 529
+/// sample decoder delay; end trimming uses the `first_discard_sample` /
+/// `last_discard_sample` range FFmpeg derives from the Xing frame count.
+fn mp3_gapless_info(
+  data : Bytes,
+  track : @format_shared.RawAudioTrack,
+) -> Mp3GaplessInfo? {
+  if track.info_frame_size <= 0 || track.frames.is_empty() {
+    return None
+  }
+  let info_start = track.frames[0].pos.to_int() - track.info_frame_size
+  let info_end = info_start + track.info_frame_size
+  if info_start < 0 || info_end > data.length() {
+    return None
+  }
+  let header = match
+    @shared.avpriv_mpegaudio_decode_header(
+      @format_shared.rb32(data, info_start),
+    ) {
+    Ok(h) => h
+    Err(_) => return None
+  }
+  let magic_at = info_start + 4 + @format_shared.xing_offset(header)
+  if magic_at + 8 > info_end {
+    return None
+  }
+  let magic = data[magic_at:magic_at + 4]
+  if magic != b"Xing"[:] && magic != b"Info"[:] {
+    return None
+  }
+  let flags = mp3_be32_u64(data, magic_at + 4).to_int()
+  let mut pos = magic_at + 8
+  let mut frames = 0L
+  if (flags & 1) != 0 {
+    if pos + 4 > info_end {
+      return None
+    }
+    frames = mp3_be32_u64(data, pos)
+    pos += 4
+  }
+  if (flags & 2) != 0 {
+    if pos + 4 > info_end {
+      return None
+    }
+    pos += 4
+  }
+  if (flags & 4) != 0 {
+    if pos + 100 > info_end {
+      return None
+    }
+    pos += 100
+  }
+  if (flags & 8) != 0 {
+    if pos + 4 > info_end {
+      return None
+    }
+    pos += 4
+  }
+  // 9-byte encoder string + revision + lowpass + peak(4) + radio gain(2) +
+  // audiophile gain(2) + flags/ATH + bitrate + 3-byte delay/padding.
+  if pos + 24 > info_end {
+    return None
+  }
+  let version = data[pos:pos + 4]
+  if version != b"LAME"[:] && version != b"Lavf"[:] &&
+    version != b"Lavc"[:] {
+    return None
+  }
+  let dp = pos + 21
+  let v = (data[dp].to_int() << 16) |
+    (data[dp + 1].to_int() << 8) |
+    data[dp + 2].to_int()
+  let start_pad = v >> 12
+  let end_pad = v & 0xFFF
+  let spf = track.frame_size.to_int64()
+  let start_skip = start_pad + 529
+  if frames > 0L {
+    let last = frames * spf
+    let first = -end_pad.to_int64() + 529L + last
+    Some({
+      start_skip,
+      has_frames: true,
+      first_discard: first,
+      last_discard: last,
+    })
+  } else {
+    Some({
+      start_skip,
+      has_frames: false,
+      first_discard: 0L,
+      last_discard: 0L,
+    })
+  }
+}
+
+///|
+/// Decode an MPEG audio elementary stream to signed 16-bit WAV. A leading
+/// Xing/Info frame carrying LAME-style delay/padding metadata is applied like
+/// FFmpeg's raw MP3 demuxer (encoder delay + 529 samples skipped at the start,
+/// decoder tail padded and trimmed at the end).
 pub fn mpeg_audio_to_wav(data : Bytes) -> Bytes raise {
   let track = require(@format_shared.av_mp3_open(data))
+  let gapless = mp3_gapless_info(data, track)
   let decoder = @audio_decode.new_mp3_decoder()
   let samples : Array[Byte] = []
+  let mut skip_remaining : Int64 = match gapless {
+    Some(info) => info.start_skip.to_int64()
+    None => 0L
+  }
   for frame in track.frames {
     let start = frame.pos.to_int()
-    let pcm = require(decoder.decode_frame(data[start:start + frame.size].to_owned()))
-    guard pcm.sample_rate == track.sample_rate && pcm.channels == track.channels else {
+    let pcm = require(
+      decoder.decode_frame(data[start:start + frame.size].to_owned()),
+    )
+    guard pcm.sample_rate == track.sample_rate &&
+      pcm.channels == track.channels else {
       fail("restricted: MPEG audio stream parameters change")
     }
-    samples.append(pcm.pcm_bytes().to_array())
+    let bytes = pcm.pcm_bytes()
+    let sample_bytes = (track.channels * 2).to_int()
+    let frame_samples = bytes.length() / sample_bytes
+    let mut head = 0
+    if skip_remaining > 0L {
+      let take = if skip_remaining > frame_samples.to_int64() {
+        frame_samples.to_int64()
+      } else {
+        skip_remaining
+      }
+      head = take.to_int()
+      skip_remaining -= take
+    }
+    let mut tail_keep = frame_samples
+    match gapless {
+      Some(info) =>
+        if info.has_frames && frame_samples > 0 {
+          let pstart = frame.pts
+          let pend = pstart + frame_samples.to_int64()
+          if pend >= info.first_discard && pstart < info.last_discard {
+            let diff = pend - info.first_discard
+            let discard = if diff > frame_samples.to_int64() {
+              frame_samples.to_int64()
+            } else {
+              diff
+            }
+            if discard > 0L {
+              tail_keep = frame_samples - discard.to_int()
+            }
+          }
+        }
+      None => ()
+    }
+    if tail_keep > head {
+      samples.append(
+        bytes[head * sample_bytes:tail_keep * sample_bytes].to_array(),
+      )
+    }
   }
-  guard !samples.is_empty() else { fail("restricted: MPEG audio stream has no frames") }
+  guard !samples.is_empty() else {
+    fail("restricted: MPEG audio stream has no frames")
+  }
   encode_wav(track.channels, track.sample_rate, 16, Bytes::from_array(samples))
 }
 

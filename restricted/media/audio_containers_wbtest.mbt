@@ -1438,3 +1438,107 @@ test "container: MKV FLAC/Vorbis/MP3 tracks decode and cross-reject" {
     _ => fail("expected empty MKV MP3 rejection")
   }
 }
+
+///|
+fn mp3_test_info_frame(
+  magic : String,
+  frames : Int,
+  version : String,
+  delay : Int,
+  pad : Int,
+) -> Array[Byte] {
+  let out : Array[Byte] = Array::make(417, b'\x00')
+  out[0] = b'\xff'
+  out[1] = b'\xfb'
+  out[2] = b'\x90'
+  out[3] = b'\x00'
+  let m = magic.to_array()
+  for i in 0..<4 {
+    out[36 + i] = m[i].to_int().to_byte()
+  }
+  out[43] = (0x0F).to_byte()
+  out[44] = ((frames >> 24) & 0xFF).to_byte()
+  out[45] = ((frames >> 16) & 0xFF).to_byte()
+  out[46] = ((frames >> 8) & 0xFF).to_byte()
+  out[47] = (frames & 0xFF).to_byte()
+  let vv = version.to_array()
+  for i in 0..<vv.length() {
+    out[156 + i] = vv[i].to_int().to_byte()
+  }
+  let v = (delay << 12) | pad
+  out[177] = ((v >> 16) & 0xFF).to_byte()
+  out[178] = ((v >> 8) & 0xFF).to_byte()
+  out[179] = (v & 0xFF).to_byte()
+  out
+}
+
+///|
+test "MP3 Xing/Info LAME delay and padding trim decoded PCM" {
+  let samples : Array[Int32] = []
+  for i in 0..<12000 {
+    samples.push(((i * 71 + 13) % 12000) - 6000)
+  }
+  let src = acw_wav_from_samples(samples, 16, 44100, 2)
+  let raw = wav_to_mp3(src, 128000)
+  let track = require(@format_shared.av_mp3_open(raw))
+  let nframes = track.frames.length()
+  assert_true(nframes >= 3)
+  let stride = (track.channels * 2).to_int()
+  let full = mpeg_audio_to_wav(raw)
+  let full_pcm = full[44:].to_owned()
+  assert_eq(full_pcm.length() / stride, nframes * track.frame_size)
+  let start_trim = (576 + 529) * stride
+  let end_trim = (972 - 529) * stride
+  assert_true(full_pcm.length() > start_trim + end_trim)
+  // LAME delay 576 + 529 samples at the start; end_pad 972 trims 972-529
+  // samples from the end of the final counted frame.
+  let info = mp3_test_info_frame("Info", nframes, "LAME", 576, 972)
+  let joined : Array[Byte] = [..info]
+  for b in raw {
+    joined.push(b)
+  }
+  let wav = mpeg_audio_to_wav(Bytes::from_array(joined))
+  let expected = full_pcm[start_trim:full_pcm.length() - end_trim].to_owned()
+  assert_eq(wav[44:].to_owned(), expected)
+  // "Xing" with a Lavf version string applies the same trim.
+  let xing = mp3_test_info_frame("Xing", nframes, "Lavf", 576, 972)
+  let joined_x : Array[Byte] = [..xing]
+  for b in raw {
+    joined_x.push(b)
+  }
+  assert_eq(mpeg_audio_to_wav(Bytes::from_array(joined_x)), wav)
+  // A leading ID3v2 tag is skipped before locating the Info frame.
+  let id3 = b"ID3\x04\x00\x00\x00\x00\x00\x00"
+  let joined_id3 : Array[Byte] = []
+  for b in id3 {
+    joined_id3.push(b)
+  }
+  for b in joined {
+    joined_id3.push(b)
+  }
+  assert_eq(mpeg_audio_to_wav(Bytes::from_array(joined_id3)), wav)
+  // Non-LAME/Lavf/Lavc version strings carry no gapless metadata.
+  let other = mp3_test_info_frame("Info", nframes, "LavX", 576, 972)
+  let joined_o : Array[Byte] = [..other]
+  for b in raw {
+    joined_o.push(b)
+  }
+  assert_eq(mpeg_audio_to_wav(Bytes::from_array(joined_o)), full)
+  // A frame count larger than the real stream suppresses end trimming
+  // (FFmpeg's concatenated-file guard) while keeping the start skip.
+  let larger = mp3_test_info_frame("Info", nframes + 1, "Lavc", 576, 972)
+  let joined_l : Array[Byte] = [..larger]
+  for b in raw {
+    joined_l.push(b)
+  }
+  let wav_l = mpeg_audio_to_wav(Bytes::from_array(joined_l))
+  assert_eq(wav_l[44:].to_owned(), full_pcm[start_trim:].to_owned())
+  // End padding of 400 (< 529) discards nothing from the tail.
+  let small = mp3_test_info_frame("Info", nframes, "Lavc", 576, 400)
+  let joined_s : Array[Byte] = [..small]
+  for b in raw {
+    joined_s.push(b)
+  }
+  let wav_s = mpeg_audio_to_wav(Bytes::from_array(joined_s))
+  assert_eq(wav_s[44:].to_owned(), full_pcm[start_trim:].to_owned())
+}
