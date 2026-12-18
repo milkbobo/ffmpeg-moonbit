@@ -190,3 +190,64 @@ pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
   let wav_bits = if sample_bits > 16 { 32 } else { 16 }
   acw_wav_from_samples(samples, wav_bits, rate, channels)
 }
+///|
+/// Encode a mono or stereo 16/24/32-bit integer PCM WAV as ALAC in a complete
+/// Core Audio Format file (desc + kuki + data + pakt). The produced file is
+/// decodable by FFmpeg and by `caf_alac_to_wav`.
+pub fn wav_to_caf_alac(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: CAF ALAC encoding supports mono or stereo WAV")
+  }
+  guard bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: CAF ALAC encoding needs a 16-, 24- or 32-bit integer PCM WAV")
+  }
+  let encoded = require(@audio_encode.alac_encode(samples, channels, rate, bits))
+  let out : Array[Byte] = []
+  for c in "caff" {
+    out.push(c.to_int().to_byte())
+  }
+  out.push((0).to_byte())
+  out.push((1).to_byte())
+  out.push((0).to_byte())
+  out.push((0).to_byte())
+  let desc : Array[Byte] = []
+  @format_encode.caf_mux_double(desc, rate.to_double())
+  @format_encode.caf_mux_tag(desc, "alac")
+  @format_encode.caf_mux_u32be(desc, 0U)
+  @format_encode.caf_mux_u32be(desc, 0U)
+  @format_encode.caf_mux_u32be(desc, encoded.frame_size.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, channels.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, 0U)
+  @format_encode.caf_mux_chunk(out, "desc", desc)
+  let kuki : Array[Byte] = []
+  for x in [0, 0, 0, 12] {
+    kuki.push(x.to_byte())
+  }
+  @format_encode.caf_mux_tag(kuki, "frmaalac")
+  kuki.append(encoded.cookie.to_array())
+  @format_encode.caf_mux_chunk(out, "kuki", kuki)
+  let payload : Array[Byte] = []
+  @format_encode.caf_mux_u32be(payload, 0U)
+  let pakt_entries : Array[Byte] = []
+  for frame in encoded.frames {
+    @format_encode.caf_mux_descr_len(pakt_entries, frame.length())
+    payload.append(frame.to_array())
+  }
+  @format_encode.caf_mux_chunk(out, "data", payload)
+  let pakt : Array[Byte] = []
+  let packet_count = encoded.frames.length()
+  let nominal = packet_count.to_int64() * encoded.frame_size.to_int64()
+  let total = encoded.total_samples
+  let remainder = if nominal > total { nominal - total } else { 0L }
+  @format_encode.caf_mux_u64be(
+    pakt,
+    packet_count.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.caf_mux_u64be(pakt, total.reinterpret_as_uint64())
+  @format_encode.caf_mux_u32be(pakt, 0U)
+  @format_encode.caf_mux_u32be(pakt, remainder.to_int().reinterpret_as_uint())
+  pakt.append(pakt_entries)
+  @format_encode.caf_mux_chunk(out, "pakt", pakt)
+  Bytes::from_array(out)
+}

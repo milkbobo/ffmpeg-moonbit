@@ -23,6 +23,7 @@ pub fn run() -> Unit raise {
       println("restricted subtitles-to-mp4 srt|vtt INPUT OUTPUT [LANGUAGE]")
       println("restricted subtitles-to-mkv srt|vtt INPUT OUTPUT [LANGUAGE]")
       println("restricted caf-alac-to-wav INPUT.caf OUTPUT.wav")
+      println("restricted wav-to-caf-alac INPUT.wav OUTPUT.caf")
       println("restricted xwma-to-wav INPUT.xwma OUTPUT.wav")
       println("restricted wav-to-wma VERSION BIT_RATE INPUT.wav OUTPUT.xwma")
       println("restricted aea-to-wav INPUT.aea OUTPUT.wav")
@@ -714,6 +715,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.caf_alac_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-caf-alac", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_alac(@fs.read_file_to_bytes(input)),
       )
     _ => fail("restricted: invalid arguments; use --help")
   }
