@@ -1,0 +1,11 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "moonbitlang/core/math",
+  "moonbitlang/core/simd",
+}
+
+warnings = "-alert_experimental"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+)

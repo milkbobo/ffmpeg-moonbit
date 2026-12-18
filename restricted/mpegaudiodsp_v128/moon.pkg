@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/core/simd" @simd,
+}
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+  targets: {
+    "mpegaudiodsp_v128_wbtest.mbt": [ "native", "wasm" ],
+  },
+  warnings: "-alert_experimental",
+)
