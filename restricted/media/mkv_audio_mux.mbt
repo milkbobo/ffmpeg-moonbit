@@ -213,4 +213,59 @@ pub fn mp3_to_mkv(data : Bytes) -> Bytes raise {
 /// audio-only Matroska document.
 pub fn wav_to_mkv_mp3(data : Bytes, bit_rate : Int32) -> Bytes raise {
   mp3_to_mkv(wav_to_mp3(data, bit_rate))
+}///|
+/// Encode a mono/stereo 16/24/32-bit WAV as ALAC and wrap it in an
+/// audio-only Matroska document (`A_ALAC`; CodecPrivate is the 24-byte
+/// ALACSpecificConfig from the magic cookie).
+pub fn wav_to_mkv_alac(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: Matroska ALAC supports mono or stereo WAV")
+  }
+  guard bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: Matroska ALAC needs a 16-, 24- or 32-bit integer PCM WAV")
+  }
+  let encoded = require(@audio_encode.alac_encode(samples, channels, rate, bits))
+  let rate64 = rate.to_int64()
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(audio, 0xB5, 1, rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    channels.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x6264,
+    2,
+    bits.reinterpret_as_uint().to_uint64(),
+  )
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let frame_size = encoded.frame_size.to_int64()
+  for i, frame in encoded.frames {
+    let start = i.to_int64() * frame_size
+    let remaining = encoded.total_samples - start
+    let dur = if remaining < frame_size { remaining } else { frame_size }
+    let pts_ms = start * 1000L / rate64
+    let end_ms = (start + dur) * 1000L / rate64
+    events.push({
+      pts_ms,
+      data: frame,
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+  }
+  let duration_ms = encoded.total_samples.to_double() * 1000.0 /
+    rate64.to_double()
+  let cookie = encoded.cookie
+  guard cookie.length() >= 36 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  @format_encode.mkv_audio_document(
+    "A_ALAC",
+    cookie[12:36].to_owned(),
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
 }

@@ -177,6 +177,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("wav_to_mkv_mp3", bytes(input), bitRate).data);
     },
+    wavToMkvAlac(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_alac", bytes(input)).data);
+    },
     wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
       return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);
     },
