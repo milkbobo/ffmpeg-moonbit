@@ -164,4 +164,53 @@ pub fn vorbis_to_mkv(data : Bytes) -> Bytes raise {
 /// wrap the stream in an audio-only Matroska document.
 pub fn wav_to_mkv_vorbis(data : Bytes) -> Bytes raise {
   vorbis_to_mkv(wav_to_ogg_vorbis(data))
+}///|
+/// Wrap a raw MP3 elementary stream (optionally with leading ID3v2/Info
+/// frame, skipped by `av_mp3_open`) in an audio-only Matroska document
+/// (`A_MPEG/L3`, no CodecPrivate, one MP3 frame per block).
+pub fn mp3_to_mkv(data : Bytes) -> Bytes raise {
+  let track = require(@format_shared.av_mp3_open(data))
+  guard !track.frames.is_empty() else {
+    fail("restricted: MP3 stream has no frames")
+  }
+  let rate = track.sample_rate.to_int64()
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(
+    audio,
+    0xB5,
+    1,
+    track.sample_rate.to_double(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    track.channels.reinterpret_as_uint().to_uint64(),
+  )
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  for frame in track.frames {
+    let start = frame.pos.to_int()
+    let pts_ms = frame.pts * 1000L / rate
+    let end_ms = (frame.pts + frame.duration.to_int64()) * 1000L / rate
+    events.push({
+      pts_ms,
+      data: data[start:start + frame.size].to_owned(),
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+  }
+  let duration_ms = track.total_samples.to_double() * 1000.0 / rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_MPEG/L3",
+    b"",
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a mono/stereo WAV as MP3 at `bit_rate` and wrap it in an
+/// audio-only Matroska document.
+pub fn wav_to_mkv_mp3(data : Bytes, bit_rate : Int32) -> Bytes raise {
+  mp3_to_mkv(wav_to_mp3(data, bit_rate))
 }
