@@ -102,6 +102,9 @@ fn mov_video_codec(format : String) -> String? {
     "rle " => Some("qtrle")
     "cvid" => Some("cinepak")
     "MSVC" | "msvc" => Some("msvideo1")
+    "rpza" | "RPZA" => Some("rpza")
+    "smc " | "SMC " => Some("smc")
+    "8BPS" | "8bps" => Some("8bps")
     _ => None
   }
 }
@@ -399,10 +402,11 @@ fn mov_push_frames(
 
 ///|
 /// Decode every video frame of a QuickTime/MOV (or MP4) file whose track is
-/// QuickTime Animation (`rle `, 1/2/4/8/16/24/32-bit), Cinepak (`cvid`) or
-/// Microsoft Video 1 (`MSVC`). Returns the summary (`format`, `codec`,
-/// `width`, `height`, `pixel_format`, `frame_count`) and packed RGB24
-/// frames.
+/// QuickTime Animation (`rle `, 1/2/4/8/16/24/32-bit), Cinepak (`cvid`),
+/// Microsoft Video 1 (`MSVC`), QuickTime Video RPZA (`rpza`), QuickTime
+/// Graphics SMC (`smc `) or QuickTime Planar RGB (`8BPS`). Returns the
+/// summary (`format`, `codec`, `width`, `height`, `pixel_format`,
+/// `frame_count`) and packed RGB24 frames.
 pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = mov_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -481,6 +485,60 @@ pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     guard decoder.error_count() == 0 else {
       fail(
         "restricted: MOV MSVideo1 decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else if track.codec == "rpza" {
+    let decoder = @legacy.RpzaDecoder::new(track.width, track.height)
+    for (off, size) in track.samples {
+      mov_push_frames(
+        frames,
+        decoder.decode(data[off:off + size].to_owned()),
+      )
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: MOV RPZA decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else if track.codec == "smc" {
+    let decoder = @legacy.SmcDecoder::new(
+      track.width, track.height, palette=track.palette,
+    )
+    for (off, size) in track.samples {
+      mov_push_frames(
+        frames,
+        decoder.decode(data[off:off + size].to_owned()),
+      )
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: MOV SMC decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else if track.codec == "8bps" {
+    let bit_depth = depth & 0x1F
+    let bpp = if bit_depth == 8 || bit_depth == 24 || bit_depth == 32 {
+      bit_depth
+    } else if bit_depth == 0 {
+      24
+    } else {
+      fail("restricted: unsupported MOV 8BPS depth \{depth}")
+    }
+    let decoder = @legacy.EightBpsDecoder::new(
+      track.width,
+      track.height,
+      bits_per_pixel=bpp,
+      palette=track.palette,
+    )
+    for (off, size) in track.samples {
+      mov_push_frames(
+        frames,
+        decoder.decode(data[off:off + size].to_owned()),
+      )
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: MOV 8BPS decoding produced \{decoder.error_count()} errors",
       )
     }
   } else {
