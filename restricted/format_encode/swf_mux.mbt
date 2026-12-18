@@ -174,3 +174,69 @@ pub fn av_swf_mux(
 
   Ok(Bytes::from_array(out))
 }
+///|
+/// Mux 4-bit Flash ADPCM packets (from `encode_swf_adpcm`, one 4096-sample
+/// block per packet) into an audio-only uncompressed Flash SWF (`FWS`).
+/// The `SoundStreamHead2` tag advertises ADPCM (format 1) and each
+/// `SoundStreamBlock` carries one raw ADPCM packet (no MP3 block header).
+pub fn av_swf_mux_adpcm(
+  sample_rate : Int32,
+  channels : Int32,
+  packets : Array[Bytes],
+  avm2~ : Bool = false,
+) -> Result[Bytes, String] {
+  let sr_bits = match sample_rate {
+    11025 => 1 << 2
+    22050 => 2 << 2
+    44100 => 3 << 2
+    _ =>
+      return Err(
+        "swf: unsupported sample rate (choose from 44100, 22050, 11025)",
+      )
+  }
+  if channels != 1 && channels != 2 {
+    return Err("swf: only mono or stereo is supported")
+  }
+  if packets.is_empty() {
+    return Err("swf: no ADPCM packets to mux")
+  }
+
+  let out : Array[Byte] = Array(capacity=256)
+  out.push(b'F')
+  out.push(b'W')
+  out.push(b'S')
+  out.push(if avm2 { (9 : Byte) } else { (4 : Byte) })
+  swf_mux_u32le(out, 100U * 1024U * 1024U)
+  swf_mux_put_rect(out, 0, 320 * 20, 0, 200 * 20)
+  swf_mux_u16le(out, 10 * 256)
+  swf_mux_u16le(out, 600 * 10)
+
+  if avm2 {
+    swf_mux_u16le(out, (69 << 6) | 4)
+    swf_mux_u32le(out, 8U)
+  }
+
+  // TAG_STREAMHEAD2 (45), length 6: ADPCM format nibble = 1.
+  let mut v = sr_bits | 0x02
+  if channels == 2 {
+    v = v | 0x01
+  }
+  swf_mux_u16le(out, (45 << 6) | 6)
+  out.push(v.to_byte())
+  out.push((v | 0x10).to_byte())
+  swf_mux_u16le(out, 4096) // samples per ADPCM block
+  swf_mux_u16le(out, 0)
+
+  // TAG_STREAMBLOCK (19 | long): raw ADPCM packet, then TAG_SHOWFRAME.
+  for pkt in packets {
+    swf_mux_u16le(out, (19 << 6) | 0x3f)
+    swf_mux_u32le(out, pkt.length().reinterpret_as_uint())
+    for b in pkt {
+      out.push(b)
+    }
+    swf_mux_u16le(out, 1 << 6)
+  }
+  swf_mux_u16le(out, 0)
+
+  Ok(Bytes::from_array(out))
+}

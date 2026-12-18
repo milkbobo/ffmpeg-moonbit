@@ -1517,4 +1517,10 @@ pub fn ff_flac_read_tags(data : String) -> String {
     error => return media_error("DECODE_ERROR", error.to_string())
   }
   tags_output(tags)
+}///|
+#export_name("ff_wav_to_swf_adpcm")
+pub fn ff_wav_to_swf_adpcm(data : String, avm2 : Int32) -> String {
+  tool_output(@media.wav_to_swf_adpcm(media_bytes(data), avm2 != 0)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
 }

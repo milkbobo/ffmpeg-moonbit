@@ -443,4 +443,68 @@ test "encoders: ADPCM WAV decodes OKI, CT, DK3 and DK4 like FFmpeg" {
   } noraise {
     _ => fail("expected unknown ADPCM WAV tag to be rejected")
   }
+}///|
+test "swf muxer: ADPCM stream round trip and container checks" {
+  let samples : Array[Int32] = []
+  for i in 0..<5000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let swf = wav_to_swf_adpcm(wav, false)
+  assert_true(swf.has_prefix(b"FWS"))
+  assert_eq(swf[3], (4).to_byte())
+  let demux = @format_decode.av_swf_open(swf).unwrap()
+  assert_eq(demux.codec, "adpcm_swf")
+  assert_eq(demux.sample_rate, 44100)
+  assert_eq(demux.channels, 1)
+  assert_eq(demux.samples_per_frame, 4096)
+  assert_eq(demux.packets.length(), 2)
+  let back = swf_audio_to_wav(swf)
+  assert_true(back.has_prefix(b"RIFF"))
+  assert_eq(back[22], (1).to_byte())
+  assert_eq(back[24], (0x44).to_byte())
+  assert_eq(back[25], (0xac).to_byte())
+  // Two 4096-sample blocks; the first block is lossy 4-bit ADPCM.
+  assert_eq(back.length(), 44 + 2 * 4096 * 2)
+  // Compare with the codec primitives directly.
+  let pcm = samples.map(v => @shared.adpcm_clip_int16(v))
+  let packets = @audio_encode.encode_swf_adpcm(pcm[:], 1).unwrap()
+  let expected : Array[Int32] = []
+  for p in packets {
+    expected.append(@audio_decode.decode_swf_adpcm(p, 1).unwrap())
+  }
+  let wav_expected = acw_wav_from_samples(expected, 16, 44100, 1)
+  assert_eq(
+    swf_audio_to_wav(swf)[44:].to_owned(),
+    wav_expected[44:].to_owned(),
+  )
+  // AVM2 writes Flash 9 with a stereo stream header.
+  let stereo_samples : Array[Int32] = []
+  for i in 0..<12000 {
+    stereo_samples.push(((i * 53 + 7) % 12000) - 6000)
+  }
+  let stereo = acw_wav_from_samples(stereo_samples, 16, 22050, 2)
+  let swf9 = wav_to_swf_adpcm(stereo, true)
+  assert_eq(swf9[3], (9).to_byte())
+  let demux2 = @format_decode.av_swf_open(swf9).unwrap()
+  assert_eq(demux2.channels, 2)
+  assert_eq(demux2.sample_rate, 22050)
+  assert_eq(demux2.packets.length(), 2)
+  let wav16 = acw_wav_from_samples(samples, 16, 16000, 1)
+  try wav_to_swf_adpcm(wav16, false) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 16 kHz SWF ADPCM rejection")
+  }
+  let wav3 = acw_wav_from_samples(
+    Array::makei(300, _ => 100),
+    16,
+    44100,
+    3,
+  )
+  try wav_to_swf_adpcm(wav3, false) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel SWF ADPCM rejection")
+  }
 }

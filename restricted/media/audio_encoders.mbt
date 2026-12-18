@@ -510,4 +510,21 @@ pub fn wav_to_mp3_tagged(
     out = require(@format_shared.id3v2_add_tags(out, tags))
   }
   out
+}///|
+/// Encode a mono or stereo integer PCM WAV as an audio-only uncompressed
+/// Flash SWF (`FWS`) file carrying 4-bit Shockwave ADPCM in `SoundStreamBlock`
+/// tags (4096 samples per channel per block, final block zero-padded).
+/// Supports 11025, 22050 and 44100 Hz; `avm2` writes Flash 9 with
+/// FileAttributes. No bitrate option: ADPCM is fixed at 4 bits/sample.
+pub fn wav_to_swf_adpcm(data : Bytes, avm2 : Bool) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: SWF audio requires mono or stereo WAV")
+  }
+  guard rate == 11025 || rate == 22050 || rate == 44100 else {
+    fail("restricted: SWF audio requires 11025, 22050 or 44100 Hz")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let packets = require(@audio_encode.encode_swf_adpcm(pcm[:], channels))
+  require(@format_encode.av_swf_mux_adpcm(rate, channels, packets, avm2=avm2))
 }

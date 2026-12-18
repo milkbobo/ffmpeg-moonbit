@@ -30,6 +30,7 @@ pub fn run() -> Unit raise {
       println("restricted caf-alac-to-wav INPUT.caf OUTPUT.wav")
       println("restricted wav-to-caf-alac INPUT.wav OUTPUT.caf")
       println("restricted wav-to-swf BIT_RATE [avm2] INPUT.wav OUTPUT.swf")
+      println("restricted wav-to-swf adpcm [avm2] INPUT.wav OUTPUT.swf")
       println("restricted ircam-to-wav INPUT OUTPUT.wav")
       println("restricted sox-to-wav INPUT OUTPUT.wav")
       println("restricted sphere-to-wav INPUT OUTPUT.wav")
@@ -837,6 +838,16 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_caf_alac(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-swf", "adpcm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_swf_adpcm(@fs.read_file_to_bytes(input), false),
+      )
+    [_, "wav-to-swf", "adpcm", "avm2", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_swf_adpcm(@fs.read_file_to_bytes(input), true),
       )
     [_, "wav-to-swf", bit_rate, input, output] =>
       @fs.write_bytes_to_file(

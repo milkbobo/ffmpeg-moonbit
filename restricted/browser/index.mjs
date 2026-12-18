@@ -105,7 +105,13 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToCafAlac(input) {
       return decodeMediaBytes(media.call("wav_to_caf_alac", bytes(input)).data);
     },
-    wavToSwf(input, { bitRate = 128000, avm2 = false } = {}) {
+    wavToSwf(input, { bitRate = 128000, avm2 = false, codec = "mp3" } = {}) {
+      if (codec === "adpcm") {
+        return decodeMediaBytes(media.call("wav_to_swf_adpcm", bytes(input), avm2 ? 1 : 0).data);
+      }
+      if (codec !== "mp3") {
+        throw new RangeError('codec must be "mp3" or "adpcm"');
+      }
       if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
         throw new RangeError("bitRate must be a positive 32-bit integer");
       }
