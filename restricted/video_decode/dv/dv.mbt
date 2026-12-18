@@ -262,8 +262,13 @@ fn dv_decode_ac(
   while true {
     let avail = gb.left()
     if avail <= 0 {
+      // The block's fixed bit budget is exhausted mid-code. FFmpeg saves
+      // zero pending bits and leaves `pos < 64`; the caller continues from
+      // the macroblock/video-segment bit reservoir.
+      info.partial_count = 0
+      info.partial_buf = 0
       info.pos = pos
-      return false
+      return true
     }
     let e = dv_rl_table.lut[gb.peek(width)]
     let vlen = e & 31

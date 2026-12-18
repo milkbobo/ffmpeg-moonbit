@@ -326,6 +326,8 @@ restricted/media/wav_wma.mbt
 restricted/media/realmedia_atrac3.mbt
 restricted/media/realmedia_video.mbt
 restricted/media/realmedia_video_wbtest.mbt
+restricted/media/dv_video.mbt
+restricted/media/dv_video_wbtest.mbt
 restricted/media/avi_video.mbt
 restricted/media/avi_video_wbtest.mbt
 restricted/media/atrac_audio.mbt
