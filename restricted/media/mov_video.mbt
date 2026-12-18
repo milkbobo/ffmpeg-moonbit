@@ -1,10 +1,11 @@
 ///|
 /// Minimal ISO BMFF (MP4/MOV) video demuxer for the restricted package:
 /// locates a video sample entry in `moov/trak/mdia/minf/stbl/stsd`, reads
-/// its dimensions, depth and QuickTime palette, resolves the sample table
-/// (`stsc`/`stsz`/`stco`/`co64`) into file byte ranges and decodes the
-/// sample packets with the restricted legacy video decoders
-/// (QuickTime Animation, Cinepak and Microsoft Video 1).
+/// its dimensions, depth, QuickTime palette and MPEG-4 `esds` extradata,
+/// resolves the sample table (`stsc`/`stsz`/`stco`/`co64`) into file byte
+/// ranges and decodes the sample packets with the restricted video decoders
+/// (QuickTime Animation, Cinepak, Microsoft Video 1, RPZA, SMC, 8BPS and
+/// MPEG-4 Part 2).
 
 ///|
 /// Default Macintosh palettes from FFmpeg `libavformat/qtpalette.c`, used
@@ -105,6 +106,7 @@ fn mov_video_codec(format : String) -> String? {
     "rpza" | "RPZA" => Some("rpza")
     "smc " | "SMC " => Some("smc")
     "8BPS" | "8bps" => Some("8bps")
+    "mp4v" | "MP4V" => Some("mpeg4")
     _ => None
   }
 }
@@ -225,6 +227,130 @@ fn mov_video_sample_entry(
 }
 
 ///|
+/// Read an MPEG-4 Systems descriptor length (up to 4 continuation bytes).
+fn mov_esds_desc_len(
+  data : Bytes,
+  pos : Int,
+  end : Int,
+) -> (Int, Int) raise {
+  let mut length = 0
+  let mut count = 0
+  let mut p = pos
+  while true {
+    guard p < end && count < 4 else {
+      fail("restricted: invalid MP4 esds descriptor length")
+    }
+    let b = data[p].to_int()
+    p += 1
+    length = (length << 7) | (b & 0x7F)
+    count += 1
+    if (b & 0x80) == 0 {
+      break
+    }
+  }
+  (length, p)
+}
+
+///|
+/// Recursively find a DecoderSpecificInfo (tag 0x05) descriptor inside an
+/// MP4 `esds` payload.
+fn mov_esds_find_dsi(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Bytes? raise {
+  let mut pos = start
+  while pos + 2 <= end {
+    let tag = data[pos].to_int()
+    let (length, payload) = mov_esds_desc_len(data, pos + 1, end)
+    guard length >= 0 && payload + length <= end else {
+      fail("restricted: truncated MP4 esds descriptor")
+    }
+    let p_end = payload + length
+    if tag == 0x05 {
+      return Some(data[payload:p_end].to_owned())
+    }
+    if tag == 0x03 {
+      guard payload + 3 <= p_end else {
+        fail("restricted: truncated MP4 ES descriptor")
+      }
+      let flags = data[payload + 2].to_int()
+      let mut p = payload + 3
+      if (flags & 0x80) != 0 {
+        p += 2
+      }
+      if (flags & 0x40) != 0 {
+        guard p < p_end else {
+          fail("restricted: truncated MP4 ES descriptor URL")
+        }
+        p += 1 + data[p].to_int()
+      }
+      if (flags & 0x20) != 0 {
+        p += 2
+      }
+      guard p <= p_end else {
+        fail("restricted: invalid MP4 ES descriptor flags")
+      }
+      match mov_esds_find_dsi(data, p, p_end) {
+        Some(v) => return Some(v)
+        None => ()
+      }
+    } else if tag == 0x04 {
+      guard payload + 13 <= p_end else {
+        fail("restricted: truncated MP4 decoder config descriptor")
+      }
+      match mov_esds_find_dsi(data, payload + 13, p_end) {
+        Some(v) => return Some(v)
+        None => ()
+      }
+    }
+    pos = p_end
+  }
+  None
+}
+
+///|
+/// Find the MPEG-4 `esds` DecoderSpecificInfo (VOL headers) inside a Visual
+/// sample entry, if present.
+fn mov_video_mpeg4_extradata(
+  data : Bytes,
+  stsd_start : Int,
+  stsd_end : Int,
+) -> Bytes? raise {
+  guard stsd_start + 8 <= stsd_end else {
+    fail("restricted: truncated MP4 stsd box")
+  }
+  let entry = stsd_start + 8
+  guard entry + 86 <= stsd_end else {
+    fail("restricted: truncated MP4 video sample entry")
+  }
+  let entry_size = mov_be32(data, entry)
+  guard entry_size >= 86 && entry + entry_size <= stsd_end else {
+    fail("restricted: invalid MP4 video sample entry size")
+  }
+  let end = entry + entry_size
+  let mut pos = entry + 86
+  while pos + 8 <= end {
+    let size = mov_be32(data, pos)
+    guard size >= 8 && pos + size <= end else {
+      fail("restricted: invalid MP4 sample entry child box")
+    }
+    let tag = mov_tag(data, pos + 4)
+    if tag == "esds" {
+      guard size >= 12 else {
+        fail("restricted: truncated MP4 esds box")
+      }
+      match mov_esds_find_dsi(data, pos + 12, pos + size) {
+        Some(v) => return Some(v)
+        None => ()
+      }
+    }
+    pos += size
+  }
+  None
+}
+
+///|
 /// Resolve the `stsz`/`stsc`/`stco`/`co64` sample tables of a track into
 /// `(file_offset, byte_size)` pairs.
 fn mov_video_samples(
@@ -299,6 +425,7 @@ priv struct MovVideoTrack {
   height : Int
   depth : Int
   palette : Bytes?
+  extradata : Bytes?
   samples : Array[(Int, Int)]
 }
 
@@ -368,12 +495,18 @@ fn mov_find_video_track(data : Bytes) -> MovVideoTrack raise {
                       guard !samples.is_empty() else {
                         fail("restricted: MP4 video track has no samples")
                       }
+                      let extradata = if codec == "mpeg4" {
+                        mov_video_mpeg4_extradata(data, sd.0, sd.1)
+                      } else {
+                        None
+                      }
                       return {
                         codec,
                         width,
                         height,
                         depth,
                         palette,
+                        extradata,
                         samples,
                       }
                     }
@@ -404,12 +537,14 @@ fn mov_push_frames(
 /// Decode every video frame of a QuickTime/MOV (or MP4) file whose track is
 /// QuickTime Animation (`rle `, 1/2/4/8/16/24/32-bit), Cinepak (`cvid`),
 /// Microsoft Video 1 (`MSVC`), QuickTime Video RPZA (`rpza`), QuickTime
-/// Graphics SMC (`smc `) or QuickTime Planar RGB (`8BPS`). Returns the
-/// summary (`format`, `codec`, `width`, `height`, `pixel_format`,
-/// `frame_count`) and packed RGB24 frames.
+/// Graphics SMC (`smc `), QuickTime Planar RGB (`8BPS`) or MPEG-4 Part 2
+/// (`mp4v`, using `esds` VOL extradata). Returns the summary (`format`,
+/// `codec`, `width`, `height`, `pixel_format`, `frame_count`) and packed
+/// frames (`rgb24` for legacy codecs, `yuv420p` for MPEG-4).
 pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = mov_find_video_track(data)
   let frames : Array[Bytes] = []
+  let mut pixel_format = "rgb24"
   let depth = track.depth
   if track.codec == "qtrle" {
     guard depth == 1 ||
@@ -541,6 +676,31 @@ pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
         "restricted: MOV 8BPS decoding produced \{decoder.error_count()} errors",
       )
     }
+  } else if track.codec == "mpeg4" {
+    let decoder = @mpeg4.Mpeg4Decoder::new()
+    match track.extradata {
+      Some(v) => {
+        decoder.parse_extradata(v)
+        guard decoder.error_count() == 0 else {
+          fail("restricted: MOV MPEG-4 extradata is invalid")
+        }
+      }
+      None => ()
+    }
+    for (off, size) in track.samples {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        frames.push(frame.data)
+      }
+    }
+    for frame in decoder.flush() {
+      frames.push(frame.data)
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: MOV MPEG-4 decoding produced \{decoder.error_count()} errors",
+      )
+    }
+    pixel_format = "yuv420p"
   } else {
     fail("restricted: unsupported MOV video codec \{track.codec}")
   }
@@ -552,7 +712,7 @@ pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     "codec": track.codec,
     "width": track.width,
     "height": track.height,
-    "pixel_format": "rgb24",
+    "pixel_format": pixel_format,
     "frame_count": frames.length(),
   }
   (info, frames)

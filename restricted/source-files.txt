@@ -332,6 +332,7 @@ restricted/media/flv_video.mbt
 restricted/media/flv_video_wbtest.mbt
 restricted/media/mpeg4_video.mbt
 restricted/media/mpeg4_video_wbtest.mbt
+restricted/media/mov_mpeg4_wbtest.mbt
 restricted/media/avi_video.mbt
 restricted/media/avi_video_wbtest.mbt
 restricted/media/atrac_audio.mbt
