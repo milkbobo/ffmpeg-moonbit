@@ -302,3 +302,145 @@ test "mkv alac: encodes wav to matroska and rejects malformed input" {
     _ => fail("expected malformed ALAC WAV rejection")
   }
 }
+
+
+///|
+fn adv_u16(out : Array[Byte], v : Int32) -> Unit {
+  out.push((v & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+}
+
+///|
+fn adv_u32(out : Array[Byte], v : Int32) -> Unit {
+  adv_u16(out, v & 0xffff)
+  adv_u16(out, (v >> 16) & 0xffff)
+}
+
+///|
+fn adv_pattern(n : Int) -> Array[Byte] {
+  Array::makei(n, i => ((i * 37 + 11) & 0xff).to_byte())
+}
+
+///|
+fn adv_wav(
+  tag : Int32,
+  channels : Int32,
+  rate : Int32,
+  bits : Int32,
+  block_align : Int32,
+  data : Array[Byte],
+) -> Bytes {
+  let out : Array[Byte] = []
+  for b in b"RIFF" {
+    out.push(b)
+  }
+  adv_u32(out, 36 + data.length())
+  for b in b"WAVE" {
+    out.push(b)
+  }
+  for b in b"fmt " {
+    out.push(b)
+  }
+  adv_u32(out, 16)
+  adv_u16(out, tag)
+  adv_u16(out, channels)
+  adv_u32(out, rate)
+  adv_u32(out, rate * block_align / 32)
+  adv_u16(out, block_align)
+  adv_u16(out, bits)
+  for b in b"data" {
+    out.push(b)
+  }
+  adv_u32(out, data.length())
+  out.append(data)
+  Bytes::from_array(out)
+}
+
+///|
+test "encoders: ADPCM WAV decodes OKI, CT, DK3 and DK4 like FFmpeg" {
+  let checks : Array[(Bytes, Int, String)] = []
+  checks.push((
+    adv_wav(0x0010, 1, 8000, 4, 32, adv_pattern(128)),
+    512,
+    "26309501b1bedb80fb5bf21755773948",
+  ))
+  checks.push((
+    adv_wav(0x0017, 2, 8000, 4, 32, adv_pattern(128)),
+    512,
+    "20913e477f612095000b07cbe5d23e6b",
+  ))
+  checks.push((
+    adv_wav(0x0200, 1, 8000, 4, 32, adv_pattern(128)),
+    512,
+    "883be0abd02a662a684ed8ceab1a570f",
+  ))
+  checks.push((
+    adv_wav(0x0200, 2, 8000, 4, 32, adv_pattern(128)),
+    512,
+    "ce8c438c737cefa7c06f892140303ff5",
+  ))
+  let dk4m : Array[Byte] = []
+  for _blk in 0..<2 {
+    dk4m.push(b'\x01')
+    dk4m.push(b'\x00')
+    dk4m.push(b'\x0a')
+    dk4m.push(b'\x00')
+    dk4m.append(adv_pattern(60))
+  }
+  checks.push((
+    adv_wav(0x0061, 1, 8000, 4, 64, dk4m),
+    484,
+    "a503e1da039c584637a3f20543764e8a",
+  ))
+  let dk4s : Array[Byte] = []
+  for _blk in 0..<2 {
+    for ch in 0..<2 {
+      dk4s.push(((ch + 1) & 0xff).to_byte())
+      dk4s.push(b'\x00')
+      dk4s.push(b'\x08')
+      dk4s.push(b'\x00')
+    }
+    dk4s.append(adv_pattern(120))
+  }
+  checks.push((
+    adv_wav(0x0061, 2, 8000, 4, 128, dk4s),
+    968,
+    "184775a43b96a8fffd1d01a0aa813267",
+  ))
+  let dk3 : Array[Byte] = []
+  for _blk in 0..<2 {
+    for _i in 0..<10 {
+      dk3.push(b'\x00')
+    }
+    dk3.push(b'\x01')
+    dk3.push(b'\x00')
+    dk3.push(b'\x02')
+    dk3.push(b'\x00')
+    dk3.push(b'\x05')
+    dk3.push(b'\x06')
+    dk3.append(adv_pattern(48))
+  }
+  checks.push((
+    adv_wav(0x0062, 2, 8000, 4, 64, dk3),
+    512,
+    "725edcc88b6658dc45721be56e735fc5",
+  ))
+  for check in checks {
+    let (input, pcm_bytes, md5) = check
+    let decoded = adpcm_wav_to_wav(input)
+    let payload = decoded[44:].to_owned()
+    assert_eq(payload.length(), pcm_bytes)
+    assert_eq(md5_hex(payload), md5)
+  }
+  // DK3 requires stereo and unknown tags are rejected.
+  try adpcm_wav_to_wav(adv_wav(0x0062, 1, 8000, 4, 64, dk3)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mono DK3 to be rejected")
+  }
+  try adpcm_wav_to_wav(adv_wav(0x9999, 1, 8000, 4, 32, adv_pattern(32))) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unknown ADPCM WAV tag to be rejected")
+  }
+}

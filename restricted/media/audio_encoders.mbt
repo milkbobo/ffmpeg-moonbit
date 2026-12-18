@@ -167,9 +167,11 @@ pub fn wav_to_adpcm_wav(
 }
 
 ///|
-/// Decode an ADPCM RIFF/WAVE file (`adpcm_ima_wav`, `adpcm_ms` or
-/// `adpcm_yamaha`, mono or stereo) to a signed 16-bit PCM WAV. The fact
-/// chunk, when present, trims the zero padding of the final block.
+/// Decode an ADPCM RIFF/WAVE file (`adpcm_ima_wav` 0x0011, `adpcm_ms`
+/// 0x0002, `adpcm_yamaha` 0x0020, `adpcm_ima_oki` 0x0010/0x0017,
+/// `adpcm_ct` 0x0200, `adpcm_ima_dk4` 0x0061 or `adpcm_ima_dk3` 0x0062,
+/// mono or stereo) to a signed 16-bit PCM WAV. The fact chunk, when present,
+/// trims the zero padding of the final block.
 pub fn adpcm_wav_to_wav(data : Bytes) -> Bytes raise {
   let u16 = (off : Int32) => data[off].to_int() | (data[off + 1].to_int() << 8)
   let u32 = (off : Int32) => u16(off) | (u16(off + 2) << 16)
@@ -223,6 +225,10 @@ pub fn adpcm_wav_to_wav(data : Bytes) -> Bytes raise {
     0x0011 => "adpcm_ima_wav"
     0x0002 => "adpcm_ms"
     0x0020 => "adpcm_yamaha"
+    0x0010 | 0x0017 => "adpcm_ima_oki"
+    0x0061 => "adpcm_ima_dk4"
+    0x0062 => "adpcm_ima_dk3"
+    0x0200 => "adpcm_ct"
     _ => fail("restricted: unsupported ADPCM WAV format tag \{tag}")
   }
   guard channels >= 1 && channels <= 2 && rate > 0 && block_align > 0 else {
