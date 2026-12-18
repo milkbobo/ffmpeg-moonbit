@@ -7,11 +7,10 @@
 /// stateful decoders are fed one picture at a time; all frames up to the
 /// requested index are decoded on every call.
 ///
-/// Not wired: DV (FFmpeg's `dv` muxer writes B-play-interleaved layouts that
-/// need the dv demuxer's extraction before the decoder sees linear DIF) and
-/// MPEG-4 Part 2 (FFmpeg's encoder always emits Advanced Simple streams with
-/// quarter-pel/GMC, which the restricted port counts as errors). Ogg Theora
-/// frames are decoded by `decode_ogg_theora_frame`.
+/// Not wired: MPEG-4 Part 2 (FFmpeg's encoder always emits Advanced Simple
+/// streams with quarter-pel/GMC, which the restricted port counts as errors).
+/// Ogg Theora frames are decoded by `decode_ogg_theora_frame`; raw DV and
+/// FLV1 live in `dv_video.mbt` and `flv_video.mbt`.
 
 ///|
 fn video_pict_type_name(pict_type : Int32) -> String {

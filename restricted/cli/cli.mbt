@@ -22,6 +22,7 @@ pub fn run() -> Unit raise {
       println("restricted avi-decode-frames INPUT.avi OUTPUT_PREFIX")
       println("restricted rm-decode-frames INPUT.rm OUTPUT_PREFIX")
       println("restricted dv-decode-frames INPUT.dv OUTPUT_PREFIX")
+      println("restricted flv-decode-frames INPUT.flv OUTPUT_PREFIX")
       println("restricted ogg-theora-remux INPUT.ogv OUTPUT.ogv [KEY=VALUE ...]")
       println(
         "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT",
@@ -259,6 +260,11 @@ pub fn run() -> Unit raise {
     }
     [_, "dv-decode-frames", input, output] => {
       let (info, frames) = @media.dv_decode_frames(@fs.read_file_to_bytes(input))
+      write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
+    [_, "flv-decode-frames", input, output] => {
+      let (info, frames) = @media.flv_decode_frames(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".raw")
       println(info.stringify())
     }
