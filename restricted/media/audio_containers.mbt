@@ -5,9 +5,11 @@
 ///
 /// Supported conversions:
 /// - `w64_to_wav`  : pcm_u8/s16le/s24le/s32le, pcm_alaw/mulaw (to s16),
-///   pcm_f32le (IEEE float WAV). `pcm_s64le` and `pcm_f64le` are unsupported.
-/// - `wav_to_w64`  : integer PCM 8/16/24/32-bit, at most 2 channels (the
-///   Wave64 muxer limit, reported as an explicit error beyond that).
+///   pcm_f32le and pcm_f64le (32-/64-bit IEEE float WAV). `pcm_s64le` is
+///   unsupported.
+/// - `wav_to_w64`  : integer PCM 8/16/24/32-bit or IEEE float32/float64 WAV,
+///   up to 64 channels (WAVE_FORMAT_EXTENSIBLE for >2 channels and 64-bit
+///   float).
 /// - `aiff_to_wav` : pcm_s8, pcm_s16be, pcm_s24be, pcm_s32be, pcm_s16le
 ///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be / pcm_f64be
 ///   (float32 / float64 WAV), AIFC MACE3/MACE6 (MAC3/MAC6), IMA4 (`ima4`),
@@ -286,7 +288,7 @@ fn acw_trim(payload : Bytes, align : Int32, sample_count : Int64) -> Bytes {
 }
 
 ///|
-/// Convert a Wave64 file (integer PCM, G.711 or 32-bit IEEE float) to WAV.
+/// Convert a Wave64 file (integer PCM, G.711 or 32/64-bit IEEE float) to WAV.
 pub fn w64_to_wav(data : Bytes) -> Bytes raise {
   let track = require(@format_decode.w64_pcm_open(data))
   let packets : Array[(Int64, Int32)] = []
@@ -304,10 +306,13 @@ pub fn w64_to_wav(data : Bytes) -> Bytes raise {
       acw_wav_from_samples(samples, bits, track.sample_rate, track.channels)
     }
     "pcm_f32le" =>
-    acw_float_wav_from_bits(payload, false, track.sample_rate, track.channels)
+      acw_float_wav_from_bits(payload, false, track.sample_rate, track.channels)
     "pcm_f64le" =>
-      fail(
-        "w64_to_wav: pcm_f64le is unsupported; use 32-bit float Wave64 input",
+      acw_float64_wav_from_bits(
+        payload,
+        false,
+        track.sample_rate,
+        track.channels,
       )
     "pcm_s64le" =>
       fail("w64_to_wav: pcm_s64le is unsupported; use 32-bit integer input")
@@ -344,15 +349,78 @@ fn acw_wav_to_int_samples(wave : @shared.PcmWave) -> Array[Int32] raise {
 }
 
 ///|
-/// Convert an integer PCM WAV to a Wave64 file. The Wave64 muxer accepts at
-/// most two channels; wider layouts raise an explicit error.
-pub fn wav_to_w64(data : Bytes) -> Bytes raise {
-  let wave = require(@wav.pcm_wav_read(data))
-  guard wave.channels <= 2 else {
-    fail(
-      "wav_to_w64: the Wave64 muxer supports at most 2 channels, got \{wave.channels}",
-    )
+/// Read an IEEE-float WAV (format tag 3, 32/64-bit) into
+/// `(sample_rate, channels, bits, data_payload)`. Returns `None` for
+/// non-float WAVs so integer PCM still goes through `pcm_wav_read`.
+fn acw_wav_float_read(data : Bytes) -> (Int32, Int32, Int32, Bytes)? {
+  if data.length() < 12 ||
+    data[0:4] != b"RIFF" ||
+    data[8:12] != b"WAVE" {
+    return None
   }
+  let mut pos = 12
+  let mut tag = 0
+  let mut subformat = 0
+  let mut channels = 0
+  let mut rate = 0
+  let mut bits = 0
+  let mut payload : Bytes? = None
+  let mut valid = true
+  while pos + 8 <= data.length() {
+    let id = data[pos:pos + 4]
+    let size = acw_le_u32(data, pos + 4)
+    if size < 0 || pos + 8 + size > data.length() {
+      valid = false
+      break
+    }
+    if id == b"fmt " && size >= 16 {
+      tag = data[pos + 8].to_int() | (data[pos + 9].to_int() << 8)
+      channels = data[pos + 10].to_int() | (data[pos + 11].to_int() << 8)
+      rate = acw_le_u32(data, pos + 12)
+      bits = data[pos + 22].to_int() | (data[pos + 23].to_int() << 8)
+      subformat = if tag == 0xFFFE && size >= 40 {
+        data[pos + 32].to_int() | (data[pos + 33].to_int() << 8)
+      } else {
+        tag
+      }
+    } else if id == b"data" {
+      payload = Some(data[pos + 8:pos + 8 + size].to_owned())
+    }
+    pos += 8 + size + (size & 1)
+  }
+  if !valid || subformat != 3 || channels <= 0 || rate <= 0 {
+    return None
+  }
+  if bits != 32 && bits != 64 {
+    return None
+  }
+  match payload {
+    Some(p) =>
+      if p.length() % (channels * (bits / 8)) == 0 && p.length() > 0 {
+        Some((rate, channels, bits, p))
+      } else {
+        None
+      }
+    None => None
+  }
+}
+
+///|
+/// Convert an integer PCM or IEEE float32/float64 WAV to a Wave64 file.
+/// Wave64 layouts above two channels and 64-bit float use
+/// WAVE_FORMAT_EXTENSIBLE inside the fmt chunk.
+pub fn wav_to_w64(data : Bytes) -> Bytes raise {
+  match acw_wav_float_read(data) {
+    Some((rate, channels, bits, payload)) => {
+      let mux = require(
+        @format_encode.w64_muxer_new(rate, channels, bits, float=true),
+      )
+      mux.write_raw_bytes(payload[:])
+      return mux.finish()
+    }
+    None => ()
+  }
+  let wave = require(@wav.pcm_wav_read(data))
   let samples = acw_wav_to_int_samples(wave)
   let mux = require(
     @format_encode.w64_muxer_new(

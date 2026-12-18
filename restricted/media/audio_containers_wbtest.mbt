@@ -362,12 +362,11 @@ test "w64 unsupported float64 fails" {
 }
 
 ///|
-test "wav_to_w64 rejects more than two channels" {
-  let wav = test_wav(3, 8000, 16, b"\x01\x00\x02\x00\x03\x00")
-  try wav_to_w64(wav) catch {
+test "wav_to_w64 rejects malformed input" {
+  try wav_to_w64(b"not a wav file") catch {
     err => inspect(err is _, content="true")
   } noraise {
-    _ => fail("expected >2 channels to be rejected")
+    _ => fail("expected malformed WAV input to be rejected")
   }
 }
 
@@ -645,4 +644,66 @@ test "aiff_to_wav: AIFC fl64 becomes 64-bit float WAV" {
     payload,
     b"\x00\x00\x00\x00\x00\x00\xf0\x3f\x00\x00\x00\x00\x00\x00\x00\xc0",
   )
+}
+
+///|
+test "wav_to_w64: float32/float64 and six channels" {
+  let f64bytes = b"\x00\x00\x00\x00\x00\x00\xf0\x3f\x00\x00\x00\x00\x00\x00\x00\xc0"
+  let f64out : Array[Byte] = []
+  test_tag(f64out, "RIFF")
+  test_le32(f64out, 52)
+  test_tag(f64out, "WAVE")
+  test_tag(f64out, "fmt ")
+  test_le32(f64out, 16)
+  test_le16(f64out, 3)
+  test_le16(f64out, 1)
+  test_le32(f64out, 8000)
+  test_le32(f64out, 64000)
+  test_le16(f64out, 8)
+  test_le16(f64out, 64)
+  test_tag(f64out, "data")
+  test_le32(f64out, 16)
+  for b in f64bytes {
+    f64out.push(b)
+  }
+  let w64 = wav_to_w64(Bytes::from_array(f64out))
+  let back = w64_to_wav(w64)
+  let (ch, rate, bits, fmt, payload) = aenc_wav_data(back)
+  assert_eq(ch, 1)
+  assert_eq(rate, 8000)
+  assert_eq(bits, 64)
+  assert_eq(fmt, 0xFFFE)
+  assert_eq(payload, f64bytes)
+  let f32bytes = b"\x00\x00\x80\x3f\x00\x00\x00\xbf"
+  let f32out : Array[Byte] = []
+  test_tag(f32out, "RIFF")
+  test_le32(f32out, 44)
+  test_tag(f32out, "WAVE")
+  test_tag(f32out, "fmt ")
+  test_le32(f32out, 16)
+  test_le16(f32out, 3)
+  test_le16(f32out, 1)
+  test_le32(f32out, 8000)
+  test_le32(f32out, 32000)
+  test_le16(f32out, 4)
+  test_le16(f32out, 32)
+  test_tag(f32out, "data")
+  test_le32(f32out, 8)
+  for b in f32bytes {
+    f32out.push(b)
+  }
+  let w64f32 = wav_to_w64(Bytes::from_array(f32out))
+  let (_, _, bits32, fmt32, payload32) = aenc_wav_data(w64_to_wav(w64f32))
+  assert_eq(bits32, 32)
+  assert_eq(fmt32, 3)
+  assert_eq(payload32, f32bytes)
+  // Six-channel integer PCM: extensible Wave64 round trip.
+  let pcm = test_payload(16, 60)
+  let wav6 = test_wav(6, 48000, 16, pcm)
+  let w64six = wav_to_w64(wav6)
+  let back6 = w64_to_wav(w64six)
+  let wave = require(@wav.pcm_wav_read(back6))
+  assert_eq(wave.channels, 6)
+  assert_eq(wave.sample_rate, 48000)
+  assert_eq(wave.samples.to_owned(), pcm)
 }

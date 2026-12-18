@@ -24,6 +24,19 @@ pub fn w64_le64(out : Array[Byte], v : Int64) -> Unit {
 }
 
 ///|
+fn w64_le16(out : Array[Byte], v : Int32) -> Unit {
+  out.push((v & 0xFF).to_byte())
+  out.push(((v >> 8) & 0xFF).to_byte())
+}
+
+///|
+fn w64_le32(out : Array[Byte], v : UInt32) -> Unit {
+  for i = 0; i < 4; i = i + 1 {
+    out.push(((v >> (8 * i)) & 0xFFU).to_byte())
+  }
+}
+
+///|
 /// Write Wave64 fmt, fact and data chunks, with eight-byte alignment.
 pub fn w64_mux_fact_data(
   payload : Bytes,
@@ -64,6 +77,7 @@ pub struct W64Muxer {
   sample_rate : Int32
   channels : Int32
   bits : Int32
+  channel_mask : UInt32
   float_samples : Bool
   companding : String
   data : Array[Byte]
@@ -75,10 +89,11 @@ pub fn w64_muxer_new(
   sample_rate : Int32,
   channels : Int32,
   bits : Int32,
+  channel_mask~ : UInt32 = 0U,
   float~ : Bool = false,
   companding~ : String = "",
 ) -> Result[W64Muxer, String] {
-  if sample_rate <= 0 || channels < 1 || channels > 2 {
+  if sample_rate <= 0 || channels < 1 || channels > 64 {
     return Err("EINVAL: invalid Wave64 sample rate or channel count")
   }
   if float {
@@ -92,10 +107,22 @@ pub fn w64_muxer_new(
   } else if bits != 8 && bits != 16 && bits != 24 && bits != 32 {
     return Err("EINVAL: Wave64 integer PCM requires 8/16/24/32 bits")
   }
+  let default_mask : UInt32 = match channels {
+    1 => 0x4U
+    2 => 0x3U
+    3 => 0x7U
+    4 => 0x33U
+    5 => 0x37U
+    6 => 0x3FU
+    7 => 0x70FU
+    8 => 0x63FU
+    _ => 0U
+  }
   Ok({
     sample_rate,
     channels,
     bits,
+    channel_mask: if channel_mask != 0U { channel_mask } else { default_mask },
     float_samples: float,
     companding,
     data: [],
@@ -148,6 +175,17 @@ pub fn W64Muxer::write_samples(
 }
 
 ///|
+/// Append already-packed little-endian sample bytes to the data chunk.
+pub fn W64Muxer::write_raw_bytes(
+  self : W64Muxer,
+  payload : BytesView,
+) -> Unit {
+  for b in payload {
+    self.data.push(b)
+  }
+}
+
+///|
 /// Append interleaved IEEE float64 samples to a 64-bit float Wave64 muxer.
 pub fn W64Muxer::write_float64_samples(
   self : W64Muxer,
@@ -162,33 +200,42 @@ pub fn W64Muxer::write_float64_samples(
 pub fn W64Muxer::finish(self : W64Muxer) -> Bytes {
   let block_align = self.channels * (self.bits / 8)
   let byte_rate = self.sample_rate * block_align
-  let format_tag = match self.companding {
+  let base_tag = match self.companding {
     "alaw" => 6
     "mulaw" => 7
     _ => if self.float_samples { 3 } else { 1 }
   }
+  let mono_or_stereo = (self.channel_mask == 0x3U && self.channels == 2) ||
+    (self.channel_mask == 0x4U && self.channels == 1)
+  let other_layout = self.channel_mask != 0U && !mono_or_stereo
+  let extensible = self.channels > 2 ||
+    other_layout ||
+    (self.float_samples && self.bits == 64)
   let fmt_payload : Array[Byte] = []
-  fmt_payload.push((format_tag & 0xFF).to_byte())
-  fmt_payload.push(((format_tag >> 8) & 0xFF).to_byte())
-  fmt_payload.push((self.channels & 0xFF).to_byte())
-  fmt_payload.push(((self.channels >> 8) & 0xFF).to_byte())
-  for shift in [0, 8, 16, 24] {
-    fmt_payload.push(((self.sample_rate >> shift) & 0xFF).to_byte())
-  }
-  for shift in [0, 8, 16, 24] {
-    fmt_payload.push(((byte_rate >> shift) & 0xFF).to_byte())
-  }
-  fmt_payload.push((block_align & 0xFF).to_byte())
-  fmt_payload.push(((block_align >> 8) & 0xFF).to_byte())
-  fmt_payload.push((self.bits & 0xFF).to_byte())
-  fmt_payload.push(((self.bits >> 8) & 0xFF).to_byte())
-  if format_tag != 1 {
+  w64_le16(fmt_payload, if extensible { 0xFFFE } else { base_tag })
+  w64_le16(fmt_payload, self.channels)
+  w64_le32(fmt_payload, self.sample_rate.reinterpret_as_uint())
+  w64_le32(fmt_payload, byte_rate.reinterpret_as_uint())
+  w64_le16(fmt_payload, block_align)
+  w64_le16(fmt_payload, self.bits)
+  if extensible {
+    w64_le16(fmt_payload, 22)
+    w64_le16(fmt_payload, self.bits)
+    w64_le32(fmt_payload, self.channel_mask)
+    let guid : Array[Int32] = [
+      base_tag, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00,
+      0xAA, 0x00, 0x38, 0x9B, 0x71,
+    ]
+    for b in guid {
+      fmt_payload.push(b.to_byte())
+    }
+  } else if base_tag != 1 {
     // WAVEFORMATEX with cbSize = 0 for float and G.711.
     fmt_payload.push(b'\x00')
     fmt_payload.push(b'\x00')
   }
   let fmt_size = w64_align8(24L + fmt_payload.length().to_int64())
-  let fact_size = if format_tag != 1 { 32L } else { 0L }
+  let fact_size = if base_tag != 1 { 32L } else { 0L }
   let data_size = w64_align8(24L + self.data.length().to_int64())
   let summary = w64_summary_payload(self.tags)
   let summary_size = if summary.length() > 4 {
@@ -217,7 +264,7 @@ pub fn W64Muxer::finish(self : W64Muxer) -> Bytes {
     out.push(b'\x00')
   }
   // fact chunk (non-PCM only): sample frame count.
-  if format_tag != 1 {
+  if base_tag != 1 {
     for b in w64_guid_fact {
       out.push(b)
     }
