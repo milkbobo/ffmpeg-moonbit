@@ -563,6 +563,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("wav_to_s302m", bytes(input), bits).data);
     },
+    dvdLpcmToWav(input) {
+      return decodeMediaBytes(media.call("dvd_lpcm_to_wav", bytes(input)).data);
+    },
     blurayLpcmToWav(input) {
       return decodeMediaBytes(media.call("bluray_lpcm_to_wav", bytes(input)).data);
     },

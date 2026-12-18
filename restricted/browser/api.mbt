@@ -767,6 +767,14 @@ pub fn ff_bluray_lpcm_to_wav(data : String) -> String {
 }
 
 ///|
+#export_name("ff_dvd_lpcm_to_wav")
+pub fn ff_dvd_lpcm_to_wav(data : String) -> String {
+  tool_output(@media.dvd_lpcm_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+
+///|
 #export_name("ff_wav_to_bluray_lpcm")
 pub fn ff_wav_to_bluray_lpcm(data : String, bits : Int32) -> String {
   tool_output(@media.wav_to_bluray_lpcm(media_bytes(data), bits)) catch {

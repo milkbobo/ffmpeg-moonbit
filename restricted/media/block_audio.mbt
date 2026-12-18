@@ -356,3 +356,50 @@ pub fn planar_s16be_to_wav(
   let planar = require(@audio_decode.decode_pcm_s16be_planar(channels, data))
   acw_wav_from_samples(block_interleave(planar, channels), 16, sample_rate, channels)
 }
+
+///|
+/// Decode length-prefixed DVD LPCM packets to WAV. Each packet is a 2-byte
+/// big-endian payload size followed by one DVD LPCM PES payload (3-byte
+/// DVD LPCM header plus packed sample data). The packet header selects
+/// 16/20/24-bit depth, 1-8 channels and 32/44.1/48/96 kHz. 16-bit sources
+/// produce 16-bit WAV; 20- and 24-bit sources produce 24-bit WAV (20-bit
+/// samples are shifted to the 24-bit container with FFmpeg's scaling).
+/// Multiple concatenated packets are accepted and must agree on parameters;
+/// the stateful decoder carries partial blocks across packets. This is the
+/// bare packet entry for DVD LPCM (the restricted tree has no MPEG-PS
+/// demuxer).
+pub fn dvd_lpcm_to_wav(data : Bytes) -> Bytes raise {
+  let decoder = @audio_decode.PcmDvdDecoder::new()
+  let samples : Array[Int32] = []
+  let mut pos = 0
+  let mut channels = 0
+  let mut rate = 0
+  let mut bits = 0
+  let mut first = true
+  while pos + 2 <= data.length() {
+    let size = (data[pos].to_int() << 8) | data[pos + 1].to_int()
+    guard size >= 3 && pos + 2 + size <= data.length() else {
+      fail("restricted: truncated DVD LPCM packet")
+    }
+    let packet = data[pos + 2:pos + 2 + size].to_owned()
+    let (ch, sr, b, pcm) = require(decoder.decode_packet(packet))
+    if first {
+      channels = ch
+      rate = sr
+      bits = b
+      first = false
+    } else {
+      guard ch == channels && sr == rate && b == bits else {
+        fail("restricted: DVD LPCM stream parameters change")
+      }
+    }
+    samples.append(pcm)
+    pos += 2 + size
+  }
+  guard pos == data.length() && !first && !samples.is_empty() else {
+    fail("restricted: DVD LPCM stream has no complete packets")
+  }
+  let wav_bits = if bits <= 16 { 16 } else { 24 }
+  let out = if wav_bits == 16 { samples } else { samples.map(v => v >> 8) }
+  acw_wav_from_samples(out, wav_bits, rate, channels)
+}

@@ -138,6 +138,7 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-aptx INPUT.wav OUTPUT.aptx")
       println("restricted s302m-to-wav INPUT.s302 OUTPUT.wav")
       println("restricted wav-to-s302m BITS INPUT.wav OUTPUT.s302")
+      println("restricted dvd-lpcm-to-wav INPUT.pcm OUTPUT.wav")
       println("restricted bluray-lpcm-to-wav INPUT.lpcm OUTPUT.wav")
       println("restricted wav-to-bluray-lpcm BITS INPUT.wav OUTPUT.lpcm")
       println("restricted daud-to-wav CHANNELS RATE INPUT.daud OUTPUT.wav")
@@ -642,6 +643,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_s302m(@fs.read_file_to_bytes(input), @string.parse_int(bits)),
+      )
+    [_, "dvd-lpcm-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.dvd_lpcm_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "bluray-lpcm-to-wav", input, output] =>
       @fs.write_bytes_to_file(

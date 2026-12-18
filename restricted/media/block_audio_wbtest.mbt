@@ -212,3 +212,84 @@ test "block: SBC bitpool and bit-rate options change framing and round trip" {
     _ => fail("expected out-of-range SBC bitpool to be rejected")
   }
 }
+///|
+/// Build a length-prefixed DVD LPCM packet from its payload bytes.
+fn blk_test_dvd_packet(payload : Array[Byte]) -> Array[Byte] {
+  let out : Array[Byte] = []
+  out.push(((payload.length() >> 8) & 0xff).to_byte())
+  out.push((payload.length() & 0xff).to_byte())
+  for b in payload {
+    out.push(b)
+  }
+  out
+}
+
+///|
+test "block: DVD LPCM length-prefixed packets decode to 16/24-bit WAV" {
+  // 16-bit stereo 48 kHz, split across two packets to exercise the
+  // cross-packet block state.
+  let p16a = blk_test_dvd_packet([
+    b'\x00', b'\x01', b'\x00',
+    b'\x03', b'\xe8', b'\xfc', b'\x18',
+  ])
+  let p16b = blk_test_dvd_packet([
+    b'\x01', b'\x01', b'\x00',
+    b'\x07', b'\xd0', b'\xf8', b'\x30',
+  ])
+  let raw16 : Array[Byte] = []
+  raw16.append(p16a)
+  raw16.append(p16b)
+  let wav16 = dvd_lpcm_to_wav(Bytes::from_array(raw16))
+  assert_eq(wav16.length(), 44 + 4 * 2)
+  assert_eq(blk_test_data(wav16), b"\xe8\x03\x18\xfc\xd0\x07\x30\xf8")
+
+  // 20-bit stereo 48 kHz: one 10-byte block yields four samples; the
+  // decoder produces 20-bit values shifted 12, and the 24-bit WAV entry
+  // shifts them to the 24-bit container (>> 8).
+  let raw20 = blk_test_dvd_packet([
+    b'\x00', b'\x41', b'\x80',
+    b'\x12', b'\x34', b'\x56', b'\x78', b'\x9a', b'\xbc', b'\xde', b'\xf0',
+    b'\xa5', b'\x5a',
+  ])
+  let wav20 = dvd_lpcm_to_wav(Bytes::from_array(raw20))
+  assert_eq(wav20.length(), 44 + 4 * 3)
+  assert_eq(
+    blk_test_data(wav20),
+    b"\xa0\x34\x12\x50\x78\x56\x50\xbc\x9a\xa0\xf0\xde",
+  )
+
+  // 24-bit stereo 48 kHz: one 12-byte block.
+  let raw24 = blk_test_dvd_packet([
+    b'\x00', b'\x81', b'\x00',
+    b'\x12', b'\x34', b'\x56', b'\x78', b'\x9a', b'\xbc', b'\xde', b'\xf0',
+    b'\x11', b'\x22', b'\x33', b'\x44',
+  ])
+  let wav24 = dvd_lpcm_to_wav(Bytes::from_array(raw24))
+  assert_eq(wav24.length(), 44 + 4 * 3)
+  assert_eq(
+    blk_test_data(wav24),
+    b"\x11\x34\x12\x22\x78\x56\x33\xbc\x9a\x44\xf0\xde",
+  )
+
+  // Malformed inputs: truncated packet, empty input, unsupported 28-bit
+  // depth and changing stream parameters between packets.
+  let bad_change : Array[Byte] = []
+  bad_change.append(blk_test_dvd_packet([b'\x00', b'\x01', b'\x00', b'\x03', b'\xe8', b'\xfc', b'\x18']))
+  bad_change.append(blk_test_dvd_packet([b'\x00', b'\x81', b'\x00', b'\x12', b'\x34']))
+  let bad_cases : Array[(String, Bytes)] = [
+    ("empty", b""),
+    ("truncated", Bytes::from_array(raw16)[:5].to_owned()),
+    ("unsupported-depth", Bytes::from_array(blk_test_dvd_packet([b'\x00', b'\xc1', b'\x00', b'\x00']))),
+    ("bad-size", Bytes::from_array([b'\xff', b'\xff', b'\x00'])),
+    ("no-samples", Bytes::from_array(blk_test_dvd_packet([b'\x00', b'\x01', b'\x00']))),
+    ("parameter-change", Bytes::from_array(bad_change)),
+  ]
+  for c in bad_cases {
+    let (_label, input) = c
+    try dvd_lpcm_to_wav(input) catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected DVD LPCM rejection")
+    }
+  }
+}
