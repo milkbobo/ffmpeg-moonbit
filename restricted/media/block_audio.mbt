@@ -60,12 +60,30 @@ pub fn sbc_to_wav(data : Bytes) -> Bytes raise {
 
 ///|
 /// Encode a mono or stereo integer PCM WAV as a raw SBC stream (or mono at
-/// 16 kHz as mSBC when `msbc` is true). Only whole 128-sample frames are
-/// written, so an incomplete final frame is dropped.
-pub fn wav_to_sbc(data : Bytes, msbc : Bool) -> Bytes raise {
+/// 16 kHz as mSBC when `msbc` is true). `bit_rate` (bits/s), `max_delay`
+/// (microseconds) and `bitpool` configure the SBC encoder; `bitpool` zero
+/// derives the pool from the bit rate. Only whole frames are written, so an
+/// incomplete final frame is dropped.
+pub fn wav_to_sbc(
+  data : Bytes,
+  msbc : Bool,
+  bit_rate~ : Int32 = 128000,
+  max_delay~ : Int32 = 13000,
+  bitpool~ : Int32 = 0,
+) -> Bytes raise {
   let (channels, rate, bits, samples) = telem_wav_samples(data)
   let pcm = telem_to_s16(samples, bits)
-  require(@audio_encode.encode_sbc(pcm, rate, channels, msbc=msbc))
+  require(
+    @audio_encode.encode_sbc(
+      pcm,
+      rate,
+      channels,
+      msbc=msbc,
+      bit_rate=bit_rate,
+      max_delay=max_delay,
+      bitpool=bitpool,
+    ),
+  )
 }
 
 ///|

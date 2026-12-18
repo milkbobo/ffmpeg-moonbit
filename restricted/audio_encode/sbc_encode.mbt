@@ -683,8 +683,19 @@ pub fn encode_sbc(
   sample_rate : Int32,
   channels : Int32,
   msbc~ : Bool = false,
+  bit_rate~ : Int32 = 128000,
+  max_delay~ : Int32 = 13000,
+  bitpool~ : Int32 = 0,
 ) -> Result[Bytes, String] {
-  let encoder = match SbcEncoder::new(sample_rate, channels, msbc~) {
+  let encoder = match
+    SbcEncoder::new(
+      sample_rate,
+      channels,
+      msbc=msbc,
+      bit_rate=bit_rate,
+      max_delay=max_delay,
+      bitpool=bitpool,
+    ) {
     Ok(encoder) => encoder
     Err(error) => return Err(error)
   }

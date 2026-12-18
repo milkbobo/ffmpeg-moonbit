@@ -1455,3 +1455,25 @@ pub fn ff_ogg_vorbis_remux(
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+
+///|
+#export_name("ff_wav_to_sbc_opts")
+pub fn ff_wav_to_sbc_opts(
+  data : String,
+  msbc : Int32,
+  bit_rate : Int32,
+  max_delay : Int32,
+  bitpool : Int32,
+) -> String {
+  tool_output(
+    @media.wav_to_sbc(
+      media_bytes(data),
+      msbc != 0,
+      bit_rate=bit_rate,
+      max_delay=max_delay,
+      bitpool=bitpool,
+    ),
+  ) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

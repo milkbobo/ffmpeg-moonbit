@@ -458,8 +458,13 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     sbcToWav(input) {
       return decodeMediaBytes(media.call("sbc_to_wav", bytes(input)).data);
     },
-    wavToSbc(input, { msbc = false } = {}) {
-      return decodeMediaBytes(media.call("wav_to_sbc", bytes(input), msbc ? 1 : 0).data);
+    wavToSbc(input, { msbc = false, bitRate = 128000, maxDelay = 13000, bitpool = 0 } = {}) {
+      if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff ||
+          !Number.isInteger(maxDelay) || maxDelay < 0 || maxDelay > 0x7fffffff ||
+          !Number.isInteger(bitpool) || bitpool < 0 || bitpool > 0x7fffffff) {
+        throw new RangeError("bitRate must be a positive 32-bit integer; maxDelay and bitpool must be nonnegative 32-bit integers");
+      }
+      return decodeMediaBytes(media.call("wav_to_sbc_opts", bytes(input), msbc ? 1 : 0, bitRate, maxDelay, bitpool).data);
     },
     aptxToWav(input, { sampleRate = 44100 } = {}) {
       if (!Number.isInteger(sampleRate) || sampleRate <= 0 || sampleRate > 0x7fffffff) {

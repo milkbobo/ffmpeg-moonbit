@@ -109,7 +109,7 @@ pub fn run() -> Unit raise {
       println("restricted dfpwm-to-wav RATE INPUT.dfpwm OUTPUT.wav")
       println("restricted wav-to-dfpwm INPUT.wav OUTPUT.dfpwm")
       println("restricted sbc-to-wav INPUT.sbc OUTPUT.wav")
-      println("restricted wav-to-sbc INPUT.wav OUTPUT.sbc")
+      println("restricted wav-to-sbc [BIT_RATE MAX_DELAY BITPOOL] INPUT.wav OUTPUT.sbc")
       println("restricted wav-to-msbc INPUT.wav OUTPUT.sbc")
       println("restricted aptx-to-wav SAMPLE_RATE INPUT.aptx OUTPUT.wav")
       println("restricted wav-to-aptx INPUT.wav OUTPUT.aptx")
@@ -523,6 +523,17 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.sbc_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-sbc", bit_rate, max_delay, bitpool, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_sbc(
+          @fs.read_file_to_bytes(input),
+          false,
+          bit_rate=@string.parse_int(bit_rate).to_int(),
+          max_delay=@string.parse_int(max_delay).to_int(),
+          bitpool=@string.parse_int(bitpool).to_int(),
+        ),
       )
     [_, "wav-to-sbc", input, output] =>
       @fs.write_bytes_to_file(

@@ -192,3 +192,23 @@ test "block: planar s16le and s16be interleave to interleaved WAV" {
     _ => fail("expected truncated planar input to be rejected")
   }
 }
+
+
+///|
+test "block: SBC bitpool and bit-rate options change framing and round trip" {
+  let stereo = blk_test_pcm(512, 2)
+  let wav = encode_wav(2, 48000, 16, stereo)
+  let default = wav_to_sbc(wav, false)
+  let custom = wav_to_sbc(
+    wav, false, bit_rate=256000, max_delay=13000, bitpool=40,
+  )
+  assert_true(default.length() > 0)
+  assert_true(custom.length() > default.length())
+  assert_eq(custom[2].to_int(), 40)
+  assert_eq(sbc_to_wav(custom).length(), 44 + 512 * 2 * 2)
+  try wav_to_sbc(wav, false, bitpool=256) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected out-of-range SBC bitpool to be rejected")
+  }
+}
