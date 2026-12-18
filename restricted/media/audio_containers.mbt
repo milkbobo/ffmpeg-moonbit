@@ -10,8 +10,9 @@
 ///   Wave64 muxer limit, reported as an explicit error beyond that).
 /// - `aiff_to_wav` : pcm_s8, pcm_s16be, pcm_s24be, pcm_s32be, pcm_s16le
 ///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be (float WAV).
-///   Every other AIFC codec (fl64, ima4, MAC3/MAC6, GSM, G722, G726, SDX2,
-///   CBD2, ADP4) is rejected with an explicit unsupported error.
+///   AIFC MACE3/MACE6 (MAC3/MAC6) decode through the restricted MACE decoder
+///   to 16-bit WAV. Every other AIFC codec (fl64, ima4, GSM, G722, G726,
+///   SDX2, CBD2, ADP4) is rejected with an explicit unsupported error.
 /// - `wav_to_aiff` : integer PCM 8/16/24/32-bit.
 /// - `au_to_wav`   : tags 1/2/3/4/5/27 (mulaw/s8/s16be/s24be/s32be/alaw).
 /// - `wav_to_au`   : integer PCM 8/16/24/32-bit.
@@ -343,6 +344,29 @@ pub fn aiff_to_wav(data : Bytes) -> Bytes raise {
       demux.format.channels,
     )
   }
+  if codec == "mace3" || codec == "mace6" {
+    let decoder = require(
+      @audio_decode.mace_decoder_new(codec, demux.format.channels),
+    )
+    let samples : Array[Int32] = []
+    for packet in demux.packets {
+      let payload = acw_collect(data, [(packet.pos, packet.size)])
+      samples.append(require(decoder.decode_packet(payload)))
+    }
+    let want = (demux.sample_count * demux.format.channels.to_int64()).to_int()
+    let trimmed = if want > 0 && want < samples.length() {
+      samples[:want].to_owned()
+    } else {
+      samples
+    }
+    guard !trimmed.is_empty() else { fail("aiff_to_wav: MACE stream has no samples") }
+    return acw_wav_from_samples(
+      trimmed,
+      16,
+      demux.format.sample_rate,
+      demux.format.channels,
+    )
+  }
   match codec {
     "pcm_u8"
     | "pcm_s8"
@@ -353,7 +377,7 @@ pub fn aiff_to_wav(data : Bytes) -> Bytes raise {
     | "pcm_alaw"
     | "pcm_mulaw" => ()
     other =>
-      fail("aiff_to_wav: unsupported AIFC codec \{other}; only PCM/G.711/fl32 are supported")
+      fail("aiff_to_wav: unsupported AIFC codec \{other}; only PCM/G.711/fl32/MACE are supported")
   }
   let packets : Array[(Int64, Int32)] = []
   for packet in demux.packets {

@@ -129,6 +129,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mmfToWav(input) {
       return decodeMediaBytes(media.call("mmf_to_wav", bytes(input)).data);
     },
+    msnsirenToWav(input) {
+      return decodeMediaBytes(media.call("msnsiren_to_wav", bytes(input)).data);
+    },
     wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
       return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);
     },

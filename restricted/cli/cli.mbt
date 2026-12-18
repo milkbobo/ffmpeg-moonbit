@@ -31,6 +31,7 @@ pub fn run() -> Unit raise {
       println("restricted avr-to-wav INPUT OUTPUT.wav")
       println("restricted wve-to-wav INPUT OUTPUT.wav")
       println("restricted mmf-to-wav INPUT OUTPUT.wav")
+      println("restricted msnsiren-to-wav INPUT OUTPUT.wav")
       println("restricted wav-to-ircam CODEC INPUT.wav OUTPUT")
       println("restricted wav-to-sox be|le INPUT.wav OUTPUT")
       println("restricted wav-to-sphere CODEC INPUT.wav OUTPUT")
@@ -779,6 +780,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mmf_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "msnsiren-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.msnsiren_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-ircam", codec, input, output] =>
       @fs.write_bytes_to_file(

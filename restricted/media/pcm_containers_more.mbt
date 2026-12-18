@@ -213,4 +213,104 @@ pub fn mmf_to_wav(data : Bytes) -> Bytes raise {
     samples
   }
   acw_wav_from_samples(trimmed, 16, track.sample_rate, track.channels)
+}///|
+fn pm_lrintf(x : Double) -> Int32 {
+  let f = x.floor()
+  let frac = x - f
+  if frac > 0.5 {
+    (f + 1.0).to_int()
+  } else if frac < 0.5 {
+    f.to_int()
+  } else if f.to_int() % 2 == 0 {
+    f.to_int()
+  } else {
+    (f + 1.0).to_int()
+  }
+}
+
+///|
+fn pm_flt_to_s16(x : Double) -> Int32 {
+  let v = pm_lrintf(x * 32768.0)
+  if v < -32768 {
+    -32768
+  } else if v > 32767 {
+    32767
+  } else {
+    v
+  }
+}
+
+///|
+/// Decode a WAVE_FORMAT_MSNSIREN (0x028e) mono WAV file to 16-bit PCM WAV.
+/// The Microsoft Siren decoder core returns float samples converted with
+/// FFmpeg's exact `lrintf(x * 32768)` clipping rule.
+pub fn msnsiren_to_wav(data : Bytes) -> Bytes raise {
+  guard data.length() >= 12 && data[0:4] == b"RIFF"[:] &&
+    data[8:12] == b"WAVE"[:] else {
+    fail("restricted: expected a RIFF/WAVE file")
+  }
+  let u16 = (off : Int32) =>
+    data[off].to_int() | (data[off + 1].to_int() << 8)
+  let u32 = (off : Int32) => u16(off) | (u16(off + 2) << 16)
+  let mut pos = 12
+  let mut tag = 0
+  let mut channels = 0
+  let mut rate = 0
+  let mut block_align = 0
+  let mut have_fmt = false
+  let mut payload : Bytes? = None
+  while pos + 8 <= data.length() {
+    let id = data[pos:pos + 4]
+    let size = u32(pos + 4)
+    guard size >= 0 && pos + 8 + size <= data.length() else {
+      fail("restricted: truncated WAV chunk")
+    }
+    if id == b"fmt "[:] {
+      guard size >= 16 else { fail("restricted: truncated WAV fmt chunk") }
+      tag = u16(pos + 8)
+      channels = u16(pos + 10)
+      rate = u32(pos + 12)
+      block_align = u16(pos + 20)
+      have_fmt = true
+    } else if id == b"data"[:] {
+      payload = Some(data[pos + 8:pos + 8 + size].to_owned())
+    }
+    pos += 8 + size + (size & 1)
+  }
+  guard have_fmt else { fail("restricted: WAV is missing a fmt chunk") }
+  guard tag == 0x028e else { fail("restricted: WAV is not MSN Siren (0x028e)") }
+  guard channels == 1 && rate > 0 && block_align > 0 else {
+    fail("restricted: invalid MSN Siren stream parameters")
+  }
+  let raw = match payload {
+    Some(value) => value
+    None => fail("restricted: WAV is missing a data chunk")
+  }
+  guard raw.length() % block_align == 0 else {
+    fail("restricted: truncated MSN Siren block")
+  }
+  let decoder = require(
+    @audio_decode.SirenDecoder::new(true, rate),
+  )
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < raw.length() {
+    let (used, frame) = require(decoder.decode_packet(raw[at:raw.length()].to_owned()))
+    guard used > 0 && at + used <= raw.length() else {
+      fail("restricted: invalid MSN Siren frame extent")
+    }
+    match frame {
+      Some(values) =>
+        for x in values {
+          samples.push(pm_flt_to_s16(x))
+        }
+      None => ()
+    }
+    at += used
+  }
+  if samples.is_empty() {
+    decoder.flush()
+  }
+  guard !samples.is_empty() else { fail("restricted: MSN Siren has no samples") }
+  acw_wav_from_samples(samples, 16, rate, 1)
 }

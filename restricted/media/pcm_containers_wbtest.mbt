@@ -302,3 +302,17 @@ test "additional pcm containers: mmf rejects malformed input" {
     _ => fail("expected truncated MMF rejection")
   }
 }
+///|
+test "additional pcm containers: msnsiren rejects malformed input" {
+  try msnsiren_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Siren WAV rejection")
+  }
+  let wav = acw_wav_from_samples([0, 1, 2], 16, 16000, 1)
+  try msnsiren_to_wav(wav) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-Siren WAV rejection")
+  }
+}
