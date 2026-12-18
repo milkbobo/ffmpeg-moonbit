@@ -343,3 +343,11 @@ test "additional pcm containers: atrac3 rejects malformed input" {
     _ => fail("expected non-ATRAC3 WAV rejection")
   }
 }
+///|
+test "additional pcm containers: sol rejects malformed input" {
+  try sol_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed SOL rejection")
+  }
+}

@@ -35,6 +35,7 @@ pub fn run() -> Unit raise {
       println("restricted ra144-to-wav SAMPLE_RATE INPUT OUTPUT.wav")
       println("restricted ra288-to-wav SAMPLE_RATE INPUT OUTPUT.wav")
       println("restricted atrac3-to-wav INPUT OUTPUT.wav")
+      println("restricted sol-to-wav INPUT OUTPUT.wav")
       println("restricted wav-to-ircam CODEC INPUT.wav OUTPUT")
       println("restricted wav-to-sox be|le INPUT.wav OUTPUT")
       println("restricted wav-to-sphere CODEC INPUT.wav OUTPUT")
@@ -809,6 +810,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.atrac3_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "sol-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.sol_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-ircam", codec, input, output] =>
       @fs.write_bytes_to_file(
