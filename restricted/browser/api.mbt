@@ -1477,3 +1477,12 @@ pub fn ff_wav_to_sbc_opts(
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+
+///|
+#export_name("ff_image2_split")
+pub fn ff_image2_split(data : String, codec : String) -> String {
+  let (info, frames) = @media.image2_split(media_bytes(data), codec) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}

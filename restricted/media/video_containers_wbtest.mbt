@@ -465,3 +465,55 @@ test "decode_ogg_theora_frames returns every frame in one pass" {
     _ => fail("expected malformed Theora input to be rejected")
   }
 }
+
+///|
+test "image2_split separates concatenated PNG and JPEG image2pipe streams" {
+  let png1 = encode_image(
+    "png", "rgba", 2, 2, Bytes::makei(16, i => (i * 17).to_byte()),
+  )
+  let png2 = encode_image(
+    "png", "rgba", 2, 2, Bytes::makei(16, i => ((i * 29) + 3).to_byte()),
+  )
+  let (info, frames) = image2_split(png1 + png2, "auto")
+  guard info is {
+    "format": "image2pipe",
+    "codec": "png",
+    "frame_count": Number(count, ..),
+    ..
+  } else {
+    fail("unexpected image2pipe PNG info")
+  }
+  assert_eq(count.to_int(), 2)
+  assert_eq(frames.length(), 2)
+  assert_eq(frames[0], png1)
+  assert_eq(frames[1], png2)
+  let jpg1 = encode_image(
+    "mjpeg", "rgb24", 2, 2, Bytes::makei(12, i => (i * 11).to_byte()),
+  )
+  let jpg2 = encode_image(
+    "mjpeg", "rgb24", 2, 2, Bytes::makei(12, i => ((i * 13) + 5).to_byte()),
+  )
+  let (jinfo, jframes) = image2_split(jpg1 + jpg2, "auto")
+  guard jinfo is {
+    "format": "image2pipe",
+    "codec": "mjpeg",
+    "frame_count": Number(jcount, ..),
+    ..
+  } else {
+    fail("unexpected image2pipe JPEG info")
+  }
+  assert_eq(jcount.to_int(), 2)
+  assert_eq(jframes.length(), 2)
+  assert_eq(jframes[0], jpg1)
+  assert_eq(jframes[1], jpg2)
+  try image2_split(png1, "gif") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unsupported image2 codec to be rejected")
+  }
+  try image2_split(b"junk", "auto") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed image2pipe input to be rejected")
+  }
+}

@@ -1,8 +1,9 @@
 ///|
 /// Raw video container helpers: Y4M (`yuv4mpegpipe`) holds planar pictures,
-/// IVF (`ivf`) holds coded packets, and Ogg/Theora logical streams can be
-/// remuxed through the restricted Ogg/Theora writer. These functions work at
-/// the container level only: no pixel format conversion and no codec decoding
+/// IVF (`ivf`) holds coded packets, image2pipe streams split concatenated
+/// PNG/MJPEG/DPX pictures, and Ogg/Theora logical streams can be remuxed
+/// through the restricted Ogg/Theora writer. These functions work at the
+/// container level only: no pixel format conversion and no codec decoding
 /// happens (and no codec encoding for Theora).
 
 ///|
@@ -277,4 +278,30 @@ pub fn ogg_theora_remux(
     mux.write_packet(packet.data, packet.pts, packet.keyframe)
   }
   mux.finish()
+}
+
+
+///|
+/// Split an image2pipe stream (concatenated PNG, MJPEG or DPX pictures) into
+/// individual image payloads. `codec` may be `"png"`, `"mjpeg"` or `"dpx"`;
+/// `""` or `"auto"` sniffs the first picture with `av_image2_sniff`.
+pub fn image2_split(data : Bytes, codec : String) -> (Json, Array[Bytes]) raise {
+  let chosen = if codec == "" || codec == "auto" {
+    @format_decode.av_image2_sniff(data)
+  } else {
+    codec
+  }
+  guard chosen == "png" || chosen == "mjpeg" || chosen == "dpx" else {
+    fail("restricted: image2pipe needs png, mjpeg or dpx (got '\{chosen}')")
+  }
+  let frames = require(@format_decode.av_image2_split(data, chosen))
+  guard !frames.is_empty() else {
+    fail("restricted: image2pipe stream has no images")
+  }
+  let info : Json = {
+    "format": "image2pipe",
+    "codec": chosen,
+    "frame_count": frames.length(),
+  }
+  (info, frames)
 }

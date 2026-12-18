@@ -12,6 +12,7 @@ pub fn run() -> Unit raise {
       println("restricted probe INPUT")
       println("restricted decode INPUT OUTPUT.raw")
       println("restricted decode-image-as tga INPUT OUTPUT.raw")
+      println("restricted image2-split auto|png|mjpeg|dpx INPUT OUTPUT_PREFIX")
       println("restricted decode-video-frame INPUT.ogv INDEX OUTPUT.yuv")
       println("restricted decode-video-frames INPUT.ogv OUTPUT_PREFIX")
       println("restricted h263-decode-frames INPUT.h263 OUTPUT_PREFIX")
@@ -168,6 +169,11 @@ pub fn run() -> Unit raise {
     [_, "decode-image-as", format, input, output] => {
       let (info, pixels) = @media.decode_image_as(@fs.read_file_to_bytes(input), format)
       @fs.write_bytes_to_file(output, pixels.to_owned())
+      println(info.stringify())
+    }
+    [_, "image2-split", codec, input, output] => {
+      let (info, frames) = @media.image2_split(@fs.read_file_to_bytes(input), codec)
+      write_frames(output, frames, ".img")
       println(info.stringify())
     }
     [_, "ogg-theora-remux", input, output, ..pairs] => {
