@@ -177,6 +177,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     omaAtrac3ToWav(input) {
       return decodeMediaBytes(media.call("oma_atrac3_to_wav", bytes(input)).data);
     },
+    realmediaAtrac3ToWav(input) {
+      return decodeMediaBytes(media.call("realmedia_atrac3_to_wav", bytes(input)).data);
+    },
     solToWav(input) {
       return decodeMediaBytes(media.call("sol_to_wav", bytes(input)).data);
     },

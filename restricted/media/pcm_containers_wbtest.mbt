@@ -435,4 +435,54 @@ test "additional pcm containers: OMA ATRAC3 decode matches reference and rejects
   } noraise {
     _ => fail("expected empty OMA rejection")
   }
+}///
+let tiny_rm_atrac3_b64 = "LlJNRgAAABIAAAAAAAAAAAAFUFJPUAAAADIAAAACsRAAArEQAAAEAAAABAAAAA/RAALesQAAAAAAAAAAAAAA/gABAAJDT05UAAAAEgAAAAAAAAAAAABNRFBSAAAAqAAAAAAAArEQAAKxEAAABAAAAAQAAAAAAAAACuIAAt6xDEF1ZGlvIFN0cmVhbRRhdWRpby94LXBuLXJlYWxhdWRpbwAAAFoucmH9AAUAAC5yYTU6x5fZAAUAAABIAAUAAAQAAD9IAAAUL/gAAAAAAAECAAIAAAAAAKxEAACsRAAAABAAAmdlbnJhdHJjAQIAAAAAAAoAAAAECAAIjgACAABEQVRBAAACHgAAAAAP0QAAAAEAAAIMAAAAAAAAAALwf2F7U39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2ED8H9he1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hA1N/YQNTf2EDU39hAw=="
+
+///
+test "additional pcm containers: RealMedia ATRAC3 genr decode matches reference prefix" {
+  let rm = @base64.decode(tiny_rm_atrac3_b64) catch {
+    _ => fail("invalid RealMedia ATRAC3 fixture base64")
+  }
+  let wav = realmedia_atrac3_to_wav(rm)
+  assert_true(wav.has_prefix(b"RIFF"))
+  assert_eq(wav[22], (2).to_byte())
+  assert_eq(wav[24], (0x44).to_byte())
+  assert_eq(wav[25], (0xac).to_byte())
+  assert_eq(wav.length(), 4140)
+  assert_eq(md5_hex(wav[44:].to_owned()), "620f0b67a91f7f74151bc5be745b7110")
+  let bad_deint : Array[Byte] = rm.to_array()
+  bad_deint[226] = b'I'
+  bad_deint[227] = b'n'
+  bad_deint[228] = b't'
+  bad_deint[229] = b'0'
+  try realmedia_atrac3_to_wav(Bytes::from_array(bad_deint)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unsupported interleaver rejection")
+  }
+  let bad_codec : Array[Byte] = rm.to_array()
+  bad_codec[230] = b'c'
+  bad_codec[231] = b'o'
+  bad_codec[232] = b'o'
+  bad_codec[233] = b'k'
+  try realmedia_atrac3_to_wav(Bytes::from_array(bad_codec)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-ATRAC3 RealMedia rejection")
+  }
+  try realmedia_atrac3_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk RealMedia rejection")
+  }
+  try realmedia_atrac3_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty RealMedia rejection")
+  }
+  try realmedia_atrac3_to_wav(rm[:150].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated RealMedia header rejection")
+  }
 }
