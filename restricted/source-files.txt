@@ -522,3 +522,5 @@ restricted/wmavoice_tx_simd/wmavoice_tx_simd_wbtest.mbt
 restricted/media/siff_video.mbt
 restricted/media/siff_video_wbtest.mbt
 restricted/video_decode/legacy/vb.mbt
+restricted/media/lxf_video.mbt
+restricted/media/lxf_video_wbtest.mbt
