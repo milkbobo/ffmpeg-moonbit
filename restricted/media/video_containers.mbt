@@ -1,7 +1,9 @@
 ///|
 /// Raw video container helpers: Y4M (`yuv4mpegpipe`) holds planar pictures,
-/// IVF (`ivf`) holds coded packets. Both functions here work at the container
-/// level only: no pixel format conversion and no codec decoding happens.
+/// IVF (`ivf`) holds coded packets, and Ogg/Theora logical streams can be
+/// remuxed through the restricted Ogg/Theora writer. These functions work at
+/// the container level only: no pixel format conversion and no codec decoding
+/// happens (and no codec encoding for Theora).
 
 ///|
 /// Decode a YUV4MPEG2 stream into metadata and the planar picture payloads, in
@@ -244,4 +246,35 @@ pub fn ivf_encode_packed(
     fail("restricted: \{pts.length()} timestamps for \{frames.length()} IVF packets")
   }
   ivf_encode(fourcc, width, height, frames, time_base_num, time_base_den)
+}
+
+///|
+/// Rewrite an Ogg/Theora logical stream through the restricted Ogg/Theora
+/// muxer: the three Theora headers become fresh BOS/comment/setup pages and
+/// every video packet is written in order with its frame number and keyframe
+/// flag. `tags` replaces the comment header's Vorbis comments; `None` keeps
+/// the input stream's tags. Audio logical streams in the input are dropped.
+pub fn ogg_theora_remux(
+  data : Bytes,
+  tags : Array[(String, String)]?,
+) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_theora_open(data))
+  let use_tags = match tags {
+    Some(value) => value
+    None => stream.tags
+  }
+  let mux = require(
+    @format_encode.ogg_theora_muxer_new(
+      stream.extradata,
+      serial=stream.serial,
+      tags=use_tags,
+    ),
+  )
+  for packet in stream.packets {
+    guard packet.pts >= 0L else {
+      fail("restricted: Theora packet has no granule timestamp")
+    }
+    mux.write_packet(packet.data, packet.pts, packet.keyframe)
+  }
+  mux.finish()
 }

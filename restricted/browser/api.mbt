@@ -1326,7 +1326,7 @@ pub fn ff_wav_to_mp3_tagged(
 ///|
 #export_name("ff_flac_set_tags")
 pub fn ff_flac_set_tags(data : String, tags_text : String) -> String {
-  let tags = flac_tags_parse(tags_text) catch {
+  let tags = tags_nul_parse(tags_text) catch {
     error => return media_error("ENCODE_ERROR", error.to_string())
   }
   tool_output(@media.flac_set_tags(media_bytes(data), tags)) catch {
@@ -1335,18 +1335,39 @@ pub fn ff_flac_set_tags(data : String, tags_text : String) -> String {
 }
 
 ///|
-fn flac_tags_parse(text : String) -> Array[(String, String)] raise {
+fn tags_nul_parse(text : String) -> Array[(String, String)] raise {
   let out : Array[(String, String)] = []
   if text != "" {
     for entry in text.split("\u{0}") {
       let line = entry.to_owned()
       match line.split_once("=") {
         Some((key, value)) => out.push((key.to_owned(), value.to_owned()))
-        None => fail("invalid FLAC tag entry")
+        None => fail("invalid tag entry")
       }
     }
   }
   out
+}
+
+///|
+#export_name("ff_ogg_theora_remux")
+pub fn ff_ogg_theora_remux(
+  data : String,
+  tags_text : String,
+  replace_tags : Int32,
+) -> String {
+  let tags : Array[(String, String)]? = if replace_tags != 0 {
+    Some(
+      tags_nul_parse(tags_text) catch {
+        error => return media_error("ENCODE_ERROR", error.to_string())
+      },
+    )
+  } else {
+    None
+  }
+  tool_output(@media.ogg_theora_remux(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
 }
 
 ///|

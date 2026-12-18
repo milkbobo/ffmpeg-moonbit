@@ -13,6 +13,7 @@ pub fn run() -> Unit raise {
       println("restricted decode INPUT OUTPUT.raw")
       println("restricted decode-image-as tga INPUT OUTPUT.raw")
       println("restricted decode-video-frame INPUT.ogv INDEX OUTPUT.yuv")
+      println("restricted ogg-theora-remux INPUT.ogv OUTPUT.ogv [KEY=VALUE ...]")
       println(
         "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT",
       )
@@ -164,6 +165,27 @@ pub fn run() -> Unit raise {
       let (info, pixels) = @media.decode_image_as(@fs.read_file_to_bytes(input), format)
       @fs.write_bytes_to_file(output, pixels.to_owned())
       println(info.stringify())
+    }
+    [_, "ogg-theora-remux", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("ogg-theora-remux: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.ogg_theora_remux(
+          @fs.read_file_to_bytes(input),
+          if tags.is_empty() {
+            None
+          } else {
+            Some(tags)
+          },
+        ),
+      )
     }
     [_, "decode-video-frame", input, index, output] => {
       let (info, frame) = @media.decode_ogg_theora_frame(

@@ -380,3 +380,53 @@ test "ivf helpers report bad input" {
     _ => fail("expected trailing bytes to raise")
   }
 }
+
+
+///|
+/// An FFmpeg libtheora sample (32x32, 5 fps, 3 frames) used to verify the
+/// Ogg/Theora remuxer against a real logical stream.
+let theora_fixture_b64 = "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"
+
+///|
+test "ogg_theora_remux rewrites Ogg/Theora packets and tags" {
+  let file = @base64.decode(theora_fixture_b64) catch {
+    _ => fail("invalid base64 Theora fixture")
+  }
+  let stream = require(@format_decode.av_ogg_theora_open(file))
+  let remuxed = ogg_theora_remux(file, None)
+  let back = require(@format_decode.av_ogg_theora_open(remuxed))
+  assert_eq(back.width, stream.width)
+  assert_eq(back.height, stream.height)
+  assert_eq(back.fps_num, stream.fps_num)
+  assert_eq(back.fps_den, stream.fps_den)
+  assert_eq(back.packets.length(), stream.packets.length())
+  assert_eq(back.packets.length(), 3)
+  for i, packet in stream.packets {
+    assert_eq(back.packets[i].data, packet.data)
+    assert_eq(back.packets[i].pts, packet.pts)
+    assert_eq(back.packets[i].keyframe, packet.keyframe)
+  }
+  assert_eq(back.tags.length(), stream.tags.length())
+  for i, pair in stream.tags {
+    assert_eq(back.tags[i].0, pair.0)
+    assert_eq(back.tags[i].1, pair.1)
+  }
+  let tagged = ogg_theora_remux(
+    file, Some([("TITLE", "Remux"), ("ARTIST", "Band")]),
+  )
+  let tagged_demux = require(@format_decode.av_ogg_theora_open(tagged))
+  assert_eq(tagged_demux.tags.length(), 2)
+  assert_eq(tagged_demux.tags[0].0, "TITLE")
+  assert_eq(tagged_demux.tags[0].1, "Remux")
+  assert_eq(tagged_demux.tags[1].0, "ARTIST")
+  assert_eq(tagged_demux.tags[1].1, "Band")
+  assert_eq(tagged_demux.packets.length(), 3)
+  assert_eq(tagged_demux.packets[0].data, stream.packets[0].data)
+  let cleared = ogg_theora_remux(file, Some([]))
+  assert_eq(require(@format_decode.av_ogg_theora_open(cleared)).tags.length(), 0)
+  try ogg_theora_remux(b"junk", None) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Theora input to be rejected")
+  }
+}
