@@ -80,7 +80,7 @@ pub fn wav_to_wma(
   wma_le16(fmt, if version == 1 { 0x0160 } else { 0x0161 })
   wma_le16(fmt, wave.channels)
   wma_le32(fmt, wave.sample_rate)
-  wma_le32(fmt, wave.sample_rate * block_align)
+  wma_le32(fmt, (bit_rate / 8).to_int())
   wma_le16(fmt, block_align)
   wma_le16(fmt, 16)
   wma_le16(fmt, extra.length())
