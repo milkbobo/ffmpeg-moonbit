@@ -7,9 +7,10 @@
 /// stateful decoders are fed one picture at a time; all frames up to the
 /// requested index are decoded on every call.
 ///
-/// Ogg Theora frames are decoded by `decode_ogg_theora_frame`; raw DV, FLV1
-/// and raw MPEG-4 Part 2 (.m4v) live in `dv_video.mbt`, `flv_video.mbt` and
-/// `mpeg4_video.mbt` (quarter-pel/GMC/studio-profile MPEG-4 streams remain
+/// Ogg Theora frames are decoded by `decode_ogg_theora_frame`; raw DV, FLV1,
+/// raw MPEG-4 Part 2 (.m4v) and Beam Software SIFF VBV1 live in
+/// `dv_video.mbt`, `flv_video.mbt`, `mpeg4_video.mbt` and
+/// `siff_video.mbt` (quarter-pel/GMC/studio-profile MPEG-4 streams remain
 /// rejected by the restricted decoder).
 
 ///|

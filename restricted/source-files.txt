@@ -519,3 +519,6 @@ restricted/wav_encode/pcm_wav.mbt
 restricted/wmavoice_tx_simd/moon.pkg
 restricted/wmavoice_tx_simd/wmavoice_tx_simd.mbt
 restricted/wmavoice_tx_simd/wmavoice_tx_simd_wbtest.mbt
+restricted/media/siff_video.mbt
+restricted/media/siff_video_wbtest.mbt
+restricted/video_decode/legacy/vb.mbt
