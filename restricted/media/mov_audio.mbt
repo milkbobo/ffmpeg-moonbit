@@ -1,0 +1,418 @@
+///|
+/// Minimal ISO BMFF (MP4/MOV) audio demuxer for the restricted package:
+/// locates a single `alac` or `ima4` sample entry and resolves the sample
+/// table (stsd/stsc/stsz/stco/co64) into file byte ranges.
+
+///|
+fn mov_be16(data : Bytes, off : Int) -> Int {
+  (data[off].to_int() << 8) | data[off + 1].to_int()
+}
+
+///|
+fn mov_be32u(data : Bytes, off : Int) -> UInt32 {
+  (data[off].to_uint() << 24) |
+  (data[off + 1].to_uint() << 16) |
+  (data[off + 2].to_uint() << 8) |
+  data[off + 3].to_uint()
+}
+
+///|
+fn mov_be32(data : Bytes, off : Int) -> Int {
+  mov_be32u(data, off).reinterpret_as_int()
+}
+
+///|
+fn mov_be64(data : Bytes, off : Int) -> Int64 {
+  (mov_be32u(data, off).to_int64() << 32) |
+  (mov_be32u(data, off + 4).to_int64() & 0xffffffffL)
+}
+
+///|
+fn mov_tag(data : Bytes, off : Int) -> String {
+  let out = StringBuilder()
+  for i in 0..<4 {
+    out.write_char(data[off + i].to_int().unsafe_to_char())
+  }
+  out.to_string()
+}
+
+///|
+/// Boxes contained in `[start, end)` as `(fourcc, body_start, body_end)`.
+fn mov_boxes(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Array[(String, Int, Int)] raise {
+  guard start >= 0 && end >= start && end <= data.length() else {
+    fail("restricted: invalid MP4 box range")
+  }
+  let out : Array[(String, Int, Int)] = []
+  let mut pos = start
+  while pos < end {
+    guard pos + 8 <= end else { fail("restricted: truncated MP4 box header") }
+    let size32 = mov_be32u(data, pos)
+    let mut header = 8
+    let mut size = 0
+    if size32 == 0U {
+      size = end - pos
+    } else if size32 == 1U {
+      guard pos + 16 <= end else {
+        fail("restricted: truncated MP4 largesize box")
+      }
+      let big = mov_be64(data, pos + 8)
+      guard big >= 16L && big <= (end - pos).to_int64() else {
+        fail("restricted: invalid MP4 box size")
+      }
+      size = big.to_int()
+      header = 16
+    } else {
+      let s = size32.to_int64()
+      guard s >= 8L && s <= (end - pos).to_int64() else {
+        fail("restricted: invalid MP4 box size")
+      }
+      size = s.to_int()
+    }
+    guard size >= header else { fail("restricted: invalid MP4 box size") }
+    out.push((mov_tag(data, pos + 4), pos + header, pos + size))
+    pos += size
+  }
+  guard pos == end else { fail("restricted: trailing bytes in MP4 box") }
+  out
+}
+
+///|
+fn mov_child(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  tag : String,
+) -> (Int, Int)? raise {
+  for (t, s, e) in mov_boxes(data, start, end) {
+    if t == tag {
+      return Some((s, e))
+    }
+  }
+  None
+}
+
+///|
+priv struct MovAudioTrack {
+  channels : Int
+  sample_rate : Int
+  cookie : Bytes?
+  samples : Array[(Int, Int)]
+}
+
+///|
+/// Parse the first sample entry of an audio `stsd` box. Returns
+/// `(format, channels, sample_rate, bits, alac_cookie)`.
+fn mov_audio_sample_entry(
+  data : Bytes,
+  stsd_start : Int,
+  stsd_end : Int,
+) -> (String, Int, Int, Int, Bytes?) raise {
+  guard stsd_start + 8 <= stsd_end else {
+    fail("restricted: truncated MP4 stsd box")
+  }
+  let count = mov_be32(data, stsd_start + 4)
+  guard count > 0 else {
+    fail("restricted: MP4 audio track has no sample description")
+  }
+  let entry = stsd_start + 8
+  guard entry + 36 <= stsd_end else {
+    fail("restricted: truncated MP4 audio sample entry")
+  }
+  let entry_size = mov_be32(data, entry)
+  guard entry_size >= 36 && entry + entry_size <= stsd_end else {
+    fail("restricted: invalid MP4 audio sample entry size")
+  }
+  let format = mov_tag(data, entry + 4)
+  let version = mov_be16(data, entry + 16)
+  let channels = mov_be16(data, entry + 24)
+  let bits = mov_be16(data, entry + 26)
+  let sample_rate = (mov_be32u(data, entry + 32) >> 16).reinterpret_as_int()
+  let mut child_start = entry + 36
+  if version == 1 {
+    child_start += 16
+  } else if version == 2 {
+    child_start += 36
+  }
+  let mut cookie : Bytes? = None
+  if format == "alac" {
+    guard child_start <= entry + entry_size else {
+      fail("restricted: truncated MP4 ALAC sample entry")
+    }
+    let mut found = false
+    for (tag, s, e) in mov_boxes(data, child_start, entry + entry_size) {
+      if !found && tag == "alac" {
+        guard s - 8 >= entry && e - s >= 28 else {
+          fail("restricted: invalid MP4 alac atom")
+        }
+        cookie = Some(data[s - 8:s - 8 + 36].to_owned())
+        found = true
+      }
+    }
+    guard found else {
+      fail("restricted: MP4 ALAC sample entry has no alac atom")
+    }
+  }
+  (format, channels, sample_rate, bits, cookie)
+}
+
+///|
+fn mov_parse_stsz(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> (Int, Int, Array[Int]) raise {
+  guard start + 12 <= end else { fail("restricted: truncated MP4 stsz box") }
+  let fixed = mov_be32(data, start + 4)
+  let count = mov_be32(data, start + 8)
+  guard count >= 0 && count <= 16 * 1024 * 1024 else {
+    fail("restricted: invalid MP4 stsz sample count")
+  }
+  let sizes : Array[Int] = []
+  if fixed == 0 {
+    guard start + 12 + count * 4 <= end else {
+      fail("restricted: truncated MP4 stsz table")
+    }
+    for i in 0..<count {
+      sizes.push(mov_be32(data, start + 12 + i * 4))
+    }
+  }
+  (count, fixed, sizes)
+}
+
+///|
+fn mov_parse_stsc(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Array[(Int, Int, Int)] raise {
+  guard start + 8 <= end else { fail("restricted: truncated MP4 stsc box") }
+  let count = mov_be32(data, start + 4)
+  guard count >= 0 && count <= 1024 * 1024 &&
+    start + 8 + count * 12 <= end else {
+    fail("restricted: invalid MP4 stsc box")
+  }
+  let out : Array[(Int, Int, Int)] = []
+  for i in 0..<count {
+    let p = start + 8 + i * 12
+    out.push((
+      mov_be32(data, p),
+      mov_be32(data, p + 4),
+      mov_be32(data, p + 8),
+    ))
+  }
+  out
+}
+
+///|
+fn mov_parse_stco(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  wide : Bool,
+) -> Array[Int] raise {
+  guard start + 8 <= end else { fail("restricted: truncated MP4 chunk offsets") }
+  let count = mov_be32(data, start + 4)
+  let width = if wide { 8 } else { 4 }
+  guard count >= 0 && count <= 16 * 1024 * 1024 &&
+    start + 8 + count * width <= end else {
+    fail("restricted: invalid MP4 chunk offset box")
+  }
+  let out : Array[Int] = []
+  for i in 0..<count {
+    let p = start + 8 + i * width
+    let value = if wide {
+      let v = mov_be64(data, p)
+      guard v >= 0L && v <= data.length().to_int64() else {
+        fail("restricted: invalid MP4 co64 offset")
+      }
+      v.to_int()
+    } else {
+      mov_be32(data, p)
+    }
+    guard value >= 0 && value <= data.length() else {
+      fail("restricted: invalid MP4 chunk offset")
+    }
+    out.push(value)
+  }
+  out
+}
+
+///|
+fn mov_parse_track(
+  data : Bytes,
+  trak_start : Int,
+  trak_end : Int,
+  wanted : String,
+) -> MovAudioTrack? raise {
+  let mdia = match mov_child(data, trak_start, trak_end, "mdia") {
+    Some(v) => v
+    None => return None
+  }
+  let minf = match mov_child(data, mdia.0, mdia.1, "minf") {
+    Some(v) => v
+    None => return None
+  }
+  let stbl = match mov_child(data, minf.0, minf.1, "stbl") {
+    Some(v) => v
+    None => return None
+  }
+  let stsd = match mov_child(data, stbl.0, stbl.1, "stsd") {
+    Some(v) => v
+    None => return None
+  }
+  let (format, channels, sample_rate, _, cookie) = mov_audio_sample_entry(
+    data, stsd.0, stsd.1,
+  )
+  if format != wanted {
+    return None
+  }
+  guard channels > 0 && sample_rate > 0 else {
+    fail("restricted: MP4 audio track has invalid parameters")
+  }
+  let stsz = match mov_child(data, stbl.0, stbl.1, "stsz") {
+    Some(v) => v
+    None => fail("restricted: MP4 audio track has no stsz box")
+  }
+  let (sample_count, fixed_size, sizes) = mov_parse_stsz(
+    data, stsz.0, stsz.1,
+  )
+  guard sample_count > 0 else {
+    fail("restricted: MP4 audio track has no samples")
+  }
+  let stsc_box = match mov_child(data, stbl.0, stbl.1, "stsc") {
+    Some(v) => v
+    None => fail("restricted: MP4 audio track has no stsc box")
+  }
+  let stsc = mov_parse_stsc(data, stsc_box.0, stsc_box.1)
+  guard !stsc.is_empty() else {
+    fail("restricted: MP4 audio track has an empty stsc table")
+  }
+  let chunk_offsets = match mov_child(data, stbl.0, stbl.1, "stco") {
+    Some(v) => mov_parse_stco(data, v.0, v.1, false)
+    None =>
+      match mov_child(data, stbl.0, stbl.1, "co64") {
+        Some(v) => mov_parse_stco(data, v.0, v.1, true)
+        None => fail("restricted: MP4 audio track has no stco/co64 box")
+      }
+  }
+  guard !chunk_offsets.is_empty() else {
+    fail("restricted: MP4 audio track has no chunks")
+  }
+  let samples : Array[(Int, Int)] = []
+  let mut sample_idx = 0
+  let mut entry_idx = 0
+  for chunk_i in 0..<chunk_offsets.length() {
+    let chunk_no = chunk_i + 1
+    while entry_idx + 1 < stsc.length() && stsc[entry_idx + 1].0 <= chunk_no {
+      entry_idx += 1
+    }
+    let spc = stsc[entry_idx].1
+    guard spc >= 0 && spc <= sample_count else {
+      fail("restricted: invalid MP4 samples-per-chunk value")
+    }
+    let mut off = chunk_offsets[chunk_i]
+    for _ in 0..<spc {
+      if sample_idx >= sample_count {
+        break
+      }
+      let size = if fixed_size > 0 { fixed_size } else { sizes[sample_idx] }
+      guard size >= 0 && off + size <= data.length() else {
+        fail("restricted: MP4 sample exceeds file bounds")
+      }
+      samples.push((off, size))
+      off += size
+      sample_idx += 1
+    }
+  }
+  guard sample_idx == sample_count else {
+    fail("restricted: MP4 sample table does not cover all samples")
+  }
+  Some({ channels, sample_rate, cookie, samples })
+}
+
+///|
+fn mov_audio_track(data : Bytes, wanted : String) -> MovAudioTrack raise {
+  let top = mov_boxes(data, 0, data.length())
+  let mut moov : (Int, Int)? = None
+  for (tag, start, end) in top {
+    if tag == "moov" {
+      moov = Some((start, end))
+      break
+    }
+  }
+  guard moov is Some((ms, me)) else {
+    fail("restricted: MP4 container has no moov box")
+  }
+  for (tag, start, end) in mov_boxes(data, ms, me) {
+    if tag == "trak" {
+      match mov_parse_track(data, start, end, wanted) {
+        Some(track) => return track
+        None => ()
+      }
+    }
+  }
+  fail("restricted: MP4 container has no \{wanted} audio track")
+}
+
+///|
+/// Decode the ALAC audio track of an MP4/M4A or MOV file to WAV at the coded
+/// rate, channels and depth (16-bit streams become 16-bit WAV, wider streams
+/// keep FFmpeg's left-justified 32-bit output). The `alac` sample entry's
+/// nested `alac` atom supplies the 36-byte magic cookie.
+pub fn mp4_alac_to_wav(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "alac")
+  let cookie = match track.cookie {
+    Some(c) => c
+    None => fail("restricted: MP4 ALAC track has no magic cookie")
+  }
+  let decoder = require(@audio_decode.alac_decoder_new(cookie))
+  let samples : Array[Int32] = []
+  for (off, size) in track.samples {
+    let frame = require(decoder.decode_frame(data[off:off + size].to_owned()))
+    samples.append(frame.samples)
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: MP4 ALAC track has no samples")
+  }
+  let sample_bits = cookie[17].to_int()
+  let wav_bits = if sample_bits > 16 { 32 } else { 16 }
+  // FFmpeg's MP4 muxer writes 2 in AudioSampleEntry.channelcount for ALAC;
+  // the magic cookie carries the authoritative channel count and rate.
+  let cookie_channels = cookie[21].to_int()
+  let cookie_rate = mov_be32(cookie, 32)
+  let channels = if cookie_channels > 0 {
+    cookie_channels
+  } else {
+    track.channels
+  }
+  let rate = if cookie_rate > 0 {
+    cookie_rate
+  } else {
+    track.sample_rate
+  }
+  acw_wav_from_samples(samples, wav_bits, rate, channels)
+}
+
+///|
+/// Decode the Apple IMA4 (`ima4`) audio track of a QuickTime/MOV (or MP4) file
+/// to a 16-bit WAV. Each sample in the sample table is one 34-byte-per-channel
+/// block of 64 samples; blocks are decoded statefully in chunk order.
+pub fn mov_ima4_to_wav(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "ima4")
+  let decoder = require(
+    @audio_decode.adpcm_ima_qt_decoder_new(track.channels),
+  )
+  let samples : Array[Int32] = []
+  for (off, size) in track.samples {
+    let block = data[off:off + size].to_owned()
+    samples.append(require(decoder.decode_block(block)))
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: MOV IMA4 track has no samples")
+  }
+  acw_wav_from_samples(samples, 16, track.sample_rate, track.channels)
+}
