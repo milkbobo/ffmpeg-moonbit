@@ -99,6 +99,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     subtitlesToMkv(input, { from = "srt", language = "und" } = {}) {
       return decodeMediaBytes(media.call("subtitles_to_mkv", bytes(input), from, language).data);
     },
+    wavToWma(input, { version = 2, bitRate = 128000 } = {}) {
+      if (![1, 2].includes(version) || !Number.isInteger(bitRate) || bitRate < 24000 || bitRate > 0x7fffffff) {
+        throw new RangeError("version must be 1 or 2 and bitRate must be >= 24000");
+      }
+      return decodeMediaBytes(media.call("wav_to_wma", bytes(input), version, bitRate).data);
+    },
     aeaToWav(input) {
       return decodeMediaBytes(media.call("aea_to_wav", bytes(input)).data);
     },

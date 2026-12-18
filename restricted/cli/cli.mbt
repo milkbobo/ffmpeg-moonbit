@@ -22,6 +22,7 @@ pub fn run() -> Unit raise {
       println("restricted images-to-mkv png|mjpeg WIDTH HEIGHT FRAME_MS FRAMES_PACKED OUTPUT")
       println("restricted subtitles-to-mp4 srt|vtt INPUT OUTPUT [LANGUAGE]")
       println("restricted subtitles-to-mkv srt|vtt INPUT OUTPUT [LANGUAGE]")
+      println("restricted wav-to-wma VERSION BIT_RATE INPUT.wav OUTPUT.xwma")
       println("restricted aea-to-wav INPUT.aea OUTPUT.wav")
       println("restricted md5 INPUT")
       println("restricted crc32 INPUT")
@@ -692,6 +693,15 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.aea_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-wma", version, bit_rate, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wma(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(version).to_int(),
+          @string.parse_int(bit_rate).to_int(),
+        ),
       )
     _ => fail("restricted: invalid arguments; use --help")
   }
