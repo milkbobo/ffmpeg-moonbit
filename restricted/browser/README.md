@@ -1,6 +1,6 @@
 # @milkbobo/ffmpeg.wasm
 
-A WebAssembly build of the reviewed MoonFFmpeg image, audio and file tools. This package does not include H.264, HEVC, AV1, VP9, AAC, Opus, or AC-3 codecs.
+A WebAssembly build of the reviewed MoonFFmpeg image, audio, Ogg Theora video and file tools. This package does not include H.264, HEVC, AV1, VP9, AAC, Opus, or AC-3 codecs.
 
 ## Install and run
 
@@ -115,7 +115,7 @@ moonrun "$cli" -- zlib-decompress 16777216 pixels.zlib restored.raw
 
 ## Corresponding source and additional library operations
 
-The [lite-9.0.5 source tag](https://github.com/milkbobo/ffmpeg-moonbit/tree/lite-9.0.5) contains the independent `restricted/` source tree. The standalone MoonBit libraries there cover additional image profiles, audio and video codecs, container readers and writers, and shared DSP. The [MoonBit library guide](https://github.com/milkbobo/ffmpeg-moonbit/blob/lite-9.0.5/restricted/USAGE.md) gives package imports, entry points and buffer contracts. Only operations documented above are callable through the packaged Wasm entries.
+The [lite-9.0.6 source tag](https://github.com/milkbobo/ffmpeg-moonbit/tree/lite-9.0.6) contains the independent `restricted/` source tree. The standalone MoonBit libraries there cover additional image profiles, audio and video codecs, container readers and writers, and shared DSP. The [MoonBit library guide](https://github.com/milkbobo/ffmpeg-moonbit/blob/lite-9.0.6/restricted/USAGE.md) gives package imports, entry points and buffer contracts. Only operations documented above are callable through the packaged Wasm entries.
 
 The repository's master branch contains the full source tree, with additional formats, codecs and a browser demo.
 
