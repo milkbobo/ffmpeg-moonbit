@@ -641,8 +641,12 @@ fn TheoraDecoder::unpack_vlcs(
         }
         self.write_token(coeff * 4 + 2)
       }
-      if coeff_index + zero_run > 64 {
-        zero_run = 64 - coeff_index
+      // FFmpeg's clipping (zero_run = 64 - coeff_index) still lets the
+      // decrement loop touch index 64 of the 64-entry per-plane table when
+      // a malformed run reaches the end. Reject such a run instead of
+      // indexing past the plane.
+      if coeff_index + zero_run >= 64 {
+        return -1
       }
       let mut lvl = coeff_index + 1
       while lvl <= coeff_index + zero_run {

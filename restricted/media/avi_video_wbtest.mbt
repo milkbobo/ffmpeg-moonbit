@@ -137,3 +137,257 @@ test "AVI container: TSCC stream decodes to RGB24 and rejects malformed inputs" 
     _ => fail("expected empty TSCC AVI rejection")
   }
 }
+///|
+fn avi_test_push_bits(bits : Array[Int], value : Int, n : Int) -> Unit {
+  for i in 0..<n {
+    bits.push((value >> (n - 1 - i)) & 1)
+  }
+}
+
+///|
+fn avi_test_bits_bytes(bits : Array[Int]) -> Array[Byte] {
+  let out : Array[Byte] = []
+  let mut acc = 0
+  let mut n = 0
+  for b in bits {
+    acc = (acc << 1) | (b & 1)
+    n += 1
+    if n == 8 {
+      out.push(acc.to_byte())
+      acc = 0
+      n = 0
+    }
+  }
+  if n > 0 {
+    out.push((acc << (8 - n)).to_byte())
+  }
+  out
+}
+
+///|
+fn avi_test_vp3_keyframe() -> Array[Byte] {
+  let bits : Array[Int] = []
+  avi_test_push_bits(bits, 0, 1) // keyframe
+  avi_test_push_bits(bits, 0, 1) // skipped
+  avi_test_push_bits(bits, 10, 6) // q index
+  avi_test_push_bits(bits, 0, 4) // width code
+  avi_test_push_bits(bits, 0, 4) // height code
+  avi_test_push_bits(bits, 1, 5) // VP3 version 1
+  avi_test_push_bits(bits, 0, 1) // keyframe coding type flag
+  avi_test_push_bits(bits, 0, 2) // reserved
+  avi_test_push_bits(bits, 0, 4) // dc y table 0
+  avi_test_push_bits(bits, 0, 4) // dc c table 0
+  avi_test_push_bits(bits, 0x27D, 11) // token 6 (fixed table 0)
+  avi_test_push_bits(bits, 0, 12) // EOB run extra
+  avi_test_push_bits(bits, 0, 16) // ac indices and padding
+  avi_test_bits_bytes(bits)
+}
+
+///|
+fn avi_test_msmpeg4v1_i_frame() -> Array[Byte] {
+  let bits : Array[Int] = []
+  avi_test_push_bits(bits, 0x00000100, 32) // start code
+  avi_test_push_bits(bits, 0, 5) // frame number
+  avi_test_push_bits(bits, 0, 2) // I picture
+  avi_test_push_bits(bits, 2, 5) // qscale
+  avi_test_push_bits(bits, 1, 5) // one slice row
+  avi_test_push_bits(bits, 1, 1) // intra MCBPC symbol 0
+  avi_test_push_bits(bits, 3, 4) // CBPY symbol 0 (v1 has no ac_pred bit)
+  for _ in 0..<4 {
+    avi_test_push_bits(bits, 4, 3) // luma DC level 0
+  }
+  for _ in 0..<2 {
+    avi_test_push_bits(bits, 0, 2) // chroma DC level 0
+  }
+  avi_test_bits_bytes(bits)
+}
+
+///|
+fn avi_test_tag(out : Array[Byte], tag : String) -> Unit {
+  for i in 0..<4 {
+    out.push(tag[i].to_byte())
+  }
+}
+
+///|
+fn avi_test_u32(out : Array[Byte], v : Int) -> Unit {
+  out.push((v & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+  out.push(((v >> 16) & 0xff).to_byte())
+  out.push(((v >> 24) & 0xff).to_byte())
+}
+
+///|
+fn avi_test_chunk(tag : String, body : Array[Byte]) -> Array[Byte] {
+  let out : Array[Byte] = []
+  avi_test_tag(out, tag)
+  avi_test_u32(out, body.length())
+  for b in body {
+    out.push(b)
+  }
+  if (body.length() & 1) != 0 {
+    out.push(b'\x00')
+  }
+  out
+}
+
+///|
+fn avi_test_list(kind : String, body : Array[Byte]) -> Array[Byte] {
+  let inner : Array[Byte] = []
+  avi_test_tag(inner, kind)
+  for b in body {
+    inner.push(b)
+  }
+  avi_test_chunk("LIST", inner)
+}
+
+///|
+fn avi_test_make_avi(
+  codec_tag : String,
+  width : Int,
+  height : Int,
+  payloads : Array[Array[Byte]],
+) -> Bytes {
+  let strh : Array[Byte] = Array::make(56, b'\x00')
+  let vid = "vids"
+  for i in 0..<4 {
+    strh[i] = vid[i].to_byte()
+  }
+  let strf : Array[Byte] = Array::make(40, b'\x00')
+  let bi_size : Array[Byte] = []
+  avi_test_u32(bi_size, 40)
+  for i in 0..<4 {
+    strf[i] = bi_size[i]
+  }
+  let w_bytes : Array[Byte] = []
+  avi_test_u32(w_bytes, width)
+  for i in 0..<4 {
+    strf[4 + i] = w_bytes[i]
+  }
+  let h_bytes : Array[Byte] = []
+  avi_test_u32(h_bytes, height)
+  for i in 0..<4 {
+    strf[8 + i] = h_bytes[i]
+  }
+  strf[12] = b'\x01'
+  strf[14] = b'\x18'
+  for i in 0..<4 {
+    strf[16 + i] = codec_tag[i].to_byte()
+  }
+  let strl_body : Array[Byte] = []
+  for b in avi_test_chunk("strh", strh) {
+    strl_body.push(b)
+  }
+  for b in avi_test_chunk("strf", strf) {
+    strl_body.push(b)
+  }
+  let hdrl_body : Array[Byte] = []
+  for b in avi_test_list("strl", strl_body) {
+    hdrl_body.push(b)
+  }
+  let movi_body : Array[Byte] = []
+  for payload in payloads {
+    for b in avi_test_chunk("00dc", payload) {
+      movi_body.push(b)
+    }
+  }
+  let avi_body : Array[Byte] = []
+  avi_test_tag(avi_body, "AVI ")
+  for b in avi_test_list("hdrl", hdrl_body) {
+    avi_body.push(b)
+  }
+  for b in avi_test_list("movi", movi_body) {
+    avi_body.push(b)
+  }
+  let out : Array[Byte] = []
+  avi_test_tag(out, "RIFF")
+  avi_test_u32(out, avi_body.length())
+  for b in avi_body {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "AVI container: VP3 and MSMPEG4 v1 streams decode to yuv420p" {
+  let vp3 = avi_test_make_avi("VP31", 32, 32, [avi_test_vp3_keyframe()])
+  let (info, frames) = avi_decode_frames(vp3)
+  guard info is {
+    "format": "avi",
+    "codec": "vp3",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected AVI VP3 info shape")
+  }
+  assert_eq(w.to_int(), 32)
+  assert_eq(h.to_int(), 32)
+  assert_eq(n.to_int(), 1)
+  assert_eq(frames.length(), 1)
+  assert_eq(frames[0].length(), 32 * 32 * 3 / 2)
+  assert_eq(frames[0][0].to_int(), 128)
+  assert_eq(frames[0][frames[0].length() - 1].to_int(), 128)
+
+  let v1 = avi_test_make_avi("MP41", 16, 16, [avi_test_msmpeg4v1_i_frame()])
+  let (v1_info, v1_frames) = avi_decode_frames(v1)
+  guard v1_info is {
+    "format": "avi",
+    "codec": "msmpeg4v1",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected AVI MSMPEG4 v1 info shape")
+  }
+  assert_eq(w.to_int(), 16)
+  assert_eq(h.to_int(), 16)
+  assert_eq(n.to_int(), 1)
+  assert_eq(v1_frames.length(), 1)
+  assert_eq(v1_frames[0].length(), 16 * 16 + 2 * 8 * 8)
+  let mut all_128 = true
+  for b in v1_frames[0] {
+    if b.to_int() != 128 {
+      all_128 = false
+    }
+  }
+  assert_true(all_128)
+
+  // All FFmpeg AVI tags for these codecs map to the same decoder names.
+  for tag in ["VP31", "VP30", "vp31", "vp30"] {
+    let avi = avi_test_make_avi(tag, 32, 32, [avi_test_vp3_keyframe()])
+    let (i2, _) = avi_decode_frames(avi)
+    guard i2 is { "codec": String(c), .. } else { fail("missing codec") }
+    assert_eq(c, "vp3")
+  }
+  for tag in ["MPG4", "mpg4", "MP41", "mp41"] {
+    let avi = avi_test_make_avi(tag, 16, 16, [avi_test_msmpeg4v1_i_frame()])
+    let (i2, _) = avi_decode_frames(avi)
+    guard i2 is { "codec": String(c), .. } else { fail("missing codec") }
+    assert_eq(c, "msmpeg4v1")
+  }
+
+  // Corrupt payloads and invalid dimensions are rejected.
+  let bad_vp3 = avi_test_make_avi("VP31", 32, 32, [[b'\x00', b'\x00']])
+  try avi_decode_frames(bad_vp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected damaged AVI VP3 rejection")
+  }
+  let bad_v1 = avi_test_make_avi("MPG4", 16, 16, [[b'\x00', b'\x00']])
+  try avi_decode_frames(bad_v1) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected damaged AVI MSMPEG4 v1 rejection")
+  }
+  let zero_dims = avi_test_make_avi("VP31", 0, 32, [avi_test_vp3_keyframe()])
+  try avi_decode_frames(zero_dims) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid AVI VP3 dimensions rejection")
+  }
+}
