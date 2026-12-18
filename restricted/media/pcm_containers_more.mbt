@@ -183,3 +183,34 @@ pub fn wav_to_wve(data : Bytes) -> Bytes raise {
   let payload = @audio_encode.pcm_alaw_encode(telem_to_s16(samples, bits))
   @format_encode.wve_wrap_alaw(payload)
 }
+///|
+/// Decode a Yamaha SMAF (MMF) audio track (Yamaha ADPCM in `Awa` chunks)
+/// to signed 16-bit WAV.
+pub fn mmf_to_wav(data : Bytes) -> Bytes raise {
+  let track = require(@format_decode.mmf_open(data))
+  guard track.codec == "adpcm_yamaha" else {
+    fail("restricted: unsupported MMF audio codec \{track.codec}")
+  }
+  guard track.channels >= 1 && track.channels <= 2 else {
+    fail("restricted: MMF supports one or two channels")
+  }
+  let decoder = require(
+    @audio_decode.adpcm_decoder_new("adpcm_yamaha", track.channels),
+  )
+  let samples : Array[Int32] = []
+  for frame in track.frames {
+    let block = acw_slice(data, frame.pos, frame.size)
+    if block.length() > 0 {
+      let decoded = require(decoder.decode_block(block))
+      samples.append(decoded.samples)
+    }
+  }
+  guard !samples.is_empty() else { fail("restricted: MMF has no audio samples") }
+  let want = (track.total_samples * track.channels.to_int64()).to_int()
+  let trimmed = if want > 0 && want < samples.length() {
+    samples[:want].to_owned()
+  } else {
+    samples
+  }
+  acw_wav_from_samples(trimmed, 16, track.sample_rate, track.channels)
+}

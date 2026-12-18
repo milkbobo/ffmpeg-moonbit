@@ -289,3 +289,16 @@ test "additional pcm containers: wve roundtrip and wav validation" {
     _ => fail("expected 16 kHz WVE rejection")
   }
 }
+///|
+test "additional pcm containers: mmf rejects malformed input" {
+  try mmf_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed MMF rejection")
+  }
+  try mmf_to_wav(b"MMMD") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated MMF rejection")
+  }
+}
