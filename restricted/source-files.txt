@@ -336,6 +336,7 @@ restricted/media/media.mbt
 restricted/media/mkv_alac.mbt
 restricted/media/mkv_audio_mux.mbt
 restricted/media/mov_audio.mbt
+restricted/media/mov_video.mbt
 restricted/media/moon.pkg
 restricted/media/ogg_audio.mbt
 restricted/media/pcm_containers.mbt
