@@ -756,3 +756,38 @@ test "container_tags: read WAV/FLAC tags and build JSON" {
     _ => fail("expected malformed FLAC tag read to be rejected")
   }
 }
+
+///|
+test "wav_to_aiff/au: IEEE float32/float64 input round trips" {
+  let f32 = au_to_wav(
+    test_au_raw(6, 8000, 1, b"\x3f\x80\x00\x00\xbf\x00\x00\x00"),
+  )
+  let (_, _, _, _, f32pcm) = aenc_wav_data(f32)
+  let aiff32 = wav_to_aiff(f32)
+  let (ach, arate, abits, afmt, apayload) = aenc_wav_data(aiff_to_wav(aiff32))
+  assert_eq(ach, 1)
+  assert_eq(arate, 8000)
+  assert_eq(abits, 32)
+  assert_eq(afmt, 3)
+  assert_eq(apayload, f32pcm)
+  let (_, _, _, _, aupayload) = aenc_wav_data(au_to_wav(wav_to_au(f32)))
+  assert_eq(aupayload, f32pcm)
+  let f64 = au_to_wav(
+    test_au_raw(
+      7,
+      8000,
+      1,
+      b"\x3f\xf0\x00\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00\x00",
+    ),
+  )
+  let (_, _, _, _, f64pcm) = aenc_wav_data(f64)
+  let aiff64 = wav_to_aiff(f64)
+  let (bch, brate, bbits, bfmt, bpayload) = aenc_wav_data(aiff_to_wav(aiff64))
+  assert_eq(bch, 1)
+  assert_eq(brate, 8000)
+  assert_eq(bbits, 64)
+  assert_eq(bfmt, 0xFFFE)
+  assert_eq(bpayload, f64pcm)
+  let (_, _, _, _, au64payload) = aenc_wav_data(au_to_wav(wav_to_au(f64)))
+  assert_eq(au64payload, f64pcm)
+}

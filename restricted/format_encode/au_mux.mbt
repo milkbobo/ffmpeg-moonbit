@@ -40,6 +40,13 @@ pub fn au_muxer_new(
   if codec == "pcm_alaw" || codec == "pcm_mulaw" {
     return Ok({ sample_rate, channels, bits: 8, codec, data: [], })
   }
+  if codec == "pcm_f32" || codec == "pcm_f64" {
+    let expected = if codec == "pcm_f32" { 32 } else { 64 }
+    if bits != expected {
+      return Err("EINVAL: AU float codec bit width mismatch")
+    }
+    return Ok({ sample_rate, channels, bits, codec, data: [], })
+  }
   if codec != "pcm" {
     return Err("EINVAL: unsupported AU codec \{codec}")
   }
@@ -47,6 +54,17 @@ pub fn au_muxer_new(
     return Err("EINVAL: AU muxer supports 8/16/24/32-bit PCM")
   }
   Ok({ sample_rate, channels, bits, codec, data: [], })
+}
+
+///|
+/// Append already packed big-endian sample bytes (used for IEEE float AU).
+pub fn AuMuxer::write_raw_bytes(
+  self : AuMuxer,
+  payload : BytesView,
+) -> Unit {
+  for b in payload {
+    self.data.push(b)
+  }
 }
 
 ///|
@@ -84,6 +102,10 @@ pub fn AuMuxer::finish(self : AuMuxer) -> Bytes {
     27U
   } else if self.codec == "pcm_mulaw" {
     1U
+  } else if self.codec == "pcm_f32" {
+    6U
+  } else if self.codec == "pcm_f64" {
+    7U
   } else if self.bits == 8 {
     2U
   } else if self.bits == 16 {

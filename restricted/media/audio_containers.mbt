@@ -14,11 +14,12 @@
 ///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be / pcm_f64be
 ///   (float32 / float64 WAV), AIFC MACE3/MACE6 (MAC3/MAC6), IMA4 (`ima4`),
 ///   SDX2/CBD2 DPCM, ADP4 (Westwood IMA), GSM, G.722 and G.726LE decode to
-///   16-bit WAV where applicable.
+///   16-bit WAV where applicable. `wav_to_aiff` encodes integer PCM AIFF and
+///   float32/float64 AIFC (`fl32`/`fl64`).
 /// - `wav_to_aiff` : integer PCM 8/16/24/32-bit.
 /// - `au_to_wav`   : tags 1/2/3/4/5/6/7/23/24/25/26/27/0x37323632
 ///   (mulaw/s8/s16be/s24be/s32be/f32be/f64be/G.726LE/G.722/G.726LE/alaw).
-/// - `wav_to_au`   : integer PCM 8/16/24/32-bit.
+/// - `wav_to_au`   : integer PCM 8/16/24/32-bit and IEEE float32/float64.
 
 ///|
 fn acw_le_int(data : BytesView, off : Int32, width : Int32) -> Int32 {
@@ -659,8 +660,32 @@ pub fn aiff_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Convert an integer PCM WAV to an AIFF file (8/16/24/32-bit signed PCM).
+/// Convert an integer PCM WAV to an AIFF file (8/16/24/32-bit signed PCM)
+/// or an IEEE float32/float64 WAV to AIFF-C `fl32`/`fl64`.
 pub fn wav_to_aiff(data : Bytes) -> Bytes raise {
+  match acw_wav_float_read(data) {
+    Some((rate, channels, bits, payload)) => {
+      let width = bits / 8
+      let count = payload.length() / width
+      let swapped : Array[Byte] = []
+      for i in 0..<count {
+        let base = i * width
+        for j in 0..<width {
+          swapped.push(payload[base + width - 1 - j])
+        }
+      }
+      let tag = if bits == 32 { "fl32" } else { "fl64" }
+      return @format_encode.aifc_mux_compressed(
+        Bytes::from_array(swapped),
+        rate,
+        channels,
+        tag,
+        bits,
+        channels * width,
+      )
+    }
+    None => ()
+  }
   let wave = require(@wav.pcm_wav_read(data))
   let samples = acw_wav_to_int_samples(wave)
   let mux = require(
@@ -744,8 +769,31 @@ pub fn au_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Convert an integer PCM WAV to a Sun/NeXT AU file (8/16/24/32-bit).
+/// Convert an integer PCM WAV to a Sun/NeXT AU file (8/16/24/32-bit) or an
+/// IEEE float32/float64 WAV to AU tags 6/7.
 pub fn wav_to_au(data : Bytes) -> Bytes raise {
+  match acw_wav_float_read(data) {
+    Some((rate, channels, bits, payload)) => {
+      let width = bits / 8
+      let count = payload.length() / width
+      let swapped : Array[Byte] = []
+      for i in 0..<count {
+        let base = i * width
+        for j in 0..<width {
+          swapped.push(payload[base + width - 1 - j])
+        }
+      }
+      let codec = if bits == 32 { "pcm_f32" } else { "pcm_f64" }
+      let mux = require(
+        @format_encode.au_muxer_new(
+          rate, channels, bits=bits, codec=codec,
+        ),
+      )
+      mux.write_raw_bytes(Bytes::from_array(swapped)[:])
+      return mux.finish()
+    }
+    None => ()
+  }
   let wave = require(@wav.pcm_wav_read(data))
   let samples = acw_wav_to_int_samples(wave)
   let mux = require(
