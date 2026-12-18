@@ -380,3 +380,59 @@ test "additional pcm containers: derf/wady reject malformed input" {
     _ => fail("expected malformed WADY rejection")
   }
 }
+///
+let tiny_oma_atrac3_b64 = "ZWEzAwAAAAAAAEVBMwAAYP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIgGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKJ6FhKMuFOFXg020bSJJJJJJJJJM1FEb0L7r77jTzbbbjbSy6iSiiahmWOrazrT54LfVvX7hkQl/+yKzsbVtZL+zP5oR+xmyzPwMS7mxplfmM/MExn1maAH9z6gBxLuAN5dxhw4/MAXeJhgnB9dACrvL/+i7/8xMNDeJh+ZvKDnOYAhwB/QunL8y7iXcEvyZphQYFhdApiAwruw3OVnHHdhms90yX7J7sL7aa6GaVu2bdvXheVpJkmSJJkxEDj8/6IFbNirYrg41hSJJJJJJJJJJJNlVEMcb7D7zbrjjrrrsL7rjjj7zjTIAolMfe/OEtvv/JZN+HAQvdTs97p4F0bhCcrPlcNXOH/jxt3SY+l/sA0kmukAAd0AAO+U4QBZ4AGBrG8Tgmhh7gazdNB5QA5gKaKAa/s/GtlSz+yqIaIYNFK5c5n8YKMz+wDKz+4J/7+wgAOW+cFxgIk9NMFpKMAA07+rJOrXLpc+Ca8LbtM0jds8DwTHtUySJJFUYwD8r6IAA41hJJJJJJJJJJJJNl1L78UDjzjzrrb8UEMD7bbrzjrrbABJ9K/BX7dD82i5zcsZ5fanz9Z2lJPrRuqmNrhx8Ldl12YmMdE+LL3YxuHDP/GKBNcwCHNBZtAkvY+mvtYjejT5N1nP+G3m2CAwabg73KFhcFTeX58rQrRfgAalALAI2BNG1ou+mx/M1c1QQ7jNMMWhD2rzRqlA9Ymbv8+Zy6XERpacNvs4tk4Mpuu8jtO27gPLVU2SJEk0YwD8rw=="
+
+///
+test "additional pcm containers: OMA ATRAC3 decode matches reference and rejects malformed input" {
+  let oma = @base64.decode(tiny_oma_atrac3_b64) catch {
+    _ => fail("invalid OMA ATRAC3 fixture base64")
+  }
+  let wav = oma_atrac3_to_wav(oma)
+  assert_true(wav.has_prefix(b"RIFF"))
+  assert_eq(wav[22], (2).to_byte())
+  assert_eq(wav[24], (0x44).to_byte())
+  assert_eq(wav[25], (0xac).to_byte())
+  assert_eq(wav.length(), 44 + 12288)
+  assert_eq(md5_hex(wav[44:].to_owned()), "9aa2fa21860b0359d921e82ba4ba07dc")
+  // Dropping the optional 10-byte ea3 ID3 prefix decodes identically.
+  let bare = oma_atrac3_to_wav(oma[10:].to_owned())
+  assert_eq(bare, wav)
+  // Encrypted EA3 header (eid 0x0001) is rejected.
+  let enc : Array[Byte] = oma.to_array()
+  enc[16] = (0).to_byte()
+  enc[17] = (1).to_byte()
+  try oma_atrac3_to_wav(Bytes::from_array(enc)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected encrypted OMA rejection")
+  }
+  // ATRAC3+ codec tag (1) is not handled by the ATRAC3 entry point.
+  let a3p : Array[Byte] = oma.to_array()
+  a3p[42] = (1).to_byte()
+  try oma_atrac3_to_wav(Bytes::from_array(a3p)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-ATRAC3 OMA rejection")
+  }
+  try oma_atrac3_to_wav(oma[:60].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated OMA header rejection")
+  }
+  try oma_atrac3_to_wav(oma[:oma.length() - 1].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected incomplete OMA packet rejection")
+  }
+  try oma_atrac3_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk OMA rejection")
+  }
+  try oma_atrac3_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty OMA rejection")
+  }
+}

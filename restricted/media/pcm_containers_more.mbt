@@ -354,6 +354,42 @@ pub fn ra288_to_wav(data : Bytes, sample_rate : Int32) -> Bytes raise {
   }
   acw_wav_from_samples(samples, 16, sample_rate, 1)
 }///|
+/// Decode complete `block_align`-sized ATRAC3 packets to a signed 16-bit
+/// WAV. Shared by the WAV and OMA container entry points; each packet
+/// decodes to 1024 samples per channel.
+fn atrac3_raw_to_wav(
+  channels : Int,
+  rate : Int,
+  block_align : Int,
+  extra : Bytes,
+  raw : Bytes,
+) -> Bytes raise {
+  guard raw.length() > 0 && raw.length() % block_align == 0 else {
+    fail("restricted: ATRAC3 stream has incomplete packets")
+  }
+  let decoder = require(
+    @audio_decode.Atrac3Decoder::new(channels, block_align, extra),
+  )
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < raw.length() {
+    let frame = require(
+      decoder.decode_frame(raw[at:at + block_align].to_owned()),
+    )
+    for i in 0..<1024 {
+      for ch in 0..<channels {
+        if ch < frame.length() && i < frame[ch].length() {
+          samples.push(pm_flt_to_s16(frame[ch][i]))
+        }
+      }
+    }
+    at += block_align
+  }
+  guard !samples.is_empty() else { fail("restricted: ATRAC3 has no samples") }
+  acw_wav_from_samples(samples, 16, rate, channels)
+}
+
+///|
 /// Decode an ATRAC3 stream stored in a WAV container (format tag 0x0270)
 /// to signed 16-bit WAV. The WAV `fmt ` extension carries the 14-byte
 /// ATRAC3 codec data; each `block_align` packet decodes to 1024 samples per
@@ -407,29 +443,7 @@ pub fn atrac3_to_wav(data : Bytes) -> Bytes raise {
     Some(value) => value
     None => fail("restricted: WAV is missing a data chunk")
   }
-  guard raw.length() > 0 && raw.length() % block_align == 0 else {
-    fail("restricted: ATRAC3 WAV has incomplete packets")
-  }
-  let decoder = require(
-    @audio_decode.Atrac3Decoder::new(channels, block_align, extra),
-  )
-  let samples : Array[Int32] = []
-  let mut at = 0
-  while at < raw.length() {
-    let frame = require(
-      decoder.decode_frame(raw[at:at + block_align].to_owned()),
-    )
-    for i in 0..<1024 {
-      for ch in 0..<channels {
-        if ch < frame.length() && i < frame[ch].length() {
-          samples.push(pm_flt_to_s16(frame[ch][i]))
-        }
-      }
-    }
-    at += block_align
-  }
-  guard !samples.is_empty() else { fail("restricted: ATRAC3 has no samples") }
-  acw_wav_from_samples(samples, 16, rate, channels)
+  atrac3_raw_to_wav(channels, rate, block_align, extra, raw)
 }///|
 /// Decode a Sierra SOL file to signed 16-bit WAV. Handles the raw PCM
 /// variants (`pcm_u8`, `pcm_s16le`) and the three stateful SOL DPCM modes.

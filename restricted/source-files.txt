@@ -339,6 +339,7 @@ restricted/media/mov_audio.mbt
 restricted/media/mov_video.mbt
 restricted/media/moon.pkg
 restricted/media/ogg_audio.mbt
+restricted/media/oma_atrac3.mbt
 restricted/media/pcm_containers.mbt
 restricted/media/pcm_containers_more.mbt
 restricted/media/pcm_containers_vqa.mbt

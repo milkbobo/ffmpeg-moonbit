@@ -1221,6 +1221,13 @@ pub fn ff_atrac3_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_oma_atrac3_to_wav")
+pub fn ff_oma_atrac3_to_wav(data : String) -> String {
+  tool_output(@media.oma_atrac3_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_sol_to_wav")
 pub fn ff_sol_to_wav(data : String) -> String {
   tool_output(@media.sol_to_wav(media_bytes(data))) catch {
