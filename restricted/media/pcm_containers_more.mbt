@@ -473,4 +473,37 @@ pub fn sol_to_wav(data : Bytes) -> Bytes raise {
       }
     }
   }
+}///|
+/// Decode a CRYO APC file to signed 16-bit WAV. The 8-byte header predictor
+/// pair at offset 20 initializes the ADPCM IMA APC decoder; payload packets
+/// are decoded sequentially while predictor state is preserved.
+pub fn apc_to_wav(data : Bytes) -> Bytes raise {
+  let track = require(@format_decode.apc_open(data))
+  guard track.codec == "adpcm_ima_apc" else {
+    fail("restricted: unsupported APC codec \{track.codec}")
+  }
+  guard data.length() >= 28 else { fail("restricted: truncated APC header") }
+  let decoder = require(
+    @audio_decode.adpcm_decoder_new(
+      "adpcm_ima_apc",
+      track.channels,
+      extradata=Some(data[20:28].to_owned()),
+    ),
+  )
+  let samples : Array[Int32] = []
+  for frame in track.frames {
+    let block = acw_slice(data, frame.pos, frame.size)
+    if block.length() > 0 {
+      let decoded = require(decoder.decode_block(block))
+      samples.append(decoded.samples)
+    }
+  }
+  guard !samples.is_empty() else { fail("restricted: APC has no samples") }
+  let want = (track.total_samples * track.channels.to_int64()).to_int()
+  let trimmed = if want > 0 && want < samples.length() {
+    samples[:want].to_owned()
+  } else {
+    samples
+  }
+  acw_wav_from_samples(trimmed, 16, track.sample_rate, track.channels)
 }

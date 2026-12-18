@@ -351,3 +351,11 @@ test "additional pcm containers: sol rejects malformed input" {
     _ => fail("expected malformed SOL rejection")
   }
 }
+///|
+test "additional pcm containers: apc rejects malformed input" {
+  try apc_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed APC rejection")
+  }
+}
