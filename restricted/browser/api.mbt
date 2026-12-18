@@ -1561,6 +1561,13 @@ pub fn ff_wma_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_wmavoice_to_wav")
+pub fn ff_wmavoice_to_wav(data : String) -> String {
+  tool_output(@media.wmavoice_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wmv_decode_frames")
 pub fn ff_wmv_decode_frames(data : String) -> String {
   let (info, frames) = @media.wmv_decode_frames(media_bytes(data)) catch {
