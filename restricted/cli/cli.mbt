@@ -37,6 +37,7 @@ pub fn run() -> Unit raise {
       println("restricted wma-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmavoice-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmapro-to-wav INPUT.asf OUTPUT.wav")
+      println("restricted wmalossless-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wav-to-swf BIT_RATE [avm2] INPUT.wav OUTPUT.swf")
       println("restricted wav-to-swf adpcm [avm2] INPUT.wav OUTPUT.swf")
       println("restricted ircam-to-wav INPUT OUTPUT.wav")
@@ -887,6 +888,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wmapro_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wmalossless-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wmalossless_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-swf", "adpcm", input, output] =>
       @fs.write_bytes_to_file(
