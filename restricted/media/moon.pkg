@@ -15,3 +15,7 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/wav_decode" @wav,
   "milkbobo/ffmpeg-moonbit/restricted/wav_encode" @wav_encoder,
 }
+
+import {
+  "moonbitlang/core/encoding/base64",
+} for "wbtest"

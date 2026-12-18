@@ -1,8 +1,8 @@
 ///|
 /// Remaining lossless / archival / speech decoders with self-describing raw
-/// streams in the restricted tree: MLP, TrueHD, G.723.1 and DSD (DSF/DFF).
-/// Each decodes to a RIFF/WAVE file; the decoded representation is documented
-/// per function.
+/// streams in the restricted tree: MLP, TrueHD, G.723.1 and DSD (DSF/DFF,
+/// including DST-compressed DSDIFF). Each decodes to a RIFF/WAVE file; the
+/// decoded representation is documented per function.
 
 ///|
 /// Decode a raw MLP (Meridian Lossless Packing) stream to WAV at the native
@@ -77,9 +77,11 @@ pub fn dsf_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Decode a DST-free DSDIFF (DFF) file to an IEEE float32 WAV at one eighth
-/// of the DSD rate. DFF bits are most-significant first and samples are
-/// interleaved.
+/// Decode a DSDIFF (DFF) file to an IEEE float32 WAV at one eighth of the
+/// DSD rate. Uncompressed DFF bits are most-significant first and samples
+/// are interleaved. DST-compressed DFF (`DST ` audio in `DSTF` frames) is
+/// decoded frame by frame through the DST filter bank and the same DSD
+/// synthesis filter, producing the same float32 WAV layout.
 pub fn dff_to_wav(data : Bytes) -> Bytes raise {
   dsd_file_to_wav(data, true)
 }
@@ -91,6 +93,32 @@ fn dsd_file_to_wav(data : Bytes, dff : Bool) -> Bytes raise {
     @format_decode.av_dsf_open(data)
   })
   let channels = track.channels
+  if track.codec == "dst" {
+    let decoder = require(
+      @audio_decode.dst_decoder_new(channels, track.sample_rate),
+    )
+    let planes : Array[Array[Double]] = []
+    for ch in 0..<channels {
+      ignore(ch)
+      planes.push([])
+    }
+    let mut produced = 0L
+    for frame in track.frames {
+      let start = frame.pos.to_int()
+      let payload = data[start:start + frame.size].to_owned()
+      let rows = require(decoder.decode_packet(payload))
+      guard rows.length() == channels else {
+        fail("restricted: inconsistent DST channel data")
+      }
+      for ch in 0..<channels {
+        planes[ch].append(rows[ch])
+      }
+      produced += frame.duration.to_int64()
+    }
+    let frames_out = produced.min(track.total_samples).to_int()
+    guard frames_out > 0 else { fail("restricted: DST stream has no samples") }
+    return dsd_float_wav(track.sample_rate, channels, planes, frames_out)
+  }
   let little_endian_bits = track.codec.has_prefix("dsd_lsbf")
   let planar = track.codec.has_suffix("_planar")
   let decoder = require(
@@ -144,9 +172,18 @@ fn dsd_file_to_wav(data : Bytes, dff : Bool) -> Bytes raise {
       fail("restricted: inconsistent DSD channel data")
     }
   }
+  dsd_float_wav(track.sample_rate, channels, planes, frames_out)
+}
+
+fn dsd_float_wav(
+  sample_rate : Int32,
+  channels : Int32,
+  planes : Array[Array[Double]],
+  frames_out : Int,
+) -> Bytes raise {
   // The DSD demuxer already reports the decimated output rate (freq / 8).
   let mux = require(
-    @format_encode.wav_muxer_new(track.sample_rate, channels, 32, float=true),
+    @format_encode.wav_muxer_new(sample_rate, channels, 32, float=true),
   )
   let interleaved : Array[Float] = []
   for i in 0..<frames_out {
