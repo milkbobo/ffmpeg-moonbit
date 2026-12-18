@@ -202,12 +202,12 @@ test "aiff big-endian and sowt decode" {
 
 ///|
 test "aiff unsupported codec fails" {
-  // Use an AIFC fl64 file: the decoder names it pcm_f64be, unsupported here.
-  let fl64 = test_aiff("fl64", 1, 1, 64, 8000, b"\x00\x00\x00\x00\x00\x00\xf0\x3f")
-  try aiff_to_wav(fl64) catch {
+  // Unknown AIFC compression tags are rejected.
+  let bad = test_aiff("zzzz", 1, 1, 16, 8000, b"\x00\x00")
+  try aiff_to_wav(bad) catch {
     err => inspect(err is _, content="true")
   } noraise {
-    _ => fail("expected fl64 to be rejected")
+    _ => fail("expected unknown AIFC compression to be rejected")
   }
 }
 
@@ -622,4 +622,27 @@ test "au_to_wav: float32/float64 and G.72x encodings" {
   } noraise {
     _ => fail("expected stereo G.722 AU to be rejected")
   }
+}
+
+///|
+test "aiff_to_wav: AIFC fl64 becomes 64-bit float WAV" {
+  let wav = aiff_to_wav(
+    test_aiff(
+      "fl64",
+      1,
+      2,
+      64,
+      8000,
+      b"\x3f\xf0\x00\x00\x00\x00\x00\x00\xc0\x00\x00\x00\x00\x00\x00\x00",
+    ),
+  )
+  let (ch, rate, bits, fmt, payload) = aenc_wav_data(wav)
+  assert_eq(ch, 1)
+  assert_eq(rate, 8000)
+  assert_eq(bits, 64)
+  assert_eq(fmt, 0xFFFE)
+  assert_eq(
+    payload,
+    b"\x00\x00\x00\x00\x00\x00\xf0\x3f\x00\x00\x00\x00\x00\x00\x00\xc0",
+  )
 }

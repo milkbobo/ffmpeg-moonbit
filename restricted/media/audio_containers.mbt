@@ -9,10 +9,10 @@
 /// - `wav_to_w64`  : integer PCM 8/16/24/32-bit, at most 2 channels (the
 ///   Wave64 muxer limit, reported as an explicit error beyond that).
 /// - `aiff_to_wav` : pcm_s8, pcm_s16be, pcm_s24be, pcm_s32be, pcm_s16le
-///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be (float WAV),
-///   AIFC MACE3/MACE6 (MAC3/MAC6), IMA4 (`ima4`), SDX2/CBD2 DPCM, ADP4
-///   (Westwood IMA), GSM, G.722 and G.726LE decode to 16-bit WAV where
-///   applicable. AIFC float64 is rejected with an explicit unsupported error.
+///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be / pcm_f64be
+///   (float32 / float64 WAV), AIFC MACE3/MACE6 (MAC3/MAC6), IMA4 (`ima4`),
+///   SDX2/CBD2 DPCM, ADP4 (Westwood IMA), GSM, G.722 and G.726LE decode to
+///   16-bit WAV where applicable.
 /// - `wav_to_aiff` : integer PCM 8/16/24/32-bit.
 /// - `au_to_wav`   : tags 1/2/3/4/5/6/7/23/24/25/26/27/0x37323632
 ///   (mulaw/s8/s16be/s24be/s32be/f32be/f64be/G.726LE/G.722/G.726LE/alaw).
@@ -367,13 +367,24 @@ pub fn wav_to_w64(data : Bytes) -> Bytes raise {
 
 ///|
 /// Convert an AIFF/AIFC file to WAV. Integer PCM (including AIFC `sowt`
-/// little-endian and G.711) becomes integer WAV; `fl32` becomes a 32-bit
-/// IEEE float WAV. All other AIFC codecs are rejected as unsupported.
+/// little-endian and G.711) becomes integer WAV; `fl32`/`fl64` become 32-bit
+/// or 64-bit IEEE float WAV. All other AIFC codecs are rejected as unsupported.
 pub fn aiff_to_wav(data : Bytes) -> Bytes raise {
   let demux = require(@format_decode.av_aiff_open(data))
   let codec = demux.format.codec
   if codec == "pcm_f64be" {
-    fail("aiff_to_wav: AIFC fl64 (pcm_f64be) is unsupported")
+    let packets : Array[(Int64, Int32)] = []
+    for packet in demux.packets {
+      packets.push((packet.pos, packet.size))
+    }
+    let payload = acw_collect(data, packets)
+    let payload = acw_trim(payload, demux.format.block_align, demux.sample_count)
+    return acw_float64_wav_from_bits(
+      payload,
+      true,
+      demux.format.sample_rate,
+      demux.format.channels,
+    )
   }
   if codec == "pcm_f32be" {
     let packets : Array[(Int64, Int32)] = []
