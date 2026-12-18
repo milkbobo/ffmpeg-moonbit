@@ -1,0 +1,416 @@
+///|
+/// Minimal RIFF AVI demuxer for the restricted package: locates a video
+/// stream in `hdrl/strl` (`strh` + `strf` BITMAPINFOHEADER and optional
+/// palette), scans the `movi` lists for the stream's video chunks and
+/// decodes them with the restricted legacy video decoders (Microsoft RLE
+/// and TechSmith Screen Capture / TSCC).
+
+///|
+priv struct AviStreamInfo {
+  is_video : Bool
+  codec : String
+  width : Int
+  height : Int
+  bpp : Int
+  palette : Bytes?
+}
+
+///|
+priv struct AviVideoTrack {
+  codec : String
+  width : Int
+  height : Int
+  bpp : Int
+  palette : Bytes?
+  frames : Array[(Int, Int)]
+}
+
+///|
+fn avi_has(data : Bytes, off : Int, len : Int) -> Bool {
+  off >= 0 && len >= 0 && off + len <= data.length()
+}
+
+///|
+fn avi_tag_is(data : Bytes, off : Int, tag : String) -> Bool {
+  guard off >= 0 && off + 4 <= data.length() else { return false }
+  data[off].to_int() == tag[0].to_int() &&
+  data[off + 1].to_int() == tag[1].to_int() &&
+  data[off + 2].to_int() == tag[2].to_int() &&
+  data[off + 3].to_int() == tag[3].to_int()
+}
+
+///|
+fn avi_u16(data : Bytes, off : Int) -> Int {
+  data[off].to_int() | (data[off + 1].to_int() << 8)
+}
+
+///|
+fn avi_u32(data : Bytes, off : Int) -> Int {
+  data[off].to_int() |
+  (data[off + 1].to_int() << 8) |
+  (data[off + 2].to_int() << 16) |
+  (data[off + 3].to_int() << 24)
+}
+
+///|
+/// Convert the trailing palette of a BITMAPINFOHEADER (`RGBQUAD`, B/G/R/x
+/// entries) into a 768-byte RGB palette, skipping a trailing `BottomUp\0`
+/// marker as FFmpeg's AVI demuxer does. Returns `None` when no palette is
+/// present.
+fn avi_palette_from_extra(extra : Bytes, bpp : Int) -> Bytes? {
+  if bpp < 0 || bpp > 8 || extra.is_empty() {
+    return None
+  }
+  let total = extra.length()
+  let pal_size = (1 << bpp) * 4
+  let pal_size = if pal_size < total { pal_size } else { total }
+  let mut pal_src = total - pal_size
+  let bottom_up = if total >= 9 && pal_src >= 9 {
+    extra[total - 9] == b'B' &&
+    extra[total - 8] == b'o' &&
+    extra[total - 7] == b't' &&
+    extra[total - 6] == b't' &&
+    extra[total - 5] == b'o' &&
+    extra[total - 4] == b'm' &&
+    extra[total - 3] == b'U' &&
+    extra[total - 2] == b'p' &&
+    extra[total - 1] == b'\x00'
+  } else {
+    false
+  }
+  if bottom_up {
+    pal_src -= 9
+  }
+  let out = Array::make(768, b'\x00')
+  let count = pal_size / 4
+  for i in 0..<count {
+    if i < 256 && pal_src + i * 4 + 2 < total {
+      out[i * 3] = extra[pal_src + i * 4 + 2]
+      out[i * 3 + 1] = extra[pal_src + i * 4 + 1]
+      out[i * 3 + 2] = extra[pal_src + i * 4]
+    }
+  }
+  Some(Bytes::from_array(out))
+}
+
+///|
+/// Map an AVI BITMAPINFOHEADER compression tag to a restricted legacy codec
+/// name. `1`/`2` are BI_RLE8/BI_RLE4; `mrle` is Microsoft RLE and `tscc`
+/// is TechSmith Screen Capture.
+fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
+  if comp == 1 || comp == 2 {
+    return "msrle"
+  }
+  if avi_tag_is(data, comp_off, "mrle") || avi_tag_is(data, comp_off, "MRLE") {
+    return "msrle"
+  }
+  if avi_tag_is(data, comp_off, "tscc") || avi_tag_is(data, comp_off, "TSCC") {
+    return "tscc"
+  }
+  ""
+}
+
+///|
+/// Parse one `LIST strl` body into stream information.
+fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
+  let mut is_video = false
+  let mut strf_body = -1
+  let mut strf_size = 0
+  let mut pos = start
+  while pos + 8 <= end {
+    guard avi_has(data, pos, 8) else {
+      fail("restricted: truncated AVI stream list")
+    }
+    let size = avi_u32(data, pos + 4)
+    let body = pos + 8
+    guard size >= 0 && body <= end && size <= end - body else {
+      fail("restricted: truncated AVI stream chunk")
+    }
+    if avi_tag_is(data, pos, "strh") {
+      guard size >= 48 else {
+        fail("restricted: truncated AVI strh chunk")
+      }
+      is_video = avi_tag_is(data, body, "vids")
+    } else if avi_tag_is(data, pos, "strf") {
+      strf_body = body
+      strf_size = size
+    }
+    pos = body + size + (size & 1)
+  }
+  if !is_video || strf_body < 0 {
+    return { is_video, codec: "", width: 0, height: 0, bpp: 0, palette: None }
+  }
+  guard strf_size >= 40 else {
+    fail("restricted: truncated AVI strf chunk")
+  }
+  let width = avi_u32(data, strf_body + 4)
+  let h = avi_u32(data, strf_body + 8)
+  let height = if h < 0 { -h } else { h }
+  let bpp = avi_u16(data, strf_body + 14)
+  let comp = avi_u32(data, strf_body + 16)
+  let codec = avi_video_codec(data, strf_body + 16, comp)
+  let extra = if strf_size > 40 {
+    data[strf_body + 40:strf_body + strf_size].to_owned()
+  } else {
+    b""
+  }
+  let palette = avi_palette_from_extra(extra, bpp)
+  { is_video, codec, width, height, bpp, palette }
+}
+
+///|
+fn avi_walk_hdrl(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  streams : Array[AviStreamInfo],
+) -> Unit raise {
+  let mut pos = start
+  while pos + 8 <= end {
+    guard avi_has(data, pos, 8) else {
+      fail("restricted: truncated AVI header list")
+    }
+    let size = avi_u32(data, pos + 4)
+    let body = pos + 8
+    guard size >= 0 && body <= end && size <= end - body else {
+      fail("restricted: truncated AVI header chunk")
+    }
+    if avi_tag_is(data, pos, "LIST") {
+      guard size >= 4 else { fail("restricted: truncated AVI list") }
+      if avi_tag_is(data, body, "strl") {
+        streams.push(avi_parse_strl(data, body + 4, body + size))
+      } else if avi_tag_is(data, body, "hdrl") {
+        avi_walk_hdrl(data, body + 4, body + size, streams)
+      }
+    } else if avi_tag_is(data, pos, "strl") {
+      streams.push(avi_parse_strl(data, body, body + size))
+    }
+    pos = body + size + (size & 1)
+  }
+}
+
+///|
+fn avi_walk_chunks(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  streams : Array[AviStreamInfo],
+  movi_spans : Array[(Int, Int)],
+) -> Unit raise {
+  let mut pos = start
+  while pos + 8 <= end {
+    guard avi_has(data, pos, 8) else {
+      fail("restricted: truncated AVI chunk")
+    }
+    let size = avi_u32(data, pos + 4)
+    let body = pos + 8
+    guard size >= 0 && body <= end && size <= end - body else {
+      fail("restricted: truncated AVI chunk")
+    }
+    if avi_tag_is(data, pos, "LIST") {
+      guard size >= 4 else { fail("restricted: truncated AVI list") }
+      if avi_tag_is(data, body, "movi") {
+        movi_spans.push((body + 4, body + size))
+      } else if avi_tag_is(data, body, "hdrl") {
+        avi_walk_hdrl(data, body + 4, body + size, streams)
+      } else if avi_tag_is(data, body, "rec ") {
+        avi_walk_chunks(data, body + 4, body + size, streams, movi_spans)
+      }
+    }
+    pos = body + size + (size & 1)
+  }
+}
+
+///|
+fn avi_collect_frames(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  stream_index : Int,
+  frames : Array[(Int, Int)],
+) -> Unit raise {
+  let mut pos = start
+  while pos + 8 <= end {
+    guard avi_has(data, pos, 8) else {
+      fail("restricted: truncated AVI movi chunk")
+    }
+    let size = avi_u32(data, pos + 4)
+    let body = pos + 8
+    guard size >= 0 && body <= end && size <= end - body else {
+      fail("restricted: truncated AVI movi chunk")
+    }
+    if avi_tag_is(data, pos, "LIST") {
+      guard size >= 4 else { fail("restricted: truncated AVI list") }
+      if avi_tag_is(data, body, "rec ") || avi_tag_is(data, body, "movi") {
+        avi_collect_frames(data, body + 4, body + size, stream_index, frames)
+      }
+    } else {
+      let c0 = data[pos].to_int()
+      let c1 = data[pos + 1].to_int()
+      if c0 >= 48 && c0 <= 57 && c1 >= 48 && c1 <= 57 {
+        let index = (c0 - 48) * 10 + (c1 - 48)
+        let kind_ok = (data[pos + 2].to_int() == 100 &&
+          (data[pos + 3].to_int() == 99 || data[pos + 3].to_int() == 98)) ||
+          (data[pos + 2].to_int() == 68 &&
+          (data[pos + 3].to_int() == 67 || data[pos + 3].to_int() == 66))
+        if index == stream_index && kind_ok && size > 0 {
+          frames.push((body, size))
+        }
+      }
+    }
+    pos = body + size + (size & 1)
+  }
+}
+
+///|
+/// Locate the first video stream of a RIFF AVI file and collect its chunk
+/// byte ranges from every `movi` list (including `LIST rec ` and `AVIX`
+/// continuation RIFF chunks).
+fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
+  guard data.length() >= 12 &&
+    avi_tag_is(data, 0, "RIFF") &&
+    avi_tag_is(data, 8, "AVI ") else {
+    fail("restricted: input is not an AVI file")
+  }
+  let streams : Array[AviStreamInfo] = []
+  let movi_spans : Array[(Int, Int)] = []
+  let mut pos = 0
+  let mut top_index = 0
+  while pos + 12 <= data.length() && avi_tag_is(data, pos, "RIFF") {
+    let riff_size = avi_u32(data, pos + 4)
+    guard riff_size >= 4 else { fail("restricted: truncated AVI RIFF header") }
+    let body = pos + 8
+    guard body + riff_size <= data.length() else {
+      fail("restricted: truncated AVI RIFF chunk")
+    }
+    if top_index == 0 {
+      guard avi_tag_is(data, body, "AVI ") else {
+        fail("restricted: input is not an AVI file")
+      }
+    } else {
+      guard avi_tag_is(data, body, "AVIX") || avi_tag_is(data, body, "AVI ") else {
+        break
+      }
+    }
+    avi_walk_chunks(
+      data,
+      body + 4,
+      body + riff_size,
+      streams,
+      movi_spans,
+    )
+    let next = body + riff_size + (riff_size & 1)
+    if next <= pos {
+      break
+    }
+    pos = next
+    top_index += 1
+  }
+  guard top_index > 0 else { fail("restricted: input is not an AVI file") }
+  let mut stream_index = -1
+  let mut info : AviStreamInfo? = None
+  for i in 0..<streams.length() {
+    if streams[i].is_video {
+      stream_index = i
+      info = Some(streams[i])
+      break
+    }
+  }
+  guard info is Some(stream) && stream_index >= 0 else {
+    fail("restricted: AVI file has no video stream")
+  }
+  guard stream.codec != "" else {
+    fail("restricted: unsupported AVI video codec")
+  }
+  guard stream.width > 0 && stream.height > 0 else {
+    fail("restricted: AVI video stream has invalid dimensions")
+  }
+  if stream.codec == "msrle" {
+    guard stream.bpp == 4 || stream.bpp == 8 else {
+      fail("restricted: unsupported AVI MSRLE depth \{stream.bpp}")
+    }
+  } else if stream.codec == "tscc" {
+    guard stream.bpp == 8 ||
+      stream.bpp == 16 ||
+      stream.bpp == 24 ||
+      stream.bpp == 32 else {
+      fail("restricted: unsupported AVI TSCC depth \{stream.bpp}")
+    }
+  } else {
+    fail("restricted: unsupported AVI video codec \{stream.codec}")
+  }
+  let frames : Array[(Int, Int)] = []
+  for (start, end) in movi_spans {
+    avi_collect_frames(data, start, end, stream_index, frames)
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: AVI video stream has no chunks")
+  }
+  {
+    codec: stream.codec,
+    width: stream.width,
+    height: stream.height,
+    bpp: stream.bpp,
+    palette: stream.palette,
+    frames,
+  }
+}
+
+///|
+/// Decode every video frame of a RIFF AVI file whose video stream uses
+/// Microsoft RLE (`BI_RLE8`/`BI_RLE4` or `mrle`) or TechSmith Screen Capture
+/// (`tscc`, 8/16/24/32-bit). Returns the summary (`format`, `codec`,
+/// `width`, `height`, `pixel_format`, `frame_count`) and packed RGB24 frames.
+pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+  let track = avi_find_video_track(data)
+  let frames : Array[Bytes] = []
+  if track.codec == "msrle" {
+    let decoder = @legacy.MsrleDecoder::new(
+      track.width,
+      track.height,
+      bits_per_pixel=track.bpp,
+      palette=track.palette,
+    )
+    for (off, size) in track.frames {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        frames.push(frame.data)
+      }
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: AVI MSRLE decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else if track.codec == "tscc" {
+    let decoder = @legacy.TsccDecoder::new(
+      track.width,
+      track.height,
+      bits_per_pixel=track.bpp,
+      palette=track.palette,
+    )
+    for (off, size) in track.frames {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        frames.push(frame.data)
+      }
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: AVI TSCC decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else {
+    fail("restricted: unsupported AVI video codec \{track.codec}")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: AVI video stream has no decoded frames")
+  }
+  let info : Json = {
+    "format": "avi",
+    "codec": track.codec,
+    "width": track.width,
+    "height": track.height,
+    "pixel_format": "rgb24",
+    "frame_count": frames.length(),
+  }
+  (info, frames)
+}

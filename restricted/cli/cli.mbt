@@ -19,6 +19,7 @@ pub fn run() -> Unit raise {
       println("restricted h261-decode-frames INPUT.h261 OUTPUT_PREFIX")
       println("restricted wmv-decode-frames INPUT.asf OUTPUT_PREFIX")
       println("restricted mov-decode-frames INPUT.mov OUTPUT_PREFIX")
+      println("restricted avi-decode-frames INPUT.avi OUTPUT_PREFIX")
       println("restricted ogg-theora-remux INPUT.ogv OUTPUT.ogv [KEY=VALUE ...]")
       println(
         "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT",
@@ -241,6 +242,11 @@ pub fn run() -> Unit raise {
     }
     [_, "mov-decode-frames", input, output] => {
       let (info, frames) = @media.mov_decode_frames(@fs.read_file_to_bytes(input))
+      write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
+    [_, "avi-decode-frames", input, output] => {
+      let (info, frames) = @media.avi_decode_frames(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".raw")
       println(info.stringify())
     }
