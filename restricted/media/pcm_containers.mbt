@@ -399,7 +399,9 @@ pub fn siff_audio_to_wav(data : Bytes) -> Bytes raise {
 /// Decode the audio track of a VR native stream (Lexicon LXF) file to a
 /// 16-, 24- or 32-bit WAV. Audio packets carry per-channel planar
 /// little-endian PCM (`pcm_s16le_planar`, `pcm_s24le_planar` or
-/// `pcm_s32le_planar`); the 20-bit `pcm_lxf` variant raises `DECODE_ERROR`.
+/// `pcm_s32le_planar`). The 20-bit `pcm_lxf` codec packs two samples into
+/// each 40-bit (5-byte) block per channel and is decoded to 32-bit WAV with
+/// the same bit expansion as FFmpeg's `pcm_lxf` decoder.
 pub fn lxf_audio_to_wav(data : Bytes) -> Bytes raise {
   let demux = require(@format_decode.av_lxf_open(data))
   guard demux.audio_codec != "" else {
@@ -456,6 +458,47 @@ pub fn lxf_audio_to_wav(data : Bytes) -> Bytes raise {
               (body[at + 2].to_int() << 16) |
               (body[at + 3].to_int() << 24)
             samples.push(v)
+          }
+        }
+      }
+      acw_wav_from_samples(samples, 32, demux.sample_rate, demux.channels)
+    }
+    "pcm_lxf" => {
+      let samples : Array[Int32] = []
+      for group in planes {
+        let body = group[0]
+        guard body.length() % demux.channels == 0 else {
+          fail("restricted: LXF pcm_lxf packet is not channel-aligned")
+        }
+        let plane = body.length() / demux.channels
+        guard plane % 5 == 0 else {
+          fail("restricted: LXF pcm_lxf packet is not 40-bit aligned")
+        }
+        let blocks = plane / 5
+        for k in 0..<blocks {
+          for ch in 0..<demux.channels {
+            let at = ch * plane + k * 5
+            let s0 = body[at].to_int()
+            let s1 = body[at + 1].to_int()
+            let s2 = body[at + 2].to_int()
+            let low = (s2 << 28) |
+              (s1 << 20) |
+              (s0 << 12) |
+              ((s2 & 0x0F) << 8) |
+              s1
+            samples.push(low)
+          }
+          for ch in 0..<demux.channels {
+            let at = ch * plane + k * 5
+            let s2 = body[at + 2].to_int()
+            let s3 = body[at + 3].to_int()
+            let s4 = body[at + 4].to_int()
+            let high = (s4 << 24) |
+              (s3 << 16) |
+              ((s2 & 0xF0) << 8) |
+              (s4 << 4) |
+              (s3 >> 4)
+            samples.push(high)
           }
         }
       }

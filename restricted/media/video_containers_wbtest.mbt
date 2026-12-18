@@ -517,3 +517,45 @@ test "image2_split separates concatenated PNG and JPEG image2pipe streams" {
     _ => fail("expected malformed image2pipe input to be rejected")
   }
 }
+///|
+test "encode_image exposes JPEG quality and rejects out-of-range values" {
+  let pixels = Bytes::makei(16 * 16 * 3, i => {
+    let p = i / 3
+    let x = p % 16
+    let y = p / 16
+    let c = i % 3
+    ((x * 12 + y * 7 + c * 23) & 255).to_byte()
+  })
+  let low = encode_image("jpeg", "rgb24", 16, 16, pixels, quality=20)
+  let mid = encode_image("jpeg", "rgb24", 16, 16, pixels)
+  let high = encode_image("jpeg", "rgb24", 16, 16, pixels, quality=95)
+  assert_true(low.has_prefix(b"\xFF\xD8"))
+  assert_true(high.has_prefix(b"\xFF\xD8"))
+  assert_eq(mid, encode_image("jpeg", "rgb24", 16, 16, pixels, quality=85))
+  assert_true(low.length() < mid.length() && mid.length() < high.length())
+  let (info, _) = decode(low)
+  guard info is {
+    "format": "jpeg",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    ..
+  } else {
+    fail("unexpected JPEG decode info")
+  }
+  assert_eq(w.to_int(), 16)
+  assert_eq(h.to_int(), 16)
+  try {
+    ignore(encode_image("jpeg", "rgb24", 16, 16, pixels, quality=0))
+  } catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected JPEG quality 0 rejection")
+  }
+  try {
+    ignore(encode_image("jpeg", "rgb24", 16, 16, pixels, quality=101))
+  } catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected JPEG quality 101 rejection")
+  }
+}

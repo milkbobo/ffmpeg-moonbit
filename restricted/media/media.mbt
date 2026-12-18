@@ -143,6 +143,7 @@ pub fn encode_image(
   width : Int32,
   height : Int32,
   data : Bytes,
+  quality~ : Int32 = 85,
 ) -> Bytes raise {
   match format {
     "png" =>
@@ -160,7 +161,15 @@ pub fn encode_image(
       require(@encoder.av_qoi_encode(image))
     }
     "jpeg" | "mjpeg" =>
-      require(@encoder.av_mjpeg_encode(width, height, data, format=pixel_format))
+      require(
+        @encoder.av_mjpeg_encode(
+          width,
+          height,
+          data,
+          format=pixel_format,
+          quality=quality,
+        ),
+      )
     "bmp" => require(@encoder.av_bmp_encode(data, width, height, pixel_format))
     "pcx" =>
       require(

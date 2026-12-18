@@ -387,11 +387,14 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       );
       return decodeMediaBytes(data);
     },
-    encodeImage(input, { format = "png", pixelFormat = "rgba", width, height }) {
+    encodeImage(input, { format = "png", pixelFormat = "rgba", width, height, quality = 85 }) {
       if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
         throw new RangeError("Image dimensions must be positive 32-bit integers");
       }
-      const { data } = media.call("encode_image", bytes(input), format, pixelFormat, width, height);
+      if (!Number.isInteger(quality) || quality < 1 || quality > 100) {
+        throw new RangeError("JPEG quality must be an integer between 1 and 100");
+      }
+      const { data } = media.call("encode_image", bytes(input), format, pixelFormat, width, height, quality);
       return decodeMediaBytes(data);
     },
     encodeWav(input, { channels, sampleRate, bitsPerSample }) {

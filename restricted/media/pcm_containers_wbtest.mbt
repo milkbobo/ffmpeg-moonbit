@@ -486,3 +486,34 @@ test "additional pcm containers: RealMedia ATRAC3 genr decode matches reference 
     _ => fail("expected truncated RealMedia header rejection")
   }
 }
+///|
+let lxf_pcm_lxf_b64 = "TEVJVENIAAAAAAAAPAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAAAAAC7cbarAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATEVJVENIAAAAAAAAPAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQFAAADAAAAFAAAAAAAAAAJbbarAB06V3Rmg6C92szpCyhFN1RxjquryOUHJBYzUG2KfJm20/DiBCE+Ww=="
+
+///|
+test "pcm containers: LXF pcm_lxf 20-bit audio decodes to 32-bit WAV" {
+  let lxf = @base64.decode(lxf_pcm_lxf_b64) catch {
+    _ => fail("invalid LXF pcm_lxf fixture")
+  }
+  assert_eq(lxf.length(), 280)
+  let wav = lxf_audio_to_wav(lxf)
+  assert_true(wav.has_prefix(b"RIFF"))
+  assert_eq(wav[20], (1).to_byte())
+  assert_eq(wav[22], (2).to_byte())
+  assert_eq(wav[24], (0x80).to_byte())
+  assert_eq(wav[25], (0xBB).to_byte())
+  assert_eq(wav[34], (32).to_byte())
+  assert_eq(wav.length(), 44 + 64)
+  assert_eq(md5_hex(wav[44:].to_owned()), "251d45161461fbd39acfb0bcf20f6439")
+  // An LXF pcm_lxf packet whose per-channel plane is not a multiple of the
+  // 5-byte (40-bit) block is rejected.
+  let bad : Array[Byte] = lxf.to_array()
+  bad[228] = (6).to_byte()
+  bad[229] = b'\x00'
+  bad[230] = b'\x00'
+  bad[231] = b'\x00'
+  try lxf_audio_to_wav(Bytes::from_array(bad)) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected misaligned LXF pcm_lxf packet rejection")
+  }
+}

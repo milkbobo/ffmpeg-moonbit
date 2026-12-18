@@ -29,7 +29,7 @@ pub fn run() -> Unit raise {
       println("restricted wsvqa-decode-frames INPUT.vqa OUTPUT_PREFIX")
       println("restricted ogg-theora-remux INPUT.ogv OUTPUT.ogv [KEY=VALUE ...]")
       println(
-        "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT",
+        "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT [QUALITY]",
       )
       println("restricted encode-wav CHANNELS RATE BITS INPUT.pcm OUTPUT.wav")
       println("restricted convert-subtitles srt|vtt srt|vtt INPUT OUTPUT")
@@ -299,6 +299,20 @@ pub fn run() -> Unit raise {
       let h = @string.parse_int(height)
       let data = @fs.read_file_to_bytes(input)
       let image = @media.encode_image(format, pixel_format, w, h, data)
+      @fs.write_bytes_to_file(output, image)
+    }
+    [_, "encode-image", format, pixel_format, width, height, input, output, quality] => {
+      let w = @string.parse_int(width)
+      let h = @string.parse_int(height)
+      let data = @fs.read_file_to_bytes(input)
+      let image = @media.encode_image(
+        format,
+        pixel_format,
+        w,
+        h,
+        data,
+        quality=@string.parse_int(quality),
+      )
       @fs.write_bytes_to_file(output, image)
     }
     [_, "encode-wav", channels, rate, bits, input, output] => {
