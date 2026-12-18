@@ -322,6 +322,7 @@ restricted/media/asf_wmv.mbt
 restricted/media/asf_wmavoice.mbt
 restricted/media/asf_wmapro.mbt
 restricted/media/asf_wmalossless.mbt
+restricted/media/wav_wma.mbt
 restricted/media/atrac_audio.mbt
 restricted/media/atrac_audio_wbtest.mbt
 restricted/media/audio_containers.mbt
