@@ -8,9 +8,9 @@
 /// requested index are decoded on every call.
 ///
 /// Ogg Theora frames are decoded by `decode_ogg_theora_frame`; raw DV, FLV1,
-/// raw MPEG-4 Part 2 (.m4v), Beam Software SIFF VBV1 and LXF DV/MJPEG live in
-/// `dv_video.mbt`, `flv_video.mbt`, `mpeg4_video.mbt`, `siff_video.mbt` and
-/// `lxf_video.mbt` (quarter-pel/GMC/studio-profile MPEG-4 streams remain
+/// raw MPEG-4 Part 2 (.m4v), Beam Software SIFF VBV1, LXF DV/MJPEG and
+/// Westwood VQA live in `dv_video.mbt`, `flv_video.mbt`, `mpeg4_video.mbt`,
+/// `siff_video.mbt`, `lxf_video.mbt` and `wsvqa_video.mbt` (quarter-pel/GMC/studio-profile MPEG-4 streams remain
 /// rejected by the restricted decoder).
 
 ///|
