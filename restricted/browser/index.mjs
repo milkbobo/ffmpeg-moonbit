@@ -299,6 +299,10 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       const { info, frames } = media.call("avi_decode_frames", bytes(input));
       return { info, frames: frames.map(decodeMediaBytes) };
     },
+    decodeRmFrames(input) {
+      const { info, frames } = media.call("rm_decode_frames", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
     decodeH261Frame(input, { index = 0 } = {}) {
       if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
         throw new RangeError("index must be a nonnegative 32-bit integer");

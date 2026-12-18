@@ -1612,3 +1612,11 @@ pub fn ff_avi_decode_frames(data : String) -> String {
   }
   frames_output(info, frames)
 }
+///|
+#export_name("ff_rm_decode_frames")
+pub fn ff_rm_decode_frames(data : String) -> String {
+  let (info, frames) = @media.realmedia_video_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}

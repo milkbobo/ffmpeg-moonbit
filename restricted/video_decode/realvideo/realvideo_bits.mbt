@@ -72,6 +72,7 @@ fn RvBits::sbits(self : RvBits, n : Int) -> Int {
     return 0
   }
   let v = self.peek(n)
+  self.pos = self.pos + n
   (v << (32 - n)) >> (32 - n)
 }
 
