@@ -1,4 +1,5 @@
 restricted/README.md
+restricted/USAGE.md
 restricted/alacdsp_v128/alacdsp_v128.mbt
 restricted/alacdsp_v128/alacdsp_v128_wbtest.mbt
 restricted/alacdsp_v128/moon.pkg

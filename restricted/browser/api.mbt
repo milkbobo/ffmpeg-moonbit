@@ -248,3 +248,59 @@ pub fn ff_decode_audio(data : String, rate : Int32) -> String {
   }
   envelope.stringify()
 }
+
+///|
+fn tool_output(data : Bytes) -> String {
+  let result : Json = { "ok": true, "data": media_string(data) }
+  result.stringify()
+}
+
+///|
+#export_name("ff_convert_subtitles")
+pub fn ff_convert_subtitles(
+  data : String,
+  from : String,
+  to : String,
+) -> String {
+  tool_output(@media.convert_subtitles(media_bytes(data), from, to)) catch {
+    error => media_error("SUBTITLE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_faststart")
+pub fn ff_faststart(data : String) -> String {
+  tool_output(@media.faststart(media_bytes(data))) catch {
+    error => media_error("FASTSTART_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_zlib_compress")
+pub fn ff_zlib_compress(data : String) -> String {
+  tool_output(@media.zlib_compress(media_bytes(data)))
+}
+
+///|
+#export_name("ff_zlib_decompress")
+pub fn ff_zlib_decompress(data : String, max_output : Int32) -> String {
+  tool_output(@media.zlib_decompress(media_bytes(data), max_output)) catch {
+    error => media_error("ZLIB_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_to_flac")
+pub fn ff_wav_to_flac(data : String) -> String {
+  tool_output(@media.wav_to_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_flac_to_wav")
+pub fn ff_flac_to_wav(data : String) -> String {
+  tool_output(@media.flac_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}

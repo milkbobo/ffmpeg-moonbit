@@ -22,6 +22,15 @@ fn image_info(
 }
 
 ///|
+fn with_palette(pixels : Bytes, palette : Bytes, format : String) -> Bytes {
+  if format == "pal8" {
+    pixels + palette
+  } else {
+    pixels
+  }
+}
+
+///|
 pub fn decode(data : Bytes) -> (Json, BytesView) raise {
   if data.has_prefix(b"\x89PNG\r\n\x1a\n") {
     let image = require(@image.av_png_decode_ex(data, true))
@@ -34,6 +43,44 @@ pub fn decode(data : Bytes) -> (Json, BytesView) raise {
       Bytes::from_array(bytes)
     }
     (image_info("png", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if data.has_prefix(b"BM") {
+    let image = require(@image.av_bmp_decode(data))
+    let pixels = with_palette(image.pixels, image.palette, image.pix_fmt)
+    (image_info("bmp", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if data.has_prefix(b"SDPX") || data.has_prefix(b"XPDS") {
+    let image = require(@image.av_dpx_decode(data[:]))
+    let pixels = image.data
+    (image_info("dpx", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if data.has_prefix(b"\x01\xda") {
+    let image = require(@image.av_sgi_decode(data))
+    let pixels = with_palette(image.data, image.palette, image.pix_fmt)
+    (image_info("sgi", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if data.has_prefix(b"\x59\xa6\x6a\x95") {
+    let image = require(@image.av_sunrast_decode(data))
+    let pixels = with_palette(image.data, image.palette, image.pix_fmt)
+    (image_info("sunrast", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if data.has_prefix(b"II*\x00") || data.has_prefix(b"MM\x00*") {
+    let image = require(@image.av_tiff_decode(data))
+    let pixels = with_palette(image.data, image.palette, image.pix_fmt)
+    (image_info("tiff", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if data.has_prefix(b"DDS ") {
+    let image = require(@image.av_dds_decode(data[:]))
+    let pixels = image.data()
+    (
+      image_info("dds", image.width(), image.height(), image.pix_fmt()),
+      pixels[:],
+    )
+  } else if data.has_prefix(b"#?RADIANCE") || data.has_prefix(b"#?RGBE") {
+    let image = require(@image.av_hdr_decode(data))
+    (image_info("hdr", image.width, image.height, "gbrpf32le"), image.data[:])
+  } else if data.has_prefix(b"\xff\x4f\xff\x51") ||
+    data.has_prefix(b"\x00\x00\x00\x0cjP  \r\n\x87\n") {
+    let image = require(@image.av_jpeg2000_decode(data))
+    let pixels = with_palette(image.data, image.palette, image.pix_fmt)
+    (
+      image_info("jpeg2000", image.width, image.height, image.pix_fmt),
+      pixels[:],
+    )
   } else if data.has_prefix(b"qoif") {
     let image = require(@image.av_qoi_decode(data))
     let pixels = image.data()
@@ -66,9 +113,7 @@ pub fn decode(data : Bytes) -> (Json, BytesView) raise {
     }
     (info, wav.samples)
   } else {
-    fail(
-      "restricted: supported inputs are PNG, QOI, PNM and RIFF/WAVE integer PCM",
-    )
+    fail("restricted: unsupported image or integer PCM WAV input")
   }
 }
 
@@ -95,7 +140,72 @@ pub fn encode_image(
       }
       require(@encoder.av_qoi_encode(image))
     }
-    _ => fail("restricted: output image format must be png or qoi")
+    "bmp" => require(@encoder.av_bmp_encode(data, width, height, pixel_format))
+    "pcx" =>
+      require(
+        @encoder.av_pcx_encode(width, height, data[:], format=pixel_format),
+      )
+    "dpx" =>
+      require(
+        @encoder.av_dpx_encode(width, height, data[:], format=pixel_format),
+      )
+    "tga" =>
+      require(
+        @encoder.av_targa_encode({
+          width,
+          height,
+          pix_fmt: pixel_format,
+          palette: b"",
+          data,
+        }),
+      )
+    "sunrast" =>
+      require(
+        @encoder.av_sunrast_encode({
+          width,
+          height,
+          pix_fmt: pixel_format,
+          palette: b"",
+          data,
+        }),
+      )
+    "sgi" =>
+      require(
+        @encoder.av_sgi_encode({
+          width,
+          height,
+          pix_fmt: pixel_format,
+          palette: b"",
+          data,
+        }),
+      )
+    "tiff" =>
+      require(
+        @encoder.av_tiff_encode({
+          width,
+          height,
+          pix_fmt: pixel_format,
+          palette: b"",
+          data,
+        }),
+      )
+    "pnm" =>
+      require(
+        @encoder.av_pnm_encode({
+          width,
+          height,
+          pix_fmt: pixel_format,
+          bit_depth: 8,
+          data,
+        }),
+      )
+    "hdr" => {
+      guard pixel_format == "gbrpf32le" else {
+        fail("restricted: Radiance HDR requires gbrpf32le")
+      }
+      require(@encoder.av_hdr_encode({ width, height, data, }))
+    }
+    _ => fail("restricted: unsupported output image format")
   }
 }
 
@@ -113,4 +223,93 @@ pub fn encode_wav(
     samples: data[:],
   }
   require(@wav_encoder.pcm_wav_write(wave))
+}
+
+///|
+pub fn convert_subtitles(
+  data : Bytes,
+  from : String,
+  to : String,
+) -> Bytes raise {
+  let cues = match from {
+    "srt" => require(@format_decode.av_srt_parse(data))
+    "vtt" => require(@format_decode.av_webvtt_parse(data))
+    _ => fail("restricted: input subtitle format must be srt or vtt")
+  }
+  let output = match to {
+    "srt" => @format_encode.av_srt_write(cues)
+    "vtt" => @format_encode.av_webvtt_write(cues)
+    _ => fail("restricted: output subtitle format must be srt or vtt")
+  }
+  @utf8.encode(output)
+}
+
+///|
+pub fn faststart(data : Bytes) -> Bytes raise {
+  require(@format_encode.mp4_faststart(data))
+}
+
+///|
+pub fn zlib_compress(data : Bytes) -> Bytes {
+  @encoder.av_zlib_compress(data)
+}
+
+///|
+pub fn zlib_decompress(data : Bytes, max_output : Int32) -> Bytes raise {
+  guard max_output > 0 else {
+    fail("restricted: output limit must be positive")
+  }
+  require(@image.inflate_zlib(data, max_output))
+}
+
+///|
+pub fn wav_to_flac(input : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(input))
+  let width = wave.bits_per_sample / 8
+  let samples = Array::makei(wave.samples.length() / width, i => {
+    let pos = i * width
+    if width == 1 {
+      wave.samples[pos].to_int() - 128
+    } else {
+      let mut sample = 0
+      for j in 0..<width {
+        sample = sample | (wave.samples[pos + j].to_int() << (8 * j))
+      }
+      let shift = 32 - 8 * width
+      sample << shift >> shift
+    }
+  })
+  let encoded = require(
+    @audio_encode.flac_encode(
+      samples,
+      wave.channels,
+      wave.sample_rate,
+      wave.bits_per_sample,
+    ),
+  )
+  let out = b"fLaC\x80\x00\x00\x22".to_array()
+  out.append(encoded.streaminfo.to_array())
+  for packet in encoded.frames {
+    out.append(packet.to_array())
+  }
+  Bytes::from_array(out)
+}
+
+///|
+pub fn flac_to_wav(input : Bytes) -> Bytes raise {
+  let audio = require(@audio_decode.ff_flac_decode(input))
+  let width = (audio.bits + 7) / 8
+  guard audio.samples.length() <= (0x7fffffff - 44) / width else {
+    fail("restricted: decoded PCM exceeds WAV capacity")
+  }
+  let storage_bits = if audio.bits <= 16 { 16 } else { 32 }
+  let pcm = Bytes::makei(audio.samples.length() * width, i => {
+    let aligned = audio.samples[i / width] >> (storage_bits - width * 8)
+    if width == 1 {
+      (aligned + 128).to_byte()
+    } else {
+      (aligned >> (8 * (i % width))).to_byte()
+    }
+  })
+  encode_wav(audio.channels, audio.sample_rate, width * 8, pcm)
 }

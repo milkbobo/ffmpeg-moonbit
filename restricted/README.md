@@ -82,7 +82,7 @@ const { wav } = media.call("decode_audio", input, 0);
 const output = decodeMediaBytes(wav);
 ```
 
-受限浏览器入口支持 PNG、QOI、PNM 和整数 PCM WAV 探测及原始数据提取、PNG/QOI 编码和整数 PCM WAV 写入。另外支持 PCM、IEEE 浮点和 G.711 Wave64 探测，以及保留源采样率的 16 位 WAV 导出。底层调用的二进制输出字段可用 `decodeMediaBytes` 还原。npm 包的 [JavaScript API](browser/README.md) 提供 Node.js 和浏览器 ESM 入口，直接返回 `Uint8Array`。
+受限浏览器与 CLI 入口的图像、音频及文件工具见 [npm 使用手册](browser/README.md)。源码包的各方向编解码器、容器、字幕和基础工具的 MoonBit 调用方式见 [源码使用手册](USAGE.md)。
 
 其余专利归类目录：
 - **待核（证据不足或立场冲突，含 aptX HD 解/编拆包、Audible AA/AAX DRM 容器与游戏私有容器）**：见 [pending_review/README.md](../pending_review/README.md)
