@@ -268,9 +268,9 @@ CLI 与 JS：`h263-decode`/`h261-decode` 各 3 个索引与 JS `decodeH263Frame`
 
 ### 本轮未完成（继续按清单推进）
 
-- 音频：尚未接入的 PCM/电话/分块编解码（DVD LPCM 及其余 ADPCM 变体；SBC/Blu-ray/DAUD/MP3 的高级参数选项）；无损/归档音频中尚未接入的解码（MP4/MKV 内的 ALAC——CAF 容器入口已接入；MLP/TrueHD 与 DST 压缩 DFF 已接入、WMA Pro/Lossless/Voice 与 ASF 家族、ATRAC3 其余封装）；尚未接入的音频编码器选项（MP3 VBR（Info/Xing 与 ID3v2 已接入）、额外 ADPCM 变体及 SBC/Blu-ray 等高级参数）。
-- 视频：H.263/H.261 已接入；剩余除 Theora/H.263/H.261 外的视频解码器（MPEG-4 Part 2 需 simple-profile 源、DV 需 B-play 解封装、VP3、MSMPEG4、WMV、RV、legacy）；Ogg Theora 写入；Matroska/WebM 其余编解码器封装（FLAC/Vorbis/MP3/ALAC 音频轨已接入）；MP4/Matroska 静帧及字幕；LXF、image2、MXF 标签。
-- 工具/滤镜：尚未逐项盘点并接入。
+- 音频：DVD LPCM（受限范围不含 MPEG-PS demux，仅余裸入口/容器问题）；Blu-ray 20 位 LPCM、DAUD 32 位与其余高级参数；MP4/MKV 内 ALAC、WMA 族/ASF、ATRAC3 其余封装；MP3 VBR、MOV 内 IMA4、SWF ADPCM 编码、Ogg Speex 编码。
+- 视频：MPEG-4 Part 2（需 simple-profile 源或补 quarter-pel/GMC）、DV（需 B-play 解封装）、VP3、MSMPEG4、WMV7/8、RealVideo、legacy codecs 与 FLV/AVI 容器视频轨；Matroska/WebM 其余编解码器封装；SIFF/LXF/VQA 视频轨。
+- 容器/工具/滤镜：更多容器到容器重封装（复制码流）、LXF/MXF 标签写入、RIFF/FLAC 标签读取接口（写入已完成）、滤镜与 DSP 路径逐项核对。
 - 发布：尚未做独立受限源码快照、tarball 干净安装、浏览器真实文件运行和 npm registry 完整性复验；完成前上述新功能只能计入“本地已接入”。新增 media 文件已补入 `restricted/source-files.txt` 白名单（`compiled-packages.txt` 未新增包，无需变更），提交时需与 `git ls-files -- restricted` 一并核对。
 
 ## 实施顺序
