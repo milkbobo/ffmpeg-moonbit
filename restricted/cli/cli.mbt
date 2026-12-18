@@ -38,6 +38,8 @@ pub fn run() -> Unit raise {
       println("restricted sol-to-wav INPUT OUTPUT.wav")
       println("restricted apc-to-wav INPUT OUTPUT.wav")
       println("restricted maud-to-wav INPUT OUTPUT.wav")
+      println("restricted derf-to-wav INPUT OUTPUT.wav")
+      println("restricted wady-to-wav INPUT OUTPUT.wav")
       println("restricted flac-to-mkv INPUT.flac OUTPUT.mkv")
       println("restricted wav-to-mkv-flac INPUT.wav OUTPUT.mkv")
       println("restricted vorbis-to-mkv INPUT.ogg OUTPUT.mkv")
@@ -835,6 +837,16 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.maud_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "derf-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.derf_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wady-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wady_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "flac-to-mkv", input, output] =>
       @fs.write_bytes_to_file(

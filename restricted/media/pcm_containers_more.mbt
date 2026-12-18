@@ -529,4 +529,46 @@ pub fn maud_to_wav(data : Bytes) -> Bytes raise {
       track.channels,
     )
   }
+}///|
+fn dw_container_to_wav(data : Bytes, wady : Bool) -> Bytes raise {
+  let track = require(@format_decode.derf_wady_open(data, wady=wady))
+  guard track.channels >= 1 && track.channels <= 2 else {
+    fail("restricted: DERF/WADY supports one or two channels")
+  }
+  guard !wady || data.length() >= 6 else {
+    fail("restricted: truncated WADY header")
+  }
+  let scale : Int32? = if wady { Some(data[5].to_int()) } else { None }
+  let decoder = require(
+    @audio_decode.DerfWadyDecoder::new(track.channels, wady_scale=scale),
+  )
+  let samples : Array[Int32] = []
+  for frame in track.frames {
+    let block = acw_slice(data, frame.pos, frame.size)
+    if block.length() > 0 {
+      samples.append(require(decoder.decode(block[:])))
+    }
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: DERF/WADY stream has no samples")
+  }
+  let want = (track.total_samples * track.channels.to_int64()).to_int()
+  let trimmed = if want > 0 && want < samples.length() {
+    samples[:want].to_owned()
+  } else {
+    samples
+  }
+  acw_wav_from_samples(trimmed, 16, track.sample_rate, track.channels)
+}
+
+///|
+/// Decode a Xilam DERF DPCM file to signed 16-bit WAV.
+pub fn derf_to_wav(data : Bytes) -> Bytes raise {
+  dw_container_to_wav(data, false)
+}
+
+///|
+/// Decode a Marble WADY DPCM file to signed 16-bit WAV.
+pub fn wady_to_wav(data : Bytes) -> Bytes raise {
+  dw_container_to_wav(data, true)
 }

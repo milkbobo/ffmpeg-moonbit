@@ -367,3 +367,16 @@ test "additional pcm containers: maud rejects malformed input" {
     _ => fail("expected malformed MAUD rejection")
   }
 }
+///|
+test "additional pcm containers: derf/wady reject malformed input" {
+  try derf_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed DERF rejection")
+  }
+  try wady_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed WADY rejection")
+  }
+}

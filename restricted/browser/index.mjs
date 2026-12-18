@@ -156,6 +156,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     maudToWav(input) {
       return decodeMediaBytes(media.call("maud_to_wav", bytes(input)).data);
     },
+    derfToWav(input) {
+      return decodeMediaBytes(media.call("derf_to_wav", bytes(input)).data);
+    },
+    wadyToWav(input) {
+      return decodeMediaBytes(media.call("wady_to_wav", bytes(input)).data);
+    },
     flacToMkv(input) {
       return decodeMediaBytes(media.call("flac_to_mkv", bytes(input)).data);
     },

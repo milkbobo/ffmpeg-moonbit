@@ -1242,6 +1242,20 @@ pub fn ff_maud_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_derf_to_wav")
+pub fn ff_derf_to_wav(data : String) -> String {
+  tool_output(@media.derf_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wady_to_wav")
+pub fn ff_wady_to_wav(data : String) -> String {
+  tool_output(@media.wady_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_flac_to_mkv")
 pub fn ff_flac_to_mkv(data : String) -> String {
   tool_output(@media.flac_to_mkv(media_bytes(data))) catch {
