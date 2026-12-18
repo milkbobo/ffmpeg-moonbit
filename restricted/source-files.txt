@@ -524,3 +524,4 @@ restricted/media/siff_video_wbtest.mbt
 restricted/video_decode/legacy/vb.mbt
 restricted/media/lxf_video.mbt
 restricted/media/lxf_video_wbtest.mbt
+restricted/media/dv_containers_wbtest.mbt

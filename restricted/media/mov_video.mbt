@@ -4,8 +4,8 @@
 /// its dimensions, depth, QuickTime palette and MPEG-4 `esds` extradata,
 /// resolves the sample table (`stsc`/`stsz`/`stco`/`co64`) into file byte
 /// ranges and decodes the sample packets with the restricted video decoders
-/// (QuickTime Animation, Cinepak, Microsoft Video 1, RPZA, SMC, 8BPS and
-/// MPEG-4 Part 2).
+/// (QuickTime Animation, Cinepak, Microsoft Video 1, RPZA, SMC, 8BPS,
+/// MPEG-4 Part 2 and DV).
 
 ///|
 /// Default Macintosh palettes from FFmpeg `libavformat/qtpalette.c`, used
@@ -107,6 +107,9 @@ fn mov_video_codec(format : String) -> String? {
     "smc " | "SMC " => Some("smc")
     "8BPS" | "8bps" => Some("8bps")
     "mp4v" | "MP4V" => Some("mpeg4")
+    "dvc " | "dvcp" | "dvpp" | "dvsd" | "DVSD" | "dv25" | "dv50" |
+    "dv5n" | "dv5p" | "dvh2" | "dvh3" | "dvh5" | "dvh6" =>
+      Some("dvvideo")
     _ => None
   }
 }
@@ -538,9 +541,10 @@ fn mov_push_frames(
 /// QuickTime Animation (`rle `, 1/2/4/8/16/24/32-bit), Cinepak (`cvid`),
 /// Microsoft Video 1 (`MSVC`), QuickTime Video RPZA (`rpza`), QuickTime
 /// Graphics SMC (`smc `), QuickTime Planar RGB (`8BPS`) or MPEG-4 Part 2
-/// (`mp4v`, using `esds` VOL extradata). Returns the summary (`format`,
-/// `codec`, `width`, `height`, `pixel_format`, `frame_count`) and packed
-/// frames (`rgb24` for legacy codecs, `yuv420p` for MPEG-4).
+/// (`mp4v`, using `esds` VOL extradata) or DV (`dvc `/`dvcp`/`dvpp`/`dv25`/
+/// `dv50`, via `DvDecoder`). Returns the summary (`format`, `codec`, `width`,
+/// `height`, `pixel_format`, `frame_count`) and packed frames (`rgb24` for
+/// legacy codecs, `yuv420p` for MPEG-4, planar DV formats for DV).
 pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = mov_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -701,6 +705,24 @@ pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
       )
     }
     pixel_format = "yuv420p"
+  } else if track.codec == "dvvideo" {
+    let decoder = @dv.DvDecoder::new()
+    for (off, size) in track.samples {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        guard frame.width == track.width && frame.height == track.height else {
+          fail("restricted: MOV DV stream changes dimensions")
+        }
+        if frames.is_empty() {
+          pixel_format = frame.pix_fmt
+        }
+        frames.push(frame.data)
+      }
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: MOV DV decoding produced \{decoder.error_count()} errors",
+      )
+    }
   } else {
     fail("restricted: unsupported MOV video codec \{track.codec}")
   }
