@@ -1112,3 +1112,14 @@ pub fn ff_wav_to_caf_alac(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_wav_to_swf")
+pub fn ff_wav_to_swf(
+  data : String,
+  bit_rate : Int32,
+  avm2 : Int32,
+) -> String {
+  tool_output(@media.wav_to_swf(media_bytes(data), bit_rate, avm2 != 0)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

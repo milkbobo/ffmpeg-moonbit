@@ -315,3 +315,47 @@ pub fn wav_to_mp2(data : Bytes, bit_rate : Int32) -> Bytes raise {
   }
   Bytes::from_array(out)
 }
+///|
+/// Encode a mono or stereo integer PCM WAV as an audio-only uncompressed
+/// Flash SWF (`FWS`) file containing MP3 packets in `SoundStreamBlock` tags.
+/// MP3 encoding runs at `bit_rate` bits/s; the SWF container only supports
+/// 11025, 22050 and 44100 Hz. `avm2` writes Flash 9 with FileAttributes.
+pub fn wav_to_swf(
+  data : Bytes,
+  bit_rate : Int32,
+  avm2 : Bool,
+) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: SWF audio requires mono or stereo WAV")
+  }
+  guard rate == 11025 || rate == 22050 || rate == 44100 else {
+    fail("restricted: SWF audio requires 11025, 22050 or 44100 Hz")
+  }
+  let config = @audio_encode.mp3_encode_config(rate, channels, bit_rate)
+  let encoder = require(@audio_encode.mp3_encoder_new(config))
+  let pcm = telem_to_s16(samples, bits)
+  let sp = encoder.samples_per_pass()
+  let per_frame = sp * channels
+  let frames = (pcm.length() + per_frame - 1) / per_frame
+  guard frames > 0 else { fail("restricted: SWF input has no samples") }
+  let packets : Array[Bytes] = []
+  for f in 0..<frames {
+    let chunk : Array[Int32] = Array::make(per_frame, 0)
+    for i in 0..<per_frame {
+      let at = f * per_frame + i
+      if at < pcm.length() {
+        chunk[i] = pcm[at]
+      }
+    }
+    let packet = require(encoder.encode_frame(chunk))
+    if packet.length() > 0 {
+      packets.push(packet)
+    }
+  }
+  let tail = encoder.flush()
+  if tail.length() > 0 {
+    packets.push(tail)
+  }
+  require(@format_encode.av_swf_mux(rate, channels, packets, avm2=avm2))
+}

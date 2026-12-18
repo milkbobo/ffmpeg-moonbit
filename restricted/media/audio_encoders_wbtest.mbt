@@ -161,3 +161,28 @@ test "encoders: MP2 and MP3 elementary streams decode" {
   }
 }
 
+///|
+test "swf muxer: encodes wav to mp3 swf and decodes back" {
+  let samples : Array[Int32] = []
+  for i in 0..<5000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let swf = wav_to_swf(wav, 128000, false)
+  assert_true(swf.has_prefix(b"FWS"))
+  assert_eq(swf[3], (4).to_byte())
+  let back = swf_audio_to_wav(swf)
+  assert_true(back.has_prefix(b"RIFF"))
+  assert_eq(back[22], (1).to_byte())
+  assert_eq(back[24], (0x44).to_byte())
+  assert_eq(back[25], (0xac).to_byte())
+  assert_true(back.length() > 44)
+  let swf9 = wav_to_swf(wav, 128000, true)
+  assert_eq(swf9[3], (9).to_byte())
+  let wav16 = acw_wav_from_samples(samples, 16, 16000, 1)
+  try wav_to_swf(wav16, 128000, false) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 16 kHz SWF rejection")
+  }
+}
