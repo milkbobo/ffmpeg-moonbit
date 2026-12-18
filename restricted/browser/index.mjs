@@ -111,6 +111,33 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("wav_to_swf", bytes(input), bitRate, avm2 ? 1 : 0).data);
     },
+    ircamToWav(input) {
+      return decodeMediaBytes(media.call("ircam_to_wav", bytes(input)).data);
+    },
+    soxToWav(input) {
+      return decodeMediaBytes(media.call("sox_to_wav", bytes(input)).data);
+    },
+    sphereToWav(input) {
+      return decodeMediaBytes(media.call("sphere_to_wav", bytes(input)).data);
+    },
+    avrToWav(input) {
+      return decodeMediaBytes(media.call("avr_to_wav", bytes(input)).data);
+    },
+    wveToWav(input) {
+      return decodeMediaBytes(media.call("wve_to_wav", bytes(input)).data);
+    },
+    wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);
+    },
+    wavToSox(input, { bigEndian = false } = {}) {
+      return decodeMediaBytes(media.call("wav_to_sox", bytes(input), bigEndian ? 1 : 0).data);
+    },
+    wavToSphere(input, { codec = "pcm_s16le" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_sphere", bytes(input), codec).data);
+    },
+    wavToWve(input) {
+      return decodeMediaBytes(media.call("wav_to_wve", bytes(input)).data);
+    },
     xwmaToWav(input) {
       return decodeMediaBytes(media.call("xwma_to_wav", bytes(input)).data);
     },

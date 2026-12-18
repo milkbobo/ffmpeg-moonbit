@@ -115,6 +115,20 @@ fn acw_decode_int_samples(
       }
       24
     }
+    "pcm_u16be" => {
+      for i in 0..<(payload.length() / 2) {
+        let u = (payload[i * 2].to_int() << 8) | payload[i * 2 + 1].to_int()
+        samples.push(u - 32768)
+      }
+      16
+    }
+    "pcm_u16le" => {
+      for i in 0..<(payload.length() / 2) {
+        let u = payload[i * 2].to_int() | (payload[i * 2 + 1].to_int() << 8)
+        samples.push(u - 32768)
+      }
+      16
+    }
     "pcm_s32be" => {
       for i in 0..<(payload.length() / 4) {
         samples.push(acw_be_int(payload, i * 4, 4))

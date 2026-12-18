@@ -333,6 +333,7 @@ restricted/media/media.mbt
 restricted/media/moon.pkg
 restricted/media/ogg_audio.mbt
 restricted/media/pcm_containers.mbt
+restricted/media/pcm_containers_more.mbt
 restricted/media/pcm_containers_vqa.mbt
 restricted/media/pcm_containers_wbtest.mbt
 restricted/media/probe_media.mbt

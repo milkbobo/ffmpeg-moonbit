@@ -25,6 +25,15 @@ pub fn run() -> Unit raise {
       println("restricted caf-alac-to-wav INPUT.caf OUTPUT.wav")
       println("restricted wav-to-caf-alac INPUT.wav OUTPUT.caf")
       println("restricted wav-to-swf BIT_RATE [avm2] INPUT.wav OUTPUT.swf")
+      println("restricted ircam-to-wav INPUT OUTPUT.wav")
+      println("restricted sox-to-wav INPUT OUTPUT.wav")
+      println("restricted sphere-to-wav INPUT OUTPUT.wav")
+      println("restricted avr-to-wav INPUT OUTPUT.wav")
+      println("restricted wve-to-wav INPUT OUTPUT.wav")
+      println("restricted wav-to-ircam CODEC INPUT.wav OUTPUT")
+      println("restricted wav-to-sox be|le INPUT.wav OUTPUT")
+      println("restricted wav-to-sphere CODEC INPUT.wav OUTPUT")
+      println("restricted wav-to-wve INPUT.wav OUTPUT")
       println("restricted xwma-to-wav INPUT.xwma OUTPUT.wav")
       println("restricted wav-to-wma VERSION BIT_RATE INPUT.wav OUTPUT.xwma")
       println("restricted aea-to-wav INPUT.aea OUTPUT.wav")
@@ -739,6 +748,51 @@ pub fn run() -> Unit raise {
           @string.parse_int(bit_rate).to_int(),
           true,
         ),
+      )
+    [_, "ircam-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.ircam_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "sox-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.sox_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "sphere-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.sphere_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "avr-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.avr_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wve-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wve_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-ircam", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_ircam(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-sox", endian, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_sox(@fs.read_file_to_bytes(input), endian == "be"),
+      )
+    [_, "wav-to-sphere", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_sphere(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-wve", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wve(@fs.read_file_to_bytes(input)),
       )
     _ => fail("restricted: invalid arguments; use --help")
   }

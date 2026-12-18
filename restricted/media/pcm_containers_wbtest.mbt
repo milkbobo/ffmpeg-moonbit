@@ -248,4 +248,44 @@ test "pcm containers: VQA rejects truncated and video-only inputs" {
   } noraise {
     _ => fail("expected an empty VQA to be rejected")
   }
+}///|
+test "additional pcm containers: ircam/sox/sphere roundtrip" {
+  let samples : Array[Int32] = [0, 1, -1, 12345, -12345, 32767, -32768]
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let ircam = wav_to_ircam(wav, "pcm_s16le")
+  assert_eq(ircam_to_wav(ircam), wav)
+  let sphere = wav_to_sphere(wav, "pcm_s16le")
+  assert_true(sphere.has_prefix(b"NIST_1A\n"))
+  assert_eq(sphere_to_wav(sphere), wav)
+  let expected32 = acw_wav_from_samples(
+    samples.map(v => v << 16),
+    32,
+    8000,
+    1,
+  )
+  assert_eq(sox_to_wav(wav_to_sox(wav, false)), expected32)
+  assert_eq(sox_to_wav(wav_to_sox(wav, true)), expected32)
+}
+
+///|
+test "additional pcm containers: wve roundtrip and wav validation" {
+  let samples : Array[Int32] = []
+  for i in 0..<200 {
+    samples.push(((i * 53) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let wve = wav_to_wve(wav)
+  assert_eq(wve[:18], b"ALawSoundFile**\x00\x0f\x10"[:])
+  let back = wve_to_wav(wve)
+  assert_true(back.has_prefix(b"RIFF"))
+  assert_eq(back[22], (1).to_byte())
+  assert_eq(back[24], (0x40).to_byte())
+  assert_eq(back[25], (0x1f).to_byte())
+  assert_true(back.length() > 44 + 300)
+  let wav16 = acw_wav_from_samples(samples, 16, 16000, 1)
+  try wav_to_wve(wav16) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 16 kHz WVE rejection")
+  }
 }

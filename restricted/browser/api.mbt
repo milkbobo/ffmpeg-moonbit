@@ -1122,4 +1122,66 @@ pub fn ff_wav_to_swf(
   tool_output(@media.wav_to_swf(media_bytes(data), bit_rate, avm2 != 0)) catch {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
+}///|
+#export_name("ff_ircam_to_wav")
+pub fn ff_ircam_to_wav(data : String) -> String {
+  tool_output(@media.ircam_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_sox_to_wav")
+pub fn ff_sox_to_wav(data : String) -> String {
+  tool_output(@media.sox_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_sphere_to_wav")
+pub fn ff_sphere_to_wav(data : String) -> String {
+  tool_output(@media.sphere_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_avr_to_wav")
+pub fn ff_avr_to_wav(data : String) -> String {
+  tool_output(@media.avr_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wve_to_wav")
+pub fn ff_wve_to_wav(data : String) -> String {
+  tool_output(@media.wve_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_ircam")
+pub fn ff_wav_to_ircam(data : String, codec : String) -> String {
+  tool_output(@media.wav_to_ircam(media_bytes(data), codec)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_sox")
+pub fn ff_wav_to_sox(data : String, big_endian : Int32) -> String {
+  tool_output(@media.wav_to_sox(media_bytes(data), big_endian != 0)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_sphere")
+pub fn ff_wav_to_sphere(data : String, codec : String) -> String {
+  tool_output(@media.wav_to_sphere(media_bytes(data), codec)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_wve")
+pub fn ff_wav_to_wve(data : String) -> String {
+  tool_output(@media.wav_to_wve(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
 }
