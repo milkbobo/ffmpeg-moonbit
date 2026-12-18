@@ -139,15 +139,18 @@ fn asf_parse_stream_properties(
     return None
   }
   let format_tag = asf_u16(data, wav)
-  if format_tag != 0x160 && format_tag != 0x161 && format_tag != 0x000A {
+  if format_tag != 0x160 && format_tag != 0x161 && format_tag != 0x000A &&
+    format_tag != 0x0162 {
     return None
   }
   let codec = if format_tag == 0x160 {
     "wmav1"
   } else if format_tag == 0x161 {
     "wmav2"
-  } else {
+  } else if format_tag == 0x000A {
     "wmavoice"
+  } else {
+    "wmapro"
   }
   let channels = asf_u16(data, wav + 2)
   let sample_rate = asf_u32(data, wav + 4)

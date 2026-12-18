@@ -120,6 +120,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wmavoiceToWav(input) {
       return decodeMediaBytes(media.call("wmavoice_to_wav", bytes(input)).data);
     },
+    wmaproToWav(input) {
+      return decodeMediaBytes(media.call("wmapro_to_wav", bytes(input)).data);
+    },
     wavToSwf(input, { bitRate = 128000, avm2 = false, codec = "mp3" } = {}) {
       if (codec === "adpcm") {
         return decodeMediaBytes(media.call("wav_to_swf_adpcm", bytes(input), avm2 ? 1 : 0).data);
