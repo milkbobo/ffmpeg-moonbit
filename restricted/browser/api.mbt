@@ -1322,3 +1322,40 @@ pub fn ff_wav_to_mp3_tagged(
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+
+///|
+#export_name("ff_wav_set_tags")
+pub fn ff_wav_set_tags(
+  data : String,
+  title : String,
+  artist : String,
+  album : String,
+  comment : String,
+  date : String,
+  genre : String,
+  copyright : String,
+  language : String,
+  track : String,
+  encoder : String,
+  encoded_by : String,
+  timecode : String,
+) -> String {
+  tool_output(
+    @media.wav_set_tags(media_bytes(data), [
+      ("title", title),
+      ("artist", artist),
+      ("album", album),
+      ("comment", comment),
+      ("date", date),
+      ("genre", genre),
+      ("copyright", copyright),
+      ("language", language),
+      ("track", track),
+      ("encoder", encoder),
+      ("encoded_by", encoded_by),
+      ("timecode", timecode),
+    ]),
+  ) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

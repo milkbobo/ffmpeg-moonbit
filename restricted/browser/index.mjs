@@ -333,6 +333,16 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToW64(input) {
       return decodeMediaBytes(media.call("wav_to_w64", bytes(input)).data);
     },
+    wavSetTags(input, {
+      title = "", artist = "", album = "", comment = "", date = "", genre = "",
+      copyright = "", language = "", track = "", encoder = "", encodedBy = "", timecode = "",
+    } = {}) {
+      return decodeMediaBytes(media.call(
+        "wav_set_tags", bytes(input),
+        String(title), String(artist), String(album), String(comment), String(date), String(genre),
+        String(copyright), String(language), String(track), String(encoder), String(encodedBy), String(timecode),
+      ).data);
+    },
     aiffToWav(input) {
       return decodeMediaBytes(media.call("aiff_to_wav", bytes(input)).data);
     },

@@ -72,6 +72,7 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-ogg-vorbis INPUT.wav OUTPUT.ogg")
       println("restricted w64-to-wav INPUT.w64 OUTPUT.wav")
       println("restricted wav-to-w64 INPUT.wav OUTPUT.w64")
+     println("restricted wav-set-tags INPUT.wav OUTPUT.wav [KEY=VALUE ...]")
       println("restricted aiff-to-wav INPUT.aiff OUTPUT.wav")
       println("restricted wav-to-aiff INPUT.wav OUTPUT.aiff")
       println("restricted au-to-wav INPUT.au OUTPUT.wav")
@@ -930,6 +931,20 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_wve(@fs.read_file_to_bytes(input)),
       )
+    [_, "wav-set-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("wav-set-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_set_tags(@fs.read_file_to_bytes(input), tags),
+      )
+    }
     _ => fail("restricted: invalid arguments; use --help")
   }
 }

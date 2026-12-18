@@ -439,3 +439,61 @@ test "aifc ima4 decodes a silent block" {
   }
   inspect(nonzero, content="0")
 }
+
+///|
+test "wav_set_tags replaces, clears and validates RIFF INFO tags" {
+  let pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00"
+  let wav = test_wav(2, 8000, 16, pcm)
+  let tagged = wav_set_tags(wav, [
+    ("title", "Song"),
+    ("IART", "Artist"),
+    ("album", "Album"),
+    ("track", "3"),
+    ("encoded_by", "Engineer"),
+  ])
+  let tags = require(@format_shared.wav_read_tags(tagged))
+  assert_eq(tags.length(), 5)
+  let mut title = ""
+  let mut artist = ""
+  let mut album = ""
+  let mut track = ""
+  let mut encoded_by = ""
+  for pair in tags {
+    match pair.0 {
+      "title" => title = pair.1
+      "artist" => artist = pair.1
+      "album" => album = pair.1
+      "track" => track = pair.1
+      "encoded_by" => encoded_by = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Song")
+  assert_eq(artist, "Artist")
+  assert_eq(album, "Album")
+  assert_eq(track, "3")
+  assert_eq(encoded_by, "Engineer")
+  let wave = require(@wav.pcm_wav_read(tagged))
+  assert_eq(wave.samples.to_owned(), pcm)
+  // Calling again replaces the whole INFO list rather than appending.
+  let replaced = wav_set_tags(tagged, [("title", "New"), ("comment", "")])
+  let relist = require(@format_shared.wav_read_tags(replaced))
+  assert_eq(relist.length(), 1)
+  assert_eq(relist[0].0, "title")
+  assert_eq(relist[0].1, "New")
+  assert_eq(require(@wav.pcm_wav_read(replaced)).samples.to_owned(), pcm)
+  // An empty list removes the LIST/INFO chunk.
+  let cleared = wav_set_tags(replaced, [])
+  assert_eq(require(@format_shared.wav_read_tags(cleared)).length(), 0)
+  assert_eq(require(@wav.pcm_wav_read(cleared)).samples.to_owned(), pcm)
+  try wav_set_tags(wav, [("bogus", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unknown INFO key to be rejected")
+  }
+  try wav_set_tags(b"junk", []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-RIFF input to be rejected")
+  }
+}
