@@ -38,7 +38,7 @@ console.log(ffmpeg.probe(bytes));
 ## Image operations
 
 - **`probe(input)`** returns `{ format, streams }`. Image streams report dimensions and native pixel format. WAV and Wave64 report codec, channels, sample rate, and duration in seconds. The Wave64 probe accepts integer PCM, float PCM and G.711.
-- **`decode(input)`** returns `{ info, data }` for PNG/APNG (default image), QOI, PNM (PBM/PGM/PPM/PAM), BMP, DPX, SGI, Sun Raster, TIFF, DDS, Radiance HDR and JPEG 2000 Part 1. It also extracts raw, interleaved PCM from integer WAV. Read `info.pixel_format` before using the raw pixels. Indexed PNG places RGBA palette entries after the index plane. Other indexed formats retain their native palette layout. HDR uses planar green, blue and red float32 little-endian samples. JPEG 2000 may return packed or concatenated planar samples.
+- **`decode(input)`** returns `{ info, data }` for PNG/APNG (default image), QOI, PNM (PBM/PGM/PPM/PAM), BMP, PCX, GIF (first frame), DPX, SGI, Sun Raster, TIFF, DDS, Radiance HDR and JPEG 2000 Part 1. It also extracts raw, interleaved PCM from integer WAV. Read `info.pixel_format` before using the raw pixels. Indexed PNG places RGBA palette entries after the index plane. Other indexed formats retain their native palette layout. HDR uses planar green, blue and red float32 little-endian samples. JPEG 2000 may return packed or concatenated planar samples.
 - **`encodeImage(pixels, { format, pixelFormat, width, height })`** needs the native layout accepted by the selected encoder. Dimensions are positive integers. The table gives an example of a compatible layout for each output. Each array row must already have that layout. Convert RGB to BGR by exchanging the first and third component of each pixel if necessary.
 
 | `format` | Example `pixelFormat` | Example byte layout |
@@ -61,6 +61,10 @@ await writeFile("frame.yuv", data);
 ```
 
 To extract the same frame with the CLI, run `moonrun "$cli" -- decode-video-frame video.ogv 3 frame.yuv`. Its JSON output describes the pixel layout.
+
+## Release coverage
+
+The npm API exposes the operations documented on this page. The source inventory contains additional codecs and container operations that still need JavaScript or CLI integration and validation, including MP1/MP2/MP3, Vorbis and telephony audio, most audio encoders, JPEG and JPEG-LS, animation encoding, and container read/write workflows. The source guide lists the libraries and their directional coverage.
 
 ## Audio operations
 
@@ -115,7 +119,7 @@ moonrun "$cli" -- zlib-decompress 16777216 pixels.zlib restored.raw
 
 ## Corresponding source and additional library operations
 
-The [lite-9.0.6 source tag](https://github.com/milkbobo/ffmpeg-moonbit/tree/lite-9.0.6) contains the independent `restricted/` source tree. The standalone MoonBit libraries there cover additional image profiles, audio and video codecs, container readers and writers, and shared DSP. The [MoonBit library guide](https://github.com/milkbobo/ffmpeg-moonbit/blob/lite-9.0.6/restricted/USAGE.md) gives package imports, entry points and buffer contracts. Only operations documented above are callable through the packaged Wasm entries.
+The [lite-9.0.7 source tag](https://github.com/milkbobo/ffmpeg-moonbit/tree/lite-9.0.7) contains the independent `restricted/` source tree. The standalone MoonBit libraries there cover additional image profiles, audio and video codecs, container readers and writers, and shared DSP. The [MoonBit library guide](https://github.com/milkbobo/ffmpeg-moonbit/blob/lite-9.0.7/restricted/USAGE.md) gives package imports, entry points and buffer contracts. Only operations documented above are callable through the packaged Wasm entries.
 
 The repository's master branch contains the full source tree, with additional formats, codecs and a browser demo.
 

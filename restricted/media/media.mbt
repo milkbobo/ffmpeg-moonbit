@@ -43,6 +43,16 @@ pub fn decode(data : Bytes) -> (Json, BytesView) raise {
       Bytes::from_array(bytes)
     }
     (image_info("png", image.width, image.height, image.pix_fmt), pixels[:])
+  } else if @format_decode.av_pcx_probe(data) > 0 {
+    let image = require(@image.av_pcx_decode(data[:]))
+    (image_info("pcx", image.width, image.height, image.pix_fmt), image.data[:])
+  } else if data.has_prefix(b"GIF87a") || data.has_prefix(b"GIF89a") {
+    let gif = require(@image.av_gif_open(data))
+    let packets = gif.packets()
+    guard !packets.is_empty() else { fail("restricted: GIF contains no frames") }
+    let decoder = @image.gif_decoder_new()
+    let pixels = require(decoder.decode(packets[0]))
+    (image_info("gif", gif.width(), gif.height(), "bgra"), pixels[:])
   } else if data.has_prefix(b"BM") {
     let image = require(@image.av_bmp_decode(data))
     let pixels = with_palette(image.pixels, image.palette, image.pix_fmt)
