@@ -7,6 +7,7 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/legacy" @legacy,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/realvideo" @realvideo,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/dv" @dv,
+  "milkbobo/ffmpeg-moonbit/restricted/video_decode/mpeg4" @mpeg4,
   "milkbobo/ffmpeg-moonbit/restricted/audio_decode",
   "milkbobo/ffmpeg-moonbit/restricted/audio_encode",
   "milkbobo/ffmpeg-moonbit/restricted/format_decode" @format_decode,

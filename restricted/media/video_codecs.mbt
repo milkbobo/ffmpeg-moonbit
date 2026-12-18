@@ -7,10 +7,10 @@
 /// stateful decoders are fed one picture at a time; all frames up to the
 /// requested index are decoded on every call.
 ///
-/// Not wired: MPEG-4 Part 2 (FFmpeg's encoder always emits Advanced Simple
-/// streams with quarter-pel/GMC, which the restricted port counts as errors).
-/// Ogg Theora frames are decoded by `decode_ogg_theora_frame`; raw DV and
-/// FLV1 live in `dv_video.mbt` and `flv_video.mbt`.
+/// Ogg Theora frames are decoded by `decode_ogg_theora_frame`; raw DV, FLV1
+/// and raw MPEG-4 Part 2 (.m4v) live in `dv_video.mbt`, `flv_video.mbt` and
+/// `mpeg4_video.mbt` (quarter-pel/GMC/studio-profile MPEG-4 streams remain
+/// rejected by the restricted decoder).
 
 ///|
 fn video_pict_type_name(pict_type : Int32) -> String {
