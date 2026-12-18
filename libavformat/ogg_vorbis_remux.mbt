@@ -229,9 +229,10 @@ pub fn av_matroska_to_ogg(data : Bytes) -> Result[Bytes, String] {
   match codec_id {
     "A_OPUS" => av_matroska_to_ogg_opus(data)
     "A_VORBIS" => av_matroska_to_ogg_vorbis(data)
+    "A_FLAC" => av_matroska_to_ogg_flac(data)
     _ =>
       Err(
-        "remux: Ogg output supports only Opus and Vorbis audio, found \{codec_id}",
+        "remux: Ogg output supports only Opus, Vorbis and FLAC audio, found \{codec_id}",
       )
   }
 }

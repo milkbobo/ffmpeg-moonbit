@@ -8,6 +8,7 @@
 priv enum OggRemuxAudio {
   RemuxOpus
   RemuxVorbis
+  RemuxFlac
 }
 
 ///|
@@ -34,6 +35,10 @@ fn ogg_remux_audio_kind(data : Bytes) -> OggRemuxAudio? {
     data[start] == b'\x01' &&
     playback_ogg_bytes_at(data, start + 1, end, b"vorbis") {
     Some(RemuxVorbis)
+  } else if end - start >= 9 &&
+    data[start] == b'\x7f' &&
+    playback_ogg_bytes_at(data, start + 1, end, b"FLAC") {
+    Some(RemuxFlac)
   } else {
     None
   }
@@ -184,6 +189,8 @@ pub fn av_ogg_to_webm(data : Bytes) -> Result[Bytes, String] {
   match ogg_remux_audio_kind(data) {
     Some(RemuxOpus) => ogg_remux_opus(data, "webm")
     Some(RemuxVorbis) => ogg_remux_vorbis(data, "webm")
+    Some(RemuxFlac) =>
+      Err("remux: WebM output supports only Opus and Vorbis audio, found flac")
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
 }
@@ -194,7 +201,8 @@ pub fn av_ogg_to_webm(data : Bytes) -> Result[Bytes, String] {
 pub fn av_ogg_to_mp4(data : Bytes) -> Result[Bytes, String] {
   match ogg_remux_audio_kind(data) {
     Some(RemuxOpus) => ogg_remux_opus_mp4(data)
-    Some(RemuxVorbis) => Err("remux: MP4 output supports Ogg Opus input only")
+    Some(RemuxVorbis) | Some(RemuxFlac) =>
+      Err("remux: MP4 output supports Ogg Opus input only")
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
 }
@@ -205,7 +213,11 @@ pub fn av_ogg_to_matroska(data : Bytes) -> Result[Bytes, String] {
   match ogg_remux_audio_kind(data) {
     Some(RemuxOpus) => ogg_remux_opus(data, "matroska")
     Some(RemuxVorbis) => ogg_remux_vorbis(data, "matroska")
-    None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
+    Some(RemuxFlac) => ogg_remux_flac(data)
+    None =>
+      Err(
+        "remux: Ogg input supports only Opus, Vorbis and FLAC audio streams",
+      )
   }
 }
 
@@ -229,7 +241,7 @@ fn ogg_remux_opus_ts(data : Bytes) -> Result[Bytes, String] {
 pub fn av_ogg_to_mpegts(data : Bytes) -> Result[Bytes, String] {
   match ogg_remux_audio_kind(data) {
     Some(RemuxOpus) => ogg_remux_opus_ts(data)
-    Some(RemuxVorbis) =>
+    Some(RemuxVorbis) | Some(RemuxFlac) =>
       Err("remux: MPEG-TS output supports Ogg Opus input only")
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
@@ -287,7 +299,8 @@ fn ogg_remux_opus_flv(data : Bytes) -> Result[Bytes, String] {
 pub fn av_ogg_to_flv(data : Bytes) -> Result[Bytes, String] {
   match ogg_remux_audio_kind(data) {
     Some(RemuxOpus) => ogg_remux_opus_flv(data)
-    Some(RemuxVorbis) => Err("remux: FLV output supports Ogg Opus input only")
+    Some(RemuxVorbis) | Some(RemuxFlac) =>
+      Err("remux: FLV output supports Ogg Opus input only")
     None => Err("remux: Ogg input supports only Opus and Vorbis audio streams")
   }
 }

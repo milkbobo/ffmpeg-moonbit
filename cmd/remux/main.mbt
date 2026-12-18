@@ -36,7 +36,8 @@
 /// input; WebM accepts MP4
 /// or Matroska/WebM with one VP9/AV1 video track and optional Opus or
 /// Vorbis audio (audio-only Matroska/WebM audio accepts Opus or Vorbis), and
-/// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input; WebM also
+/// both WebM and Matroska accept audio-only Ogg Opus/Vorbis input, and Matroska
+/// also accepts audio-only Ogg FLAC input; WebM also
 /// accepts audio-only Opus MP4 input, Enhanced FLV VP9/AV1 + optional Opus
 /// input, or audio-only Enhanced FLV Opus. The output
 /// container is inferred from the extension unless `--format` is supplied.
@@ -55,7 +56,8 @@
 /// from MP4, Matroska, MPEG-TS, FLV or AVI. Ogg Opus output accepts
 /// audio-only Opus MP4, Matroska/WebM, audio-only Enhanced FLV Opus,
 /// audio-only MPEG-TS Opus or Ogg Opus input; Ogg Vorbis output accepts
-/// audio-only Vorbis Matroska/WebM or Ogg Vorbis input.
+/// audio-only Vorbis Matroska/WebM or Ogg Vorbis input; Ogg FLAC output
+/// accepts audio-only FLAC Matroska/WebM or Ogg FLAC input.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {

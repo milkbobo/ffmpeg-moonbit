@@ -71,7 +71,9 @@ test "remux: Ogg Opus output rejects unsupported audio and input" {
   let aac_mkv = source.to_mkv_aac()
   assert_eq(
     av_remux_to(aac_mkv, output_format="ogg"),
-    Err("remux: Ogg output supports only Opus and Vorbis audio, found A_AAC"),
+    Err(
+      "remux: Ogg output supports only Opus, Vorbis and FLAC audio, found A_AAC",
+    ),
   )
   let aac_flv = source.to_flv_aac()
   assert_eq(

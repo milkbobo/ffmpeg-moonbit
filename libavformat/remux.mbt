@@ -15,7 +15,7 @@
 /// AAC/AC-3/E-AC-3/MP3/Opus from MPEG-TS, H.264 + optional AAC/MP3,
 /// video-only H.264 or audio-only AAC/MP3 from AVI,
 /// plus audio-only Opus/AAC/AC-3/E-AC-3/MP3 from MPEG-TS, audio-only
-/// Opus/Vorbis from Ogg, and
+/// Opus/Vorbis/FLAC from Ogg, and
 /// audio-only AAC/AC-3/E-AC-3/MP3/Opus/Vorbis/FLAC from Matroska/WebM),
 /// MP4 (H.264/HEVC/VP9/AV1 + AAC/Opus/MP3/AC-3/E-AC-3, audio-only
 /// AAC/Opus/MP3/AC-3/E-AC-3 or video-only H.264/HEVC/VP9/AV1, plus
@@ -38,8 +38,9 @@
 /// H.264/HEVC/VP9/AV1 and audio-only Opus from Ogg; Opus and VP9/AV1 use
 /// Enhanced FLV), AVI (H.264 + AAC/MP3, video-only H.264, or audio-only AAC/MP3
 /// from MP4, Matroska/WebM, MPEG-TS or FLV, plus AVI input rewritten in place),
-/// and Ogg Opus/Vorbis (audio-only Opus from MP4, Matroska/WebM, FLV,
-/// MPEG-TS or Ogg, plus audio-only Vorbis from Matroska/WebM or Ogg).
+/// and Ogg Opus/Vorbis/FLAC (audio-only Opus from MP4, Matroska/WebM,
+/// FLV, MPEG-TS or Ogg, audio-only Vorbis from Matroska/WebM or Ogg, and
+/// audio-only FLAC from Matroska/WebM or Ogg).
 
 ///|
 fn remux_mkv_duration(
@@ -581,7 +582,8 @@ pub fn av_remux_to(
         match ogg_remux_audio_kind(data) {
           Some(RemuxOpus) => av_ogg_opus_remux(data)
           Some(RemuxVorbis) => av_ogg_vorbis_remux(data)
-          None => Err("remux: Ogg output supports only Opus and Vorbis audio")
+          Some(RemuxFlac) => av_ogg_flac_remux(data)
+          None => Err("remux: Ogg output supports only Opus, Vorbis and FLAC audio")
         }
       } else {
         Err(

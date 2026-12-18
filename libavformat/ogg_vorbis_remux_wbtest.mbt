@@ -93,7 +93,9 @@ test "remux: Ogg Vorbis output rejects non-Vorbis and unsupported input" {
   )
   assert_eq(
     av_remux_to(aac_mkv, output_format="ogg"),
-    Err("remux: Ogg output supports only Opus and Vorbis audio, found A_AAC"),
+    Err(
+      "remux: Ogg output supports only Opus, Vorbis and FLAC audio, found A_AAC",
+    ),
   )
   let packet = @libavutil.av_base64_decode(ogg_mux_packet_b64, 10000).unwrap()
   let opus_mux = ogg_opus_muxer_new(
