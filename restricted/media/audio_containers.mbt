@@ -10,9 +10,9 @@
 ///   Wave64 muxer limit, reported as an explicit error beyond that).
 /// - `aiff_to_wav` : pcm_s8, pcm_s16be, pcm_s24be, pcm_s32be, pcm_s16le
 ///   (AIFC `sowt`), pcm_u8 (`raw `), pcm_alaw/mulaw, pcm_f32be (float WAV),
-///   AIFC MACE3/MACE6 (MAC3/MAC6), IMA4 (`ima4`), SDX2/CBD2 DPCM and ADP4
-///   (Westwood IMA) decode to 16-bit WAV. Every other AIFC codec (fl64,
-///   GSM, G722, G726) is rejected with an explicit unsupported error.
+///   AIFC MACE3/MACE6 (MAC3/MAC6), IMA4 (`ima4`), SDX2/CBD2 DPCM, ADP4
+///   (Westwood IMA), GSM, G.722 and G.726LE decode to 16-bit WAV where
+///   applicable. AIFC float64 is rejected with an explicit unsupported error.
 /// - `wav_to_aiff` : integer PCM 8/16/24/32-bit.
 /// - `au_to_wav`   : tags 1/2/3/4/5/27 (mulaw/s8/s16be/s24be/s32be/alaw).
 /// - `wav_to_au`   : integer PCM 8/16/24/32-bit.
@@ -418,6 +418,71 @@ pub fn aiff_to_wav(data : Bytes) -> Bytes raise {
       demux.format.sample_rate,
       demux.format.channels,
     )
+  }
+  if codec == "adpcm_g722" {
+    guard demux.format.channels == 1 else {
+      fail("aiff_to_wav: AIFC G.722 must be mono")
+    }
+    let decoder = @audio_decode.g722_decoder_new()
+    let samples : Array[Int32] = []
+    for packet in demux.packets {
+      let payload = acw_collect(data, [(packet.pos, packet.size)])
+      samples.append(decoder.decode(payload))
+    }
+    let want = demux.sample_count.to_int()
+    let trimmed = if want > 0 && want < samples.length() {
+      samples[:want].to_owned()
+    } else {
+      samples
+    }
+    guard !trimmed.is_empty() else {
+      fail("aiff_to_wav: AIFC G.722 stream has no samples")
+    }
+    return acw_wav_from_samples(trimmed, 16, demux.format.sample_rate, 1)
+  }
+  if codec == "adpcm_g726le" {
+    guard demux.format.channels == 1 else {
+      fail("aiff_to_wav: AIFC G.726 must be mono")
+    }
+    let decoder = require(
+      @audio_decode.g726_decoder_new(5, little_endian=true),
+    )
+    let payload = acw_collect(
+      data,
+      [for packet in demux.packets => (packet.pos, packet.size)],
+    )
+    let samples = decoder.decode(payload)
+    let want = demux.sample_count.to_int()
+    let trimmed = if want > 0 && want < samples.length() {
+      samples[:want].to_owned()
+    } else {
+      samples
+    }
+    guard !trimmed.is_empty() else {
+      fail("aiff_to_wav: AIFC G.726 stream has no samples")
+    }
+    return acw_wav_from_samples(trimmed, 16, demux.format.sample_rate, 1)
+  }
+  if codec == "gsm" {
+    guard demux.format.channels == 1 else {
+      fail("aiff_to_wav: AIFC GSM must be mono")
+    }
+    let decoder = @audio_decode.gsm_decoder_new()
+    let payload = acw_collect(
+      data,
+      [for packet in demux.packets => (packet.pos, packet.size)],
+    )
+    let samples = require(decoder.decode_packet(payload, wav49=false))
+    let want = demux.sample_count.to_int()
+    let trimmed = if want > 0 && want < samples.length() {
+      samples[:want].to_owned()
+    } else {
+      samples
+    }
+    guard !trimmed.is_empty() else {
+      fail("aiff_to_wav: AIFC GSM stream has no samples")
+    }
+    return acw_wav_from_samples(trimmed, 16, demux.format.sample_rate, 1)
   }
   if codec == "mace3" || codec == "mace6" {
     let decoder = require(
