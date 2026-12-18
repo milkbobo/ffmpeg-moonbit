@@ -42,3 +42,31 @@ pub fn wav_set_tags(data : Bytes, tags : Array[(String, String)]) -> Bytes raise
 pub fn flac_set_tags(data : Bytes, tags : Array[(String, String)]) -> Bytes raise {
   require(@format_shared.flac_add_tags(data, tags))
 }
+
+///|
+/// Read the RIFF `LIST`/`INFO` tags of a WAV/RF64 file as generic-key pairs.
+pub fn wav_read_tags(data : Bytes) -> Array[(String, String)] raise {
+  match @format_shared.wav_read_tags(data) {
+    Ok(tags) => tags
+    Err(error) => fail(error)
+  }
+}
+
+///|
+/// Read the FLAC `VORBIS_COMMENT` entries as generic-key pairs.
+pub fn flac_read_tags(data : Bytes) -> Array[(String, String)] raise {
+  match @format_shared.flac_read_tags(data) {
+    Ok(tags) => tags
+    Err(error) => fail(error)
+  }
+}
+
+///|
+/// Convert tag key/value pairs to a JSON object (later duplicate keys win).
+pub fn tags_json(tags : Array[(String, String)]) -> Json {
+  let map : Map[String, Json] = Map([])
+  for pair in tags {
+    map.set(pair.0, Json::string(pair.1))
+  }
+  Json::object(map)
+}

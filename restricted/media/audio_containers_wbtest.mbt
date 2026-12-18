@@ -707,3 +707,52 @@ test "wav_to_w64: float32/float64 and six channels" {
   assert_eq(wave.sample_rate, 48000)
   assert_eq(wave.samples.to_owned(), pcm)
 }
+
+///|
+test "container_tags: read WAV/FLAC tags and build JSON" {
+  let pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00"
+  let wav = test_wav(1, 8000, 16, pcm)
+  let tagged = wav_set_tags(wav, [("title", "Song"), ("artist", "Band")])
+  let tags = wav_read_tags(tagged)
+  assert_eq(tags.length(), 2)
+  let mut title = ""
+  let mut artist = ""
+  for pair in tags {
+    match pair.0 {
+      "title" => title = pair.1
+      "artist" => artist = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Song")
+  assert_eq(artist, "Band")
+  let json = tags_json(tags).stringify()
+  assert_true(json.contains("\"title\":\"Song\""))
+  assert_true(json.contains("\"artist\":\"Band\""))
+  let flac = flac_set_tags(
+    wav_to_flac(wav), [("TITLE", "Song"), ("ARTIST", "Band")],
+  )
+  let ftags = flac_read_tags(flac)
+  assert_eq(ftags.length(), 2)
+  let mut ftitle = ""
+  let mut fartist = ""
+  for pair in ftags {
+    match pair.0 {
+      "TITLE" => ftitle = pair.1
+      "ARTIST" => fartist = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(ftitle, "Song")
+  assert_eq(fartist, "Band")
+  try wav_read_tags(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed WAV tag read to be rejected")
+  }
+  try flac_read_tags(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed FLAC tag read to be rejected")
+  }
+}

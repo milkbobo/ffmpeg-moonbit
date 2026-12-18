@@ -1494,3 +1494,27 @@ pub fn ff_flac_to_ogg_flac(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+
+///|
+fn tags_output(tags : Array[(String, String)]) -> String {
+  let result : Json = { "ok": true, "tags": @media.tags_json(tags) }
+  result.stringify()
+}
+
+///|
+#export_name("ff_wav_read_tags")
+pub fn ff_wav_read_tags(data : String) -> String {
+  let tags = @media.wav_read_tags(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  tags_output(tags)
+}
+
+///|
+#export_name("ff_flac_read_tags")
+pub fn ff_flac_read_tags(data : String) -> String {
+  let tags = @media.flac_read_tags(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  tags_output(tags)
+}

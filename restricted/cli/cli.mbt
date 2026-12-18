@@ -66,6 +66,7 @@ pub fn run() -> Unit raise {
       println("restricted mpeg-audio-to-wav INPUT.mp3 OUTPUT.wav")
       println("restricted wav-to-flac INPUT.wav OUTPUT.flac")
      println("restricted flac-set-tags INPUT.flac OUTPUT.flac [KEY=VALUE ...]")
+     println("restricted flac-read-tags INPUT.flac")
       println("restricted flac-to-wav INPUT.flac OUTPUT.wav")
       println("restricted faststart INPUT.mp4 OUTPUT.mp4")
       println("restricted zlib-compress INPUT OUTPUT.zlib")
@@ -81,6 +82,7 @@ pub fn run() -> Unit raise {
       println("restricted w64-to-wav INPUT.w64 OUTPUT.wav")
       println("restricted wav-to-w64 INPUT.wav OUTPUT.w64")
      println("restricted wav-set-tags INPUT.wav OUTPUT.wav [KEY=VALUE ...]")
+     println("restricted wav-read-tags INPUT.wav")
       println("restricted aiff-to-wav INPUT.aiff OUTPUT.wav")
       println("restricted wav-to-aiff INPUT.wav OUTPUT.aiff")
       println("restricted au-to-wav INPUT.au OUTPUT.wav")
@@ -1017,6 +1019,14 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_wve(@fs.read_file_to_bytes(input)),
       )
+    [_, "wav-read-tags", input] => {
+      let tags = @media.wav_read_tags(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
+    }
+    [_, "flac-read-tags", input] => {
+      let tags = @media.flac_read_tags(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
+    }
     [_, "flac-set-tags", input, output, ..pairs] => {
       let tags : Array[(String, String)] = []
       for pair in pairs {

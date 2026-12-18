@@ -368,6 +368,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToW64(input) {
       return decodeMediaBytes(media.call("wav_to_w64", bytes(input)).data);
     },
+    wavReadTags(input) {
+      return media.call("wav_read_tags", bytes(input)).tags;
+    },
     wavSetTags(input, {
       title = "", artist = "", album = "", comment = "", date = "", genre = "",
       copyright = "", language = "", track = "", encoder = "", encodedBy = "", timecode = "",
@@ -650,6 +653,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     flacToWav(input) {
       return decodeMediaBytes(media.call("flac_to_wav", bytes(input)).data);
+    },
+    flacReadTags(input) {
+      return media.call("flac_read_tags", bytes(input)).tags;
     },
     flacSetTags(input, tags = {}) {
       if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
