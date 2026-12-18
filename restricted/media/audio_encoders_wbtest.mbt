@@ -211,3 +211,26 @@ test "mp3 tagging: info frame and id3 tags keep decoded PCM identical" {
   assert_eq(tags[1], ("artist", "My Artist"))
   assert_eq(tags[2], ("album", "My Album"))
 }
+///|
+test "mkv flac: encodes wav to matroska and rejects malformed flac" {
+  let samples : Array[Int32] = []
+  for i in 0..<3000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+    samples.push(((i * 53 + 7) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 2)
+  let mkv = wav_to_mkv_flac(wav)
+  assert_eq(mkv[:4], b"\x1a\x45\xdf\xa3"[:])
+  let mut found = false
+  for i in 0..<(mkv.length() - 6) {
+    if mkv[i:i + 6] == b"A_FLAC"[:] {
+      found = true
+    }
+  }
+  assert_true(found)
+  try flac_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed FLAC rejection")
+  }
+}

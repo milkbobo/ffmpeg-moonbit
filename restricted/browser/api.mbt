@@ -1242,6 +1242,20 @@ pub fn ff_maud_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_flac_to_mkv")
+pub fn ff_flac_to_mkv(data : String) -> String {
+  tool_output(@media.flac_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_mkv_flac")
+pub fn ff_wav_to_mkv_flac(data : String) -> String {
+  tool_output(@media.wav_to_mkv_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_mp3_tagged")
 pub fn ff_wav_to_mp3_tagged(
   data : String,

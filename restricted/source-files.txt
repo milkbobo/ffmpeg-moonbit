@@ -330,6 +330,7 @@ restricted/media/caf_alac_wbtest.mbt
 restricted/media/checksums.mbt
 restricted/media/checksums_wbtest.mbt
 restricted/media/media.mbt
+restricted/media/mkv_audio_mux.mbt
 restricted/media/moon.pkg
 restricted/media/ogg_audio.mbt
 restricted/media/pcm_containers.mbt
