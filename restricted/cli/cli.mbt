@@ -42,6 +42,9 @@ pub fn run() -> Unit raise {
       println("restricted mp4-alac-to-wav INPUT.m4a OUTPUT.wav")
       println("restricted mov-ima4-to-wav INPUT.mov OUTPUT.wav")
       println("restricted mkv-alac-to-wav INPUT.mka OUTPUT.wav")
+      println("restricted mkv-flac-to-wav INPUT.mka OUTPUT.wav")
+      println("restricted mkv-vorbis-to-wav INPUT.mka OUTPUT.wav")
+      println("restricted mkv-mp3-to-wav INPUT.mka OUTPUT.wav")
       println("restricted wma-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmavoice-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmapro-to-wav INPUT.asf OUTPUT.wav")
@@ -943,6 +946,21 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mkv_alac_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-flac-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_flac_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-vorbis-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_vorbis_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-mp3-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_mp3_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "wma-to-wav", input, output] =>
       @fs.write_bytes_to_file(

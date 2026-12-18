@@ -1578,6 +1578,27 @@ pub fn ff_mkv_alac_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_mkv_flac_to_wav")
+pub fn ff_mkv_flac_to_wav(data : String) -> String {
+  tool_output(@media.mkv_flac_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_mkv_vorbis_to_wav")
+pub fn ff_mkv_vorbis_to_wav(data : String) -> String {
+  tool_output(@media.mkv_vorbis_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_mkv_mp3_to_wav")
+pub fn ff_mkv_mp3_to_wav(data : String) -> String {
+  tool_output(@media.mkv_mp3_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wma_to_wav")
 pub fn ff_wma_to_wav(data : String) -> String {
   tool_output(@media.wma_to_wav(media_bytes(data))) catch {

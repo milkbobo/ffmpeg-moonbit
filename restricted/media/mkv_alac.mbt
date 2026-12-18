@@ -231,7 +231,7 @@ fn mkv_parse_track_entry(
     }
     p = e
   }
-  if cand.codec_id == "A_ALAC" {
+  if cand.codec_id.has_prefix("A_") && out.track_number == 0 {
     out.track_number = cand.track_number
     out.codec_id = cand.codec_id
     out.codec_private = cand.codec_private

@@ -1,0 +1,185 @@
+///|
+/// Matroska/WebM audio track decoding for FLAC, Vorbis and MP3
+/// (`A_FLAC`, `A_VORBIS`, `A_MPEG/L3`). Reuses the EBML element, track and
+/// block parser in `mkv_alac.mbt` and the restricted audio decoders.
+
+///|
+/// Locate the Segment, parse its Tracks and Clusters, and return the first
+/// audio track together with the block payloads that belong to it.
+fn mkv_audio_track_and_frames(
+  data : Bytes,
+) -> (MkvAlacTrack, Array[Bytes]) raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else { fail("restricted: unknown-size element before Segment") }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else { fail("restricted: Matroska file has no Segment") }
+  let track = MkvAlacTrack::{
+    track_number: 0,
+    codec_id: "",
+    codec_private: Bytes::from_array([]),
+    channels: 0,
+    sample_rate: 0,
+  }
+  let frames : Array[(Int, Bytes)] = []
+  mkv_parse_segment(data, seg_start, seg_end, track, frames)
+  guard track.track_number > 0 && track.codec_id != "" else {
+    fail("restricted: Matroska file has no audio track")
+  }
+  let selected : Array[Bytes] = []
+  for (track_no, frame) in frames {
+    if track_no == track.track_number {
+      selected.push(frame)
+    }
+  }
+  (track, selected)
+}
+
+///|
+/// Decode the FLAC audio track of a Matroska/WebM file (`A_FLAC`) to WAV.
+/// The CodecPrivate block (`fLaC` + metadata, or a bare 34-byte STREAMINFO)
+/// is reassembled in front of the track's FLAC frame blocks and decoded
+/// through the native FLAC path, keeping the stream's sample rate, channels
+/// and bit depth.
+pub fn mkv_flac_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_FLAC" else {
+    fail("restricted: Matroska file has no FLAC track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska FLAC track has no frames")
+  }
+  let header : Bytes = if track.codec_private.has_prefix(b"fLaC") {
+    track.codec_private
+  } else if track.codec_private.length() >= 34 {
+    let out : Array[Byte] = []
+    for b in b"fLaC" {
+      out.push(b)
+    }
+    out.push(b'\x80')
+    out.push(b'\x00')
+    out.push(b'\x00')
+    out.push(b'\x22')
+    for i in 0..<34 {
+      out.push(track.codec_private[i])
+    }
+    Bytes::from_array(out)
+  } else {
+    fail("restricted: Matroska FLAC codec private is invalid")
+  }
+  let joined : Array[Byte] = header.to_array()
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  flac_to_wav(Bytes::from_array(joined))
+}
+
+///|
+/// Decode the MP3 audio track of a Matroska/WebM file (`A_MPEG/L3`) to
+/// signed 16-bit WAV. The block payloads are concatenated into an MPEG
+/// audio stream and decoded through the raw MP3 path (Xing/Info frames are
+/// skipped by `av_mp3_open`).
+pub fn mkv_mp3_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_MPEG/L3" else {
+    fail("restricted: Matroska file has no MP3 track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska MP3 track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  mpeg_audio_to_wav(Bytes::from_array(joined))
+}
+
+///|
+/// Read one Xiph-lacing size (a run of 255 bytes plus a final byte < 255).
+fn mkv_xiph_lace_size(data : Bytes, start : Int) -> (Int, Int) raise {
+  let mut pos = start
+  let mut total = 0
+  while true {
+    guard pos < data.length() else {
+      fail("restricted: truncated Matroska Xiph lacing")
+    }
+    let b = data[pos].to_int()
+    pos += 1
+    total += b
+    if b < 255 {
+      break
+    }
+  }
+  (total, pos)
+}
+
+///|
+/// Split an A_VORBIS CodecPrivate into the identification and setup headers.
+/// The CodecPrivate is `2`, Xiph-laced sizes for identification and comment,
+/// then the three header packets.
+fn mkv_vorbis_headers(codec_private : Bytes) -> (Bytes, Bytes) raise {
+  guard codec_private.length() >= 4 && codec_private[0].to_int() == 2 else {
+    fail("restricted: invalid Matroska Vorbis codec private")
+  }
+  let (id_len, p1) = mkv_xiph_lace_size(codec_private, 1)
+  let (comment_len, p2) = mkv_xiph_lace_size(codec_private, p1)
+  guard id_len > 0 && p2 + id_len <= codec_private.length() else {
+    fail("restricted: truncated Matroska Vorbis headers")
+  }
+  let setup_start = p2 + id_len + comment_len
+  guard setup_start < codec_private.length() else {
+    fail("restricted: missing Matroska Vorbis setup header")
+  }
+  (
+    codec_private[p2:p2 + id_len].to_owned(),
+    codec_private[setup_start:codec_private.length()].to_owned(),
+  )
+}
+
+///|
+/// Decode the Vorbis audio track of a Matroska/WebM file (`A_VORBIS`) to
+/// signed 16-bit WAV. The Xiph-laced CodecPrivate supplies the
+/// identification and setup headers; every block payload is fed to the
+/// stateful Vorbis decoder. Matroska has no Ogg granule, so the final
+/// packet is not end-trimmed (matching FFmpeg's Matroska Vorbis decode).
+pub fn mkv_vorbis_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_VORBIS" else {
+    fail("restricted: Matroska file has no Vorbis track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska Vorbis track has no frames")
+  }
+  let (id_header, setup_header) = mkv_vorbis_headers(track.codec_private)
+  let decoder = require(
+    @audio_decode.vorbis_decoder_new(id_header, setup_header),
+  )
+  let planes = require(decoder.decode_stream(frames))
+  let mut channels = track.channels
+  let mut sample_rate = track.sample_rate
+  if (channels <= 0 || sample_rate <= 0) && id_header.length() >= 16 {
+    if channels <= 0 {
+      channels = id_header[11].to_int()
+    }
+    if sample_rate <= 0 {
+      sample_rate = id_header[12].to_int() |
+        (id_header[13].to_int() << 8) |
+        (id_header[14].to_int() << 16) |
+        (id_header[15].to_int() << 24)
+    }
+  }
+  guard channels > 0 && sample_rate > 0 else {
+    fail("restricted: Matroska Vorbis stream parameters are invalid")
+  }
+  vorbis_planes_to_wav(planes, channels, sample_rate)
+}

@@ -1343,3 +1343,98 @@ test "container: WMA Pro and Lossless in RIFF/WAVE decode like ASF" {
     _ => fail("expected truncated WAV rejection")
   }
 }
+///|
+test "container: MKV FLAC/Vorbis/MP3 tracks decode and cross-reject" {
+  let samples : Array[Int32] = []
+  for i in 0..<1200 {
+    samples.push(((i * 37 + 11) % 16000) - 8000)
+  }
+  let src = acw_wav_from_samples(samples, 16, 44100, 2)
+  // FLAC track: lossless, matches the native FLAC path.
+  let flac_mkv = wav_to_mkv_flac(src)
+  let flac_wav = mkv_flac_to_wav(flac_mkv)
+  assert_eq(flac_wav[22], (2).to_byte())
+  assert_eq(flac_wav[24], (0x44).to_byte())
+  assert_eq(flac_wav, flac_to_wav(wav_to_flac(src)))
+  assert_eq(flac_wav[44:].to_owned(), src[44:].to_owned())
+  // MP3 track: matches decoding the same frames as a raw MP3 stream.
+  let mp3 = wav_to_mp3(src, 128000)
+  let mp3_mkv = mp3_to_mkv(mp3)
+  let mp3_wav = mkv_mp3_to_wav(mp3_mkv)
+  assert_eq(mp3_wav[22], (2).to_byte())
+  assert_eq(mp3_wav[24], (0x44).to_byte())
+  assert_eq(mp3_wav, mpeg_audio_to_wav(mp3))
+  // Vorbis track: Matroska has no Ogg granule, so the decoder keeps the
+  // final packet's full output; the trimmed Ogg PCM is a prefix.
+  let ogg = wav_to_ogg_vorbis(src)
+  let vorbis_mkv = vorbis_to_mkv(ogg)
+  let vorbis_wav = mkv_vorbis_to_wav(vorbis_mkv)
+  let ogg_wav = ogg_vorbis_to_wav(ogg)
+  assert_eq(vorbis_wav[22], (2).to_byte())
+  assert_eq(vorbis_wav[24], (0x44).to_byte())
+  assert_true(vorbis_wav.length() >= ogg_wav.length())
+  let ogg_pcm = ogg_wav[44:ogg_wav.length()].to_owned()
+  assert_eq(vorbis_wav[44:44 + ogg_pcm.length()].to_owned(), ogg_pcm)
+  // Cross-codec rejection: each entry point accepts only its own codec id.
+  try mkv_flac_to_wav(mp3_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC entry to reject an MP3 MKV")
+  }
+  try mkv_vorbis_to_wav(mp3_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Vorbis entry to reject an MP3 MKV")
+  }
+  try mkv_mp3_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 entry to reject a FLAC MKV")
+  }
+  try mkv_flac_to_wav(vorbis_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC entry to reject a Vorbis MKV")
+  }
+  try mkv_vorbis_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Vorbis entry to reject a FLAC MKV")
+  }
+  try mkv_mp3_to_wav(vorbis_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 entry to reject a Vorbis MKV")
+  }
+  // Malformed inputs are rejected by every entry point.
+  try mkv_flac_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MKV FLAC rejection")
+  }
+  try mkv_vorbis_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MKV Vorbis rejection")
+  }
+  try mkv_mp3_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MKV MP3 rejection")
+  }
+  try mkv_flac_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MKV FLAC rejection")
+  }
+  try mkv_vorbis_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MKV Vorbis rejection")
+  }
+  try mkv_mp3_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MKV MP3 rejection")
+  }
+}

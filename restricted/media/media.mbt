@@ -456,28 +456,53 @@ pub fn decode_image_as(data : Bytes, format : String) -> (Json, BytesView) raise
 }
 
 ///|
-/// Decode a single Ogg Vorbis stream to signed 16-bit WAV.
-pub fn ogg_vorbis_to_wav(data : Bytes) -> Bytes raise {
-  let stream = require(@format_decode.av_ogg_vorbis_open(data))
-  let decoder = require(@audio_decode.vorbis_decoder_new(stream.id_header, stream.setup_header))
-  let planes = require(decoder.decode_stream_trimmed(
-    stream.packets.map(packet => packet.data), stream.total_samples,
-  ))
-  guard planes.length() == stream.channels && !planes.is_empty() else {
+///|
+/// Build a 16-bit WAV from decoded Vorbis channel planes (FFmpeg native
+/// channel order). Shared by the Ogg and Matroska Vorbis entry points.
+fn vorbis_planes_to_wav(
+  planes : Array[Array[Double]],
+  channels : Int32,
+  sample_rate : Int32,
+) -> Bytes raise {
+  guard planes.length() == channels && !planes.is_empty() else {
     fail("restricted: invalid Vorbis channel data")
   }
   let frames = planes[0].length()
-  guard frames <= (0x7fffffff - 44) / (2 * stream.channels) else {
+  guard frames <= (0x7fffffff - 44) / (2 * channels) else {
     fail("restricted: decoded audio exceeds WAV capacity")
   }
   for plane in planes {
-    guard plane.length() == frames else { fail("restricted: inconsistent Vorbis channel data") }
+    guard plane.length() == frames else {
+      fail("restricted: inconsistent Vorbis channel data")
+    }
   }
-  let pcm = Bytes::makei(frames * stream.channels * 2, i => {
-    let channel = (i / 2) % stream.channels
-    let frame = i / (2 * stream.channels)
-    let sample = (planes[channel][frame] * 32768.0).round().to_int().clamp(min=-32768, max=32767)
+  let pcm = Bytes::makei(frames * channels * 2, i => {
+    let channel = (i / 2) % channels
+    let frame = i / (2 * channels)
+    let sample = (planes[channel][frame] * 32768.0)
+      .round()
+      .to_int()
+      .clamp(min=-32768, max=32767)
     (sample >> (8 * (i % 2))).to_byte()
   })
-  encode_wav(stream.channels, stream.sample_rate, 16, pcm)
+  encode_wav(channels, sample_rate, 16, pcm)
+}
+
+///|
+/// Decode a single Ogg Vorbis stream to signed 16-bit WAV.
+pub fn ogg_vorbis_to_wav(data : Bytes) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_vorbis_open(data))
+  let decoder = require(
+    @audio_decode.vorbis_decoder_new(
+      stream.id_header,
+      stream.setup_header,
+    ),
+  )
+  let planes = require(
+    decoder.decode_stream_trimmed(
+      stream.packets.map(packet => packet.data),
+      stream.total_samples,
+    ),
+  )
+  vorbis_planes_to_wav(planes, stream.channels, stream.sample_rate)
 }
