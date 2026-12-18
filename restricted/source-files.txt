@@ -528,3 +528,5 @@ restricted/media/dv_containers_wbtest.mbt
 restricted/media/wsvqa_video.mbt
 restricted/media/wsvqa_video_wbtest.mbt
 restricted/video_decode/legacy/vqa.mbt
+restricted/media/oma_audio.mbt
+restricted/media/oma_audio_wbtest.mbt

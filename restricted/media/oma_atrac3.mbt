@@ -74,32 +74,11 @@ fn oma_srate_from_index(idx : Int) -> Int {
 /// exactly as FFmpeg's `omadec.c` does.
 pub fn oma_atrac3_to_wav(data : Bytes) -> Bytes raise {
   let n = data.length()
-  guard n >= 96 else { fail("restricted: truncated OMA EA3 header") }
-  let mut pos = 0
-  if oma_ea3_id3_match(data) {
-    let tag_len = oma_ea3_id3_len(data)
-    guard tag_len >= 10 && tag_len <= n else {
-      fail("restricted: truncated OMA ea3 ID3 header")
-    }
-    pos = tag_len
+  let header = oma_parse_audio_header(data)
+  guard header.codec_tag == 0 else {
+    fail("restricted: OMA codec tag \{header.codec_tag} is not ATRAC3")
   }
-  guard pos + 96 <= n else { fail("restricted: truncated OMA EA3 header") }
-  guard data[pos] == b'E' &&
-    data[pos + 1] == b'A' &&
-    data[pos + 2] == b'3' &&
-    data[pos + 4] == b'\x00' &&
-    data[pos + 5].to_int() == 96 else {
-    fail("restricted: could not find OMA EA3 header")
-  }
-  let eid = oma_be16(data, pos + 6)
-  guard eid == 0xFFFF || eid == 0xFF80 else {
-    fail("restricted: encrypted OMA files are not supported")
-  }
-  let codec_tag = data[pos + 32].to_int()
-  guard codec_tag == 0 else {
-    fail("restricted: OMA codec tag \{codec_tag} is not ATRAC3")
-  }
-  let codec_params = oma_be24(data, pos + 33)
+  let codec_params = header.codec_params
   let rate = oma_srate_from_index((codec_params >> 13) & 7)
   guard rate > 0 else {
     fail("restricted: unsupported OMA ATRAC3 sample rate")
@@ -109,7 +88,7 @@ pub fn oma_atrac3_to_wav(data : Bytes) -> Bytes raise {
     fail("restricted: invalid OMA ATRAC3 frame size")
   }
   let jsflag = (codec_params >> 17) & 1
-  let content_start = pos + 96
+  let content_start = header.content_start
   guard content_start < n else {
     fail("restricted: OMA file has no ATRAC3 payload")
   }
