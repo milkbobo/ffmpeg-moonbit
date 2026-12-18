@@ -359,3 +359,11 @@ test "additional pcm containers: apc rejects malformed input" {
     _ => fail("expected malformed APC rejection")
   }
 }
+///|
+test "additional pcm containers: maud rejects malformed input" {
+  try maud_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed MAUD rejection")
+  }
+}

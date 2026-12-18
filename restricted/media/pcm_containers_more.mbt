@@ -506,4 +506,27 @@ pub fn apc_to_wav(data : Bytes) -> Bytes raise {
     samples
   }
   acw_wav_from_samples(trimmed, 16, track.sample_rate, track.channels)
+}///|
+/// Decode an Amiga IFF MAUD file to signed 16-bit WAV (pcm_u8, pcm_s16be,
+/// A-law or mu-law). 8-bit samples are promoted to 16-bit WAV like the
+/// other legacy container decoders.
+pub fn maud_to_wav(data : Bytes) -> Bytes raise {
+  let track = require(@format_decode.maud_open(data))
+  let payload = pm_track_payload(data, track)
+  let (samples, bits) = acw_decode_int_samples(payload, track.codec)
+  if bits == 8 {
+    acw_wav_from_samples(
+      samples.map(s => s << 8),
+      16,
+      track.sample_rate,
+      track.channels,
+    )
+  } else {
+    acw_wav_from_samples(
+      samples,
+      bits,
+      track.sample_rate,
+      track.channels,
+    )
+  }
 }

@@ -1235,6 +1235,13 @@ pub fn ff_apc_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_maud_to_wav")
+pub fn ff_maud_to_wav(data : String) -> String {
+  tool_output(@media.maud_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_mp3_tagged")
 pub fn ff_wav_to_mp3_tagged(
   data : String,
