@@ -162,6 +162,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToMkvFlac(input) {
       return decodeMediaBytes(media.call("wav_to_mkv_flac", bytes(input)).data);
     },
+    vorbisToMkv(input) {
+      return decodeMediaBytes(media.call("vorbis_to_mkv", bytes(input)).data);
+    },
+    wavToMkvVorbis(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_vorbis", bytes(input)).data);
+    },
     wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
       return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);
     },

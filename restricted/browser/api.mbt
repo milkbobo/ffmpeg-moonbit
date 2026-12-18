@@ -1256,6 +1256,20 @@ pub fn ff_wav_to_mkv_flac(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_vorbis_to_mkv")
+pub fn ff_vorbis_to_mkv(data : String) -> String {
+  tool_output(@media.vorbis_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_mkv_vorbis")
+pub fn ff_wav_to_mkv_vorbis(data : String) -> String {
+  tool_output(@media.wav_to_mkv_vorbis(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_mp3_tagged")
 pub fn ff_wav_to_mp3_tagged(
   data : String,

@@ -74,3 +74,94 @@ pub fn flac_to_mkv(data : Bytes) -> Bytes raise {
 pub fn wav_to_mkv_flac(data : Bytes) -> Bytes raise {
   flac_to_mkv(wav_to_flac(data))
 }
+///|
+fn mkv_xiph_lace(out : Array[Byte], size : Int) -> Unit {
+  let mut left = size
+  while left >= 255 {
+    out.push((255).to_byte())
+    left -= 255
+  }
+  out.push(left.to_byte())
+}
+
+///|
+/// Build the Xiph-laced three-header Vorbis CodecPrivate block.
+fn mkv_vorbis_codec_private(
+  id : Bytes,
+  comment : Bytes,
+  setup : Bytes,
+) -> Bytes {
+  let out : Array[Byte] = []
+  out.push((2).to_byte())
+  mkv_xiph_lace(out, id.length())
+  mkv_xiph_lace(out, comment.length())
+  for b in id {
+    out.push(b)
+  }
+  for b in comment {
+    out.push(b)
+  }
+  for b in setup {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Wrap an Ogg Vorbis file in an audio-only Matroska document (`A_VORBIS`,
+/// Xiph-laced three-header CodecPrivate, one block per Vorbis packet using
+/// the packet PTS/durations from the Ogg demuxer).
+pub fn vorbis_to_mkv(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_ogg_vorbis_open(data))
+  guard !demux.packets.is_empty() else {
+    fail("restricted: Ogg Vorbis stream has no packets")
+  }
+  let rate = demux.sample_rate.to_int64()
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(
+    audio,
+    0xB5,
+    1,
+    demux.sample_rate.to_double(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    demux.channels.reinterpret_as_uint().to_uint64(),
+  )
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut cursor = 0L
+  for packet in demux.packets {
+    let pts = if packet.pts >= 0L { packet.pts } else { cursor }
+    let pts_ms = pts * 1000L / rate
+    let end = pts + packet.duration.to_int64()
+    let end_ms = end * 1000L / rate
+    events.push({
+      pts_ms,
+      data: packet.data,
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+    cursor = end
+  }
+  let duration_ms = demux.total_samples.to_double() * 1000.0 / rate.to_double()
+  let codec_private = mkv_vorbis_codec_private(
+    demux.id_header,
+    demux.comment_header,
+    demux.setup_header,
+  )
+  @format_encode.mkv_audio_document(
+    "A_VORBIS",
+    codec_private,
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a mono/stereo WAV as Ogg Vorbis (through `wav_to_ogg_vorbis`) and
+/// wrap the stream in an audio-only Matroska document.
+pub fn wav_to_mkv_vorbis(data : Bytes) -> Bytes raise {
+  vorbis_to_mkv(wav_to_ogg_vorbis(data))
+}

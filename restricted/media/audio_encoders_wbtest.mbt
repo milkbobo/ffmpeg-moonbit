@@ -234,3 +234,26 @@ test "mkv flac: encodes wav to matroska and rejects malformed flac" {
     _ => fail("expected malformed FLAC rejection")
   }
 }
+///|
+test "mkv vorbis: encodes wav to matroska and rejects malformed ogg" {
+  let samples : Array[Int32] = []
+  for i in 0..<3000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+    samples.push(((i * 53 + 7) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 2)
+  let mkv = wav_to_mkv_vorbis(wav)
+  assert_eq(mkv[:4], b"\x1a\x45\xdf\xa3"[:])
+  let mut found = false
+  for i in 0..<(mkv.length() - 8) {
+    if mkv[i:i + 8] == b"A_VORBIS"[:] {
+      found = true
+    }
+  }
+  assert_true(found)
+  try vorbis_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Ogg Vorbis rejection")
+  }
+}
