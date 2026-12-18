@@ -59,3 +59,18 @@ test "video codecs: picture type names map like AVPictureType" {
   assert_eq(video_pict_type_name(3), "B")
   assert_eq(video_pict_type_name(0), "unknown")
 }
+
+
+///|
+test "video codecs: batch frame decoders reject empty and malformed streams" {
+  try h263_decode_frames(b"no start codes at all") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected H.263 batch decode to reject a stream without pictures")
+  }
+  try h261_decode_frames(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected H.261 batch decode to reject a stream without pictures")
+  }
+}

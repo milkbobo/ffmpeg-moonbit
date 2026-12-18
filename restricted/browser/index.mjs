@@ -235,6 +235,10 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       const { info, data } = media.call("decode_video_frame", bytes(input), index);
       return { info, data: decodeMediaBytes(data) };
     },
+    decodeVideoFrames(input) {
+      const { info, frames } = media.call("decode_video_frames", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
     decodeH263Frame(input, { index = 0 } = {}) {
       if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
         throw new RangeError("index must be a nonnegative 32-bit integer");
@@ -242,12 +246,20 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       const { info, data } = media.call("h263_decode_frame", bytes(input), index);
       return { info, data: decodeMediaBytes(data) };
     },
+    decodeH263Frames(input) {
+      const { info, frames } = media.call("h263_decode_frames", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
     decodeH261Frame(input, { index = 0 } = {}) {
       if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
         throw new RangeError("index must be a nonnegative 32-bit integer");
       }
       const { info, data } = media.call("h261_decode_frame", bytes(input), index);
       return { info, data: decodeMediaBytes(data) };
+    },
+    decodeH261Frames(input) {
+      const { info, frames } = media.call("h261_decode_frames", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
     },
     probe(input) {
       return media.call("probe", bytes(input)).probe;

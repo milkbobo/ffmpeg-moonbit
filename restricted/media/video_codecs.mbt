@@ -60,15 +60,7 @@ fn video_split_pictures(
 /// decoded first.
 pub fn h263_decode_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
   guard index >= 0 else { fail("restricted: frame index must be nonnegative") }
-  let decoder = @h263.H263Decoder::new()
-  let frames : Array[@h263.H263Frame] = []
-  for pic in video_split_pictures(data, (a, b, c) => a == 0 && b == 0 && c == 0x80) {
-    frames.append(decoder.decode(pic))
-    guard decoder.error_count() == 0 else {
-      fail("restricted: H.263 decoding produced \{decoder.error_count()} errors")
-    }
-  }
-  frames.append(decoder.flush())
+  let frames = h263_decode_all(data)
   guard index < frames.length() else {
     fail(
       "restricted: H.263 frame index \{index} beyond \{frames.length()} frames",
@@ -90,21 +82,51 @@ pub fn h263_decode_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
 }
 
 ///|
+fn h263_decode_all(data : Bytes) -> Array[@h263.H263Frame] raise {
+  let decoder = @h263.H263Decoder::new()
+  let frames : Array[@h263.H263Frame] = []
+  for pic in video_split_pictures(data, (a, b, c) => a == 0 && b == 0 && c == 0x80) {
+    frames.append(decoder.decode(pic))
+    guard decoder.error_count() == 0 else {
+      fail("restricted: H.263 decoding produced \{decoder.error_count()} errors")
+    }
+  }
+  frames.append(decoder.flush())
+  frames
+}
+
+///|
+/// Decode every frame of a raw H.263 elementary stream in one pass. Returns
+/// the summary (`format`, `width`, `height`, `pixel_format`, `frame_count`)
+/// and the packed planar frames.
+pub fn h263_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+  let frames = h263_decode_all(data)
+  guard !frames.is_empty() else {
+    fail("restricted: H.263 stream has no frames")
+  }
+  let first = frames[0]
+  let out : Array[Bytes] = []
+  for frame in frames {
+    out.push(frame.data)
+  }
+  let info : Json = {
+    "format": "h263",
+    "width": first.width,
+    "height": first.height,
+    "pixel_format": first.pix_fmt,
+    "frame_count": frames.length(),
+  }
+  (info, out)
+}
+
+///|
 /// Decode one H.261 frame from a raw H.261 bitstream. The 20-bit picture
 /// start code appears byte-aligned as `00 01 0X` (group block start codes are
 /// `00 01 GX` with a nonzero top nibble in this encoder's output); group
 /// headers stay inside their picture slice. QCIF and CIF sizes only.
 pub fn h261_decode_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
   guard index >= 0 else { fail("restricted: frame index must be nonnegative") }
-  let decoder = @h261.H261Decoder::new()
-  let frames : Array[@h261.H261Frame] = []
-  for pic in video_split_pictures(data, (a, b, c) => a == 0 && b == 1 && (c & 0xF0) == 0x00) {
-    frames.append(decoder.decode(pic))
-    guard decoder.error_count() == 0 else {
-      fail("restricted: H.261 decoding produced \{decoder.error_count()} errors")
-    }
-  }
-  frames.append(decoder.flush())
+  let frames = h261_decode_all(data)
   guard index < frames.length() else {
     fail("restricted: H.261 frame index \{index} beyond \{frames.length()} frames")
   }
@@ -120,4 +142,42 @@ pub fn h261_decode_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
     "frame_count": frames.length(),
   }
   (info, frame.data)
+}
+
+///|
+fn h261_decode_all(data : Bytes) -> Array[@h261.H261Frame] raise {
+  let decoder = @h261.H261Decoder::new()
+  let frames : Array[@h261.H261Frame] = []
+  for pic in video_split_pictures(data, (a, b, c) => a == 0 && b == 1 && (c & 0xF0) == 0x00) {
+    frames.append(decoder.decode(pic))
+    guard decoder.error_count() == 0 else {
+      fail("restricted: H.261 decoding produced \{decoder.error_count()} errors")
+    }
+  }
+  frames.append(decoder.flush())
+  frames
+}
+
+///|
+/// Decode every frame of a raw H.261 elementary stream in one pass. Returns
+/// the summary (`format`, `width`, `height`, `pixel_format`, `frame_count`)
+/// and the packed planar frames.
+pub fn h261_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+  let frames = h261_decode_all(data)
+  guard !frames.is_empty() else {
+    fail("restricted: H.261 stream has no frames")
+  }
+  let first = frames[0]
+  let out : Array[Bytes] = []
+  for frame in frames {
+    out.push(frame.data)
+  }
+  let info : Json = {
+    "format": "h261",
+    "width": first.width,
+    "height": first.height,
+    "pixel_format": first.pix_fmt,
+    "frame_count": frames.length(),
+  }
+  (info, out)
 }

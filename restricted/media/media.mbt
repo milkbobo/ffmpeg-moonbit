@@ -371,6 +371,49 @@ pub fn decode_ogg_theora_frame(data : Bytes, index : Int) -> (Json, Bytes) raise
 }
 
 ///|
+/// Decode every frame of an Ogg/Theora stream in one pass. Returns the
+/// stream summary (`format`, visible `width`/`height`, `pixel_format`,
+/// `fps_num`/`fps_den`, `frame_count`) and each frame's tightly packed
+/// planar Y/Cb/Cr bytes.
+pub fn decode_ogg_theora_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+  let stream = require(@format_decode.av_ogg_theora_open(data))
+  let decoder = @theora.TheoraDecoder::new()
+  decoder.parse_extradata(stream.extradata)
+  guard decoder.is_initialized() && decoder.error_count() == 0 else {
+    fail("restricted: invalid Theora headers")
+  }
+  let frames : Array[Bytes] = []
+  let mut width : Int32 = 0
+  let mut height : Int32 = 0
+  let mut pix_fmt = ""
+  for packet in stream.packets {
+    let decoded = decoder.decode(packet.data)
+    guard decoder.error_count() == 0 else {
+      fail("restricted: Theora frame decoding failed")
+    }
+    for frame in decoded {
+      width = frame.width
+      height = frame.height
+      pix_fmt = frame.pix_fmt
+      frames.push(frame.data)
+    }
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Theora stream has no frames")
+  }
+  let info : Json = {
+    "format": "theora",
+    "width": width,
+    "height": height,
+    "pixel_format": pix_fmt,
+    "fps_num": stream.fps_num,
+    "fps_den": stream.fps_den,
+    "frame_count": frames.length(),
+  }
+  (info, frames)
+}
+
+///|
 /// Decode an MPEG audio elementary stream to signed 16-bit WAV.
 pub fn mpeg_audio_to_wav(data : Bytes) -> Bytes raise {
   let track = require(@format_shared.av_mp3_open(data))

@@ -1406,3 +1406,31 @@ pub fn ff_wav_set_tags(
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+
+
+///|
+#export_name("ff_decode_video_frames")
+pub fn ff_decode_video_frames(data : String) -> String {
+  let (info, frames) = @media.decode_ogg_theora_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}
+
+///|
+#export_name("ff_h263_decode_frames")
+pub fn ff_h263_decode_frames(data : String) -> String {
+  let (info, frames) = @media.h263_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}
+
+///|
+#export_name("ff_h261_decode_frames")
+pub fn ff_h261_decode_frames(data : String) -> String {
+  let (info, frames) = @media.h261_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}

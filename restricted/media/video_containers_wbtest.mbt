@@ -430,3 +430,38 @@ test "ogg_theora_remux rewrites Ogg/Theora packets and tags" {
     _ => fail("expected malformed Theora input to be rejected")
   }
 }
+
+
+///|
+test "decode_ogg_theora_frames returns every frame in one pass" {
+  let file = @base64.decode(theora_fixture_b64) catch {
+    _ => fail("invalid base64 Theora fixture")
+  }
+  let (info, frames) = decode_ogg_theora_frames(file)
+  guard info is {
+    "format": "theora",
+    "width": Number(width, ..),
+    "height": Number(height, ..),
+    "fps_num": Number(fps_num, ..),
+    "fps_den": Number(fps_den, ..),
+    "frame_count": Number(count, ..),
+    ..
+  } else {
+    fail("unexpected Theora batch info shape")
+  }
+  assert_eq(width.to_int(), 32)
+  assert_eq(height.to_int(), 32)
+  assert_eq(fps_num.to_int(), 5)
+  assert_eq(fps_den.to_int(), 1)
+  assert_eq(count.to_int(), 3)
+  assert_eq(frames.length(), 3)
+  for i in 0..<3 {
+    let (_, single) = decode_ogg_theora_frame(file, i)
+    assert_eq(frames[i], single)
+  }
+  try decode_ogg_theora_frames(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Theora input to be rejected")
+  }
+}
