@@ -56,6 +56,13 @@ test "remux: Matroska audio-only Vorbis to Ogg Vorbis keeps headers and PCM" {
   let source = av_ogg_vorbis_open(ogg).unwrap()
   let source_pcm = decode_audio_file(ogg)
   let mkv = av_remux_to(ogg, output_format="matroska").unwrap()
+  let padded = av_matroska_open(mkv).unwrap()
+  assert_true(padded.packets.length() > 1)
+  padded.packets[0] = { ..padded.packets[0], discard_padding: 1000000L }
+  assert_eq(
+    matroska_to_ogg_vorbis(padded),
+    Err("remux: Ogg Vorbis output cannot preserve non-final DiscardPadding"),
+  )
   let direct = av_matroska_to_ogg_vorbis(mkv).unwrap()
   let out = av_remux_to(mkv, output_format="ogg").unwrap()
   assert_eq(out, direct)

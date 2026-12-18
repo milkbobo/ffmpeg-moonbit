@@ -105,6 +105,11 @@ pub fn av_matroska_to_ogg_vorbis(data : Bytes) -> Result[Bytes, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
+  matroska_to_ogg_vorbis(source)
+}
+
+///|
+fn matroska_to_ogg_vorbis(source : MatroskaHeader) -> Result[Bytes, String] {
   if source.tracks.length() != 1 {
     return Err("remux: Ogg Vorbis output requires a single audio track")
   }
@@ -143,7 +148,16 @@ pub fn av_matroska_to_ogg_vorbis(data : Bytes) -> Result[Bytes, String] {
   let packets : Array[Bytes] = []
   let mut last_discard_ns = 0L
   for packet in source.packets {
-    if packet.stream_index == 0 && packet.data.length() > 0 {
+    if packet.stream_index != 0 {
+      continue
+    }
+    if (last_discard_ns != 0L && !packet.data.is_empty()) ||
+      (packet.data.is_empty() && packet.discard_padding != 0L) {
+      return Err(
+        "remux: Ogg Vorbis output cannot preserve non-final DiscardPadding",
+      )
+    }
+    if !packet.data.is_empty() {
       packets.push(packet.data)
       last_discard_ns = packet.discard_padding
     }
@@ -209,7 +223,7 @@ pub fn av_ogg_vorbis_remux(data : Bytes) -> Result[Bytes, String] {
 }
 
 ///|
-/// Stream-copy an audio-only Matroska/WebM Opus or Vorbis track into Ogg.
+/// Stream-copy an audio-only Matroska Opus, Vorbis or FLAC track into Ogg.
 pub fn av_matroska_to_ogg(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
@@ -227,9 +241,9 @@ pub fn av_matroska_to_ogg(data : Bytes) -> Result[Bytes, String] {
     None => return Err("remux: Matroska audio track has no codec id")
   }
   match codec_id {
-    "A_OPUS" => av_matroska_to_ogg_opus(data)
-    "A_VORBIS" => av_matroska_to_ogg_vorbis(data)
-    "A_FLAC" => av_matroska_to_ogg_flac(data)
+    "A_OPUS" => matroska_to_ogg_opus(source)
+    "A_VORBIS" => matroska_to_ogg_vorbis(source)
+    "A_FLAC" => matroska_to_ogg_flac(source)
     _ =>
       Err(
         "remux: Ogg output supports only Opus, Vorbis and FLAC audio, found \{codec_id}",

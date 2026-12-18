@@ -319,7 +319,7 @@ fn test_find_vlc_leaf(
   if v.sym[node] == target {
     return Some((code, depth))
   }
-  if v.sym[node] != -1 {
+  if v.sym[node] != vlc_invalid {
     return None
   }
   if v.c0[node] >= 0 {
@@ -406,4 +406,15 @@ test "VP3 IDCT and DC-add DSP paths" {
     assert_eq(plane3[i].to_int(), v0)
     assert_eq(block3[i], 0)
   }
+}
+
+///|
+test "Theora VLC decodes signed motion vector components" {
+  let (_, _, _, motion, invalid_tables) = build_static_vlcs()
+  assert_eq(invalid_tables, 0)
+  // The first three length-3 codewords are 000, 001, and 010.
+  let bits = TheoraBits::new(b"\x05\x00")
+  assert_eq(motion.decode(bits), 0)
+  assert_eq(motion.decode(bits), 1)
+  assert_eq(motion.decode(bits), -1)
 }

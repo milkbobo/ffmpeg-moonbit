@@ -18,6 +18,13 @@ test "remux: MP4, Matroska, FLV, MPEG-TS and Ogg Opus to Ogg Opus keeps pre-skip
   assert_eq(source.samples()[0].length(), 18000)
   let mp4 = av_remux_to(ogg, output_format="mp4").unwrap()
   let mkv = av_remux_to(ogg, output_format="matroska").unwrap()
+  let padded = av_matroska_open(mkv).unwrap()
+  assert_true(padded.packets.length() > 1)
+  padded.packets[0] = { ..padded.packets[0], discard_padding: 1000000L }
+  assert_eq(
+    matroska_to_ogg_opus(padded),
+    Err("remux: Ogg Opus output cannot preserve non-final DiscardPadding"),
+  )
   let flv = av_remux_to(ogg, output_format="flv").unwrap()
   let ts = av_remux_to(ogg, output_format="mpegts").unwrap()
   let inputs : Array[(String, Bytes, Bytes, Int32)] = [
@@ -57,7 +64,7 @@ test "remux: Ogg Opus output rejects unsupported audio and input" {
   assert_eq(
     av_remux_to(wav_bytes, output_format="ogg"),
     Err(
-      "remux: Ogg output supports only MP4, Matroska, FLV, MPEG-TS or Ogg input",
+      "remux: Ogg output supports only MP4, Matroska, FLV, MPEG-TS, Ogg or FLAC input",
     ),
   )
   let source = decode_audio_file(wav_bytes)

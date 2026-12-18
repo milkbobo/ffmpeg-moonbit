@@ -139,6 +139,11 @@ pub fn av_matroska_to_ogg_opus(data : Bytes) -> Result[Bytes, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
+  matroska_to_ogg_opus(source)
+}
+
+///|
+fn matroska_to_ogg_opus(source : MatroskaHeader) -> Result[Bytes, String] {
   if source.tracks.length() != 1 {
     return Err("remux: Ogg Opus output requires a single audio track")
   }
@@ -179,7 +184,16 @@ pub fn av_matroska_to_ogg_opus(data : Bytes) -> Result[Bytes, String] {
   let packets : Array[Bytes] = []
   let mut last_discard_ns = 0L
   for packet in source.packets {
-    if packet.stream_index == 0 && packet.data.length() > 0 {
+    if packet.stream_index != 0 {
+      continue
+    }
+    if (last_discard_ns != 0L && !packet.data.is_empty()) ||
+      (packet.data.is_empty() && packet.discard_padding != 0L) {
+      return Err(
+        "remux: Ogg Opus output cannot preserve non-final DiscardPadding",
+      )
+    }
+    if !packet.data.is_empty() {
       packets.push(packet.data)
       last_discard_ns = packet.discard_padding
     }
@@ -187,16 +201,17 @@ pub fn av_matroska_to_ogg_opus(data : Bytes) -> Result[Bytes, String] {
   if packets.is_empty() {
     return Err("remux: Matroska Opus stream has no packets")
   }
-  let discard = @libavutil.av_rescale(
-    last_discard_ns,
-    48000L,
-    1000000000L,
-  ).to_int()
+  if last_discard_ns < 0L {
+    return Err(
+      "remux: Ogg Opus output does not support negative DiscardPadding",
+    )
+  }
+  let discard = @libavutil.av_rescale(last_discard_ns, 48000L, 1000000000L)
   let total = match ogg_opus_total_samples(packets) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let valid = total - pre_skip.to_int64() - discard.to_int64()
+  let valid = total - pre_skip.to_int64() - discard
   if valid <= 0L {
     return Err("remux: Matroska Opus track has no presentation samples")
   }

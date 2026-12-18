@@ -18,15 +18,6 @@ pub struct OggFlacMuxer {
 }
 
 ///|
-fn ogg_flac_laces(packets : Array[Bytes]) -> Int32 {
-  let mut n = 0
-  for packet in packets {
-    n = n + packet.length() / 255 + 1
-  }
-  n
-}
-
-///|
 pub fn ogg_flac_muxer_new(
   streaminfo : Bytes,
   headers : Array[Bytes],
@@ -41,8 +32,8 @@ pub fn ogg_flac_muxer_new(
       return Err("EINVAL: invalid Ogg/FLAC metadata block")
     }
   }
-  if ogg_flac_laces(headers) > 255 {
-    return Err("EINVAL: Ogg/FLAC metadata page needs too many segments")
+  if headers.length() > 65535 {
+    return Err("EINVAL: too many Ogg/FLAC metadata packets")
   }
   Ok({ serial, streaminfo, headers, total_samples, frames: [], durations: [], })
 }
@@ -92,10 +83,15 @@ pub fn OggFlacMuxer::finish(self : OggFlacMuxer) -> Bytes {
   let mut seq = 0
   ogg_write_page_multi(out, self.serial, seq, 2, 0L, [self.mapping_header()])
   seq = seq + 1
-  if self.headers.length() > 0 {
-    let eos = if self.frames.length() == 0 { 4 } else { 0 }
-    ogg_write_page_multi(out, self.serial, seq, eos, 0L, self.headers)
-    seq = seq + 1
+  for i, header in self.headers {
+    seq = ogg_write_packet_pages(
+      out,
+      self.serial,
+      seq,
+      0L,
+      header,
+      self.frames.is_empty() && i + 1 == self.headers.length(),
+    )
   }
   let mut granule = 0L
   for i, frame in self.frames {

@@ -57,11 +57,11 @@
 /// audio-only Opus MP4, Matroska/WebM, audio-only Enhanced FLV Opus,
 /// audio-only MPEG-TS Opus or Ogg Opus input; Ogg Vorbis output accepts
 /// audio-only Vorbis Matroska/WebM or Ogg Vorbis input; Ogg FLAC output
-/// accepts audio-only FLAC Matroska/WebM or Ogg FLAC input.
+/// accepts native FLAC, audio-only Matroska FLAC or Ogg FLAC input.
 fn main raise {
   let args = @env.args()
   if args.length() < 2 {
-    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv|avi|ogg]")
+    println("usage: remux <input> --output <output> [--format asf|mpegts|matroska|mp4|webm|flv|avi|ogg|opus]")
     return
   }
   let mut input = ""
@@ -89,9 +89,10 @@ fn main raise {
       "asf"
     } else if lower.has_suffix(".ts") || lower.has_suffix(".m2ts") {
       "mpegts"
-    } else if lower.has_suffix(".mkv") {
+    } else if lower.has_suffix(".mkv") || lower.has_suffix(".mka") {
       "matroska"
-    } else if lower.has_suffix(".mp4") || lower.has_suffix(".m4v") {
+    } else if lower.has_suffix(".mp4") || lower.has_suffix(".m4v") ||
+      lower.has_suffix(".m4a") {
       "mp4"
     } else if lower.has_suffix(".webm") {
       "webm"
@@ -99,9 +100,10 @@ fn main raise {
       "flv"
     } else if lower.has_suffix(".avi") {
       "avi"
-    } else if lower.has_suffix(".ogg") || lower.has_suffix(".oga") ||
-      lower.has_suffix(".opus") {
+    } else if lower.has_suffix(".ogg") || lower.has_suffix(".oga") {
       "ogg"
+    } else if lower.has_suffix(".opus") {
+      "opus"
     } else {
       fail("remux: cannot infer output format; use --format")
     }

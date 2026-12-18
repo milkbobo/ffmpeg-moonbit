@@ -1,6 +1,6 @@
 ///|
-/// Audio-only FLAC stream-copy remux into Ogg FLAC from Matroska/WebM and
-/// Ogg FLAC itself, and from Ogg FLAC into Matroska. STREAMINFO, metadata
+/// Audio-only FLAC stream-copy remux into Ogg FLAC from native FLAC, Matroska
+/// and Ogg FLAC itself, and from Ogg FLAC into Matroska. STREAMINFO, metadata
 /// blocks (including Vorbis comments) and coded frames are preserved.
 
 ///|
@@ -77,12 +77,46 @@ fn ogg_flac_write(
 }
 
 ///|
-/// Stream-copy an audio-only Matroska/WebM FLAC track into Ogg FLAC.
+fn native_flac_to_ogg(data : Bytes) -> Result[Bytes, String] {
+  let (track, headers) = match @format_decode.av_flac_open_with_metadata(data) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  // RFC 9639 recommends writing the Vorbis comment before other headers.
+  let ordered = headers.filter(header => (header[0].to_int() & 0x7F) == 4)
+  ordered.append(headers.filter(header => (header[0].to_int() & 0x7F) != 4))
+  for i, header in ordered {
+    let flags = (header[0].to_int() & 0x7F) |
+      (if i + 1 == ordered.length() { 0x80 } else { 0 })
+    if flags != header[0].to_int() {
+      let updated : Array[Byte] = [flags.to_byte()]
+      updated.append(header[1:].to_array())
+      ordered[i] = Bytes::from_array(updated)
+    }
+  }
+  ogg_flac_write(
+    track.streaminfo,
+    ordered,
+    track.frames.map(frame => {
+      let start = frame.pos.to_int()
+      data[start:start + frame.size].to_owned()
+    }),
+    track.total_samples,
+  )
+}
+
+///|
+/// Stream-copy an audio-only Matroska FLAC track into Ogg FLAC.
 pub fn av_matroska_to_ogg_flac(data : Bytes) -> Result[Bytes, String] {
   let source = match av_matroska_open(data) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
+  matroska_to_ogg_flac(source)
+}
+
+///|
+fn matroska_to_ogg_flac(source : MatroskaHeader) -> Result[Bytes, String] {
   if source.tracks.length() != 1 {
     return Err("remux: Ogg FLAC output requires a single audio track")
   }
@@ -115,18 +149,21 @@ pub fn av_matroska_to_ogg_flac(data : Bytes) -> Result[Bytes, String] {
     return Err("remux: Ogg FLAC output cannot preserve Matroska CodecDelay")
   }
   let frames : Array[Bytes] = []
-  let mut last_discard_ns = 0L
   for packet in source.packets {
-    if packet.stream_index == 0 && packet.data.length() > 0 {
+    if packet.stream_index != 0 {
+      continue
+    }
+    if packet.discard_padding != 0L {
+      return Err(
+        "remux: Ogg FLAC output cannot preserve Matroska DiscardPadding",
+      )
+    }
+    if packet.data.length() > 0 {
       frames.push(packet.data)
-      last_discard_ns = packet.discard_padding
     }
   }
   if frames.is_empty() {
     return Err("remux: Matroska FLAC stream has no frames")
-  }
-  if last_discard_ns != 0L {
-    return Err("remux: Ogg FLAC output cannot preserve Matroska DiscardPadding")
   }
   let total = ogg_flac_bits(streaminfo, 108, 36)
   let total_samples = if total > 0L {

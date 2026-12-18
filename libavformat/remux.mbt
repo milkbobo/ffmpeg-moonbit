@@ -442,8 +442,7 @@ pub fn av_mpegts_remux(data : Bytes) -> Result[Bytes, String] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  if source.streams.length() == 1 &&
-    source.streams[0].codec_type == "audio" {
+  if source.streams.length() == 1 && source.streams[0].codec_type == "audio" {
     return mpegts_audio_only_remux(source)
   }
   if source.streams.length() != 2 {
@@ -475,7 +474,8 @@ pub fn av_remux_to(
   data : Bytes,
   output_format~ : String,
 ) -> Result[Bytes, String] {
-  match output_format.to_lower() {
+  let format = output_format.to_lower()
+  match format {
     "asf" | "wmv" | "wma" => av_asf_remux(data)
     "mpegts" | "ts" | "m2ts" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {
@@ -569,27 +569,38 @@ pub fn av_remux_to(
           "remux: AVI output supports only MP4, Matroska, MPEG-TS, FLV or AVI input",
         )
       }
-     "ogg" | "oga" | "opus" =>
+    "ogg" | "oga" | "opus" =>
       if probe_mov(ProbeData::new(data)) == probe_score_max {
         av_mp4_to_ogg_opus(data)
       } else if probe_matroska(ProbeData::new(data)) == probe_score_max {
-        av_matroska_to_ogg(data)
+        if format == "opus" {
+          av_matroska_to_ogg_opus(data)
+        } else {
+          av_matroska_to_ogg(data)
+        }
       } else if probe_flv(ProbeData::new(data)) == probe_score_max {
         av_flv_to_ogg_opus(data)
       } else if probe_mpegts(ProbeData::new(data)) == probe_score_max {
         av_mpegts_to_ogg_opus(data)
       } else if probe_ogg(ProbeData::new(data)) == probe_score_max {
+        if format == "opus" {
+          return av_ogg_opus_remux(data)
+        }
         match ogg_remux_audio_kind(data) {
           Some(RemuxOpus) => av_ogg_opus_remux(data)
           Some(RemuxVorbis) => av_ogg_vorbis_remux(data)
           Some(RemuxFlac) => av_ogg_flac_remux(data)
-          None => Err("remux: Ogg output supports only Opus, Vorbis and FLAC audio")
+          None =>
+            Err("remux: Ogg output supports only Opus, Vorbis and FLAC audio")
         }
+      } else if format != "opus" &&
+        av_probe_input_format(ProbeData::new(data)).0 is Some(Flac) {
+        native_flac_to_ogg(data)
       } else {
         Err(
-          "remux: Ogg output supports only MP4, Matroska, FLV, MPEG-TS or Ogg input",
+          "remux: Ogg output supports only MP4, Matroska, FLV, MPEG-TS, Ogg or FLAC input",
         )
       }
-  other => Err("remux: unsupported output format '\{other}'")
+    other => Err("remux: unsupported output format '\{other}'")
   }
 }

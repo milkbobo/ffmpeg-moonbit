@@ -51,12 +51,13 @@ fn mpeg4_test_push_start(out : Array[Byte], code : Int) -> Unit {
 
 ///|
 fn mpeg4_test_vol_payload(
-  width : Int,
-  height : Int,
+  width : Int32,
+  height : Int32,
   vol_control : Bool,
   low_delay : Bool,
-  res : Int,
-  vo_type : Int,
+  res : Int32,
+  vo_type : Int32,
+  resync_markers~ : Bool = false,
 ) -> Array[Byte] {
   let b = Mpeg4TestBits::new()
   b.put(0, 1) // random_accessible_vol
@@ -66,11 +67,7 @@ fn mpeg4_test_vol_payload(
   if vol_control {
     b.put(1, 1)
     b.put(1, 2) // 4:2:0
-    let ld = if low_delay {
-      1
-    } else {
-      0
-    }
+    let ld = if low_delay { 1 } else { 0 }
     b.put(ld, 1)
     b.put(0, 1) // no vbv parameters
   } else {
@@ -92,14 +89,17 @@ fn mpeg4_test_vol_payload(
   b.put(0, 1) // not_8_bit
   b.put(0, 1) // H.263 quantization
   b.put(1, 1) // complexity_estimation_disable
-  b.put(1, 1) // resync_marker_disabled
+  b.put(if resync_markers { 0 } else { 1 }, 1) // resync_marker_disabled
   b.put(0, 1) // data_partitioning
   b.put(0, 1) // scalability
   b.finish()
 }
 
 ///|
-fn mpeg4_test_i_vop_payload(qscale : Int) -> Array[Byte] {
+fn mpeg4_test_i_vop_payload(
+  qscale : Int32,
+  sliced~ : Bool = false,
+) -> Array[Byte] {
   let b = Mpeg4TestBits::new()
   b.put(0, 2) // I
   b.put(0, 1) // time_incr terminator
@@ -109,6 +109,23 @@ fn mpeg4_test_i_vop_payload(qscale : Int) -> Array[Byte] {
   b.put(1, 1) // vop_coded
   b.put(0, 3) // intra_dc_threshold index 0 => 99
   b.put(qscale, 5)
+  mpeg4_test_write_i_mb(b)
+  if sliced {
+    let stuffing = 8 - b.count
+    b.put((1 << (stuffing - 1)) - 1, stuffing)
+    b.put(1, 17) // I-VOP resync marker
+    b.put(1, 2) // First macroblock in the new slice.
+    b.put(3, 5) // Packet qscale.
+    b.put(0, 1) // No header extension.
+    for _ in 0..<3 {
+      mpeg4_test_write_i_mb(b)
+    }
+  }
+  b.finish()
+}
+
+///|
+fn mpeg4_test_write_i_mb(b : Mpeg4TestBits) -> Unit {
   // One 16x16 intra macroblock with DC-only, uncoded AC blocks.
   b.put(1, 1) // intra MCBPC symbol 0 (code 1, 1 bit)
   b.put(0, 1) // ac_pred = 0
@@ -119,7 +136,28 @@ fn mpeg4_test_i_vop_payload(qscale : Int) -> Array[Byte] {
   for _i in 0..<2 {
     b.put(3, 2) // chroma DC category 0
   }
-  b.finish()
+}
+
+///|
+test "MPEG-4 I-VOP resumes from a video packet inside a macroblock row" {
+  let decoder = Mpeg4Decoder::new()
+  let vol = mpeg4_test_vol_payload(
+    32,
+    32,
+    true,
+    true,
+    16,
+    1,
+    resync_markers=true,
+  )
+  let frames = decoder.decode(
+    mpeg4_test_stream(vol, mpeg4_test_i_vop_payload(1, sliced=true)),
+  )
+  assert_eq(decoder.errors, 0)
+  assert_eq(frames.length(), 1)
+  assert_eq(frames[0].width, 32)
+  assert_eq(frames[0].height, 32)
+  assert_true(mpeg4_test_all_equal(frames[0], 128))
 }
 
 ///|

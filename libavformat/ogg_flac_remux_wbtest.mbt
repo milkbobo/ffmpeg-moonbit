@@ -113,3 +113,45 @@ test "remux: Ogg FLAC output rejects non-FLAC and unsupported input" {
     Err("remux: FLV output supports Ogg Opus input only"),
   )
 }
+
+///|
+test "remux: native FLAC copies metadata spanning Ogg pages" {
+  let wav = wav_muxer_new(44100, 1, 16).unwrap()
+  wav.write_samples(Array::makei(5000, i => (i % 73 - 36) * 400)[:])
+  let audio = decode_audio_file(wav.finish())
+  let native = audio.to_flac(
+    bits=16,
+    tags=[("TITLE", "Ogg continuation")],
+    padding=65021,
+    write_seektable=true,
+  )
+  let (source, headers) = @format_decode.av_flac_open_with_metadata(native).unwrap()
+  assert_true(headers.any(header => header.length() == 65025))
+  let out = av_remux_to(native, output_format="oga").unwrap()
+  let ogg = av_ogg_flac_open(out).unwrap()
+  assert_eq(ogg.headers, [headers[1], headers[0], headers[2]])
+  assert_eq(ogg.tags, [("TITLE", "Ogg continuation")])
+  assert_eq(ogg.streaminfo, source.streaminfo)
+  assert_eq(ogg.total_samples, 5000L)
+  for i, frame in source.frames {
+    let start = frame.pos.to_int()
+    assert_eq(ogg.frames[i].data, native[start:start + frame.size].to_owned())
+  }
+  assert_eq(audio.samples(), decode_audio_file(out).samples())
+  assert_true(av_remux_to(out, output_format="OpUs") is Err(_))
+  let mkv = av_remux_to(out, output_format="matroska").unwrap()
+  assert_true(av_remux_to(mkv, output_format="opus") is Err(_))
+}
+
+///|
+test "remux: Matroska FLAC rejects discard padding before the final packet" {
+  let data = @libavutil.av_base64_decode(ogg_flac_b64, 1000000).unwrap()
+  let mkv = av_ogg_to_matroska(data).unwrap()
+  let source = av_matroska_open(mkv).unwrap()
+  assert_true(source.packets.length() > 1)
+  source.packets[0] = { ..source.packets[0], discard_padding: 1000000L, }
+  assert_eq(
+    matroska_to_ogg_flac(source),
+    Err("remux: Ogg FLAC output cannot preserve Matroska DiscardPadding"),
+  )
+}

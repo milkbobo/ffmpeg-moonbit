@@ -127,8 +127,8 @@ fn M4Pic::clean_intra_tables(self : M4Pic, mb_x : Int, mb_y : Int) -> Unit {
 fn Mpeg4Decoder::pred_motion(
   self : Mpeg4Decoder,
   pic : M4Pic,
-  block : Int,
-) -> (Int, Int) {
+  block : Int32,
+) -> (Int32, Int32) {
   let gw = pic.grid_w
   let x0 = self.mb_x * 2 + (block & 1)
   let y0 = self.mb_y * 2 + (block >> 1)
@@ -141,39 +141,39 @@ fn Mpeg4Decoder::pred_motion(
   }
   let mut px = 0
   let mut py = 0
+  let a_idx = (y0 + 1) * gw + x0
+  let b_idx = y0 * gw + (x0 + 1)
+  let c_idx = y0 * gw + (x0 + off + 1)
+  let ax = pic.mv_x[a_idx]
+  let ay = pic.mv_y[a_idx]
+  let cx = pic.mv_x[c_idx]
+  let cy = pic.mv_y[c_idx]
   if self.first_slice_line && block < 3 {
-    if block == 0 {
-      if self.mb_x == 0 {
-        px = 0
-        py = 0
+    if block == 2 {
+      let at_slice_start = self.mb_x == self.slice_mb_x
+      px = m4_mid_pred(if at_slice_start { 0 } else { ax }, pic.mv_x[b_idx], cx)
+      py = m4_mid_pred(if at_slice_start { 0 } else { ay }, pic.mv_y[b_idx], cy)
+    } else if block == 0 && self.mb_x == self.slice_mb_x {
+      px = 0
+      py = 0
+    } else if self.mb_x + 1 == self.slice_mb_x {
+      px = if block == 0 && self.mb_x == 0 {
+        cx
       } else {
-        let idx = (y0 + 1) * gw + x0
-        px = pic.mv_x[idx]
-        py = pic.mv_y[idx]
+        m4_mid_pred(ax, 0, cx)
       }
-    } else if block == 1 {
-      let idx = (y0 + 1) * gw + x0
-      px = pic.mv_x[idx]
-      py = pic.mv_y[idx]
+      py = if block == 0 && self.mb_x == 0 {
+        cy
+      } else {
+        m4_mid_pred(ay, 0, cy)
+      }
     } else {
-      let a_idx = (y0 + 1) * gw + x0
-      let mut ax = pic.mv_x[a_idx]
-      let mut ay = pic.mv_y[a_idx]
-      if self.mb_x == 0 {
-        ax = 0
-        ay = 0
-      }
-      let b_idx = y0 * gw + (x0 + 1)
-      let c_idx = y0 * gw + (x0 + off + 1)
-      px = m4_mid_pred(ax, pic.mv_x[b_idx], pic.mv_x[c_idx])
-      py = m4_mid_pred(ay, pic.mv_y[b_idx], pic.mv_y[c_idx])
+      px = ax
+      py = ay
     }
   } else {
-    let a_idx = (y0 + 1) * gw + x0
-    let b_idx = y0 * gw + (x0 + 1)
-    let c_idx = y0 * gw + (x0 + off + 1)
-    px = m4_mid_pred(pic.mv_x[a_idx], pic.mv_x[b_idx], pic.mv_x[c_idx])
-    py = m4_mid_pred(pic.mv_y[a_idx], pic.mv_y[b_idx], pic.mv_y[c_idx])
+    px = m4_mid_pred(ax, pic.mv_x[b_idx], cx)
+    py = m4_mid_pred(ay, pic.mv_y[b_idx], cy)
   }
   (px, py)
 }
@@ -213,8 +213,8 @@ fn Mpeg4Decoder::decode_motion(
 fn Mpeg4Decoder::pred_dc(
   self : Mpeg4Decoder,
   pic : M4Pic,
-  n : Int,
-) -> (Int, Int) {
+  n : Int32,
+) -> (Int32, Int32) {
   let mut a = 1024
   let mut b = 1024
   let mut c = 1024
@@ -235,12 +235,14 @@ fn Mpeg4Decoder::pred_dc(
       b = 1024
       c = 1024
     }
-    if n != 1 && self.mb_x == 0 {
+    if n != 1 && self.mb_x == self.slice_mb_x {
       b = 1024
       a = 1024
     }
   }
-  if self.mb_x == 0 && self.mb_y == 1 && (n == 0 || n == 4 || n == 5) {
+  if self.mb_x == self.slice_mb_x &&
+    self.mb_y == self.slice_mb_y + 1 &&
+    (n == 0 || n == 4 || n == 5) {
     b = 1024
   }
   let ab = if a - b < 0 { b - a } else { a - b }
@@ -1234,15 +1236,74 @@ fn Mpeg4Decoder::reconstruct_mb(
 }
 
 ///|
-fn Mpeg4Decoder::decode_mbs(
+/// Read a rectangular MPEG-4 video packet header at the next macroblock.
+/// Based on mpeg4_is_resync and ff_mpeg4_decode_video_packet_header.
+fn Mpeg4Decoder::read_video_packet(
   self : Mpeg4Decoder,
-  pic : M4Pic,
+  mb_bits : Int32,
 ) -> Bool {
+  let gb = self.gb
+  let stuffing = 8 - (gb.pos & 7)
+  let zeros = match self.pict_type {
+    1 => 16
+    2 => 15 + self.f_code
+    _ => 15 + self.f_code.max(self.b_code).max(2)
+  }
+  let prefix_bits = stuffing + zeros + 1
+  let prefix = (((1 << (stuffing - 1)) - 1) << (zeros + 1)) | 1
+  if gb.left() < prefix_bits + mb_bits + self.quant_precision + 1 ||
+    gb.peek(prefix_bits) != prefix {
+    return true
+  }
+  let start = gb.pos
+  gb.skip(prefix_bits)
+  let mb = gb.bits(mb_bits)
+  if mb != self.mb_y * self.mb_width + self.mb_x {
+    gb.set_pos(start)
+    return true
+  }
+  let qscale = gb.bits(self.quant_precision)
+  if gb.bit() != 0 {
+    while gb.left() > 0 && gb.bit() != 0 {
+
+    }
+    let timing_bits = self.time_increment_bits + 2
+    let motion_bits = (if self.pict_type != 1 { 3 } else { 0 }) +
+      (if self.pict_type == 3 { 3 } else { 0 })
+    if gb.left() < timing_bits + 5 + motion_bits {
+      return false
+    }
+    gb.skip(timing_bits + 5 + motion_bits)
+  }
+  if qscale != 0 {
+    self.set_qscale(qscale)
+  }
+  self.slice_mb_x = self.mb_x
+  self.slice_mb_y = self.mb_y
+  true
+}
+
+///|
+fn Mpeg4Decoder::decode_mbs(self : Mpeg4Decoder, pic : M4Pic) -> Bool {
+  let mut mb_bits = 0
+  let mut last_mb = self.mb_width * self.mb_height - 1
+  while last_mb > 0 {
+    mb_bits += 1
+    last_mb = last_mb >> 1
+  }
+  self.slice_mb_x = 0
+  self.slice_mb_y = 0
   for mb_y in 0..<self.mb_height {
     self.mb_y = mb_y
-    self.first_slice_line = mb_y == 0
     for mb_x in 0..<self.mb_width {
       self.mb_x = mb_x
+      if self.resync_markers &&
+        (mb_x != 0 || mb_y != 0) &&
+        !self.read_video_packet(mb_bits) {
+        return false
+      }
+      self.first_slice_line = mb_y == self.slice_mb_y ||
+        (mb_y == self.slice_mb_y + 1 && mb_x < self.slice_mb_x)
       if !self.decode_mb(pic) {
         return false
       }

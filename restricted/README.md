@@ -21,7 +21,7 @@
 | `format_shared` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 元数据、RIFF/MOV 标签表、RawVideo/Y4M 与文本字幕数据结构 |
 | `video_decode/h261`、`video_decode/h263` | 仅视频解码 | H.261、H.263（基线/H.263+ 常用模式）与 FLV1（Sorenson Spark）8-bit 4:2:0 解码，输出 yuv420p 平面 |
 | `video_decode/legacy` | 仅视频解码 | Cinepak（v1/v4 码本与矢量）、QuickTime Animation（QTRLE 1/2/4/8/16/24/32 bpp）、RPZA（RGB555 块）、SMC（PAL8 块）、Microsoft RLE（4/8/24 bpp）、Microsoft Video 1（8/16 bpp）、TechSmith TSCC/Camtasia（zlib + MS RLE，8/16/24/32 bpp）、QuickTime 8BPS（8/24/32 bpp 平面 RGB），输出 rgb24 |
-| `video_decode/mpeg4` | 仅视频解码 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile 常用子集）：VOL/VOP、I/P/B、MPEG/H.263 量化、DC/AC 预测、16x16/8x8 MC、B direct，输出 yuv420p |
+| `video_decode/mpeg4` | 仅视频解码 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile 常用子集）：VOL/VOP、视频包重同步、I/P/B、MPEG/H.263 量化、DC/AC 预测、16x16/8x8 MC、B direct，输出 yuv420p |
 | `video_decode/dv` | 仅视频解码 | DV/DVCPRO（DV25/DV50/DV100）：全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与多级 DV 位流池 |
 | `video_decode/theora` | 仅视频解码 | Theora（8-bit yuv420p/yuv422p/yuv444p）与 On2 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；拒绝 VP4 与 10-bit Theora |
 | `video_decode/wmv` | 仅视频解码 | Microsoft MPEG-4 v1/v2/v3（MSMPEG4/DivX 3）、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P、DC/AC 预测、半像素/四分之一像素 mspel MC、WMV2 8x4/4x8 ABT 与可选环路滤波；未移植 IntraX8（j_type） |

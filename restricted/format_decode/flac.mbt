@@ -1,4 +1,5 @@
 // Moved to the restricted format_decode package on 2026-12-08.
+
 ///|
 /// Native FLAC metadata and frame index (FFmpeg flacdec.c / flac_parser.c).
 pub(all) struct FlacDemux {
@@ -35,6 +36,23 @@ pub fn flac_streaminfo_payload(extra : Bytes) -> Bytes? {
 /// Open a native `fLaC` stream, retaining the STREAMINFO payload and one
 /// byte range per CRC-checked frame. Timestamps use PCM sample units.
 pub fn av_flac_open(data : Bytes) -> Result[FlacDemux, String] {
+  flac_open(data, None)
+}
+
+///|
+/// Open native FLAC and retain its metadata blocks for stream-copy.
+pub fn av_flac_open_with_metadata(
+  data : Bytes,
+) -> Result[(FlacDemux, Array[Bytes]), String] {
+  let headers = []
+  flac_open(data, Some(headers)).map(track => (track, headers))
+}
+
+///|
+fn flac_open(
+  data : Bytes,
+  headers : Array[Bytes]?,
+) -> Result[FlacDemux, String] {
   let mut pos = 0
   while probe_id3v2_match_at(data, pos) {
     let size = probe_id3v2_tag_len_at(data, pos)
@@ -68,6 +86,9 @@ pub fn av_flac_open(data : Bytes) -> Result[FlacDemux, String] {
     pos += 4
     if length > data.length() - pos {
       return Err("flac: truncated metadata block")
+    }
+    if headers is Some(blocks) {
+      blocks.push(data[pos - 4:pos + length].to_owned())
     }
     pos += length
   }

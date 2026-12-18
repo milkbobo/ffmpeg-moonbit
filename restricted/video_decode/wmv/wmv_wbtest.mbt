@@ -311,3 +311,18 @@ test "wmv1: P frame with zero motion and no residual copies the reference" {
   assert_true(wmv_test_all_128(frames[0].data))
   assert_eq(dec.error_count(), 0)
 }
+///|
+test "WMV motion VLC tables preserve the escape code positions" {
+  let decoder = WmvDecoder::new_wmv1(16, 16)
+  for table, escape_length in [8, 4] {
+    let bits = WmvTestBits::new()
+    let escape = if table == 0 { 0 } else { 0xB }
+    bits.put(escape, escape_length)
+    bits.put(35, 6)
+    bits.put(30, 6)
+    decoder.mv_table_index = table
+    decoder.gb = WmvBits::new(bits.to_bytes())
+    assert_eq(decoder.decode_motion_msmp4(4, 1), Some((7, -1)))
+    assert_eq(decoder.gb.pos, escape_length + 12)
+  }
+}

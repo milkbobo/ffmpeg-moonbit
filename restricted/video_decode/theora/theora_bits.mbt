@@ -105,7 +105,7 @@ priv struct Vlc {
 
 ///|
 fn Vlc::new() -> Vlc {
-  { c0: [-1], c1: [-1], sym: [-1] }
+  { c0: [-1], c1: [-1], sym: [vlc_invalid] }
 }
 
 ///|
@@ -117,7 +117,7 @@ fn Vlc::add_leaf(
 ) -> Bool {
   let mut node = 0
   for i in 0..<len {
-    if self.sym[node] != -1 {
+    if self.sym[node] != vlc_invalid {
       return false
     }
     let bit = ((code >> (len - 1 - i)) & 1UL).to_int()
@@ -126,7 +126,7 @@ fn Vlc::add_leaf(
       let nn = self.sym.length()
       self.c0.push(-1)
       self.c1.push(-1)
-      self.sym.push(-1)
+      self.sym.push(vlc_invalid)
       if bit == 0 {
         self.c0[node] = nn
       } else {
@@ -137,7 +137,7 @@ fn Vlc::add_leaf(
       node = next
     }
   }
-  if self.sym[node] != -1 {
+  if self.sym[node] != vlc_invalid {
     return false
   }
   self.sym[node] = symbol
@@ -149,7 +149,7 @@ fn Vlc::decode(self : Vlc, gb : TheoraBits) -> Int {
   let mut node = 0
   for _ in 0..<32 {
     let s = self.sym[node]
-    if s >= 0 {
+    if s != vlc_invalid {
       return s
     }
     let b = gb.bit()
@@ -160,7 +160,7 @@ fn Vlc::decode(self : Vlc, gb : TheoraBits) -> Int {
     node = next
   }
   let s = self.sym[node]
-  if s >= 0 {
+  if s != vlc_invalid {
     s
   } else {
     vlc_invalid

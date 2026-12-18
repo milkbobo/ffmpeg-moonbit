@@ -196,6 +196,9 @@ pub struct Mpeg4Decoder {
   priv mut c_dc_scale : Int
   priv mut mb_x : Int
   priv mut mb_y : Int
+  priv mut resync_markers : Bool
+  priv mut slice_mb_x : Int
+  priv mut slice_mb_y : Int
   priv mut first_slice_line : Bool
   priv mut mb_intra : Bool
   priv mut ac_pred : Bool
@@ -269,6 +272,9 @@ pub fn Mpeg4Decoder::new() -> Mpeg4Decoder {
     c_dc_scale: 8,
     mb_x: 0,
     mb_y: 0,
+    resync_markers: false,
+    slice_mb_x: 0,
+    slice_mb_y: 0,
     first_slice_line: true,
     mb_intra: false,
     ac_pred: false,
@@ -565,7 +571,7 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
       }
     }
   }
-  ignore(gb.bit()) // resync_marker_disabled
+  self.resync_markers = gb.bit() == 0
   self.data_partitioning = gb.bit() != 0
   if self.data_partitioning {
     ignore(gb.bit()) // rvlc
