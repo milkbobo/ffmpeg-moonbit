@@ -96,6 +96,14 @@ fn asf_parse_stream_properties(
       "wmv1"
     } else if tag_bytes == b"WMV2"[:] {
       "wmv2"
+    } else if tag_bytes == b"MP42"[:] || tag_bytes == b"DIV2"[:] {
+      "msmpeg4v2"
+    } else if tag_bytes == b"MP43"[:] ||
+      tag_bytes == b"DIV3"[:] ||
+      tag_bytes == b"DIV4"[:] ||
+      tag_bytes == b"DIV5"[:] ||
+      tag_bytes == b"DIV6"[:] {
+      "msmpeg4v3"
     } else {
       return None
     }

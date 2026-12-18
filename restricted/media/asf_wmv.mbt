@@ -11,12 +11,16 @@ pub fn wmv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let file = asf_parse_file(data)
   let video_tracks : Array[AsfWmaTrack] = []
   for t in file.tracks {
-    if t.is_video && (t.codec == "wmv1" || t.codec == "wmv2") {
+    if t.is_video &&
+      (t.codec == "wmv1" ||
+      t.codec == "wmv2" ||
+      t.codec == "msmpeg4v2" ||
+      t.codec == "msmpeg4v3") {
       video_tracks.push(t)
     }
   }
   guard !video_tracks.is_empty() else {
-    fail("restricted: ASF file has no WMV1/WMV2 video stream")
+    fail("restricted: ASF file has no supported video stream")
   }
   let packets = asf_collect_packets(data, file, video_tracks)
   let track = video_tracks[0]
@@ -25,7 +29,7 @@ pub fn wmv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   }
   let decoder = if track.codec == "wmv1" {
     @wmv.WmvDecoder::new_wmv1(track.width, track.height)
-  } else {
+  } else if track.codec == "wmv2" {
     guard track.extradata.length() >= 4 else {
       fail("restricted: ASF WMV2 stream has no extradata")
     }
@@ -35,6 +39,10 @@ pub fn wmv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
       fail("restricted: ASF WMV2 extradata is invalid")
     }
     d
+  } else if track.codec == "msmpeg4v2" {
+    @wmv.WmvDecoder::new_msmpeg4v2(track.width, track.height)
+  } else {
+    @wmv.WmvDecoder::new_msmpeg4v3(track.width, track.height)
   }
   let frames : Array[Bytes] = []
   for pkt in packets {
