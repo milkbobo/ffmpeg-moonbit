@@ -225,3 +225,44 @@ test "Ogg audio helpers reject invalid input" {
     _ => fail("wav_to_ogg_vorbis accepted a mono WAV")
   }
 }
+
+
+///|
+test "Ogg Vorbis remux preserves packets and can replace tags" {
+  let frames = 3000
+  let input = ogg_test_tone16(frames)
+  let wav = ogg_test_wav(ogg_test_pack_s16(input), 2, 44100, 16)
+  let ogg = wav_to_ogg_vorbis(wav)
+  let stream = require(@format_decode.av_ogg_vorbis_open(ogg))
+  let remux = ogg_vorbis_remux(ogg, None)
+  let back = require(@format_decode.av_ogg_vorbis_open(remux))
+  assert_eq(back.channels, 2)
+  assert_eq(back.sample_rate, 44100)
+  assert_eq(back.total_samples, 3000L)
+  assert_eq(back.packets.length(), stream.packets.length())
+  for i, packet in stream.packets {
+    assert_eq(back.packets[i].data, packet.data)
+  }
+  assert_eq(back.id_header, stream.id_header)
+  assert_eq(back.comment_header, stream.comment_header)
+  assert_eq(back.setup_header, stream.setup_header)
+  let decoded = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(ogg)))
+  let decoded_back = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(remux)))
+  assert_eq(decoded_back.samples.to_owned(), decoded.samples.to_owned())
+  let tagged = ogg_vorbis_remux(ogg, Some([("TITLE", "Clip"), ("ARTIST", "Band")]))
+  let tagged_stream = require(@format_decode.av_ogg_vorbis_open(tagged))
+  assert_eq(tagged_stream.tags.length(), 2)
+  assert_eq(tagged_stream.tags[0].0, "TITLE")
+  assert_eq(tagged_stream.tags[0].1, "Clip")
+  assert_eq(tagged_stream.tags[1].0, "ARTIST")
+  assert_eq(tagged_stream.tags[1].1, "Band")
+  let tagged_pcm = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(tagged)))
+  assert_eq(tagged_pcm.samples.to_owned(), decoded.samples.to_owned())
+  let cleared = ogg_vorbis_remux(ogg, Some([]))
+  assert_eq(require(@format_decode.av_ogg_vorbis_open(cleared)).tags.length(), 0)
+  try ogg_vorbis_remux(b"junk", None) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Ogg Vorbis input to be rejected")
+  }
+}

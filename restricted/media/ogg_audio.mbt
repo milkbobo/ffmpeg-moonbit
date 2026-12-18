@@ -259,3 +259,65 @@ pub fn wav_to_ogg_vorbis(data : Bytes) -> Bytes raise {
   }
   mux.finish()
 }
+
+
+///|
+/// Rewrite a single-stream Ogg Vorbis file through the restricted Ogg Vorbis
+/// muxer. With `tags=None` the original comment header bytes are preserved
+/// verbatim; `Some(tags)` rebuilds the comment header from the given Vorbis
+/// comment pairs. The identification and setup headers, serial and every
+/// audio packet (with its sample duration) are copied in order.
+pub fn ogg_vorbis_remux(
+  data : Bytes,
+  tags : Array[(String, String)]?,
+) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_vorbis_open(data))
+  guard !stream.packets.is_empty() && stream.total_samples > 0L else {
+    fail("restricted: Ogg Vorbis stream has no presentation samples")
+  }
+  guard stream.packets.length() > 1 else {
+    fail("restricted: Ogg Vorbis stream has too few packets")
+  }
+  let samples : Array[Int32] = Array::make(stream.packets.length(), 0)
+  let mut raw_total = 0L
+  for i = 1; i < stream.packets.length(); i = i + 1 {
+    let block = stream.packets[i].duration + stream.packets[i].end_trim
+    guard block > 0 else {
+      fail("restricted: Ogg Vorbis packet has an invalid duration")
+    }
+    samples[i] = block
+    raw_total += block.to_int64()
+  }
+  let trim = raw_total - stream.total_samples
+  let last = stream.packets.length() - 1
+  guard trim >= 0L && trim <= samples[last].to_int64() else {
+    fail("restricted: Ogg Vorbis end trim exceeds the final packet")
+  }
+  samples[last] = (samples[last].to_int64() - trim).to_int()
+  let mux = match tags {
+    Some(value) =>
+      require(
+        @format_encode.ogg_vorbis_muxer_new(
+          stream.id_header,
+          stream.comment_header,
+          stream.setup_header,
+          serial=stream.serial,
+          tags=value,
+        ),
+      )
+    None =>
+      require(
+        @format_encode.ogg_vorbis_muxer_new(
+          stream.id_header,
+          stream.comment_header,
+          stream.setup_header,
+          serial=stream.serial,
+          preserve_comment=true,
+        ),
+      )
+  }
+  for i, packet in stream.packets {
+    mux.write_packet(packet.data, samples[i])
+  }
+  mux.finish()
+}

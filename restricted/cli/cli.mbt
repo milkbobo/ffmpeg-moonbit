@@ -61,6 +61,7 @@ pub fn run() -> Unit raise {
       println("restricted md5 INPUT")
       println("restricted crc32 INPUT")
       println("restricted ogg-vorbis-to-wav INPUT.ogg OUTPUT.wav")
+     println("restricted ogg-vorbis-remux INPUT.ogg OUTPUT.ogg [KEY=VALUE ...]")
       println("restricted mpeg-audio-to-wav INPUT.mp3 OUTPUT.wav")
       println("restricted wav-to-flac INPUT.wav OUTPUT.flac")
      println("restricted flac-set-tags INPUT.flac OUTPUT.flac [KEY=VALUE ...]")
@@ -236,6 +237,27 @@ pub fn run() -> Unit raise {
       )
     [_, "ogg-vorbis-to-wav", input, output] =>
       @fs.write_bytes_to_file(output, @media.ogg_vorbis_to_wav(@fs.read_file_to_bytes(input)))
+    [_, "ogg-vorbis-remux", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("ogg-vorbis-remux: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.ogg_vorbis_remux(
+          @fs.read_file_to_bytes(input),
+          if tags.is_empty() {
+            None
+          } else {
+            Some(tags)
+          },
+        ),
+      )
+    }
     [_, "mpeg-audio-to-wav", input, output] =>
       @fs.write_bytes_to_file(
         output, @media.mpeg_audio_to_wav(@fs.read_file_to_bytes(input)),
