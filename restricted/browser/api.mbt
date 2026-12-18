@@ -1486,3 +1486,11 @@ pub fn ff_image2_split(data : String, codec : String) -> String {
   }
   frames_output(info, frames)
 }
+
+///|
+#export_name("ff_flac_to_ogg_flac")
+pub fn ff_flac_to_ogg_flac(data : String) -> String {
+  tool_output(@media.flac_to_ogg_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

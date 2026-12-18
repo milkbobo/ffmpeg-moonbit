@@ -266,3 +266,43 @@ test "Ogg Vorbis remux preserves packets and can replace tags" {
     _ => fail("expected malformed Ogg Vorbis input to be rejected")
   }
 }
+
+///|
+test "flac_to_ogg_flac stream-copies frames and metadata" {
+  let frames = 3000
+  let input = ogg_test_tone16(frames)
+  let wav = ogg_test_wav(ogg_test_pack_s16(input), 2, 44100, 16)
+  let flac = wav_to_flac(wav)
+  let tagged = flac_set_tags(flac, [("TITLE", "Song"), ("ARTIST", "Band")])
+  let ogg = flac_to_ogg_flac(tagged)
+  assert_true(ogg.has_prefix(b"OggS"))
+  let stream = require(@format_decode.av_ogg_flac_open(ogg))
+  assert_eq(stream.channels, 2)
+  assert_eq(stream.sample_rate, 44100)
+  assert_eq(stream.total_samples, 3000L)
+  let mut title = ""
+  let mut artist = ""
+  for pair in stream.tags {
+    match pair.0 {
+      "TITLE" => title = pair.1
+      "ARTIST" => artist = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Song")
+  assert_eq(artist, "Band")
+  let orig = require(@wav.pcm_wav_read(wav))
+  let decoded = require(@wav.pcm_wav_read(ogg_flac_to_wav(ogg)))
+  assert_eq(decoded.samples.to_owned(), orig.samples.to_owned())
+  // A bare FLAC without metadata blocks still gets a comment block.
+  let bare = flac_set_tags(flac, [])
+  let ogg2 = flac_to_ogg_flac(bare)
+  assert_eq(require(@format_decode.av_ogg_flac_open(ogg2)).tags.length(), 0)
+  let decoded2 = require(@wav.pcm_wav_read(ogg_flac_to_wav(ogg2)))
+  assert_eq(decoded2.samples.to_owned(), orig.samples.to_owned())
+  try flac_to_ogg_flac(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed FLAC input to be rejected")
+  }
+}

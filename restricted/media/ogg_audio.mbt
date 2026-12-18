@@ -321,3 +321,53 @@ pub fn ogg_vorbis_remux(
   }
   mux.finish()
 }
+
+///|
+/// Stream-copy a native FLAC file into Ogg FLAC (RFC 5334 mapping) without
+/// re-encoding: STREAMINFO, all metadata blocks (Vorbis comments ordered
+/// first, with the last-block flag rewritten) and every CRC-checked audio
+/// frame are preserved. If the input has no metadata blocks, an empty
+/// VORBIS_COMMENT block is added.
+pub fn flac_to_ogg_flac(data : Bytes) -> Bytes raise {
+  let (track, raw_headers) = require(
+    @format_decode.av_flac_open_with_metadata(data),
+  )
+  guard !track.frames.is_empty() else {
+    fail("restricted: FLAC stream has no frames")
+  }
+  let headers : Array[Bytes] = []
+  for header in raw_headers {
+    headers.push(header)
+  }
+  if headers.is_empty() {
+    let body = @format_shared.vorbis_comment_body("moonbit", [])
+    let comment : Array[Byte] = [b'\x84']
+    let size = body.length()
+    comment.push(((size >> 16) & 0xFF).to_byte())
+    comment.push(((size >> 8) & 0xFF).to_byte())
+    comment.push((size & 0xFF).to_byte())
+    comment.append(body)
+    headers.push(Bytes::from_array(comment))
+  }
+  let ordered : Array[Bytes] = headers.filter(header => (header[0].to_int() & 0x7F) == 4)
+  ordered.append(headers.filter(header => (header[0].to_int() & 0x7F) != 4))
+  for i, header in ordered {
+    let flags = (header[0].to_int() & 0x7F) |
+      (if i + 1 == ordered.length() { 0x80 } else { 0 })
+    if flags != header[0].to_int() {
+      let updated : Array[Byte] = [flags.to_byte()]
+      updated.append(header[1:].to_array())
+      ordered[i] = Bytes::from_array(updated)
+    }
+  }
+  let mux = require(
+    @format_encode.ogg_flac_muxer_new(
+      track.streaminfo, ordered, track.total_samples,
+    ),
+  )
+  for frame in track.frames {
+    let start = frame.pos.to_int()
+    require(mux.write_packet(data[start:start + frame.size].to_owned()))
+  }
+  mux.finish()
+}

@@ -75,6 +75,7 @@ pub fn run() -> Unit raise {
       println("restricted encode-gif WIDTH HEIGHT LOOP_COUNT DELAYS INPUT.rgba OUTPUT.gif")
       println("restricted ogg-flac-to-wav INPUT.oga OUTPUT.wav")
       println("restricted wav-to-ogg-flac INPUT.wav OUTPUT.oga")
+     println("restricted flac-to-ogg-flac INPUT.flac OUTPUT.oga")
       println("restricted ogg-speex-to-wav INPUT.spx OUTPUT.wav")
       println("restricted wav-to-ogg-vorbis INPUT.wav OUTPUT.ogg")
       println("restricted w64-to-wav INPUT.w64 OUTPUT.wav")
@@ -327,6 +328,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_ogg_flac(@fs.read_file_to_bytes(input)),
+      )
+    [_, "flac-to-ogg-flac", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.flac_to_ogg_flac(@fs.read_file_to_bytes(input)),
       )
     [_, "ogg-speex-to-wav", input, output] =>
       @fs.write_bytes_to_file(

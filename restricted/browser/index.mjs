@@ -353,6 +353,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToOggFlac(input) {
       return decodeMediaBytes(media.call("wav_to_ogg_flac", bytes(input)).data);
     },
+    flacToOggFlac(input) {
+      return decodeMediaBytes(media.call("flac_to_ogg_flac", bytes(input)).data);
+    },
     oggSpeexToWav(input) {
       return decodeMediaBytes(media.call("ogg_speex_to_wav", bytes(input)).data);
     },
