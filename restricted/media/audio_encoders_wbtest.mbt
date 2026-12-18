@@ -185,4 +185,29 @@ test "swf muxer: encodes wav to mp3 swf and decodes back" {
   } noraise {
     _ => fail("expected 16 kHz SWF rejection")
   }
+}///|
+test "mp3 tagging: info frame and id3 tags keep decoded PCM identical" {
+  let samples : Array[Int32] = []
+  for i in 0..<3000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let raw = wav_to_mp3(wav, 128000)
+  let tagged = wav_to_mp3_tagged(
+    wav, 128000, true, "My Title", "My Artist", "My Album",
+  )
+  assert_true(tagged.has_prefix(b"ID3"))
+  let mut found_info = false
+  for i in 0..<(tagged.length() - 4) {
+    if tagged[i:i + 4] == b"Info"[:] {
+      found_info = true
+    }
+  }
+  assert_true(found_info)
+  assert_eq(mpeg_audio_to_wav(tagged), mpeg_audio_to_wav(raw))
+  let tags = @format_shared.id3v2_read_tags(tagged).unwrap()
+  assert_eq(tags.length(), 3)
+  assert_eq(tags[0], ("title", "My Title"))
+  assert_eq(tags[1], ("artist", "My Artist"))
+  assert_eq(tags[2], ("album", "My Album"))
 }

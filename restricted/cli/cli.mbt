@@ -124,6 +124,7 @@ pub fn run() -> Unit raise {
       println("restricted wsd-to-wav INPUT.wsd OUTPUT.wav")
       println("restricted sds-to-wav INPUT.sds OUTPUT.wav")
       println("restricted wav-to-mp3 BIT_RATE INPUT.wav OUTPUT.mp3")
+      println("restricted wav-to-mp3-tagged BIT_RATE XING TITLE ARTIST ALBUM INPUT.wav OUTPUT.mp3")
       println("restricted wav-to-mp2 BIT_RATE INPUT.wav OUTPUT.mp2")
       println("restricted mlp-to-wav INPUT.mlp OUTPUT.wav")
       println("restricted truehd-to-wav INPUT.thd OUTPUT.wav")
@@ -821,6 +822,30 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.apc_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mp3-tagged", bit_rate, xing, title, artist, album, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mp3_tagged(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bit_rate).to_int(),
+          xing != "0",
+          if title == "-" {
+            ""
+          } else {
+            title
+          },
+          if artist == "-" {
+            ""
+          } else {
+            artist
+          },
+          if album == "-" {
+            ""
+          } else {
+            album
+          },
+        ),
       )
     [_, "wav-to-ircam", codec, input, output] =>
       @fs.write_bytes_to_file(

@@ -358,4 +358,150 @@ pub fn wav_to_swf(
     packets.push(tail)
   }
   require(@format_encode.av_swf_mux(rate, channels, packets, avm2=avm2))
+}///|
+/// Parse a 4-byte MPEG Layer III header and return
+/// `(frame_size, mono, mpeg1)`.
+fn mp3_tag_parse_header(hdr : Bytes) -> (Int, Bool, Bool) raise {
+  guard hdr.length() >= 4 && hdr[0].to_int() == 0xff &&
+    (hdr[1].to_int() & 0xe0) == 0xe0 else {
+    fail("restricted: invalid MP3 frame sync")
+  }
+  let b1 = hdr[1].to_int()
+  let b2 = hdr[2].to_int()
+  let b3 = hdr[3].to_int()
+  let ver = (b1 >> 3) & 3
+  let layer = (b1 >> 1) & 3
+  guard ver != 1 && layer == 1 else {
+    fail("restricted: unsupported MP3 frame header")
+  }
+  let br_idx = (b2 >> 4) & 15
+  let sr_idx = (b2 >> 2) & 3
+  guard br_idx >= 1 && br_idx <= 14 && sr_idx != 3 else {
+    fail("restricted: invalid MP3 frame header")
+  }
+  let pad = (b2 >> 1) & 1
+  let mode = (b3 >> 6) & 3
+  let mono = mode == 3
+  let br_m1 : FixedArray[Int] = [
+    0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0,
+  ]
+  let br_m2 : FixedArray[Int] = [
+    0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0,
+  ]
+  let base_rates : FixedArray[Int] = [44100, 48000, 32000]
+  let kbps = if ver == 3 { br_m1[br_idx] } else { br_m2[br_idx] }
+  let base = base_rates[sr_idx]
+  let rate = if ver == 3 {
+    base
+  } else if ver == 2 {
+    base / 2
+  } else {
+    base / 4
+  }
+  let frame_size = if ver == 3 {
+    144 * kbps * 1000 / rate + pad
+  } else {
+    72 * kbps * 1000 / rate + pad
+  }
+  (frame_size, mono, ver == 3)
+}
+
+///|
+fn mp3_tag_be32(out : Array[Byte], v : Int) -> Unit {
+  out.push(((v >> 24) & 0xff).to_byte())
+  out.push(((v >> 16) & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+  out.push((v & 0xff).to_byte())
+}
+
+///|
+/// Prepend a CBR Xing/Info metadata frame to a raw MP3 elementary stream.
+fn mp3_add_info_frame(raw : Bytes) -> Bytes raise {
+  guard raw.length() >= 4 else { fail("restricted: MP3 stream is empty") }
+  let (frame_size, mono, mpeg1) = mp3_tag_parse_header(raw)
+  let mut pos = 0
+  let mut frames = 0
+  while pos < raw.length() {
+    guard pos + 4 <= raw.length() else {
+      fail("restricted: truncated MP3 frame")
+    }
+    let (sz, _, _) = mp3_tag_parse_header(raw[pos:pos + 4].to_owned())
+    guard sz > 0 && pos + sz <= raw.length() else {
+      fail("restricted: truncated MP3 frame payload")
+    }
+    frames += 1
+    pos += sz
+  }
+  guard frames > 0 && pos == raw.length() else {
+    fail("restricted: malformed MP3 frame sequence")
+  }
+  let side = if mpeg1 {
+    if mono {
+      17
+    } else {
+      32
+    }
+  } else if mono {
+    9
+  } else {
+    17
+  }
+  let info_off = 4 + side
+  guard frame_size >= info_off + 120 else {
+    fail("restricted: MP3 frame too small for Info header")
+  }
+  let out : Array[Byte] = []
+  for i in 0..<4 {
+    out.push(raw[i])
+  }
+  while out.length() < info_off {
+    out.push((0).to_byte())
+  }
+  for c in "Info" {
+    out.push(c.to_int().to_byte())
+  }
+  mp3_tag_be32(out, 0x0f)
+  mp3_tag_be32(out, frames)
+  mp3_tag_be32(out, frame_size + raw.length())
+  for i in 0..<100 {
+    out.push((255 * i / 100).to_byte())
+  }
+  mp3_tag_be32(out, 0)
+  while out.length() < frame_size {
+    out.push((0).to_byte())
+  }
+  for b in raw {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Encode a mono/stereo WAV as MP3 with optional ID3v2.4 tags (title, artist,
+/// album) and a leading CBR Info frame (`xing = true`). With `xing` false
+/// and empty tags this is identical to `wav_to_mp3`.
+pub fn wav_to_mp3_tagged(
+  data : Bytes,
+  bit_rate : Int32,
+  xing : Bool,
+  title : String,
+  artist : String,
+  album : String,
+) -> Bytes raise {
+  let raw = wav_to_mp3(data, bit_rate)
+  let mut out = if xing { mp3_add_info_frame(raw) } else { raw }
+  let tags : Array[(String, String)] = []
+  if !title.is_empty() {
+    tags.push(("title", title))
+  }
+  if !artist.is_empty() {
+    tags.push(("artist", artist))
+  }
+  if !album.is_empty() {
+    tags.push(("album", album))
+  }
+  if !tags.is_empty() {
+    out = require(@format_shared.id3v2_add_tags(out, tags))
+  }
+  out
 }

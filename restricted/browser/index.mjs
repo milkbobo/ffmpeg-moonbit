@@ -465,11 +465,11 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     adpcmWavToWav(input) {
       return decodeMediaBytes(media.call("adpcm_wav_to_wav", bytes(input)).data);
     },
-    wavToMp3(input, { bitRate = 128000 } = {}) {
+    wavToMp3(input, { bitRate = 128000, xing = false, title = "", artist = "", album = "" } = {}) {
       if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
         throw new RangeError("bitRate must be a positive 32-bit integer");
       }
-      return decodeMediaBytes(media.call("wav_to_mp3", bytes(input), bitRate).data);
+      return decodeMediaBytes(media.call("wav_to_mp3_tagged", bytes(input), bitRate, xing ? 1 : 0, String(title), String(artist), String(album)).data);
     },
     wavToMp2(input, { bitRate = 192000 } = {}) {
       if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
