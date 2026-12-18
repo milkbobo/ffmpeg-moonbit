@@ -559,3 +559,73 @@ test "encode_image exposes JPEG quality and rejects out-of-range values" {
     _ => fail("expected JPEG quality 101 rejection")
   }
 }
+
+///|
+test "mjpeg_decode_frames splits concatenated JPEG frames and rejects changes" {
+  let pixels1 = Bytes::makei(16 * 16 * 3, i => ((i * 37 + 11) & 255).to_byte())
+  let pixels2 = Bytes::makei(16 * 16 * 3, i => ((i * 53 + 29) & 255).to_byte())
+  let jpg1 = encode_image("jpeg", "rgb24", 16, 16, pixels1, quality=85)
+  let jpg2 = encode_image("jpeg", "rgb24", 16, 16, pixels2, quality=60)
+  let (single_info, single_frames) = mjpeg_decode_frames(jpg1)
+  guard single_info is {
+    "format": "mjpeg",
+    "codec": "mjpeg",
+    "width": Number(sw, ..),
+    "height": Number(sh, ..),
+    "pixel_format": String(spf),
+    "frame_count": Number(sn, ..),
+    ..
+  } else {
+    fail("unexpected single-frame MJPEG info")
+  }
+  assert_eq(sw.to_int(), 16)
+  assert_eq(sh.to_int(), 16)
+  assert_eq(sn.to_int(), 1)
+  let (_, p1) = decode(jpg1)
+  assert_eq(single_frames[0], p1.to_owned())
+  let (info, frames) = mjpeg_decode_frames(jpg1 + jpg2)
+  guard info is {
+    "format": "mjpeg",
+    "codec": "mjpeg",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": String(pf),
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected MJPEG info")
+  }
+  assert_eq(w.to_int(), 16)
+  assert_eq(h.to_int(), 16)
+  assert_eq(pf, spf)
+  assert_eq(n.to_int(), 2)
+  assert_eq(frames.length(), 2)
+  let (_, p2) = decode(jpg2)
+  assert_eq(frames[0], p1.to_owned())
+  assert_eq(frames[1], p2.to_owned())
+  // Dimension change between pictures is rejected.
+  let small = encode_image(
+    "jpeg", "rgb24", 8, 8, Bytes::makei(8 * 8 * 3, i => (i & 255).to_byte()),
+  )
+  try mjpeg_decode_frames(jpg1 + small) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MJPEG dimension change rejection")
+  }
+  // Junk, empty and truncated pictures are rejected.
+  try mjpeg_decode_frames(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MJPEG rejection")
+  }
+  try mjpeg_decode_frames(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MJPEG rejection")
+  }
+  try mjpeg_decode_frames(jpg1[:jpg1.length() / 2].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated MJPEG rejection")
+  }
+}

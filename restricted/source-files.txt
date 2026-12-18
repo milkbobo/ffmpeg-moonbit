@@ -531,3 +531,4 @@ restricted/video_decode/legacy/vqa.mbt
 restricted/media/oma_audio.mbt
 restricted/media/oma_audio_wbtest.mbt
 restricted/media/mkv_audio.mbt
+restricted/media/mjpeg_video.mbt

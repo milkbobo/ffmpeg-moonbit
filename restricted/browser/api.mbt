@@ -1706,3 +1706,11 @@ pub fn ff_wsvqa_decode_frames(data : String) -> String {
   }
   frames_output(info, frames)
 }
+///|
+#export_name("ff_mjpeg_decode_frames")
+pub fn ff_mjpeg_decode_frames(data : String) -> String {
+  let (info, frames) = @media.mjpeg_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}
