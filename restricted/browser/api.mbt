@@ -1199,3 +1199,17 @@ pub fn ff_msnsiren_to_wav(data : String) -> String {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_ra144_to_wav")
+pub fn ff_ra144_to_wav(data : String, sample_rate : Int32) -> String {
+  tool_output(@media.ra144_to_wav(media_bytes(data), sample_rate)) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_ra288_to_wav")
+pub fn ff_ra288_to_wav(data : String, sample_rate : Int32) -> String {
+  tool_output(@media.ra288_to_wav(media_bytes(data), sample_rate)) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}

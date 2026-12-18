@@ -132,6 +132,18 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     msnsirenToWav(input) {
       return decodeMediaBytes(media.call("msnsiren_to_wav", bytes(input)).data);
     },
+    ra144ToWav(input, { sampleRate = 8000 } = {}) {
+      if (!Number.isInteger(sampleRate) || sampleRate <= 0 || sampleRate > 0x7fffffff) {
+        throw new RangeError("sampleRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("ra144_to_wav", bytes(input), sampleRate).data);
+    },
+    ra288ToWav(input, { sampleRate = 8000 } = {}) {
+      if (!Number.isInteger(sampleRate) || sampleRate <= 0 || sampleRate > 0x7fffffff) {
+        throw new RangeError("sampleRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("ra288_to_wav", bytes(input), sampleRate).data);
+    },
     wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
       return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);
     },

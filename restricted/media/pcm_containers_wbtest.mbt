@@ -316,3 +316,16 @@ test "additional pcm containers: msnsiren rejects malformed input" {
     _ => fail("expected non-Siren WAV rejection")
   }
 }
+///|
+test "additional pcm containers: realaudio decoders reject malformed input" {
+  try ra144_to_wav(b"junk", 8000) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed RealAudio 14.4 rejection")
+  }
+  try ra288_to_wav(b"junk", 8000) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed RealAudio 28.8 rejection")
+  }
+}

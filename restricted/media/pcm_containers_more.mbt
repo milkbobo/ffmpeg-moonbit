@@ -313,4 +313,44 @@ pub fn msnsiren_to_wav(data : Bytes) -> Bytes raise {
   }
   guard !samples.is_empty() else { fail("restricted: MSN Siren has no samples") }
   acw_wav_from_samples(samples, 16, rate, 1)
+}///|
+/// Decode raw RealAudio 14.4 (ra_144) packets (complete 20-byte frames) to
+/// signed 16-bit mono WAV. Each 20-byte frame yields 160 samples, so a
+/// packet's output length is 160 * (bytes / 20).
+pub fn ra144_to_wav(data : Bytes, sample_rate : Int32) -> Bytes raise {
+  guard sample_rate > 0 else {
+    fail("restricted: RealAudio sample rate must be positive")
+  }
+  let decoder = @audio_decode.Ra144Decoder::new()
+  let samples = require(decoder.decode_packet(data))
+  guard !samples.is_empty() else {
+    fail("restricted: RealAudio 14.4 stream has no frames")
+  }
+  acw_wav_from_samples(samples, 16, sample_rate, 1)
+}
+
+///|
+/// Decode raw RealAudio 28.8 (ra_288) packets (38-byte frames) to signed
+/// 16-bit mono WAV. Float samples are rounded and clipped like FFmpeg's
+/// RealAudio conversion.
+pub fn ra288_to_wav(data : Bytes, sample_rate : Int32) -> Bytes raise {
+  guard sample_rate > 0 else {
+    fail("restricted: RealAudio sample rate must be positive")
+  }
+  guard data.length() > 0 && data.length() % 38 == 0 else {
+    fail("restricted: RealAudio 28.8 requires complete 38-byte packets")
+  }
+  let decoder = require(@audio_decode.Ra288Decoder::new(38))
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < data.length() {
+    let frame = require(decoder.decode_packet(data[at:at + 38].to_owned()))
+    for x in frame {
+      samples.push(
+        (x * 32768.0).round().clamp(min=-32768.0, max=32767.0).to_int(),
+      )
+    }
+    at += 38
+  }
+  acw_wav_from_samples(samples, 16, sample_rate, 1)
 }
