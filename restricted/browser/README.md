@@ -49,6 +49,19 @@ console.log(ffmpeg.probe(bytes));
 | `pcx`, `dpx`, `sgi`, `tiff`, `pnm` | `rgb24` | R, G, B per pixel |
 | `hdr` | `gbrpf32le` | Three tightly packed float32 little-endian planes in G, B, R order |
 
+## Video frame decoding
+
+**`decodeVideoFrame(input, { index })`** decodes one zero-based frame from an Ogg Theora stream. The decoder processes packets from the start through the requested frame. The returned `{ info, data }` contains tightly packed planar Y, Cb, Cr bytes, the visible dimensions, pixel format (`yuv420p`, `yuv422p` or `yuv444p`), frame index, frame-rate numerator and denominator, and keyframe flag. Invalid headers, damaged packets and an out-of-range index raise `DECODE_ERROR`.
+
+```js
+const video = await readFile("video.ogv");
+const { info, data } = ffmpeg.decodeVideoFrame(video, { index: 3 });
+console.log(info.width, info.height, info.pixel_format);
+await writeFile("frame.yuv", data);
+```
+
+To extract the same frame with the CLI, run `moonrun "$cli" -- decode-video-frame video.ogv 3 frame.yuv`. Its JSON output describes the pixel layout.
+
 ## Audio operations
 
 - **`encodeWav(samples, { channels, sampleRate, bitsPerSample })`** wraps interleaved raw PCM samples. Use unsigned samples for 8 bit and signed little-endian samples for 16, 24, or 32 bit. Provide the channel count and sample rate in Hz. Each sample frame must contain one sample per channel.

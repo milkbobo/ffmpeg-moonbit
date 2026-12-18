@@ -9,6 +9,13 @@ function bytes(input) {
 export async function createFFmpeg(source = new URL("./browser.wasm", import.meta.url)) {
   const media = await loadMediaWasm(source);
   return Object.freeze({
+    decodeVideoFrame(input, { index = 0 } = {}) {
+      if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) {
+        throw new RangeError("index must be a nonnegative 32-bit integer");
+      }
+      const { info, data } = media.call("decode_video_frame", bytes(input), index);
+      return { info, data: decodeMediaBytes(data) };
+    },
     probe(input) {
       return media.call("probe", bytes(input)).probe;
     },

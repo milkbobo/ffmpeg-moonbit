@@ -304,3 +304,13 @@ pub fn ff_flac_to_wav(data : String) -> String {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }
+
+///|
+#export_name("ff_decode_video_frame")
+pub fn ff_decode_video_frame(data : String, index : Int) -> String {
+  let (info, frame) = @media.decode_ogg_theora_frame(media_bytes(data), index) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  let result : Json = { "ok": true, "info": info, "data": media_string(frame) }
+  result.stringify()
+}

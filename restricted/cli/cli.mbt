@@ -4,6 +4,7 @@ pub fn run() -> Unit raise {
     [_] | [_, "--help"] => {
       println("restricted probe INPUT")
       println("restricted decode INPUT OUTPUT.raw")
+      println("restricted decode-video-frame INPUT.ogv INDEX OUTPUT.yuv")
       println(
         "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT",
       )
@@ -22,6 +23,13 @@ pub fn run() -> Unit raise {
     [_, "decode", input, output] => {
       let (info, raw) = @media.decode(@fs.read_file_to_bytes(input))
       @fs.write_bytes_to_file(output, raw.to_owned())
+      println(info.stringify())
+    }
+    [_, "decode-video-frame", input, index, output] => {
+      let (info, frame) = @media.decode_ogg_theora_frame(
+        @fs.read_file_to_bytes(input), @string.parse_int(index),
+      )
+      @fs.write_bytes_to_file(output, frame)
       println(info.stringify())
     }
     [_, "encode-image", format, pixel_format, width, height, input, output] => {

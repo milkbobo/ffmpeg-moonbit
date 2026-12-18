@@ -313,3 +313,38 @@ pub fn flac_to_wav(input : Bytes) -> Bytes raise {
   })
   encode_wav(audio.channels, audio.sample_rate, width * 8, pcm)
 }
+
+///|
+pub fn decode_ogg_theora_frame(data : Bytes, index : Int) -> (Json, Bytes) raise {
+  guard index >= 0 else { fail("restricted: frame index must be nonnegative") }
+  let stream = require(@format_decode.av_ogg_theora_open(data))
+  let decoder = @theora.TheoraDecoder::new()
+  decoder.parse_extradata(stream.extradata)
+  guard decoder.is_initialized() && decoder.error_count() == 0 else {
+    fail("restricted: invalid Theora headers")
+  }
+  let mut current = 0
+  for packet in stream.packets {
+    let frames = decoder.decode(packet.data)
+    guard decoder.error_count() == 0 else {
+      fail("restricted: Theora frame decoding failed")
+    }
+    for frame in frames {
+      if current == index {
+        let info : Json = {
+          "format": "theora",
+          "width": frame.width,
+          "height": frame.height,
+          "pixel_format": frame.pix_fmt,
+          "frame_index": index,
+          "fps_num": stream.fps_num,
+          "fps_den": stream.fps_den,
+          "keyframe": frame.keyframe,
+        }
+        return (info, frame.data)
+      }
+      current += 1
+    }
+  }
+  fail("restricted: Theora frame index is outside the stream")
+}

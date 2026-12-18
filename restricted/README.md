@@ -88,3 +88,8 @@ const output = decodeMediaBytes(wav);
 - **待核（证据不足或立场冲突，含 aptX HD 解/编拆包、Audible AA/AAX DRM 容器与游戏私有容器）**：见 [pending_review/README.md](../pending_review/README.md)
 - **有专利问题（AMR-WB、AAC/HE-AAC 解/编拆包、VP9/MPEG-1&2 纯解码、H.264/HEVC/AV1、HLS/DASH 读写拆包、MPEG-TS 与专利编码封装）**：见 [patented/README.md](../patented/README.md)
 - **全量专利与方向核查依据**：见 [doc/FORMAT_DISTRIBUTION.md](../doc/FORMAT_DISTRIBUTION.md)
+
+
+## npm 发布目标
+
+npm 包应覆盖通过中美审查的已实现视频、音频、图像、容器、滤镜与工具，提供 JavaScript 或 CLI 可运行入口，并为每项功能提供详细用法。现有版本的实际接口以其 npm 手册为准，源码包中的功能需要完成接线、构建及验证才能作为 npm 功能交付。

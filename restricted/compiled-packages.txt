@@ -20,6 +20,7 @@ restricted/sbcdsp_v128/sbcdsp_v128.core
 restricted/shared/shared.core
 restricted/ttadsp_v128/ttadsp_v128.core
 restricted/tx_float/tx_float.core
+restricted/video_decode/theora/theora.core
 restricted/vorbisdsp_v128/vorbisdsp_v128.core
 restricted/wav_decode/wav_decode.core
 restricted/wav_encode/wav_encode.core
