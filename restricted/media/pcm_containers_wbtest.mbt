@@ -329,3 +329,17 @@ test "additional pcm containers: realaudio decoders reject malformed input" {
     _ => fail("expected malformed RealAudio 28.8 rejection")
   }
 }
+///|
+test "additional pcm containers: atrac3 rejects malformed input" {
+  try atrac3_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed ATRAC3 WAV rejection")
+  }
+  let wav = acw_wav_from_samples([0, 0, 1, 1], 16, 44100, 2)
+  try atrac3_to_wav(wav) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-ATRAC3 WAV rejection")
+  }
+}

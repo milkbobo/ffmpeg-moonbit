@@ -144,6 +144,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("ra288_to_wav", bytes(input), sampleRate).data);
     },
+    atrac3ToWav(input) {
+      return decodeMediaBytes(media.call("atrac3_to_wav", bytes(input)).data);
+    },
     wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
       return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);
     },

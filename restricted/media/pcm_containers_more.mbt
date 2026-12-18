@@ -353,4 +353,81 @@ pub fn ra288_to_wav(data : Bytes, sample_rate : Int32) -> Bytes raise {
     at += 38
   }
   acw_wav_from_samples(samples, 16, sample_rate, 1)
+}///|
+/// Decode an ATRAC3 stream stored in a WAV container (format tag 0x0270)
+/// to signed 16-bit WAV. The WAV `fmt ` extension carries the 14-byte
+/// ATRAC3 codec data; each `block_align` packet decodes to 1024 samples per
+/// channel.
+pub fn atrac3_to_wav(data : Bytes) -> Bytes raise {
+  guard data.length() >= 12 && data[0:4] == b"RIFF"[:] &&
+    data[8:12] == b"WAVE"[:] else {
+    fail("restricted: expected a RIFF/WAVE file")
+  }
+  let u16 = (off : Int32) =>
+    data[off].to_int() | (data[off + 1].to_int() << 8)
+  let u32 = (off : Int32) => u16(off) | (u16(off + 2) << 16)
+  let mut pos = 12
+  let mut tag = 0
+  let mut channels = 0
+  let mut rate = 0
+  let mut block_align = 0
+  let mut extra : Bytes = b""
+  let mut have_fmt = false
+  let mut payload : Bytes? = None
+  while pos + 8 <= data.length() {
+    let id = data[pos:pos + 4]
+    let size = u32(pos + 4)
+    guard size >= 0 && pos + 8 + size <= data.length() else {
+      fail("restricted: truncated WAV chunk")
+    }
+    if id == b"fmt "[:] {
+      guard size >= 18 else { fail("restricted: truncated WAV fmt chunk") }
+      let fp = pos + 8
+      tag = u16(fp)
+      channels = u16(fp + 2)
+      rate = u32(fp + 4)
+      block_align = u16(fp + 12)
+      let cb = u16(fp + 16)
+      guard cb > 0 && 18 + cb <= size else {
+        fail("restricted: missing ATRAC3 codec extradata")
+      }
+      extra = data[fp + 18:fp + 18 + cb].to_owned()
+      have_fmt = true
+    } else if id == b"data"[:] {
+      payload = Some(data[pos + 8:pos + 8 + size].to_owned())
+    }
+    pos += 8 + size + (size & 1)
+  }
+  guard have_fmt else { fail("restricted: WAV is missing a fmt chunk") }
+  guard tag == 0x0270 else { fail("restricted: WAV is not ATRAC3 (0x0270)") }
+  guard channels >= 1 && channels <= 8 && rate > 0 && block_align > 0 else {
+    fail("restricted: invalid ATRAC3 stream parameters")
+  }
+  let raw = match payload {
+    Some(value) => value
+    None => fail("restricted: WAV is missing a data chunk")
+  }
+  guard raw.length() > 0 && raw.length() % block_align == 0 else {
+    fail("restricted: ATRAC3 WAV has incomplete packets")
+  }
+  let decoder = require(
+    @audio_decode.Atrac3Decoder::new(channels, block_align, extra),
+  )
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < raw.length() {
+    let frame = require(
+      decoder.decode_frame(raw[at:at + block_align].to_owned()),
+    )
+    for i in 0..<1024 {
+      for ch in 0..<channels {
+        if ch < frame.length() && i < frame[ch].length() {
+          samples.push(pm_flt_to_s16(frame[ch][i]))
+        }
+      }
+    }
+    at += block_align
+  }
+  guard !samples.is_empty() else { fail("restricted: ATRAC3 has no samples") }
+  acw_wav_from_samples(samples, 16, rate, channels)
 }
