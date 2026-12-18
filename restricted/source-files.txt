@@ -331,6 +331,7 @@ restricted/media/checksums.mbt
 restricted/media/checksums_wbtest.mbt
 restricted/media/container_tags.mbt
 restricted/media/media.mbt
+restricted/media/mkv_alac.mbt
 restricted/media/mkv_audio_mux.mbt
 restricted/media/mov_audio.mbt
 restricted/media/moon.pkg

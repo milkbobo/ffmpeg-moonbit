@@ -1,0 +1,520 @@
+///|
+/// Minimal Matroska/WebM audio reader for the restricted ALAC track:
+/// parses EBML element headers, the Tracks audio description, and
+/// Cluster SimpleBlock/BlockGroup frames (including Xiph/fixed/EBML lacing).
+
+///|
+priv struct MkvAlacTrack {
+  mut track_number : Int
+  mut codec_id : String
+  mut codec_private : Bytes
+  mut channels : Int
+  mut sample_rate : Int
+}
+
+///|
+fn mkv_read_header(
+  data : Bytes,
+  pos : Int,
+  end : Int,
+) -> (UInt32, Int, Int64, Bool) raise {
+  guard pos >= 0 && pos + 2 <= end else {
+    fail("restricted: truncated Matroska element header")
+  }
+  let b = data[pos].to_int()
+  guard b != 0 else { fail("restricted: invalid Matroska element ID") }
+  let mut id_len = 1
+  let mut mask = 0x80
+  while id_len <= 4 && (b & mask) == 0 {
+    id_len += 1
+    mask = mask >> 1
+  }
+  guard id_len <= 4 && pos + id_len < end else {
+    fail("restricted: invalid Matroska element ID")
+  }
+  let mut id = 0U
+  for i in 0..<id_len {
+    id = (id << 8) | data[pos + i].to_uint()
+  }
+  let size_pos = pos + id_len
+  let sb = data[size_pos].to_int()
+  guard sb != 0 else { fail("restricted: invalid Matroska element size") }
+  let mut size_len = 1
+  let mut smask = 0x80
+  while size_len <= 8 && (sb & smask) == 0 {
+    size_len += 1
+    smask = smask >> 1
+  }
+  guard size_len <= 8 && size_pos + size_len <= end else {
+    fail("restricted: truncated Matroska element size")
+  }
+  let mut value = (sb & (smask - 1)).to_int64()
+  for i in 1..<size_len {
+    value = (value << 8) | data[size_pos + i].to_int64()
+  }
+  let unknown = value == (1L << (7 * size_len)) - 1L
+  let data_start = size_pos + size_len
+  guard data_start <= end else {
+    fail("restricted: truncated Matroska element header")
+  }
+  if !unknown {
+    guard data_start.to_int64() + value <= end.to_int64() else {
+      fail("restricted: truncated Matroska element")
+    }
+  }
+  (id, data_start, value, unknown)
+}
+
+///|
+fn mkv_read_uint_vint(data : Bytes, pos : Int, end : Int) -> (Int, Int) raise {
+  guard pos < end else { fail("restricted: truncated Matroska vint") }
+  let b = data[pos].to_int()
+  guard b != 0 else { fail("restricted: invalid Matroska vint") }
+  let mut len = 1
+  let mut mask = 0x80
+  while len <= 8 && (b & mask) == 0 {
+    len += 1
+    mask = mask >> 1
+  }
+  guard len <= 8 && pos + len <= end else {
+    fail("restricted: truncated Matroska vint")
+  }
+  let mut value = (b & (mask - 1)).to_int64()
+  for i in 1..<len {
+    value = (value << 8) | data[pos + i].to_int64()
+  }
+  guard value >= 0L && value <= 0x7fffffffL else {
+    fail("restricted: Matroska vint overflows")
+  }
+  (value.to_int(), pos + len)
+}
+
+///|
+fn mkv_read_uint(data : Bytes, start : Int, end : Int) -> Int raise {
+  guard end > start && end - start <= 8 else {
+    fail("restricted: invalid Matroska uint size")
+  }
+  let mut v = 0L
+  let mut i = start
+  while i < end {
+    v = (v << 8) | data[i].to_int64()
+    i += 1
+  }
+  guard v >= 0L && v <= 0x7fffffffL else {
+    fail("restricted: Matroska uint overflows")
+  }
+  v.to_int()
+}
+
+///|
+fn mkv_read_string(data : Bytes, start : Int, end : Int) -> String {
+  let out = StringBuilder()
+  let mut i = start
+  while i < end {
+    let c = data[i].to_int()
+    if c != 0 {
+      out.write_char(c.unsafe_to_char())
+    }
+    i += 1
+  }
+  out.to_string()
+}
+
+///|
+fn mkv_read_u64(data : Bytes, start : Int, end : Int) -> Int64 {
+  let mut v = 0L
+  let mut i = start
+  while i < end {
+    v = (v << 8) | data[i].to_int64()
+    i += 1
+  }
+  v
+}
+
+///|
+/// Convert an IEEE-754 big-endian float32 to Double (used when a Matroska
+/// file stores SamplingFrequency in 4 bytes). Handles normals, subnormals
+/// and zero; special values collapse to zero.
+fn mkv_be32_float(data : Bytes, off : Int) -> Double {
+  let bits = mov_be32u(data, off)
+  let sign = if (bits >> 31) == 1U { -1.0 } else { 1.0 }
+  let exp = ((bits >> 23) & 0xFFU).reinterpret_as_int()
+  let frac = (bits & 0x7FFFFFU).to_double()
+  if exp == 0 {
+    if frac == 0.0 {
+      return sign * 0.0
+    }
+    let mut m = frac / 8388608.0
+    let mut n = 126
+    while n > 0 {
+      m = m * 0.5
+      n -= 1
+    }
+    return sign * m
+  }
+  if exp == 255 {
+    return 0.0
+  }
+  let mut m = 1.0 + frac / 8388608.0
+  let mut power = exp - 127
+  if power >= 0 {
+    while power > 0 {
+      m = m * 2.0
+      power -= 1
+    }
+  } else {
+    let mut neg = -power
+    while neg > 0 {
+      m = m * 0.5
+      neg -= 1
+    }
+  }
+  sign * m
+}
+
+///|
+fn mkv_parse_audio(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  track : MkvAlacTrack,
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else { fail("restricted: unknown-size Matroska Audio element") }
+    let e = ds + size.to_int()
+    if id == 0x9FU {
+      track.channels = mkv_read_uint(data, ds, e)
+    } else if id == 0xB5U {
+      let width = e - ds
+      if width == 8 {
+        let bits = mkv_read_u64(data, ds, e)
+        track.sample_rate = bits.reinterpret_as_double().to_int()
+      } else if width == 4 {
+        track.sample_rate = mkv_be32_float(data, ds).to_int()
+      } else {
+        fail("restricted: invalid Matroska sampling frequency size")
+      }
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_parse_track_entry(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  out : MkvAlacTrack,
+) -> Unit raise {
+  let cand = MkvAlacTrack::{
+    track_number: 0,
+    codec_id: "",
+    codec_private: Bytes::from_array([]),
+    channels: 0,
+    sample_rate: 0,
+  }
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else { fail("restricted: unknown-size Matroska TrackEntry field") }
+    let e = ds + size.to_int()
+    if id == 0xD7U {
+      cand.track_number = mkv_read_uint(data, ds, e)
+    } else if id == 0x86U {
+      cand.codec_id = mkv_read_string(data, ds, e)
+    } else if id == 0x63A2U {
+      cand.codec_private = data[ds:e].to_owned()
+    } else if id == 0xE1U {
+      mkv_parse_audio(data, ds, e, cand)
+    }
+    p = e
+  }
+  if cand.codec_id == "A_ALAC" {
+    out.track_number = cand.track_number
+    out.codec_id = cand.codec_id
+    out.codec_private = cand.codec_private
+    out.channels = cand.channels
+    out.sample_rate = cand.sample_rate
+  }
+}
+
+///|
+fn mkv_parse_tracks(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  track : MkvAlacTrack,
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else { fail("restricted: unknown-size Matroska Tracks element") }
+    let e = ds + size.to_int()
+    if id == 0xAEU {
+      mkv_parse_track_entry(data, ds, e, track)
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_parse_block(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  frames : Array[(Int, Bytes)],
+) -> Unit raise {
+  let (track_no, p1) = mkv_read_uint_vint(data, start, end)
+  guard p1 + 3 <= end else { fail("restricted: truncated Matroska block") }
+  let flags = data[p1 + 2].to_int()
+  let mut pos = p1 + 3
+  let lacing = (flags >> 1) & 3
+  if lacing == 0 {
+    if end > pos {
+      frames.push((track_no, data[pos:end].to_owned()))
+    }
+    return
+  }
+  guard pos < end else { fail("restricted: truncated Matroska lace count") }
+  let count = data[pos].to_int() + 1
+  pos += 1
+  let sizes : Array[Int] = []
+  let first_count = count - 1
+  if lacing == 1 {
+    for _ in 0..<first_count {
+      let mut s = 0
+      let mut done = false
+      while !done {
+        guard pos < end else { fail("restricted: truncated Xiph lacing") }
+        let b = data[pos].to_int()
+        pos += 1
+        s += b
+        if b < 255 {
+          done = true
+        }
+      }
+      sizes.push(s)
+    }
+  } else if lacing == 2 {
+    let remaining = end - pos
+    guard count > 0 && remaining % count == 0 else {
+      fail("restricted: invalid fixed-size lacing")
+    }
+    let sz = remaining / count
+    for _ in 0..<first_count {
+      sizes.push(sz)
+    }
+  } else {
+    for _ in 0..<first_count {
+      let (sz, next) = mkv_read_uint_vint(data, pos, end)
+      sizes.push(sz)
+      pos = next
+    }
+  }
+  for sz in sizes {
+    guard sz >= 0 && pos + sz <= end else {
+      fail("restricted: Matroska laced frame exceeds block")
+    }
+    frames.push((track_no, data[pos:pos + sz].to_owned()))
+    pos += sz
+  }
+  if end > pos {
+    frames.push((track_no, data[pos:end].to_owned()))
+  }
+}
+
+///|
+fn mkv_cluster_element(
+  data : Bytes,
+  id : UInt32,
+  start : Int,
+  end : Int,
+  frames : Array[(Int, Bytes)],
+) -> Unit raise {
+  if id == 0xA3U {
+    mkv_parse_block(data, start, end, frames)
+  } else if id == 0xA0U {
+    let mut p = start
+    while p < end {
+      let (cid, cds, csize, cunknown) = mkv_read_header(data, p, end)
+      guard !cunknown else { fail("restricted: unknown-size Matroska BlockGroup field") }
+      let ce = cds + csize.to_int()
+      if cid == 0xA1U {
+        mkv_parse_block(data, cds, ce, frames)
+      }
+      p = ce
+    }
+  }
+}
+
+///|
+fn mkv_is_segment_child(id : UInt32) -> Bool {
+  id == 0x114D9B74U ||
+  id == 0x1549A966U ||
+  id == 0x1F43B675U ||
+  id == 0x1654AE6BU ||
+  id == 0x1C53BB6BU ||
+  id == 0x1941A469U ||
+  id == 0x1043A770U ||
+  id == 0x1254C367U
+}
+
+///|
+fn mkv_parse_known_cluster(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  frames : Array[(Int, Bytes)],
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else { fail("restricted: unknown-size Matroska Cluster child") }
+    let e = ds + size.to_int()
+    mkv_cluster_element(data, id, ds, e, frames)
+    p = e
+  }
+}
+
+///|
+fn mkv_parse_unknown_cluster(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  frames : Array[(Int, Bytes)],
+) -> Int raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    if mkv_is_segment_child(id) {
+      return p
+    }
+    guard !unknown else { fail("restricted: unknown-size Matroska Cluster child") }
+    let e = ds + size.to_int()
+    mkv_cluster_element(data, id, ds, e, frames)
+    p = e
+  }
+  p
+}
+
+///|
+fn mkv_parse_segment(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  track : MkvAlacTrack,
+  frames : Array[(Int, Bytes)],
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    if id == 0x1654AE6BU {
+      guard !unknown else { fail("restricted: unknown-size Matroska Tracks") }
+      let e = ds + size.to_int()
+      mkv_parse_tracks(data, ds, e, track)
+      p = e
+    } else if id == 0x1F43B675U {
+      if unknown {
+        p = mkv_parse_unknown_cluster(data, ds, end, frames)
+      } else {
+        let e = ds + size.to_int()
+        mkv_parse_known_cluster(data, ds, e, frames)
+        p = e
+      }
+    } else {
+      guard !unknown else {
+        fail("restricted: unsupported unknown-size Matroska element")
+      }
+      p = ds + size.to_int()
+    }
+  }
+}
+
+///|
+fn mkv_alac_cookie(cookie_bytes : Bytes) -> Bytes raise {
+  if cookie_bytes.length() >= 36 && cookie_bytes[4:8] == b"alac"[:] {
+    cookie_bytes[:36].to_owned()
+  } else {
+    guard cookie_bytes.length() >= 24 else {
+      fail("restricted: MKV ALAC codec private is too short")
+    }
+    let out : Array[Byte] = []
+    for x in [0, 0, 0, 36, 97, 108, 97, 99, 0, 0, 0, 0] {
+      out.push(x.to_byte())
+    }
+    for i in 0..<24 {
+      out.push(cookie_bytes[i])
+    }
+    Bytes::from_array(out)
+  }
+}
+
+///|
+/// Decode the ALAC audio track of a Matroska/WebM file (`A_ALAC`) to WAV at
+/// the coded rate, channels and depth. CodecPrivate may be the 24-byte
+/// ALACSpecificConfig or the 36-byte `alac` atom; 16-bit streams become
+/// 16-bit WAV and wider streams keep FFmpeg's left-justified 32-bit output.
+pub fn mkv_alac_to_wav(data : Bytes) -> Bytes raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else { fail("restricted: unknown-size element before Segment") }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else { fail("restricted: Matroska file has no Segment") }
+  let track = MkvAlacTrack::{
+    track_number: 0,
+    codec_id: "",
+    codec_private: Bytes::from_array([]),
+    channels: 0,
+    sample_rate: 0,
+  }
+  let frames : Array[(Int, Bytes)] = []
+  mkv_parse_segment(data, seg_start, seg_end, track, frames)
+  guard track.codec_id == "A_ALAC" && track.track_number > 0 else {
+    fail("restricted: Matroska file has no ALAC track")
+  }
+  let cookie = mkv_alac_cookie(track.codec_private)
+  let decoder = require(@audio_decode.alac_decoder_new(cookie))
+  let samples : Array[Int32] = []
+  let mut frame_count = 0
+  for (track_no, frame) in frames {
+    if track_no == track.track_number {
+      let decoded = require(decoder.decode_frame(frame))
+      samples.append(decoded.samples)
+      frame_count += 1
+    }
+  }
+  guard frame_count > 0 && !samples.is_empty() else {
+    fail("restricted: Matroska ALAC track has no samples")
+  }
+  let sample_bits = cookie[17].to_int()
+  let wav_bits = if sample_bits > 16 { 32 } else { 16 }
+  let cookie_channels = cookie[21].to_int()
+  let cookie_rate = mov_be32(cookie, 32)
+  let channels = if track.channels > 0 {
+    track.channels
+  } else if cookie_channels > 0 {
+    cookie_channels
+  } else {
+    fail("restricted: Matroska ALAC channel count is unknown")
+  }
+  let rate = if track.sample_rate > 0 {
+    track.sample_rate
+  } else if cookie_rate > 0 {
+    cookie_rate
+  } else {
+    fail("restricted: Matroska ALAC sample rate is unknown")
+  }
+  acw_wav_from_samples(samples, wav_bits, rate, channels)
+}

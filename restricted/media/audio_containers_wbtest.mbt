@@ -839,3 +839,47 @@ test "container: MP4 ALAC and MOV IMA4 decode match FFmpeg fixtures" {
     _ => fail("expected empty MOV rejection")
   }
 }
+///|
+let tiny_mkv_alac_b64 = "GkXfowEAAAAAAAAjQoaBAUL3gQFC8oEEQvOBCEKCiG1hdHJvc2thQoeBBEKFgQIYU4BnAQAAAAAABPwRTZt0QCxNu4tTq4QVSalmU6yB3027jFOrhBZUrmtTrIIBME27jFOrhBJUw2dTrIIBluwBAAAAAAAApAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFUmpZgEAAAAAAABFKtexgw9CQE2AjUxhdmY1Ny4yNC4xMDBXQY1MYXZmNTcuMjQuMTAwc6SQfx5aoPwlv2uxVj5naS3MWkSJiEBZAAAAAAAAFlSuawEAAAAAAABargEAAAAAAABR14EBc8WBAZyBACK1nIN1bmSGhkFfQUxBQ4OBAuEBAAAAAAAAEZ+BAbWIQL9AAAAAAABiZIEQY6KYAAAQAAAQKAoOAQAAAAAgBAAB9AAAAB9AElTDZwEAAAAAAAC9c3MBAAAAAAAALmPAAQAAAAAAAABnyAEAAAAAAAAaRaOHRU5DT0RFUkSHjUxhdmY1Ny4yNC4xMDBzcwEAAAAAAAA3Y8ABAAAAAAAABGPFgQFnyAEAAAAAAAAfRaOHRU5DT0RFUkSHkkxhdmM1Ny4yNC4xMDEgYWxhY3NzAQAAAAAAADpjwAEAAAAAAAAEY8WBAWfIAQAAAAAAACJFo4hEVVJBVElPTkSHlDAwOjAwOjAwLjEwMDAwMDAwMAAAH0O2dQEAAAAAAAKR54EAo0KLgQAAgAAAEAAABkAAAA0MAYP+agCb/84AV//SD/hWr/wmO/i7uYL+kwEGRCRj6UATCIFDAvDhepl5gcqxGIApASEWh8InIExAoOUJgDigCDGTGiDShKh7z1n0H0aY72mykygNB/IfIXMO1NOHD18fzPIi1ObmTmACBX5ef7KeBoAsvhDFxJUtKrGaSZQKJdLdA8QGKaZGMWcBkPo/sfUWkW41htJtOiS/Xo/DFYqxvyDVG1oylYfvPeXQW0Rtuz5uX3xwChZ5OjYqX2wCK3YgkIgtSF1t0FyAQaqmaRYxWHi6d/w4vREcDNIbKbWSoe89Z9B9GmO9pspMoDQfyHyFzDtTThw9fH8zyItTm5k5gAgV+Xn+yngaALL4QxcSVLSqxmkmUCiXS3QPEBimmRjFnAZD6P7H1FpFuNYbSbTokv16PwxWKsb8g1RtaMpWH7z3l0FtEbbs+bl98cAoWeTo2Kl9sAit2IJCILUhdbdBcgEGqpmkWMVh4unf8OL0RHAzSGym1kqHvPWfQfRpjvabKTKA0H8h8hcw7U04cPXx/M8iLU5uZOYAIFfl5/sp4GgCy+EMXElS0qsZpJlAol0t0DxAYppkYxZwGQ+j+x9RaRbjWG0m06JL9ej8MVirG/INUbWjKVh+895dBbRG27Pm5ffHAKFnk6NipfbAIrdiCQiC1IXW3QXIBBqqZpFjFYeLp3/Di9ERwM0hsptZKh7z1n0H0aY72mykygNB/IfIXMO1NOHD18fzPIi1ObmTmACBX5ef7KeBoAsvhDFxJUtKrGaSZQKJdLdA8QGKaZGMWcBkPo/sfUWkW41htJtOiS/Xo/DFYqxvyDVG1oylYfvPeXQW0Rtuz5uX3x+A"
+
+///|
+test "container: MKV ALAC decode matches FFmpeg and own muxer round-trips" {
+  let mka = @base64.decode(tiny_mkv_alac_b64) catch {
+    _ => fail("invalid MKV ALAC fixture base64")
+  }
+  let wav = mkv_alac_to_wav(mka)
+  assert_true(wav.has_prefix(b"RIFF"))
+  assert_eq(wav[22], (1).to_byte())
+  assert_eq(wav[24], (0x40).to_byte())
+  assert_eq(wav[25], (0x1F).to_byte())
+  assert_eq(wav.length(), 44 + 1600)
+  assert_eq(md5_hex(wav[44:].to_owned()), "bb4ace65825c321a6829f0a8756739de")
+  // Round trip through the restricted Matroska ALAC muxer.
+  let samples : Array[Int32] = []
+  for i in 0..<1200 {
+    samples.push(((i * 37 + 11) % 16000) - 8000)
+  }
+  let src = acw_wav_from_samples(samples, 16, 44100, 2)
+  let muxed = wav_to_mkv_alac(src)
+  let decoded = mkv_alac_to_wav(muxed)
+  assert_eq(decoded[22], (2).to_byte())
+  assert_eq(decoded.length(), src.length())
+  assert_eq(decoded[44:].to_owned(), src[44:].to_owned())
+  // A FLAC-only Matroska file is rejected, as are junk and empty inputs.
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_alac_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC-only MKV to be rejected by MKV ALAC")
+  }
+  try mkv_alac_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MKV rejection")
+  }
+  try mkv_alac_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MKV rejection")
+  }
+}
