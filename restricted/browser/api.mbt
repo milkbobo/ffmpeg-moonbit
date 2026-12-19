@@ -2085,3 +2085,10 @@ pub fn ff_wav_to_m4a_alac(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_caf_alac_to_m4a")
+pub fn ff_caf_alac_to_m4a(data : String) -> String {
+  tool_output(@media.caf_alac_to_m4a(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

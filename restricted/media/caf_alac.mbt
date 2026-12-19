@@ -630,3 +630,75 @@ pub fn caf_ima4_from_packets(
   @format_encode.caf_mux_chunk(out, "data", body)
   Bytes::from_array(out)
 }
+
+///|
+/// Extract the ALAC track of a CAF file as a complete MP4/M4A file without
+/// re-encoding: the CAF cookie and packet table payloads are copied into the
+/// `alac` sample entry and `mdat`, with exact valid frames summed from the
+/// packets.
+pub fn caf_alac_to_m4a(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x63616C61 else {
+    fail("restricted: CAF audio is not ALAC")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
+    fail("restricted: CAF ALAC has no data chunk")
+  }
+  let cookie = match caf.cookie {
+    Some(value) => value
+    None => fail("restricted: CAF ALAC has no magic cookie")
+  }
+  guard cookie.length() >= 36 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  let frame_size = mov_be32(cookie, 12)
+  guard frame_size > 0 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  let sizes : Array[Int] = if !caf.packet_sizes.is_empty() {
+    caf.packet_sizes
+  } else if caf.bytes_per_packet > 0 {
+    let count = (caf.data_end - caf.data_start) / caf.bytes_per_packet
+    Array::make(count, caf.bytes_per_packet)
+  } else {
+    fail("restricted: CAF ALAC has no packet table")
+  }
+  guard !sizes.is_empty() else {
+    fail("restricted: CAF ALAC has no packets")
+  }
+  let frames : Array[Bytes] = []
+  let mut at = caf.data_start
+  let mut total_samples = 0L
+  for size in sizes {
+    guard size > 0 && at + size <= caf.data_end else {
+      fail("restricted: CAF ALAC packet exceeds data chunk")
+    }
+    let frame = data[at:at + size].to_owned()
+    let n = match mkv_alac_packet_samples(frame, frame_size) {
+      Some(value) => value
+      None => fail("restricted: invalid ALAC packet size")
+    }
+    frames.push(frame)
+    total_samples += n.to_int64()
+    at += size
+  }
+  guard at == caf.data_end else {
+    fail("restricted: CAF ALAC data has trailing bytes")
+  }
+  let cookie_channels = cookie[21].to_int()
+  let cookie_rate = mov_be32(cookie, 32)
+  let channels = if caf.channels > 0 { caf.channels } else { cookie_channels }
+  let rate = if caf.rate > 0 { caf.rate } else { cookie_rate }
+  guard channels > 0 && rate > 0 else {
+    fail("restricted: CAF ALAC stream parameters are invalid")
+  }
+  @format_encode.mp4_alac_document(
+    cookie,
+    channels,
+    cookie[17].to_int(),
+    rate,
+    frame_size,
+    total_samples,
+    frames,
+  )
+}

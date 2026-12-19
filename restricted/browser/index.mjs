@@ -99,6 +99,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     subtitlesToMkv(input, { from = "srt", language = "und" } = {}) {
       return decodeMediaBytes(media.call("subtitles_to_mkv", bytes(input), from, language).data);
     },
+    cafAlacToM4a(input) {
+      return decodeMediaBytes(media.call("caf_alac_to_m4a", bytes(input)).data);
+    },
     cafAlacToWav(input) {
       return decodeMediaBytes(media.call("caf_alac_to_wav", bytes(input)).data);
     },

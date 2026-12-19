@@ -2605,3 +2605,40 @@ test "WAV ALAC encoding to M4A" {
     _ => fail("expected 8-bit WAV to be rejected by M4A ALAC encoder")
   }
 }
+
+///|
+test "CAF ALAC extraction to M4A" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let caf = wav_to_caf_alac(src16)
+  let m4a = caf_alac_to_m4a(caf)
+  assert_eq(m4a, wav_to_m4a_alac(src16))
+  assert_eq(mp4_alac_to_wav(m4a), src16)
+  let samples24 : Array[Int32] = Array::makei(1000, i => {
+    ((i * 53) % 100000) - 50000
+  })
+  let src24 = acw_wav_from_samples(samples24, 24, 44100, 1)
+  assert_eq(
+    caf_alac_to_m4a(wav_to_caf_alac(src24)),
+    wav_to_m4a_alac(src24),
+  )
+  let ima4_caf = wav_to_caf_ima4(src16)
+  try caf_alac_to_m4a(ima4_caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected by CAF ALAC extraction")
+  }
+  try caf_alac_to_m4a(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk CAF to be rejected")
+  }
+  try caf_alac_to_m4a(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty CAF to be rejected")
+  }
+}
