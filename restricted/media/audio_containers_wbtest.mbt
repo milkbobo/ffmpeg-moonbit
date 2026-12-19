@@ -3320,3 +3320,60 @@ test "AIFF-C IMA4 extraction to MOV" {
     _ => fail("expected empty AIFF to be rejected")
   }
 }
+///|
+test "AIFF-C IMA4 extraction to CAF" {
+  let frames = 2304
+  let samples : Array[Int32] = Array::makei(frames * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let aiff = wav_to_aiff_ima4(wav)
+  let caf = aiff_ima4_to_caf(aiff)
+  assert_eq(caf, wav_to_caf_ima4(wav))
+  assert_eq(caf_ima4_to_wav(caf), aiff_to_wav(aiff))
+  assert_eq(caf_ima4_to_mov(caf), aiff_ima4_to_mov(aiff))
+  guard probe_media(caf) is Some(env) else { fail("AIFF IMA4 CAF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"caf\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoAiff = wav_to_aiff_ima4(monoWav)
+  let monoCaf = aiff_ima4_to_caf(monoAiff)
+  assert_eq(monoCaf, wav_to_caf_ima4(monoWav))
+  assert_eq(caf_ima4_to_wav(monoCaf), aiff_to_wav(monoAiff))
+
+  let pcmAiff = wav_to_aiff(wav)
+  let adp4Aiff = wav_to_aiff_adp4(wav)
+  let cafSrc = wav_to_caf_ima4(wav)
+  try aiff_ima4_to_caf(pcmAiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM AIFF to be rejected")
+  }
+  try aiff_ima4_to_caf(adp4Aiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ADP4 AIFF to be rejected")
+  }
+  try aiff_ima4_to_caf(cafSrc) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected by AIFF extraction")
+  }
+  try aiff_ima4_to_caf(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk AIFF to be rejected")
+  }
+  try aiff_ima4_to_caf(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty AIFF to be rejected")
+  }
+}

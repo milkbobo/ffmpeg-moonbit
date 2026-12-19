@@ -2162,3 +2162,10 @@ pub fn ff_aiff_ima4_to_mov(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_aiff_ima4_to_caf")
+pub fn ff_aiff_ima4_to_caf(data : String) -> String {
+  tool_output(@media.aiff_ima4_to_caf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
