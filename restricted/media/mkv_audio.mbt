@@ -700,6 +700,15 @@ pub fn mkv_flac_to_ogg_flac(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Extract the FLAC track (`A_FLAC`) of a Matroska/WebM file as a complete
+/// QuickTime MOV file with one FLAC audio track without re-encoding: the
+/// native FLAC stream rebuilt from the track CodecPrivate header and block
+/// frames is wrapped by `flac_to_mov`.
+pub fn mkv_flac_to_mov(data : Bytes) -> Bytes raise {
+  flac_to_mov(mkv_flac_to_flac(data))
+}
+
+///|
 /// Extract the Vorbis audio track of a Matroska/WebM file (`A_VORBIS`) as an
 /// Ogg Vorbis stream without re-encoding. The Xiph-laced CodecPrivate headers
 /// are written verbatim (identification, comment and setup) and every block
