@@ -150,6 +150,17 @@ fn mov_audio_sample_entry(
         }
         cookie = Some(data[s - 8:s - 8 + 36].to_owned())
         found = true
+      } else if !found && tag == "wave" {
+        // QuickTime MOV wraps the ALAC magic cookie in a `wave` container.
+        for (wtag, ws, we) in mov_boxes(data, s, e) {
+          if !found && wtag == "alac" {
+            guard ws - 8 >= entry && we - ws >= 28 else {
+              fail("restricted: invalid MP4 alac atom")
+            }
+            cookie = Some(data[ws - 8:ws - 8 + 36].to_owned())
+            found = true
+          }
+        }
       }
     }
     guard found else {
@@ -415,4 +426,40 @@ pub fn mov_ima4_to_wav(data : Bytes) -> Bytes raise {
     fail("restricted: MOV IMA4 track has no samples")
   }
   acw_wav_from_samples(samples, 16, track.sample_rate, track.channels)
+}
+
+///|
+/// Extract the ALAC audio track of an MP4/M4A or MOV file as a Core Audio
+/// Format file without re-encoding. The `alac` sample entry's cookie and the
+/// sample table payloads are written into desc/kuki/data/pakt, with pakt
+/// valid frames parsed from each packet's ALAC header.
+pub fn mp4_alac_to_caf(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "alac")
+  let cookie = match track.cookie {
+    Some(c) => c
+    None => fail("restricted: MP4 ALAC track has no magic cookie")
+  }
+  let cookie_channels = cookie[21].to_int()
+  let cookie_rate = mov_be32(cookie, 32)
+  let channels = if cookie_channels > 0 {
+    cookie_channels
+  } else {
+    track.channels
+  }
+  let rate = if cookie_rate > 0 {
+    cookie_rate
+  } else {
+    track.sample_rate
+  }
+  let frames : Array[Bytes] = []
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MP4 ALAC sample offset")
+    }
+    frames.push(data[off:off + size].to_owned())
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: MP4 ALAC track has no samples")
+  }
+  caf_alac_from_packets(cookie, rate, channels, frames)
 }

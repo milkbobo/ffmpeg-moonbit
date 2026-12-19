@@ -581,13 +581,8 @@ fn mkv_alac_packet_samples(
 pub fn mkv_alac_to_caf(data : Bytes) -> Bytes raise {
   let (track, frames) = mkv_alac_parts(data)
   let cookie = mkv_alac_cookie(track.codec_private)
-  let sample_bits = cookie[17].to_int()
   let cookie_channels = cookie[21].to_int()
   let cookie_rate = mov_be32(cookie, 32)
-  let frame_size = mov_be32(cookie, 12)
-  guard frame_size > 0 && sample_bits > 0 else {
-    fail("restricted: invalid Matroska ALAC codec private")
-  }
   let channels = if track.channels > 0 {
     track.channels
   } else if cookie_channels > 0 {
@@ -602,64 +597,7 @@ pub fn mkv_alac_to_caf(data : Bytes) -> Bytes raise {
   } else {
     fail("restricted: Matroska ALAC sample rate is unknown")
   }
-  let mut total_samples = 0L
-  for frame in frames {
-    let n = match mkv_alac_packet_samples(frame, frame_size) {
-      Some(v) => v
-      None => fail("restricted: invalid Matroska ALAC packet size")
-    }
-    total_samples += n.to_int64()
-  }
-  let out : Array[Byte] = []
-  for c in "caff" {
-    out.push(c.to_int().to_byte())
-  }
-  out.push((0).to_byte())
-  out.push((1).to_byte())
-  out.push((0).to_byte())
-  out.push((0).to_byte())
-  let desc : Array[Byte] = []
-  @format_encode.caf_mux_double(desc, rate.to_double())
-  @format_encode.caf_mux_tag(desc, "alac")
-  @format_encode.caf_mux_u32be(desc, 0U)
-  @format_encode.caf_mux_u32be(desc, 0U)
-  @format_encode.caf_mux_u32be(desc, frame_size.reinterpret_as_uint())
-  @format_encode.caf_mux_u32be(desc, channels.reinterpret_as_uint())
-  @format_encode.caf_mux_u32be(desc, 0U)
-  @format_encode.caf_mux_chunk(out, "desc", desc)
-  let kuki : Array[Byte] = []
-  for x in [0, 0, 0, 12] {
-    kuki.push(x.to_byte())
-  }
-  @format_encode.caf_mux_tag(kuki, "frmaalac")
-  kuki.append(cookie.to_array())
-  @format_encode.caf_mux_chunk(out, "kuki", kuki)
-  let payload : Array[Byte] = []
-  @format_encode.caf_mux_u32be(payload, 0U)
-  let pakt_entries : Array[Byte] = []
-  for frame in frames {
-    @format_encode.caf_mux_descr_len(pakt_entries, frame.length())
-    payload.append(frame.to_array())
-  }
-  @format_encode.caf_mux_chunk(out, "data", payload)
-  let pakt : Array[Byte] = []
-  let packet_count = frames.length()
-  let nominal = packet_count.to_int64() * frame_size.to_int64()
-  let remainder = if nominal > total_samples {
-    nominal - total_samples
-  } else {
-    0L
-  }
-  @format_encode.caf_mux_u64be(
-    pakt,
-    packet_count.reinterpret_as_uint().to_uint64(),
-  )
-  @format_encode.caf_mux_u64be(pakt, total_samples.reinterpret_as_uint64())
-  @format_encode.caf_mux_u32be(pakt, 0U)
-  @format_encode.caf_mux_u32be(pakt, remainder.to_int().reinterpret_as_uint())
-  pakt.append(pakt_entries)
-  @format_encode.caf_mux_chunk(out, "pakt", pakt)
-  Bytes::from_array(out)
+  caf_alac_from_packets(cookie, rate, channels, frames)
 }
 
 ///|

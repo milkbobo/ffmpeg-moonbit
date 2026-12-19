@@ -2064,3 +2064,10 @@ pub fn ff_wav_to_aiff_gsm(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mp4_alac_to_caf")
+pub fn ff_mp4_alac_to_caf(data : String) -> String {
+  tool_output(@media.mp4_alac_to_caf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
