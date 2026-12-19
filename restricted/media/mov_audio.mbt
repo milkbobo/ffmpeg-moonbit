@@ -97,10 +97,14 @@ fn mov_child(
 
 ///|
 priv struct MovAudioTrack {
+  format : String
   channels : Int
   sample_rate : Int
   cookie : Bytes?
   samples : Array[(Int, Int)]
+  timescale : Int
+  duration : Int64
+  sample_delta : Int
 }
 
 ///|
@@ -253,11 +257,11 @@ fn mov_parse_stco(
 }
 
 ///|
-fn mov_parse_track(
+fn mov_parse_track_matching(
   data : Bytes,
   trak_start : Int,
   trak_end : Int,
-  wanted : String,
+  accept : (String) -> Bool,
 ) -> MovAudioTrack? raise {
   let mdia = match mov_child(data, trak_start, trak_end, "mdia") {
     Some(v) => v
@@ -278,7 +282,7 @@ fn mov_parse_track(
   let (format, channels, sample_rate, _, cookie) = mov_audio_sample_entry(
     data, stsd.0, stsd.1,
   )
-  if format != wanted {
+  if !accept(format) {
     return None
   }
   guard channels > 0 && sample_rate > 0 else {
@@ -342,7 +346,63 @@ fn mov_parse_track(
   guard sample_idx == sample_count else {
     fail("restricted: MP4 sample table does not cover all samples")
   }
-  Some({ channels, sample_rate, cookie, samples })
+  let (timescale, duration) = match mov_child(data, mdia.0, mdia.1, "mdhd") {
+    Some(v) => mov_parse_mdhd(data, v.0, v.1)
+    None => (0, 0L)
+  }
+  let sample_delta = match mov_child(data, stbl.0, stbl.1, "stts") {
+    Some(v) => mov_parse_stts_delta(data, v.0, v.1)
+    None => 0
+  }
+  Some({
+    format,
+    channels,
+    sample_rate,
+    cookie,
+    samples,
+    timescale,
+    duration,
+    sample_delta,
+  })
+}
+
+///|
+fn mov_parse_track(
+  data : Bytes,
+  trak_start : Int,
+  trak_end : Int,
+  wanted : String,
+) -> MovAudioTrack? raise {
+  mov_parse_track_matching(
+    data, trak_start, trak_end, format => format == wanted,
+  )
+}
+
+///|
+/// First MP4/M4A/MOV audio track with an `alac` or `ima4` sample entry, used
+/// by container probing. Returns None when no such track exists.
+fn mov_probe_audio_track(data : Bytes) -> MovAudioTrack? raise {
+  let top = mov_boxes(data, 0, data.length())
+  let mut moov : (Int, Int)? = None
+  for (tag, start, end) in top {
+    if tag == "moov" {
+      moov = Some((start, end))
+      break
+    }
+  }
+  guard moov is Some((ms, me)) else { return None }
+  for (tag, start, end) in mov_boxes(data, ms, me) {
+    if tag == "trak" {
+      let parsed = mov_parse_track_matching(
+        data, start, end, format => format == "alac" || format == "ima4",
+      ) catch { _ => None }
+      match parsed {
+        Some(track) => return Some(track)
+        None => ()
+      }
+    }
+  }
+  None
 }
 
 ///|

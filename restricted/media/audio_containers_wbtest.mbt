@@ -2509,6 +2509,11 @@ test "MP4 ALAC track extraction to CAF" {
   let alac = @base64.decode(tiny_mp4_alac_b64) catch {
     _ => fail("invalid ALAC fixture base64")
   }
+  guard probe_media(alac) is Some(aenv) else { fail("MP4 ALAC probe none") }
+  let atext = aenv.stringify()
+  assert_true(atext.contains("\"codec_name\":\"alac\""))
+  assert_true(atext.contains("\"sample_rate\":8000"))
+  assert_true(atext.contains("\"channels\":1"))
   let caf = mp4_alac_to_caf(alac)
   assert_eq(caf_alac_to_wav(caf), mp4_alac_to_wav(alac))
   guard probe_media(caf) is Some(env) else {
@@ -2544,6 +2549,11 @@ test "MOV IMA4 track extraction to CAF" {
   let ima = @base64.decode(tiny_mov_ima4_b64) catch {
     _ => fail("invalid IMA4 fixture base64")
   }
+  guard probe_media(ima) is Some(ienv) else { fail("MOV IMA4 probe none") }
+  let itext = ienv.stringify()
+  assert_true(itext.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(itext.contains("\"sample_rate\":8000"))
+  assert_true(itext.contains("\"channels\":1"))
   let caf = mov_ima4_to_caf(ima)
   assert_eq(caf_ima4_to_wav(caf), mov_ima4_to_wav(ima))
   guard probe_media(caf) is Some(env) else {
@@ -2582,6 +2592,12 @@ test "WAV ALAC encoding to M4A" {
   })
   let src16 = acw_wav_from_samples(samples, 16, 48000, 2)
   let m4a = wav_to_m4a_alac(src16)
+  guard probe_media(m4a) is Some(penv) else { fail("M4A ALAC probe none") }
+  let ptext = penv.stringify()
+  assert_true(ptext.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(ptext.contains("\"codec_name\":\"alac\""))
+  assert_true(ptext.contains("\"sample_rate\":48000"))
+  assert_true(ptext.contains("\"channels\":2"))
   assert_eq(mp4_alac_to_wav(m4a), src16)
   assert_eq(mp4_alac_to_caf(m4a), wav_to_caf_alac(src16))
   let samples24 : Array[Int32] = Array::makei(1000, i => {
@@ -2615,6 +2631,10 @@ test "CAF ALAC extraction to M4A" {
   let src16 = acw_wav_from_samples(samples, 16, 48000, 2)
   let caf = wav_to_caf_alac(src16)
   let m4a = caf_alac_to_m4a(caf)
+  guard probe_media(m4a) is Some(cenv) else { fail("CAF M4A probe none") }
+  let ctext = cenv.stringify()
+  assert_true(ctext.contains("\"codec_name\":\"alac\""))
+  assert_true(ctext.contains("\"sample_rate\":48000"))
   assert_eq(m4a, wav_to_m4a_alac(src16))
   assert_eq(mp4_alac_to_wav(m4a), src16)
   let samples24 : Array[Int32] = Array::makei(1000, i => {
@@ -2640,5 +2660,84 @@ test "CAF ALAC extraction to M4A" {
     _ => ()
   } noraise {
     _ => fail("expected empty CAF to be rejected")
+  }
+}
+///|
+test "MP4/MOV audio track probes" {
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("invalid ALAC fixture base64")
+  }
+  guard probe_media(alac) is Some(env) else { fail("MP4 ALAC probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_type\":\"audio\""))
+  assert_true(text.contains("\"codec_name\":\"alac\""))
+  assert_true(text.contains("\"sample_rate\":8000"))
+  assert_true(text.contains("\"channels\":1"))
+  guard env is {
+    "probe": { "format": { "duration": Number(alac_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("MP4 ALAC probe missing duration")
+  }
+  assert_true((alac_dur - 0.1).abs() < 0.000001)
+
+  let ima = @base64.decode(tiny_mov_ima4_b64) catch {
+    _ => fail("invalid IMA4 fixture base64")
+  }
+  guard probe_media(ima) is Some(ienv) else { fail("MOV IMA4 probe none") }
+  let itext = ienv.stringify()
+  assert_true(itext.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(itext.contains("\"codec_type\":\"audio\""))
+  assert_true(itext.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(itext.contains("\"sample_rate\":8000"))
+  assert_true(itext.contains("\"channels\":1"))
+  guard ienv is {
+    "probe": { "format": { "duration": Number(ima_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("MOV IMA4 probe missing duration")
+  }
+  assert_true((ima_dur - 0.104).abs() < 0.000001)
+
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let m4a = wav_to_m4a_alac(src16)
+  guard probe_media(m4a) is Some(menv) else { fail("encoded M4A probe none") }
+  let mtext = menv.stringify()
+  assert_true(mtext.contains("\"codec_name\":\"alac\""))
+  assert_true(mtext.contains("\"sample_rate\":48000"))
+  assert_true(mtext.contains("\"channels\":2"))
+  guard menv is {
+    "probe": { "format": { "duration": Number(mdur, ..), .. }, .. },
+    ..
+  } else {
+    fail("encoded M4A probe missing duration")
+  }
+  assert_true((mdur - 0.05).abs() < 0.000001)
+  let cafM4a = caf_alac_to_m4a(wav_to_caf_alac(src16))
+  guard probe_media(cafM4a) is Some(cenv) else {
+    fail("CAF-extracted M4A probe none")
+  }
+  assert_eq(cenv.stringify(), menv.stringify())
+
+  match probe_media(alac[:32].to_owned()) {
+    Some(_) => fail("expected truncated MP4 probe rejection")
+    None => ()
+  }
+  match probe_media(ima[:32].to_owned()) {
+    Some(_) => fail("expected truncated MOV probe rejection")
+    None => ()
+  }
+  match probe_media(b"junk") {
+    Some(_) => fail("expected junk probe rejection")
+    None => ()
+  }
+  match probe_media(b"") {
+    Some(_) => fail("expected empty probe rejection")
+    None => ()
   }
 }

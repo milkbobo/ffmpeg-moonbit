@@ -684,32 +684,89 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       top_tag == "free" ||
       top_tag == "skip" ||
       top_tag == "wide" {
-      let track = mov_find_video_track(bytes) catch { _ => return None }
-      if track.timescale <= 0 || track.sample_delta <= 0 {
-        return None
+      let video : MovVideoTrack? = try mov_find_video_track(bytes) catch {
+        _ => None
+      } noraise {
+        track => Some(track)
       }
-      let duration = if track.duration > 0L {
-        track.duration.to_double() / track.timescale.to_double()
-      } else {
-        track.samples.length().to_double() *
-        track.sample_delta.to_double() /
-        track.timescale.to_double()
+      match video {
+        Some(track) =>
+          if track.timescale > 0 && track.sample_delta > 0 {
+            let duration = if track.duration > 0L {
+              track.duration.to_double() / track.timescale.to_double()
+            } else {
+              track.samples.length().to_double() *
+              track.sample_delta.to_double() /
+              track.timescale.to_double()
+            }
+            let pix_fmt = probe_mov_pix_fmt(track, bytes)
+            return Some(
+              probe_video_envelope(
+                "mov,mp4,m4a,3gp,3g2,mj2",
+                track.codec,
+                track.width,
+                track.height,
+                pix_fmt,
+                duration,
+                probe_rational(
+                  track.timescale.to_int64(),
+                  track.sample_delta.to_int64(),
+                ),
+              ),
+            )
+          }
+        None => ()
       }
-      let pix_fmt = probe_mov_pix_fmt(track, bytes)
-      return Some(
-        probe_video_envelope(
-          "mov,mp4,m4a,3gp,3g2,mj2",
-          track.codec,
-          track.width,
-          track.height,
-          pix_fmt,
-          duration,
-          probe_rational(
-            track.timescale.to_int64(),
-            track.sample_delta.to_int64(),
-          ),
-        ),
-      )
+      let audio = mov_probe_audio_track(bytes) catch { _ => None }
+      match audio {
+        Some(track) => {
+          let codec = if track.format == "ima4" {
+            "adpcm_ima_qt"
+          } else {
+            track.format
+          }
+          let mut rate = track.sample_rate
+          let mut channels = track.channels
+          if track.format == "alac" {
+            match track.cookie {
+              Some(cookie) =>
+                if cookie.length() >= 36 {
+                  let cookie_channels = cookie[21].to_int()
+                  let cookie_rate = mov_be32(cookie, 32)
+                  if cookie_channels > 0 {
+                    channels = cookie_channels
+                  }
+                  if cookie_rate > 0 {
+                    rate = cookie_rate
+                  }
+                }
+              None => ()
+            }
+          }
+          if rate > 0 && channels > 0 {
+            let duration = if track.duration > 0L && track.timescale > 0 {
+              track.duration.to_double() / track.timescale.to_double()
+            } else if track.timescale > 0 && track.sample_delta > 0 {
+              track.samples.length().to_double() *
+              track.sample_delta.to_double() /
+              track.timescale.to_double()
+            } else {
+              0.0
+            }
+            return Some(
+              probe_audio_envelope_seconds(
+                "mov,mp4,m4a,3gp,3g2,mj2",
+                codec,
+                rate,
+                channels,
+                duration,
+              ),
+            )
+          }
+        }
+        None => ()
+      }
+      return None
     }
   }
   if bytes.length() >= 9 && bytes.has_prefix(b"FLV") {
