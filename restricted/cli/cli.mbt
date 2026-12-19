@@ -69,6 +69,7 @@ pub fn run() -> Unit raise {
       println("restricted mov-ima4-to-wav INPUT.mov OUTPUT.wav")
       println("restricted mov-pcm-to-wav INPUT.mov OUTPUT.wav")
       println("restricted mov-pcm-to-caf INPUT.mov OUTPUT.caf")
+      println("restricted mov-pcm-to-aiff INPUT.mov OUTPUT.aiff")
       println("restricted mov-mp3-to-wav INPUT.mov OUTPUT.wav")
       println("restricted mov-mp3-to-raw INPUT.mov OUTPUT.mp3")
       println("restricted mov-flac-to-wav INPUT.mov OUTPUT.wav")
@@ -1321,6 +1322,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mov_pcm_to_caf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mov-pcm-to-aiff", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mov_pcm_to_aiff(@fs.read_file_to_bytes(input)),
       )
     [_, "mov-mp3-to-wav", input, output] =>
       @fs.write_bytes_to_file(

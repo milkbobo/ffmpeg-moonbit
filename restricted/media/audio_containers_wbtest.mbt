@@ -3835,3 +3835,83 @@ test "MP4/M4A/MOV ALAC track extraction to Matroska" {
     _ => fail("expected empty MP4 input to be rejected")
   }
 }
+///|
+test "MOV PCM extraction to AIFF" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let aiff = mov_pcm_to_aiff(wav_to_mov_pcm(wav))
+    assert_eq(aiff, wav_to_aiff(wav))
+    assert_eq(aiff_to_wav(aiff), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let aiff16 = mov_pcm_to_aiff(wav_to_mov_pcm(wav16))
+  guard probe_media(aiff16) is Some(env) else { fail("MOV PCM AIFF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"aiff\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoAiff = mov_pcm_to_aiff(wav_to_mov_pcm(monoWav))
+  assert_eq(aiff_to_wav(monoAiff), monoWav)
+  let f32pat = b"\x00\x00\x00\x00\x00\x00\x00\x3f\x00\x00\x80\xbf\x00\x00\x80\x3f"
+  let f32bytes : Array[Byte] = []
+  for _ in 0..<200 {
+    f32bytes.append(f32pat.to_array())
+  }
+  let wav32 = acw_float_wav_from_bits(
+    Bytes::from_array(f32bytes), false, 44100, 1,
+  )
+  let aiff32 = mov_pcm_to_aiff(wav_to_mov_pcm(wav32))
+  assert_eq(aiff32, wav_to_aiff(wav32))
+  assert_eq(aiff_to_wav(aiff32), wav32)
+  let f64pat = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xe0\x3f\x00\x00\x00\x00\x00\x00\xf0\xbf\x00\x00\x00\x00\x00\x00\xf0\x3f"
+  let f64bytes : Array[Byte] = []
+  for _ in 0..<100 {
+    f64bytes.append(f64pat.to_array())
+  }
+  let wav64 = acw_float64_wav_from_bits(
+    Bytes::from_array(f64bytes), false, 44100, 1,
+  )
+  let aiff64 = mov_pcm_to_aiff(wav_to_mov_pcm(wav64))
+  assert_eq(aiff64, wav_to_aiff(wav64))
+  assert_eq(aiff_to_wav(aiff64), wav64)
+  let ima4Mov = wav_to_mov_ima4(wav16)
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  try mov_pcm_to_aiff(ima4Mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 MOV to be rejected by MOV PCM AIFF extraction")
+  }
+  try mov_pcm_to_aiff(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV PCM AIFF extraction")
+  }
+  try mov_pcm_to_aiff(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV PCM AIFF extraction")
+  }
+  try mov_pcm_to_aiff(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV to be rejected")
+  }
+  try mov_pcm_to_aiff(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV to be rejected")
+  }
+}

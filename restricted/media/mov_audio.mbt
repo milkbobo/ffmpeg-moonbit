@@ -1139,3 +1139,12 @@ pub fn mov_pcm_to_caf(data : Bytes) -> Bytes raise {
   }
   caf_lpcm_document(track.sample_rate, track.channels, bits, flags, converted)
 }
+
+///|
+/// Convert the PCM audio track of an MP4/M4A/MOV file to an AIFF file
+/// (8/16/24/32-bit integer PCM) or AIFF-C `fl32`/`fl64` for IEEE float
+/// tracks. Integer and float sample values are preserved without loss;
+/// G.711 `alaw`/`ulaw` tracks decode to 16-bit signed PCM.
+pub fn mov_pcm_to_aiff(data : Bytes) -> Bytes raise {
+  wav_to_aiff(mov_pcm_to_wav(data))
+}
