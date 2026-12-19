@@ -123,6 +123,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     movIma4ToWav(input) {
       return decodeMediaBytes(media.call("mov_ima4_to_wav", bytes(input)).data);
     },
+    mkvAlacToCaf(input) {
+      return decodeMediaBytes(media.call("mkv_alac_to_caf", bytes(input)).data);
+    },
     mkvAlacToWav(input) {
       return decodeMediaBytes(media.call("mkv_alac_to_wav", bytes(input)).data);
     },

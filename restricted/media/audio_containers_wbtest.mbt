@@ -2375,3 +2375,41 @@ test "Matroska Speex track extraction to Ogg Speex" {
     _ => fail("expected malformed Matroska input to be rejected")
   }
 }
+
+///|
+test "Matroska ALAC track extraction to CAF" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mkv = wav_to_mkv_alac(src)
+  let caf = mkv_alac_to_caf(mkv)
+  assert_eq(caf_alac_to_wav(caf), mkv_alac_to_wav(mkv))
+  guard probe_media(caf) is Some(env) else {
+    fail("extracted ALAC CAF probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"caf\""))
+  assert_true(text.contains("\"codec_name\":\"alac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let samples24 : Array[Int32] = Array::makei(1000, i => {
+    ((i * 53) % 100000) - 50000
+  })
+  let src24 = acw_wav_from_samples(samples24, 24, 44100, 1)
+  let mkv24 = wav_to_mkv_alac(src24)
+  let caf24 = mkv_alac_to_caf(mkv24)
+  assert_eq(caf_alac_to_wav(caf24), mkv_alac_to_wav(mkv24))
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_alac_to_caf(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV ALAC extraction")
+  }
+  try mkv_alac_to_caf(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+}

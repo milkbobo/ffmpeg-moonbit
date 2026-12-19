@@ -2026,3 +2026,10 @@ pub fn ff_mkv_speex_to_ogg(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_alac_to_caf")
+pub fn ff_mkv_alac_to_caf(data : String) -> String {
+  tool_output(@media.mkv_alac_to_caf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
