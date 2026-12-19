@@ -2194,3 +2194,49 @@ test "Ogg Speex remux preserves packets and can replace tags" {
     _ => fail("expected malformed Ogg Speex input to be rejected")
   }
 }
+///|
+test "FLAC extraction from Ogg FLAC and Matroska FLAC" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 41 + 7) % 8000
+    phase - 4000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let native = wav_to_flac(wav)
+  let ogg = flac_to_ogg_flac(native)
+  let expected_pcm = flac_to_wav(native)
+  let ogg_flac = ogg_flac_to_flac(ogg)
+  assert_eq(flac_to_wav(ogg_flac), expected_pcm)
+  assert_eq(ogg_flac_to_wav(ogg), expected_pcm)
+  guard probe_media(ogg_flac) is Some(env) else {
+    fail("extracted Ogg FLAC probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"flac\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  let mkv = wav_to_mkv_flac(wav)
+  let mkv_flac = mkv_flac_to_flac(mkv)
+  assert_eq(flac_to_wav(mkv_flac), expected_pcm)
+  assert_eq(mkv_flac_to_wav(mkv), expected_pcm)
+  guard probe_media(mkv_flac) is Some(env2) else {
+    fail("extracted MKV FLAC probe none")
+  }
+  let text2 = env2.stringify()
+  assert_true(text2.contains("\"format_name\":\"flac\""))
+  assert_true(text2.contains("\"codec_name\":\"flac\""))
+  let pcm_mkv = wav_to_mkv_pcm(wav)
+  try mkv_flac_to_flac(pcm_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MKV to be rejected by MKV FLAC extraction")
+  }
+  try ogg_flac_to_flac(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Ogg FLAC input to be rejected")
+  }
+  try mkv_flac_to_flac(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+}

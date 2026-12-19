@@ -60,25 +60,7 @@ pub fn mkv_flac_to_wav(data : Bytes) -> Bytes raise {
   guard !frames.is_empty() else {
     fail("restricted: Matroska FLAC track has no frames")
   }
-  let header : Bytes = if track.codec_private.has_prefix(b"fLaC") {
-    track.codec_private
-  } else if track.codec_private.length() >= 34 {
-    let out : Array[Byte] = []
-    for b in b"fLaC" {
-      out.push(b)
-    }
-    out.push(b'\x80')
-    out.push(b'\x00')
-    out.push(b'\x00')
-    out.push(b'\x22')
-    for i in 0..<34 {
-      out.push(track.codec_private[i])
-    }
-    Bytes::from_array(out)
-  } else {
-    fail("restricted: Matroska FLAC codec private is invalid")
-  }
-  let joined : Array[Byte] = header.to_array()
+  let joined : Array[Byte] = mkv_flac_header(track).to_array()
   for frame in frames {
     joined.append(frame.to_array())
   }
@@ -529,4 +511,47 @@ pub fn mkv_wavpack_to_wav(data : Bytes) -> Bytes raise {
   }
   let wav_bits = if audio.bits > 16 { 32 } else { 16 }
   acw_wav_from_samples(audio.samples, wav_bits, audio.sample_rate, audio.channels)
+}
+
+///|
+/// Rebuild the native `fLaC` header from a Matroska FLAC track's CodecPrivate:
+/// either a complete `fLaC` header or a bare 34-byte STREAMINFO payload.
+fn mkv_flac_header(track : MkvAlacTrack) -> Bytes raise {
+  if track.codec_private.has_prefix(b"fLaC") {
+    track.codec_private
+  } else if track.codec_private.length() >= 34 {
+    let out : Array[Byte] = []
+    for b in b"fLaC" {
+      out.push(b)
+    }
+    out.push(b'\x80')
+    out.push(b'\x00')
+    out.push(b'\x00')
+    out.push(b'\x22')
+    for i in 0..<34 {
+      out.push(track.codec_private[i])
+    }
+    Bytes::from_array(out)
+  } else {
+    fail("restricted: Matroska FLAC codec private is invalid")
+  }
+}
+
+///|
+/// Extract the FLAC audio track of a Matroska/WebM file (`A_FLAC`) as a
+/// native `fLaC` stream without re-encoding: the CodecPrivate header is
+/// followed by every track block verbatim.
+pub fn mkv_flac_to_flac(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_FLAC" else {
+    fail("restricted: Matroska file has no FLAC track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska FLAC track has no frames")
+  }
+  let joined : Array[Byte] = mkv_flac_header(track).to_array()
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  Bytes::from_array(joined)
 }

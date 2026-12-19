@@ -433,3 +433,15 @@ pub fn ogg_speex_remux(
   }
   Bytes::from_array(out)
 }
+
+///|
+/// Extract a single Ogg FLAC logical stream as a native `fLaC` stream without
+/// re-encoding: the demuxer's reassembled `fLaC` header, metadata blocks and
+/// every audio frame are returned verbatim.
+pub fn ogg_flac_to_flac(data : Bytes) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_flac_open(data))
+  guard !stream.stream.is_empty() else {
+    fail("restricted: Ogg FLAC stream is empty")
+  }
+  stream.stream
+}

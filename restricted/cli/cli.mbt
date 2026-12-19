@@ -56,6 +56,7 @@ pub fn run() -> Unit raise {
       println("restricted mov-ima4-to-wav INPUT.mov OUTPUT.wav")
       println("restricted mkv-alac-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-flac-to-wav INPUT.mka OUTPUT.wav")
+      println("restricted mkv-flac-to-flac INPUT.mka OUTPUT.flac")
       println("restricted mkv-vorbis-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-mp3-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-pcm-to-wav INPUT.mka OUTPUT.wav")
@@ -126,6 +127,7 @@ pub fn run() -> Unit raise {
       println("restricted encode-apng PIX_FMT WIDTH HEIGHT LOOP_COUNT DELAYS INPUT.raw OUTPUT.apng")
       println("restricted encode-gif WIDTH HEIGHT LOOP_COUNT DELAYS INPUT.rgba OUTPUT.gif")
       println("restricted ogg-flac-to-wav INPUT.oga OUTPUT.wav")
+      println("restricted ogg-flac-to-flac INPUT.oga OUTPUT.flac")
       println("restricted wav-to-ogg-flac INPUT.wav OUTPUT.oga")
      println("restricted flac-to-ogg-flac INPUT.flac OUTPUT.oga")
       println("restricted ogg-speex-to-wav INPUT.spx OUTPUT.wav")
@@ -604,6 +606,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.ogg_flac_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "ogg-flac-to-flac", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.ogg_flac_to_flac(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-ogg-flac", input, output] =>
       @fs.write_bytes_to_file(
@@ -1189,6 +1196,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mkv_flac_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-flac-to-flac", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_flac_to_flac(@fs.read_file_to_bytes(input)),
       )
     [_, "mkv-vorbis-to-wav", input, output] =>
       @fs.write_bytes_to_file(

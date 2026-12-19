@@ -1976,3 +1976,18 @@ pub fn ff_ogg_speex_remux(
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_ogg_flac_to_flac")
+pub fn ff_ogg_flac_to_flac(data : String) -> String {
+  tool_output(@media.ogg_flac_to_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_mkv_flac_to_flac")
+pub fn ff_mkv_flac_to_flac(data : String) -> String {
+  tool_output(@media.mkv_flac_to_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
