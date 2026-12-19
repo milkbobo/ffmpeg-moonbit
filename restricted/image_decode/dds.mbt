@@ -10,6 +10,7 @@ pub struct DdsImage {
   height : Int32
   pix_fmt : String
   data : Bytes
+  palette : Bytes
 }
 
 ///|
@@ -33,6 +34,11 @@ pub fn DdsImage::data(self : DdsImage) -> Bytes {
 }
 
 ///|
+pub fn DdsImage::palette(self : DdsImage) -> Bytes {
+  self.palette
+}
+
+///|
 priv suberror DdsFailure {
   DdsFailure(String)
 }
@@ -42,41 +48,179 @@ priv enum DdsBlock {
   Bc1
   Bc2(premultiplied~ : Bool)
   Bc3(premultiplied~ : Bool)
+  Bc3Ycocg(scaled~ : Bool)
   Bc4(signed~ : Bool)
   Bc5(signed~ : Bool, swap_rg~ : Bool)
 }
 
 ///|
-fn dds_block_format(data : BytesView) -> (DdsBlock, Int32) raise DdsFailure {
-  match data[84:88] {
-    [b'D', b'X', b'T', b'1'] => (Bc1, 128)
-    [b'D', b'X', b'T', b'2'] => (Bc2(premultiplied=true), 128)
-    [b'D', b'X', b'T', b'3'] => (Bc2(premultiplied=false), 128)
-    [b'D', b'X', b'T', b'4'] => (Bc3(premultiplied=true), 128)
-    [b'D', b'X', b'T', b'5'] => (Bc3(premultiplied=false), 128)
-    [b'A', b'T', b'I', b'1'] | [b'B', b'C', b'4', b'U'] =>
-      (Bc4(signed=false), 128)
-    [b'B', b'C', b'4', b'S'] => (Bc4(signed=true), 128)
-    [b'A', b'T', b'I', b'2'] => (Bc5(signed=false, swap_rg=true), 128)
-    [b'B', b'C', b'5', b'U'] => (Bc5(signed=false, swap_rg=false), 128)
-    [b'B', b'C', b'5', b'S'] => (Bc5(signed=true, swap_rg=false), 128)
-    [b'D', b'X', b'1', b'0'] => {
-      if data.length() < 148 {
-        raise DdsFailure("Truncated DDS DX10 header")
+priv enum DdsPostproc {
+  NoPost
+  AlphaExp
+  NormalMap
+  RawYcocg
+  SwapAlpha
+  SwizzleA2xy
+  SwizzleRbxg
+  SwizzleRgxb
+  SwizzleRxbg
+  SwizzleRxgb
+  SwizzleXgbr
+  SwizzleXrbg
+  SwizzleXgxr
+}
+
+///|
+fn dds_clip_u8(v : Int) -> Byte {
+  if v < 0 {
+    b'\x00'
+  } else if v > 255 {
+    b'\xff'
+  } else {
+    v.to_byte()
+  }
+}
+
+///|
+fn dds_swizzle(buf : Array[Byte], x : Int, y : Int) -> Unit {
+  let mut i = 0
+  while i + 3 < buf.length() {
+    let t = buf[i + x]
+    buf[i + x] = buf[i + y]
+    buf[i + y] = t
+    i += 4
+  }
+}
+
+///|
+fn dds_run_postproc(
+  pixels : Bytes,
+  postproc : DdsPostproc,
+  tex_ratio_is_8 : Bool,
+) -> Bytes {
+  match postproc {
+    NoPost => pixels
+    AlphaExp => {
+      let buf = pixels.to_array()
+      let mut i = 0
+      while i + 3 < buf.length() {
+        let r = buf[i].to_int()
+        let g = buf[i + 1].to_int()
+        let b = buf[i + 2].to_int()
+        let a = buf[i + 3].to_int()
+        buf[i] = (r * a / 255).to_byte()
+        buf[i + 1] = (g * a / 255).to_byte()
+        buf[i + 2] = (b * a / 255).to_byte()
+        buf[i + 3] = b'\xff'
+        i += 4
       }
-      let format = match data.unsafe_read_uint32_le(128) {
-        70..<=72 => Bc1
-        73..<=75 => Bc2(premultiplied=false)
-        76..<=78 => Bc3(premultiplied=false)
-        79 | 80 => Bc4(signed=false)
-        81 => Bc4(signed=true)
-        82 | 83 => Bc5(signed=false, swap_rg=false)
-        84 => Bc5(signed=true, swap_rg=false)
-        _ => raise DdsFailure("Unsupported DDS DXGI format")
-      }
-      (format, 148)
+      Bytes::from_array(buf)
     }
-    _ => raise DdsFailure("Unsupported DDS FourCC")
+    NormalMap => {
+      let buf = pixels.to_array()
+      let x_off = if tex_ratio_is_8 { 0 } else { 3 }
+      let mut i = 0
+      while i + 3 < buf.length() {
+        let x = buf[i + x_off].to_int()
+        let y = buf[i + 1].to_int()
+        let d = (255 * 255 - x * x - y * y) / 2
+        let z = if d > 0 {
+          (d.to_double().sqrt() + 0.5).to_int()
+        } else {
+          127
+        }
+        buf[i] = x.to_byte()
+        buf[i + 1] = y.to_byte()
+        buf[i + 2] = z.to_byte()
+        buf[i + 3] = b'\xff'
+        i += 4
+      }
+      Bytes::from_array(buf)
+    }
+    RawYcocg => {
+      let buf = pixels.to_array()
+      let mut i = 0
+      while i + 3 < buf.length() {
+        let a = buf[i].to_int()
+        let cg = buf[i + 1].to_int() - 128
+        let co = buf[i + 2].to_int() - 128
+        let y = buf[i + 3].to_int()
+        buf[i] = dds_clip_u8(y + co - cg)
+        buf[i + 1] = dds_clip_u8(y + cg)
+        buf[i + 2] = dds_clip_u8(y - co - cg)
+        buf[i + 3] = a.to_byte()
+        i += 4
+      }
+      Bytes::from_array(buf)
+    }
+    SwapAlpha => {
+      let buf = pixels.to_array()
+      let mut i = 0
+      while i + 1 < buf.length() {
+        let t = buf[i]
+        buf[i] = buf[i + 1]
+        buf[i + 1] = t
+        i += 2
+      }
+      Bytes::from_array(buf)
+    }
+    SwizzleA2xy => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 0, 1)
+      Bytes::from_array(buf)
+    }
+    SwizzleRbxg => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 1, 3)
+      dds_swizzle(buf, 2, 3)
+      Bytes::from_array(buf)
+    }
+    SwizzleRgxb => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 2, 3)
+      Bytes::from_array(buf)
+    }
+    SwizzleRxbg => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 1, 3)
+      Bytes::from_array(buf)
+    }
+    SwizzleRxgb => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 0, 3)
+      Bytes::from_array(buf)
+    }
+    SwizzleXgbr => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 2, 3)
+      dds_swizzle(buf, 0, 3)
+      Bytes::from_array(buf)
+    }
+    SwizzleXrbg => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 1, 3)
+      dds_swizzle(buf, 0, 3)
+      Bytes::from_array(buf)
+    }
+    SwizzleXgxr => {
+      let buf = pixels.to_array()
+      dds_swizzle(buf, 1, 3)
+      dds_swizzle(buf, 0, 3)
+      dds_swizzle(buf, 0, 1)
+      Bytes::from_array(buf)
+    }
+  }
+}
+
+///|
+fn dds_pixel_size(pix_fmt : String) -> Int raise DdsFailure {
+  match pix_fmt {
+    "gray" => 1
+    "ya8" | "gray16le" | "rgb555le" | "rgb565le" | "uyvy422" | "yuyv422" => 2
+    "bgr24" => 3
+    "bgra" | "rgba" | "bgr0" | "rgb0" => 4
+    "bgra64le" => 8
+    _ => raise DdsFailure("Unsupported DDS pixel format")
   }
 }
 
@@ -91,8 +235,10 @@ fn dds_raw_format(data : BytesView) -> (String, Int32) raise DdsFailure {
     (8, 0xff, 0, 0, 0) | (8, 0, 0, 0, 0xff) => ("gray", 1)
     (16, 0xff, 0, 0, 0xff00) => ("ya8", 2)
     (16, 0xffff, 0, 0, 0) => ("gray16le", 2)
-    (16, 0x7c00, 0x3e0, 0x1f, 0 | 0x8000) => ("rgb555le", 2)
+    (16, 0x7c00, 0x3e0, 0x1f, 0) | (16, 0x7c00, 0x3e0, 0x1f, 0x8000) =>
+      ("rgb555le", 2)
     (16, 0xf800, 0x7e0, 0x1f, 0) => ("rgb565le", 2)
+    (16, 0xff00, 0, 0, 0xff) => ("ya8", 2)
     (24, 0xff0000, 0xff00, 0xff, 0) => ("bgr24", 3)
     (32, 0xff0000, 0xff00, 0xff, 0) => ("bgr0", 4)
     (32, 0xff, 0xff00, 0xff0000, 0) => ("rgb0", 4)
@@ -133,42 +279,217 @@ fn dds_decode(data : BytesView) -> DdsImage raise DdsFailure {
   if width <= 0 || height <= 0 || pixels > 0x2000000L {
     raise DdsFailure("Invalid DDS dimensions")
   }
-  let flags = data.unsafe_read_uint32_le(80)
-  let compressed = (flags & 4) != 0
-  let special = match data[44:48] {
-    [b'A', b'E', b'X', b'P']
-    | [b'Y', b'C', b'G', b'1']
-    | [b'Y', b'C', b'G', b'2'] => true
-    _ => false
+  let ddspf_flags = data.unsafe_read_uint32_le(80)
+  let was_compressed = (ddspf_flags & 4) != 0
+  let mut compressed = was_compressed
+  let mut paletted = (ddspf_flags & 32) != 0
+  let mut normal_map = (ddspf_flags & 0x80000000) != 0
+  if compressed && paletted {
+    paletted = false
   }
-  // A compressed surface can store a vendor swizzle tag in rgbBitCount.
-  let swizzled = match data[88:92] {
-    [b'A', b'2', b'X', b'Y']
-    | [b'x', b'G', b'B', b'R']
-    | [b'x', b'R', b'B', b'G']
-    | [b'R', b'B', b'x', b'G']
-    | [b'R', b'G', b'x', b'B']
-    | [b'R', b'x', b'B', b'G']
-    | [b'x', b'G', b'x', b'R']
-    | [b'A', b'2', b'D', b'5'] => true
-    _ => false
-  }
-  if special || swizzled || (flags & 0x80000000) != 0 {
-    raise DdsFailure("Unsupported DDS texture post-processing")
-  }
-  let (pix_fmt, pixels) = if compressed {
-    let (format, offset) = dds_block_format(data)
-    ("rgba", dds_decode_blocks(data[offset:], width, height, format))
-  } else {
-    if (flags & 32) != 0 {
+  let gimp = data[44:48].to_owned()
+  let alpha_exponent = gimp == b"AEXP"
+  let ycocg_classic = gimp == b"YCG1"
+  let ycocg_scaled = gimp == b"YCG2"
+  let bpp = data.unsafe_read_uint32_le(88)
+  let mut pix_fmt = ""
+  let mut block : DdsBlock? = None
+  let mut data_offset = 128
+  let mut tex_ratio = 0
+  let mut postproc = NoPost
+  if was_compressed {
+    match data[84:88] {
+      [b'D', b'X', b'T', b'1'] => {
+        block = Some(Bc1)
+        tex_ratio = 8
+      }
+      [b'D', b'X', b'T', b'2'] => {
+        block = Some(Bc2(premultiplied=true))
+        tex_ratio = 16
+      }
+      [b'D', b'X', b'T', b'3'] => {
+        block = Some(Bc2(premultiplied=false))
+        tex_ratio = 16
+      }
+      [b'D', b'X', b'T', b'4'] => {
+        block = Some(Bc3(premultiplied=true))
+        tex_ratio = 16
+      }
+      [b'D', b'X', b'T', b'5'] => {
+        block = Some(
+          if ycocg_scaled {
+            Bc3Ycocg(scaled=true)
+          } else if ycocg_classic {
+            Bc3Ycocg(scaled=false)
+          } else {
+            Bc3(premultiplied=false)
+          },
+        )
+        tex_ratio = 16
+      }
+      [b'R', b'X', b'G', b'B'] => {
+        block = Some(Bc3(premultiplied=false))
+        tex_ratio = 16
+        postproc = SwizzleRxgb
+        normal_map = false
+      }
+      [b'A', b'T', b'I', b'1'] | [b'B', b'C', b'4', b'U'] => {
+        block = Some(Bc4(signed=false))
+        tex_ratio = 8
+      }
+      [b'B', b'C', b'4', b'S'] => {
+        block = Some(Bc4(signed=true))
+        tex_ratio = 8
+      }
+      [b'A', b'T', b'I', b'2'] => {
+        block = Some(Bc5(signed=false, swap_rg=true))
+        tex_ratio = 16
+      }
+      [b'B', b'C', b'5', b'U'] => {
+        block = Some(Bc5(signed=false, swap_rg=false))
+        tex_ratio = 16
+      }
+      [b'B', b'C', b'5', b'S'] => {
+        block = Some(Bc5(signed=true, swap_rg=false))
+        tex_ratio = 16
+      }
+      [b'U', b'Y', b'V', b'Y'] => {
+        compressed = false
+        pix_fmt = "uyvy422"
+      }
+      [b'Y', b'U', b'Y', b'2'] => {
+        compressed = false
+        pix_fmt = "yuyv422"
+      }
+      [b'P', b'8', b' ', b' '] => {
+        compressed = false
+        paletted = true
+        pix_fmt = "pal8"
+      }
+      [b'D', b'X', b'1', b'0'] => {
+        if data.length() < 148 {
+          raise DdsFailure("Truncated DDS DX10 header")
+        }
+        let dxgi = data.unsafe_read_uint32_le(128).reinterpret_as_int()
+        data_offset = 148
+        if dxgi >= 70 && dxgi <= 84 {
+          compressed = true
+        } else {
+          compressed = false
+        }
+        match dxgi {
+          9..<=14 => pix_fmt = "bgra64le"
+          27..<=32 => pix_fmt = "bgra"
+          85 => pix_fmt = "rgb565le"
+          87 | 90 | 91 => pix_fmt = "rgba"
+          88 | 92 | 93 => pix_fmt = "rgba"
+          70..<=72 => {
+            block = Some(Bc1)
+            tex_ratio = 8
+          }
+          73..<=75 => {
+            block = Some(Bc2(premultiplied=false))
+            tex_ratio = 16
+          }
+          76..<=78 => {
+            block = Some(Bc3(premultiplied=false))
+            tex_ratio = 16
+          }
+          79 | 80 => {
+            block = Some(Bc4(signed=false))
+            tex_ratio = 8
+          }
+          81 => {
+            block = Some(Bc4(signed=true))
+            tex_ratio = 8
+          }
+          82 | 83 => {
+            block = Some(Bc5(signed=false, swap_rg=false))
+            tex_ratio = 16
+          }
+          84 => {
+            block = Some(Bc5(signed=true, swap_rg=false))
+            tex_ratio = 16
+          }
+          _ => raise DdsFailure("Unsupported DDS DXGI format")
+        }
+      }
+      _ => raise DdsFailure("Unsupported DDS FourCC")
+    }
+    if compressed {
+      if block is None {
+        raise DdsFailure("Unsupported DDS FourCC")
+      }
+      pix_fmt = "rgba"
+    }
+  } else if paletted {
+    if bpp != 8 {
       raise DdsFailure("Unsupported DDS palette")
     }
-    let (pix_fmt, bytes_per_pixel) = dds_raw_format(data)
-    let size = pixels.to_int() * bytes_per_pixel
-    if size > data.length() - 128 {
+    pix_fmt = "pal8"
+  } else {
+    let (fmt, _) = dds_raw_format(data)
+    pix_fmt = fmt
+  }
+  if alpha_exponent {
+    postproc = AlphaExp
+  } else if normal_map {
+    postproc = NormalMap
+  } else if ycocg_classic && !compressed {
+    postproc = RawYcocg
+  } else if !was_compressed && !paletted && pix_fmt == "ya8" &&
+    data.unsafe_read_uint32_le(92) == 0xff00 &&
+    data.unsafe_read_uint32_le(104) == 0xff {
+    postproc = SwapAlpha
+  }
+  match data[88:92] {
+    [b'A', b'2', b'X', b'Y'] => postproc = SwizzleA2xy
+    [b'x', b'G', b'B', b'R'] => postproc = SwizzleXgbr
+    [b'x', b'R', b'B', b'G'] => postproc = SwizzleXrbg
+    [b'R', b'B', b'x', b'G'] => postproc = SwizzleRbxg
+    [b'R', b'G', b'x', b'B'] => postproc = SwizzleRgxb
+    [b'R', b'x', b'B', b'G'] => postproc = SwizzleRxbg
+    [b'x', b'G', b'x', b'R'] => postproc = SwizzleXgxr
+    [b'A', b'2', b'D', b'5'] => postproc = NormalMap
+    _ => ()
+  }
+  let mut palette : Bytes = b""
+  let mut pixel_bytes : Bytes = b""
+  if compressed {
+    let fmt = match block {
+      Some(v) => v
+      None => raise DdsFailure("Unsupported DDS FourCC")
+    }
+    pixel_bytes = dds_decode_blocks(data[data_offset:], width, height, fmt)
+  } else if paletted {
+    if data.length() < data_offset + 1024 + width * height {
       raise DdsFailure("Truncated DDS pixels")
     }
-    (pix_fmt, data[128:128 + size].to_owned())
+    let srcpal = data[data_offset:data_offset + 1024]
+    let pal = Array::make(1024, b'\x00')
+    for i in 0..<256 {
+      let o = i * 4
+      pal[o] = srcpal[o + 2]
+      pal[o + 1] = srcpal[o + 1]
+      pal[o + 2] = srcpal[o]
+      pal[o + 3] = srcpal[o + 3]
+    }
+    palette = Bytes::from_array(pal)
+    let start = data_offset + 1024
+    pixel_bytes = data[start:start + width * height].to_owned()
+  } else {
+    let pixel_size = dds_pixel_size(pix_fmt)
+    let row_size = if pix_fmt == "uyvy422" || pix_fmt == "yuyv422" {
+      ((width + 1) / 2) * 4
+    } else {
+      width * pixel_size
+    }
+    let size = row_size * height
+    if data.length() < data_offset + size {
+      raise DdsFailure("Truncated DDS pixels")
+    }
+    pixel_bytes = data[data_offset:data_offset + size].to_owned()
   }
-  { width, height, pix_fmt, data: pixels, }
+  let out = dds_run_postproc(pixel_bytes, postproc, tex_ratio == 8)
+  { width, height, pix_fmt, data: out, palette }
 }

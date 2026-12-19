@@ -34,8 +34,8 @@ Use the matching decoder in [image_decode](image_decode) and encoder in [image_e
 | TIFF | `av_tiff_decode(file)` provides pixels, palette and depth. Construct a `TiffEncImage` with the dimensions, format, pixels and palette and pass it to `av_tiff_encode`. Pick a supported compression from the encoder documentation. |
 | Radiance HDR | `av_hdr_decode(file)` returns little-endian float32 planes in G, B, R order. `av_hdr_encode` accepts the same shape. |
 | JPEG/MJPEG | `av_mjpeg_decode` exposes visible plane dimensions and planar samples. Pass the matching planes and layout to `av_mjpeg_encode` for baseline JPEG output. |
-| JPEG-LS and JPEG 2000 Part 1 | Use the JPEG-LS and JPEG 2000 decoder modules for coded image bytes. JPEG 2000 accepts a codestream or JP2 file via `av_jpeg2000_decode`; honor the native pixel layout and optional palette. |
-| DDS | `av_dds_decode(file[:])` returns the visible width, height and packed pixels in its reported format. |
+| JPEG-LS and JPEG 2000 Part 1 | Use the JPEG-LS and JPEG 2000 decoder modules for coded image bytes. JPEG 2000 accepts a codestream or JP2 file via `av_jpeg2000_decode`; honor the native pixel layout and optional palette. 5/3 lossless layouts match FFmpeg byte-for-byte; 9/7 irreversible results can differ by 1 LSB on isolated samples. |
+| DDS | `av_dds_decode(file[:])` returns the visible width, height, packed pixels in its reported format and (for `pal8`) the 1024-byte palette. It supports DXT1–5, ATI1/2, BC1–5, DX10 uncompressed formats, UYVY/YUY2 and AEXP/YCoCg/normal-map/swizzle post-processing; 4bpp palette and monobit surfaces are not implemented. |
 
 ## Audio
 

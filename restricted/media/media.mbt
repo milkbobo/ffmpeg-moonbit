@@ -84,7 +84,7 @@ pub fn decode(data : Bytes) -> (Json, BytesView) raise {
     (image_info("tiff", image.width, image.height, image.pix_fmt), pixels[:])
   } else if data.has_prefix(b"DDS ") {
     let image = require(@image.av_dds_decode(data[:]))
-    let pixels = image.data()
+    let pixels = with_palette(image.data(), image.palette(), image.pix_fmt())
     (
       image_info("dds", image.width(), image.height(), image.pix_fmt()),
       pixels[:],

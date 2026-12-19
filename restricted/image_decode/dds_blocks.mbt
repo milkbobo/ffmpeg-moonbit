@@ -147,12 +147,12 @@ fn dds_expand_block(
         rgba[4 * i + 3] = 255
       }
     }
-    Bc1 | Bc2(_) | Bc3(_) => {
+    Bc1 | Bc2(_) | Bc3(_) | Bc3Ycocg(_) => {
       let bc1 = format is Bc1
       let offset = if bc1 { 0 } else { 8 }
       let colors = dds_colors(block, offset, bc1)
       let selectors = block.unsafe_read_uint32_le(offset + 4)
-      let alpha_channel = if format is Bc3(_) {
+      let alpha_channel = if format is (Bc3(_) | Bc3Ycocg(_)) {
         Some(dds_channel(block, 0, false))
       } else {
         None
@@ -177,6 +177,21 @@ fn dds_expand_block(
           }
         }
         rgba[4 * i + 3] = a.to_byte()
+      }
+      if format is Bc3Ycocg(scaled~) {
+        for i in 0..<16 {
+          let r = rgba[4 * i].to_int()
+          let g = rgba[4 * i + 1].to_int()
+          let b = rgba[4 * i + 2].to_int()
+          let a = rgba[4 * i + 3].to_int()
+          let s = if scaled { (b >> 3) + 1 } else { 1 }
+          let co = (r - 128) / s
+          let cg = (g - 128) / s
+          rgba[4 * i] = dds_clip_u8(a + co - cg)
+          rgba[4 * i + 1] = dds_clip_u8(a + cg)
+          rgba[4 * i + 2] = dds_clip_u8(a - co - cg)
+          rgba[4 * i + 3] = (if scaled { 255 } else { b }).to_byte()
+        }
       }
     }
   }

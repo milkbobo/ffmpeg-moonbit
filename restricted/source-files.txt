@@ -534,3 +534,4 @@ restricted/media/mkv_audio.mbt
 restricted/media/mjpeg_video.mbt
 restricted/media/tiff_pages.mbt
 restricted/video_decode/mpeg4/mpeg4_qpel.mbt
+restricted/media/dds_wbtest.mbt
