@@ -260,6 +260,35 @@ fn mov_audio_sample_entry(
       fail("restricted: MP4 ALAC sample entry has no alac atom")
     }
   }
+  if format == "fLaC" || @format_shared.mov_wav_fallback_codec(format) == "flac" {
+    guard child_start <= entry + entry_size else {
+      fail("restricted: truncated MP4 FLAC sample entry")
+    }
+    let mut found = false
+    for (tag, s, e) in mov_boxes(data, child_start, entry + entry_size) {
+      if !found && tag == "glbl" {
+        guard e > s else {
+          fail("restricted: empty MP4 FLAC glbl atom")
+        }
+        cookie = Some(data[s:e].to_owned())
+        found = true
+      } else if !found && tag == "dfLa" {
+        guard e - s >= 8 else {
+          fail("restricted: truncated MP4 FLAC dfLa atom")
+        }
+        let block_start = s + 4
+        let block_type = data[block_start].to_int() & 0x7f
+        let block_len = (data[block_start + 1].to_int() << 16) |
+          (data[block_start + 2].to_int() << 8) | data[block_start + 3].to_int()
+        guard block_type == 0 && block_len == 34 &&
+          block_start + 4 + 34 <= e else {
+          fail("restricted: invalid MP4 FLAC dfLa atom")
+        }
+        cookie = Some(data[block_start + 4:block_start + 4 + 34].to_owned())
+        found = true
+      }
+    }
+  }
   let mut codec_id = ""
   if format == "mp4a" && child_start < entry + entry_size {
     let end = entry + entry_size
@@ -915,4 +944,52 @@ pub fn mov_mp3_to_wav(data : Bytes) -> Bytes raise {
     fail("restricted: MOV MP3 track has no samples")
   }
   mpeg_audio_to_wav(Bytes::from_array(payload))
+}
+///|
+/// Decode the FLAC (`fLaC`/WAV-tag FLAC) audio track of an MP4/M4A or MOV
+/// file to WAV. The track's `glbl`/`dfLa` STREAMINFO is wrapped into a native
+/// `fLaC` header followed by the sample-table frames and decoded through the
+/// native FLAC decoder.
+pub fn mov_flac_to_wav(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track_accept(
+    data,
+    format => format == "fLaC" || @format_shared.mov_wav_fallback_codec(format) == "flac",
+    "FLAC",
+  )
+  guard track.sample_rate > 0 && track.channels > 0 else {
+    fail("restricted: MOV FLAC track has invalid parameters")
+  }
+  guard !track.samples.is_empty() else {
+    fail("restricted: MOV FLAC track has no samples")
+  }
+  let extradata = match track.cookie {
+    Some(v) => v
+    None => fail("restricted: MOV FLAC track has no STREAMINFO")
+  }
+  let joined : Array[Byte] = []
+  if extradata.has_prefix(b"fLaC") {
+    joined.append(extradata.to_array())
+  } else if extradata.length() >= 34 {
+    for b in b"fLaC" {
+      joined.push(b)
+    }
+    joined.push(b'\x80')
+    joined.push(b'\x00')
+    joined.push(b'\x00')
+    joined.push(b'\x22')
+    for i in 0..<34 {
+      joined.push(extradata[i])
+    }
+  } else {
+    fail("restricted: MOV FLAC STREAMINFO is invalid")
+  }
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV FLAC sample offset")
+    }
+    for b in data[off:off + size] {
+      joined.push(b)
+    }
+  }
+  flac_to_wav(Bytes::from_array(joined))
 }

@@ -3071,3 +3071,53 @@ test "MOV MP3 audio track decodes to WAV" {
     _ => fail("expected empty MOV MP3 to be rejected")
   }
 }
+///|
+test "MOV FLAC audio tracks decode to WAV" {
+  let flac = @base64.decode(tiny_mov_flac_b64) catch {
+    _ => fail("tiny MOV FLAC fixture is not base64")
+  }
+  let wav = mov_flac_to_wav(flac)
+  let wave = require(@wav.pcm_wav_read(wav))
+  inspect(wave.channels, content="1")
+  inspect(wave.sample_rate, content="8000")
+  inspect(wave.bits_per_sample, content="16")
+  assert_true(wave.samples.length() > 0)
+  guard probe_media(flac) is Some(env) else { fail("MOV FLAC probe none") }
+  assert_true(env.stringify().contains("\"codec_name\":\"flac\""))
+
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let samples : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let pcmMov = wav_to_mov_pcm(
+    acw_wav_from_samples(samples, 16, 8000, 1),
+  )
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  try mov_flac_to_wav(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV FLAC decoding")
+  }
+  try mov_flac_to_wav(pcmMov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected by MOV FLAC decoding")
+  }
+  try mov_flac_to_wav(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV FLAC decoding")
+  }
+  try mov_flac_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV FLAC to be rejected")
+  }
+  try mov_flac_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV FLAC to be rejected")
+  }
+}
