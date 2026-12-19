@@ -2012,3 +2012,10 @@ pub fn ff_mkv_tta_to_tta(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_mpeg_audio_to_raw")
+pub fn ff_mkv_mpeg_audio_to_raw(data : String) -> String {
+  tool_output(@media.mkv_mpeg_audio_to_raw(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

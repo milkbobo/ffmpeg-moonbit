@@ -2309,3 +2309,34 @@ test "Matroska TTA track extraction to native TTA" {
     _ => fail("expected malformed Matroska input to be rejected")
   }
 }
+
+///|
+test "Matroska MPEG audio track extraction to raw stream" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mp3 = wav_to_mp3(src, 128000)
+  let mp3_mkv = mp3_to_mkv(mp3)
+  let extracted_mp3 = mkv_mpeg_audio_to_raw(mp3_mkv)
+  assert_eq(extracted_mp3, mp3)
+  assert_eq(mpeg_audio_to_wav(extracted_mp3), mkv_mp3_to_wav(mp3_mkv))
+  assert_eq(mkv_mpeg_audio_to_wav(mp3_mkv), mkv_mp3_to_wav(mp3_mkv))
+  let mp2 = wav_to_mp2(src, 192000)
+  let mp2_mkv = mp2_to_mkv(mp2)
+  let extracted_mp2 = mkv_mpeg_audio_to_raw(mp2_mkv)
+  assert_eq(extracted_mp2, mp2)
+  assert_eq(mpeg_audio_to_wav(extracted_mp2), mkv_mpeg_audio_to_wav(mp2_mkv))
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_mpeg_audio_to_raw(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV MPEG audio extraction")
+  }
+  try mkv_mpeg_audio_to_raw(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+}

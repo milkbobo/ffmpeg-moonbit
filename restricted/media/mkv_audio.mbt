@@ -674,3 +674,24 @@ pub fn mkv_tta_to_tta(data : Bytes) -> Bytes raise {
   }
   Bytes::from_array(out)
 }
+
+///|
+/// Extract the MPEG audio track (`A_MPEG/L1`, `A_MPEG/L2` or `A_MPEG/L3`)
+/// of a Matroska/WebM file as a raw MPEG audio elementary stream without
+/// re-encoding: the block payloads are concatenated in order.
+pub fn mkv_mpeg_audio_to_raw(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_MPEG/L1" ||
+    track.codec_id == "A_MPEG/L2" ||
+    track.codec_id == "A_MPEG/L3" else {
+    fail("restricted: Matroska file has no MPEG audio track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska MPEG audio track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  Bytes::from_array(joined)
+}
