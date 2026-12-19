@@ -1482,3 +1482,45 @@ test "webm_to_ivf extracts VP9 and VP8 tracks back into IVF" {
     }
   }
 }
+
+///|
+test "Matroska MJPEG track extracts to the concatenated JPEG stream" {
+  let pixels1 = Bytes::makei(16 * 16 * 3, i => ((i * 37 + 11) & 255).to_byte())
+  let pixels2 = Bytes::makei(16 * 16 * 3, i => ((i * 53 + 29) & 255).to_byte())
+  let jpg1 = encode_image("jpeg", "rgb24", 16, 16, pixels1, quality=85)
+  let jpg2 = encode_image("jpeg", "rgb24", 16, 16, pixels2, quality=60)
+  let packed : Array[Byte] = []
+  for frame in [jpg1, jpg2] {
+    let n = frame.length()
+    packed.push((n & 0xff).to_byte())
+    packed.push(((n >> 8) & 0xff).to_byte())
+    packed.push(((n >> 16) & 0xff).to_byte())
+    packed.push(((n >> 24) & 0xff).to_byte())
+    for b in frame {
+      packed.push(b)
+    }
+  }
+  let mkv = images_to_mkv("mjpeg", 16, 16, Bytes::from_array(packed), 40)
+  assert_eq(mkv_to_mjpeg(mkv), jpg1 + jpg2)
+
+  let png = encode_image("png", "rgb24", 16, 16, pixels1)
+  let png_packed : Array[Byte] = []
+  let n = png.length()
+  png_packed.push((n & 0xff).to_byte())
+  png_packed.push(((n >> 8) & 0xff).to_byte())
+  png_packed.push(((n >> 16) & 0xff).to_byte())
+  png_packed.push(((n >> 24) & 0xff).to_byte())
+  for b in png {
+    png_packed.push(b)
+  }
+  let png_mkv = images_to_mkv("png", 16, 16, Bytes::from_array(png_packed), 40)
+  for input in [b"", b"junk", png_mkv] {
+    try
+      mkv_to_mjpeg(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected mkv_to_mjpeg rejection")
+    }
+  }
+}

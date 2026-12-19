@@ -361,3 +361,51 @@ test "Matroska MPEG-4 video track decodes frames and rejects invalid inputs" {
     }
   }
 }
+
+///|
+test "Matroska MPEG-4 track extracts back to the original m4v stream" {
+  let data = @base64.decode(mpeg4_video_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 fixture base64")
+  }
+  let mkv = mpeg4_to_mkv(data)
+  assert_eq(mkv_to_m4v(mkv), data)
+
+  // A VOP-only Matroska track prepends CodecPrivate during extraction.
+  let vop = mpeg4_video_test_find_vop(data)
+  assert_true(vop > 0)
+  let ranges = mpeg4_packet_ranges(data)
+  let events : Array[@format_encode.MkvVideoEvent] = []
+  for k, range in ranges {
+    let (start, end) = range
+    let packet = if k == 0 {
+      data[vop:end].to_owned()
+    } else {
+      data[start:end].to_owned()
+    }
+    events.push({
+      pts_ms: (k * 40).to_int64(),
+      data: packet,
+      keyframe: k == 0,
+    })
+  }
+  let vop_only = @format_encode.mkv_video_document(
+    "V_MPEG4/ISO/ASP",
+    data[:vop].to_owned(),
+    32,
+    32,
+    events,
+    default_duration_ns=40000000UL,
+    duration_ms=0.08,
+  )
+  assert_eq(mkv_to_m4v(vop_only), data)
+
+  for input in [b"", b"junk"] {
+    try
+      mkv_to_m4v(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected mkv_to_m4v rejection")
+    }
+  }
+}

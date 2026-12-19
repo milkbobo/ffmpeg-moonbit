@@ -368,3 +368,61 @@ pub fn mkv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   }
   (info, frames)
 }
+
+///|
+/// True when the packet starts with a VOL header (0x20..0x2F) before any
+/// VOP (0xB6) or GOP (0xB3) start code.
+fn mkv_m4v_starts_with_headers(packet : Bytes) -> Bool {
+  let mut i = 0
+  while i + 4 <= packet.length() {
+    if packet[i].to_int() == 0 && packet[i + 1].to_int() == 0 &&
+      packet[i + 2].to_int() == 1 {
+      let code = packet[i + 3].to_int()
+      if code >= 0x20 && code <= 0x2F {
+        return true
+      }
+      if code == 0xB6 || code == 0xB3 {
+        return false
+      }
+      i += 4
+      continue
+    }
+    i += 1
+  }
+  false
+}
+
+///|
+/// Extract the first MPEG-4 Part 2 video track of a Matroska/WebM file into
+/// a raw `.m4v` elementary stream. Packets are concatenated in decode order;
+/// the track CodecPrivate (VOS/VOL headers) is prepended when the first
+/// block does not already carry a VOL header.
+pub fn mkv_to_m4v(data : Bytes) -> Bytes raise {
+  let track = mkv_video_track_info(data)
+  guard track.codec_id.has_prefix("V_MPEG4/ISO/") && track.track_number > 0 else {
+    fail("restricted: Matroska file has no MPEG-4 video track")
+  }
+  let packets = mkv_video_collect_packets(data, track.track_number, 1_000_000)
+  guard !packets.is_empty() else {
+    fail("restricted: Matroska MPEG-4 track has no frames")
+  }
+  let out : Array[Byte] = []
+  if !mkv_m4v_starts_with_headers(packets[0]) {
+    guard track.codec_private.length() > 0 else {
+      fail("restricted: Matroska MPEG-4 track has no VOL header")
+    }
+    for b in track.codec_private {
+      out.push(b)
+    }
+  }
+  for packet in packets {
+    for b in packet {
+      out.push(b)
+    }
+  }
+  let bytes = Bytes::from_array(out)
+  let _ranges = mpeg4_packet_ranges(bytes)
+  bytes
+}
+
+

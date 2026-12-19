@@ -1914,3 +1914,17 @@ pub fn ff_webm_to_ivf(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_to_m4v")
+pub fn ff_mkv_to_m4v(data : String) -> String {
+  tool_output(@media.mkv_to_m4v(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_mkv_to_mjpeg")
+pub fn ff_mkv_to_mjpeg(data : String) -> String {
+  tool_output(@media.mkv_to_mjpeg(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
