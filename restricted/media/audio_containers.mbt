@@ -937,3 +937,43 @@ pub fn wav_to_aiff_gsm(data : Bytes) -> Bytes raise {
   let payload = wav_to_gsm(data, false)
   @format_encode.aifc_mux_compressed(payload, 8000, 1, "GSM ", 16, 33)
 }
+///|
+/// Extract the Apple IMA4 (`ima4`) track of an AIFF-C file as a complete
+/// QuickTime MOV file without re-encoding: each 34-bytes-per-channel AIFF-C
+/// IMA4 block becomes one `ima4` sample and the AIFF-C block count sets the
+/// track duration.
+pub fn aiff_ima4_to_mov(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_aiff_open(data))
+  guard demux.format.codec == "adpcm_ima_qt" else {
+    fail("restricted: AIFF file is not AIFF-C IMA4")
+  }
+  let channels = demux.format.channels
+  let rate = demux.format.sample_rate
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: AIFF IMA4 supports mono or stereo")
+  }
+  guard rate > 0 else {
+    fail("restricted: AIFF IMA4 has an invalid sample rate")
+  }
+  let packet_bytes = 34 * channels
+  let frames : Array[Bytes] = []
+  for packet in demux.packets {
+    let start = packet.pos.to_int()
+    let size = packet.size.to_int()
+    guard size == packet_bytes && start >= 0 && start + size <= data.length() else {
+      fail("restricted: invalid AIFF IMA4 packet")
+    }
+    frames.push(data[start:start + size].to_owned())
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: AIFF IMA4 stream has no packets")
+  }
+  let nominal = frames.length().to_int64() * 64L
+  let total_samples = if demux.sample_count > 0L &&
+    demux.sample_count <= nominal {
+    demux.sample_count
+  } else {
+    nominal
+  }
+  @format_encode.mp4_ima4_document(channels, rate, total_samples, frames)
+}

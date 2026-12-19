@@ -3253,3 +3253,70 @@ test "CAF LPCM extraction to MOV" {
     _ => fail("expected empty CAF to be rejected")
   }
 }
+///|
+test "AIFF-C IMA4 extraction to MOV" {
+  let frames = 2304
+  let samples : Array[Int32] = Array::makei(frames * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let aiff = wav_to_aiff_ima4(wav)
+  let mov = aiff_ima4_to_mov(aiff)
+  assert_eq(mov_ima4_to_wav(mov), aiff_to_wav(aiff))
+  assert_eq(mov_ima4_to_caf(mov), wav_to_caf_ima4(wav))
+  guard probe_media(mov) is Some(env) else { fail("AIFF IMA4 MOV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  guard env is {
+    "probe": { "format": { "duration": Number(dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("AIFF IMA4 MOV probe missing duration")
+  }
+  assert_true((dur - 0.048).abs() < 0.000001)
+
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoAiff = wav_to_aiff_ima4(monoWav)
+  let monoMov = aiff_ima4_to_mov(monoAiff)
+  assert_eq(mov_ima4_to_wav(monoMov), aiff_to_wav(monoAiff))
+  guard probe_media(monoMov) is Some(menv) else { fail("mono AIFF IMA4 MOV probe none") }
+  let mtext = menv.stringify()
+  assert_true(mtext.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(mtext.contains("\"sample_rate\":8000"))
+  assert_true(mtext.contains("\"channels\":1"))
+
+  let pcmAiff = wav_to_aiff(wav)
+  let adp4Aiff = wav_to_aiff_adp4(wav)
+  let caf = wav_to_caf_ima4(wav)
+  try aiff_ima4_to_mov(pcmAiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM AIFF to be rejected")
+  }
+  try aiff_ima4_to_mov(adp4Aiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ADP4 AIFF to be rejected")
+  }
+  try aiff_ima4_to_mov(caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected by AIFF extraction")
+  }
+  try aiff_ima4_to_mov(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk AIFF to be rejected")
+  }
+  try aiff_ima4_to_mov(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty AIFF to be rejected")
+  }
+}
