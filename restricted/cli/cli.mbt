@@ -146,6 +146,11 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-aiff INPUT.wav OUTPUT.aiff")
       println("restricted wav-to-aiff-ima4 INPUT.wav OUTPUT.aiff")
       println("restricted wav-to-aiff-adp4 INPUT.wav OUTPUT.aiff")
+      println("restricted wav-to-aiff-gsm INPUT.wav OUTPUT.aiff")
+      println("restricted wav-to-aiff-g722 INPUT.wav OUTPUT.aiff")
+      println("restricted wav-to-aiff-g726 INPUT.wav OUTPUT.aiff")
+      println("restricted wav-to-aiff-alaw INPUT.wav OUTPUT.aiff")
+      println("restricted wav-to-aiff-mulaw INPUT.wav OUTPUT.aiff")
       println("restricted au-to-wav INPUT.au OUTPUT.wav")
       println("restricted wav-to-au INPUT.wav OUTPUT.au")
       println("restricted decode-y4m INPUT.y4m OUTPUT_PREFIX")
@@ -667,6 +672,31 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_aiff_adp4(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-aiff-gsm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_aiff_gsm(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-aiff-g722", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_aiff_g722(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-aiff-g726", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_aiff_g726le(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-aiff-alaw", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_aiff_g711(@fs.read_file_to_bytes(input), false),
+      )
+    [_, "wav-to-aiff-mulaw", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_aiff_g711(@fs.read_file_to_bytes(input), true),
       )
     [_, "au-to-wav", input, output] =>
       @fs.write_bytes_to_file(

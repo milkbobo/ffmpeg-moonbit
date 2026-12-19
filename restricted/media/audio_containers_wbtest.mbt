@@ -2413,3 +2413,93 @@ test "Matroska ALAC track extraction to CAF" {
     _ => fail("expected malformed Matroska input to be rejected")
   }
 }
+
+///|
+test "AIFF-C G.722, G.726LE and G.711 exports match FFmpeg md5s" {
+  let samples7 = Array::makei(5207, i => i * 12289 % 65536 - 32768)
+  let g722_wav = acw_wav_from_samples(samples7, 16, 16000, 1)
+  let g722_file = wav_to_aiff_g722(g722_wav)
+  assert_eq(md5_hex(g722_file), "70fe6cf43257f7de4ad7e3af7c33015d")
+  let g722_track = require(@format_decode.av_aiff_open(g722_file))
+  assert_eq(g722_track.format.codec, "adpcm_g722")
+  assert_eq(g722_track.data_size, 2604L)
+  assert_eq(g722_track.sample_count, 5208L)
+  let g722_wav_out = require(@wav.pcm_wav_read(aiff_to_wav(g722_file)))
+  assert_eq(
+    md5_hex(g722_wav_out.samples.to_owned()),
+    "94c1c1eeeaa2003445d3b88f316fbf8c",
+  )
+  let g726_wav = acw_wav_from_samples(samples7, 16, 8000, 1)
+  let g726_file = wav_to_aiff_g726le(g726_wav)
+  assert_eq(md5_hex(g726_file), "434c7a7d7784a45dd4c09cb2f9e77259")
+  let g726_track = require(@format_decode.av_aiff_open(g726_file))
+  assert_eq(g726_track.format.codec, "adpcm_g726le")
+  assert_eq(g726_track.data_size, 3255L)
+  assert_eq(g726_track.sample_count, 5208L)
+  let g726_wav_out = require(@wav.pcm_wav_read(aiff_to_wav(g726_file)))
+  assert_eq(
+    md5_hex(g726_wav_out.samples.to_owned()),
+    "3915b60092f444e931af41e8df7b0737",
+  )
+  let samples_st = Array::makei(5207 * 2, i => i * 12289 % 65536 - 32768)
+  let g711_wav = acw_wav_from_samples(samples_st, 16, 22050, 2)
+  let alaw_file = wav_to_aiff_g711(g711_wav, false)
+  assert_eq(md5_hex(alaw_file), "7997ab075ed83ca57eb47a89b3ae1c79")
+  let alaw_out = require(@wav.pcm_wav_read(aiff_to_wav(alaw_file)))
+  assert_eq(
+    md5_hex(alaw_out.samples.to_owned()),
+    "5bec30e4af7556edb4e1f202c5a29b76",
+  )
+  let mulaw_file = wav_to_aiff_g711(g711_wav, true)
+  assert_eq(md5_hex(mulaw_file), "76dac5f8ad332ed54e1ef234933f784f")
+  let mulaw_out = require(@wav.pcm_wav_read(aiff_to_wav(mulaw_file)))
+  assert_eq(
+    md5_hex(mulaw_out.samples.to_owned()),
+    "42623ca508920cba7211e67627456b58",
+  )
+}
+
+///|
+test "AIFF-C GSM export pads the final frame and IFF block" {
+  let samples = Array::makei(641, i => i * 7919 % 65536 - 32768)
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let file = wav_to_aiff_gsm(wav)
+  let native = wav_to_gsm(wav, false)
+  let track = require(@format_decode.av_aiff_open(file))
+  assert_eq(track.format.codec, "gsm")
+  assert_eq(track.format.block_align, 33)
+  assert_eq(track.sample_count, 800L)
+  assert_eq(track.data_size, 165L)
+  assert_eq(file.length(), track.data_offset.to_int() + 165 + 1)
+  assert_eq(file[file.length() - 1], b'\x00')
+  let start = track.data_offset.to_int()
+  assert_eq(file[start:start + 165], native)
+  assert_eq(aiff_to_wav(file), gsm_to_wav(native, 8000, false))
+  let wrong_rate = acw_wav_from_samples(
+    Array::makei(641, i => i - 300),
+    16,
+    8000,
+    1,
+  )
+  try wav_to_aiff_g722(wrong_rate) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-16000 Hz AIFF G.722 to be rejected")
+  }
+  let stereo = acw_wav_from_samples(
+    Array::makei(641 * 2, i => i - 300),
+    16,
+    8000,
+    2,
+  )
+  try wav_to_aiff_gsm(stereo) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected stereo AIFF GSM to be rejected")
+  }
+  try wav_to_aiff_g726le(stereo) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected stereo AIFF G.726LE to be rejected")
+  }
+}

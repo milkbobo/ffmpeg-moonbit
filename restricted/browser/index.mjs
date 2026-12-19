@@ -622,8 +622,20 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       if (codec === "adp4") {
         return decodeMediaBytes(media.call("wav_to_aiff_adp4", bytes(input)).data);
       }
+      if (codec === "gsm") {
+        return decodeMediaBytes(media.call("wav_to_aiff_gsm", bytes(input)).data);
+      }
+      if (codec === "g722") {
+        return decodeMediaBytes(media.call("wav_to_aiff_g722", bytes(input)).data);
+      }
+      if (codec === "g726") {
+        return decodeMediaBytes(media.call("wav_to_aiff_g726le", bytes(input)).data);
+      }
+      if (codec === "alaw" || codec === "mulaw") {
+        return decodeMediaBytes(media.call("wav_to_aiff_g711", bytes(input), codec === "mulaw" ? 1 : 0).data);
+      }
       if (codec !== "pcm") {
-        throw new RangeError('wavToAiff codec must be "pcm", "ima4" or "adp4"');
+        throw new RangeError('wavToAiff codec must be "pcm", "ima4", "adp4", "gsm", "g722", "g726", "alaw" or "mulaw"');
       }
       return decodeMediaBytes(media.call("wav_to_aiff", bytes(input)).data);
     },

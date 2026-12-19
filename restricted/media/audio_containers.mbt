@@ -855,3 +855,85 @@ pub fn wav_to_aiff_adp4(data : Bytes) -> Bytes raise {
   let payload = require(@audio_encode.encode_adpcm_ima_ws(pcm[:], channels))
   @format_encode.aifc_mux_compressed(payload, rate, channels, "ADP4", 4, 1024)
 }
+
+///|
+/// Encode a mono or stereo integer PCM WAV as an AIFF-C G.711 A-law or
+/// mu-law file (8-bit samples, interleaved). COMM carries the source rate,
+/// channel count and block alignment `channels`, matching FFmpeg's aiffenc.
+pub fn wav_to_aiff_g711(data : Bytes, mulaw : Bool) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: AIFF G.711 supports mono or stereo")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: AIFF G.711 needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let payload = if mulaw {
+    @audio_encode.pcm_mulaw_encode(pcm[:])
+  } else {
+    @audio_encode.pcm_alaw_encode(pcm[:])
+  }
+  @format_encode.aifc_mux_compressed(
+    payload,
+    rate,
+    channels,
+    if mulaw {
+      "ulaw"
+    } else {
+      "alaw"
+    },
+    8,
+    channels,
+  )
+}
+
+///|
+/// Encode a 16000 Hz mono integer PCM WAV as an AIFF-C `G722` file using the
+/// restricted G.722 encoder (two input samples per codeword).
+pub fn wav_to_aiff_g722(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 16000 else {
+    fail("restricted: AIFF G.722 requires a 16000 Hz mono WAV")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: AIFF G.722 needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let payload = @audio_encode.encode_g722(pcm[:])
+  @format_encode.aifc_mux_compressed(payload, 16000, 1, "G722", 4, 1)
+}
+
+///|
+/// Encode an 8000 Hz mono integer PCM WAV as an AIFF-C `G726` file using
+/// 5-bit little-endian G.726 codewords (FFmpeg's `adpcm_g726le` mapping).
+pub fn wav_to_aiff_g726le(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 8000 else {
+    fail("restricted: AIFF G.726LE requires an 8000 Hz mono WAV")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: AIFF G.726LE needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let payload = require(
+    @audio_encode.encode_g726(pcm[:], 5, little_endian=true),
+  )
+  @format_encode.aifc_mux_compressed(payload, 8000, 1, "G726", 5, 5)
+}
+
+///|
+/// Encode an 8000 Hz mono integer PCM WAV as an AIFF-C `GSM ` file using
+/// native 33-byte GSM 06.10 frames; the final incomplete frame is silence
+/// padded and an odd payload receives the IFF zero pad byte.
+pub fn wav_to_aiff_gsm(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, _samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 8000 else {
+    fail("restricted: AIFF GSM requires an 8000 Hz mono WAV")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: AIFF GSM needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let payload = wav_to_gsm(data, false)
+  @format_encode.aifc_mux_compressed(payload, 8000, 1, "GSM ", 16, 33)
+}

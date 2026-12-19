@@ -2033,3 +2033,34 @@ pub fn ff_mkv_alac_to_caf(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_wav_to_aiff_g711")
+pub fn ff_wav_to_aiff_g711(data : String, mulaw : Int32) -> String {
+  tool_output(@media.wav_to_aiff_g711(media_bytes(data), mulaw != 0)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_to_aiff_g722")
+pub fn ff_wav_to_aiff_g722(data : String) -> String {
+  tool_output(@media.wav_to_aiff_g722(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_to_aiff_g726le")
+pub fn ff_wav_to_aiff_g726le(data : String) -> String {
+  tool_output(@media.wav_to_aiff_g726le(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_to_aiff_gsm")
+pub fn ff_wav_to_aiff_gsm(data : String) -> String {
+  tool_output(@media.wav_to_aiff_gsm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
