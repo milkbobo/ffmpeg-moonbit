@@ -254,3 +254,188 @@ pub fn mp4_ima4_document(
     frames,
   )
 }
+///|
+/// Build one non-fragmented QuickTime MOV document carrying one PCM audio
+/// track: `format` is a PCM sample-entry fourcc (`raw `, `sowt`, `twos`,
+/// `in24`, `in32`, `fl32` or `fl64`), `frame_bytes` is the size of one
+/// interleaved PCM frame, `total_frames` the number of PCM sample frames and
+/// `payload` the raw interleaved samples in the byte order required by
+/// `format`. Formats wider than 16 bits use a version-1 sound description with
+/// `wave`/`frma`/`enda` and `chan` atoms, matching FFmpeg's MOV layout.
+pub fn mp4_pcm_document(
+  format : String,
+  channels : Int32,
+  sample_rate : Int32,
+  frame_bytes : Int32,
+  total_frames : Int64,
+  payload : Bytes,
+) -> Bytes raise {
+  let version : Int32 = match format {
+    "in24" | "in32" | "fl32" | "fl64" => 1
+    "raw " | "sowt" | "twos" => 0
+    _ => fail("EINVAL: unsupported MP4 PCM sample entry \{format}")
+  }
+  guard channels == 1 || channels == 2 else {
+    fail("EINVAL: MP4 PCM supports mono or stereo")
+  }
+  guard sample_rate > 0 && frame_bytes > 0 &&
+    frame_bytes % channels == 0 else {
+    fail("EINVAL: invalid MP4 PCM parameters")
+  }
+  guard total_frames > 0L && total_frames <= 0x7fffffffL else {
+    fail("EINVAL: MP4 PCM duration out of range")
+  }
+  guard payload.length().to_int64() == total_frames * frame_bytes.to_int64() else {
+    fail("EINVAL: MP4 PCM payload size disagrees with duration")
+  }
+  let sample_count = total_frames.to_int()
+  let ftyp_body : Array[Byte] = []
+  mp4_tag(ftyp_body, "qt  ")
+  mp4_u32(ftyp_body, 0x200U)
+  mp4_tag(ftyp_body, "qt  ")
+  let ftyp = mp4_box("ftyp", ftyp_body)
+  let mdat = mp4_box("mdat", payload.to_array())
+  let chunk_offset = ftyp.length() + 8
+  let duration = sample_count.reinterpret_as_uint()
+  let rate = sample_rate.reinterpret_as_uint()
+
+  let mvhd_body : Array[Byte] = []
+  mp4_u32(mvhd_body, 0U)
+  mp4_u32(mvhd_body, 0U)
+  mp4_u32(mvhd_body, rate)
+  mp4_u32(mvhd_body, duration)
+  mp4_u32(mvhd_body, 0x00010000U)
+  mp4_u16(mvhd_body, 0x0100)
+  mp4_u16(mvhd_body, 0)
+  for _ in 0..<2 {
+    mp4_u32(mvhd_body, 0U)
+  }
+  mp4_matrix(mvhd_body)
+  for _ in 0..<6 {
+    mp4_u32(mvhd_body, 0U)
+  }
+  mp4_u32(mvhd_body, 2U)
+  let mvhd = mp4_full_box("mvhd", 0, 0, mvhd_body)
+
+  let tkhd_body : Array[Byte] = []
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, 1U)
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, duration)
+  for _ in 0..<2 {
+    mp4_u32(tkhd_body, 0U)
+  }
+  mp4_u16(tkhd_body, 0)
+  mp4_u16(tkhd_body, 0)
+  mp4_u16(tkhd_body, 0x0100)
+  mp4_u16(tkhd_body, 0)
+  mp4_matrix(tkhd_body)
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, 0U)
+  let tkhd = mp4_full_box("tkhd", 0, 3, tkhd_body)
+
+  let mdhd_body : Array[Byte] = []
+  mp4_u32(mdhd_body, 0U)
+  mp4_u32(mdhd_body, 0U)
+  mp4_u32(mdhd_body, rate)
+  mp4_u32(mdhd_body, duration)
+  mp4_u16(mdhd_body, 0x55C4)
+  mp4_u16(mdhd_body, 0)
+  let mdhd = mp4_full_box("mdhd", 0, 0, mdhd_body)
+
+  let hdlr_body : Array[Byte] = []
+  mp4_u32(hdlr_body, 0U)
+  mp4_tag(hdlr_body, "soun")
+  for _ in 0..<3 {
+    mp4_u32(hdlr_body, 0U)
+  }
+  mp4_tag(hdlr_body, "SoundHandler")
+  hdlr_body.push(b'\x00')
+  let hdlr = mp4_full_box("hdlr", 0, 0, hdlr_body)
+
+  let smhd_body : Array[Byte] = []
+  mp4_u16(smhd_body, 0)
+  mp4_u16(smhd_body, 0)
+  let smhd = mp4_full_box("smhd", 0, 0, smhd_body)
+
+  let url_body : Array[Byte] = []
+  mp4_u32(url_body, 1U)
+  let url = mp4_box("url ", url_body)
+  let dref_body : Array[Byte] = []
+  mp4_u32(dref_body, 1U)
+  dref_body.append(url)
+  let dref = mp4_full_box("dref", 0, 0, dref_body)
+  let dinf = mp4_box("dinf", dref)
+
+  let entry_body : Array[Byte] = []
+  for _ in 0..<6 {
+    entry_body.push(b'\x00')
+  }
+  mp4_u16(entry_body, 1)
+  mp4_u16(entry_body, version)
+  mp4_u16(entry_body, 0)
+  mp4_u32(entry_body, 0U)
+  mp4_u16(entry_body, channels)
+  mp4_u16(entry_body, if format == "raw " { 8 } else { 16 })
+  mp4_u16(entry_body, 0)
+  mp4_u16(entry_body, 0)
+  mp4_u32(entry_body, rate << 16)
+  if version == 1 {
+    mp4_u32(entry_body, 1U)
+    mp4_u32(entry_body, (frame_bytes / channels).reinterpret_as_uint())
+    mp4_u32(entry_body, frame_bytes.reinterpret_as_uint())
+    mp4_u32(entry_body, 2U)
+    let wave_body : Array[Byte] = []
+    let frma_body : Array[Byte] = []
+    mp4_tag(frma_body, format)
+    wave_body.append(mp4_box("frma", frma_body))
+    let enda_body : Array[Byte] = [b'\x00', b'\x00']
+    wave_body.append(mp4_box("enda", enda_body))
+    for _ in 0..<8 {
+      wave_body.push(b'\x00')
+    }
+    entry_body.append(mp4_box("wave", wave_body))
+  }
+  let chan_body : Array[Byte] = []
+  mp4_u32(chan_body, 0U)
+  mp4_u32(chan_body, if channels == 1 { 0x00640001U } else { 0x00650002U })
+  mp4_u32(chan_body, 0U)
+  mp4_u32(chan_body, 0U)
+  entry_body.append(mp4_box("chan", chan_body))
+  let sample_entry = mp4_box(format, entry_body)
+  let stsd_body : Array[Byte] = []
+  mp4_u32(stsd_body, 1U)
+  stsd_body.append(sample_entry)
+  let stsd = mp4_full_box("stsd", 0, 0, stsd_body)
+
+  let stts_body : Array[Byte] = []
+  mp4_u32(stts_body, 1U)
+  mp4_u32(stts_body, sample_count.reinterpret_as_uint())
+  mp4_u32(stts_body, 1U)
+  let stts = mp4_full_box("stts", 0, 0, stts_body)
+
+  let stsc_body : Array[Byte] = []
+  mp4_u32(stsc_body, 1U)
+  mp4_u32(stsc_body, 1U)
+  mp4_u32(stsc_body, sample_count.reinterpret_as_uint())
+  mp4_u32(stsc_body, 1U)
+  let stsc = mp4_full_box("stsc", 0, 0, stsc_body)
+
+  let stsz_body : Array[Byte] = []
+  mp4_u32(stsz_body, frame_bytes.reinterpret_as_uint())
+  mp4_u32(stsz_body, sample_count.reinterpret_as_uint())
+  let stsz = mp4_full_box("stsz", 0, 0, stsz_body)
+
+  let stco_body : Array[Byte] = []
+  mp4_u32(stco_body, 1U)
+  mp4_u32(stco_body, chunk_offset.reinterpret_as_uint())
+  let stco = mp4_full_box("stco", 0, 0, stco_body)
+
+  let stbl = mp4_box("stbl", mp4_cat([stsd, stts, stsc, stsz, stco]))
+  let minf = mp4_box("minf", mp4_cat([smhd, dinf, stbl]))
+  let mdia = mp4_box("mdia", mp4_cat([mdhd, hdlr, minf]))
+  let trak = mp4_box("trak", mp4_cat([tkhd, mdia]))
+  let moov = mp4_box("moov", mp4_cat([mvhd, trak]))
+  Bytes::from_array(mp4_cat([ftyp, mdat, moov]))
+}

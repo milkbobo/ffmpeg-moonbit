@@ -2961,3 +2961,68 @@ test "MOV PCM audio tracks decode to WAV" {
     _ => fail("expected empty MOV PCM to be rejected")
   }
 }
+///|
+test "WAV PCM encoding to MOV" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mov16 = wav_to_mov_pcm(wav16)
+  assert_eq(mov_pcm_to_wav(mov16), wav16)
+  guard probe_media(mov16) is Some(env) else { fail("WAV PCM MOV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  guard env is {
+    "probe": { "format": { "duration": Number(dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("WAV PCM MOV probe missing duration")
+  }
+  assert_true((dur - 0.05).abs() < 0.000001)
+
+  let wav24 = acw_wav_from_samples(samples, 24, 48000, 2)
+  let mov24 = wav_to_mov_pcm(wav24)
+  assert_eq(mov_pcm_to_wav(mov24), wav24)
+  guard probe_media(mov24) is Some(env24) else { fail("WAV PCM MOV 24-bit probe none") }
+  let text24 = env24.stringify()
+  assert_true(text24.contains("\"codec_name\":\"pcm_s24be\""))
+  assert_true(text24.contains("\"sample_rate\":48000"))
+
+  let wav8 = acw_wav_from_samples(samples, 8, 48000, 2)
+  let mov8 = wav_to_mov_pcm(wav8)
+  assert_eq(mov_pcm_to_wav(mov8), wav8)
+  guard probe_media(mov8) is Some(env8) else { fail("WAV PCM MOV 8-bit probe none") }
+  assert_true(env8.stringify().contains("\"codec_name\":\"pcm_u8\""))
+
+  let mono : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let monoWav = acw_wav_from_samples(mono, 16, 8000, 1)
+  let monoMov = wav_to_mov_pcm(monoWav)
+  assert_eq(mov_pcm_to_wav(monoMov), monoWav)
+  guard probe_media(monoMov) is Some(menv) else { fail("mono WAV PCM MOV probe none") }
+  let mtext = menv.stringify()
+  assert_true(mtext.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(mtext.contains("\"sample_rate\":8000"))
+  assert_true(mtext.contains("\"channels\":1"))
+
+  let tri : Array[Int32] = Array::makei(300, i => i - 150)
+  let triWav = acw_wav_from_samples(tri, 16, 8000, 3)
+  try wav_to_mov_pcm(triWav) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel WAV to be rejected by MOV PCM encoding")
+  }
+  try wav_to_mov_pcm(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk WAV to be rejected")
+  }
+  try wav_to_mov_pcm(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty WAV to be rejected")
+  }
+}

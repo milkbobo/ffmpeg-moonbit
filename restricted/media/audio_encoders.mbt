@@ -765,3 +765,69 @@ pub fn wav_to_mov_ima4(data : Bytes) -> Bytes raise {
   let total_samples = (pcm.length() / channels).to_int64()
   @format_encode.mp4_ima4_document(channels, rate, total_samples, frames)
 }
+///|
+/// Reverse every `width`-byte group of `payload`, converting between
+/// little-endian and big-endian PCM sample layouts.
+fn mov_reverse_sample_bytes(payload : Bytes, width : Int) -> Bytes {
+  let out : Array[Byte] = Array(capacity=payload.length())
+  let count = payload.length() / width
+  for i in 0..<count {
+    let base = i * width
+    for j in 0..<width {
+      out.push(payload[base + width - 1 - j])
+    }
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Encode a mono or stereo 8/16/24/32-bit integer or 32/64-bit IEEE float
+/// WAV as a PCM track in a complete QuickTime MOV file. Integer WAVs become
+/// `raw ` (8-bit), `sowt` (16-bit little-endian), `in24` or `in32`
+/// (big-endian); float WAVs become big-endian `fl32` or `fl64`.
+/// Decodable by FFmpeg and `mov_pcm_to_wav`.
+pub fn wav_to_mov_pcm(data : Bytes) -> Bytes raise {
+  let (channels, rate, sample_bytes, payload, format) = match
+    acw_wav_float_read(data) {
+    Some((rate, channels, bits, payload)) => {
+      guard bits == 32 || bits == 64 else {
+        fail("restricted: MOV PCM float encoding needs 32- or 64-bit float WAV")
+      }
+      let format = if bits == 32 { "fl32" } else { "fl64" }
+      (
+        channels, rate, bits / 8,
+        mov_reverse_sample_bytes(payload, bits / 8), format,
+      )
+    }
+    None => {
+      let (channels, rate, bits, samples) = telem_wav_samples(data)
+      guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+        fail("restricted: MOV PCM encoding needs an 8/16/24/32-bit integer WAV")
+      }
+      let le = acw_encode_samples_le(samples, bits)
+      if bits == 8 {
+        (channels, rate, 1, le, "raw ")
+      } else if bits == 16 {
+        (channels, rate, 2, le, "sowt")
+      } else if bits == 24 {
+        (channels, rate, 3, mov_reverse_sample_bytes(le, 3), "in24")
+      } else {
+        (channels, rate, 4, mov_reverse_sample_bytes(le, 4), "in32")
+      }
+    }
+  }
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: MOV PCM encoding supports mono or stereo WAV")
+  }
+  guard rate > 0 else {
+    fail("restricted: MOV PCM encoding needs a positive sample rate")
+  }
+  let frame_bytes = channels * sample_bytes
+  guard payload.length() > 0 && payload.length() % frame_bytes == 0 else {
+    fail("restricted: MOV PCM WAV payload is incomplete")
+  }
+  let total_frames = (payload.length() / frame_bytes).to_int64()
+  @format_encode.mp4_pcm_document(
+    format, channels, rate, frame_bytes, total_frames, payload,
+  )
+}
