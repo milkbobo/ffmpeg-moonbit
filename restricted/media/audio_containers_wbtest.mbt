@@ -1586,3 +1586,70 @@ test "container: MKV integer PCM muxer and decoder round-trip all depths" {
     _ => fail("expected empty MKV rejection")
   }
 }
+
+///|
+test "container: probe reports Matroska audio tracks" {
+  let samples : Array[Int32] = Array::makei(2400, i => ((i * 37) % 1000) - 500)
+  let src = acw_wav_from_samples(samples, 16, 44100, 2)
+  let exact = [true, false, false, true, true]
+  let cases = [
+    (wav_to_mkv_flac(src), "flac"),
+    (wav_to_mkv_vorbis(src), "vorbis"),
+    (wav_to_mkv_mp3(src, 128000), "mp3"),
+    (wav_to_mkv_alac(src), "alac"),
+    (wav_to_mkv_pcm(src), "pcm_s16le"),
+  ]
+  for i, entry in cases {
+    let (mkv, codec) = entry
+    guard probe_media(mkv) is Some(envelope) else {
+      fail("MKV probe returned none for " + codec)
+    }
+    guard envelope is {
+      "ok": true,
+      "probe": {
+        "format": {
+          "format_name": "matroska,webm",
+          "duration": Number(duration, ..),
+          ..
+        },
+        "streams": Array(streams),
+        ..
+      },
+      ..
+    } else {
+      fail("unexpected MKV probe envelope " + envelope.stringify())
+    }
+    assert_eq(streams.length(), 1)
+    guard streams[0] is {
+      "codec_type": "audio",
+      "codec_name": String(name),
+      "sample_rate": Number(rate, ..),
+      "channels": Number(ch, ..),
+    } else {
+      fail("unexpected MKV probe stream " + streams[0].stringify())
+    }
+    assert_eq(name, codec)
+    assert_eq(rate.to_int(), 44100)
+    assert_eq(ch.to_int(), 2)
+    assert_true(duration > 0.0)
+    if exact[i] {
+      assert_true((duration - 1200.0 / 44100.0).abs() < 0.0001)
+    }
+  }
+  // 24-bit PCM reports the matching little-endian codec name.
+  let s24 : Array[Int32] = Array::makei(1200, i => ((i * 53) % 100000) - 50000)
+  let src24 = acw_wav_from_samples(s24, 24, 48000, 2)
+  let mkv24 = wav_to_mkv_pcm(src24)
+  guard probe_media(mkv24) is Some(env24) else { fail("MKV 24 probe none") }
+  assert_true(env24.stringify().contains("\"codec_name\":\"pcm_s24le\""))
+  assert_true(env24.stringify().contains("\"sample_rate\":48000"))
+  // Unknown inputs are not probed as Matroska.
+  match probe_media(b"junk") {
+    None => ()
+    Some(_) => fail("junk should not probe")
+  }
+  match probe_media(b"") {
+    None => ()
+    Some(_) => fail("empty input should not probe")
+  }
+}

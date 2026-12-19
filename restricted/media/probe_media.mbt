@@ -13,10 +13,27 @@ fn probe_audio_envelope(
   channels : Int32,
   frames : Int64,
 ) -> Json {
+  probe_audio_envelope_seconds(
+    format_name,
+    codec,
+    rate,
+    channels,
+    frames.to_double() / rate.to_double(),
+  )
+}
+
+///|
+fn probe_audio_envelope_seconds(
+  format_name : String,
+  codec : String,
+  rate : Int32,
+  channels : Int32,
+  duration : Double,
+) -> Json {
   let format : Json = {
     "format_name": format_name,
     "nb_streams": 1,
-    "duration": frames.to_double() / rate.to_double(),
+    "duration": duration,
   }
   let stream : Json = {
     "index": 0,
@@ -107,7 +124,128 @@ fn probe_audio_envelope_with_tags(
   Json::object(envelope_map)
 }
 ///|
+fn probe_mkv_duration_seconds(data : Bytes) -> Double {
+  mkv_probe_duration_seconds(data) catch {
+    _ => 0.0
+  }
+}
+
+///|
+fn mkv_probe_duration_seconds(data : Bytes) -> Double raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else { fail("unknown-size element before Segment") }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else { return 0.0 }
+  let mut scale = 1000000L
+  let mut duration = 0.0
+  let mut p = seg_start
+  while p < seg_end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    guard !unknown else { break }
+    let e = ds + size.to_int()
+    if id == 0x1549A966U {
+      let mut ip = ds
+      while ip < e {
+        let (cid, cds, csize, cunknown) = mkv_read_header(data, ip, e)
+        guard !cunknown else { break }
+        let ce = cds + csize.to_int()
+        if cid == 0x2AD7B1U {
+          scale = mkv_read_u64(data, cds, ce)
+        } else if cid == 0x4489U {
+          let width = ce - cds
+          if width == 4 {
+            duration = mkv_be32_float(data, cds)
+          } else if width == 8 {
+            duration = mkv_read_u64(data, cds, ce).reinterpret_as_double()
+          }
+        }
+        ip = ce
+      }
+    }
+    p = e
+  }
+  if duration <= 0.0 {
+    return 0.0
+  }
+  duration * scale.to_double() / 1000000000.0
+}
+
+///|
+fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
+  match track.codec_id {
+    "A_FLAC" => Some("flac")
+    "A_VORBIS" => Some("vorbis")
+    "A_MPEG/L3" => Some("mp3")
+    "A_ALAC" => Some("alac")
+    "A_PCM/INT/LIT" =>
+      match track.bits {
+        8 => Some("pcm_u8")
+        16 => Some("pcm_s16le")
+        24 => Some("pcm_s24le")
+        32 => Some("pcm_s32le")
+        _ => None
+      }
+    "A_PCM/INT/BIG" =>
+      match track.bits {
+        16 => Some("pcm_s16be")
+        24 => Some("pcm_s24be")
+        32 => Some("pcm_s32be")
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
 pub fn probe_media(bytes : Bytes) -> Json? {
+  if bytes.length() >= 4 &&
+    bytes[0] == b'\x1a' &&
+    bytes[1] == b'\x45' &&
+    bytes[2] == b'\xdf' &&
+    bytes[3] == b'\xa3' {
+    let (track, frames) = mkv_audio_track_and_frames(bytes) catch {
+      _ => return None
+    }
+    let codec = match probe_mkv_codec_name(track) {
+      Some(name) => name
+      None => return None
+    }
+    guard track.channels > 0 && track.sample_rate > 0 else { return None }
+    let mut duration = probe_mkv_duration_seconds(bytes)
+    if duration <= 0.0 &&
+      track.codec_id.has_prefix("A_PCM/INT/") &&
+      track.bits > 0 {
+      let mut total_bytes = 0
+      for frame in frames {
+        total_bytes += frame.length()
+      }
+      let stride = track.channels * (track.bits / 8)
+      if stride > 0 {
+        duration = (total_bytes / stride).to_double() /
+          track.sample_rate.to_double()
+      }
+    }
+    return Some(
+      probe_audio_envelope_seconds(
+        "matroska,webm",
+        codec,
+        track.sample_rate.to_int(),
+        track.channels.to_int(),
+        duration,
+      ),
+    )
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),
