@@ -442,3 +442,60 @@ pub fn wav_to_mkv_pcm(data : Bytes) -> Bytes raise {
     }
   }
 }
+
+///|
+/// Wrap a native TTA file in an audio-only Matroska document (`A_TTA1`,
+/// no CodecPrivate, one block per TTA frame).
+pub fn tta_to_mkv(data : Bytes) -> Bytes raise {
+  let track = require(@format_decode.av_tta_open(data))
+  guard !track.frames.is_empty() else {
+    fail("restricted: TTA stream has no frames")
+  }
+  let rate = track.header.sample_rate
+  guard rate > 0 && track.header.channels > 0 else {
+    fail("restricted: invalid TTA stream parameters")
+  }
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(audio, 0xB5, 1, rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    track.header.channels.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x6264,
+    2,
+    track.header.bits.reinterpret_as_uint().to_uint64(),
+  )
+  let rate64 = rate.to_int64()
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  for frame in track.frames {
+    let start = frame.pos.to_int()
+    let packet = data[start:start + frame.size].to_owned()
+    let pts_ms = frame.pts * 1000L / rate64
+    let end_ms = (frame.pts + frame.duration.to_int64()) * 1000L / rate64
+    events.push({
+      pts_ms,
+      data: packet,
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+  }
+  let duration_ms = track.header.total_samples.to_double() * 1000.0 /
+    rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_TTA1",
+    b"",
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode an integer PCM WAV as TTA and wrap it in an audio-only Matroska
+/// document (`A_TTA1`).
+pub fn wav_to_mkv_tta(data : Bytes) -> Bytes raise {
+  tta_to_mkv(wav_to_tta(data))
+}

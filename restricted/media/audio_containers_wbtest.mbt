@@ -1743,3 +1743,36 @@ test "container: MKV Speex track mux, decode and probe" {
     _ => fail("expected Speex MKV rejection by PCM entry")
   }
 }
+
+///|
+test "container: MKV TTA track mux, decode and probe" {
+  let samples : Array[Int32] = Array::makei(52000, i => {
+    let phase = (i * 37) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 1)
+  let tta = wav_to_tta(src)
+  let reference = tta_to_wav(tta)
+  let mkv_raw = tta_to_mkv(tta)
+  let mkv_enc = wav_to_mkv_tta(src)
+  assert_eq(mkv_tta_to_wav(mkv_raw), reference)
+  assert_eq(mkv_tta_to_wav(mkv_enc), reference)
+  guard probe_media(mkv_raw) is Some(env) else { fail("TTA probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"tta\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":1"))
+  // Cross-codec entries reject the TTA track.
+  try mkv_flac_to_wav(mkv_raw) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected TTA MKV rejection by MKV FLAC entry")
+  }
+  let flac_wav = acw_wav_from_samples(Array::makei(1000, i => i - 500), 16, 48000, 1)
+  let flac_mkv = wav_to_mkv_flac(flac_wav)
+  try mkv_tta_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV rejection by MKV TTA entry")
+  }
+}

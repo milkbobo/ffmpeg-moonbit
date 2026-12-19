@@ -327,3 +327,79 @@ pub fn mkv_pcm_to_wav(data : Bytes) -> Bytes raise {
   }
   acw_wav_from_samples(samples, bits, track.sample_rate, track.channels)
 }
+///|
+fn mkv_tta_push_le16(out : Array[Byte], v : Int) -> Unit {
+  out.push((v & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+}
+
+///|
+fn mkv_tta_push_le32(out : Array[Byte], v : Int) -> Unit {
+  for i in 0..<4 {
+    out.push(((v >> (8 * i)) & 0xff).to_byte())
+  }
+}
+
+///|
+/// Decode the TTA audio track of a Matroska/WebM file (`A_TTA1`) to WAV.
+/// Matroska stores one TTA frame per block without CodecPrivate; like FFmpeg,
+/// the TTA1 header is synthesized from the track parameters and the container
+/// duration. 8- and 16-bit streams produce 8/16-bit WAV; 24-bit streams
+/// produce left-justified 32-bit WAV.
+pub fn mkv_tta_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_TTA1" else {
+    fail("restricted: Matroska file has no TTA track")
+  }
+  guard !frames.is_empty() && track.channels > 0 && track.sample_rate > 0 &&
+    (track.bits == 8 || track.bits == 16 || track.bits == 24) else {
+    fail("restricted: invalid Matroska TTA track")
+  }
+  let rate = track.sample_rate
+  let duration = mkv_probe_duration_seconds(data)
+  guard duration > 0.0 else {
+    fail("restricted: Matroska TTA track has no duration")
+  }
+  let total64 = (duration * rate.to_double() + 0.5).to_int64()
+  guard total64 > 0L && total64 <= 0xffffffffL else {
+    fail("restricted: invalid Matroska TTA duration")
+  }
+  let total_samples = total64.to_int()
+  let frame_samples = 256 * rate / 245
+  let frame_count = frames.length()
+  guard total_samples > (frame_count - 1) * frame_samples &&
+    total_samples <= frame_count * frame_samples else {
+    fail("restricted: Matroska TTA duration does not match frame count")
+  }
+  let hdr : Array[Byte] = []
+  for b in b"TTA1" {
+    hdr.push(b)
+  }
+  mkv_tta_push_le16(hdr, 1)
+  mkv_tta_push_le16(hdr, track.channels)
+  mkv_tta_push_le16(hdr, track.bits)
+  mkv_tta_push_le32(hdr, rate)
+  mkv_tta_push_le32(hdr, total_samples)
+  for _ in 0..<4 {
+    hdr.push(b'\x00')
+  }
+  let header = require(@audio_decode.tta_parse_header(Bytes::from_array(hdr)))
+  let samples : Array[Int32] = []
+  let frame_step = header.frame_samples.to_int64()
+  for i, frame in frames {
+    let pts = i.to_int64() * frame_step
+    let decoded = require(header.decode_frame(frame, pts))
+    samples.append(decoded.samples)
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: Matroska TTA track has no samples")
+  }
+  let wav_bits = if track.bits == 8 {
+    8
+  } else if track.bits == 16 {
+    16
+  } else {
+    32
+  }
+  acw_wav_from_samples(samples, wav_bits, rate, track.channels)
+}
