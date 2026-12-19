@@ -508,3 +508,38 @@ test "swf muxer: ADPCM stream round trip and container checks" {
     _ => fail("expected 3-channel SWF ADPCM rejection")
   }
 }
+
+///|
+test "encoders: ADPCM WAV OKI, CT, DK4 and DK3 round trips" {
+  let pcm = aenc_test_pcm(400, 2)
+  let wav = encode_wav(2, 8000, 16, pcm)
+  for entry in [
+    ("adpcm_ima_oki", 0x0010),
+    ("adpcm_ct", 0x0200),
+    ("adpcm_ima_dk4", 0x0061),
+    ("adpcm_ima_dk3", 0x0062),
+  ] {
+    let (codec, tag) = entry
+    for block in [256, 1024] {
+      let coded = wav_to_adpcm_wav(wav, codec, block)
+      assert_true(coded.has_prefix(b"RIFF"))
+      assert_eq(coded[8:12], b"WAVE")
+      assert_eq(coded[20].to_int() | (coded[21].to_int() << 8), tag)
+      let decoded = adpcm_wav_to_wav(coded)
+      assert_eq(decoded.length(), 44 + 400 * 2 * 2)
+      let mut energy = 0
+      for b in aenc_test_data(decoded) {
+        if b != 0 {
+          energy += 1
+        }
+      }
+      assert_true(energy > 0)
+    }
+  }
+  let mono = encode_wav(1, 8000, 16, aenc_test_pcm(200, 1))
+  try wav_to_adpcm_wav(mono, "adpcm_ima_dk3", 1024) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mono DK3 encoding to be rejected")
+  }
+}
