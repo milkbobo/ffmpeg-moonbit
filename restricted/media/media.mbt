@@ -147,6 +147,7 @@ pub fn encode_image(
   compression~ : String = "",
   dpi~ : Int32 = 72,
   software~ : String = "",
+  rle~ : Bool = true,
 ) -> Bytes raise {
   match format {
     "png" =>
@@ -184,33 +185,42 @@ pub fn encode_image(
       )
     "tga" =>
       require(
-        @encoder.av_targa_encode({
-          width,
-          height,
-          pix_fmt: pixel_format,
-          palette: b"",
-          data,
-        }),
+        @encoder.av_targa_encode(
+          {
+            width,
+            height,
+            pix_fmt: pixel_format,
+            palette: b"",
+            data,
+          },
+          rle=rle,
+        ),
       )
     "sunrast" =>
       require(
-        @encoder.av_sunrast_encode({
-          width,
-          height,
-          pix_fmt: pixel_format,
-          palette: b"",
-          data,
-        }),
+        @encoder.av_sunrast_encode(
+          {
+            width,
+            height,
+            pix_fmt: pixel_format,
+            palette: b"",
+            data,
+          },
+          rle=rle,
+        ),
       )
     "sgi" =>
       require(
-        @encoder.av_sgi_encode({
-          width,
-          height,
-          pix_fmt: pixel_format,
-          palette: b"",
-          data,
-        }),
+        @encoder.av_sgi_encode(
+          {
+            width,
+            height,
+            pix_fmt: pixel_format,
+            palette: b"",
+            data,
+          },
+          rle=rle,
+        ),
       )
     "tiff" =>
       require(

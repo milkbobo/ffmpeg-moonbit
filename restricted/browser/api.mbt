@@ -166,6 +166,7 @@ pub fn ff_encode_image(
   compression : String,
   dpi : Int32,
   software : String,
+  rle : Int32,
 ) -> String {
   let bytes = @media.encode_image(
     format,
@@ -177,6 +178,7 @@ pub fn ff_encode_image(
     compression=compression,
     dpi=dpi,
     software=software,
+    rle=rle != 0,
   ) catch {
     failure => return media_error("ENCODE_ERROR", failure.to_string())
   }

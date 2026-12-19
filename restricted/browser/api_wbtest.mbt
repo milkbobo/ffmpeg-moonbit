@@ -26,7 +26,7 @@ test "restricted browser PCM quantization rounds to nearest even" {
 ///|
 test "restricted browser probes and decodes QOI" {
   let payload = b"\x0c\x22\x38"
-  let response = ff_encode_image(media_string(payload), "qoi", "rgb24", 1, 1, 85, "", 72, "")
+  let response = ff_encode_image(media_string(payload), "qoi", "rgb24", 1, 1, 85, "", 72, "", 1)
   guard @json.parse(response) is Object(fields) &&
     fields.get("data") is Some(String(image)) else {
     fail("missing encoded QOI")

@@ -835,3 +835,70 @@ test "encode_image exposes TIFF compression, dpi and software options" {
     _ => fail("expected unsupported TIFF compression rejection")
   }
 }
+
+///|
+test "encode_image exposes TGA, SGI and SunRaster RLE options" {
+  let pixels = Bytes::makei(16 * 8 * 3, i => {
+    let pixel = i / 3
+    let y = pixel / 16
+    let x = pixel % 16
+    let c = i % 3
+    (((x / 4) * 40 + y * 10 + c * 20) & 255).to_byte()
+  })
+  for entry in [("tga", "bgr24"), ("sgi", "rgb24"), ("sunrast", "bgr24")] {
+    let (format, pix_fmt) = entry
+    let with_rle = encode_image(format, pix_fmt, 16, 8, pixels, rle=true)
+    let no_rle = encode_image(format, pix_fmt, 16, 8, pixels, rle=false)
+    assert_true(with_rle != no_rle)
+    let (info_rle, dec_rle) = if format == "tga" {
+      decode_image_as(with_rle, "tga")
+    } else {
+      decode(with_rle)
+    }
+    let (info_raw, dec_raw) = if format == "tga" {
+      decode_image_as(no_rle, "tga")
+    } else {
+      decode(no_rle)
+    }
+    guard info_rle is {
+      "format": String(f1),
+      "pixel_format": String(pf1),
+      ..
+    } else {
+      fail("info")
+    }
+    guard info_raw is { "format": String(f2), .. } else { fail("info") }
+    assert_eq(f1, format)
+    assert_eq(f2, format)
+    if format == "sgi" {
+      // SGI returns planar G, B, R planes (gbrp) in the restricted decoder.
+      assert_eq(pf1, "gbrp")
+      let expected = Bytes::makei(16 * 8 * 3, i => {
+        let plane = i / (16 * 8)
+        let pixel = i % (16 * 8)
+        let at = pixel * 3
+        match plane {
+          0 => pixels[at + 1]
+          1 => pixels[at + 2]
+          _ => pixels[at]
+        }
+      })
+      assert_eq(dec_rle.to_owned(), expected)
+      assert_eq(dec_raw.to_owned(), expected)
+    } else {
+      assert_eq(pf1, "bgr24")
+      assert_eq(dec_rle.to_owned(), pixels)
+      assert_eq(dec_raw.to_owned(), pixels)
+    }
+    if format == "tga" {
+      assert_eq(with_rle[2], (10).to_byte())
+      assert_eq(no_rle[2], (2).to_byte())
+    } else if format == "sgi" {
+      assert_eq(with_rle[2], (1).to_byte())
+      assert_eq(no_rle[2], (0).to_byte())
+    } else {
+      assert_eq(with_rle[23], (2).to_byte())
+      assert_eq(no_rle[23], (1).to_byte())
+    }
+  }
+}
