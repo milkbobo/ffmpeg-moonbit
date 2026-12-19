@@ -920,11 +920,9 @@ pub fn mov_pcm_to_wav(data : Bytes) -> Bytes raise {
   }
 }
 ///|
-/// Decode the MP3 (`mp3`) audio track of an MP4/M4A or MOV file to signed
-/// 16-bit WAV. Sample entries `.mp3` and `mp3 ` are accepted: their sample
-/// table payloads are concatenated into one MPEG audio elementary stream and
-/// decoded with the raw MPEG audio decoder.
-pub fn mov_mp3_to_wav(data : Bytes) -> Bytes raise {
+/// Collect the MP3 sample-table payloads of an MP4/M4A or MOV file into one
+/// MPEG audio elementary stream.
+fn mov_mp3_payload(data : Bytes) -> Bytes raise {
   let track = mov_audio_track_accept(
     data, format => format == ".mp3" || format == "mp3 ", "MP3",
   )
@@ -943,7 +941,23 @@ pub fn mov_mp3_to_wav(data : Bytes) -> Bytes raise {
   guard !payload.is_empty() else {
     fail("restricted: MOV MP3 track has no samples")
   }
-  mpeg_audio_to_wav(Bytes::from_array(payload))
+  Bytes::from_array(payload)
+}
+
+///|
+/// Decode the MP3 (`mp3`) audio track of an MP4/M4A or MOV file to signed
+/// 16-bit WAV. Sample entries `.mp3` and `mp3 ` are accepted: their sample
+/// table payloads are concatenated into one MPEG audio elementary stream and
+/// decoded with the raw MPEG audio decoder.
+pub fn mov_mp3_to_wav(data : Bytes) -> Bytes raise {
+  mpeg_audio_to_wav(mov_mp3_payload(data))
+}
+
+///|
+/// Extract the MP3 (`mp3`) audio track of an MP4/M4A or MOV file as a raw
+/// MPEG audio elementary stream without re-encoding.
+pub fn mov_mp3_to_raw(data : Bytes) -> Bytes raise {
+  mov_mp3_payload(data)
 }
 ///|
 /// Build a native FLAC stream from the FLAC (`fLaC`/WAV-tag FLAC) audio
