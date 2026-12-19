@@ -215,7 +215,7 @@ fn dds_run_postproc(
 ///|
 fn dds_pixel_size(pix_fmt : String) -> Int raise DdsFailure {
   match pix_fmt {
-    "gray" => 1
+    "gray" | "monob" => 1
     "ya8" | "gray16le" | "rgb555le" | "rgb565le" | "uyvy422" | "yuyv422" => 2
     "bgr24" => 3
     "bgra" | "rgba" | "bgr0" | "rgb0" => 4
@@ -251,8 +251,9 @@ fn dds_raw_format(data : BytesView) -> (String, Int32) raise DdsFailure {
 ///|
 /// Decode the first surface at level zero of a DirectDraw Surface image.
 /// Supports DXT1–DXT5,
-/// ATI1/ATI2, BC1–BC5 (including DX10 headers), and common packed legacy
-/// RGB and grayscale formats. BC images decode to RGBA.
+/// ATI1/ATI2, BC1–BC5 (including DX10 headers), common packed legacy
+/// RGB and grayscale formats, 4/8-bit paletted surfaces and `G1  `
+/// monochrome bitmaps. BC images decode to RGBA.
 ///
 /// ```text
 /// test {
@@ -366,6 +367,10 @@ fn dds_decode(data : BytesView) -> DdsImage raise DdsFailure {
         paletted = true
         pix_fmt = "pal8"
       }
+      [b'G', b'1', b' ', b' '] => {
+        compressed = false
+        pix_fmt = "monob"
+      }
       [b'D', b'X', b'1', b'0'] => {
         if data.length() < 148 {
           raise DdsFailure("Truncated DDS DX10 header")
@@ -427,6 +432,12 @@ fn dds_decode(data : BytesView) -> DdsImage raise DdsFailure {
       raise DdsFailure("Unsupported DDS palette")
     }
     pix_fmt = "pal8"
+  } else if bpp == 4 &&
+    data.unsafe_read_uint32_le(92) == 0 &&
+    data.unsafe_read_uint32_le(96) == 0 &&
+    data.unsafe_read_uint32_le(100) == 0 &&
+    data.unsafe_read_uint32_le(104) == 0 {
+    pix_fmt = "pal8"
   } else {
     let (fmt, _) = dds_raw_format(data)
     pix_fmt = fmt
@@ -477,10 +488,47 @@ fn dds_decode(data : BytesView) -> DdsImage raise DdsFailure {
     palette = Bytes::from_array(pal)
     let start = data_offset + 1024
     pixel_bytes = data[start:start + width * height].to_owned()
+  } else if bpp == 4 && pix_fmt == "pal8" {
+    if data.length() < data_offset + 64 {
+      raise DdsFailure("Truncated DDS palette")
+    }
+    let srcpal = data[data_offset:data_offset + 64]
+    let pal = Array::make(1024, b'\x00')
+    for i in 0..<16 {
+      let o = i * 4
+      pal[o] = srcpal[o + 2]
+      pal[o + 1] = srcpal[o + 1]
+      pal[o + 2] = srcpal[o]
+      pal[o + 3] = srcpal[o + 3]
+    }
+    palette = Bytes::from_array(pal)
+    let row_bytes = (width + 1) / 2
+    let start = data_offset + 64
+    if data.length() < start + row_bytes * height {
+      raise DdsFailure("Truncated DDS pixels")
+    }
+    let dst = Array::make(width * height, b'\x00')
+    for y in 0..<height {
+      let src_row = start + y * row_bytes
+      let dst_row = y * width
+      for x in 0..<row_bytes {
+        let v = data[src_row + x].to_int()
+        let px = x * 2
+        if px < width {
+          dst[dst_row + px] = (v & 0xF).to_byte()
+        }
+        if px + 1 < width {
+          dst[dst_row + px + 1] = (v >> 4).to_byte()
+        }
+      }
+    }
+    pixel_bytes = Bytes::from_array(dst)
   } else {
     let pixel_size = dds_pixel_size(pix_fmt)
     let row_size = if pix_fmt == "uyvy422" || pix_fmt == "yuyv422" {
       ((width + 1) / 2) * 4
+    } else if pix_fmt == "monob" {
+      (width + 7) / 8
     } else {
       width * pixel_size
     }

@@ -209,3 +209,63 @@ test "DDS post-processing and malformed input rejection" {
     }
   }
 }
+
+///|
+test "DDS 4bpp palette and G1 monochrome decode" {
+  // 4bpp paletted surface: 16-entry palette (64 bytes) then packed nibbles,
+  // low nibble first; the media wrapper appends the 1024-byte palette.
+  let pl4 = Array::make(68, b'\x00')
+  for i in 0..<64 {
+    pl4[i] = ((i * 7 + 5) & 0xff).to_byte()
+  }
+  pl4[64] = b'\x21'
+  pl4[65] = b'\x43'
+  pl4[66] = b'\x8f'
+  pl4[67] = b'\xaa'
+  let dds4 = dds_test_make(4, 2, 0, "    ", 4, 0, 0, 0, 0, "", pl4, 0)
+  let out4 = dds_test_decode(dds4, "pal8", 4, 2)
+  assert_eq(out4.length(), 8 + 1024)
+  let expected_idx : Array[Byte] = [1, 2, 3, 4, 15, 8, 10, 10]
+  for i in 0..<8 {
+    assert_eq(out4[i], expected_idx[i])
+  }
+  for i in 0..<16 {
+    assert_eq(out4[8 + i * 4].to_int(), pl4[i * 4 + 2].to_int())
+    assert_eq(out4[8 + i * 4 + 1].to_int(), pl4[i * 4 + 1].to_int())
+    assert_eq(out4[8 + i * 4 + 2].to_int(), pl4[i * 4].to_int())
+    assert_eq(out4[8 + i * 4 + 3].to_int(), pl4[i * 4 + 3].to_int())
+  }
+  for i in 72..<1032 {
+    assert_eq(out4[i].to_int(), 0)
+  }
+  // Odd width: the high nibble of the last byte is padding and dropped.
+  // Byte 0x0A supplies pixel 2 (low nibble 10); its high nibble is unused.
+  let pl4_odd = Array::make(66, b'\x00')
+  pl4_odd[64] = b'\x21'
+  pl4_odd[65] = b'\x0a'
+  let dds4_odd = dds_test_make(3, 1, 0, "    ", 4, 0, 0, 0, 0, "", pl4_odd, 0)
+  let out4_odd = dds_test_decode(dds4_odd, "pal8", 3, 1)
+  let expected_odd : Array[Byte] = [1, 2, 10]
+  for i in 0..<3 {
+    assert_eq(out4_odd[i], expected_odd[i])
+  }
+  // G1 monochrome bitmap: rows are MSB-first, padded to whole bytes.
+  let raw_g1 : Array[Byte] = [0xAA, 0x55, 0x0F, 0xF0]
+  let dds_g1 = dds_test_make(10, 2, 4, "G1  ", 1, 0, 0, 0, 0, "", raw_g1, 0)
+  assert_true(
+    dds_test_bytes_eq(
+      dds_test_decode(dds_g1, "monob", 10, 2),
+      Bytes::from_array(raw_g1),
+    ),
+  )
+  // Truncated 4bpp / G1 payloads are rejected.
+  let bad4 = dds_test_make(4, 2, 0, "    ", 4, 0, 0, 0, 0, "", pl4[:67].to_owned(), 0)
+  let bad_g1 = dds_test_make(10, 2, 4, "G1  ", 1, 0, 0, 0, 0, "", raw_g1[:3].to_owned(), 0)
+  for input in [bad4, bad_g1] {
+    try decode(input) catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected DDS rejection")
+    }
+  }
+}
