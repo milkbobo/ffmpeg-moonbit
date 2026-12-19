@@ -82,6 +82,7 @@ pub struct WsVqaPacket {
 pub struct WsVqaDemux {
   version : Int32
   fps : Int32
+  frames : Int32
   streams : Array[WsVqaStream]
   packets : Array[WsVqaPacket]
 }
@@ -110,6 +111,7 @@ pub fn av_wsvqa_open(data : Bytes) -> Result[WsVqaDemux, String] {
   let hdr_off = 20
   let vqa_hdr = Bytes::makei(0x2a, i => data[hdr_off + i])
   let version = ws_le16(vqa_hdr, 0).reinterpret_as_int()
+  let frames = ws_le16(vqa_hdr, 4).reinterpret_as_int()
   let width = ws_le16(vqa_hdr, 6).reinterpret_as_int()
   let height = ws_le16(vqa_hdr, 8).reinterpret_as_int()
   let fps = vqa_hdr[12].to_int()
@@ -259,7 +261,7 @@ pub fn av_wsvqa_open(data : Bytes) -> Result[WsVqaDemux, String] {
     }
   }
 
-  Ok({ version, fps, streams, packets, })
+  Ok({ version, fps, frames, streams, packets, })
 }
 
 // ---------------------------------------------------------------------------

@@ -79,19 +79,18 @@ fn probe_video_envelope(
 }
 
 ///|
-fn probe_audio_envelope_with_tags(
-  format_name : String,
-  codec : String,
-  rate : Int32,
-  channels : Int32,
-  frames : Int64,
+fn probe_envelope_add_tags(
+  envelope : Json,
   tags : Array[(String, String)],
 ) -> Json {
-  let envelope = probe_audio_envelope(format_name, codec, rate, channels, frames)
-  guard envelope is Object(fields) else { return envelope }
-  guard fields.get("probe") is Some(Object(probe_fields)) else { return envelope }
-  guard probe_fields.get("format") is Some(Object(fmt_fields)) else { return envelope }
   if tags.is_empty() {
+    return envelope
+  }
+  guard envelope is Object(fields) else { return envelope }
+  guard fields.get("probe") is Some(Object(probe_fields)) else {
+    return envelope
+  }
+  guard probe_fields.get("format") is Some(Object(fmt_fields)) else {
     return envelope
   }
   let tags_map : Map[String, Json] = Map::new()
@@ -122,6 +121,46 @@ fn probe_audio_envelope_with_tags(
   inner_map.set("format", Json::object(fmt_map))
   envelope_map.set("probe", Json::object(inner_map))
   Json::object(envelope_map)
+}
+
+///|
+fn probe_audio_envelope_with_tags(
+  format_name : String,
+  codec : String,
+  rate : Int32,
+  channels : Int32,
+  frames : Int64,
+  tags : Array[(String, String)],
+) -> Json {
+  probe_envelope_add_tags(
+    probe_audio_envelope(format_name, codec, rate, channels, frames),
+    tags,
+  )
+}
+
+///|
+fn probe_video_envelope_with_tags(
+  format_name : String,
+  codec : String,
+  width : Int,
+  height : Int,
+  pix_fmt : String,
+  duration : Double,
+  frame_rate : String,
+  tags : Array[(String, String)],
+) -> Json {
+  probe_envelope_add_tags(
+    probe_video_envelope(
+      format_name,
+      codec,
+      width,
+      height,
+      pix_fmt,
+      duration,
+      frame_rate,
+    ),
+    tags,
+  )
 }
 ///|
 fn probe_mkv_duration_seconds(data : Bytes) -> Double {
@@ -715,6 +754,40 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     }
     Err(_) => ()
   }
+  match @format_decode.av_ogg_theora_open(bytes) {
+    Ok(demux) =>
+      if demux.width > 0 &&
+        demux.height > 0 &&
+        demux.fps_num > 0 &&
+        demux.fps_den > 0 {
+        let decoder = @theora.TheoraDecoder::new()
+        decoder.parse_extradata(demux.extradata)
+        if decoder.is_initialized() && decoder.error_count() == 0 {
+          let duration = demux.total_frames.to_double() *
+            demux.fps_den.to_double() /
+            demux.fps_num.to_double()
+          return Some(
+            probe_video_envelope_with_tags(
+              "ogg",
+              "theora",
+              demux.width.to_int(),
+              demux.height.to_int(),
+              decoder.pix_fmt(),
+              duration,
+              probe_rational(
+                demux.fps_num.to_int64(),
+                demux.fps_den.to_int64(),
+              ),
+              demux.tags,
+            ),
+          )
+        }
+        ()
+      } else {
+        ()
+      }
+    Err(_) => ()
+  }
   match @format_decode.av_mlp_open(bytes) {
     Ok(demux) => {
       return Some(probe_audio_envelope("mlp", "mlp", demux.sample_rate, demux.channels, 0L))
@@ -789,7 +862,39 @@ pub fn probe_media(bytes : Bytes) -> Json? {
         let st = demux.streams[0]
         return Some(probe_audio_envelope("siff", st.codec, st.sample_rate, st.channels, 0L))
       } else {
-        ()
+        let mut video : @format_decode.SiffStream? = None
+        for st in demux.streams {
+          if video is None &&
+            st.codec == "vb" &&
+            st.width > 0 &&
+            st.height > 0 {
+            video = Some(st)
+          }
+        }
+        match video {
+          Some(st) => {
+            let mut frames = 0L
+            for p in demux.packets {
+              if p.stream_index == st.index {
+                frames += 1L
+              }
+            }
+            if frames > 0L {
+              return Some(
+                probe_video_envelope(
+                  "siff",
+                  "vb",
+                  st.width.to_int(),
+                  st.height.to_int(),
+                  "pal8",
+                  frames.to_double() / 12.0,
+                  "12/1",
+                ),
+              )
+            }
+          }
+          None => ()
+        }
       }
     Err(_) => ()
   }
@@ -817,11 +922,61 @@ pub fn probe_media(bytes : Bytes) -> Json? {
   }
   match @format_decode.av_wsvqa_open(bytes) {
     Ok(demux) => {
-      let mut found = false
+      let mut video : @format_decode.WsVqaStream? = None
       for st in demux.streams {
-        if !found && st.sample_rate > 0 {
-          found = true
-          return Some(probe_audio_envelope("wsvqa", st.codec, st.sample_rate, st.channels, 0L))
+        if video is None &&
+          st.codec == "ws_vqa" &&
+          st.width > 0 &&
+          st.height > 0 {
+          video = Some(st)
+        }
+      }
+      match video {
+        Some(st) => {
+          let mut frames = 0L
+          for p in demux.packets {
+            if p.stream_index == st.index {
+              let end = p.pts + p.duration
+              if end > frames {
+                frames = end
+              }
+            }
+          }
+          let duration = if demux.frames > 0 && demux.fps > 0 {
+            demux.frames.to_double() / demux.fps.to_double()
+          } else if frames > 0L && demux.fps > 0 {
+            frames.to_double() / demux.fps.to_double()
+          } else {
+            0.0
+          }
+          return Some(
+            probe_video_envelope(
+              "wsvqa",
+              st.codec,
+              st.width.to_int(),
+              st.height.to_int(),
+              "pal8",
+              duration,
+              probe_rational(demux.fps.to_int64(), 1L),
+            ),
+          )
+        }
+        None => {
+          let mut found = false
+          for st in demux.streams {
+            if !found && st.sample_rate > 0 {
+              found = true
+              return Some(
+                probe_audio_envelope(
+                  "wsvqa",
+                  st.codec,
+                  st.sample_rate,
+                  st.channels,
+                  0L,
+                ),
+              )
+            }
+          }
         }
       }
     }

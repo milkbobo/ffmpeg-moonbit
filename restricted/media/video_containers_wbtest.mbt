@@ -1051,3 +1051,68 @@ test "video probes: AVI, MP4/MOV, FLV, RM and raw DV containers" {
     None => ()
   }
 }
+
+///|
+test "video probes: Ogg Theora, Westwood VQA and SIFF VB tracks" {
+  let theora = @base64.decode(theora_fixture_b64) catch {
+    _ => fail("invalid Theora fixture base64")
+  }
+  guard probe_media(theora) is Some(env_theora) else {
+    fail("Theora probe none")
+  }
+  let text_theora = env_theora.stringify()
+  assert_true(text_theora.contains("\"format_name\":\"ogg\""))
+  assert_true(text_theora.contains("\"codec_type\":\"video\""))
+  assert_true(text_theora.contains("\"codec_name\":\"theora\""))
+  assert_true(text_theora.contains("\"width\":32"))
+  assert_true(text_theora.contains("\"height\":32"))
+  assert_true(text_theora.contains("\"pix_fmt\":\"yuv"))
+  assert_true(text_theora.contains("\"r_frame_rate\":\"5/1\""))
+  assert_true(text_theora.contains("\"tags\":{"))
+  guard env_theora is {
+    "probe": { "format": { "duration": Number(theora_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("Theora probe missing duration")
+  }
+  assert_true((theora_dur - 0.6).abs() < 0.000001)
+
+  let vqa = vqa_test_build(
+    2,
+    1,
+    2,
+    [vqa_test_frame_payload(true, [0, 1, 2, 3]), vqa_test_frame_payload(false, [0, 0, 0, 0])],
+  )
+  guard probe_media(vqa) is Some(env_vqa) else { fail("VQA probe none") }
+  let text_vqa = env_vqa.stringify()
+  assert_true(text_vqa.contains("\"format_name\":\"wsvqa\""))
+  assert_true(text_vqa.contains("\"codec_name\":\"ws_vqa\""))
+  assert_true(text_vqa.contains("\"width\":8"))
+  assert_true(text_vqa.contains("\"height\":4"))
+  assert_true(text_vqa.contains("\"pix_fmt\":\"pal8\""))
+  assert_true(text_vqa.contains("\"r_frame_rate\":\"15/1\""))
+  guard env_vqa is {
+    "probe": { "format": { "duration": Number(vqa_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("VQA probe missing duration")
+  }
+  assert_true((vqa_dur - 2.0 / 15.0).abs() < 0.000001)
+
+  let siff = siff_vb_test_fixture()
+  guard probe_media(siff) is Some(env_siff) else { fail("SIFF probe none") }
+  let text_siff = env_siff.stringify()
+  assert_true(text_siff.contains("\"format_name\":\"siff\""))
+  assert_true(text_siff.contains("\"codec_name\":\"vb\""))
+  assert_true(text_siff.contains("\"width\":16"))
+  assert_true(text_siff.contains("\"height\":8"))
+  assert_true(text_siff.contains("\"pix_fmt\":\"pal8\""))
+  assert_true(text_siff.contains("\"r_frame_rate\":\"12/1\""))
+  guard env_siff is {
+    "probe": { "format": { "duration": Number(siff_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("SIFF probe missing duration")
+  }
+  assert_true((siff_dur - 4.0 / 12.0).abs() < 0.000001)
+}
