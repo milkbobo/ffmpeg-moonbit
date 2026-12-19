@@ -3694,3 +3694,46 @@ test "MOV GSM extraction to raw stream" {
     _ => fail("expected empty MOV GSM to be rejected")
   }
 }
+///|
+test "Matroska ALAC track extraction to M4A" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mkv = wav_to_mkv_alac(src)
+  let m4a = mkv_alac_to_m4a(mkv)
+  assert_eq(m4a, wav_to_m4a_alac(src))
+  assert_eq(mp4_alac_to_wav(m4a), mkv_alac_to_wav(mkv))
+  guard probe_media(m4a) is Some(env) else {
+    fail("extracted ALAC M4A probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"alac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let samples24 : Array[Int32] = Array::makei(1000, i => {
+    ((i * 53) % 100000) - 50000
+  })
+  let src24 = acw_wav_from_samples(samples24, 24, 44100, 1)
+  let mkv24 = wav_to_mkv_alac(src24)
+  let m4a24 = mkv_alac_to_m4a(mkv24)
+  assert_eq(mp4_alac_to_wav(m4a24), mkv_alac_to_wav(mkv24))
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_alac_to_m4a(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV ALAC extraction")
+  }
+  try mkv_alac_to_m4a(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+  try mkv_alac_to_m4a(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty Matroska input to be rejected")
+  }
+}

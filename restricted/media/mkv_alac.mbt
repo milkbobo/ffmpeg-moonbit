@@ -601,6 +601,56 @@ pub fn mkv_alac_to_caf(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Extract the ALAC audio track of a Matroska/WebM file (`A_ALAC`) as a
+/// standalone MP4/M4A file without re-encoding: the track's ALAC cookie and
+/// block payloads are written into an `alac` sample entry and `mdat`, with
+/// exact valid frames summed from the ALAC packet headers.
+pub fn mkv_alac_to_m4a(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_alac_parts(data)
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska ALAC track has no frames")
+  }
+  let cookie = mkv_alac_cookie(track.codec_private)
+  let cookie_channels = cookie[21].to_int()
+  let cookie_rate = mov_be32(cookie, 32)
+  let channels = if track.channels > 0 {
+    track.channels
+  } else if cookie_channels > 0 {
+    cookie_channels
+  } else {
+    fail("restricted: Matroska ALAC channel count is unknown")
+  }
+  let rate = if track.sample_rate > 0 {
+    track.sample_rate
+  } else if cookie_rate > 0 {
+    cookie_rate
+  } else {
+    fail("restricted: Matroska ALAC sample rate is unknown")
+  }
+  let frame_size = mov_be32(cookie, 12)
+  guard frame_size > 0 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  let mut total_samples = 0L
+  for frame in frames {
+    let n = match mkv_alac_packet_samples(frame, frame_size) {
+      Some(value) => value
+      None => fail("restricted: invalid ALAC packet size")
+    }
+    total_samples += n.to_int64()
+  }
+  @format_encode.mp4_alac_document(
+    cookie,
+    channels,
+    cookie[17].to_int(),
+    rate,
+    frame_size,
+    total_samples,
+    frames,
+  )
+}
+
+///|
 /// Minimal Matroska video track metadata (first MPEG-4 Part 2 track).
 priv struct MkvVideoTrackInfo {
   mut track_number : Int
