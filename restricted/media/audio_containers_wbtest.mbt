@@ -1963,3 +1963,49 @@ test "container: CAF LPCM integer/float decode and probe" {
     _ => fail("expected CAF IMA4 rejection by LPCM entry")
   }
 }
+
+///|
+test "container: CAF LPCM encoding round trips integer and float WAV" {
+  let samples : Array[Int32] = Array::makei(1000 * 2, i => {
+    ((i * 73) % 60000) - 30000
+  })
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let caf16 = wav_to_caf_pcm(wav16)
+  assert_true(caf16.has_prefix(b"caff"))
+  assert_eq(caf_pcm_to_wav(caf16), wav16)
+  guard probe_media(caf16) is Some(env16) else { fail("CAF PCM encode probe none") }
+  let t16 = env16.stringify()
+  assert_true(t16.contains("\"format_name\":\"caf\""))
+  assert_true(t16.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(t16.contains("\"sample_rate\":48000"))
+  assert_true(t16.contains("\"channels\":2"))
+  let s24 : Array[Int32] = Array::makei(500, i => ((i * 53) % 100000) - 50000)
+  let wav24 = acw_wav_from_samples(s24, 24, 44100, 1)
+  let caf24 = wav_to_caf_pcm(wav24)
+  assert_eq(caf_pcm_to_wav(caf24), wav24)
+  guard probe_media(caf24) is Some(env24) else { fail("CAF PCM 24 probe none") }
+  assert_true(env24.stringify().contains("\"codec_name\":\"pcm_s24le\""))
+  let f32 : Array[Byte] = Bytes::makei(300 * 2 * 4, i => {
+    ((i * 29 + 11) & 255).to_byte()
+  }).to_array()
+  let wav32 = acw_float_wav_from_bits(Bytes::from_array(f32), false, 44100, 2)
+  let caf32 = wav_to_caf_pcm(wav32)
+  assert_eq(caf_pcm_to_wav(caf32), wav32)
+  guard probe_media(caf32) is Some(env32) else { fail("CAF PCM float probe none") }
+  assert_true(env32.stringify().contains("\"codec_name\":\"pcm_f32le\""))
+  try wav_to_caf_pcm(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk CAF LPCM encode rejection")
+  }
+  try caf_ima4_to_wav(caf16) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected CAF LPCM rejection by IMA4 entry")
+  }
+  try caf_alac_to_wav(caf16) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected CAF LPCM rejection by ALAC entry")
+  }
+}

@@ -409,3 +409,70 @@ pub fn caf_pcm_to_wav(data : Bytes) -> Bytes raise {
     acw_wav_from_samples(samples, wav_bits, caf.rate, caf.channels)
   }
 }
+
+///|
+/// Encode an integer PCM (8/16/24/32-bit) or IEEE-float (32/64-bit) WAV
+/// as a Core Audio Format file with a single linear PCM (`lpcm`) track,
+/// always little-endian. Integer WAV samples become signed little-endian
+/// CAF samples; float WAV samples are copied verbatim. The result is
+/// decodable by FFmpeg and by `caf_pcm_to_wav`.
+pub fn wav_to_caf_pcm(data : Bytes) -> Bytes raise {
+  let (rate, channels, bits, payload, is_float) = match
+    acw_wav_float_read(data) {
+    Some((r, c, b, p)) => {
+      guard b == 32 || b == 64 else {
+        fail("restricted: CAF float LPCM needs 32- or 64-bit float WAV")
+      }
+      (r, c, b, p, true)
+    }
+    None => {
+      let (c, r, b, samples) = telem_wav_samples(data)
+      guard b == 8 || b == 16 || b == 24 || b == 32 else {
+        fail("restricted: CAF LPCM needs an 8/16/24/32-bit integer WAV")
+      }
+      let p = if b == 8 {
+        let out : Array[Byte] = []
+        for sample in samples {
+          out.push((sample & 0xff).to_byte())
+        }
+        Bytes::from_array(out)
+      } else {
+        acw_encode_samples_le(samples, b)
+      }
+      (r, c, b, p, false)
+    }
+  }
+  guard channels >= 1 && channels <= 8 && rate > 0 && payload.length() > 0 else {
+    fail("restricted: invalid CAF LPCM stream parameters")
+  }
+  let sample_bytes = bits / 8
+  let bytes_per_packet = channels * sample_bytes
+  guard payload.length() % bytes_per_packet == 0 else {
+    fail("restricted: CAF LPCM input has incomplete sample frames")
+  }
+  let out : Array[Byte] = []
+  for c in "caff" {
+    out.push(c.to_int().to_byte())
+  }
+  out.push((0).to_byte())
+  out.push((1).to_byte())
+  out.push((0).to_byte())
+  out.push((0).to_byte())
+  let flags = (if is_float { 1 } else { 0 }) | 2
+  let desc : Array[Byte] = []
+  @format_encode.caf_mux_double(desc, rate.to_double())
+  @format_encode.caf_mux_tag(desc, "lpcm")
+  @format_encode.caf_mux_u32be(desc, flags.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, bytes_per_packet.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, 1U)
+  @format_encode.caf_mux_u32be(desc, channels.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, bits.reinterpret_as_uint())
+  @format_encode.caf_mux_chunk(out, "desc", desc)
+  let body : Array[Byte] = []
+  @format_encode.caf_mux_u32be(body, 0U)
+  for b in payload {
+    body.push(b)
+  }
+  @format_encode.caf_mux_chunk(out, "data", body)
+  Bytes::from_array(out)
+}

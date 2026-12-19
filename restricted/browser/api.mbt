@@ -1147,6 +1147,13 @@ pub fn ff_wav_to_caf_alac(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_wav_to_caf_pcm")
+pub fn ff_wav_to_caf_pcm(data : String) -> String {
+  tool_output(@media.wav_to_caf_pcm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_swf")
 pub fn ff_wav_to_swf(
   data : String,
