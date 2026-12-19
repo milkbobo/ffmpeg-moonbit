@@ -10,8 +10,10 @@
 /// The decoder handles the palette (CPL0), full codebook (CBF0/CBFZ),
 /// partial codebook (CBP0/CBPZ), format80 RLE and VPTZ frame-map chunks for
 /// VQA versions 1 and 2 in 8-bit paletted mode, and expands the PAL8 canvas
-/// to packed RGB24 with the accumulated palette. VQA3 and the 15-bit
-/// hicolor variant are rejected explicitly.
+/// to packed RGB24 with the accumulated palette. The 15-bit hicolor mode
+/// (`colors == 0`, typically VQA3) uses the CBF0/CBFZ codebook and the
+/// VPTR/VPRZ block stream and expands RGB555LE vectors to RGB24. VQA3 with
+/// a palette is rejected explicitly.
 
 ///|
 let vqa_max_codebook_size = 2097152
@@ -36,6 +38,12 @@ let vqa_tag_cplz = 0x43504C5A
 
 ///|
 let vqa_tag_vptz = 0x5650545A
+
+///|
+let vqa_tag_vptr = 0x56505452
+
+///|
+let vqa_tag_vprz = 0x5650525A
 
 ///|
 priv struct VqaReader {
@@ -246,6 +254,7 @@ pub struct VqaDecoder {
   priv vector_width : Int
   priv vector_height : Int
   priv version : Int
+  priv hicolor : Bool
   priv codebook : Array[Byte]
   priv next_codebook_buffer : Array[Byte]
   priv mut next_codebook_buffer_index : Int
@@ -273,9 +282,7 @@ pub fn VqaDecoder::new(extradata : Bytes) -> Result[VqaDecoder, String] {
   let vector_height = extradata[11].to_int()
   let partial_count = extradata[13].to_int()
   let colors = (extradata[14].to_int() << 8) | extradata[15].to_int()
-  if colors == 0 {
-    return Err("vqa: 15-bit hicolor mode is not supported")
-  }
+  let hicolor = colors == 0
   if vector_width != 4 || (vector_height != 2 && vector_height != 4) {
     return Err("vqa: invalid vector dimensions")
   }
@@ -306,13 +313,21 @@ pub fn VqaDecoder::new(extradata : Bytes) -> Result[VqaDecoder, String] {
   let blocks = (width / vector_width) * (height / vector_height)
   let decode_buffer_size = blocks * 2
   let decode_buffer = Array::make(decode_buffer_size, b'\x00')
-  let frame = Array::make(width * height, b'\x00')
+  let frame = Array::make(
+    if hicolor {
+      width * height * 3
+    } else {
+      width * height
+    },
+    b'\x00',
+  )
   Ok({
     width,
     height,
     vector_width,
     vector_height,
     version,
+    hicolor,
     codebook,
     next_codebook_buffer,
     next_codebook_buffer_index: 0,
@@ -571,6 +586,165 @@ fn VqaDecoder::decode_pal8(self : VqaDecoder, packet : Bytes) -> Result[Unit, St
 }
 
 ///|
+fn VqaDecoder::decode_hicolor(
+  self : VqaDecoder,
+  packet : Bytes,
+) -> Result[Unit, String] {
+  let gb = VqaReader::new(packet)
+  let mut cbf0 = -1
+  let mut cbfz = -1
+  let mut vptr = -1
+  let mut vprz = -1
+  while gb.left() >= 8 {
+    let chunk_type = gb.get_be32()
+    let index = gb.pos
+    let chunk_size = gb.get_be32()
+    if chunk_size < 0 {
+      return Err("vqa: invalid negative chunk size")
+    }
+    if chunk_type == vqa_tag_cbf0 {
+      cbf0 = index
+    } else if chunk_type == vqa_tag_cbfz {
+      cbfz = index
+    } else if chunk_type == vqa_tag_vptr {
+      vptr = index
+    } else if chunk_type == vqa_tag_vprz {
+      vprz = index
+    }
+    let byte_skip = chunk_size & 1
+    gb.skip(chunk_size + byte_skip)
+  }
+  if cbf0 >= 0 && cbfz >= 0 {
+    return Err("vqa: found both CBF0 and CBFZ chunks")
+  }
+  if cbfz >= 0 {
+    gb.seek(cbfz)
+    let chunk_size = gb.get_be32()
+    match
+      vqa_decode_format80(
+        gb,
+        chunk_size,
+        self.codebook,
+        vqa_max_codebook_size,
+        false,
+      ) {
+      Ok(_) => ()
+      Err(e) => return Err(e)
+    }
+  }
+  if cbf0 >= 0 {
+    gb.seek(cbf0)
+    let chunk_size = gb.get_be32()
+    if chunk_size < 0 || chunk_size > vqa_max_codebook_size {
+      return Err("vqa: CBF0 chunk too large")
+    }
+    ignore(gb.get_buffer(self.codebook, 0, chunk_size))
+  }
+  if vptr >= 0 {
+    gb.seek(vptr)
+    let chunk_size = gb.get_be32()
+    if chunk_size < 0 || chunk_size > self.decode_buffer_size {
+      return Err("vqa: VPTR chunk too large")
+    }
+    ignore(gb.get_buffer(self.decode_buffer, 0, chunk_size))
+  } else if vprz >= 0 {
+    gb.seek(vprz)
+    let chunk_size = gb.get_be32()
+    match
+      vqa_decode_format80(
+        gb,
+        chunk_size,
+        self.decode_buffer,
+        self.decode_buffer_size,
+        false,
+      ) {
+      Ok(_) => ()
+      Err(e) => return Err(e)
+    }
+  } else {
+    return Err("vqa: frame has no block data")
+  }
+  let bytes_per_vector = 4 * self.vector_height * 2
+  let mut stream_pos = 0
+  for by in 0..<(self.height / self.vector_height) {
+    let mut x_pos = 0
+    while x_pos < self.width {
+      if self.decode_buffer_size - stream_pos < 2 {
+        return Err("vqa: truncated VPTR chunk")
+      }
+      let code = self.decode_buffer[stream_pos].to_int() |
+        (self.decode_buffer[stream_pos + 1].to_int() << 8)
+      stream_pos += 2
+      let typ = code >> 13
+      let code13 = code & 0x1fff
+      if typ == 0 {
+        x_pos += 4 * code13
+        continue
+      }
+      let mut vector_index = 0
+      let mut count = 0
+      if typ < 3 {
+        vector_index = code13 & 0xff
+        count = ((code13 & 0x1f00) >> 7) + 1 + typ
+      } else if typ < 5 {
+        vector_index = code13
+        count = 1
+      } else if typ < 7 {
+        vector_index = code13
+        if stream_pos >= self.decode_buffer_size {
+          return Err("vqa: truncated VPTR count")
+        }
+        count = self.decode_buffer[stream_pos].to_int()
+        stream_pos += 1
+      } else {
+        return Err("vqa: unknown type in VPTR chunk")
+      }
+      if count < 0 || count > (self.width - x_pos) / 4 {
+        return Err("vqa: invalid vector count")
+      }
+      while count > 0 && x_pos < self.width {
+        if vector_index < 0 || vector_index >= 0x10000 {
+          return Err("vqa: codebook vector index out of range")
+        }
+        let src_off = vector_index * bytes_per_vector
+        if src_off + bytes_per_vector > vqa_max_codebook_size {
+          return Err("vqa: codebook vector out of range")
+        }
+        for vy in 0..<self.vector_height {
+          let dst_y = by * self.vector_height + vy
+          let dst_row = dst_y * self.width * 3
+          let src_row = src_off + vy * 8
+          for vx in 0..<4 {
+            let p = self.codebook[src_row + vx * 2].to_int() |
+              (self.codebook[src_row + vx * 2 + 1].to_int() << 8)
+            let r5 = (p >> 10) & 0x1f
+            let g5 = (p >> 5) & 0x1f
+            let b5 = p & 0x1f
+            let out_off = dst_row + (x_pos + vx) * 3
+            self.frame[out_off] = ((r5 << 3) | (r5 >> 2)).to_byte()
+            self.frame[out_off + 1] = ((g5 << 3) | (g5 >> 2)).to_byte()
+            self.frame[out_off + 2] = ((b5 << 3) | (b5 >> 2)).to_byte()
+          }
+        }
+        count -= 1
+        if typ == 2 && count > 0 {
+          if stream_pos >= self.decode_buffer_size {
+            return Err("vqa: truncated VPTR vector index")
+          }
+          vector_index = self.decode_buffer[stream_pos].to_int()
+          stream_pos += 1
+        }
+        x_pos += 4
+      }
+      if count > 0 {
+        return Err("vqa: leftover vectors in VPTR chunk")
+      }
+    }
+  }
+  Ok(())
+}
+
+///|
 fn VqaDecoder::render_rgb(self : VqaDecoder) -> Bytes {
   let pixels = self.width * self.height
   let rgb = Array::make(pixels * 3, b'\x00')
@@ -589,13 +763,22 @@ pub fn VqaDecoder::decode(
   packet : Bytes,
 ) -> Array[LegacyFrame] {
   let out : Array[LegacyFrame] = []
-  match self.decode_pal8(packet) {
+  let decoded = if self.hicolor {
+    self.decode_hicolor(packet)
+  } else {
+    self.decode_pal8(packet)
+  }
+  match decoded {
     Ok(_) =>
       out.push({
         width: self.width,
         height: self.height,
         pix_fmt: "rgb24",
-        data: self.render_rgb(),
+        data: if self.hicolor {
+          Bytes::from_array(self.frame)
+        } else {
+          self.render_rgb()
+        },
       })
     Err(_) => self.errors += 1
   }

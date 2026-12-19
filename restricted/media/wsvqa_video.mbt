@@ -1,13 +1,15 @@
 ///|
 /// Westwood Studios VQA video track wiring for the restricted package:
 /// demuxes `VQFR` packets with the restricted VQA demuxer and decodes the
-/// PAL8 v1/v2 video stream with the restricted VqaDecoder to packed RGB24.
+/// PAL8 v1/v2 or 15-bit hicolor (typically VQA3) video stream with the
+/// restricted VqaDecoder to packed RGB24.
 
 ///|
 /// Decode every video frame of a Westwood Studios VQA file whose video
-/// stream is paletted VQA v1/v2. Returns the summary (`format`, `codec`,
-/// `width`, `height`, `pixel_format`, `frame_count`) and packed RGB24
-/// frames. VQA3 and 15-bit hicolor streams are rejected explicitly.
+/// stream is paletted VQA v1/v2 or 15-bit hicolor (RGB555LE codebook).
+/// Returns the summary (`format`, `codec`, `width`, `height`,
+/// `pixel_format`, `frame_count`) and packed RGB24 frames. VQA3 with a
+/// color palette is rejected explicitly.
 pub fn wsvqa_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let demux = require(@format_decode.av_wsvqa_open(data))
   guard demux.streams.length() > 0 else {

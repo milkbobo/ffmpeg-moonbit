@@ -34,18 +34,20 @@ fn vqa_test_chunk(tag : String, payload : Array[Byte]) -> Array[Byte] {
 }
 
 ///|
-fn vqa_test_build(
+fn vqa_test_build_size(
   version : Int,
   colors : Int,
   vector_height : Int,
+  width : Int,
+  height : Int,
   frames : Array[Array[Byte]],
 ) -> Bytes {
   let vqhd : Array[Byte] = Array::make(42, b'\x00')
   vqhd[0] = version.to_byte()
-  vqhd[6] = b'\x08'
-  vqhd[7] = b'\x00'
-  vqhd[8] = b'\x04'
-  vqhd[9] = b'\x00'
+  vqhd[6] = (width & 0xFF).to_byte()
+  vqhd[7] = ((width >> 8) & 0xFF).to_byte()
+  vqhd[8] = (height & 0xFF).to_byte()
+  vqhd[9] = ((height >> 8) & 0xFF).to_byte()
   vqhd[10] = b'\x04'
   vqhd[11] = vector_height.to_byte()
   vqhd[12] = b'\x0f'
@@ -70,6 +72,16 @@ fn vqa_test_build(
     }
   }
   Bytes::from_array(out)
+}
+
+///|
+fn vqa_test_build(
+  version : Int,
+  colors : Int,
+  vector_height : Int,
+  frames : Array[Array[Byte]],
+) -> Bytes {
+  vqa_test_build_size(version, colors, vector_height, 8, 4, frames)
 }
 
 ///|
@@ -177,13 +189,6 @@ test "VQA video track: rejects malformed, hicolor and VQA3 streams" {
     2,
     [vqa_test_frame_payload(true, [0, 1, 2, 3])],
   )
-  // colors == 0 selects 15-bit hicolor mode, not supported by this port.
-  let hicolor = vqa_test_build(
-    2,
-    0,
-    2,
-    [vqa_test_frame_payload(true, [0, 1, 2, 3])],
-  )
   // Invalid vector height (3 instead of 2/4).
   let bad_vec = vqa_test_build(
     2,
@@ -206,7 +211,6 @@ test "VQA video track: rejects malformed, hicolor and VQA3 streams" {
     ("truncated-header", valid[:40].to_owned()),
     ("truncated-frame", valid[:valid.length() - 20].to_owned()),
     ("version3-pal8", v3),
-    ("hicolor", hicolor),
     ("invalid-vector-height", bad_vec),
     ("missing-vptz", no_vptz),
   ]
@@ -216,6 +220,131 @@ test "VQA video track: rejects malformed, hicolor and VQA3 streams" {
       _ => ()
     } noraise {
       _ => fail("expected VQA video rejection")
+    }
+  }
+}
+
+///|
+fn vqa_test_hicolor_codebook() -> Array[Byte] {
+  let out : Array[Byte] = []
+  for vec in 0..<4 {
+    for vy in 0..<2 {
+      for vx in 0..<4 {
+        let p = match vec {
+          0 => 0x001F
+          1 => 0x7C00
+          2 => 0x03E0
+          _ => (0x1234 + vx * 0x0421 + vy * 0x0842) & 0x7FFF
+        }
+        out.push((p & 0xFF).to_byte())
+        out.push(((p >> 8) & 0xFF).to_byte())
+      }
+    }
+  }
+  out
+}
+
+///|
+fn vqa_test_hicolor_payload(
+  with_codebook : Bool,
+  compressed : Bool,
+) -> Array[Byte] {
+  let out : Array[Byte] = []
+  if with_codebook {
+    for b in vqa_test_chunk("CBF0", vqa_test_hicolor_codebook()) {
+      out.push(b)
+    }
+  }
+  let row_stream : Array[Byte] = if compressed {
+    // VPRZ frame: each row is type 6, count 4, vector 2.
+    [0x02, 0xC0, 0x04, 0x02, 0xC0, 0x04]
+  } else {
+    // Row 0: type 2 count 3 with vectors 1, 2, 3; then type 3 vector 0.
+    // Row 1: type 6, count byte 4, vector 0.
+    [0x01, 0x40, 0x02, 0x03, 0x00, 0x60, 0x00, 0xC0, 0x04]
+  }
+  if compressed {
+    let comp : Array[Byte] = [(0x80 | row_stream.length()).to_byte()]
+    for b in row_stream {
+      comp.push(b)
+    }
+    comp.push(0x80)
+    for b in vqa_test_chunk("VPRZ", comp) {
+      out.push(b)
+    }
+  } else {
+    for b in vqa_test_chunk("VPTR", row_stream) {
+      out.push(b)
+    }
+  }
+  out
+}
+
+///|
+fn vqa_test_rgb555_rgb(v : Int) -> (Int, Int, Int) {
+  let r5 = (v >> 10) & 0x1F
+  let g5 = (v >> 5) & 0x1F
+  let b5 = v & 0x1F
+  ((r5 << 3) | (r5 >> 2), (g5 << 3) | (g5 >> 2), (b5 << 3) | (b5 >> 2))
+}
+
+///|
+test "VQA video track: 15-bit hicolor VQA3 frames decode to RGB24" {
+  let f0 = vqa_test_hicolor_payload(true, false)
+  let f1 = vqa_test_hicolor_payload(false, true)
+  let vqa = vqa_test_build_size(3, 0, 2, 16, 4, [f0, f1])
+  let (info, frames) = wsvqa_decode_frames(vqa)
+  guard info is {
+    "format": "vqa",
+    "codec": "ws_vqa",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "rgb24",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected hicolor VQA info shape")
+  }
+  assert_eq(w.to_int(), 16)
+  assert_eq(h.to_int(), 4)
+  assert_eq(n.to_int(), 2)
+  assert_eq(frames.length(), 2)
+  for fi in 0..<2 {
+    let frame = frames[fi]
+    assert_eq(frame.length(), 16 * 4 * 3)
+    for by in 0..<2 {
+      for bx in 0..<4 {
+        let vec = if fi == 1 {
+          2
+        } else if by == 0 {
+          match bx {
+            0 => 1
+            1 => 2
+            2 => 3
+            _ => 0
+          }
+        } else {
+          0
+        }
+        for vy in 0..<2 {
+          for vx in 0..<4 {
+            let v = if vec == 3 {
+              (0x1234 + vx * 0x0421 + vy * 0x0842) & 0x7FFF
+            } else if vec == 0 {
+              0x001F
+            } else if vec == 1 {
+              0x7C00
+            } else {
+              0x03E0
+            }
+            let (r, g, b) = vqa_test_rgb555_rgb(v)
+            let off = ((by * 2 + vy) * 16 + bx * 4 + vx) * 3
+            assert_eq(frame[off].to_int(), r)
+            assert_eq(frame[off + 1].to_int(), g)
+            assert_eq(frame[off + 2].to_int(), b)
+          }
+        }
+      }
     }
   }
 }
