@@ -105,7 +105,8 @@ fn avi_palette_from_extra(extra : Bytes, bpp : Int) -> Bytes? {
 /// Map an AVI BITMAPINFOHEADER compression tag to a restricted codec name.
 /// `1`/`2` are BI_RLE8/BI_RLE4; `mrle` is Microsoft RLE, `tscc` is
 /// TechSmith Screen Capture, `VP31`/`VP30` are VP3, `MPG4`/`MP41` are
-/// MSMPEG4 v1, `FMP4`/`XVID`/`DIVX`/`DX50` are MPEG-4 Part 2 and
+/// MSMPEG4 v1, `FMP4`/`XVID`/`DIVX`/`DX50` are MPEG-4 Part 2,
+/// `MJPG`/`mjpg`/`JPEG`/`jpeg` are Motion JPEG and
 /// `dvsd`/`dv25`/`dv50`/`dvsl`/`dvhd` are DV (matching FFmpeg's AVI codec
 /// tag table).
 fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
@@ -117,6 +118,12 @@ fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
   }
   if avi_tag_is(data, comp_off, "tscc") || avi_tag_is(data, comp_off, "TSCC") {
     return "tscc"
+  }
+  if avi_tag_is(data, comp_off, "MJPG") ||
+    avi_tag_is(data, comp_off, "mjpg") ||
+    avi_tag_is(data, comp_off, "JPEG") ||
+    avi_tag_is(data, comp_off, "jpeg") {
+    return "mjpeg"
   }
   if avi_tag_is(data, comp_off, "VP31") ||
     avi_tag_is(data, comp_off, "VP30") ||
@@ -400,6 +407,7 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
   } else if stream.codec == "vp3" ||
     stream.codec == "msmpeg4v1" ||
     stream.codec == "mpeg4" ||
+    stream.codec == "mjpeg" ||
     stream.codec == "dvvideo" {
     ()
   } else {
@@ -428,12 +436,13 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
 ///|
 /// Decode every video frame of a RIFF AVI file whose video stream uses
 /// Microsoft RLE (`BI_RLE8`/`BI_RLE4` or `mrle`), TechSmith Screen Capture
-/// (`tscc`, 8/16/24/32-bit), VP3 (`VP31`/`VP30`), MSMPEG4 v1
-/// (`MPG4`/`MP41`), MPEG-4 Part 2 (`FMP4`/`XVID`/`DIVX`/`DX50`) or DV
-/// (`dvsd` and related fourccs). Returns the summary (`format`, `codec`,
-/// `width`, `height`, `pixel_format`, `frame_count`) and packed frames
-/// (`rgb24` for MSRLE/TSCC, `yuv420p` for VP3/MSMPEG4 v1/MPEG-4 Part 2,
-/// and yuv411p/yuv420p/yuv422p for DV).
+/// (`tscc`, 8/16/24/32-bit), Motion JPEG (`MJPG`/`mjpg`/`JPEG`/`jpeg`, via
+/// `MjpegDecoder`), VP3 (`VP31`/`VP30`), MSMPEG4 v1 (`MPG4`/`MP41`),
+/// MPEG-4 Part 2 (`FMP4`/`XVID`/`DIVX`/`DX50`) or DV (`dvsd` and related
+/// fourccs). Returns the summary (`format`, `codec`, `width`, `height`,
+/// `pixel_format`, `frame_count`) and packed frames (`rgb24` for
+/// MSRLE/TSCC, planar yuvj420p/yuvj422p/yuvj444p/gray for MJPEG, `yuv420p`
+/// for VP3/MSMPEG4 v1/MPEG-4 Part 2, and yuv411p/yuv420p/yuv422p for DV).
 pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = avi_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -472,6 +481,32 @@ pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
         "restricted: AVI TSCC decoding produced \{decoder.error_count()} errors",
       )
     }
+  } else if track.codec == "mjpeg" {
+    let decoder = @image.MjpegDecoder::new()
+    let mut width : Int32 = 0
+    let mut height : Int32 = 0
+    let mut pix_fmt = ""
+    for (off, size) in track.frames {
+      let image = require(decoder.decode(data[off:off + size].to_owned()))
+      if frames.is_empty() {
+        width = image.width
+        height = image.height
+        pix_fmt = image.pix_fmt
+      } else {
+        guard image.width == width && image.height == height else {
+          fail("restricted: AVI MJPEG stream changes dimensions")
+        }
+        guard image.pix_fmt == pix_fmt else {
+          fail("restricted: AVI MJPEG stream changes pixel format")
+        }
+      }
+      let bytes : Array[Byte] = []
+      for plane in image.planes {
+        bytes.append(plane.to_array())
+      }
+      frames.push(Bytes::from_array(bytes))
+    }
+    pixel_format = pix_fmt
   } else if track.codec == "vp3" {
     guard track.width > 0 && track.height > 0 else {
       fail("restricted: AVI VP3 stream has invalid dimensions")

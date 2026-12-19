@@ -1426,6 +1426,16 @@ fn probe_avi_pix_fmt(track : AviVideoTrack, data : Bytes) -> String {
     track.codec == "msmpeg4v1" ||
     track.codec == "mpeg4" {
     "yuv420p"
+  } else if track.codec == "mjpeg" {
+    if track.frames.length() > 0 {
+      let (off, size) = track.frames[0]
+      match probe_jpeg_sof(data[off:off + size].to_owned()) {
+        Some((_, _, pix_fmt)) => pix_fmt
+        None => ""
+      }
+    } else {
+      ""
+    }
   } else if track.codec == "dvvideo" {
     let (off, _) = track.frames[0]
     match dv_header_info(data, off) {
