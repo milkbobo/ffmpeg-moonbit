@@ -44,14 +44,11 @@ fn mpeg4_find_vop(data : Bytes, from : Int) -> Int {
 }
 
 ///|
-/// Decode every frame of a raw MPEG-4 Part 2 elementary stream (`.m4v`)
-/// in one pass. Returns the summary (`format`, `codec`, `width`, `height`,
-/// `pixel_format`, `frame_count`) and packed planar yuv420p frames.
-///
-/// Packets are split like FFmpeg's MPEG-4 video parser: a frame starts at
-/// the first start code after the previous VOP, so VOS/VOL/user-data/GOP
-/// headers repeated before a VOP stay attached to that VOP's packet.
-pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+/// Split a raw MPEG-4 Part 2 stream into packet ranges like FFmpeg's
+/// parser: a frame starts at the first start code after the previous VOP,
+/// so VOS/VOL/user-data/GOP headers repeated before a VOP stay attached
+/// to that VOP's packet.
+fn mpeg4_packet_ranges(data : Bytes) -> Array[(Int, Int)] raise {
   let first_vop = mpeg4_find_vop(data, 0)
   guard first_vop >= 0 else {
     fail("restricted: MPEG-4 stream has no VOP start code")
@@ -70,6 +67,32 @@ pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     starts.push(next_sc)
     scan_from = vop + 4
   }
+  let ranges : Array[(Int, Int)] = []
+  for k in 0..<starts.length() {
+    let start = starts[k]
+    let end = if k + 1 < starts.length() {
+      starts[k + 1]
+    } else {
+      data.length()
+    }
+    guard start < end else {
+      fail("restricted: malformed MPEG-4 packet boundaries")
+    }
+    ranges.push((start, end))
+  }
+  ranges
+}
+
+///|
+/// Decode every frame of a raw MPEG-4 Part 2 elementary stream (`.m4v`)
+/// in one pass. Returns the summary (`format`, `codec`, `width`, `height`,
+/// `pixel_format`, `frame_count`) and packed planar yuv420p frames.
+///
+/// Packets are split like FFmpeg's MPEG-4 video parser: a frame starts at
+/// the first start code after the previous VOP, so VOS/VOL/user-data/GOP
+/// headers repeated before a VOP stay attached to that VOP's packet.
+pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+  let ranges = mpeg4_packet_ranges(data)
   let decoder = @mpeg4.Mpeg4Decoder::new()
   let frames : Array[Bytes] = []
   let mut width : Int32 = 0
@@ -101,16 +124,8 @@ pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     (w, h, fmt)
   }
 
-  for k in 0..<starts.length() {
-    let start = starts[k]
-    let end = if k + 1 < starts.length() {
-      starts[k + 1]
-    } else {
-      data.length()
-    }
-    guard start < end else {
-      fail("restricted: malformed MPEG-4 packet boundaries")
-    }
+  for range in ranges {
+    let (start, end) = range
     let packet = data[start:end].to_owned()
     let decoded = decoder.decode(packet)
     guard decoder.error_count() == 0 else {
@@ -145,4 +160,54 @@ pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     "frame_count": frames.length(),
   }
   (info, frames)
+}
+
+///|
+/// Wrap a raw MPEG-4 Part 2 elementary stream (`.m4v`) in a Matroska
+/// document with one `V_MPEG4/ISO/ASP` video track, copying the VOP
+/// packets in decode order with VOP header timestamps in milliseconds.
+/// The VOS/VOL headers before the first VOP become the track CodecPrivate.
+pub fn mpeg4_to_mkv(data : Bytes) -> Bytes raise {
+  let first_vop = mpeg4_find_vop(data, 0)
+  guard first_vop > 0 else {
+    fail("restricted: MPEG-4 stream has no header before VOP")
+  }
+  let ranges = mpeg4_packet_ranges(data)
+  let decoder = @mpeg4.Mpeg4Decoder::new()
+  let (width, height, res, period) = decoder.probe_stream(data)
+  guard width > 0 && height > 0 && res > 0 && period > 0 else {
+    fail("restricted: MPEG-4 stream header is invalid or has no frame rate")
+  }
+  let events : Array[@format_encode.MkvVideoEvent] = []
+  let mut max_pts = 0L
+  for range in ranges {
+    let (start, end) = range
+    let packet = data[start:end].to_owned()
+    let (time, pict_type) = decoder.read_vop_timing(packet)
+    guard time >= 0L && pict_type >= 1 && pict_type <= 3 else {
+      fail("restricted: invalid MPEG-4 VOP header")
+    }
+    let pts_ms = time * 1000L / res.to_int64()
+    if pts_ms > max_pts {
+      max_pts = pts_ms
+    }
+    events.push({ pts_ms, data: packet, keyframe: pict_type == 1 })
+  }
+  guard !events.is_empty() else {
+    fail("restricted: MPEG-4 stream has no VOPs")
+  }
+  let frame_ns = period.to_int64() * 1000000000L / res.to_int64()
+  let frame_ms = (period.to_int64() * 1000L + res.to_int64() - 1L) /
+    res.to_int64()
+  let duration_ms = (max_pts + frame_ms).to_double()
+  let private = data[:first_vop].to_owned()
+  @format_encode.mkv_video_document(
+    "V_MPEG4/ISO/ASP",
+    private,
+    width,
+    height,
+    events,
+    default_duration_ns=frame_ns.reinterpret_as_uint64(),
+    duration_ms~,
+  )
 }

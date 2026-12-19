@@ -62,7 +62,7 @@ Open the corresponding codec package and initialize one decoder per stream. Pass
 | --- | --- |
 | H.261 | `H261Decoder::new()`; supply coded H.261 pictures. |
 | H.263 and FLV1 | `H263Decoder::new()` for H.263, or `H263Decoder::new_flv1()` for Sorenson Spark payloads. |
-| MPEG-4 Part 2 | `Mpeg4Decoder::new()`; call `parse_extradata` for a separate VOL header, then `decode` on VOP packets. Flush delayed pictures. |
+| MPEG-4 Part 2 | `Mpeg4Decoder::new()`; call `parse_extradata` for a separate VOL header, then `decode` on VOP packets. Flush delayed pictures. `read_vop_timing` returns per-packet VOP timing and picture type; `media.mpeg4_to_mkv` wraps a raw `.m4v` stream in Matroska (`V_MPEG4/ISO/ASP`, stream copy). |
 | DV/DVCPRO | `DvDecoder::new()`; feed complete DV frames. Use the reported chroma sampling when reading planes. |
 | Theora or VP3 | `TheoraDecoder::new()` with Theora header extradata, or `new_vp3` with the VP3 dimensions and version. Feed packet bodies; use the Ogg reader for Theora packet boundaries. |
 | MSMPEG4, WMV7 and WMV8 | Select `new_msmpeg4v1`, `new_msmpeg4v2`, `new_msmpeg4v3`, `new_wmv1` or `new_wmv2` and give the coded dimensions. Pass WMV2 extradata to `parse_extradata`. |

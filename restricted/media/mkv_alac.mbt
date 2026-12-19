@@ -524,3 +524,228 @@ pub fn mkv_alac_to_wav(data : Bytes) -> Bytes raise {
   }
   acw_wav_from_samples(samples, wav_bits, rate, channels)
 }
+
+///|
+/// Minimal Matroska video track metadata (first MPEG-4 Part 2 track).
+priv struct MkvVideoTrackInfo {
+  mut track_number : Int
+  mut codec_id : String
+  mut codec_private : Bytes
+  mut width : Int
+  mut height : Int
+  mut default_duration_ns : Int64
+}
+
+///|
+fn mkv_parse_video_element(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  info : MkvVideoTrackInfo,
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Video element")
+    }
+    let e = ds + size.to_int()
+    if id == 0xB0U {
+      info.width = mkv_read_uint(data, ds, e)
+    } else if id == 0xBAU {
+      info.height = mkv_read_uint(data, ds, e)
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_parse_video_tracks(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  out : MkvVideoTrackInfo,
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Tracks element")
+    }
+    let e = ds + size.to_int()
+    if id == 0xAEU {
+      let cand = MkvVideoTrackInfo::{
+        track_number: 0,
+        codec_id: "",
+        codec_private: Bytes::from_array([]),
+        width: 0,
+        height: 0,
+        default_duration_ns: 0L,
+      }
+      let mut track_type = 0
+      let mut q = ds
+      while q < e {
+        let (fid, fds, fsize, funknown) = mkv_read_header(data, q, e)
+        guard !funknown else {
+          fail("restricted: unknown-size Matroska TrackEntry field")
+        }
+        let fe = fds + fsize.to_int()
+        if fid == 0xD7U {
+          cand.track_number = mkv_read_uint(data, fds, fe)
+        } else if fid == 0x83U {
+          track_type = mkv_read_uint(data, fds, fe)
+        } else if fid == 0x86U {
+          cand.codec_id = mkv_read_string(data, fds, fe)
+        } else if fid == 0x63A2U {
+          cand.codec_private = data[fds:fe].to_owned()
+        } else if fid == 0x23E383U {
+          cand.default_duration_ns = mkv_read_u64(data, fds, fe)
+        } else if fid == 0xE0U {
+          mkv_parse_video_element(data, fds, fe, cand)
+        }
+        q = fe
+      }
+      if out.codec_id == "" && track_type == 1 &&
+        cand.codec_id.has_prefix("V_MPEG4/ISO/") {
+        out.track_number = cand.track_number
+        out.codec_id = cand.codec_id
+        out.codec_private = cand.codec_private
+        out.width = cand.width
+        out.height = cand.height
+        out.default_duration_ns = cand.default_duration_ns
+      }
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_video_track_info(data : Bytes) -> MkvVideoTrackInfo raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else {
+      fail("restricted: unknown-size element before Segment")
+    }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else {
+    fail("restricted: Matroska file has no Segment")
+  }
+  let out = MkvVideoTrackInfo::{
+    track_number: 0,
+    codec_id: "",
+    codec_private: Bytes::from_array([]),
+    width: 0,
+    height: 0,
+    default_duration_ns: 0L,
+  }
+  let mut p = seg_start
+  while p < seg_end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    guard !unknown else { break }
+    let e = ds + size.to_int()
+    if id == 0x1654AE6BU {
+      mkv_parse_video_tracks(data, ds, e, out)
+    }
+    p = e
+  }
+  out
+}
+
+///|
+fn mkv_video_block_packet(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  track_number : Int,
+  packets : Array[Bytes],
+  limit : Int,
+) -> Unit raise {
+  let (tno, p1) = mkv_read_uint_vint(data, start, end)
+  guard p1 + 3 <= end else { fail("restricted: truncated Matroska block") }
+  let flags = data[p1 + 2].to_int()
+  let lacing = (flags >> 1) & 3
+  if tno == track_number && lacing == 0 && p1 + 3 < end &&
+    packets.length() < limit {
+    packets.push(data[p1 + 3:end].to_owned())
+  }
+}
+
+///|
+/// Collect up to `limit` unlaced block payloads of one Matroska track.
+fn mkv_video_collect_packets(
+  data : Bytes,
+  track_number : Int,
+  limit : Int,
+) -> Array[Bytes] raise {
+  let packets : Array[Bytes] = []
+  if track_number <= 0 || limit <= 0 {
+    return packets
+  }
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else {
+      fail("restricted: unknown-size element before Segment")
+    }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else {
+    fail("restricted: Matroska file has no Segment")
+  }
+  let mut p = seg_start
+  while p < seg_end && packets.length() < limit {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    guard !unknown else { break }
+    let e = ds + size.to_int()
+    if id == 0x1F43B675U {
+      let mut q = ds
+      while q < e && packets.length() < limit {
+        let (cid, cds, csize, cunknown) = mkv_read_header(data, q, e)
+        guard !cunknown else { break }
+        let ce = cds + csize.to_int()
+        if cid == 0xA3U {
+          mkv_video_block_packet(data, cds, ce, track_number, packets, limit)
+        } else if cid == 0xA0U {
+          let mut g = cds
+          while g < ce && packets.length() < limit {
+            let (gid, gds, gsize, gunknown) = mkv_read_header(data, g, ce)
+            guard !gunknown else { break }
+            let ge = gds + gsize.to_int()
+            if gid == 0xA1U {
+              mkv_video_block_packet(
+                data,
+                gds,
+                ge,
+                track_number,
+                packets,
+                limit,
+              )
+            }
+            g = ge
+          }
+        }
+        q = ce
+      }
+    }
+    p = e
+  }
+  packets
+}

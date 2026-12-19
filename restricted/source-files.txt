@@ -215,6 +215,7 @@ restricted/format_encode/matroska_index_mux.mbt
 restricted/format_encode/mkv_audio_write.mbt
 restricted/format_encode/mkv_still_mux.mbt
 restricted/format_encode/mkv_subtitle_mux.mbt
+restricted/format_encode/mkv_video_write.mbt
 restricted/format_encode/moon.pkg
 restricted/format_encode/mp4_box_core.mbt
 restricted/format_encode/mp4_faststart.mbt

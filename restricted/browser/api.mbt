@@ -1871,3 +1871,10 @@ pub fn ff_tiff_decode_pages(data : String) -> String {
   }
   frames_output(info, frames)
 }
+///|
+#export_name("ff_mpeg4_to_mkv")
+pub fn ff_mpeg4_to_mkv(data : String) -> String {
+  tool_output(@media.mpeg4_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

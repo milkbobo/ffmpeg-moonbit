@@ -266,6 +266,46 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
 }
 
 ///|
+fn probe_mkv_video(bytes : Bytes) -> Json? {
+  let info = mkv_video_track_info(bytes) catch { _ => return None }
+  guard info.codec_id.has_prefix("V_MPEG4/ISO/") && info.width > 0 &&
+    info.height > 0 else {
+    return None
+  }
+  let packets = mkv_video_collect_packets(bytes, info.track_number, 8) catch {
+    _ => []
+  }
+  let profile_buf : Array[Byte] = []
+  for b in info.codec_private {
+    profile_buf.push(b)
+  }
+  for packet in packets {
+    for b in packet {
+      profile_buf.push(b)
+    }
+  }
+  let decoder = @mpeg4.Mpeg4Decoder::new()
+  let (_w, _h, res, period) = decoder.probe_stream(Bytes::from_array(profile_buf))
+  let mut fps = "0/1"
+  if res > 0 && period > 0 {
+    fps = probe_rational(res.to_int64(), period.to_int64())
+  } else if info.default_duration_ns > 0L {
+    fps = probe_rational(1000000000L, info.default_duration_ns)
+  }
+  Some(
+    probe_video_envelope(
+      "matroska,webm",
+      "mpeg4",
+      info.width,
+      info.height,
+      "yuv420p",
+      probe_mkv_duration_seconds(bytes),
+      fps,
+    ),
+  )
+}
+
+///|
 pub fn probe_media(bytes : Bytes) -> Json? {
   if bytes.length() >= 4 &&
     bytes[0] == b'\x1a' &&
@@ -273,11 +313,18 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     bytes[2] == b'\xdf' &&
     bytes[3] == b'\xa3' {
     let (track, frames) = mkv_audio_track_and_frames(bytes) catch {
-      _ => return None
+      _ => match probe_mkv_video(bytes) {
+        Some(env) => return Some(env)
+        None => return None
+      }
     }
     let codec = match probe_mkv_codec_name(track) {
       Some(name) => name
-      None => return None
+      None =>
+        match probe_mkv_video(bytes) {
+          Some(env) => return Some(env)
+          None => return None
+        }
     }
     guard track.channels > 0 && track.sample_rate > 0 else { return None }
     let mut duration = probe_mkv_duration_seconds(bytes)

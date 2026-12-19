@@ -918,3 +918,46 @@ fn Mpeg4Decoder::scan(
   }
   out
 }
+///|
+/// Parse VOL headers (if present) and the VOP header of one packet without
+/// decoding macroblocks, advancing the stream timing state. Returns the
+/// presentation time in units of 1/framerate_num seconds together with the
+/// picture type (1 = I, 2 = P, 3 = B); (-1, 0) when the packet has no VOP
+/// or an invalid header.
+pub fn Mpeg4Decoder::read_vop_timing(
+  self : Mpeg4Decoder,
+  data : Bytes,
+) -> (Int64, Int32) {
+  let n = data.length()
+  let mut i = 0
+  while i + 3 < n {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 {
+      let code = data[i + 3].to_int()
+      let payload = i + 4
+      if code >= 0x20 && code <= 0x2F {
+        self.gb = M4Bits::new_at(data, payload)
+        if !self.decode_vol_header() {
+          return (-1L, 0)
+        }
+        let nxt = self.gb.byte_pos()
+        i = if nxt > payload { nxt } else { payload }
+        continue
+      } else if code == 0xB6 {
+        self.gb = M4Bits::new_at(data, payload)
+        let st = self.decode_vop_header()
+        if st < 0 {
+          return (-1L, 0)
+        }
+        return (self.time, self.pict_type)
+      } else if code == 0xB3 {
+        self.decode_gop_header(data, payload)
+      }
+      i += 4
+      continue
+    }
+    i += 1
+  }
+  (-1L, 0)
+}

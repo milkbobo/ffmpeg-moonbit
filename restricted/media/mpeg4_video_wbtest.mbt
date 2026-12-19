@@ -198,3 +198,126 @@ test "MPEG-4 raw stream probe reports dimensions and frame rate" {
     None => ()
   }
 }
+
+///|
+test "MPEG-4 raw stream muxes into a Matroska video track" {
+  let data = @base64.decode(mpeg4_video_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 fixture base64")
+  }
+  let vop = mpeg4_video_test_find_vop(data)
+  assert_true(vop > 0)
+  let mkv = mpeg4_to_mkv(data)
+  let len = mkv.length()
+  let (id, ds, size, unknown) = mkv_read_header(mkv, 0, len)
+  assert_eq(id, 0x1A45DFA3U)
+  assert_true(!unknown)
+  let pos = ds + size.to_int()
+  let (sid, sds, ssize, _) = mkv_read_header(mkv, pos, len)
+  assert_eq(sid, 0x18538067U)
+  let seg_end = sds + ssize.to_int()
+  let mut p = sds
+  let mut saw_tracks = false
+  let timestamps : Array[Int] = []
+  let flags : Array[Int] = []
+  let payloads : Array[Bytes] = []
+  let mut private_bytes = Bytes::from_array([])
+  let mut codec_id = ""
+  let mut width = 0
+  let mut height = 0
+  let mut default_dur = 0L
+  while p < seg_end {
+    let (cid, cds, csize, cunknown) = mkv_read_header(mkv, p, seg_end)
+    assert_true(!cunknown)
+    let e = cds + csize.to_int()
+    if cid == 0x1654AE6BU {
+      saw_tracks = true
+      let mut tp = cds
+      while tp < e {
+        let (tid, tds, tsize, _) = mkv_read_header(mkv, tp, e)
+        let te = tds + tsize.to_int()
+        if tid == 0xAEU {
+          let mut ep = tds
+          while ep < te {
+            let (eid, eds, esize, _) = mkv_read_header(mkv, ep, te)
+            let ee = eds + esize.to_int()
+            if eid == 0x83U {
+              assert_eq(mkv_read_uint(mkv, eds, ee), 1)
+            } else if eid == 0x86U {
+              codec_id = mkv_read_string(mkv, eds, ee)
+            } else if eid == 0x63A2U {
+              private_bytes = mkv[eds:ee].to_owned()
+            } else if eid == 0x23E383U {
+              default_dur = mkv_read_u64(mkv, eds, ee)
+            } else if eid == 0xE0U {
+              let mut vp = eds
+              while vp < ee {
+                let (vid, vds, vsize, _) = mkv_read_header(mkv, vp, ee)
+                let ve = vds + vsize.to_int()
+                if vid == 0xB0U {
+                  width = mkv_read_uint(mkv, vds, ve)
+                } else if vid == 0xBAU {
+                  height = mkv_read_uint(mkv, vds, ve)
+                }
+                vp = ve
+              }
+            }
+            ep = ee
+          }
+        }
+        tp = te
+      }
+    } else if cid == 0x1F43B675U {
+      let mut cp = cds
+      while cp < e {
+        let (bid, bds, bsize, _) = mkv_read_header(mkv, cp, e)
+        let be = bds + bsize.to_int()
+        if bid == 0xA3U {
+          assert_eq(mkv[bds].to_int() & 0x7f, 1)
+          let rel = (mkv[bds + 1].to_int() << 8) | mkv[bds + 2].to_int()
+          timestamps.push(rel)
+          flags.push(mkv[bds + 3].to_int())
+          payloads.push(mkv[bds + 4:be].to_owned())
+        }
+        cp = be
+      }
+    }
+    p = e
+  }
+  assert_true(saw_tracks)
+  assert_eq(codec_id, "V_MPEG4/ISO/ASP")
+  assert_eq(private_bytes, data[:vop].to_owned())
+  assert_eq(width, 32)
+  assert_eq(height, 32)
+  assert_eq(default_dur, 40000000L)
+  assert_eq(timestamps, [0, 40])
+  assert_eq(flags, [0x80, 0x00])
+  assert_eq(payloads.length(), 2)
+  let joined : Array[Byte] = []
+  for payload in payloads {
+    for b in payload {
+      joined.push(b)
+    }
+  }
+  assert_eq(Bytes::from_array(joined), data)
+  guard probe_media(mkv) is Some(env) else { fail("m4v mkv probe none") }
+  let probe_text = env.stringify()
+  assert_true(probe_text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(probe_text.contains("\"codec_name\":\"mpeg4\""))
+  assert_true(probe_text.contains("\"codec_type\":\"video\""))
+  assert_true(probe_text.contains("\"r_frame_rate\":\"25/1\""))
+  assert_true(probe_text.contains("\"width\":32"))
+  assert_true(probe_text.contains("\"height\":32"))
+  guard env is { "probe": { "format": { "duration": Number(dur, ..), .. }, .. }, .. } else {
+    fail("m4v mkv probe shape")
+  }
+  assert_true((dur - 0.08).abs() < 0.001)
+  for input in [b"", b"junk", data[:vop].to_owned()] {
+    try
+      mpeg4_to_mkv(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected m4v mux rejection")
+    }
+  }
+}
