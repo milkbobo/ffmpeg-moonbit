@@ -138,14 +138,14 @@ pub struct Mp3Encoder {
   version : Int32
   granules_per_frame : Int32
   mode : Int32
-  bitr : Int32
+  mut bitr : Int32
   emph : Int32
   mut padding : Int32
   mut bits_per_frame : Int32
-  frac_slots_per_frame : Double
+  mut frac_slots_per_frame : Double
   mut slot_lag : Double
-  whole_slots_per_frame : Int32
-  bitrate_index : Int32
+  mut whole_slots_per_frame : Int32
+  mut bitrate_index : Int32
   samplerate_index : Int32
   copyright : Int32
   original : Int32
@@ -367,6 +367,36 @@ pub fn mp3_encoder_new(config : Mp3EncodeConfig) -> Result[Mp3Encoder, String] {
 /// `shine_samples_per_pass`: PCM samples per channel per frame.
 pub fn Mp3Encoder::samples_per_pass(self : Mp3Encoder) -> Int32 {
   self.granules_per_frame * mp3enc_granule_size
+}
+
+///|
+/// Change the bitrate used for subsequent frames (for VBR encoding).
+/// Validates the new bitrate against the encoder's MPEG version and
+/// recomputes the per-frame slot budget; existing analysis state carries
+/// across frames and the bit reservoir remains disabled.
+pub fn Mp3Encoder::set_bit_rate(
+  self : Mp3Encoder,
+  bit_rate : Int32,
+) -> Result[Unit, String] {
+  let bitr = bit_rate / 1000
+  if mp3_encode_check_config(self.samplerate, bitr) < 0 {
+    return Err("MP3 unsupported sample rate / bitrate combination")
+  }
+  let bitrate_index = mp3_encode_find_bitrate_index(bitr, self.version)
+  if bitrate_index < 0 {
+    return Err("MP3 unsupported bitrate")
+  }
+  self.bitr = bitr
+  self.bitrate_index = bitrate_index
+  let mult = if self.granules_per_frame == 2 { 144000L } else { 72000L }
+  let num = mult * bitr.to_int64()
+  let den = self.samplerate.to_int64()
+  self.whole_slots_per_frame = (num / den).to_int()
+  self.frac_slots_per_frame = (num % den).to_double() / den.to_double()
+  if self.frac_slots_per_frame == 0.0 {
+    self.padding = 0
+  }
+  Ok(())
 }
 
 ///|

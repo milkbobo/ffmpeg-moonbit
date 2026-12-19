@@ -543,3 +543,43 @@ test "encoders: ADPCM WAV OKI, CT, DK4 and DK3 round trips" {
     _ => fail("expected mono DK3 encoding to be rejected")
   }
 }
+
+///|
+test "mp3 vbr: varying level encodes valid frames, Xing header and tags" {
+  let samples : Array[Int32] = []
+  for i in 0..<6000 {
+    let base = ((i * 97 + 3) % 2000) - 1000
+    let amp = if (i / 1000) % 2 == 0 { 1 } else { 15 }
+    samples.push(base * amp)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let best = wav_to_mp3_vbr(wav, 0)
+  let mid = wav_to_mp3_vbr(wav, 5)
+  let low = wav_to_mp3_vbr(wav, 9)
+  assert_true(best.length() > low.length())
+  assert_true(mid.length() > 0)
+  let decoded = mpeg_audio_to_wav(mid)
+  assert_true(decoded.length() > 44)
+  let tagged = wav_to_mp3_vbr_tagged(
+    wav, 5, true, "Title", "Artist", "Album",
+  )
+  assert_true(tagged.has_prefix(b"ID3"))
+  let mut found_xing = false
+  for i in 0..<(tagged.length() - 4) {
+    if tagged[i:i + 4] == b"Xing"[:] {
+      found_xing = true
+    }
+  }
+  assert_true(found_xing)
+  assert_eq(mpeg_audio_to_wav(tagged), decoded)
+  let tags = @format_shared.id3v2_read_tags(tagged).unwrap()
+  assert_eq(tags.length(), 3)
+  assert_eq(tags[0], ("title", "Title"))
+  assert_eq(tags[1], ("artist", "Artist"))
+  assert_eq(tags[2], ("album", "Album"))
+  try wav_to_mp3_vbr(wav, 10) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 VBR quality out of range rejection")
+  }
+}

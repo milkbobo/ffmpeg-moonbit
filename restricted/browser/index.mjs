@@ -720,6 +720,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("wav_to_mp3_tagged", bytes(input), bitRate, xing ? 1 : 0, String(title), String(artist), String(album)).data);
     },
+    wavToMp3Vbr(input, { quality = 5, xing = false, title = "", artist = "", album = "" } = {}) {
+      if (!Number.isInteger(quality) || quality < 0 || quality > 9) {
+        throw new RangeError("quality must be an integer from 0 to 9");
+      }
+      return decodeMediaBytes(media.call("wav_to_mp3_vbr_tagged", bytes(input), quality, xing ? 1 : 0, String(title), String(artist), String(album)).data);
+    },
     wavToMp2(input, { bitRate = 192000 } = {}) {
       if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
         throw new RangeError("bitRate must be a positive 32-bit integer");

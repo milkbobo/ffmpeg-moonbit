@@ -528,3 +528,190 @@ pub fn wav_to_swf_adpcm(data : Bytes, avm2 : Bool) -> Bytes raise {
   let packets = require(@audio_encode.encode_swf_adpcm(pcm[:], channels))
   require(@format_encode.av_swf_mux_adpcm(rate, channels, packets, avm2=avm2))
 }
+
+///|
+fn mp3_vbr_bitrates(rate : Int32) -> Array[Int32] {
+  let candidates : Array[Int32] = [
+    16000, 24000, 32000, 40000, 48000, 56000, 64000, 80000, 96000, 112000,
+    128000, 160000, 192000, 224000, 256000, 320000,
+  ]
+  let out : Array[Int32] = []
+  for b in candidates {
+    if @audio_encode.mp3_encode_check_config(rate, b / 1000) >= 0 {
+      out.push(b)
+    }
+  }
+  out
+}
+
+///|
+/// Encode a mono or stereo integer PCM WAV as a variable-bitrate MP3 raw
+/// stream. Each frame's bitrate is chosen from the encoder-supported rates
+/// for `quality` in 0 (highest) through 9 (lowest) and the frame's peak
+/// level; frames remain self-contained with the bit reservoir disabled.
+pub fn wav_to_mp3_vbr(data : Bytes, quality : Int32) -> Bytes raise {
+  guard quality >= 0 && quality <= 9 else {
+    fail("restricted: MP3 VBR quality must be in 0..9")
+  }
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  let supported = mp3_vbr_bitrates(rate)
+  guard !supported.is_empty() else {
+    fail("restricted: MP3 VBR unsupported sample rate")
+  }
+  let encoder = require(
+    @audio_encode.mp3_encoder_new(
+      @audio_encode.mp3_encode_config(rate, channels, supported[0]),
+    ),
+  )
+  let pcm = telem_to_s16(samples, bits)
+  let sp = encoder.samples_per_pass()
+  let per_frame = sp * channels
+  let frames = (pcm.length() + per_frame - 1) / per_frame
+  guard frames > 0 else { fail("restricted: MP3 input has no samples") }
+  let out : Array[Byte] = []
+  let n = supported.length()
+  let span = (n - 1).to_double()
+  for f in 0..<frames {
+    let chunk : Array[Int32] = Array::make(per_frame, 0)
+    let mut peak = 0
+    for i in 0..<per_frame {
+      let at = f * per_frame + i
+      if at < pcm.length() {
+        let v = pcm[at]
+        chunk[i] = v
+        let a = if v < 0 { -v } else { v }
+        if a > peak {
+          peak = a
+        }
+      }
+    }
+    let raw_level = peak.to_double() / 32768.0
+    let level = if raw_level > 1.0 { 1.0 } else { raw_level }
+    let qbias = (5 - quality).to_double() / 20.0
+    let mut pos = level * span + qbias * span
+    if pos < 0.0 {
+      pos = 0.0
+    } else if pos > span {
+      pos = span
+    }
+    let idx = (pos + 0.5).floor().to_int()
+    require(encoder.set_bit_rate(supported[idx]))
+    out.append(require(encoder.encode_frame(chunk)).to_array())
+  }
+  out.append(encoder.flush().to_array())
+  Bytes::from_array(out)
+}
+
+///|
+/// Prepend a VBR Xing metadata frame (frame/byte count, TOC and quality when
+/// the first frame has room) to a raw MP3 elementary stream.
+fn mp3_add_xing_frame(raw : Bytes, quality : Int32) -> Bytes raise {
+  guard raw.length() >= 4 else { fail("restricted: MP3 stream is empty") }
+  let (frame_size, mono, mpeg1) = mp3_tag_parse_header(raw)
+  let offsets : Array[Int] = []
+  let mut pos = 0
+  while pos < raw.length() {
+    guard pos + 4 <= raw.length() else {
+      fail("restricted: truncated MP3 frame")
+    }
+    let (sz, _, _) = mp3_tag_parse_header(raw[pos:pos + 4].to_owned())
+    guard sz > 0 && pos + sz <= raw.length() else {
+      fail("restricted: truncated MP3 frame payload")
+    }
+    offsets.push(pos)
+    pos += sz
+  }
+  guard !offsets.is_empty() && pos == raw.length() else {
+    fail("restricted: malformed MP3 frame sequence")
+  }
+  let side = if mpeg1 {
+    if mono {
+      17
+    } else {
+      32
+    }
+  } else if mono {
+    9
+  } else {
+    17
+  }
+  let info_off = 4 + side
+  let full_size = info_off + 4 + 4 + 8 + 100 + 4
+  let minimal_size = info_off + 4 + 4 + 8
+  let flags = if frame_size >= full_size {
+    0x0f
+  } else if frame_size >= minimal_size {
+    0x03
+  } else {
+    fail("restricted: MP3 frame too small for Xing header")
+  }
+  let out : Array[Byte] = []
+  for i in 0..<4 {
+    out.push(raw[i])
+  }
+  while out.length() < info_off {
+    out.push((0).to_byte())
+  }
+  for c in "Xing" {
+    out.push(c.to_int().to_byte())
+  }
+  mp3_tag_be32(out, flags)
+  mp3_tag_be32(out, offsets.length())
+  mp3_tag_be32(out, frame_size + raw.length())
+  if flags == 0x0f {
+    for i in 0..<100 {
+      let target = raw.length() * i / 100
+      let mut fi = 0
+      while fi + 1 < offsets.length() && offsets[fi + 1] <= target {
+        fi += 1
+      }
+      let toc = offsets[fi] * 256 / raw.length()
+      out.push((if toc > 255 { 255 } else { toc }).to_byte())
+    }
+    let mut qval = 100 - quality * 10
+    if qval < 0 {
+      qval = 0
+    }
+    if qval > 100 {
+      qval = 100
+    }
+    mp3_tag_be32(out, qval)
+  }
+  while out.length() < frame_size {
+    out.push((0).to_byte())
+  }
+  for b in raw {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Encode a mono/stereo WAV as VBR MP3 with optional ID3v2.4 tags and a
+/// leading Xing metadata frame (`xing = true`). With `xing` false and empty
+/// tags this is identical to `wav_to_mp3_vbr`.
+pub fn wav_to_mp3_vbr_tagged(
+  data : Bytes,
+  quality : Int32,
+  xing : Bool,
+  title : String,
+  artist : String,
+  album : String,
+) -> Bytes raise {
+  let raw = wav_to_mp3_vbr(data, quality)
+  let mut out = if xing { mp3_add_xing_frame(raw, quality) } else { raw }
+  let tags : Array[(String, String)] = []
+  if !title.is_empty() {
+    tags.push(("title", title))
+  }
+  if !artist.is_empty() {
+    tags.push(("artist", artist))
+  }
+  if !album.is_empty() {
+    tags.push(("album", album))
+  }
+  if !tags.is_empty() {
+    out = require(@format_shared.id3v2_add_tags(out, tags))
+  }
+  out
+}

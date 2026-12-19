@@ -189,6 +189,8 @@ pub fn run() -> Unit raise {
       println("restricted sds-to-wav INPUT.sds OUTPUT.wav")
       println("restricted wav-to-mp3 BIT_RATE INPUT.wav OUTPUT.mp3")
       println("restricted wav-to-mp3-tagged BIT_RATE XING TITLE ARTIST ALBUM INPUT.wav OUTPUT.mp3")
+      println("restricted wav-to-mp3-vbr QUALITY INPUT.wav OUTPUT.mp3")
+      println("restricted wav-to-mp3-vbr-tagged QUALITY XING TITLE ARTIST ALBUM INPUT.wav OUTPUT.mp3")
       println("restricted wav-to-mp2 BIT_RATE INPUT.wav OUTPUT.mp2")
       println("restricted mlp-to-wav INPUT.mlp OUTPUT.wav")
       println("restricted truehd-to-wav INPUT.thd OUTPUT.wav")
@@ -876,6 +878,14 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_mp3(@fs.read_file_to_bytes(input), @string.parse_int(bit_rate)),
       )
+    [_, "wav-to-mp3-vbr", quality, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mp3_vbr(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(quality).to_int(),
+        ),
+      )
     [_, "wav-to-mp2", bit_rate, input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -1339,6 +1349,30 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_mkv_wavpack(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mp3-vbr-tagged", quality, xing, title, artist, album, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mp3_vbr_tagged(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(quality).to_int(),
+          xing != "0",
+          if title == "-" {
+            ""
+          } else {
+            title
+          },
+          if artist == "-" {
+            ""
+          } else {
+            artist
+          },
+          if album == "-" {
+            ""
+          } else {
+            album
+          },
+        ),
       )
     [_, "wav-to-mp3-tagged", bit_rate, xing, title, artist, album, input, output] =>
       @fs.write_bytes_to_file(

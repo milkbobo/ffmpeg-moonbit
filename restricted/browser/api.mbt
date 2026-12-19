@@ -1423,6 +1423,33 @@ pub fn ff_wav_to_mkv_pcm(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_wav_to_mp3_vbr")
+pub fn ff_wav_to_mp3_vbr(data : String, quality : Int32) -> String {
+  tool_output(@media.wav_to_mp3_vbr(media_bytes(data), quality)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_to_mp3_vbr_tagged")
+pub fn ff_wav_to_mp3_vbr_tagged(
+  data : String,
+  quality : Int32,
+  xing : Int32,
+  title : String,
+  artist : String,
+  album : String,
+) -> String {
+  tool_output(
+    @media.wav_to_mp3_vbr_tagged(
+      media_bytes(data), quality, xing != 0, title, artist, album,
+    ),
+  ) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
 #export_name("ff_wav_to_mp3_tagged")
 pub fn ff_wav_to_mp3_tagged(
   data : String,
