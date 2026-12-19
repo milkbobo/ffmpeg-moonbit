@@ -739,3 +739,29 @@ pub fn wav_to_m4a_alac(data : Bytes) -> Bytes raise {
     encoded.frames,
   )
 }
+///|
+/// Encode a mono or stereo 8/16/24/32-bit integer PCM WAV as Apple IMA4
+/// (`ima4`) in a complete QuickTime MOV file: 64-sample blocks become
+/// 34-byte packets per channel written into an `ima4` audio track.
+/// Decodable by FFmpeg and `mov_ima4_to_wav`.
+pub fn wav_to_mov_ima4(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: MOV IMA4 encoding supports mono or stereo WAV")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: MOV IMA4 encoding needs an 8/16/24/32-bit integer PCM WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let payload = require(@audio_encode.encode_adpcm_ima_qt(pcm[:], channels))
+  let packet_bytes = 34 * channels
+  guard !payload.is_empty() && payload.length() % packet_bytes == 0 else {
+    fail("restricted: invalid IMA4 packets")
+  }
+  let frames : Array[Bytes] = []
+  for i in 0..<(payload.length() / packet_bytes) {
+    frames.push(payload[i * packet_bytes:(i + 1) * packet_bytes].to_owned())
+  }
+  let total_samples = (pcm.length() / channels).to_int64()
+  @format_encode.mp4_ima4_document(channels, rate, total_samples, frames)
+}

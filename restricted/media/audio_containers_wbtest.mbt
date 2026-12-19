@@ -2795,3 +2795,62 @@ test "CAF IMA4 extraction to MOV" {
     _ => fail("expected empty CAF to be rejected")
   }
 }
+///|
+test "WAV IMA4 encoding to MOV" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mov = wav_to_mov_ima4(wav)
+  let caf = wav_to_caf_ima4(wav)
+  assert_eq(mov_ima4_to_caf(mov), caf)
+  assert_eq(mov_ima4_to_wav(mov), caf_ima4_to_wav(caf))
+  guard probe_media(mov) is Some(env) else { fail("WAV IMA4 MOV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  guard env is {
+    "probe": { "format": { "duration": Number(dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("WAV IMA4 MOV probe missing duration")
+  }
+  assert_true((dur - 0.05).abs() < 0.000001)
+
+  let mono : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let monoWav = acw_wav_from_samples(mono, 16, 8000, 1)
+  let monoMov = wav_to_mov_ima4(monoWav)
+  let monoCaf = wav_to_caf_ima4(monoWav)
+  assert_eq(mov_ima4_to_caf(monoMov), monoCaf)
+  assert_eq(mov_ima4_to_wav(monoMov), caf_ima4_to_wav(monoCaf))
+  guard probe_media(monoMov) is Some(menv) else { fail("mono WAV IMA4 MOV probe none") }
+  let mtext = menv.stringify()
+  assert_true(mtext.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(mtext.contains("\"sample_rate\":8000"))
+  assert_true(mtext.contains("\"channels\":1"))
+
+  let wav24 = acw_wav_from_samples(samples, 24, 48000, 2)
+  let mov24 = wav_to_mov_ima4(wav24)
+  assert_eq(mov_ima4_to_wav(mov24), caf_ima4_to_wav(wav_to_caf_ima4(wav24)))
+
+  let tri : Array[Int32] = Array::makei(300, i => i - 150)
+  let triWav = acw_wav_from_samples(tri, 16, 8000, 3)
+  try wav_to_mov_ima4(triWav) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel WAV to be rejected by MOV IMA4 encoding")
+  }
+  try wav_to_mov_ima4(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk WAV to be rejected")
+  }
+  try wav_to_mov_ima4(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty WAV to be rejected")
+  }
+}
