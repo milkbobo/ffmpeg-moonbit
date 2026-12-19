@@ -882,6 +882,15 @@ pub fn caf_pcm_to_mov(data : Bytes) -> Bytes raise {
     format, caf.channels, caf.rate, frame_bytes, total_frames, converted,
   )
 }
+
+///|
+/// Extract the linear PCM (`lpcm`) track of a CAF file as an AIFF file
+/// (8/16/24/32-bit signed big-endian PCM) or AIFF-C `fl32`/`fl64` for
+/// IEEE-float tracks. Signed CAF integer and float samples keep their
+/// values while the byte order is normalized to big-endian.
+pub fn caf_pcm_to_aiff(data : Bytes) -> Bytes raise {
+  wav_to_aiff(caf_pcm_to_wav(data))
+}
 ///|
 /// Extract the Apple IMA4 (`ima4`) track of a CAF file as an AIFF-C `ima4`
 /// file without re-encoding: each 34-bytes-per-channel CAF packet is copied

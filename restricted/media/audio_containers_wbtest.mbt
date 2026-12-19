@@ -3915,3 +3915,58 @@ test "MOV PCM extraction to AIFF" {
     _ => fail("expected empty MOV to be rejected")
   }
 }
+///|
+test "CAF LPCM extraction to AIFF" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let aiff = caf_pcm_to_aiff(wav_to_caf_pcm(wav))
+    assert_eq(aiff, wav_to_aiff(wav))
+    assert_eq(aiff_to_wav(aiff), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let aiff16 = caf_pcm_to_aiff(wav_to_caf_pcm(wav16))
+  guard probe_media(aiff16) is Some(env) else { fail("CAF LPCM AIFF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"aiff\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoAiff = caf_pcm_to_aiff(wav_to_caf_pcm(monoWav))
+  assert_eq(aiff_to_wav(monoAiff), monoWav)
+  let cafF32 = @base64.decode(caf_lpcm_f32le_b64) catch {
+    _ => fail("CAF LPCM f32le fixture is not base64")
+  }
+  let f32wav = caf_pcm_to_wav(cafF32)
+  let f32aiff = caf_pcm_to_aiff(cafF32)
+  assert_eq(f32aiff, wav_to_aiff(f32wav))
+  assert_eq(aiff_to_wav(f32aiff), f32wav)
+  let ima4Caf = wav_to_caf_ima4(wav16)
+  let alacCaf = wav_to_caf_alac(wav16)
+  try caf_pcm_to_aiff(ima4Caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected by CAF LPCM AIFF extraction")
+  }
+  try caf_pcm_to_aiff(alacCaf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC CAF to be rejected by CAF LPCM AIFF extraction")
+  }
+  try caf_pcm_to_aiff(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk CAF to be rejected")
+  }
+  try caf_pcm_to_aiff(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty CAF to be rejected")
+  }
+}
