@@ -1983,6 +1983,13 @@ pub fn ff_ogg_flac_to_flac(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_ogg_flac_to_mkv")
+pub fn ff_ogg_flac_to_mkv(data : String) -> String {
+  tool_output(@media.ogg_flac_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
 
 ///|
 #export_name("ff_mkv_flac_to_flac")

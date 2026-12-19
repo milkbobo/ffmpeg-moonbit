@@ -4156,3 +4156,51 @@ test "Matroska FLAC track extraction to Ogg FLAC" {
     _ => fail("expected empty Matroska input to be rejected")
   }
 }
+///|
+test "Ogg FLAC extraction to Matroska" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 41 + 7) % 8000
+    phase - 4000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let native = wav_to_flac(wav)
+  let ogg = flac_to_ogg_flac(native)
+  let mkv = ogg_flac_to_mkv(ogg)
+  assert_eq(mkv_flac_to_wav(mkv), ogg_flac_to_wav(ogg))
+  assert_eq(mkv_flac_to_wav(mkv), flac_to_wav(native))
+  guard probe_media(mkv) is Some(env) else {
+    fail("Ogg FLAC Matroska probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let s24 = acw_wav_from_samples(
+    Array::makei(1000, i => ((i * 53) % 100000) - 50000), 24, 44100, 1,
+  )
+  let ogg24 = flac_to_ogg_flac(wav_to_flac(s24))
+  let mkv24 = ogg_flac_to_mkv(ogg24)
+  assert_eq(mkv_flac_to_wav(mkv24), flac_to_wav(wav_to_flac(s24)))
+  let vorbis = wav_to_ogg_vorbis(wav)
+  try ogg_flac_to_mkv(vorbis) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Ogg Vorbis to be rejected by Ogg FLAC MKV extraction")
+  }
+  try ogg_flac_to_mkv(native) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected native FLAC to be rejected by Ogg FLAC MKV extraction")
+  }
+  try ogg_flac_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk input to be rejected")
+  }
+  try ogg_flac_to_mkv(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty input to be rejected")
+  }
+}

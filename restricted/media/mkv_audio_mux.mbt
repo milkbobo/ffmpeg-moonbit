@@ -19,6 +19,14 @@ fn mkv_flac_codec_private(streaminfo : Bytes) -> Bytes {
 }
 
 ///|
+/// Wrap an Ogg FLAC file in an audio-only Matroska document (`A_FLAC`)
+/// without re-encoding: the native FLAC stream extracted from the Ogg pages
+/// is wrapped by `flac_to_mkv`.
+pub fn ogg_flac_to_mkv(data : Bytes) -> Bytes raise {
+  flac_to_mkv(ogg_flac_to_flac(data))
+}
+
+///|
 /// Wrap native FLAC file bytes in an audio-only Matroska document
 /// (`A_FLAC`, codec private `fLaC` + STREAMINFO, one FLAC frame per block).
 pub fn flac_to_mkv(data : Bytes) -> Bytes raise {
