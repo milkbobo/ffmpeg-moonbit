@@ -213,18 +213,59 @@ pub fn mpeg4_to_mkv(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Decode every frame of the first MPEG-4 Part 2 video track of a
+/// Decode every frame of the first MPEG-4 Part 2 or MJPEG video track of a
 /// Matroska/WebM file in one pass. Blocks are fed in decode order to the
-/// restricted MPEG-4 decoder; the track CodecPrivate is carried in the
+/// restricted decoder; the MPEG-4 track CodecPrivate is carried in the
 /// first block or before it, matching FFmpeg's Matroska muxer.
 pub fn mkv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = mkv_video_track_info(data)
-  guard track.codec_id.has_prefix("V_MPEG4/ISO/") && track.track_number > 0 else {
-    fail("restricted: Matroska file has no MPEG-4 video track")
+  let is_mpeg4 = track.codec_id.has_prefix("V_MPEG4/ISO/")
+  let is_mjpeg = track.codec_id == "V_MJPEG"
+  guard (is_mpeg4 || is_mjpeg) && track.track_number > 0 else {
+    fail("restricted: Matroska file has no supported video track")
   }
   let packets = mkv_video_collect_packets(data, track.track_number, 1_000_000)
   guard !packets.is_empty() else {
-    fail("restricted: Matroska MPEG-4 video track has no frames")
+    fail("restricted: Matroska video track has no frames")
+  }
+  if is_mjpeg {
+    let decoder = @image.MjpegDecoder::new()
+    let frames : Array[Bytes] = []
+    let mut width : Int32 = 0
+    let mut height : Int32 = 0
+    let mut pix_fmt = ""
+    for packet in packets {
+      let image = require(decoder.decode(packet))
+      if frames.is_empty() {
+        width = image.width
+        height = image.height
+        pix_fmt = image.pix_fmt
+      } else {
+        guard image.width == width && image.height == height else {
+          fail("restricted: Matroska MJPEG stream changes dimensions")
+        }
+        guard image.pix_fmt == pix_fmt else {
+          fail("restricted: Matroska MJPEG stream changes pixel format")
+        }
+      }
+      let bytes : Array[Byte] = []
+      for plane in image.planes {
+        bytes.append(plane.to_array())
+      }
+      frames.push(Bytes::from_array(bytes))
+    }
+    guard !frames.is_empty() else {
+      fail("restricted: Matroska MJPEG stream has no decoded frames")
+    }
+    let info : Json = {
+      "format": "matroska,webm",
+      "codec": "mjpeg",
+      "width": width,
+      "height": height,
+      "pixel_format": pix_fmt,
+      "frame_count": frames.length(),
+    }
+    return (info, frames)
   }
   let decoder = @mpeg4.Mpeg4Decoder::new()
   let frames : Array[Bytes] = []

@@ -268,6 +268,49 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
 ///|
 fn probe_mkv_video(bytes : Bytes) -> Json? {
   let info = mkv_video_track_info(bytes) catch { _ => return None }
+  guard info.track_number > 0 else { return None }
+  if info.codec_id == "V_MJPEG" {
+    let first = mkv_video_collect_packets(bytes, info.track_number, 1) catch {
+      _ => []
+    }
+    guard !first.is_empty() else { return None }
+    guard probe_jpeg_sof(first[0]) is Some((jw, jh, pix_fmt)) else {
+      return None
+    }
+    let mut fps = "0/1"
+    if info.default_duration_ns >= 1000000L {
+      fps = probe_rational(1000000000L, info.default_duration_ns)
+    } else {
+      let timed = mkv_video_collect_timed_packets(
+        bytes,
+        info.track_number,
+        8,
+      ) catch {
+        _ => []
+      }
+      let mut best = 0L
+      for i in 1..<timed.length() {
+        let d = timed[i].0 - timed[i - 1].0
+        if d > 0L && (best == 0L || d < best) {
+          best = d
+        }
+      }
+      if best > 0L {
+        fps = probe_rational(1000L, best)
+      }
+    }
+    return Some(
+      probe_video_envelope(
+        "matroska,webm",
+        "mjpeg",
+        jw,
+        jh,
+        pix_fmt,
+        probe_mkv_duration_seconds(bytes),
+        fps,
+      ),
+    )
+  }
   guard info.codec_id.has_prefix("V_MPEG4/ISO/") && info.width > 0 &&
     info.height > 0 else {
     return None
@@ -1344,17 +1387,25 @@ fn probe_jpeg_sof(data : Bytes) -> (Int, Int, String)? {
         return Some((width, height, "gray"))
       }
       if comps == 3 {
-        if seg_len < 14 {
+        if seg_len < 8 + comps * 3 {
           return None
         }
-        let sampling = data[marker_pos + 11].to_int()
-        let hs = (sampling >> 4) & 0x0f
-        let vs = sampling & 0x0f
-        let pix_fmt = if hs == 1 && vs == 1 {
+        let luma = data[marker_pos + 11].to_int()
+        let chroma = data[marker_pos + 14].to_int()
+        let lh = (luma >> 4) & 0x0f
+        let lv = luma & 0x0f
+        let ch = (chroma >> 4) & 0x0f
+        let cv = chroma & 0x0f
+        if lh <= 0 || lv <= 0 || ch <= 0 || cv <= 0 {
+          return None
+        }
+        let hsub = if lh % ch == 0 { lh / ch } else { 0 }
+        let vsub = if lv % cv == 0 { lv / cv } else { 0 }
+        let pix_fmt = if hsub == 1 && vsub == 1 {
           "yuvj444p"
-        } else if hs == 2 && vs == 1 {
+        } else if hsub == 2 && vsub == 1 {
           "yuvj422p"
-        } else if hs == 2 && vs == 2 {
+        } else if hsub == 2 && vsub == 2 {
           "yuvj420p"
         } else {
           "yuvj420p"

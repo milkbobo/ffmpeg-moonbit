@@ -606,7 +606,8 @@ fn mkv_parse_video_tracks(
         q = fe
       }
       if out.codec_id == "" && track_type == 1 &&
-        cand.codec_id.has_prefix("V_MPEG4/ISO/") {
+        (cand.codec_id.has_prefix("V_MPEG4/ISO/") ||
+          cand.codec_id == "V_MJPEG") {
         out.track_number = cand.track_number
         out.codec_id = cand.codec_id
         out.codec_private = cand.codec_private
@@ -735,6 +736,114 @@ fn mkv_video_collect_packets(
                 gds,
                 ge,
                 track_number,
+                packets,
+                limit,
+              )
+            }
+            g = ge
+          }
+        }
+        q = ce
+      }
+    }
+    p = e
+  }
+  packets
+}
+
+///|
+fn mkv_video_block_timed(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  track_number : Int,
+  cluster_ts : Int64,
+  packets : Array[(Int64, Bytes)],
+  limit : Int,
+) -> Unit raise {
+  let (tno, p1) = mkv_read_uint_vint(data, start, end)
+  guard p1 + 3 <= end else { fail("restricted: truncated Matroska block") }
+  let flags = data[p1 + 2].to_int()
+  let lacing = (flags >> 1) & 3
+  if tno == track_number && lacing == 0 && p1 + 3 < end &&
+    packets.length() < limit {
+    let raw = (data[p1].to_int() << 8) | data[p1 + 1].to_int()
+    let rel = if raw >= 32768 { raw - 65536 } else { raw }
+    packets.push(
+      (cluster_ts + rel.to_int64(), data[p1 + 3:end].to_owned()),
+    )
+  }
+}
+
+///|
+/// Collect up to `limit` unlaced block payloads of one Matroska track with
+/// their timestamps (cluster timestamp plus signed block timecode, in the
+/// Matroska time-scale units).
+fn mkv_video_collect_timed_packets(
+  data : Bytes,
+  track_number : Int,
+  limit : Int,
+) -> Array[(Int64, Bytes)] raise {
+  let packets : Array[(Int64, Bytes)] = []
+  if track_number <= 0 || limit <= 0 {
+    return packets
+  }
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else {
+      fail("restricted: unknown-size element before Segment")
+    }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else {
+    fail("restricted: Matroska file has no Segment")
+  }
+  let mut p = seg_start
+  while p < seg_end && packets.length() < limit {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    guard !unknown else { break }
+    let e = ds + size.to_int()
+    if id == 0x1F43B675U {
+      let mut cluster_ts = 0L
+      let mut q = ds
+      while q < e && packets.length() < limit {
+        let (cid, cds, csize, cunknown) = mkv_read_header(data, q, e)
+        guard !cunknown else { break }
+        let ce = cds + csize.to_int()
+        if cid == 0xE7U {
+          cluster_ts = mkv_read_uint(data, cds, ce).to_int64()
+        } else if cid == 0xA3U {
+          mkv_video_block_timed(
+            data,
+            cds,
+            ce,
+            track_number,
+            cluster_ts,
+            packets,
+            limit,
+          )
+        } else if cid == 0xA0U {
+          let mut g = cds
+          while g < ce && packets.length() < limit {
+            let (gid, gds, gsize, gunknown) = mkv_read_header(data, g, ce)
+            guard !gunknown else { break }
+            let ge = gds + gsize.to_int()
+            if gid == 0xA1U {
+              mkv_video_block_timed(
+                data,
+                gds,
+                ge,
+                track_number,
+                cluster_ts,
                 packets,
                 limit,
               )
