@@ -1325,6 +1325,13 @@ pub fn ff_flac_to_mkv(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_flac_to_mov")
+pub fn ff_flac_to_mov(data : String) -> String {
+  tool_output(@media.flac_to_mov(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_mkv_flac")
 pub fn ff_wav_to_mkv_flac(data : String) -> String {
   tool_output(@media.wav_to_mkv_flac(media_bytes(data))) catch {
@@ -2173,6 +2180,13 @@ pub fn ff_mov_pcm_to_wav(data : String) -> String {
 #export_name("ff_wav_to_mov_pcm")
 pub fn ff_wav_to_mov_pcm(data : String) -> String {
   tool_output(@media.wav_to_mov_pcm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_mov_flac")
+pub fn ff_wav_to_mov_flac(data : String) -> String {
+  tool_output(@media.wav_to_mov_flac(media_bytes(data))) catch {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }

@@ -439,3 +439,46 @@ pub fn mp4_pcm_document(
   let moov = mp4_box("moov", mp4_cat([mvhd, trak]))
   Bytes::from_array(mp4_cat([ftyp, mdat, moov]))
 }
+///|
+/// Build one non-fragmented QuickTime MOV document carrying one FLAC audio
+/// track using FFmpeg's MOV layout: an `ms` sound sample entry tagged with
+/// WAV format tag 0xF1AC and a `glbl` child box holding the 34-byte
+/// STREAMINFO payload. `frames` are complete FLAC frames and `frame_size` is
+/// the nominal samples per frame (the last frame may be shorter).
+pub fn mp4_flac_document(
+  streaminfo : Bytes,
+  channels : Int32,
+  bits : Int32,
+  sample_rate : Int32,
+  frame_size : Int32,
+  total_samples : Int64,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  guard streaminfo.length() >= 34 && channels > 0 && channels <= 8 &&
+    bits > 0 && sample_rate > 0 && frame_size > 0 else {
+    fail("EINVAL: invalid MP4 FLAC parameters")
+  }
+  let glbl : Array[Byte] = []
+  for i in 0..<34 {
+    glbl.push(streaminfo[i])
+  }
+  let entry_extra = Bytes::from_array(mp4_box("glbl", glbl))
+  let format = StringBuilder()
+  format.write_char('m')
+  format.write_char('s')
+  format.write_char((0xF1).unsafe_to_char())
+  format.write_char((0xAC).unsafe_to_char())
+  mp4_audio_document(
+    "MP4 FLAC",
+    format.to_string(),
+    entry_extra,
+    "qt  ",
+    ["qt  "],
+    channels,
+    bits,
+    sample_rate,
+    frame_size,
+    total_samples,
+    frames,
+  )
+}

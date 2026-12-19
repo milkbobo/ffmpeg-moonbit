@@ -1034,6 +1034,63 @@ pub fn mov_flac_to_mkv(data : Bytes) -> Bytes raise {
 pub fn mov_flac_to_ogg_flac(data : Bytes) -> Bytes raise {
   flac_to_ogg_flac(mov_flac_to_flac(data))
 }
+
+///|
+/// Wrap a native FLAC stream in a complete QuickTime MOV file with one FLAC
+/// audio track without re-encoding: the STREAMINFO is stored in a `dfLa` box
+/// inside an `fLaC` sample entry and every FLAC frame becomes one sample.
+/// Variable block sizes are rejected.
+pub fn flac_to_mov(data : Bytes) -> Bytes raise {
+  let track = require(@format_decode.av_flac_open(data))
+  guard !track.frames.is_empty() else {
+    fail("restricted: FLAC stream has no frames")
+  }
+  guard track.sample_rate > 0 && track.channels > 0 && track.bits > 0 else {
+    fail("restricted: FLAC stream parameters are invalid")
+  }
+  let frames : Array[Bytes] = []
+  for frame in track.frames {
+    let start = frame.pos.to_int()
+    guard start >= 0 && frame.size > 0 && start + frame.size <= data.length() else {
+      fail("restricted: invalid FLAC frame offset")
+    }
+    frames.push(data[start:start + frame.size].to_owned())
+  }
+  let frame_size = track.frames[0].duration
+  guard frame_size > 0 else {
+    fail("restricted: invalid FLAC frame duration")
+  }
+  for i, frame in track.frames {
+    if i + 1 < track.frames.length() {
+      guard frame.duration == frame_size else {
+        fail("restricted: variable FLAC block size is not supported")
+      }
+    } else {
+      guard frame.duration > 0 && frame.duration <= frame_size else {
+        fail("restricted: invalid FLAC frame duration")
+      }
+    }
+  }
+  guard track.total_samples > 0L else {
+    fail("restricted: FLAC stream has no sample count")
+  }
+  @format_encode.mp4_flac_document(
+    track.streaminfo,
+    track.channels,
+    track.bits,
+    track.sample_rate,
+    frame_size,
+    track.total_samples,
+    frames,
+  )
+}
+
+///|
+/// Encode an integer PCM WAV as FLAC and wrap it in a complete QuickTime
+/// MOV file with one FLAC audio track.
+pub fn wav_to_mov_flac(data : Bytes) -> Bytes raise {
+  flac_to_mov(wav_to_flac(data))
+}
 ///|
 /// Collect the GSM 06.10 (`agsm`) sample-table payloads of an MP4/M4A or MOV
 /// file into one native 33-byte-frame GSM stream, returning the sample rate

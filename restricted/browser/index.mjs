@@ -153,6 +153,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToMovPcm(input) {
       return decodeMediaBytes(media.call("wav_to_mov_pcm", bytes(input)).data);
     },
+    wavToMovFlac(input) {
+      return decodeMediaBytes(media.call("wav_to_mov_flac", bytes(input)).data);
+    },
     wavToCafAlac(input) {
       return decodeMediaBytes(media.call("wav_to_caf_alac", bytes(input)).data);
     },
@@ -359,6 +362,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     flacToMkv(input) {
       return decodeMediaBytes(media.call("flac_to_mkv", bytes(input)).data);
+    },
+    flacToMov(input) {
+      return decodeMediaBytes(media.call("flac_to_mov", bytes(input)).data);
     },
     mpeg4ToMkv(input) {
       return decodeMediaBytes(media.call("mpeg4_to_mkv", bytes(input)).data);

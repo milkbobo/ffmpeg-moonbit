@@ -63,6 +63,7 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-m4a-alac INPUT.wav OUTPUT.m4a")
       println("restricted wav-to-mov-ima4 INPUT.wav OUTPUT.mov")
       println("restricted wav-to-mov-pcm INPUT.wav OUTPUT.mov")
+      println("restricted wav-to-mov-flac INPUT.wav OUTPUT.mov")
       println("restricted wav-to-caf-pcm INPUT.wav OUTPUT.caf")
       println("restricted wav-to-caf-ima4 INPUT.wav OUTPUT.caf")
       println("restricted mp4-alac-to-wav INPUT.m4a OUTPUT.wav")
@@ -129,6 +130,7 @@ pub fn run() -> Unit raise {
       println("restricted derf-to-wav INPUT OUTPUT.wav")
       println("restricted wady-to-wav INPUT OUTPUT.wav")
       println("restricted flac-to-mkv INPUT.flac OUTPUT.mkv")
+      println("restricted flac-to-mov INPUT.flac OUTPUT.mov")
       println("restricted wav-to-mkv-flac INPUT.wav OUTPUT.mkv")
       println("restricted vorbis-to-mkv INPUT.ogg OUTPUT.mkv")
       println("restricted wav-to-mkv-vorbis INPUT.wav OUTPUT.mkv")
@@ -1308,6 +1310,11 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_mov_pcm(@fs.read_file_to_bytes(input)),
       )
+    [_, "wav-to-mov-flac", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mov_flac(@fs.read_file_to_bytes(input)),
+      )
     [_, "wav-to-caf-pcm", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -1661,6 +1668,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.flac_to_mkv(@fs.read_file_to_bytes(input)),
+      )
+    [_, "flac-to-mov", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.flac_to_mov(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-mkv-flac", input, output] =>
       @fs.write_bytes_to_file(

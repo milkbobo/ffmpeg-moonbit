@@ -4489,3 +4489,54 @@ test "Matroska PCM track extraction to AIFF" {
     _ => fail("expected empty Matroska input to be rejected")
   }
 }
+///|
+test "WAV and native FLAC encoding to MOV FLAC" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let native = wav_to_flac(wav)
+  let mov = wav_to_mov_flac(wav)
+  assert_eq(mov, flac_to_mov(native))
+  assert_eq(mov_flac_to_flac(mov), native)
+  assert_eq(mov_flac_to_wav(mov), flac_to_wav(native))
+  guard probe_media(mov) is Some(env) else { fail("MOV FLAC probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let monoWav = acw_wav_from_samples(
+    Array::makei(1000, i => ((i * 53) % 100000) - 50000), 24, 44100, 1,
+  )
+  let monoMov = wav_to_mov_flac(monoWav)
+  assert_eq(mov_flac_to_flac(monoMov), wav_to_flac(monoWav))
+  assert_eq(mov_flac_to_wav(monoMov), flac_to_wav(wav_to_flac(monoWav)))
+  let oggFlac = flac_to_ogg_flac(native)
+  try flac_to_mov(wav) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected WAV to be rejected by FLAC to MOV")
+  }
+  try flac_to_mov(oggFlac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Ogg FLAC to be rejected by FLAC to MOV")
+  }
+  try flac_to_mov(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk FLAC to be rejected by FLAC to MOV")
+  }
+  try wav_to_mov_flac(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk WAV to be rejected by WAV to MOV FLAC")
+  }
+  try wav_to_mov_flac(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty WAV to be rejected by WAV to MOV FLAC")
+  }
+}
