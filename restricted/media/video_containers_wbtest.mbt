@@ -1116,3 +1116,54 @@ test "video probes: Ogg Theora, Westwood VQA and SIFF VB tracks" {
   }
   assert_true((siff_dur - 4.0 / 12.0).abs() < 0.000001)
 }
+
+///|
+test "video probes: LXF DV and MJPEG video tracks" {
+  let ntsc = dv_wire_test_frame(0)
+  let lxf_dv = lxf_test_build([ntsc, ntsc], 4)
+  guard probe_media(lxf_dv) is Some(env_dv) else {
+    fail("LXF DV probe none")
+  }
+  let text_dv = env_dv.stringify()
+  assert_true(text_dv.contains("\"format_name\":\"lxf\""))
+  assert_true(text_dv.contains("\"codec_type\":\"video\""))
+  assert_true(text_dv.contains("\"codec_name\":\"dvvideo\""))
+  assert_true(text_dv.contains("\"width\":720"))
+  assert_true(text_dv.contains("\"height\":480"))
+  assert_true(text_dv.contains("\"pix_fmt\":\"yuv411p\""))
+  assert_true(text_dv.contains("\"r_frame_rate\":\"30000/1001\""))
+  guard env_dv is {
+    "probe": { "format": { "duration": Number(dv_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("LXF DV probe missing duration")
+  }
+  assert_true((dv_dur - 2.0 * 1001.0 / 30000.0).abs() < 0.000001)
+
+  let jpeg = @base64.decode(lxf_test_mjpeg_b64) catch {
+    _ => fail("invalid LXF MJPEG fixture base64")
+  }
+  let lxf_mjpeg = lxf_test_build([jpeg, jpeg], 0)
+  guard probe_media(lxf_mjpeg) is Some(env_mjpeg) else {
+    fail("LXF MJPEG probe none")
+  }
+  let text_mjpeg = env_mjpeg.stringify()
+  assert_true(text_mjpeg.contains("\"format_name\":\"lxf\""))
+  assert_true(text_mjpeg.contains("\"codec_name\":\"mjpeg\""))
+  assert_true(text_mjpeg.contains("\"width\":64"))
+  assert_true(text_mjpeg.contains("\"height\":48"))
+  assert_true(text_mjpeg.contains("\"pix_fmt\":\"yuvj420p\""))
+  assert_true(text_mjpeg.contains("\"r_frame_rate\":\"25/1\""))
+  guard env_mjpeg is {
+    "probe": { "format": { "duration": Number(mjpeg_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("LXF MJPEG probe missing duration")
+  }
+  assert_true((mjpeg_dur - 0.08).abs() < 0.000001)
+
+  match probe_media(lxf_dv[:32].to_owned()) {
+    Some(_) => fail("truncated LXF accepted")
+    None => ()
+  }
+}

@@ -899,14 +899,81 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     Err(_) => ()
   }
   match @format_decode.av_lxf_open(bytes) {
-    Ok(demux) =>
-      if demux.audio_codec != "" {
-        return Some(
-          probe_audio_envelope("lxf", demux.audio_codec, demux.sample_rate, demux.channels, demux.duration),
-        )
-      } else {
-        ()
+    Ok(demux) => {
+      let tb_num = demux.video_tb_num
+      let tb_den = demux.video_tb_den
+      let mut video_packet : Bytes? = None
+      let mut video_packets = 0L
+      for p in demux.packets {
+        if p.stream_index == 0 {
+          video_packets += 1L
+          if video_packet is None {
+            video_packet = Some(p.data)
+          }
+        }
       }
+      let frames = if demux.duration > 0L {
+        demux.duration
+      } else {
+        video_packets
+      }
+      if demux.video_codec == "dvvideo" && video_packet is Some(pkt) {
+        match dv_header_info(pkt, 0) {
+          Some(info) => {
+            let fps_num = if info.pal { 25 } else { 30000 }
+            let fps_den = if info.pal { 1 } else { 1001 }
+            let duration = frames.to_double() * fps_den.to_double() /
+              fps_num.to_double()
+            return Some(
+              probe_video_envelope(
+                "lxf",
+                "dvvideo",
+                info.width,
+                info.height,
+                info.pix_fmt,
+                duration,
+                probe_rational(fps_num.to_int64(), fps_den.to_int64()),
+              ),
+            )
+          }
+          None => ()
+        }
+      } else if demux.video_codec == "mjpeg" &&
+        video_packet is Some(pkt) &&
+        tb_num > 0 &&
+        tb_den > 0 {
+        let (width, height, pix_fmt) = match probe_jpeg_sof(pkt) {
+          Some(value) => value
+          None => return None
+        }
+        let duration = frames.to_double() * tb_num.to_double() /
+          tb_den.to_double()
+        return Some(
+          probe_video_envelope(
+            "lxf",
+            "mjpeg",
+            width,
+            height,
+            pix_fmt,
+            duration,
+            probe_rational(tb_den.to_int64(), tb_num.to_int64()),
+          ),
+        )
+      }
+      if demux.audio_codec != "" {
+        let duration = frames.to_double() * tb_num.to_double() /
+          tb_den.to_double()
+        return Some(
+          probe_audio_envelope_seconds(
+            "lxf",
+            demux.audio_codec,
+            demux.sample_rate,
+            demux.channels,
+            duration,
+          ),
+        )
+      }
+    }
     Err(_) => ()
   }
   match @format_decode.av_swf_open(bytes) {
@@ -1144,4 +1211,86 @@ fn probe_mov_pix_fmt(track : MovVideoTrack, data : Bytes) -> String {
   } else {
     ""
   }
+}
+
+///|
+fn probe_jpeg_sof(data : Bytes) -> (Int, Int, String)? {
+  if data.length() < 4 ||
+    data[0].to_int() != 0xff ||
+    data[1].to_int() != 0xd8 {
+    return None
+  }
+  let mut pos = 2
+  while pos + 2 <= data.length() {
+    if data[pos].to_int() != 0xff {
+      return None
+    }
+    let mut marker_pos = pos
+    while marker_pos + 1 < data.length() &&
+      data[marker_pos].to_int() == 0xff &&
+      data[marker_pos + 1].to_int() == 0xff {
+      marker_pos += 1
+    }
+    if marker_pos + 1 >= data.length() {
+      return None
+    }
+    let marker = data[marker_pos + 1].to_int()
+    if marker == 0xd9 || marker == 0xda {
+      return None
+    }
+    if marker >= 0xd0 && marker <= 0xd7 {
+      pos = marker_pos + 2
+      continue
+    }
+    if marker_pos + 4 > data.length() {
+      return None
+    }
+    let seg_len = (data[marker_pos + 2].to_int() << 8) |
+      data[marker_pos + 3].to_int()
+    if seg_len < 2 || marker_pos + 2 + seg_len > data.length() {
+      return None
+    }
+    let is_sof = (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf)
+    if is_sof {
+      if seg_len < 8 || marker_pos + 10 > data.length() {
+        return None
+      }
+      let precision = data[marker_pos + 4].to_int()
+      let height = (data[marker_pos + 5].to_int() << 8) |
+        data[marker_pos + 6].to_int()
+      let width = (data[marker_pos + 7].to_int() << 8) |
+        data[marker_pos + 8].to_int()
+      let comps = data[marker_pos + 9].to_int()
+      if width <= 0 || height <= 0 || precision != 8 {
+        return None
+      }
+      if comps == 1 {
+        return Some((width, height, "gray"))
+      }
+      if comps == 3 {
+        if seg_len < 14 {
+          return None
+        }
+        let sampling = data[marker_pos + 11].to_int()
+        let hs = (sampling >> 4) & 0x0f
+        let vs = sampling & 0x0f
+        let pix_fmt = if hs == 1 && vs == 1 {
+          "yuvj444p"
+        } else if hs == 2 && vs == 1 {
+          "yuvj422p"
+        } else if hs == 2 && vs == 2 {
+          "yuvj420p"
+        } else {
+          "yuvj420p"
+        }
+        return Some((width, height, pix_fmt))
+      }
+      return None
+    }
+    pos = marker_pos + 2 + seg_len
+  }
+  None
 }
