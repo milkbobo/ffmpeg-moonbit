@@ -702,3 +702,69 @@ pub fn caf_alac_to_m4a(data : Bytes) -> Bytes raise {
     frames,
   )
 }
+///|
+/// Stream-copy the Apple IMA4 (`ima4`) track of a CAF file into a QuickTime
+/// MOV file without re-encoding: each 34-bytes-per-channel packet becomes one
+/// `ima4` sample, the packet payloads are copied into `mdat`, and the `pakt`
+/// valid frame count (or packet count × 64) sets the track duration.
+pub fn caf_ima4_to_mov(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x34616D69 else {
+    fail("restricted: CAF audio is not IMA4")
+  }
+  guard caf.channels == 1 || caf.channels == 2 else {
+    fail("restricted: CAF IMA4 supports mono or stereo")
+  }
+  guard caf.rate > 0 else {
+    fail("restricted: CAF IMA4 has an invalid sample rate")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
+    fail("restricted: CAF IMA4 has no data chunk")
+  }
+  let packet_bytes = 34 * caf.channels
+  let sizes : Array[Int] = if !caf.packet_sizes.is_empty() {
+    caf.packet_sizes
+  } else if caf.bytes_per_packet > 0 {
+    guard caf.bytes_per_packet == packet_bytes else {
+      fail("restricted: invalid CAF IMA4 packet size")
+    }
+    let count = (caf.data_end - caf.data_start) / packet_bytes
+    Array::make(count, packet_bytes)
+  } else {
+    let mut count = 0
+    let mut at = caf.data_start
+    while at + packet_bytes <= caf.data_end {
+      count += 1
+      at += packet_bytes
+    }
+    Array::make(count, packet_bytes)
+  }
+  guard !sizes.is_empty() else {
+    fail("restricted: CAF IMA4 has no packets")
+  }
+  let frames : Array[Bytes] = []
+  let mut at = caf.data_start
+  for size in sizes {
+    guard size == packet_bytes && at + size <= caf.data_end else {
+      fail("restricted: CAF IMA4 packet exceeds data chunk")
+    }
+    frames.push(data[at:at + size].to_owned())
+    at += size
+  }
+  guard at == caf.data_end else {
+    fail("restricted: CAF IMA4 data has trailing bytes")
+  }
+  let nominal = frames.length().to_int64() * 64L
+  let total_samples = if caf.total_frames > 0L {
+    guard caf.total_frames <= nominal else {
+      fail("restricted: CAF IMA4 valid frames exceed packets")
+    }
+    caf.total_frames
+  } else {
+    nominal
+  }
+  guard total_samples > (frames.length() - 1).to_int64() * 64L else {
+    fail("restricted: CAF IMA4 valid frames are too short")
+  }
+  @format_encode.mp4_ima4_document(caf.channels, caf.rate, total_samples, frames)
+}

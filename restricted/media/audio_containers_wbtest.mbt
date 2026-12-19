@@ -2741,3 +2741,57 @@ test "MP4/MOV audio track probes" {
     None => ()
   }
 }
+///|
+test "CAF IMA4 extraction to MOV" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let caf = wav_to_caf_ima4(src16)
+  let mov = caf_ima4_to_mov(caf)
+  assert_eq(mov_ima4_to_caf(mov), caf)
+  assert_eq(mov_ima4_to_wav(mov), caf_ima4_to_wav(caf))
+  guard probe_media(mov) is Some(env) else { fail("CAF IMA4 MOV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  guard env is {
+    "probe": { "format": { "duration": Number(dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("CAF IMA4 MOV probe missing duration")
+  }
+  assert_true((dur - 2432.0 / 48000.0).abs() < 0.000001)
+
+  let mono : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let monoWav = acw_wav_from_samples(mono, 16, 8000, 1)
+  let monoCaf = wav_to_caf_ima4(monoWav)
+  let monoMov = caf_ima4_to_mov(monoCaf)
+  assert_eq(mov_ima4_to_caf(monoMov), monoCaf)
+  assert_eq(mov_ima4_to_wav(monoMov), caf_ima4_to_wav(monoCaf))
+  guard probe_media(monoMov) is Some(menv) else { fail("mono MOV probe none") }
+  let mtext = menv.stringify()
+  assert_true(mtext.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(mtext.contains("\"sample_rate\":8000"))
+  assert_true(mtext.contains("\"channels\":1"))
+
+  let alacCaf = wav_to_caf_alac(src16)
+  try caf_ima4_to_mov(alacCaf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC CAF to be rejected by IMA4 MOV extraction")
+  }
+  try caf_ima4_to_mov(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk CAF to be rejected")
+  }
+  try caf_ima4_to_mov(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty CAF to be rejected")
+  }
+}

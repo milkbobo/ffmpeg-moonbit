@@ -1,15 +1,21 @@
-// Minimal ALAC-in-MP4 (M4A) writer: one audio track with an `alac` sample
-// entry (nested 36-byte magic cookie), sample tables and a single mdat chunk.
+// Minimal audio-in-MP4/MOV writer: one audio track with an `alac` sample
+// entry (nested 36-byte magic cookie) or an `ima4` Apple IMA4 sample entry,
+// sample tables and a single mdat chunk.
 //
 // Original FFmpeg mp4/mov muxing behavior is LGPL-2.1-or-later; this port
 // keeps the same license. Distributed WITHOUT ANY WARRANTY.
 
 ///|
-/// Build one non-fragmented MP4/M4A document carrying one ALAC audio track.
-/// `frames` are complete ALAC packets; `total_samples` is the presentation
-/// length used for the movie/track duration and final stts sample duration.
-pub fn mp4_alac_document(
-  cookie : Bytes,
+/// Internal builder for a single non-fragmented MP4/MOV document carrying one
+/// audio track. `format` is the sample-entry fourcc, `entry_extra` bytes are
+/// appended inside the sample entry (for example the ALAC magic cookie), and
+/// `brands` lists the `ftyp` compatible brands after `major_brand`.
+fn mp4_audio_document(
+  label : String,
+  format : String,
+  entry_extra : Bytes,
+  major_brand : String,
+  brands : Array[String],
   channels : Int32,
   bits : Int32,
   sample_rate : Int32,
@@ -17,23 +23,20 @@ pub fn mp4_alac_document(
   total_samples : Int64,
   frames : Array[Bytes],
 ) -> Bytes raise {
-  guard cookie.length() >= 36 &&
-    channels > 0 &&
-    sample_rate > 0 &&
-    frame_size > 0 else {
-    fail("EINVAL: invalid MP4 ALAC parameters")
+  guard channels > 0 && sample_rate > 0 && frame_size > 0 else {
+    fail("EINVAL: invalid \{label} parameters")
   }
   guard !frames.is_empty() else {
-    fail("EINVAL: MP4 ALAC stream has no frames")
+    fail("EINVAL: \{label} stream has no frames")
   }
   guard total_samples > 0L && total_samples <= 0xffffffffL else {
-    fail("EINVAL: MP4 ALAC duration out of range")
+    fail("EINVAL: \{label} duration out of range")
   }
   let sample_count = frames.length()
   let last_samples = total_samples -
     (sample_count - 1).to_int64() * frame_size.to_int64()
   guard last_samples > 0L && last_samples <= frame_size.to_int64() else {
-    fail("EINVAL: MP4 ALAC frame count disagrees with duration")
+    fail("EINVAL: \{label} frame count disagrees with duration")
   }
   let last_duration = last_samples.to_int()
   let data : Array[Byte] = []
@@ -41,9 +44,9 @@ pub fn mp4_alac_document(
     data.append(frame.to_array())
   }
   let ftyp_body : Array[Byte] = []
-  mp4_tag(ftyp_body, "isom")
+  mp4_tag(ftyp_body, major_brand)
   mp4_u32(ftyp_body, 0x200U)
-  for brand in ["isom", "iso2", "M4A ", "mp41"] {
+  for brand in brands {
     mp4_tag(ftyp_body, brand)
   }
   let ftyp = mp4_box("ftyp", ftyp_body)
@@ -134,8 +137,8 @@ pub fn mp4_alac_document(
   mp4_u16(entry_body, 0)
   mp4_u16(entry_body, 0)
   mp4_u32(entry_body, rate << 16)
-  entry_body.append(cookie.to_array())
-  let sample_entry = mp4_box("alac", entry_body)
+  entry_body.append(entry_extra.to_array())
+  let sample_entry = mp4_box(format, entry_body)
   let stsd_body : Array[Byte] = []
   mp4_u32(stsd_body, 1U)
   stsd_body.append(sample_entry)
@@ -184,4 +187,70 @@ pub fn mp4_alac_document(
   let trak = mp4_box("trak", mp4_cat([tkhd, mdia]))
   let moov = mp4_box("moov", mp4_cat([mvhd, trak]))
   Bytes::from_array(mp4_cat([ftyp, mdat, moov]))
+}
+
+///|
+/// Build one non-fragmented MP4/M4A document carrying one ALAC audio track.
+/// `frames` are complete ALAC packets; `total_samples` is the presentation
+/// length used for the movie/track duration and final stts sample duration.
+pub fn mp4_alac_document(
+  cookie : Bytes,
+  channels : Int32,
+  bits : Int32,
+  sample_rate : Int32,
+  frame_size : Int32,
+  total_samples : Int64,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  guard cookie.length() >= 36 else {
+    fail("EINVAL: invalid MP4 ALAC parameters")
+  }
+  mp4_audio_document(
+    "MP4 ALAC",
+    "alac",
+    cookie,
+    "isom",
+    ["isom", "iso2", "M4A ", "mp41"],
+    channels,
+    bits,
+    sample_rate,
+    frame_size,
+    total_samples,
+    frames,
+  )
+}
+
+///|
+/// Build one non-fragmented MOV document carrying one Apple IMA4 (`ima4`)
+/// audio track. `frames` are 34-bytes-per-channel blocks of 64 samples per
+/// channel; `total_samples` is the presentation length used for the duration
+/// and final stts sample duration.
+pub fn mp4_ima4_document(
+  channels : Int32,
+  sample_rate : Int32,
+  total_samples : Int64,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  guard channels > 0 && channels <= 2 && sample_rate > 0 else {
+    fail("EINVAL: invalid MP4 IMA4 parameters")
+  }
+  let expected = 34 * channels.to_int()
+  for frame in frames {
+    guard frame.length() == expected else {
+      fail("EINVAL: invalid MP4 IMA4 packet size")
+    }
+  }
+  mp4_audio_document(
+    "MP4 IMA4",
+    "ima4",
+    b"",
+    "qt  ",
+    ["qt  "],
+    channels,
+    16,
+    sample_rate,
+    64,
+    total_samples,
+    frames,
+  )
 }
