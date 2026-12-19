@@ -1654,3 +1654,32 @@ test "container: probe reports Matroska audio tracks" {
     Some(_) => fail("empty input should not probe")
   }
 }
+
+///|
+test "container: MKV IEEE float PCM round-trips float32 and float64 WAV" {
+  let f32 : Array[Byte] = Bytes::makei(600 * 2 * 4, i => {
+    ((i * 29 + 11) & 255).to_byte()
+  }).to_array()
+  let src32 = acw_float_wav_from_bits(Bytes::from_array(f32), false, 44100, 2)
+  let mkv32 = wav_to_mkv_pcm(src32)
+  let dec32 = mkv_pcm_to_wav(mkv32)
+  assert_eq(dec32, src32)
+  guard probe_media(mkv32) is Some(env32) else { fail("float32 probe none") }
+  assert_true(env32.stringify().contains("\"codec_name\":\"pcm_f32le\""))
+  assert_true(env32.stringify().contains("\"sample_rate\":44100"))
+  let f64 : Array[Byte] = Bytes::makei(300 * 2 * 8, i => {
+    ((i * 41 + 7) & 255).to_byte()
+  }).to_array()
+  let src64 = acw_float64_wav_from_bits(
+    Bytes::from_array(f64),
+    false,
+    48000,
+    2,
+  )
+  let mkv64 = wav_to_mkv_pcm(src64)
+  let dec64 = mkv_pcm_to_wav(mkv64)
+  assert_eq(dec64, src64)
+  guard probe_media(mkv64) is Some(env64) else { fail("float64 probe none") }
+  assert_true(env64.stringify().contains("\"codec_name\":\"pcm_f64le\""))
+  assert_true(env64.stringify().contains("\"sample_rate\":48000"))
+}

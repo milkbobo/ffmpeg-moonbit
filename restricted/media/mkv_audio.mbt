@@ -186,15 +186,18 @@ pub fn mkv_vorbis_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Decode the integer PCM audio track of a Matroska/WebM file
-/// (`A_PCM/INT/LIT` or `A_PCM/INT/BIG`) to WAV at its native channel count,
-/// sample rate and bit depth. Supported depths are 8, 16, 24 and 32 bits;
-/// 8-bit little-endian `A_PCM/INT/LIT` samples are unsigned as in FFmpeg.
+/// Decode a PCM audio track of a Matroska/WebM file (`A_PCM/INT/LIT`,
+/// `A_PCM/INT/BIG` or `A_PCM/FLOAT/IEEE`) to WAV at its native channel count,
+/// sample rate and bit depth. Integer depths are 8, 16, 24 and 32 bits (8-bit
+/// little-endian is unsigned as in FFmpeg); float depths are 32 and 64 bits
+/// little-endian and produce IEEE-float WAV.
 pub fn mkv_pcm_to_wav(data : Bytes) -> Bytes raise {
   let (track, frames) = mkv_audio_track_and_frames(data)
-  let little = track.codec_id == "A_PCM/INT/LIT"
-  guard little || track.codec_id == "A_PCM/INT/BIG" else {
-    fail("restricted: Matroska file has no integer PCM track")
+  let codec_id = track.codec_id
+  let is_float = codec_id == "A_PCM/FLOAT/IEEE"
+  let little = codec_id == "A_PCM/INT/LIT"
+  guard is_float || little || codec_id == "A_PCM/INT/BIG" else {
+    fail("restricted: Matroska file has no PCM track")
   }
   guard !frames.is_empty() else {
     fail("restricted: Matroska PCM track has no frames")
@@ -203,36 +206,50 @@ pub fn mkv_pcm_to_wav(data : Bytes) -> Bytes raise {
     fail("restricted: Matroska PCM stream parameters are invalid")
   }
   let bits = track.bits
-  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
-    fail("restricted: Matroska PCM bit depth must be 8/16/24/32 bits")
-  }
-  guard bits != 8 || little else {
-    fail("restricted: 8-bit Matroska PCM must be little-endian")
+  if is_float {
+    guard bits == 32 || bits == 64 else {
+      fail("restricted: Matroska float PCM bit depth must be 32/64 bits")
+    }
+  } else {
+    guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+      fail("restricted: Matroska PCM bit depth must be 8/16/24/32 bits")
+    }
+    guard bits != 8 || little else {
+      fail("restricted: 8-bit Matroska PCM must be little-endian")
+    }
   }
   let width = bits / 8
-  let raw : Array[Byte] = []
+  let raw_list : Array[Byte] = []
   for frame in frames {
-    raw.append(frame.to_array())
+    raw_list.append(frame.to_array())
   }
   let stride = track.channels * width
-  guard raw.length() > 0 && raw.length() % stride == 0 else {
+  guard raw_list.length() > 0 && raw_list.length() % stride == 0 else {
     fail("restricted: Matroska PCM track has incomplete samples")
   }
-  let count = raw.length() / width
+  let raw = Bytes::from_array(raw_list)
+  if is_float {
+    return if bits == 32 {
+      acw_float_wav_from_bits(raw, false, track.sample_rate, track.channels)
+    } else {
+      acw_float64_wav_from_bits(raw, false, track.sample_rate, track.channels)
+    }
+  }
+  let count = raw_list.length() / width
   let samples : Array[Int32] = Array(capacity=count)
   for i in 0..<count {
     let at = i * width
     if bits == 8 {
-      samples.push(raw[at].to_int() - 128)
+      samples.push(raw_list[at].to_int() - 128)
     } else {
       let mut v = 0
       if little {
         for j in 0..<width {
-          v = v | (raw[at + j].to_int() << (8 * j))
+          v = v | (raw_list[at + j].to_int() << (8 * j))
         }
       } else {
         for j in 0..<width {
-          v = (v << 8) | raw[at + j].to_int()
+          v = (v << 8) | raw_list[at + j].to_int()
         }
       }
       let shift = 32 - 8 * width

@@ -203,6 +203,12 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
         32 => Some("pcm_s32be")
         _ => None
       }
+    "A_PCM/FLOAT/IEEE" =>
+      match track.bits {
+        32 => Some("pcm_f32le")
+        64 => Some("pcm_f64le")
+        _ => None
+      }
     _ => None
   }
 }
@@ -224,7 +230,7 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     guard track.channels > 0 && track.sample_rate > 0 else { return None }
     let mut duration = probe_mkv_duration_seconds(bytes)
     if duration <= 0.0 &&
-      track.codec_id.has_prefix("A_PCM/INT/") &&
+      track.codec_id.has_prefix("A_PCM/") &&
       track.bits > 0 {
       let mut total_bytes = 0
       for frame in frames {

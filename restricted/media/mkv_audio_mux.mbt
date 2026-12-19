@@ -270,20 +270,19 @@ pub fn wav_to_mkv_alac(data : Bytes) -> Bytes raise {
   )
 }
 ///|
-/// Wrap an integer PCM WAV (8/16/24/32-bit) in an audio-only Matroska
-/// document as a little-endian integer PCM track (`A_PCM/INT/LIT`, with the
-/// WAV channel count, sample rate and BitDepth). The samples are stored
-/// verbatim in 1024-frame blocks.
-pub fn wav_to_mkv_pcm(data : Bytes) -> Bytes raise {
-  let (channels, rate, bits, samples) = telem_wav_samples(data)
-  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
-    fail("restricted: Matroska PCM needs an 8/16/24/32-bit integer WAV")
-  }
+fn mkv_pcm_document(
+  codec_id : String,
+  channels : Int32,
+  rate : Int32,
+  bits : Int32,
+  payload : Bytes,
+) -> Bytes raise {
   let width = bits / 8
   let stride = channels * width
-  let payload = acw_encode_samples_le(samples, bits)
+  guard payload.length() > 0 && payload.length() % stride == 0 else {
+    fail("restricted: Matroska PCM input has no complete frames")
+  }
   let frames = payload.length() / stride
-  guard frames > 0 else { fail("restricted: Matroska PCM input has no frames") }
   let audio : Array[Byte] = []
   @format_encode.webm_float_elem(audio, 0xB5, 1, rate.to_double())
   @format_encode.webm_uint_elem(
@@ -321,10 +320,35 @@ pub fn wav_to_mkv_pcm(data : Bytes) -> Bytes raise {
   }
   let duration_ms = frames.to_double() * 1000.0 / rate.to_double()
   @format_encode.mkv_audio_document(
-    "A_PCM/INT/LIT",
+    codec_id,
     b"",
     audio,
     events,
     duration_ms=duration_ms,
   )
+}
+
+///|
+/// Wrap an integer or IEEE-float PCM WAV in an audio-only Matroska
+/// document. Integer WAVs become little-endian `A_PCM/INT/LIT`; float32 and
+/// float64 WAVs become little-endian `A_PCM/FLOAT/IEEE`. The WAV channel
+/// count, sample rate and bit depth go into the Audio element and the
+/// samples are stored verbatim in 1024-frame blocks.
+pub fn wav_to_mkv_pcm(data : Bytes) -> Bytes raise {
+  match acw_wav_float_read(data) {
+    Some((rate, channels, bits, payload)) => {
+      guard bits == 32 || bits == 64 else {
+        fail("restricted: Matroska float PCM needs a 32- or 64-bit float WAV")
+      }
+      mkv_pcm_document("A_PCM/FLOAT/IEEE", channels, rate, bits, payload)
+    }
+    None => {
+      let (channels, rate, bits, samples) = telem_wav_samples(data)
+      guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+        fail("restricted: Matroska PCM needs an 8/16/24/32-bit integer WAV")
+      }
+      let payload = acw_encode_samples_le(samples, bits)
+      mkv_pcm_document("A_PCM/INT/LIT", channels, rate, bits, payload)
+    }
+  }
 }
