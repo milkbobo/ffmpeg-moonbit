@@ -605,9 +605,12 @@ fn mkv_parse_video_tracks(
         }
         q = fe
       }
+      let is_vfw_png = cand.codec_id == "V_MS/VFW/FOURCC" &&
+        cand.codec_private.length() >= 40 &&
+        cand.codec_private[16:20] == b"MPNG"[:]
       if out.codec_id == "" && track_type == 1 &&
         (cand.codec_id.has_prefix("V_MPEG4/ISO/") ||
-          cand.codec_id == "V_MJPEG") {
+          cand.codec_id == "V_MJPEG" || is_vfw_png) {
         out.track_number = cand.track_number
         out.codec_id = cand.codec_id
         out.codec_private = cand.codec_private
@@ -857,4 +860,12 @@ fn mkv_video_collect_timed_packets(
     p = e
   }
   packets
+}
+
+///|
+/// True when a Matroska video track is a VFW/MPNG still-image PNG track
+/// (`V_MS/VFW/FOURCC` with `BITMAPINFOHEADER` fourcc `MPNG`).
+fn mkv_video_is_png(info : MkvVideoTrackInfo) -> Bool {
+  info.codec_id == "V_MS/VFW/FOURCC" && info.codec_private.length() >= 40 &&
+  info.codec_private[16:20] == b"MPNG"[:]
 }

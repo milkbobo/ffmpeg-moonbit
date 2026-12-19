@@ -1234,3 +1234,70 @@ test "Matroska MJPEG video track probes and decodes frames" {
     }
   }
 }
+
+///|
+test "Matroska PNG video track probes and decodes frames" {
+  let pixels1 = Bytes::makei(16 * 16 * 3, i => ((i * 37 + 11) & 255).to_byte())
+  let pixels2 = Bytes::makei(16 * 16 * 3, i => ((i * 53 + 29) & 255).to_byte())
+  let png1 = encode_image("png", "rgb24", 16, 16, pixels1)
+  let png2 = encode_image("png", "rgb24", 16, 16, pixels2)
+  let packed : Array[Byte] = []
+  for frame in [png1, png2] {
+    let n = frame.length()
+    packed.push((n & 0xff).to_byte())
+    packed.push(((n >> 8) & 0xff).to_byte())
+    packed.push(((n >> 16) & 0xff).to_byte())
+    packed.push(((n >> 24) & 0xff).to_byte())
+    for b in frame {
+      packed.push(b)
+    }
+  }
+  let mkv = images_to_mkv("png", 16, 16, Bytes::from_array(packed), 40)
+  let (src_info, src_pixels) = decode(png1)
+  guard src_info is { "pixel_format": String(spf), .. } else {
+    fail("unexpected source PNG info")
+  }
+  guard probe_media(mkv) is Some(env) else {
+    fail("Matroska PNG probe returned none")
+  }
+  let probe_text = env.stringify()
+  assert_true(probe_text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(probe_text.contains("\"codec_name\":\"png\""))
+  assert_true(probe_text.contains("\"width\":16"))
+  assert_true(probe_text.contains("\"height\":16"))
+  assert_true(probe_text.contains("\"r_frame_rate\":\"25/1\""))
+  assert_true(probe_text.contains("\"pix_fmt\":\"\{spf}\""))
+  guard env is { "probe": { "format": { "duration": Number(dur, ..), .. }, .. }, .. } else {
+    fail("unexpected Matroska PNG probe shape")
+  }
+  assert_true((dur - 0.08).abs() < 0.001)
+  let (info, frames) = mkv_decode_frames(mkv)
+  guard info is {
+    "format": "matroska,webm",
+    "codec": "png",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": String(pf),
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected Matroska PNG decode info")
+  }
+  assert_eq(w.to_int(), 16)
+  assert_eq(h.to_int(), 16)
+  assert_eq(pf, spf)
+  assert_eq(n.to_int(), 2)
+  assert_eq(frames.length(), 2)
+  assert_eq(frames[0], src_pixels.to_owned())
+  let (_, p2) = decode(png2)
+  assert_eq(frames[1], p2.to_owned())
+  for input in [b"", b"junk", mkv[:mkv.length() / 2].to_owned()] {
+    try
+      mkv_decode_frames(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected Matroska PNG decode rejection")
+    }
+  }
+}

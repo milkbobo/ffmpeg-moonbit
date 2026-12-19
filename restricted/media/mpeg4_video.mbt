@@ -213,15 +213,16 @@ pub fn mpeg4_to_mkv(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Decode every frame of the first MPEG-4 Part 2 or MJPEG video track of a
-/// Matroska/WebM file in one pass. Blocks are fed in decode order to the
-/// restricted decoder; the MPEG-4 track CodecPrivate is carried in the
+/// Decode every frame of the first MPEG-4 Part 2, MJPEG or PNG video track
+/// of a Matroska/WebM file in one pass. Blocks are fed in decode order to
+/// the restricted decoder; the MPEG-4 track CodecPrivate is carried in the
 /// first block or before it, matching FFmpeg's Matroska muxer.
 pub fn mkv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = mkv_video_track_info(data)
   let is_mpeg4 = track.codec_id.has_prefix("V_MPEG4/ISO/")
   let is_mjpeg = track.codec_id == "V_MJPEG"
-  guard (is_mpeg4 || is_mjpeg) && track.track_number > 0 else {
+  let is_png = mkv_video_is_png(track)
+  guard (is_mpeg4 || is_mjpeg || is_png) && track.track_number > 0 else {
     fail("restricted: Matroska file has no supported video track")
   }
   let packets = mkv_video_collect_packets(data, track.track_number, 1_000_000)
@@ -260,6 +261,50 @@ pub fn mkv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     let info : Json = {
       "format": "matroska,webm",
       "codec": "mjpeg",
+      "width": width,
+      "height": height,
+      "pixel_format": pix_fmt,
+      "frame_count": frames.length(),
+    }
+    return (info, frames)
+  }
+  if is_png {
+    let frames : Array[Bytes] = []
+    let mut width = 0
+    let mut height = 0
+    let mut pix_fmt = ""
+    for packet in packets {
+      let (frame_info, pixels) = decode(packet)
+      guard frame_info is {
+        "width": Number(fw, ..),
+        "height": Number(fh, ..),
+        "pixel_format": String(fpf),
+        ..
+      } else {
+        fail("restricted: Matroska PNG frame has no image info")
+      }
+      let w = fw.to_int()
+      let h = fh.to_int()
+      if frames.is_empty() {
+        width = w
+        height = h
+        pix_fmt = fpf
+      } else {
+        guard w == width && h == height else {
+          fail("restricted: Matroska PNG stream changes dimensions")
+        }
+        guard fpf == pix_fmt else {
+          fail("restricted: Matroska PNG stream changes pixel format")
+        }
+      }
+      frames.push(pixels.to_owned())
+    }
+    guard !frames.is_empty() else {
+      fail("restricted: Matroska PNG stream has no decoded frames")
+    }
+    let info : Json = {
+      "format": "matroska,webm",
+      "codec": "png",
       "width": width,
       "height": height,
       "pixel_format": pix_fmt,

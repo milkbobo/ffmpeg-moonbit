@@ -266,6 +266,28 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
 }
 
 ///|
+fn probe_mkv_still_rate(bytes : Bytes, info : MkvVideoTrackInfo) -> String {
+  if info.default_duration_ns >= 1000000L {
+    return probe_rational(1000000000L, info.default_duration_ns)
+  }
+  let timed = mkv_video_collect_timed_packets(bytes, info.track_number, 8) catch {
+    _ => []
+  }
+  let mut best = 0L
+  for i in 1..<timed.length() {
+    let d = timed[i].0 - timed[i - 1].0
+    if d > 0L && (best == 0L || d < best) {
+      best = d
+    }
+  }
+  if best > 0L {
+    probe_rational(1000L, best)
+  } else {
+    "0/1"
+  }
+}
+
+///|
 fn probe_mkv_video(bytes : Bytes) -> Json? {
   let info = mkv_video_track_info(bytes) catch { _ => return None }
   guard info.track_number > 0 else { return None }
@@ -277,28 +299,6 @@ fn probe_mkv_video(bytes : Bytes) -> Json? {
     guard probe_jpeg_sof(first[0]) is Some((jw, jh, pix_fmt)) else {
       return None
     }
-    let mut fps = "0/1"
-    if info.default_duration_ns >= 1000000L {
-      fps = probe_rational(1000000000L, info.default_duration_ns)
-    } else {
-      let timed = mkv_video_collect_timed_packets(
-        bytes,
-        info.track_number,
-        8,
-      ) catch {
-        _ => []
-      }
-      let mut best = 0L
-      for i in 1..<timed.length() {
-        let d = timed[i].0 - timed[i - 1].0
-        if d > 0L && (best == 0L || d < best) {
-          best = d
-        }
-      }
-      if best > 0L {
-        fps = probe_rational(1000L, best)
-      }
-    }
     return Some(
       probe_video_envelope(
         "matroska,webm",
@@ -307,7 +307,33 @@ fn probe_mkv_video(bytes : Bytes) -> Json? {
         jh,
         pix_fmt,
         probe_mkv_duration_seconds(bytes),
-        fps,
+        probe_mkv_still_rate(bytes, info),
+      ),
+    )
+  }
+  if mkv_video_is_png(info) {
+    let first = mkv_video_collect_packets(bytes, info.track_number, 1) catch {
+      _ => []
+    }
+    guard !first.is_empty() else { return None }
+    let (dinfo, _pixels) = decode(first[0]) catch { _ => return None }
+    guard dinfo is {
+      "width": Number(dw, ..),
+      "height": Number(dh, ..),
+      "pixel_format": String(dpix),
+      ..
+    } else {
+      return None
+    }
+    return Some(
+      probe_video_envelope(
+        "matroska,webm",
+        "png",
+        dw.to_int(),
+        dh.to_int(),
+        dpix,
+        probe_mkv_duration_seconds(bytes),
+        probe_mkv_still_rate(bytes, info),
       ),
     )
   }
