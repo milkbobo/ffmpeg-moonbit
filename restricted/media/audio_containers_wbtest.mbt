@@ -1625,6 +1625,7 @@ test "container: probe reports Matroska audio tracks" {
       "codec_name": String(name),
       "sample_rate": Number(rate, ..),
       "channels": Number(ch, ..),
+      ..
     } else {
       fail("unexpected MKV probe stream " + streams[0].stringify())
     }
