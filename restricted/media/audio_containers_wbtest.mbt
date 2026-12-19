@@ -1776,3 +1776,41 @@ test "container: MKV TTA track mux, decode and probe" {
     _ => fail("expected FLAC MKV rejection by MKV TTA entry")
   }
 }
+
+///|
+test "container: MKV WavPack track mux, decode and probe" {
+  let samples : Array[Int32] = Array::makei(10000 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 2)
+  let wv = wav_to_wavpack(src)
+  let reference = wavpack_to_wav(wv)
+  let mkv_raw = wavpack_to_mkv(wv)
+  let mkv_enc = wav_to_mkv_wavpack(src)
+  assert_eq(mkv_wavpack_to_wav(mkv_raw), reference)
+  assert_eq(mkv_wavpack_to_wav(mkv_enc), reference)
+  guard probe_media(mkv_raw) is Some(env) else { fail("WavPack probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"wavpack\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  // A 24-bit source decodes to a 32-bit WAV through Matroska.
+  let s24 : Array[Int32] = Array::makei(1000, i => ((i * 53) % 100000) - 50000)
+  let src24 = acw_wav_from_samples(s24, 24, 44100, 1)
+  let mkv24 = wav_to_mkv_wavpack(src24)
+  assert_eq(mkv_wavpack_to_wav(mkv24), wavpack_to_wav(wav_to_wavpack(src24)))
+  // Cross-codec entries reject the WavPack track.
+  try mkv_flac_to_wav(mkv_raw) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected WavPack MKV rejection by MKV FLAC entry")
+  }
+  let flac_wav = acw_wav_from_samples(Array::makei(1000, i => i - 500), 16, 48000, 1)
+  let flac_mkv = wav_to_mkv_flac(flac_wav)
+  try mkv_wavpack_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV rejection by MKV WavPack entry")
+  }
+}

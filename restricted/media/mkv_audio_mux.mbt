@@ -499,3 +499,103 @@ pub fn tta_to_mkv(data : Bytes) -> Bytes raise {
 pub fn wav_to_mkv_tta(data : Bytes) -> Bytes raise {
   tta_to_mkv(wav_to_tta(data))
 }
+
+///|
+/// Wrap a native WavPack `.wv` file in an audio-only Matroska document
+/// (`A_WAVPACK4`). CodecPrivate holds the 16-bit WavPack version little-endian;
+/// each block is stored stripped as `samples`, `flags`, `crc` and payload,
+/// matching FFmpeg's Matroska muxer/demuxer convention.
+pub fn wavpack_to_mkv(data : Bytes) -> Bytes raise {
+  let audio = require(@audio_decode.ff_wavpack_decode(data))
+  guard audio.sample_rate > 0 && (audio.channels == 1 || audio.channels == 2) else {
+    fail("restricted: Matroska WavPack requires mono or stereo input")
+  }
+  let rate = audio.sample_rate
+  let rate64 = rate.to_int64()
+  let audio_body : Array[Byte] = []
+  @format_encode.webm_float_elem(audio_body, 0xB5, 1, rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio_body,
+    0x9F,
+    1,
+    audio.channels.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.webm_uint_elem(
+    audio_body,
+    0x6264,
+    2,
+    audio.bits.reinterpret_as_uint().to_uint64(),
+  )
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut pos = 0
+  let mut cursor = 0L
+  let mut version = -1
+  while pos < data.length() {
+    guard pos + 32 <= data.length() && data[pos:pos + 4] == b"wvpk"[:] else {
+      fail("restricted: invalid WavPack block header")
+    }
+    let ck_size = mkv_wv_u32(data, pos + 4)
+    guard ck_size >= 24 && ck_size <= data.length() - pos - 8 else {
+      fail("restricted: invalid WavPack block size")
+    }
+    let block_size = ck_size + 8
+    let block_version = mkv_wv_u16(data, pos + 8)
+    if version < 0 {
+      version = block_version
+    } else {
+      guard block_version == version else {
+        fail("restricted: inconsistent WavPack block version")
+      }
+    }
+    let samples = mkv_wv_u32(data, pos + 20)
+    guard samples > 0 else {
+      fail("restricted: invalid WavPack block sample count")
+    }
+    let flags = mkv_wv_u32(data, pos + 24)
+    let crc = mkv_wv_u32(data, pos + 28)
+    guard (flags & 0x1800) == 0x1800 else {
+      fail("restricted: multichannel WavPack blocks are not supported")
+    }
+    let payload : Array[Byte] = []
+    mkv_tta_push_le32(payload, samples)
+    mkv_tta_push_le32(payload, flags)
+    mkv_tta_push_le32(payload, crc)
+    let mut p = pos + 32
+    while p < pos + block_size {
+      payload.push(data[p])
+      p += 1
+    }
+    let pts_ms = cursor * 1000L / rate64
+    let end = cursor + samples.to_int64()
+    let end_ms = end * 1000L / rate64
+    events.push({
+      pts_ms,
+      data: Bytes::from_array(payload),
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+    cursor = end
+    pos += block_size
+  }
+  guard !events.is_empty() && version >= 0 else {
+    fail("restricted: WavPack stream has no blocks")
+  }
+  let cp : Array[Byte] = [
+    (version & 0xff).to_byte(),
+    ((version >> 8) & 0xff).to_byte(),
+  ]
+  let duration_ms = cursor.to_double() * 1000.0 / rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_WAVPACK4",
+    Bytes::from_array(cp),
+    audio_body,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a 16/24/32-bit integer PCM WAV (mono or stereo) as WavPack and
+/// wrap it in an audio-only Matroska document (`A_WAVPACK4`).
+pub fn wav_to_mkv_wavpack(data : Bytes) -> Bytes raise {
+  wavpack_to_mkv(wav_to_wavpack(data))
+}

@@ -1374,6 +1374,20 @@ pub fn ff_wav_to_mkv_tta(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_wavpack_to_mkv")
+pub fn ff_wavpack_to_mkv(data : String) -> String {
+  tool_output(@media.wavpack_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_mkv_wavpack")
+pub fn ff_wav_to_mkv_wavpack(data : String) -> String {
+  tool_output(@media.wav_to_mkv_wavpack(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_mkv_alac")
 pub fn ff_wav_to_mkv_alac(data : String) -> String {
   tool_output(@media.wav_to_mkv_alac(media_bytes(data))) catch {
@@ -1668,6 +1682,13 @@ pub fn ff_mkv_speex_to_wav(data : String) -> String {
 #export_name("ff_mkv_tta_to_wav")
 pub fn ff_mkv_tta_to_wav(data : String) -> String {
   tool_output(@media.mkv_tta_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_mkv_wavpack_to_wav")
+pub fn ff_mkv_wavpack_to_wav(data : String) -> String {
+  tool_output(@media.mkv_wavpack_to_wav(media_bytes(data))) catch {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }

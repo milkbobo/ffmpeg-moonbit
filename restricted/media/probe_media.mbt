@@ -186,6 +186,7 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
   match track.codec_id {
     "A_FLAC" => Some("flac")
     "A_TTA1" => Some("tta")
+    "A_WAVPACK4" => Some("wavpack")
     "A_VORBIS" => Some("vorbis")
     "A_MPEG/L1" => Some("mp1")
     "A_MPEG/L2" => Some("mp2")

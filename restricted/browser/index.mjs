@@ -132,6 +132,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mkvTtaToWav(input) {
       return decodeMediaBytes(media.call("mkv_tta_to_wav", bytes(input)).data);
     },
+    mkvWavpackToWav(input) {
+      return decodeMediaBytes(media.call("mkv_wavpack_to_wav", bytes(input)).data);
+    },
     mkvPcmToWav(input) {
       return decodeMediaBytes(media.call("mkv_pcm_to_wav", bytes(input)).data);
     },
@@ -263,6 +266,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     wavToMkvTta(input) {
       return decodeMediaBytes(media.call("wav_to_mkv_tta", bytes(input)).data);
+    },
+    wavpackToMkv(input) {
+      return decodeMediaBytes(media.call("wavpack_to_mkv", bytes(input)).data);
+    },
+    wavToMkvWavpack(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_wavpack", bytes(input)).data);
     },
     wavToIrcam(input, { codec = "pcm_s16le" } = {}) {
       return decodeMediaBytes(media.call("wav_to_ircam", bytes(input), codec).data);

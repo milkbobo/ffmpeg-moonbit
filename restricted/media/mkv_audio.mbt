@@ -403,3 +403,130 @@ pub fn mkv_tta_to_wav(data : Bytes) -> Bytes raise {
   }
   acw_wav_from_samples(samples, wav_bits, rate, track.channels)
 }
+
+///|
+fn mkv_wv_u16(data : Bytes, off : Int) -> Int {
+  data[off].to_int() | (data[off + 1].to_int() << 8)
+}
+
+///|
+fn mkv_wv_u32(data : Bytes, off : Int) -> Int {
+  data[off].to_int() |
+  (data[off + 1].to_int() << 8) |
+  (data[off + 2].to_int() << 16) |
+  (data[off + 3].to_int() << 24)
+}
+
+///|
+priv struct MkvWvBlock {
+  samples : Int
+  flags : Int
+  crc : Int
+  data : Bytes
+}
+
+///|
+/// Split one Matroska WavPack packet into its stripped blocks, following
+/// FFmpeg's `matroska_parse_wavpack`: 4-byte sample count followed by
+/// `flags`, `crc`, optional block size (multiblock) and block payload.
+fn mkv_wavpack_parse_payload(payload : Bytes) -> Array[MkvWvBlock] raise {
+  guard payload.length() >= 12 else {
+    fail("restricted: truncated Matroska WavPack packet")
+  }
+  let samples = mkv_wv_u32(payload, 0)
+  guard samples > 0 else {
+    fail("restricted: invalid Matroska WavPack sample count")
+  }
+  let blocks : Array[MkvWvBlock] = []
+  let mut pos = 4
+  while pos < payload.length() {
+    guard pos + 8 <= payload.length() else {
+      fail("restricted: truncated Matroska WavPack block header")
+    }
+    let flags = mkv_wv_u32(payload, pos)
+    let crc = mkv_wv_u32(payload, pos + 4)
+    pos += 8
+    let multiblock = (flags & 0x1800) != 0x1800
+    let blocksize = if multiblock {
+      guard pos + 4 <= payload.length() else {
+        fail("restricted: truncated Matroska WavPack block size")
+      }
+      let size = mkv_wv_u32(payload, pos)
+      pos += 4
+      size
+    } else {
+      payload.length() - pos
+    }
+    guard blocksize > 0 && blocksize <= payload.length() - pos else {
+      fail("restricted: invalid Matroska WavPack block size")
+    }
+    blocks.push({
+      samples,
+      flags,
+      crc,
+      data: payload[pos:pos + blocksize].to_owned(),
+    })
+    pos += blocksize
+  }
+  guard !blocks.is_empty() else {
+    fail("restricted: Matroska WavPack packet has no blocks")
+  }
+  blocks
+}
+
+///|
+/// Decode the WavPack audio track of a Matroska/WebM file (`A_WAVPACK4`).
+/// Each block is a stripped WavPack block (sample count, flags, CRC and
+/// payload); the full 32-byte `wvpk` headers are reconstructed exactly as
+/// FFmpeg's Matroska demuxer does, using the 16-bit version from
+/// CodecPrivate, then decoded through the native WavPack path. 16-bit
+/// streams produce 16-bit WAV; 24/32-bit streams produce left-justified
+/// 32-bit WAV.
+pub fn mkv_wavpack_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_WAVPACK4" else {
+    fail("restricted: Matroska file has no WavPack track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska WavPack track has no frames")
+  }
+  let version = if track.codec_private.length() >= 2 {
+    mkv_wv_u16(track.codec_private, 0)
+  } else {
+    0x410
+  }
+  let blocks : Array[MkvWvBlock] = []
+  let mut total_samples = 0
+  for frame in frames {
+    let parsed = mkv_wavpack_parse_payload(frame)
+    total_samples += parsed[0].samples
+    guard total_samples <= 0x7fffffff else {
+      fail("restricted: Matroska WavPack sample count overflows")
+    }
+    blocks.append(parsed)
+  }
+  let out : Array[Byte] = []
+  let mut block_index = 0
+  for block in blocks {
+    for b in b"wvpk" {
+      out.push(b)
+    }
+    mkv_tta_push_le32(out, block.data.length() + 24)
+    mkv_tta_push_le16(out, version)
+    mkv_tta_push_le16(out, 0)
+    mkv_tta_push_le32(out, total_samples)
+    mkv_tta_push_le32(out, block_index)
+    mkv_tta_push_le32(out, block.samples)
+    mkv_tta_push_le32(out, block.flags)
+    mkv_tta_push_le32(out, block.crc)
+    out.append(block.data.to_array())
+    block_index += block.samples
+  }
+  let audio = require(@audio_decode.ff_wavpack_decode(Bytes::from_array(out)))
+  guard (track.sample_rate == 0 || audio.sample_rate == track.sample_rate) &&
+    (track.channels == 0 || audio.channels == track.channels) else {
+    fail("restricted: Matroska WavPack track parameters disagree with stream")
+  }
+  let wav_bits = if audio.bits > 16 { 32 } else { 16 }
+  acw_wav_from_samples(audio.samples, wav_bits, audio.sample_rate, audio.channels)
+}
