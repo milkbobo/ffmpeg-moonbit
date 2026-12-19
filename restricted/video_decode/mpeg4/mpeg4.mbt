@@ -13,12 +13,12 @@
 ///
 /// Ported on 2026-12-16. Scope: 8-bit 4:2:0 rectangular progressive
 /// Simple/Advanced Simple Profile streams: VOL/VOP headers, I/P/B VOPs,
-/// MPEG and H.263 quantization, intra DC/AC prediction, 16x16 and 8x8
-/// motion compensation, and B-frame direct mode. Not ported: studio
-/// profile, binary/gray shapes, static sprites / GMC, quarter-pel, data
-/// partitioning, RVLC, scalability, newpred and error concealment. Streams
-/// requesting those modes are rejected or counted as errors instead of
-/// being decoded incorrectly.
+/// MPEG and H.263 quantization, intra DC/AC prediction, half- and
+/// quarter-pel 16x16 and 8x8 motion compensation, and B-frame direct mode.
+/// Not ported: studio profile, binary/gray shapes, static sprites / GMC,
+/// data partitioning, RVLC, scalability, newpred and error concealment.
+/// Streams requesting those modes are rejected or counted as errors instead
+/// of being decoded incorrectly.
 
 ///|
 /// One decoded picture: visible yuv420p planes packed Y, Cb, Cr.
@@ -515,9 +515,6 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
   }
   if vo_ver_id != 1 {
     self.quarter_sample = gb.bit() != 0
-    if self.quarter_sample {
-      return false
-    }
   } else {
     self.quarter_sample = false
   }
@@ -596,6 +593,27 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
   }
   self.vol_valid = true
   true
+}
+
+///|
+/// Parse a Group of VOP start code header (`mpeg4_decode_gop_header` in
+/// FFmpeg): the time_code sets the baseline time_base in seconds.
+fn Mpeg4Decoder::decode_gop_header(
+  self : Mpeg4Decoder,
+  data : Bytes,
+  payload : Int,
+) -> Unit {
+  let gb = M4Bits::new_at(data, payload)
+  if gb.peek(23) == 0 {
+    return
+  }
+  let hours = gb.bits(5)
+  let minutes = gb.bits(6)
+  ignore(gb.bit()) // marker
+  let seconds = gb.bits(6)
+  self.time_base = (seconds + 60 * (minutes + 60 * hours)).to_int64()
+  ignore(gb.bit())
+  ignore(gb.bit())
 }
 
 ///|
@@ -808,8 +826,12 @@ fn Mpeg4Decoder::scan(
           out.push(f)
         }
         break
+      } else if code == 0xB3 {
+        self.decode_gop_header(data, payload)
+        i += 4
+        continue
       } else if code == 0xB0 || code == 0xB1 || code == 0xB2 ||
-        code == 0xB3 || code == 0xB5 || code == 0xB7 || code == 0xB8 {
+        code == 0xB5 || code == 0xB7 || code == 0xB8 {
         i += 4
         continue
       } else {

@@ -3,7 +3,8 @@
 /// the restricted package: splits the stream at VOP start codes, keeps the
 /// preceding VOS/VOL headers in the first packet, and feeds each packet to
 /// the restricted MPEG-4 decoder (Simple/Advanced Simple 8-bit 4:2:0
-/// subset; quarter-pel/GMC/studio-profile streams are rejected by it).
+/// subset including quarter-pel; GMC/studio-profile streams are rejected by
+/// it).
 
 ///|
 fn mpeg4_is_vop_start(data : Bytes, i : Int) -> Bool {
@@ -15,22 +16,59 @@ fn mpeg4_is_vop_start(data : Bytes, i : Int) -> Bool {
 }
 
 ///|
+/// First 00 00 01 start code at or after `from` (-1 when none).
+fn mpeg4_find_start_code(data : Bytes, from : Int) -> Int {
+  let mut i = if from < 0 { 0 } else { from }
+  while i + 3 <= data.length() {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 {
+      return i
+    }
+    i += 1
+  }
+  -1
+}
+
+///|
+/// First VOP (00 00 01 B6) start code at or after `from` (-1 when none).
+fn mpeg4_find_vop(data : Bytes, from : Int) -> Int {
+  let mut i = if from < 0 { 0 } else { from }
+  while i + 4 <= data.length() {
+    if mpeg4_is_vop_start(data, i) {
+      return i
+    }
+    i += 1
+  }
+  -1
+}
+
+///|
 /// Decode every frame of a raw MPEG-4 Part 2 elementary stream (`.m4v`)
 /// in one pass. Returns the summary (`format`, `codec`, `width`, `height`,
 /// `pixel_format`, `frame_count`) and packed planar yuv420p frames.
+///
+/// Packets are split like FFmpeg's MPEG-4 video parser: a frame starts at
+/// the first start code after the previous VOP, so VOS/VOL/user-data/GOP
+/// headers repeated before a VOP stay attached to that VOP's packet.
 pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
-  let starts : Array[Int] = []
-  let mut i = 0
-  while i + 4 <= data.length() {
-    if mpeg4_is_vop_start(data, i) {
-      starts.push(i)
-      i += 4
-    } else {
-      i += 1
-    }
-  }
-  guard !starts.is_empty() else {
+  let first_vop = mpeg4_find_vop(data, 0)
+  guard first_vop >= 0 else {
     fail("restricted: MPEG-4 stream has no VOP start code")
+  }
+  let starts : Array[Int] = [0]
+  let mut scan_from = first_vop + 4
+  while scan_from < data.length() {
+    let next_sc = mpeg4_find_start_code(data, scan_from)
+    if next_sc < 0 {
+      break
+    }
+    let vop = mpeg4_find_vop(data, next_sc)
+    if vop < 0 {
+      break
+    }
+    starts.push(next_sc)
+    scan_from = vop + 4
   }
   let decoder = @mpeg4.Mpeg4Decoder::new()
   let frames : Array[Bytes] = []
@@ -64,7 +102,7 @@ pub fn mpeg4_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   }
 
   for k in 0..<starts.length() {
-    let start = if k == 0 { 0 } else { starts[k] }
+    let start = starts[k]
     let end = if k + 1 < starts.length() {
       starts[k + 1]
     } else {

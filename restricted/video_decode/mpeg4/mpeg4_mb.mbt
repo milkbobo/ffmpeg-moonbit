@@ -699,7 +699,9 @@ fn Mpeg4Decoder::set_direct_mv(
     self.mv_is_8x8 = true
     blocks = 4
   } else {
-    self.mv_is_8x8 = false
+    // FFmpeg ff_mpeg4_set_direct_mv uses MV_TYPE_8X8 for direct blocks
+    // with quarter-pel motion so the chroma vector uses the 8x8 rule.
+    self.mv_is_8x8 = self.quarter_sample
   }
   for i in 0..<blocks {
     let (p_mx, p_my) = np.get_mv_block(self.mb_x, self.mb_y, i)
@@ -1017,6 +1019,10 @@ fn Mpeg4Decoder::mc_dir(
   let srcpic = match ref_src {
     Some(p) => p
     None => M4Pic::new(self.width, self.height, 1, true)
+  }
+  if self.quarter_sample {
+    self.mc_dir_qpel(pic, dir, avg, no_rounding)
+    return
   }
   let yw = srcpic.y_stride
   let yh = srcpic.mb_height * 16

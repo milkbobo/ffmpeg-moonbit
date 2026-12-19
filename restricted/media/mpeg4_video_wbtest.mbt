@@ -66,3 +66,90 @@ test "MPEG-4 raw stream decodes I/P frames and rejects malformed inputs" {
     }
   }
 }
+///|
+/// FFmpeg-generated 64x48 six-frame quarter-pel stream (`-flags +qpel+mv4
+/// -bf 2 -q:v 1 -g 16`); exercises 16x16 and 8x8 qpel phases, B-frame
+/// averaging and no_rounding. Reference frames are FFmpeg's yuv420p output.
+let mpeg4_qpel_fixture_b64 = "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"
+
+///|
+/// FFmpeg-generated 32x32 twelve-frame stream with two GOPs
+/// (`-g 10 -bf 2 -q:v 4`); the second GOP header sets time_base = 1 and
+/// its trailing B frame must still be decoded after the delayed I frame.
+let mpeg4_gop_fixture_b64 = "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"
+
+///|
+test "MPEG-4 raw stream decodes quarter-pel frames" {
+  let data = @base64.decode(mpeg4_qpel_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 qpel fixture base64")
+  }
+  let (info, frames) = mpeg4_decode_frames(data)
+  guard info is {
+    "format": "m4v",
+    "codec": "mpeg4",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected MPEG-4 qpel info shape")
+  }
+  assert_eq(w.to_int(), 64)
+  assert_eq(h.to_int(), 48)
+  assert_eq(n.to_int(), 6)
+  assert_eq(frames.length(), 6)
+  let expected = [
+    "2fa4e33ada281062fbabb8c65e6f9d9a",
+    "1685d6389cd6811c7e442ed1cdbae0ae",
+    "a9f75aa33922ab28ac7b549e72835828",
+    "2fd3e58f2bea943b9a86458d6ee7677f",
+    "523b4735cf17cf93c23c15dc1e3b7001",
+    "728a0c8852647a804fee32773dc35e81",
+  ]
+  for i in 0..<6 {
+    assert_eq(frames[i].length(), 64 * 48 * 3 / 2)
+    assert_eq(md5_hex(frames[i]), expected[i])
+  }
+}
+
+///|
+test "MPEG-4 raw stream follows GOP headers across packets" {
+  let data = @base64.decode(mpeg4_gop_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 GOP fixture base64")
+  }
+  let (info, frames) = mpeg4_decode_frames(data)
+  guard info is {
+    "format": "m4v",
+    "codec": "mpeg4",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected MPEG-4 GOP info shape")
+  }
+  assert_eq(w.to_int(), 32)
+  assert_eq(h.to_int(), 32)
+  assert_eq(n.to_int(), 12)
+  assert_eq(frames.length(), 12)
+  let expected = [
+    "ca08a132ccffdd3852d49e1105d4daed",
+    "ca08a132ccffdd3852d49e1105d4daed",
+    "b97327b5bddb12dea72f216c3e273c42",
+    "2be7b347650b446f478bc69c596c379b",
+    "a34bf91b77a751b25178f20ba89f0b41",
+    "a34bf91b77a751b25178f20ba89f0b41",
+    "2aee949347f8a7ab6094cf31336fb268",
+    "8fc779888f040696a9f2fa1ffe8d326a",
+    "8fc779888f040696a9f2fa1ffe8d326a",
+    "9c2fb2c91d8c7ff827860be9b57a1aae",
+    "d88ad1780533dcb1aca91c8e053aa514",
+    "98298b7142d89dbc56f65de9fe16b1ac",
+  ]
+  for i in 0..<12 {
+    assert_eq(frames[i].length(), 32 * 32 * 3 / 2)
+    assert_eq(md5_hex(frames[i]), expected[i])
+  }
+}
