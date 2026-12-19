@@ -426,3 +426,70 @@ pub fn mkv_to_m4v(data : Bytes) -> Bytes raise {
 }
 
 
+
+///|
+/// Extract the first PNG still-image video track (`V_MS/VFW/FOURCC` with
+/// MPNG) of a Matroska/WebM file as a concatenated PNG stream; every block
+/// must start with the PNG signature.
+pub fn mkv_to_png(data : Bytes) -> Bytes raise {
+  let track = mkv_video_track_info(data)
+  guard mkv_video_is_png(track) && track.track_number > 0 else {
+    fail("restricted: Matroska file has no PNG video track")
+  }
+  let packets = mkv_video_collect_packets(data, track.track_number, 1_000_000)
+  guard !packets.is_empty() else {
+    fail("restricted: Matroska PNG track has no frames")
+  }
+  let out : Array[Byte] = []
+  for packet in packets {
+    guard packet.length() >= 8 &&
+      packet[0:8] == b"\x89PNG\r\n\x1a\n"[:] else {
+      fail("restricted: Matroska PNG block is not a PNG picture")
+    }
+    for b in packet {
+      out.push(b)
+    }
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Wrap a concatenated PNG image stream in a Matroska document with one
+/// `V_MS/VFW/FOURCC` MPNG video track, splitting pictures like the image2
+/// parser and spacing them `frame_duration_ms` apart. Dimensions come from
+/// decoding the first PNG.
+pub fn png_to_mkv(data : Bytes, frame_duration_ms : Int32) -> Bytes raise {
+  guard frame_duration_ms > 0 else {
+    fail("restricted: PNG frame duration must be positive")
+  }
+  let frames = require(@format_decode.av_image2_split(data, "png"))
+  guard !frames.is_empty() else {
+    fail("restricted: PNG stream has no frames")
+  }
+  let (info, _pixels) = decode(frames[0])
+  guard info is {
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    ..
+  } else {
+    fail("restricted: PNG stream header is invalid")
+  }
+  let packed : Array[Byte] = []
+  for frame in frames {
+    let n = frame.length()
+    packed.push((n & 0xff).to_byte())
+    packed.push(((n >> 8) & 0xff).to_byte())
+    packed.push(((n >> 16) & 0xff).to_byte())
+    packed.push(((n >> 24) & 0xff).to_byte())
+    for b in frame {
+      packed.push(b)
+    }
+  }
+  images_to_mkv(
+    "png",
+    w.to_int(),
+    h.to_int(),
+    Bytes::from_array(packed),
+    frame_duration_ms.to_int(),
+  )
+}

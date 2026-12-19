@@ -29,6 +29,8 @@ pub fn run() -> Unit raise {
       println("restricted mkv-decode-frames INPUT.mkv OUTPUT_PREFIX")
       println("restricted mkv-to-mjpeg INPUT.mkv OUTPUT.mjpeg")
       println("restricted mjpeg-to-mkv FRAME_MS INPUT.mjpeg OUTPUT.mkv")
+      println("restricted mkv-to-png INPUT.mkv OUTPUT.png")
+      println("restricted png-to-mkv FRAME_MS INPUT.png OUTPUT.mkv")
       println("restricted siff-decode-frames INPUT.vb OUTPUT_PREFIX")
       println("restricted lxf-decode-frames INPUT.lxf OUTPUT_PREFIX")
       println("restricted wsvqa-decode-frames INPUT.vqa OUTPUT_PREFIX")
@@ -335,6 +337,19 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mjpeg_to_mkv(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(frame_ms),
+        ),
+      )
+    [_, "mkv-to-png", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_to_png(@fs.read_file_to_bytes(input)),
+      )
+    [_, "png-to-mkv", frame_ms, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.png_to_mkv(
           @fs.read_file_to_bytes(input),
           @string.parse_int(frame_ms),
         ),

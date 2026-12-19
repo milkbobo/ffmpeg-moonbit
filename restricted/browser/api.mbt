@@ -1935,3 +1935,17 @@ pub fn ff_mjpeg_to_mkv(data : String, frame_duration_ms : Int) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_to_png")
+pub fn ff_mkv_to_png(data : String) -> String {
+  tool_output(@media.mkv_to_png(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_png_to_mkv")
+pub fn ff_png_to_mkv(data : String, frame_duration_ms : Int) -> String {
+  tool_output(@media.png_to_mkv(media_bytes(data), frame_duration_ms)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
