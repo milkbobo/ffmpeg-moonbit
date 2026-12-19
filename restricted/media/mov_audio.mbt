@@ -946,11 +946,10 @@ pub fn mov_mp3_to_wav(data : Bytes) -> Bytes raise {
   mpeg_audio_to_wav(Bytes::from_array(payload))
 }
 ///|
-/// Decode the FLAC (`fLaC`/WAV-tag FLAC) audio track of an MP4/M4A or MOV
-/// file to WAV. The track's `glbl`/`dfLa` STREAMINFO is wrapped into a native
-/// `fLaC` header followed by the sample-table frames and decoded through the
-/// native FLAC decoder.
-pub fn mov_flac_to_wav(data : Bytes) -> Bytes raise {
+/// Build a native FLAC stream from the FLAC (`fLaC`/WAV-tag FLAC) audio
+/// track of an MP4/M4A or MOV file: the track's `glbl`/`dfLa` STREAMINFO is
+/// wrapped into a native `fLaC` header followed by the sample-table frames.
+fn mov_flac_stream(data : Bytes) -> Bytes raise {
   let track = mov_audio_track_accept(
     data,
     format => format == "fLaC" || @format_shared.mov_wav_fallback_codec(format) == "flac",
@@ -991,7 +990,22 @@ pub fn mov_flac_to_wav(data : Bytes) -> Bytes raise {
       joined.push(b)
     }
   }
-  flac_to_wav(Bytes::from_array(joined))
+  Bytes::from_array(joined)
+}
+
+///|
+/// Decode the FLAC (`fLaC`/WAV-tag FLAC) audio track of an MP4/M4A or MOV
+/// file to WAV through the native FLAC decoder.
+pub fn mov_flac_to_wav(data : Bytes) -> Bytes raise {
+  flac_to_wav(mov_flac_stream(data))
+}
+
+///|
+/// Extract the FLAC audio track of an MP4/M4A or MOV file as a native `fLaC`
+/// file without re-encoding: the STREAMINFO header is followed by every
+/// sample-table frame verbatim.
+pub fn mov_flac_to_flac(data : Bytes) -> Bytes raise {
+  mov_flac_stream(data)
 }
 ///|
 /// Decode the GSM 06.10 (`agsm`) audio track of an MP4/M4A or MOV file to
