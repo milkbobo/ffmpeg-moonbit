@@ -2141,3 +2141,10 @@ pub fn ff_mov_flac_to_wav(data : String) -> String {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mov_gsm_to_wav")
+pub fn ff_mov_gsm_to_wav(data : String) -> String {
+  tool_output(@media.mov_gsm_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}

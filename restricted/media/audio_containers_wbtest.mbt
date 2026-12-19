@@ -3121,3 +3121,64 @@ test "MOV FLAC audio tracks decode to WAV" {
     _ => fail("expected empty MOV FLAC to be rejected")
   }
 }
+///|
+let tiny_mov_gsm_b64 = "AAAAFGZ0eXBxdCAgAAACAHF0ICAAAAAId2lkZQAAACltZGF00jq8KaJQTPyBmzSdUAN47a0pJK5htg35ky3WIXZEtibbAAACmm1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+gAAAAUAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAIFdHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAQAAAAAAAAAUAAAAAAAAAAAAAAABAQAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAAAFAAAAAAAAQAAAAABfW1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAH0AAAACgAAAAAAAAAC1oZGxyAAAAAG1obHJzb3VuAAAAAAAAAAAAAAAADFNvdW5kSGFuZGxlcgAAAShtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACxoZGxyAAAAAGRobHJ1cmwgAAAAAAAAAAAAAAAAC0RhdGFIYW5kbGVyAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAAwHN0YmwAAABcc3RzZAAAAAAAAAABAAAATGFnc20AAAAAAAAAAQABAAAAAAAAAAEAEP/+AAAfQAAAAAAAoAAAAAAAAAAAAAAAAgAAABhjaGFuAAAAAAABAAAAAAAEAAAAAAAAABhzdHRzAAAAAAAAAAEAAAABAAAAoAAAABxzdHNjAAAAAAAAAAEAAAABAAAAAQAAAAEAAAAUc3RzegAAAAAAAAAhAAAAAQAAABRzdGNvAAAAAAAAAAEAAAAkAAAAIXVkdGEAAAAZqXN3cgANVcRMYXZmNTcuMjQuMTAw"
+
+///|
+test "MOV GSM audio tracks decode to WAV" {
+  let gsm = @base64.decode(tiny_mov_gsm_b64) catch {
+    _ => fail("tiny MOV GSM fixture is not base64")
+  }
+  let wav = mov_gsm_to_wav(gsm)
+  let wave = require(@wav.pcm_wav_read(wav))
+  inspect(wave.channels, content="1")
+  inspect(wave.sample_rate, content="8000")
+  inspect(wave.bits_per_sample, content="16")
+  inspect(wave.samples.length(), content="320")
+  guard probe_media(gsm) is Some(env) else { fail("MOV GSM probe none") }
+  assert_true(env.stringify().contains("\"codec_name\":\"gsm\""))
+
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let samples : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let pcmMov = wav_to_mov_pcm(
+    acw_wav_from_samples(samples, 16, 8000, 1),
+  )
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let flac = @base64.decode(tiny_mov_flac_b64) catch {
+    _ => fail("tiny MOV FLAC fixture is not base64")
+  }
+  try mov_gsm_to_wav(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV GSM decoding")
+  }
+  try mov_gsm_to_wav(pcmMov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected by MOV GSM decoding")
+  }
+  try mov_gsm_to_wav(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV GSM decoding")
+  }
+  try mov_gsm_to_wav(flac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MOV to be rejected by MOV GSM decoding")
+  }
+  try mov_gsm_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV GSM to be rejected")
+  }
+  try mov_gsm_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV GSM to be rejected")
+  }
+}

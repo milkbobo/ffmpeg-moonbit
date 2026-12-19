@@ -993,3 +993,29 @@ pub fn mov_flac_to_wav(data : Bytes) -> Bytes raise {
   }
   flac_to_wav(Bytes::from_array(joined))
 }
+///|
+/// Decode the GSM 06.10 (`agsm`) audio track of an MP4/M4A or MOV file to
+/// mono signed 16-bit WAV. Sample table payloads are concatenated into one
+/// native 33-byte-frame GSM stream and decoded with the GSM 06.10 decoder.
+pub fn mov_gsm_to_wav(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track_accept(data, format => format == "agsm", "GSM")
+  guard track.channels == 1 else {
+    fail("restricted: MOV GSM must be mono")
+  }
+  guard track.sample_rate > 0 else {
+    fail("restricted: MOV GSM track has an invalid sample rate")
+  }
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV GSM sample offset")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV GSM track has no samples")
+  }
+  gsm_to_wav(Bytes::from_array(payload), track.sample_rate, false)
+}
