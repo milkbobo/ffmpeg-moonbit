@@ -1022,10 +1022,10 @@ pub fn mov_flac_to_flac(data : Bytes) -> Bytes raise {
   mov_flac_stream(data)
 }
 ///|
-/// Decode the GSM 06.10 (`agsm`) audio track of an MP4/M4A or MOV file to
-/// mono signed 16-bit WAV. Sample table payloads are concatenated into one
-/// native 33-byte-frame GSM stream and decoded with the GSM 06.10 decoder.
-pub fn mov_gsm_to_wav(data : Bytes) -> Bytes raise {
+/// Collect the GSM 06.10 (`agsm`) sample-table payloads of an MP4/M4A or MOV
+/// file into one native 33-byte-frame GSM stream, returning the sample rate
+/// and payload.
+fn mov_gsm_payload(data : Bytes) -> (Int, Bytes) raise {
   let track = mov_audio_track_accept(data, format => format == "agsm", "GSM")
   guard track.channels == 1 else {
     fail("restricted: MOV GSM must be mono")
@@ -1045,7 +1045,23 @@ pub fn mov_gsm_to_wav(data : Bytes) -> Bytes raise {
   guard !payload.is_empty() else {
     fail("restricted: MOV GSM track has no samples")
   }
-  gsm_to_wav(Bytes::from_array(payload), track.sample_rate, false)
+  (track.sample_rate, Bytes::from_array(payload))
+}
+
+///|
+/// Decode the GSM 06.10 (`agsm`) audio track of an MP4/M4A or MOV file to
+/// mono signed 16-bit WAV.
+pub fn mov_gsm_to_wav(data : Bytes) -> Bytes raise {
+  let (rate, payload) = mov_gsm_payload(data)
+  gsm_to_wav(payload, rate, false)
+}
+
+///|
+/// Extract the GSM 06.10 (`agsm`) audio track of an MP4/M4A or MOV file as a
+/// raw native 33-byte-frame GSM stream without re-encoding.
+pub fn mov_gsm_to_raw(data : Bytes) -> Bytes raise {
+  let (_, payload) = mov_gsm_payload(data)
+  payload
 }
 ///|
 /// Extract the Apple IMA4 (`ima4`) track of a QuickTime/MOV (or MP4) file as

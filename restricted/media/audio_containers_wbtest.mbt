@@ -3641,3 +3641,56 @@ test "MOV MP3 extraction to raw stream" {
     _ => fail("expected empty MOV MP3 to be rejected")
   }
 }
+///|
+test "MOV GSM extraction to raw stream" {
+  let mov = @base64.decode(tiny_mov_gsm_b64) catch {
+    _ => fail("tiny MOV GSM fixture is not base64")
+  }
+  let raw = mov_gsm_to_raw(mov)
+  inspect(raw.length(), content="33")
+  assert_eq(gsm_to_wav(raw, 8000, false), mov_gsm_to_wav(mov))
+
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let samples : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let pcmMov = wav_to_mov_pcm(
+    acw_wav_from_samples(samples, 16, 8000, 1),
+  )
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let flac = @base64.decode(tiny_mov_flac_b64) catch {
+    _ => fail("tiny MOV FLAC fixture is not base64")
+  }
+  try mov_gsm_to_raw(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV GSM extraction")
+  }
+  try mov_gsm_to_raw(pcmMov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected by MOV GSM extraction")
+  }
+  try mov_gsm_to_raw(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV GSM extraction")
+  }
+  try mov_gsm_to_raw(flac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MOV to be rejected by MOV GSM extraction")
+  }
+  try mov_gsm_to_raw(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV GSM to be rejected")
+  }
+  try mov_gsm_to_raw(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV GSM to be rejected")
+  }
+}

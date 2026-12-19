@@ -72,6 +72,7 @@ pub fn run() -> Unit raise {
       println("restricted mov-flac-to-wav INPUT.mov OUTPUT.wav")
       println("restricted mov-flac-to-flac INPUT.mov OUTPUT.flac")
       println("restricted mov-gsm-to-wav INPUT.mov OUTPUT.wav")
+      println("restricted mov-gsm-to-raw INPUT.mov OUTPUT.gsm")
       println("restricted mov-ima4-to-caf INPUT.mov OUTPUT.caf")
       println("restricted mov-ima4-to-aiff INPUT.mov OUTPUT.aiff")
       println("restricted mkv-alac-to-wav INPUT.mka OUTPUT.wav")
@@ -1332,6 +1333,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mov_gsm_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mov-gsm-to-raw", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mov_gsm_to_raw(@fs.read_file_to_bytes(input)),
       )
     [_, "mov-ima4-to-caf", input, output] =>
       @fs.write_bytes_to_file(
