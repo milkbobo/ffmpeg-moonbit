@@ -1714,3 +1714,32 @@ test "container: MKV MP2 MPEG audio track decode, mux and probe" {
     _ => fail("expected FLAC-only MKV to be rejected by MKV MPEG audio")
   }
 }
+
+///|
+let speex_ogg_b64 = "T2dnUwACAAAAAAAAAABX3+iFAAAAAKDewFEBUFNwZWV4ICAgMS4ycmMyAAAAAAAAAAAAAAAAAAABAAAAUAAAAIA+AAABAAAABAAAAAEAAACYbAAAQAEAAAAAAAABAAAAAAAAAAAAAAAAAAAAT2dnUwAAAAAAAAAAAABX3+iFAQAAAMCZfI0BNw0AAABMYXZmNTcuMjQuMTAwAQAAAB4AAABlbmNvZGVyPUxhdmM1Ny4yNC4xMDEgbGlic3BlZXhPZ2dTAATxCwAAAAAAAFff6IUCAAAAvs+cMgpGRkZGRkZGRkZGMFSYItIAAGjo6Ojo6Ojogfn0dHRgSI2adED22H0gjhGcPSuk66QixT0sTytEKzv0q6urq6sKuriaurCrq6urqwq6urq6tzBUmCLQA11aLTXdee5IINP4s36oOlcHtq0lODrl1752Ug46EpwZ6TBgElsvPss4YKurq6urCrq6urqwq6urq6sKurq6urcwVIIg0JQcnID4aOjI+DXTmspwlGEcfBRcZVE0j6yHrXo+GjKHoGlgYe0XGRkbOGCrq6urqwq6urq6sKurq6urCrq6urq3MFSYItC5fRSRKPixKKiISsyTZrS77n0kPOV2m6gTvTuaO01yuyvgECTbnsnv2zhgq6urq6sKurq6urCrq6urqwq6urq6tzBUmCLQlR04YpSbC9kksVyOQu9XamIHO05lOAyNSFrQzpU+EpwL2C1iUiLCEds4YKurq6urCrq6urqwq6urq6sKurq6urcwVIIg0JQcgL7ueEjouIJTmoG9JBiUYRxMpVFEwC4hWjo6OjKHkM9in28xEEcbOGCrq6urqwq6urq6sKurq6urCrq6urq3MFSYItCmJYMyMXkIdh6FXGyQ+CI6fE9ncGV2hT+hmGo2TXIyuzKX3B/WHGa+mzhgq6urq6sKurq6urCrq6urqwq6urq6tzBUgiDQuR1eTykINcTOANwO9mq8DGyEWJwlUSbkXNONzFo6MoegbhJlLwcdHws4YKurq6urCrq6urqwq6urq6sKurq6urcwVJgi0Ll9FJEo7nmwqTpKzItmoK2BOldcZXZ3oCG/WjIqLjK7JOARJwYsG03bOGCrq6urqwq6urq6sKurq6urCrq6urq3MFSYItCVHSj+lJsYYEhZXI5P3Q9wW4dDWqU4ACRBYCXTjI2ynAxTJBvb3Z2pqzhgq6urq6sKurq6urCrq6urqwq6urq6tw=="
+///|
+test "container: MKV Speex track mux, decode and probe" {
+  let ogg = @base64.decode(speex_ogg_b64) catch {
+    _ => fail("invalid Speex fixture")
+  }
+  let reference = ogg_speex_to_wav(ogg)
+  let mkv = speex_to_mkv(ogg)
+  let decoded = mkv_speex_to_wav(mkv)
+  assert_eq(decoded, reference)
+  guard probe_media(mkv) is Some(env) else { fail("Speex probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"speex\""))
+  assert_true(text.contains("\"sample_rate\":16000"))
+  assert_true(text.contains("\"channels\":1"))
+  // Other Matroska audio entries reject A_MS/ACM.
+  try mkv_mpeg_audio_to_wav(mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Speex MKV rejection by MPEG audio entry")
+  }
+  try mkv_pcm_to_wav(mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Speex MKV rejection by PCM entry")
+  }
+}

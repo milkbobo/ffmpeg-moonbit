@@ -211,6 +211,15 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
         64 => Some("pcm_f64le")
         _ => None
       }
+    "A_MS/ACM" =>
+      if track.codec_private.length() >= 18 &&
+        (track.codec_private[0].to_int() |
+          (track.codec_private[1].to_int() << 8)) ==
+        0xA109 {
+        Some("speex")
+      } else {
+        None
+      }
     _ => None
   }
 }

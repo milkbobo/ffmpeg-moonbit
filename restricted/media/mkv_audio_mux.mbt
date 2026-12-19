@@ -234,6 +234,76 @@ pub fn wav_to_mkv_mp2(data : Bytes, bit_rate : Int32) -> Bytes raise {
   mp2_to_mkv(wav_to_mp2(data, bit_rate))
 }
 ///|
+/// Wrap an Ogg Speex stream in an audio-only Matroska document
+/// (`A_MS/ACM`, CodecPrivate = 18-byte WAVEFORMATEX with Speex tag `0xA109`
+/// and cbSize 80 followed by the 80-byte Speex header, one block per audio
+/// packet).
+pub fn speex_to_mkv(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_ogg_speex_open(data))
+  guard !demux.packets.is_empty() else {
+    fail("restricted: Ogg Speex stream has no packets")
+  }
+  guard demux.extradata.length() >= 80 && demux.channels > 0 && demux.rate > 0 else {
+    fail("restricted: invalid Speex stream parameters")
+  }
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(audio, 0xB5, 1, demux.rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    demux.channels.reinterpret_as_uint().to_uint64(),
+  )
+  let cp : Array[Byte] = [
+    b'\x09',
+    b'\xa1',
+    (demux.channels & 0xff).to_byte(),
+    ((demux.channels >> 8) & 0xff).to_byte(),
+  ]
+  for i in 0..<4 {
+    cp.push(((demux.rate >> (8 * i)) & 0xff).to_byte())
+  }
+  let avg = if demux.bitrate > 0 { demux.bitrate / 8 } else { 0 }
+  for i in 0..<4 {
+    cp.push(((avg >> (8 * i)) & 0xff).to_byte())
+  }
+  let align = demux.channels * 2
+  cp.push((align & 0xff).to_byte())
+  cp.push(((align >> 8) & 0xff).to_byte())
+  cp.push(b'\x10')
+  cp.push(b'\x00')
+  cp.push(b'\x50')
+  cp.push(b'\x00')
+  for i in 0..<80 {
+    cp.push(demux.extradata[i])
+  }
+  let rate = demux.rate.to_int64()
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut cursor = 0L
+  for packet in demux.packets {
+    let pts = if packet.pts >= 0L { packet.pts } else { cursor }
+    let pts_ms = pts * 1000L / rate
+    let end = pts + packet.duration.to_int64()
+    let end_ms = end * 1000L / rate
+    events.push({
+      pts_ms,
+      data: packet.data,
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+    cursor = end
+  }
+  let duration_ms = demux.total_samples.to_double() * 1000.0 /
+    rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    Bytes::from_array(cp),
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
 /// Encode a mono/stereo 16/24/32-bit WAV as ALAC and wrap it in an
 /// audio-only Matroska document (`A_ALAC`; CodecPrivate is the 24-byte
 /// ALACSpecificConfig from the magic cookie).

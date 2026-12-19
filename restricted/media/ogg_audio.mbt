@@ -149,6 +149,17 @@ pub fn ogg_speex_to_wav(data : Bytes) -> Bytes raise {
       planes[channel].append(rows[channel])
     }
   }
+  speex_planes_to_wav(planes, stream.channels, stream.rate)
+}
+
+///|
+/// Interleave planar Speex float rows, scale to signed 16-bit and build a
+/// WAV at the given channel count and sample rate.
+fn speex_planes_to_wav(
+  planes : Array[Array[Double]],
+  channels : Int32,
+  rate : Int32,
+) -> Bytes raise {
   guard !planes.is_empty() else {
     fail("restricted: invalid Speex channel data")
   }
@@ -159,19 +170,19 @@ pub fn ogg_speex_to_wav(data : Bytes) -> Bytes raise {
     }
   }
   guard frames > 0 else { fail("restricted: Speex stream has no decoded audio") }
-  guard frames <= (0x7fffffff - 44) / (2 * stream.channels) else {
+  guard frames <= (0x7fffffff - 44) / (2 * channels) else {
     fail("restricted: decoded audio exceeds WAV capacity")
   }
-  let pcm = Bytes::makei(frames * stream.channels * 2, i => {
-    let channel = (i / 2) % stream.channels
-    let frame = i / (2 * stream.channels)
+  let pcm = Bytes::makei(frames * channels * 2, i => {
+    let channel = (i / 2) % channels
+    let frame = i / (2 * channels)
     let sample = (planes[channel][frame] * 32768.0).round().to_int().clamp(
       min=-32768,
       max=32767,
     )
     (sample >> (8 * (i % 2))).to_byte()
   })
-  encode_wav(stream.channels, stream.rate, 16, pcm)
+  encode_wav(channels, rate, 16, pcm)
 }
 
 ///|

@@ -106,6 +106,55 @@ pub fn mkv_mp3_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Decode the Speex track of a Matroska/WebM file (`A_MS/ACM` with the
+/// Speex WAVEFORMATEX tag `0xA109`) to signed 16-bit WAV. The CodecPrivate
+/// holds an 18-byte WAVEFORMATEX followed by the 80-byte Speex header.
+pub fn mkv_speex_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_MS/ACM" else {
+    fail("restricted: Matroska file has no Speex track")
+  }
+  let cp = track.codec_private
+  guard cp.length() >= 18 + 80 else {
+    fail("restricted: invalid Matroska Speex codec private")
+  }
+  let tag = cp[0].to_int() | (cp[1].to_int() << 8)
+  guard tag == 0xA109 else {
+    fail("restricted: Matroska A_MS/ACM track is not Speex")
+  }
+  let channels = cp[2].to_int() | (cp[3].to_int() << 8)
+  let rate = cp[4].to_int() |
+    (cp[5].to_int() << 8) |
+    (cp[6].to_int() << 16) |
+    (cp[7].to_int() << 24)
+  let cb_size = cp[16].to_int() | (cp[17].to_int() << 8)
+  guard channels > 0 && rate > 0 && cb_size >= 80 else {
+    fail("restricted: invalid Matroska Speex format parameters")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska Speex track has no frames")
+  }
+  let header = cp[18:18 + 80].to_owned()
+  let decoder = require(
+    @audio_decode.speex_decoder_new(Some(header), rate, channels),
+  )
+  let planes : Array[Array[Double]] = []
+  for _ in 0..<channels {
+    planes.push([])
+  }
+  for frame in frames {
+    let rows = require(decoder.decode_packet(frame))
+    guard rows.length() == channels else {
+      fail("restricted: inconsistent Speex channel data")
+    }
+    for ch in 0..<channels {
+      planes[ch].append(rows[ch])
+    }
+  }
+  speex_planes_to_wav(planes, channels, rate)
+}
+
+///|
 /// Decode the MPEG audio track of a Matroska/WebM file (`A_MPEG/L1`
 /// MP1, `A_MPEG/L2` MP2 or `A_MPEG/L3` MP3) to signed 16-bit WAV.
 pub fn mkv_mpeg_audio_to_wav(data : Bytes) -> Bytes raise {
