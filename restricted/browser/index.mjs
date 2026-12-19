@@ -634,8 +634,8 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       return decodeMediaBytes(media.call("bluray_lpcm_to_wav", bytes(input)).data);
     },
     wavToBlurayLpcm(input, { bits = 24 } = {}) {
-      if (!Number.isInteger(bits) || ![16, 24].includes(bits)) {
-        throw new RangeError("Blu-ray LPCM bits must be 16 or 24");
+      if (!Number.isInteger(bits) || ![16, 20, 24].includes(bits)) {
+        throw new RangeError("Blu-ray LPCM bits must be 16, 20 or 24");
       }
       return decodeMediaBytes(media.call("wav_to_bluray_lpcm", bytes(input), bits).data);
     },

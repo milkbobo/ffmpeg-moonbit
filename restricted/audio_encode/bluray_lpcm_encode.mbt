@@ -5,6 +5,7 @@
 pub(all) struct BlurayLpcmEncoder {
   priv channels : Int32
   priv width : Int32
+  priv shift : Int32
   priv assignment_and_rate : Byte
   priv depth : Byte
   priv slot_channels : FixedArray[Int32]
@@ -27,8 +28,16 @@ pub fn BlurayLpcmEncoder::new(
   }
   let depth : Byte = match bits {
     16 => 0x40
+    20 => 0x80
     24 => 0xc0
-    _ => return Err("pcm_bluray: expected 16 or 24 bits per sample")
+    _ => return Err("pcm_bluray: expected 16, 20 or 24 bits per sample")
+  }
+  let (width, shift) = if bits == 16 {
+    (2, 0)
+  } else if bits == 20 {
+    (3, 4)
+  } else {
+    (3, 0)
   }
   let mut layout = 0
   for i in 1..<@shared.bluray_lpcm_channels.length() {
@@ -47,7 +56,8 @@ pub fn BlurayLpcmEncoder::new(
   }
   Ok({
     channels,
-    width: bits / 8,
+    width,
+    shift,
     assignment_and_rate: ((layout << 4) | rate_code).to_byte(),
     depth,
     slot_channels,
@@ -56,6 +66,7 @@ pub fn BlurayLpcmEncoder::new(
 
 ///|
 /// Encode one packet from interleaved signed PCM at the configured bit depth.
+/// 20-bit samples are left-justified in 24-bit words with four zero low bits.
 pub fn BlurayLpcmEncoder::encode(
   self : BlurayLpcmEncoder,
   pcm : ArrayView[Int32],
@@ -79,7 +90,7 @@ pub fn BlurayLpcmEncoder::encode(
   ])
   for start = 0; start < pcm.length(); start = start + channels {
     for ch in self.slot_channels {
-      let sample = if ch >= 0 { pcm[start + ch] } else { 0 }
+      let sample = if ch >= 0 { pcm[start + ch] << self.shift } else { 0 }
       for byte = self.width - 1; byte >= 0; byte = byte - 1 {
         out.push((sample >> (byte * 8)).to_byte())
       }

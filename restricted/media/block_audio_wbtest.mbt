@@ -293,3 +293,37 @@ test "block: DVD LPCM length-prefixed packets decode to 16/24-bit WAV" {
     }
   }
 }
+
+///|
+test "block: Blu-ray LPCM 20-bit padding and 24-bit WAV round trip" {
+  let wav16 = encode_wav(2, 48000, 16, blk_test_pcm(100, 2))
+  // 20-bit samples are 20-bit values left-justified in 24-bit words with
+  // four zero low bits; decoding produces a 24-bit WAV that round-trips.
+  let src24 : Array[Byte] = []
+  let pcm20 = blk_test_pcm(100, 2)
+  for i in 0..<(100 * 2) {
+    let v = (pcm20[i * 2].to_int() | (pcm20[i * 2 + 1].to_int() << 8)) << 16 >> 16
+    let u = v << 4
+    src24.push((u & 0xff).to_byte())
+    src24.push(((u >> 8) & 0xff).to_byte())
+    src24.push(((u >> 16) & 0xff).to_byte())
+  }
+  let wav24 = encode_wav(2, 48000, 24, Bytes::from_array(src24))
+  let raw20 = wav_to_bluray_lpcm(wav24, 20)
+  assert_eq(raw20.length(), 4 + 100 * 2 * 3)
+  assert_eq(raw20[2], 0x31)
+  assert_eq(raw20[3], 0x80)
+  let decoded20 = bluray_lpcm_to_wav(raw20)
+  assert_eq(decoded20.length(), wav24.length())
+  assert_eq(blk_test_data(decoded20), blk_test_data(wav24))
+  // A 16-bit source encoded at 20 bits decodes to a 24-bit WAV.
+  let raw20from16 = wav_to_bluray_lpcm(wav16, 20)
+  let decoded20from16 = bluray_lpcm_to_wav(raw20from16)
+  assert_eq(decoded20from16.length(), 44 + 100 * 2 * 3)
+  // Invalid depths are still rejected.
+  try wav_to_bluray_lpcm(wav16, 32) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid Blu-ray LPCM depth to be rejected")
+  }
+}

@@ -192,8 +192,10 @@ pub fn wav_to_s302m(data : Bytes, bits : Int32) -> Bytes raise {
 
 ///|
 /// Decode Blu-ray LPCM packets (4-byte PES audio header plus payload) to
-/// WAV at the native 16- or 24-bit depth, 48/96/192 kHz and channel layout.
-/// Multiple concatenated packets are accepted and must agree on parameters.
+/// WAV at 48/96/192 kHz and the stream's channel layout. 16-bit streams
+/// produce 16-bit WAV; 20- and 24-bit streams produce 24-bit WAV (20-bit
+/// samples are padded to 24 bits with four zero low bits). Multiple
+/// concatenated packets are accepted and must agree on parameters.
 pub fn bluray_lpcm_to_wav(data : Bytes) -> Bytes raise {
   let samples : Array[Int32] = []
   let mut pos = 0
@@ -227,14 +229,16 @@ pub fn bluray_lpcm_to_wav(data : Bytes) -> Bytes raise {
   guard !samples.is_empty() && !first else {
     fail("restricted: Blu-ray LPCM stream has no packets")
   }
-  acw_wav_from_samples(samples, bits, rate, channels)
+  let wav_bits = if bits == 16 { 16 } else { 24 }
+  acw_wav_from_samples(samples, wav_bits, rate, channels)
 }
 
 ///|
-/// Encode an integer PCM WAV as Blu-ray LPCM packets at `bits` (16 or 24)
-/// and 48, 96 or 192 kHz with a supported channel layout. Input samples of a
-/// different depth are rescaled to `bits`. Long input is split into multiple
-/// packets that fit the 16-bit payload length field.
+/// Encode an integer PCM WAV as Blu-ray LPCM packets at `bits` (16, 20 or
+/// 24) and 48, 96 or 192 kHz with a supported channel layout. Input samples
+/// of a different depth are rescaled to `bits` (20-bit output drops the low
+/// four bits of a 24-bit source). Long input is split into multiple packets
+/// that fit the 16-bit payload length field.
 pub fn wav_to_bluray_lpcm(data : Bytes, bits : Int32) -> Bytes raise {
   let (channels, rate, in_bits, samples) = telem_wav_samples(data)
   let encoder = require(@audio_encode.BlurayLpcmEncoder::new(channels, rate, bits))
@@ -247,7 +251,8 @@ pub fn wav_to_bluray_lpcm(data : Bytes, bits : Int32) -> Bytes raise {
   }
   let frames_total = rescaled.length() / channels
   guard frames_total > 0 else { fail("restricted: Blu-ray LPCM input has no frames") }
-  let align = ((channels + 1) & -2) * (bits / 8)
+  let sample_bytes = if bits == 16 { 2 } else { 3 }
+  let align = ((channels + 1) & -2) * sample_bytes
   let max_frames = 0xffff / align
   let chunk_frames = if max_frames > 4096 { 4096 } else { max_frames }
   let out : Array[Byte] = []
