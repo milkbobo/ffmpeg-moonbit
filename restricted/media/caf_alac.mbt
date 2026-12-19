@@ -768,3 +768,80 @@ pub fn caf_ima4_to_mov(data : Bytes) -> Bytes raise {
   }
   @format_encode.mp4_ima4_document(caf.channels, caf.rate, total_samples, frames)
 }
+///|
+/// Extract the linear PCM (`lpcm`) track of a CAF file as a complete
+/// QuickTime MOV file without re-encoding: integer 8/16/24/32-bit and IEEE
+/// float 32/64-bit CAF LPCM payloads keep their samples while the byte order
+/// is normalized to the MOV PCM sample entry (`raw `, `sowt`/`twos`,
+/// `in24`/`in32`, `fl32`/`fl64`).
+pub fn caf_pcm_to_mov(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x6D63706C else {
+    fail("restricted: CAF audio is not LPCM")
+  }
+  guard caf.channels == 1 || caf.channels == 2 else {
+    fail("restricted: CAF LPCM to MOV supports mono or stereo")
+  }
+  guard caf.rate > 0 else {
+    fail("restricted: CAF LPCM has an invalid sample rate")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
+    fail("restricted: CAF LPCM has no data chunk")
+  }
+  guard caf.format_flags >= 0 && caf.format_flags <= 3 else {
+    fail("restricted: unsupported CAF LPCM format flags")
+  }
+  let is_float = (caf.format_flags & 1) != 0
+  let little = (caf.format_flags & 2) != 0
+  let bits = caf.bits
+  guard bits > 0 && bits % 8 == 0 else {
+    fail("restricted: invalid CAF LPCM bit depth")
+  }
+  let sample_bytes = bits / 8
+  let frame_bytes = caf.channels * sample_bytes
+  guard caf.bytes_per_packet == 0 || caf.bytes_per_packet == frame_bytes else {
+    fail("restricted: invalid CAF LPCM packet size")
+  }
+  let payload = data[caf.data_start:caf.data_end].to_owned()
+  guard payload.length() > 0 && payload.length() % frame_bytes == 0 else {
+    fail("restricted: CAF LPCM has incomplete sample frames")
+  }
+  let (format, converted) = if is_float {
+    guard bits == 32 || bits == 64 else {
+      fail("restricted: invalid CAF LPCM float bit depth")
+    }
+    let format = if bits == 32 { "fl32" } else { "fl64" }
+    let converted = if little {
+      mov_reverse_sample_bytes(payload, sample_bytes)
+    } else {
+      payload
+    }
+    (format, converted)
+  } else {
+    guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+      fail("restricted: invalid CAF LPCM integer bit depth")
+    }
+    if bits == 8 {
+      // CAF stores signed 8-bit samples; MOV `raw ` is unsigned 8-bit.
+      let out : Array[Byte] = Array(capacity=payload.length())
+      for b in payload {
+        out.push((b.to_int() ^ 0x80).to_byte())
+      }
+      ("raw ", Bytes::from_array(out))
+    } else if bits == 16 {
+      (if little { "sowt" } else { "twos" }, payload)
+    } else {
+      let format = if bits == 24 { "in24" } else { "in32" }
+      let converted = if little {
+        mov_reverse_sample_bytes(payload, sample_bytes)
+      } else {
+        payload
+      }
+      (format, converted)
+    }
+  }
+  let total_frames = (converted.length() / frame_bytes).to_int64()
+  @format_encode.mp4_pcm_document(
+    format, caf.channels, caf.rate, frame_bytes, total_frames, converted,
+  )
+}

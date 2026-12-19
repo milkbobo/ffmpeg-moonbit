@@ -3182,3 +3182,74 @@ test "MOV GSM audio tracks decode to WAV" {
     _ => fail("expected empty MOV GSM to be rejected")
   }
 }
+///|
+test "CAF LPCM extraction to MOV" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let caf16 = wav_to_caf_pcm(wav16)
+  let mov16 = caf_pcm_to_mov(caf16)
+  assert_eq(mov_pcm_to_wav(mov16), wav16)
+  guard probe_media(mov16) is Some(env) else { fail("CAF LPCM MOV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  guard env is {
+    "probe": { "format": { "duration": Number(dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("CAF LPCM MOV probe missing duration")
+  }
+  assert_true((dur - 0.05).abs() < 0.000001)
+
+  let wav24 = acw_wav_from_samples(samples, 24, 48000, 2)
+  let mov24 = caf_pcm_to_mov(wav_to_caf_pcm(wav24))
+  assert_eq(mov_pcm_to_wav(mov24), wav24)
+  guard probe_media(mov24) is Some(env24) else { fail("CAF LPCM MOV 24-bit probe none") }
+  assert_true(env24.stringify().contains("\"codec_name\":\"pcm_s24be\""))
+
+  let wav8 = acw_wav_from_samples(samples, 8, 48000, 2)
+  let mov8 = caf_pcm_to_mov(wav_to_caf_pcm(wav8))
+  assert_eq(mov_pcm_to_wav(mov8), wav8)
+  guard probe_media(mov8) is Some(env8) else { fail("CAF LPCM MOV 8-bit probe none") }
+  assert_true(env8.stringify().contains("\"codec_name\":\"pcm_u8\""))
+
+  let mono : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let monoWav = acw_wav_from_samples(mono, 16, 8000, 1)
+  let monoMov = caf_pcm_to_mov(wav_to_caf_pcm(monoWav))
+  assert_eq(mov_pcm_to_wav(monoMov), monoWav)
+
+  let alacCaf = wav_to_caf_alac(wav16)
+  let ima4Caf = wav_to_caf_ima4(wav16)
+  let tri : Array[Int32] = Array::makei(300, i => i - 150)
+  let triCaf = wav_to_caf_pcm(acw_wav_from_samples(tri, 16, 8000, 3))
+  try caf_pcm_to_mov(alacCaf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC CAF to be rejected by CAF LPCM MOV extraction")
+  }
+  try caf_pcm_to_mov(ima4Caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected by CAF LPCM MOV extraction")
+  }
+  try caf_pcm_to_mov(triCaf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel CAF LPCM to be rejected")
+  }
+  try caf_pcm_to_mov(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk CAF to be rejected")
+  }
+  try caf_pcm_to_mov(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty CAF to be rejected")
+  }
+}
