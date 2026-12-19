@@ -410,7 +410,7 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       );
       return decodeMediaBytes(data);
     },
-    encodeImage(input, { format = "png", pixelFormat = "rgba", width, height, quality = 85, compression = "", dpi = 72, software = "", rle = true }) {
+    encodeImage(input, { format = "png", pixelFormat = "rgba", width, height, quality = 85, compression = "", dpi = 72, software = "", rle = true, palette = undefined }) {
       if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
         throw new RangeError("Image dimensions must be positive 32-bit integers");
       }
@@ -429,7 +429,8 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       if (typeof rle !== "boolean") {
         throw new TypeError("rle must be a boolean");
       }
-      const { data } = media.call("encode_image", bytes(input), format, pixelFormat, width, height, quality, compression, dpi, software, rle ? 1 : 0);
+      const paletteBytes = palette === undefined ? new Uint8Array(0) : bytes(palette);
+      const { data } = media.call("encode_image", bytes(input), format, pixelFormat, width, height, quality, compression, dpi, software, rle ? 1 : 0, paletteBytes);
       return decodeMediaBytes(data);
     },
     encodeWav(input, { channels, sampleRate, bitsPerSample }) {

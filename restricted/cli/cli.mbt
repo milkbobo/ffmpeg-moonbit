@@ -31,7 +31,7 @@ pub fn run() -> Unit raise {
       println("restricted tiff-decode-pages INPUT.tif OUTPUT_PREFIX")
       println("restricted ogg-theora-remux INPUT.ogv OUTPUT.ogv [KEY=VALUE ...]")
       println(
-        "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT [QUALITY [COMPRESSION DPI SOFTWARE [RLE]]]",
+        "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT [QUALITY [COMPRESSION DPI SOFTWARE [RLE [PALETTE]]]]",
       )
       println("restricted encode-wav CHANNELS RATE BITS INPUT.pcm OUTPUT.wav")
       println("restricted convert-subtitles srt|vtt srt|vtt INPUT OUTPUT")
@@ -395,6 +395,25 @@ pub fn run() -> Unit raise {
         dpi=@string.parse_int(dpi),
         software~,
         rle=rle != "0",
+      )
+      @fs.write_bytes_to_file(output, image)
+    }
+    [_, "encode-image", format, pixel_format, width, height, input, output, quality, compression, dpi, software, rle, palette] => {
+      let w = @string.parse_int(width)
+      let h = @string.parse_int(height)
+      let data = @fs.read_file_to_bytes(input)
+      let image = @media.encode_image(
+        format,
+        pixel_format,
+        w,
+        h,
+        data,
+        quality=@string.parse_int(quality),
+        compression~,
+        dpi=@string.parse_int(dpi),
+        software~,
+        rle=rle != "0",
+        palette=@fs.read_file_to_bytes(palette),
       )
       @fs.write_bytes_to_file(output, image)
     }

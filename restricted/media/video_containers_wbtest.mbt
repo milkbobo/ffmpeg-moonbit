@@ -902,3 +902,45 @@ test "encode_image exposes TGA, SGI and SunRaster RLE options" {
     }
   }
 }
+
+///|
+test "encode_image accepts pal8 palette for BMP, TGA, SunRaster and TIFF" {
+  let indices = Bytes::makei(16, i => ((i * 17 + 3) & 255).to_byte())
+  let palette = Bytes::makei(1024, i => {
+    let c = i % 4
+    if c == 3 {
+      b'\xff'
+    } else {
+      (((i / 4) * (5 + c * 2) + 7 * c) & 255).to_byte()
+    }
+  })
+  for format in ["bmp", "tga", "sunrast", "tiff"] {
+    let encoded = encode_image(format, "pal8", 4, 4, indices, palette=palette)
+    let (info, decoded) = if format == "tga" {
+      decode_image_as(encoded, "tga")
+    } else {
+      decode(encoded)
+    }
+    guard info is {
+      "format": String(found),
+      "pixel_format": String(pf),
+      ..
+    } else {
+      fail("unexpected pal8 info")
+    }
+    assert_eq(found, format)
+    assert_eq(pf, "pal8")
+    let bytes = decoded.to_owned()
+    assert_eq(bytes.length(), 16 + 1024)
+    assert_eq(bytes[:16].to_owned(), indices)
+  }
+  for format in ["bmp", "tga", "sunrast", "tiff"] {
+    try {
+      ignore(encode_image(format, "pal8", 4, 4, indices))
+    } catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected missing palette rejection for " + format)
+    }
+  }
+}

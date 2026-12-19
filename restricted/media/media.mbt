@@ -148,6 +148,7 @@ pub fn encode_image(
   dpi~ : Int32 = 72,
   software~ : String = "",
   rle~ : Bool = true,
+  palette~ : Bytes = b"",
 ) -> Bytes raise {
   match format {
     "png" =>
@@ -174,7 +175,10 @@ pub fn encode_image(
           quality=quality,
         ),
       )
-    "bmp" => require(@encoder.av_bmp_encode(data, width, height, pixel_format))
+    "bmp" =>
+      require(
+        @encoder.av_bmp_encode(data, width, height, pixel_format, palette=palette),
+      )
     "pcx" =>
       require(
         @encoder.av_pcx_encode(width, height, data[:], format=pixel_format),
@@ -190,7 +194,7 @@ pub fn encode_image(
             width,
             height,
             pix_fmt: pixel_format,
-            palette: b"",
+            palette: palette,
             data,
           },
           rle=rle,
@@ -203,7 +207,7 @@ pub fn encode_image(
             width,
             height,
             pix_fmt: pixel_format,
-            palette: b"",
+            palette: palette,
             data,
           },
           rle=rle,
@@ -229,7 +233,7 @@ pub fn encode_image(
             width,
             height,
             pix_fmt: pixel_format,
-            palette: b"",
+            palette: palette,
             data,
           },
           compression=if compression == "" { "packbits" } else { compression },
