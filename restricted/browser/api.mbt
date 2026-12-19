@@ -1755,6 +1755,13 @@ pub fn ff_mkv_pcm_to_caf(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_mkv_pcm_to_mov")
+pub fn ff_mkv_pcm_to_mov(data : String) -> String {
+  tool_output(@media.mkv_pcm_to_mov(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wma_to_wav")
 pub fn ff_wma_to_wav(data : String) -> String {
   tool_output(@media.wma_to_wav(media_bytes(data))) catch {

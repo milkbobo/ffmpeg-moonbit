@@ -349,6 +349,33 @@ pub fn mkv_pcm_to_wav(data : Bytes) -> Bytes raise {
 /// samples become signed 8-bit CAF samples, and IEEE float32/float64 stays
 /// little-endian float LPCM.
 pub fn mkv_pcm_to_caf(data : Bytes) -> Bytes raise {
+  let (rate, channels, bits, is_float, little, raw) = mkv_pcm_parts(data)
+  let flags = if is_float {
+    3
+  } else if little {
+    2
+  } else {
+    0
+  }
+  let converted = if !is_float && bits == 8 {
+    let out : Array[Byte] = Array(capacity=raw.length())
+    for b in raw {
+      out.push((b.to_int() ^ 0x80).to_byte())
+    }
+    Bytes::from_array(out)
+  } else {
+    raw
+  }
+  caf_lpcm_document(rate, channels, bits, flags, converted)
+}
+
+///|
+/// Parse a Matroska PCM track (`A_PCM/INT/LIT`, `A_PCM/INT/BIG` or
+/// `A_PCM/FLOAT/IEEE`) into its parameters and concatenated sample payload,
+/// rejecting non-PCM tracks, unsupported bit depths and incomplete samples.
+fn mkv_pcm_parts(
+  data : Bytes,
+) -> (Int, Int, Int, Bool, Bool, Bytes) raise {
   let (track, frames) = mkv_audio_track_and_frames(data)
   let codec_id = track.codec_id
   let is_float = codec_id == "A_PCM/FLOAT/IEEE"
@@ -384,24 +411,49 @@ pub fn mkv_pcm_to_caf(data : Bytes) -> Bytes raise {
   guard raw_list.length() > 0 && raw_list.length() % stride == 0 else {
     fail("restricted: Matroska PCM track has incomplete samples")
   }
-  let raw = Bytes::from_array(raw_list)
-  let flags = if is_float {
-    3
-  } else if little {
-    2
-  } else {
-    0
+  (
+    track.sample_rate,
+    track.channels,
+    bits,
+    is_float,
+    little,
+    Bytes::from_array(raw_list),
+  )
+}
+
+///|
+/// Extract the PCM audio track of a Matroska/WebM file (`A_PCM/INT/LIT`,
+/// `A_PCM/INT/BIG` or `A_PCM/FLOAT/IEEE`) as a complete QuickTime MOV file
+/// without re-encoding: mono/stereo integer 8/16/24/32-bit and IEEE
+/// float32/float64 samples are written into the matching MOV PCM sample
+/// entry (`raw `, `sowt`/`twos`, `in24`/`in32`, `fl32`/`fl64`).
+pub fn mkv_pcm_to_mov(data : Bytes) -> Bytes raise {
+  let (rate, channels, bits, is_float, little, raw) = mkv_pcm_parts(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: Matroska PCM to MOV supports mono or stereo")
   }
-  let converted = if !is_float && bits == 8 {
-    let out : Array[Byte] = Array(capacity=raw.length())
-    for b in raw {
-      out.push((b.to_int() ^ 0x80).to_byte())
+  let sample_bytes = bits / 8
+  let frame_bytes = channels * sample_bytes
+  let (format, converted) = if is_float {
+    let format = if bits == 32 { "fl32" } else { "fl64" }
+    (format, mov_reverse_sample_bytes(raw, sample_bytes))
+  } else if bits == 8 {
+    ("raw ", raw)
+  } else if bits == 16 {
+    (if little { "sowt" } else { "twos" }, raw)
+  } else {
+    let format = if bits == 24 { "in24" } else { "in32" }
+    let converted = if little {
+      mov_reverse_sample_bytes(raw, sample_bytes)
+    } else {
+      raw
     }
-    Bytes::from_array(out)
-  } else {
-    raw
+    (format, converted)
   }
-  caf_lpcm_document(track.sample_rate, track.channels, bits, flags, converted)
+  let total_frames = (converted.length() / frame_bytes).to_int64()
+  @format_encode.mp4_pcm_document(
+    format, channels, rate, frame_bytes, total_frames, converted,
+  )
 }
 ///|
 fn mkv_tta_push_le16(out : Array[Byte], v : Int) -> Unit {
