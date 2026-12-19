@@ -164,6 +164,7 @@ pub struct Mpeg4Decoder {
   priv mut quant_precision : Int
   priv mut time_increment_bits : Int
   priv mut framerate_num : Int
+  priv mut fixed_vop_time_increment : Int
   priv mut progressive_sequence : Bool
   priv mut mpeg_quant : Bool
   priv mut quarter_sample : Bool
@@ -241,6 +242,7 @@ pub fn Mpeg4Decoder::new() -> Mpeg4Decoder {
     quant_precision: 5,
     time_increment_bits: 4,
     framerate_num: 0,
+    fixed_vop_time_increment: 0,
     progressive_sequence: true,
     mpeg_quant: false,
     quarter_sample: false,
@@ -300,6 +302,76 @@ pub fn Mpeg4Decoder::error_count(self : Mpeg4Decoder) -> Int {
 }
 
 ///|
+/// Probe VOL dimensions and frame rate (resolution / frame period) without
+/// decoding a frame. Falls back to the smallest positive VOP time delta
+/// when the VOL does not set `fixed_vop_rate`.
+pub fn Mpeg4Decoder::probe_stream(
+  self : Mpeg4Decoder,
+  data : Bytes,
+) -> (Int, Int, Int, Int) {
+  ignore(self.scan(data, false))
+  if self.errors != 0 || self.width <= 0 || self.height <= 0 {
+    return (0, 0, 0, 0)
+  }
+  if self.fixed_vop_time_increment > 0 {
+    return (
+      self.width,
+      self.height,
+      self.framerate_num,
+      self.fixed_vop_time_increment,
+    )
+  }
+  let times : Array[Int] = []
+  let n = data.length()
+  let mut i = 0
+  while i + 4 <= n && times.length() < 8 {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 &&
+      data[i + 3].to_int() == 0xb6 {
+      let gb = M4Bits::new_at(data, i + 4)
+      let pict_type = gb.bits(2)
+      if pict_type != 3 {
+        let mut time_incr = 0
+        let mut ok = true
+        while gb.bit() != 0 {
+          time_incr += 1
+          if time_incr > 64 {
+            ok = false
+            break
+          }
+        }
+        if ok {
+          ignore(gb.bit())
+          let bits = if self.time_increment_bits > 0 {
+            self.time_increment_bits
+          } else {
+            1
+          }
+          let time_increment = gb.bits(bits)
+          times.push(time_incr * self.framerate_num + time_increment)
+        }
+      }
+    }
+    i += 1
+  }
+  let mut best = 0
+  for a in 0..<times.length() {
+    for b in (a + 1)..<times.length() {
+      let diff = if times[b] > times[a] {
+        times[b] - times[a]
+      } else {
+        times[a] - times[b]
+      }
+      if diff > 0 && (best == 0 || diff < best) {
+        best = diff
+      }
+    }
+  }
+  (self.width, self.height, self.framerate_num, best)
+}
+
+///|
 pub fn Mpeg4Decoder::reset(self : Mpeg4Decoder) -> Unit {
   self.errors = 0
   self.width = 0
@@ -310,6 +382,7 @@ pub fn Mpeg4Decoder::reset(self : Mpeg4Decoder) -> Unit {
   self.quant_precision = 5
   self.time_increment_bits = 4
   self.framerate_num = 0
+  self.fixed_vop_time_increment = 0
   self.mpeg_quant = false
   self.low_delay = false
   self.last_pic = None
@@ -434,7 +507,9 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
   self.time_increment_bits = if bits < 1 { 1 } else { bits }
   ignore(gb.bit()) // marker before fixed_vop_rate
   if gb.bit() != 0 {
-    ignore(gb.bits(self.time_increment_bits))
+    self.fixed_vop_time_increment = gb.bits(self.time_increment_bits)
+  } else {
+    self.fixed_vop_time_increment = 0
   }
   // RECT shape fields.
   ignore(gb.bit()) // marker

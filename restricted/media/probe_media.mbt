@@ -635,6 +635,32 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       ),
     )
   }
+  if bytes.length() >= 8 &&
+    bytes[0].to_int() == 0 &&
+    bytes[1].to_int() == 0 &&
+    bytes[2].to_int() == 1 {
+    let first = bytes[3].to_int()
+    let first_ok = (first >= 0x20 && first <= 0x2f) ||
+      first == 0xb0 || first == 0xb1 || first == 0xb2 ||
+      first == 0xb3 || first == 0xb5 || first == 0xb6
+    if first_ok && mpeg4_find_vop(bytes, 0) >= 0 {
+      let decoder = @mpeg4.Mpeg4Decoder::new()
+      let (w, h, fr_num, fr_den) = decoder.probe_stream(bytes)
+      if w > 0 && h > 0 && fr_num > 0 && fr_den > 0 {
+        return Some(
+          probe_video_envelope(
+            "m4v",
+            "mpeg4",
+            w,
+            h,
+            "yuv420p",
+            0.0,
+            probe_rational(fr_num.to_int64(), fr_den.to_int64()),
+          ),
+        )
+      }
+    }
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),

@@ -153,3 +153,48 @@ test "MPEG-4 raw stream follows GOP headers across packets" {
     assert_eq(md5_hex(frames[i]), expected[i])
   }
 }
+
+
+///|
+test "MPEG-4 raw stream probe reports dimensions and frame rate" {
+  let data = @base64.decode(mpeg4_video_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 fixture base64")
+  }
+  guard probe_media(data) is Some(env) else { fail("m4v probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"m4v\""))
+  assert_true(text.contains("\"codec_type\":\"video\""))
+  assert_true(text.contains("\"codec_name\":\"mpeg4\""))
+  assert_true(text.contains("\"width\":32"))
+  assert_true(text.contains("\"height\":32"))
+  assert_true(text.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(text.contains("\"r_frame_rate\":\"25/1\""))
+  guard env is {
+    "probe": { "format": { "duration": Number(dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("m4v probe missing duration")
+  }
+  assert_true(dur == 0.0)
+
+  let qpel = @base64.decode(mpeg4_qpel_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 qpel fixture base64")
+  }
+  guard probe_media(qpel) is Some(qenv) else {
+    fail("m4v qpel probe none")
+  }
+  let qtext = qenv.stringify()
+  assert_true(qtext.contains("\"width\":64"))
+  assert_true(qtext.contains("\"height\":48"))
+  assert_true(qtext.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(qtext.contains("\"r_frame_rate\":\"10/1\""))
+
+  match probe_media(data[:32].to_owned()) {
+    Some(_) => fail("truncated m4v accepted")
+    None => ()
+  }
+  match probe_media(b"junk") {
+    Some(_) => fail("junk accepted as m4v")
+    None => ()
+  }
+}
