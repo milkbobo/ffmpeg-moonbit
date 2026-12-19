@@ -465,6 +465,137 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       None => return None
     }
   }
+  if bytes.length() >= 12 &&
+    bytes.has_prefix(b"RIFF") &&
+    avi_tag_is(bytes, 8, "AVI ") {
+    let track = avi_find_video_track(bytes) catch { _ => return None }
+    let scale = track.scale
+    let rate = track.rate
+    if scale <= 0 || rate <= 0 {
+      return None
+    }
+    let units = if track.length > 0 {
+      track.length.to_double()
+    } else {
+      track.frames.length().to_double()
+    }
+    let duration = units * scale.to_double() / rate.to_double()
+    let pix_fmt = probe_avi_pix_fmt(track, bytes)
+    return Some(
+      probe_video_envelope(
+        "avi",
+        track.codec,
+        track.width,
+        track.height,
+        pix_fmt,
+        duration,
+        probe_rational(rate.to_int64(), scale.to_int64()),
+      ),
+    )
+  }
+  if bytes.length() >= 8 {
+    let top_tag = mov_tag(bytes, 4)
+    if top_tag == "ftyp" ||
+      top_tag == "moov" ||
+      top_tag == "mdat" ||
+      top_tag == "free" ||
+      top_tag == "skip" ||
+      top_tag == "wide" {
+      let track = mov_find_video_track(bytes) catch { _ => return None }
+      if track.timescale <= 0 || track.sample_delta <= 0 {
+        return None
+      }
+      let duration = if track.duration > 0L {
+        track.duration.to_double() / track.timescale.to_double()
+      } else {
+        track.samples.length().to_double() *
+        track.sample_delta.to_double() /
+        track.timescale.to_double()
+      }
+      let pix_fmt = probe_mov_pix_fmt(track, bytes)
+      return Some(
+        probe_video_envelope(
+          "mov,mp4,m4a,3gp,3g2,mj2",
+          track.codec,
+          track.width,
+          track.height,
+          pix_fmt,
+          duration,
+          probe_rational(
+            track.timescale.to_int64(),
+            track.sample_delta.to_int64(),
+          ),
+        ),
+      )
+    }
+  }
+  if bytes.length() >= 9 && bytes.has_prefix(b"FLV") {
+    match flv_probe_info(bytes) {
+      Some(info) =>
+        return Some(
+          probe_video_envelope(
+            "flv",
+            info.codec,
+            info.width,
+            info.height,
+            info.pix_fmt,
+            info.duration,
+            probe_fps_rational(info.framerate),
+          ),
+        )
+      None => return None
+    }
+  }
+  if bytes.length() >= 4 && bytes.has_prefix(b".RMF") {
+    let track = rm_parse_video_header(bytes) catch { _ => return None }
+    return Some(
+      probe_video_envelope(
+        "rm",
+        track.codec,
+        track.width,
+        track.height,
+        "yuv420p",
+        track.duration_ms.to_double() / 1000.0,
+        probe_fps_from_fixed16(track.fps_fixed),
+      ),
+    )
+  }
+  if bytes.length() >= 480 &&
+    bytes[0] == b'\x1f' &&
+    bytes[1] == b'\x07' &&
+    bytes[2] == b'\x00' {
+    let info = match dv_header_info(bytes, 0) {
+      Some(value) => value
+      None => return None
+    }
+    if bytes.length() < info.frame_size {
+      return None
+    }
+    let frames = bytes.length() / info.frame_size
+    if frames <= 0 {
+      return None
+    }
+    let frame_duration = if info.pal {
+      1.0 / 25.0
+    } else {
+      1001.0 / 30000.0
+    }
+    return Some(
+      probe_video_envelope(
+        "dv",
+        "dvvideo",
+        info.width,
+        info.height,
+        info.pix_fmt,
+        frames.to_double() * frame_duration,
+        if info.pal {
+          "25/1"
+        } else {
+          "30000/1001"
+        },
+      ),
+    )
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),
@@ -729,4 +860,133 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     Err(_) => ()
   }
   None
+}
+
+///|
+fn probe_gcd(a : Int64, b : Int64) -> Int64 {
+  let mut x = a
+  let mut y = b
+  while y != 0L {
+    let t = x % y
+    x = y
+    y = t
+  }
+  if x < 0L {
+    -x
+  } else {
+    x
+  }
+}
+
+///|
+fn probe_rational(num : Int64, den : Int64) -> String {
+  if num <= 0L || den <= 0L {
+    return "0/1"
+  }
+  let g = probe_gcd(num, den)
+  "\{num / g}/\{den / g}"
+}
+
+///|
+fn probe_fps_rational(fps : Double) -> String {
+  if fps <= 0.0 {
+    return "0/1"
+  }
+  let rounded = (fps + 0.5).floor()
+  if (fps - rounded).abs() < 0.0005 {
+    return "\{rounded.to_int()}/1"
+  }
+  let ntsc = fps * 1001.0 / 1000.0
+  let n = (ntsc + 0.5).floor()
+  if (ntsc - n).abs() < 0.001 && n > 0.0 {
+    return "\{(n.to_int() * 1000)}/1001"
+  }
+  probe_rational(((fps * 1000.0) + 0.5).floor().to_int().to_int64(), 1000L)
+}
+
+///|
+fn probe_fps_from_fixed16(fixed : Int) -> String {
+  if fixed <= 0 {
+    return "0/1"
+  }
+  let hi = (fixed >> 16) & 0xffff
+  let lo = fixed & 0xffff
+  probe_fps_rational(hi.to_double() + lo.to_double() / 65536.0)
+}
+
+///|
+fn probe_avi_pix_fmt(track : AviVideoTrack, data : Bytes) -> String {
+  if track.codec == "msrle" {
+    "pal8"
+  } else if track.codec == "tscc" {
+    if track.bpp == 8 {
+      "pal8"
+    } else if track.bpp == 16 {
+      "rgb555le"
+    } else if track.bpp == 24 {
+      "bgr24"
+    } else if track.bpp == 32 {
+      "bgr0"
+    } else {
+      "rgb24"
+    }
+  } else if track.codec == "vp3" ||
+    track.codec == "msmpeg4v1" ||
+    track.codec == "mpeg4" {
+    "yuv420p"
+  } else if track.codec == "dvvideo" {
+    let (off, _) = track.frames[0]
+    match dv_header_info(data, off) {
+      Some(info) => info.pix_fmt
+      None => ""
+    }
+  } else {
+    ""
+  }
+}
+
+///|
+fn probe_mov_pix_fmt(track : MovVideoTrack, data : Bytes) -> String {
+  if track.codec == "qtrle" {
+    if track.depth == 1 ||
+      track.depth == 2 ||
+      track.depth == 4 ||
+      track.depth == 8 ||
+      track.depth == 33 ||
+      track.depth == 34 ||
+      track.depth == 36 ||
+      track.depth == 40 {
+      "pal8"
+    } else if track.depth == 16 {
+      "rgb555be"
+    } else if track.depth == 24 {
+      "rgb24"
+    } else if track.depth == 32 {
+      "bgra"
+    } else {
+      "rgb24"
+    }
+  } else if track.codec == "cinepak" {
+    "rgb24"
+  } else if track.codec == "msvideo1" || track.codec == "rpza" {
+    "rgb555le"
+  } else if track.codec == "smc" {
+    "pal8"
+  } else if track.codec == "8bps" {
+    "bgr24"
+  } else if track.codec == "mpeg4" {
+    "yuv420p"
+  } else if track.codec == "dvvideo" {
+    if track.samples.length() > 0 {
+      let (off, _) = track.samples[0]
+      match dv_header_info(data, off) {
+        Some(info) => info.pix_fmt
+        None => ""
+      }
+    } else {
+      ""
+    }
+  } else {
+    ""
+  }
 }

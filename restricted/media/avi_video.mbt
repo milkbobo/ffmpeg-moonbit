@@ -15,6 +15,9 @@ priv struct AviStreamInfo {
   height : Int
   bpp : Int
   palette : Bytes?
+  scale : Int
+  rate : Int
+  length : Int
 }
 
 ///|
@@ -25,6 +28,9 @@ priv struct AviVideoTrack {
   bpp : Int
   palette : Bytes?
   frames : Array[(Int, Int)]
+  scale : Int
+  rate : Int
+  length : Int
 }
 
 ///|
@@ -155,6 +161,9 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
   let mut is_video = false
   let mut strf_body = -1
   let mut strf_size = 0
+  let mut scale = 0
+  let mut rate = 0
+  let mut length = 0
   let mut pos = start
   while pos + 8 <= end {
     guard avi_has(data, pos, 8) else {
@@ -170,6 +179,9 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
         fail("restricted: truncated AVI strh chunk")
       }
       is_video = avi_tag_is(data, body, "vids")
+      scale = avi_u32(data, body + 20)
+      rate = avi_u32(data, body + 24)
+      length = avi_u32(data, body + 32)
     } else if avi_tag_is(data, pos, "strf") {
       strf_body = body
       strf_size = size
@@ -177,7 +189,17 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
     pos = body + size + (size & 1)
   }
   if !is_video || strf_body < 0 {
-    return { is_video, codec: "", width: 0, height: 0, bpp: 0, palette: None }
+    return {
+      is_video,
+      codec: "",
+      width: 0,
+      height: 0,
+      bpp: 0,
+      palette: None,
+      scale: 0,
+      rate: 0,
+      length: 0,
+    }
   }
   guard strf_size >= 40 else {
     fail("restricted: truncated AVI strf chunk")
@@ -194,7 +216,7 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
     b""
   }
   let palette = avi_palette_from_extra(extra, bpp)
-  { is_video, codec, width, height, bpp, palette }
+  { is_video, codec, width, height, bpp, palette, scale, rate, length }
 }
 
 ///|
@@ -397,6 +419,9 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
     bpp: stream.bpp,
     palette: stream.palette,
     frames,
+    scale: stream.scale,
+    rate: stream.rate,
+    length: stream.length,
   }
 }
 

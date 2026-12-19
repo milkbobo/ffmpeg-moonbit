@@ -14,6 +14,8 @@ priv struct RmVideoInfo {
   height : Int
   extra : Bytes
   packets_start : Int
+  duration_ms : Int
+  fps_fixed : Int
 }
 
 ///|
@@ -72,6 +74,8 @@ fn rm_parse_video_header(data : Bytes) -> RmVideoInfo raise {
   let mut data_off = 0
   let mut info : RmVideoInfo? = None
   let mut saw_video = false
+  let mut duration_ms = 0
+  let mut max_stream_duration_ms = 0
   let mut data_chunk_start = -1
   let mut data_ver = 0
   while pos + 10 <= data.length() {
@@ -88,6 +92,7 @@ fn rm_parse_video_header(data : Bytes) -> RmVideoInfo raise {
         fail("restricted: truncated RealMedia PROP chunk")
       }
       pos += 20
+      duration_ms = rm_u32be(data, pos)
       pos += 4 // duration
       pos += 4 // preroll
       if ver == 0 {
@@ -114,6 +119,10 @@ fn rm_parse_video_header(data : Bytes) -> RmVideoInfo raise {
       }
       let bound = chunk_start + size
       let stream_number = rm_u16(data, pos)
+      let stream_duration = rm_u32be(data, pos + 26)
+      if stream_duration > max_stream_duration_ms {
+        max_stream_duration_ms = stream_duration
+      }
       pos += 30 // stream number + bitrate/times/duration fields
       pos = rm_str8(data, pos) // title
       pos = rm_str8(data, pos) // mime type
@@ -144,6 +153,7 @@ fn rm_parse_video_header(data : Bytes) -> RmVideoInfo raise {
           if codec != "" {
             let width = rm_u16(data, pos + 12)
             let height = rm_u16(data, pos + 14)
+            let fps_fixed = rm_u32be(data, pos + 22)
             let extra = data[pos + 26:pos + codec_size].to_owned()
             if codec == "rv10" || codec == "rv20" {
               guard extra.length() >= 8 else {
@@ -164,6 +174,8 @@ fn rm_parse_video_header(data : Bytes) -> RmVideoInfo raise {
               height,
               extra,
               packets_start: 0,
+              duration_ms,
+              fps_fixed,
             })
           }
         }
@@ -209,7 +221,15 @@ fn rm_parse_video_header(data : Bytes) -> RmVideoInfo raise {
   guard packets_start >= 0 && packets_start <= data.length() else {
     fail("restricted: invalid RealMedia DATA packet offset")
   }
-  { ..track, packets_start }
+  {
+    ..track,
+    packets_start,
+    duration_ms: if max_stream_duration_ms > 0 {
+      max_stream_duration_ms
+    } else {
+      track.duration_ms
+    },
+  }
 }
 
 ///|

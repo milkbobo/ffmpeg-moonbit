@@ -421,6 +421,58 @@ fn mov_video_samples(
 }
 
 ///|
+/// Parse `mdhd` timing: `(timescale, duration_in_media_units)`.
+fn mov_parse_mdhd(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> (Int, Int64) raise {
+  guard start >= 0 && start + 20 <= end else {
+    fail("restricted: truncated MP4 mdhd box")
+  }
+  let version = data[start].to_int()
+  if version == 0 {
+    let timescale = mov_be32(data, start + 12)
+    let duration = mov_be32u(data, start + 16).to_int64()
+    guard timescale > 0 else {
+      fail("restricted: invalid MP4 mdhd timescale")
+    }
+    (timescale, duration)
+  } else if version == 1 {
+    guard start + 32 <= end else {
+      fail("restricted: truncated MP4 mdhd box")
+    }
+    let timescale = mov_be32(data, start + 20)
+    let duration = mov_be64(data, start + 24)
+    guard timescale > 0 else {
+      fail("restricted: invalid MP4 mdhd timescale")
+    }
+    (timescale, duration)
+  } else {
+    fail("restricted: unsupported MP4 mdhd version")
+  }
+}
+
+///|
+/// First sample delta of an `stts` box (constant frame rate assumption).
+fn mov_parse_stts_delta(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Int raise {
+  guard start >= 0 && start + 16 <= end else {
+    fail("restricted: truncated MP4 stts box")
+  }
+  let count = mov_be32u(data, start + 4)
+  guard count > 0U else { fail("restricted: empty MP4 stts box") }
+  let delta = mov_be32u(data, start + 12).reinterpret_as_int()
+  guard delta > 0 else {
+    fail("restricted: invalid MP4 stts sample delta")
+  }
+  delta
+}
+
+///|
 /// A video track resolved from a single MP4/MOV file.
 priv struct MovVideoTrack {
   codec : String
@@ -430,6 +482,9 @@ priv struct MovVideoTrack {
   palette : Bytes?
   extradata : Bytes?
   samples : Array[(Int, Int)]
+  timescale : Int
+  duration : Int64
+  sample_delta : Int
 }
 
 ///|
@@ -498,6 +553,18 @@ fn mov_find_video_track(data : Bytes) -> MovVideoTrack raise {
                       guard !samples.is_empty() else {
                         fail("restricted: MP4 video track has no samples")
                       }
+                      let (timescale, duration) = match mov_child(
+                        data, md.0, md.1, "mdhd",
+                      ) {
+                        Some(v) => mov_parse_mdhd(data, v.0, v.1)
+                        None => (0, 0L)
+                      }
+                      let sample_delta = match mov_child(
+                        data, sb.0, sb.1, "stts",
+                      ) {
+                        Some(v) => mov_parse_stts_delta(data, v.0, v.1)
+                        None => 0
+                      }
                       let extradata = if codec == "mpeg4" {
                         mov_video_mpeg4_extradata(data, sd.0, sd.1)
                       } else {
@@ -511,6 +578,9 @@ fn mov_find_video_track(data : Bytes) -> MovVideoTrack raise {
                         palette,
                         extradata,
                         samples,
+                        timescale,
+                        duration,
+                        sample_delta,
                       }
                     }
                     None => ()

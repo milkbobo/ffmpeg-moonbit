@@ -33,6 +33,89 @@ fn dv_raw_frame_size(data : Bytes, off : Int) -> Int {
 }
 
 ///|
+/// DV frame header geometry and rate class (matching `ff_dv_frame_profile`).
+priv struct DvHeaderInfo {
+  frame_size : Int
+  width : Int
+  height : Int
+  pix_fmt : String
+  pal : Bool
+}
+
+///|
+/// Select the DV profile from frame header bytes for probing.
+fn dv_header_info(data : Bytes, off : Int) -> DvHeaderInfo? {
+  if off < 0 || off + 80 * 6 > data.length() {
+    return None
+  }
+  let hdr = data[off + 3].to_int()
+  let vaux = data[off + 80 * 5 + 48 + 3].to_int()
+  let dsf = (hdr >> 7) & 1
+  let stype = vaux & 0x1F
+  let pal_flag = (vaux & 0x20) != 0
+  let available = data.length() - off
+  if dsf == 1 && stype == 0 && (data[off + 4].to_int() & 0x07) != 0 {
+    return Some({
+      frame_size: 144000,
+      width: 720,
+      height: 576,
+      pix_fmt: "yuv411p",
+      pal: true,
+    })
+  }
+  if dsf == 0 &&
+    pal_flag &&
+    stype == 0 &&
+    available == 144000 {
+    return Some({
+      frame_size: 144000,
+      width: 720,
+      height: 576,
+      pix_fmt: "yuv420p",
+      pal: true,
+    })
+  }
+  for entry in [
+    (0, 0x0, 120000, 720, 480, "yuv411p"),
+    (1, 0x0, 144000, 720, 576, "yuv420p"),
+    (1, 0x0, 144000, 720, 576, "yuv411p"),
+    (0, 0x4, 240000, 720, 480, "yuv422p"),
+    (1, 0x4, 288000, 720, 576, "yuv422p"),
+    (0, 0x14, 480000, 1280, 1080, "yuv422p"),
+    (1, 0x14, 576000, 1440, 1080, "yuv422p"),
+    (0, 0x18, 240000, 960, 720, "yuv422p"),
+    (1, 0x18, 288000, 960, 720, "yuv422p"),
+    (1, 0x1, 144000, 720, 576, "yuv420p"),
+  ] {
+    let (pdsf, pstype, psize, pwidth, pheight, ppix) = entry
+    if dsf == pdsf && stype == pstype {
+      return Some({
+        frame_size: psize,
+        width: pwidth,
+        height: pheight,
+        pix_fmt: ppix,
+        pal: pdsf == 1,
+      })
+    }
+  }
+  if (hdr & 0x7f) == 0x3f && vaux == 0xff {
+    let (psize, pwidth, pheight, ppix) = if dsf == 0 {
+      (120000, 720, 480, "yuv411p")
+    } else {
+      (144000, 720, 576, "yuv420p")
+    }
+    return Some({
+      frame_size: psize,
+      width: pwidth,
+      height: pheight,
+      pix_fmt: ppix,
+      pal: dsf == 1,
+    })
+  }
+  None
+}
+
+///|
 /// Decode every complete DV frame of a raw `.dv` elementary stream. Returns
 /// the summary (`format`, `codec`, `width`, `height`, `pixel_format`,
 /// `frame_count`) and packed planar decoded frames (yuv411p, yuv420p or

@@ -944,3 +944,110 @@ test "encode_image accepts pal8 palette for BMP, TGA, SunRaster and TIFF" {
     }
   }
 }
+
+///|
+test "video probes: AVI, MP4/MOV, FLV, RM and raw DV containers" {
+  let avi = @base64.decode(avi_msrle4_b64) catch {
+    _ => fail("invalid AVI fixture base64")
+  }
+  guard probe_media(avi) is Some(env_avi) else { fail("AVI probe none") }
+  let text_avi = env_avi.stringify()
+  assert_true(text_avi.contains("\"format_name\":\"avi\""))
+  assert_true(text_avi.contains("\"codec_name\":\"msrle\""))
+  assert_true(text_avi.contains("\"width\":8"))
+  assert_true(text_avi.contains("\"height\":4"))
+  assert_true(text_avi.contains("\"pix_fmt\":\"pal8\""))
+  assert_true(text_avi.contains("\"r_frame_rate\":\"10/1\""))
+  guard env_avi is {
+    "probe": { "format": { "duration": Number(avi_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("AVI probe missing duration")
+  }
+  assert_true((avi_dur - 0.2).abs() < 0.000001)
+
+  let mov = @base64.decode(tiny_mov_qtrle_b64) catch {
+    _ => fail("invalid MOV fixture base64")
+  }
+  guard probe_media(mov) is Some(env_mov) else { fail("MOV probe none") }
+  let text_mov = env_mov.stringify()
+  assert_true(text_mov.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text_mov.contains("\"codec_name\":\"qtrle\""))
+  assert_true(text_mov.contains("\"width\":16"))
+  assert_true(text_mov.contains("\"height\":16"))
+  assert_true(text_mov.contains("\"pix_fmt\":\"rgb24\""))
+  assert_true(text_mov.contains("\"r_frame_rate\":\"10/1\""))
+
+  let flv = @base64.decode(flv_screen1_fixture_b64) catch {
+    _ => fail("invalid FLV fixture base64")
+  }
+  guard probe_media(flv) is Some(env_flv) else { fail("FLV probe none") }
+  let text_flv = env_flv.stringify()
+  assert_true(text_flv.contains("\"format_name\":\"flv\""))
+  assert_true(text_flv.contains("\"codec_name\":\"flashsv\""))
+  assert_true(text_flv.contains("\"width\":32"))
+  assert_true(text_flv.contains("\"height\":32"))
+  assert_true(text_flv.contains("\"pix_fmt\":\"bgr24\""))
+  assert_true(text_flv.contains("\"r_frame_rate\":\"25/1\""))
+  guard env_flv is {
+    "probe": { "format": { "duration": Number(flv_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("FLV probe missing duration")
+  }
+  assert_true(flv_dur > 0.0)
+
+  let rm = @base64.decode(tiny_rm_rv20_b64) catch {
+    _ => fail("invalid RM fixture base64")
+  }
+  guard probe_media(rm) is Some(env_rm) else { fail("RM probe none") }
+  let text_rm = env_rm.stringify()
+  assert_true(text_rm.contains("\"format_name\":\"rm\""))
+  assert_true(text_rm.contains("\"codec_name\":\"rv20\""))
+  assert_true(text_rm.contains("\"width\":32"))
+  assert_true(text_rm.contains("\"height\":24"))
+  assert_true(text_rm.contains("\"pix_fmt\":\"yuv420p\""))
+
+  let dv_buf = dv_wire_test_frame(0).to_array()
+  dv_buf[0] = b'\x1f'
+  dv_buf[1] = b'\x07'
+  dv_buf[2] = b'\x00'
+  let dv = Bytes::from_array(dv_buf)
+  guard probe_media(dv) is Some(env_dv) else { fail("DV probe none") }
+  let text_dv = env_dv.stringify()
+  assert_true(text_dv.contains("\"format_name\":\"dv\""))
+  assert_true(text_dv.contains("\"codec_name\":\"dvvideo\""))
+  assert_true(text_dv.contains("\"width\":720"))
+  assert_true(text_dv.contains("\"height\":480"))
+  assert_true(text_dv.contains("\"pix_fmt\":\"yuv411p\""))
+  assert_true(text_dv.contains("\"r_frame_rate\":\"30000/1001\""))
+  guard env_dv is {
+    "probe": { "format": { "duration": Number(dv_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("DV probe missing duration")
+  }
+  assert_true((dv_dur - 1001.0 / 30000.0).abs() < 0.000000001)
+
+  // Truncated container headers must not be probed as valid streams.
+  match probe_media(avi[:32].to_owned()) {
+    Some(_) => fail("truncated AVI accepted")
+    None => ()
+  }
+  match probe_media(mov[:32].to_owned()) {
+    Some(_) => fail("truncated MOV accepted")
+    None => ()
+  }
+  match probe_media(flv[:32].to_owned()) {
+    Some(_) => fail("truncated FLV accepted")
+    None => ()
+  }
+  match probe_media(rm[:32].to_owned()) {
+    Some(_) => fail("truncated RM accepted")
+    None => ()
+  }
+  match probe_media(dv[:500].to_owned()) {
+    Some(_) => fail("truncated DV accepted")
+    None => ()
+  }
+}
