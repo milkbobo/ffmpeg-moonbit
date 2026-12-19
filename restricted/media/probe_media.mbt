@@ -403,6 +403,48 @@ fn probe_mkv_video(bytes : Bytes) -> Json? {
 }
 
 ///|
+/// Audio codec name for an MP4/MOV audio sample entry, or None when the
+/// codec is not one of the probed entries. `mp4a` resolves `esds` object
+/// types (`aac` by default; MP3/AC3/E-AC3/DTS/Vorbis named); `sowt`/`twos`
+/// with 8-bit samples are signed PCM (`pcm_s8`). WAV-tag sample entries
+/// (`ms..`/`TS..`) use the shared fallback table.
+fn mov_probe_audio_codec(
+  format : String,
+  bits : Int,
+  codec_id : String,
+) -> String? {
+  let wav = @format_shared.mov_wav_fallback_codec(format)
+  if wav != "" {
+    return Some(wav)
+  }
+  match format {
+    "alac" => Some("alac")
+    "ima4" => Some("adpcm_ima_qt")
+    "mp4a" => Some(if codec_id != "" { codec_id } else { "aac" })
+    "sowt" => Some(if bits <= 8 { "pcm_s8" } else { "pcm_s16le" })
+    "twos" => Some(if bits <= 8 { "pcm_s8" } else { "pcm_s16be" })
+    "raw " => Some("pcm_u8")
+    "alaw" => Some("pcm_alaw")
+    "ulaw" => Some("pcm_mulaw")
+    "in24" => Some("pcm_s24be")
+    "in32" => Some("pcm_s32be")
+    "fl32" => Some("pcm_f32be")
+    "fl64" => Some("pcm_f64be")
+    "ac-3" => Some("ac3")
+    "ec-3" => Some("eac3")
+    ".mp3" | "mp3 " => Some("mp3")
+    "Opus" => Some("opus")
+    "fLaC" => Some("flac")
+    "dtsc" | "dtsh" | "dtsl" | "dtse" | "DTS " => Some("dts")
+    "mlpa" => Some("truehd")
+    "agsm" => Some("gsm")
+    "MAC3" => Some("mace3")
+    "MAC6" => Some("mace6")
+    _ => None
+  }
+}
+
+///|
 pub fn probe_media(bytes : Bytes) -> Json? {
   if bytes.length() >= 4 &&
     bytes[0] == b'\x1a' &&
@@ -717,53 +759,54 @@ pub fn probe_media(bytes : Bytes) -> Json? {
           }
         None => ()
       }
-      let audio = mov_probe_audio_track(bytes) catch { _ => None }
+      let audio = mov_probe_audio_track(
+        bytes, format => mov_probe_audio_codec(format, 16, "") is Some(_),
+      ) catch { _ => None }
       match audio {
-        Some(track) => {
-          let codec = if track.format == "ima4" {
-            "adpcm_ima_qt"
-          } else {
-            track.format
-          }
-          let mut rate = track.sample_rate
-          let mut channels = track.channels
-          if track.format == "alac" {
-            match track.cookie {
-              Some(cookie) =>
-                if cookie.length() >= 36 {
-                  let cookie_channels = cookie[21].to_int()
-                  let cookie_rate = mov_be32(cookie, 32)
-                  if cookie_channels > 0 {
-                    channels = cookie_channels
-                  }
-                  if cookie_rate > 0 {
-                    rate = cookie_rate
-                  }
+        Some(track) =>
+          match mov_probe_audio_codec(track.format, track.bits, track.codec_id) {
+            Some(codec) => {
+              let mut rate = track.sample_rate
+              let mut channels = track.channels
+              if track.format == "alac" {
+                match track.cookie {
+                  Some(cookie) =>
+                    if cookie.length() >= 36 {
+                      let cookie_channels = cookie[21].to_int()
+                      let cookie_rate = mov_be32(cookie, 32)
+                      if cookie_channels > 0 {
+                        channels = cookie_channels
+                      }
+                      if cookie_rate > 0 {
+                        rate = cookie_rate
+                      }
+                    }
+                  None => ()
                 }
-              None => ()
+              }
+              if rate > 0 && channels > 0 {
+                let duration = if track.duration > 0L && track.timescale > 0 {
+                  track.duration.to_double() / track.timescale.to_double()
+                } else if track.timescale > 0 && track.sample_delta > 0 {
+                  track.sample_count.to_double() *
+                  track.sample_delta.to_double() /
+                  track.timescale.to_double()
+                } else {
+                  0.0
+                }
+                return Some(
+                  probe_audio_envelope_seconds(
+                    "mov,mp4,m4a,3gp,3g2,mj2",
+                    codec,
+                    rate,
+                    channels,
+                    duration,
+                  ),
+                )
+              }
             }
+            None => ()
           }
-          if rate > 0 && channels > 0 {
-            let duration = if track.duration > 0L && track.timescale > 0 {
-              track.duration.to_double() / track.timescale.to_double()
-            } else if track.timescale > 0 && track.sample_delta > 0 {
-              track.samples.length().to_double() *
-              track.sample_delta.to_double() /
-              track.timescale.to_double()
-            } else {
-              0.0
-            }
-            return Some(
-              probe_audio_envelope_seconds(
-                "mov,mp4,m4a,3gp,3g2,mj2",
-                codec,
-                rate,
-                channels,
-                duration,
-              ),
-            )
-          }
-        }
         None => ()
       }
       return None

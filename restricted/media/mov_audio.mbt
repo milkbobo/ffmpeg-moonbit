@@ -100,21 +100,110 @@ priv struct MovAudioTrack {
   format : String
   channels : Int
   sample_rate : Int
+  bits : Int
+  codec_id : String
   cookie : Bytes?
   samples : Array[(Int, Int)]
+  sample_count : Int
   timescale : Int
   duration : Int64
   sample_delta : Int
 }
 
 ///|
+fn mov_mp4a_object_codec_id(object_type : Int) -> String {
+  match object_type {
+    0x40 | 0x66 | 0x67 | 0x68 => "aac"
+    0x69 | 0x6B => "mp3"
+    0xA5 => "ac3"
+    0xA6 => "eac3"
+    0xA9 => "dts"
+    0xDD => "vorbis"
+    _ => ""
+  }
+}
+
+///|
+fn mov_asc_channels(config : Int) -> Int {
+  match config {
+    1 => 1
+    2 => 2
+    3 => 3
+    4 => 4
+    5 => 5
+    6 => 6
+    7 => 8
+    11 => 7
+    12 => 10
+    13 => 11
+    14 => 12
+    _ => 0
+  }
+}
+
+///|
+/// Find the objectTypeIndication from the first DecoderConfigDescriptor
+/// (tag 0x04) in an MP4 `esds` descriptor payload.
+fn mov_esds_object_type(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Int? raise {
+  let mut pos = start
+  while pos + 2 <= end {
+    let tag = data[pos].to_int()
+    let (length, payload) = mov_esds_desc_len(data, pos + 1, end)
+    guard length >= 0 && payload + length <= end else {
+      fail("restricted: truncated MP4 esds descriptor")
+    }
+    let p_end = payload + length
+    if tag == 0x04 {
+      guard payload < p_end else {
+        fail("restricted: truncated MP4 decoder config descriptor")
+      }
+      return Some(data[payload].to_int())
+    }
+    if tag == 0x03 {
+      guard payload + 3 <= p_end else {
+        fail("restricted: truncated MP4 ES descriptor")
+      }
+      let flags = data[payload + 2].to_int()
+      let mut p = payload + 3
+      if (flags & 0x80) != 0 {
+        p += 2
+      }
+      if (flags & 0x40) != 0 {
+        guard p < p_end else {
+          fail("restricted: truncated MP4 ES descriptor URL")
+        }
+        p += 1 + data[p].to_int()
+      }
+      if (flags & 0x20) != 0 {
+        p += 2
+      }
+      guard p <= p_end else {
+        fail("restricted: invalid MP4 ES descriptor flags")
+      }
+      match mov_esds_object_type(data, p, p_end) {
+        Some(v) => return Some(v)
+        None => ()
+      }
+    }
+    pos = p_end
+  }
+  None
+}
+
+///|
 /// Parse the first sample entry of an audio `stsd` box. Returns
-/// `(format, channels, sample_rate, bits, alac_cookie)`.
+/// `(format, channels, sample_rate, bits, codec_id, alac_cookie)`. For
+/// `mp4a`, `esds` supplies the object type codec name and, for AAC, the
+/// AudioSpecificConfig channel count when it differs from the sample entry.
 fn mov_audio_sample_entry(
   data : Bytes,
   stsd_start : Int,
   stsd_end : Int,
-) -> (String, Int, Int, Int, Bytes?) raise {
+) -> (String, Int, Int, Int, String, Bytes?) raise {
   guard stsd_start + 8 <= stsd_end else {
     fail("restricted: truncated MP4 stsd box")
   }
@@ -132,7 +221,7 @@ fn mov_audio_sample_entry(
   }
   let format = mov_tag(data, entry + 4)
   let version = mov_be16(data, entry + 16)
-  let channels = mov_be16(data, entry + 24)
+  let mut channels = mov_be16(data, entry + 24)
   let bits = mov_be16(data, entry + 26)
   let sample_rate = (mov_be32u(data, entry + 32) >> 16).reinterpret_as_int()
   let mut child_start = entry + 36
@@ -171,7 +260,36 @@ fn mov_audio_sample_entry(
       fail("restricted: MP4 ALAC sample entry has no alac atom")
     }
   }
-  (format, channels, sample_rate, bits, cookie)
+  let mut codec_id = ""
+  if format == "mp4a" && child_start < entry + entry_size {
+    let end = entry + entry_size
+    let children : Array[(String, Int, Int)] = mov_boxes(
+      data, child_start, end,
+    ) catch { _ => [] }
+    for (tag, s, e) in children {
+      if tag == "esds" && s + 4 <= e {
+        match mov_esds_object_type(data, s + 4, e) {
+          Some(ot) => codec_id = mov_mp4a_object_codec_id(ot)
+          None => ()
+        }
+        if codec_id == "" || codec_id == "aac" {
+          match mov_esds_find_dsi(data, s + 4, e) {
+            Some(asc) =>
+              if asc.length() >= 2 {
+                let mapped = mov_asc_channels(
+                  (asc[1].to_int() >> 3) & 0x0F,
+                )
+                if mapped > 0 {
+                  channels = mapped
+                }
+              }
+            None => ()
+          }
+        }
+      }
+    }
+  }
+  (format, channels, sample_rate, bits, codec_id, cookie)
 }
 
 ///|
@@ -279,7 +397,7 @@ fn mov_parse_track_matching(
     Some(v) => v
     None => return None
   }
-  let (format, channels, sample_rate, _, cookie) = mov_audio_sample_entry(
+  let (format, channels, sample_rate, bits, codec_id, cookie) = mov_audio_sample_entry(
     data, stsd.0, stsd.1,
   )
   if !accept(format) {
@@ -358,8 +476,11 @@ fn mov_parse_track_matching(
     format,
     channels,
     sample_rate,
+    bits,
+    codec_id,
     cookie,
     samples,
+    sample_count,
     timescale,
     duration,
     sample_delta,
@@ -379,9 +500,85 @@ fn mov_parse_track(
 }
 
 ///|
-/// First MP4/M4A/MOV audio track with an `alac` or `ima4` sample entry, used
-/// by container probing. Returns None when no such track exists.
-fn mov_probe_audio_track(data : Bytes) -> MovAudioTrack? raise {
+/// Lightweight view of an MP4/MOV audio track for probing: sample entry
+/// fields, `mdhd` timing, `stts` first delta and `stsz` sample count. Sample
+/// payload ranges are not resolved, so chunk layouts whose sample tables are
+/// not packet tables (PCM/ADPCM 1-byte `stsz` entries) still probe.
+fn mov_probe_track(
+  data : Bytes,
+  trak_start : Int,
+  trak_end : Int,
+  accept : (String) -> Bool,
+) -> MovAudioTrack? raise {
+  let mdia = match mov_child(data, trak_start, trak_end, "mdia") {
+    Some(v) => v
+    None => return None
+  }
+  let minf = match mov_child(data, mdia.0, mdia.1, "minf") {
+    Some(v) => v
+    None => return None
+  }
+  let stbl = match mov_child(data, minf.0, minf.1, "stbl") {
+    Some(v) => v
+    None => return None
+  }
+  let stsd = match mov_child(data, stbl.0, stbl.1, "stsd") {
+    Some(v) => v
+    None => return None
+  }
+  let (format, channels, sample_rate, bits, codec_id, cookie) = mov_audio_sample_entry(
+    data, stsd.0, stsd.1,
+  )
+  if !accept(format) {
+    return None
+  }
+  guard channels > 0 && sample_rate > 0 else {
+    fail("restricted: MP4 audio track has invalid parameters")
+  }
+  let (timescale, duration) = match mov_child(data, mdia.0, mdia.1, "mdhd") {
+    Some(v) => mov_parse_mdhd(data, v.0, v.1)
+    None => (0, 0L)
+  }
+  let sample_delta = match mov_child(data, stbl.0, stbl.1, "stts") {
+    Some(v) => mov_parse_stts_delta(data, v.0, v.1) catch { _ => 0 }
+    None => 0
+  }
+  let sample_count = match mov_child(data, stbl.0, stbl.1, "stsz") {
+    Some(v) => {
+      guard v.1 - v.0 >= 12 else {
+        fail("restricted: truncated MP4 stsz box")
+      }
+      let count = mov_be32(data, v.0 + 8)
+      guard count >= 0 && count <= 16 * 1024 * 1024 else {
+        fail("restricted: invalid MP4 stsz sample count")
+      }
+      count
+    }
+    None => 0
+  }
+  let samples : Array[(Int, Int)] = []
+  Some({
+    format,
+    channels,
+    sample_rate,
+    bits,
+    codec_id,
+    cookie,
+    samples,
+    sample_count,
+    timescale,
+    duration,
+    sample_delta,
+  })
+}
+
+///|
+/// First MP4/M4A/MOV audio track whose sample entry is accepted by `accept`,
+/// used by container probing. Returns None when no such track exists.
+fn mov_probe_audio_track(
+  data : Bytes,
+  accept : (String) -> Bool,
+) -> MovAudioTrack? raise {
   let top = mov_boxes(data, 0, data.length())
   let mut moov : (Int, Int)? = None
   for (tag, start, end) in top {
@@ -393,8 +590,8 @@ fn mov_probe_audio_track(data : Bytes) -> MovAudioTrack? raise {
   guard moov is Some((ms, me)) else { return None }
   for (tag, start, end) in mov_boxes(data, ms, me) {
     if tag == "trak" {
-      let parsed = mov_parse_track_matching(
-        data, start, end, format => format == "alac" || format == "ima4",
+      let parsed = mov_probe_track(
+        data, start, end, accept,
       ) catch { _ => None }
       match parsed {
         Some(track) => return Some(track)
