@@ -285,6 +285,44 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       ),
     )
   }
+  if bytes.has_prefix(b"FORM") {
+    match @format_decode.av_aiff_open(bytes) {
+      Ok(demux) =>
+        if demux.format.sample_rate > 0 && demux.format.channels > 0 {
+          return Some(
+            probe_audio_envelope(
+              "aiff",
+              demux.format.codec,
+              demux.format.sample_rate,
+              demux.format.channels,
+              demux.sample_count,
+            ),
+          )
+        } else {
+          return None
+        }
+      Err(_) => return None
+    }
+  }
+  if bytes.has_prefix(b".snd") {
+    match @format_decode.av_au_open(bytes) {
+      Ok(demux) =>
+        if demux.format.sample_rate > 0 && demux.format.channels > 0 {
+          return Some(
+            probe_audio_envelope(
+              "au",
+              demux.format.codec,
+              demux.format.sample_rate,
+              demux.format.channels,
+              demux.sample_count,
+            ),
+          )
+        } else {
+          return None
+        }
+      Err(_) => return None
+    }
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),

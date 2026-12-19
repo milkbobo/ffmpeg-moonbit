@@ -1848,3 +1848,37 @@ test "container: CAF IMA4 decode and CAF probe" {
   guard probe_media(alac_caf) is Some(aenv) else { fail("CAF ALAC probe none") }
   assert_true(aenv.stringify().contains("\"codec_name\":\"alac\""))
 }
+
+///|
+test "container: AIFF and AU probe envelopes" {
+  let samples : Array[Int32] = Array::makei(1000, i => ((i * 37) % 12000) - 6000)
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let aiff = wav_to_aiff(wav)
+  guard probe_media(aiff) is Some(env) else { fail("AIFF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"aiff\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(text.contains("\"sample_rate\":44100"))
+  assert_true(text.contains("\"channels\":1"))
+  guard env is {
+    "probe": { "format": { "duration": Number(d, ..), .. }, .. },
+    ..
+  } else {
+    fail("AIFF probe missing duration")
+  }
+  assert_true((d - 1000.0 / 44100.0).abs() < 0.000000001)
+  let au = wav_to_au(wav)
+  guard probe_media(au) is Some(aenv) else { fail("AU probe none") }
+  let atext = aenv.stringify()
+  assert_true(atext.contains("\"format_name\":\"au\""))
+  assert_true(atext.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(atext.contains("\"sample_rate\":44100"))
+  assert_true(atext.contains("\"channels\":1"))
+  guard aenv is {
+    "probe": { "format": { "duration": Number(ad, ..), .. }, .. },
+    ..
+  } else {
+    fail("AU probe missing duration")
+  }
+  assert_true((ad - 1000.0 / 44100.0).abs() < 0.000000001)
+}
