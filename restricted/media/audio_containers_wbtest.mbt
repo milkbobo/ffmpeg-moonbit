@@ -2854,3 +2854,49 @@ test "WAV IMA4 encoding to MOV" {
     _ => fail("expected empty WAV to be rejected")
   }
 }
+///|
+test "MP4 ALAC extraction to M4A" {
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let m4a = mp4_alac_to_m4a(alac)
+  assert_eq(mp4_alac_to_wav(m4a), mp4_alac_to_wav(alac))
+  assert_eq(mp4_alac_to_caf(m4a), mp4_alac_to_caf(alac))
+  guard probe_media(m4a) is Some(env) else { fail("MP4 ALAC M4A probe none") }
+  let envText = env.stringify()
+  assert_true(envText.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(envText.contains("\"codec_name\":\"alac\""))
+  assert_true(envText.contains("\"sample_rate\":8000"))
+  assert_true(envText.contains("\"channels\":1"))
+
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let own = wav_to_m4a_alac(src16)
+  assert_eq(mp4_alac_to_m4a(own), own)
+  assert_eq(mp4_alac_to_caf(mp4_alac_to_m4a(own)), wav_to_caf_alac(src16))
+
+  let src24 = acw_wav_from_samples(samples, 24, 48000, 2)
+  let own24 = wav_to_m4a_alac(src24)
+  assert_eq(mp4_alac_to_m4a(own24), own24)
+  assert_eq(mp4_alac_to_wav(mp4_alac_to_m4a(own24)), mp4_alac_to_wav(own24))
+
+  let ima4Mov = wav_to_mov_ima4(src16)
+  try mp4_alac_to_m4a(ima4Mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 MOV to be rejected by MP4 ALAC extraction")
+  }
+  try mp4_alac_to_m4a(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MP4 to be rejected")
+  }
+  try mp4_alac_to_m4a(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MP4 to be rejected")
+  }
+}

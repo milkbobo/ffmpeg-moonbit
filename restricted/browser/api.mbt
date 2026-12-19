@@ -2106,3 +2106,10 @@ pub fn ff_wav_to_mov_ima4(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mp4_alac_to_m4a")
+pub fn ff_mp4_alac_to_m4a(data : String) -> String {
+  tool_output(@media.mp4_alac_to_m4a(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

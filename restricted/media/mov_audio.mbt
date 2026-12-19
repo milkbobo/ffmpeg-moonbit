@@ -748,3 +748,63 @@ pub fn mov_ima4_to_caf(data : Bytes) -> Bytes raise {
   }
   caf_ima4_from_packets(track.channels, track.sample_rate, Bytes::from_array(payload))
 }
+///|
+/// Extract the ALAC audio track of an MP4/M4A or MOV file as a standalone
+/// MP4/M4A file without re-encoding: the `alac` magic cookie and sample table
+/// payloads are copied into a fresh M4A with exact valid frames summed from
+/// the ALAC packet headers.
+pub fn mp4_alac_to_m4a(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "alac")
+  let cookie = match track.cookie {
+    Some(c) => c
+    None => fail("restricted: MP4 ALAC track has no magic cookie")
+  }
+  guard cookie.length() >= 36 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  let frame_size = mov_be32(cookie, 12)
+  guard frame_size > 0 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  let frames : Array[Bytes] = []
+  let mut total_samples = 0L
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MP4 ALAC sample offset")
+    }
+    let frame = data[off:off + size].to_owned()
+    let n = match mkv_alac_packet_samples(frame, frame_size) {
+      Some(value) => value
+      None => fail("restricted: invalid ALAC packet size")
+    }
+    frames.push(frame)
+    total_samples += n.to_int64()
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: MP4 ALAC track has no samples")
+  }
+  let cookie_channels = cookie[21].to_int()
+  let cookie_rate = mov_be32(cookie, 32)
+  let channels = if cookie_channels > 0 {
+    cookie_channels
+  } else {
+    track.channels
+  }
+  let rate = if cookie_rate > 0 {
+    cookie_rate
+  } else {
+    track.sample_rate
+  }
+  guard channels > 0 && rate > 0 else {
+    fail("restricted: MP4 ALAC stream parameters are invalid")
+  }
+  @format_encode.mp4_alac_document(
+    cookie,
+    channels,
+    cookie[17].to_int(),
+    rate,
+    frame_size,
+    total_samples,
+    frames,
+  )
+}
