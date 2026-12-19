@@ -4204,3 +4204,54 @@ test "Ogg FLAC extraction to Matroska" {
     _ => fail("expected empty input to be rejected")
   }
 }
+///|
+test "MOV/MP4 FLAC track extraction to Matroska" {
+  let mov = @base64.decode(tiny_mov_flac_b64) catch {
+    _ => fail("tiny MOV FLAC fixture is not base64")
+  }
+  let mkv = mov_flac_to_mkv(mov)
+  assert_eq(mkv_flac_to_wav(mkv), mov_flac_to_wav(mov))
+  assert_eq(mkv_flac_to_wav(mkv), flac_to_wav(mov_flac_to_flac(mov)))
+  guard probe_media(mkv) is Some(env) else {
+    fail("MOV FLAC Matroska probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"sample_rate\":8000"))
+  assert_true(text.contains("\"channels\":1"))
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let pcm = wav_to_mov_pcm(
+    acw_wav_from_samples(Array::makei(128, i => i * 20 - 1000), 16, 8000, 1),
+  )
+  try mov_flac_to_mkv(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV FLAC Matroska extraction")
+  }
+  try mov_flac_to_mkv(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV FLAC Matroska extraction")
+  }
+  try mov_flac_to_mkv(pcm) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected by MOV FLAC Matroska extraction")
+  }
+  try mov_flac_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV to be rejected")
+  }
+  try mov_flac_to_mkv(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV to be rejected")
+  }
+}

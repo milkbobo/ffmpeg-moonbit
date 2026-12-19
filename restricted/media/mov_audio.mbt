@@ -1017,6 +1017,15 @@ pub fn mov_flac_to_wav(data : Bytes) -> Bytes raise {
 pub fn mov_flac_to_flac(data : Bytes) -> Bytes raise {
   mov_flac_stream(data)
 }
+
+///|
+/// Extract the FLAC audio track (`glbl`/`dfLa` STREAMINFO) of an MP4/M4A
+/// or MOV file as an audio-only Matroska document (`A_FLAC`) without
+/// re-encoding: the native FLAC stream rebuilt from the sample table is
+/// wrapped into Matroska with `fLaC` + STREAMINFO as CodecPrivate.
+pub fn mov_flac_to_mkv(data : Bytes) -> Bytes raise {
+  flac_to_mkv(mov_flac_to_flac(data))
+}
 ///|
 /// Collect the GSM 06.10 (`agsm`) sample-table payloads of an MP4/M4A or MOV
 /// file into one native 33-byte-frame GSM stream, returning the sample rate
