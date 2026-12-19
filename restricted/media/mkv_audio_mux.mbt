@@ -269,3 +269,62 @@ pub fn wav_to_mkv_alac(data : Bytes) -> Bytes raise {
     duration_ms=duration_ms,
   )
 }
+///|
+/// Wrap an integer PCM WAV (8/16/24/32-bit) in an audio-only Matroska
+/// document as a little-endian integer PCM track (`A_PCM/INT/LIT`, with the
+/// WAV channel count, sample rate and BitDepth). The samples are stored
+/// verbatim in 1024-frame blocks.
+pub fn wav_to_mkv_pcm(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: Matroska PCM needs an 8/16/24/32-bit integer WAV")
+  }
+  let width = bits / 8
+  let stride = channels * width
+  let payload = acw_encode_samples_le(samples, bits)
+  let frames = payload.length() / stride
+  guard frames > 0 else { fail("restricted: Matroska PCM input has no frames") }
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(audio, 0xB5, 1, rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    channels.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x6264,
+    2,
+    bits.reinterpret_as_uint().to_uint64(),
+  )
+  let rate64 = rate.to_int64()
+  let chunk_frames = 1024
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut start = 0
+  while start < frames {
+    let n = if frames - start < chunk_frames {
+      frames - start
+    } else {
+      chunk_frames
+    }
+    let byte_start = start * stride
+    let byte_len = n * stride
+    let pts_ms = start.to_int64() * 1000L / rate64
+    let end_ms = (start + n).to_int64() * 1000L / rate64
+    events.push({
+      pts_ms,
+      data: payload[byte_start:byte_start + byte_len].to_owned(),
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+    start += n
+  }
+  let duration_ms = frames.to_double() * 1000.0 / rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_PCM/INT/LIT",
+    b"",
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}

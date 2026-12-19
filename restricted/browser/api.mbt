@@ -1336,6 +1336,13 @@ pub fn ff_wav_to_mkv_alac(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_wav_to_mkv_pcm")
+pub fn ff_wav_to_mkv_pcm(data : String) -> String {
+  tool_output(@media.wav_to_mkv_pcm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_mp3_tagged")
 pub fn ff_wav_to_mp3_tagged(
   data : String,
@@ -1595,6 +1602,13 @@ pub fn ff_mkv_vorbis_to_wav(data : String) -> String {
 #export_name("ff_mkv_mp3_to_wav")
 pub fn ff_mkv_mp3_to_wav(data : String) -> String {
   tool_output(@media.mkv_mp3_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_mkv_pcm_to_wav")
+pub fn ff_mkv_pcm_to_wav(data : String) -> String {
+  tool_output(@media.mkv_pcm_to_wav(media_bytes(data))) catch {
     error => media_error("DECODE_ERROR", error.to_string())
   }
 }

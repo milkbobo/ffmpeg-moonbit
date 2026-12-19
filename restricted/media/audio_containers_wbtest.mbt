@@ -1542,3 +1542,47 @@ test "MP3 Xing/Info LAME delay and padding trim decoded PCM" {
   let wav_s = mpeg_audio_to_wav(Bytes::from_array(joined_s))
   assert_eq(wav_s[44:].to_owned(), full_pcm[start_trim:].to_owned())
 }
+
+///|
+test "container: MKV integer PCM muxer and decoder round-trip all depths" {
+  for bits in [8, 16, 24, 32] {
+    let scale = if bits == 8 {
+      1
+    } else if bits == 16 {
+      100
+    } else if bits == 24 {
+      30000
+    } else {
+      8000000
+    }
+    let samples : Array[Int32] = Array::makei(1200, i => {
+      let base = ((i * 37 + 11) % 101) - 50
+      base * scale
+    })
+    let src = acw_wav_from_samples(samples, bits, 44100, 2)
+    let mkv = wav_to_mkv_pcm(src)
+    let decoded = mkv_pcm_to_wav(mkv)
+    assert_eq(decoded.length(), src.length())
+    assert_eq(decoded[22], (2).to_byte())
+    assert_eq(decoded[34], bits.to_byte())
+    assert_eq(decoded[44:].to_owned(), src[44:].to_owned())
+  }
+  let samples : Array[Int32] = Array::makei(200, i => ((i * 17) % 1000) - 500)
+  let src = acw_wav_from_samples(samples, 16, 48000, 1)
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_pcm_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC-only MKV to be rejected by MKV PCM")
+  }
+  try mkv_pcm_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MKV rejection")
+  }
+  try mkv_pcm_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MKV rejection")
+  }
+}

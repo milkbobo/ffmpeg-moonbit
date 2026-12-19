@@ -30,6 +30,7 @@ fn mkv_audio_track_and_frames(
     codec_private: Bytes::from_array([]),
     channels: 0,
     sample_rate: 0,
+    bits: 0,
   }
   let frames : Array[(Int, Bytes)] = []
   mkv_parse_segment(data, seg_start, seg_end, track, frames)
@@ -182,4 +183,61 @@ pub fn mkv_vorbis_to_wav(data : Bytes) -> Bytes raise {
     fail("restricted: Matroska Vorbis stream parameters are invalid")
   }
   vorbis_planes_to_wav(planes, channels, sample_rate)
+}
+
+///|
+/// Decode the integer PCM audio track of a Matroska/WebM file
+/// (`A_PCM/INT/LIT` or `A_PCM/INT/BIG`) to WAV at its native channel count,
+/// sample rate and bit depth. Supported depths are 8, 16, 24 and 32 bits;
+/// 8-bit little-endian `A_PCM/INT/LIT` samples are unsigned as in FFmpeg.
+pub fn mkv_pcm_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  let little = track.codec_id == "A_PCM/INT/LIT"
+  guard little || track.codec_id == "A_PCM/INT/BIG" else {
+    fail("restricted: Matroska file has no integer PCM track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska PCM track has no frames")
+  }
+  guard track.channels > 0 && track.sample_rate > 0 else {
+    fail("restricted: Matroska PCM stream parameters are invalid")
+  }
+  let bits = track.bits
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: Matroska PCM bit depth must be 8/16/24/32 bits")
+  }
+  guard bits != 8 || little else {
+    fail("restricted: 8-bit Matroska PCM must be little-endian")
+  }
+  let width = bits / 8
+  let raw : Array[Byte] = []
+  for frame in frames {
+    raw.append(frame.to_array())
+  }
+  let stride = track.channels * width
+  guard raw.length() > 0 && raw.length() % stride == 0 else {
+    fail("restricted: Matroska PCM track has incomplete samples")
+  }
+  let count = raw.length() / width
+  let samples : Array[Int32] = Array(capacity=count)
+  for i in 0..<count {
+    let at = i * width
+    if bits == 8 {
+      samples.push(raw[at].to_int() - 128)
+    } else {
+      let mut v = 0
+      if little {
+        for j in 0..<width {
+          v = v | (raw[at + j].to_int() << (8 * j))
+        }
+      } else {
+        for j in 0..<width {
+          v = (v << 8) | raw[at + j].to_int()
+        }
+      }
+      let shift = 32 - 8 * width
+      samples.push(v << shift >> shift)
+    }
+  }
+  acw_wav_from_samples(samples, bits, track.sample_rate, track.channels)
 }

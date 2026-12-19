@@ -47,6 +47,7 @@ pub fn run() -> Unit raise {
       println("restricted mkv-flac-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-vorbis-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-mp3-to-wav INPUT.mka OUTPUT.wav")
+      println("restricted mkv-pcm-to-wav INPUT.mka OUTPUT.wav")
       println("restricted wma-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmavoice-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmapro-to-wav INPUT.asf OUTPUT.wav")
@@ -78,6 +79,7 @@ pub fn run() -> Unit raise {
       println("restricted mp3-to-mkv INPUT.mp3 OUTPUT.mkv")
       println("restricted wav-to-mkv-mp3 BIT_RATE INPUT.wav OUTPUT.mkv")
       println("restricted wav-to-mkv-alac INPUT.wav OUTPUT.mkv")
+      println("restricted wav-to-mkv-pcm INPUT.wav OUTPUT.mkv")
       println("restricted wav-to-ircam CODEC INPUT.wav OUTPUT")
       println("restricted wav-to-sox be|le INPUT.wav OUTPUT")
       println("restricted wav-to-sphere CODEC INPUT.wav OUTPUT")
@@ -974,6 +976,11 @@ pub fn run() -> Unit raise {
         output,
         @media.mkv_mp3_to_wav(@fs.read_file_to_bytes(input)),
       )
+    [_, "mkv-pcm-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_pcm_to_wav(@fs.read_file_to_bytes(input)),
+      )
     [_, "wma-to-wav", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -1155,6 +1162,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_mkv_alac(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-pcm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_pcm(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-mp3-tagged", bit_rate, xing, title, artist, album, input, output] =>
       @fs.write_bytes_to_file(

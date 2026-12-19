@@ -50,7 +50,7 @@ Keep one decoder or encoder session per stream for stateful codecs. Pass packet 
 | PCM and telephony | Select the exact PCM, G.711, G.722, G.726, G.723.1, GSM, SBC/mSBC, classic aptX or DFPWM module. Supply its rate, channel layout, bit width or mode explicitly. The write side provides only the codecs with modules in `audio_encode`. |
 | ADPCM and DPCM | Use the format-specific block decoder, for example `adpcm_decoder_new` and `decode_block`. Supply the block size and channels from the enclosing file. Use a corresponding ADPCM/RoQ encoder where provided. |
 | Lossless and archival | ALAC, WavPack, TTA and QOA have read and write directions. Shorten, APE, MLP/TrueHD and DST have decode APIs. Keep block sizes and track metadata supplied by the reader; do not concatenate packets before decoding unless the API accepts a full stream. |
-| Other audio | Musepack SV7/SV8, WMA families, MACE, MSN Siren, DSD, RealAudio 14.4/28.8, ATRAC1, ATRAC3 and ATRAC3AL base layer have distinct decoders. Use the exact codec/profile and initialize using its track parameters. WMA v1/v2 also have encoders. |
+| Other audio | Musepack SV7/SV8, WMA families, MACE, MSN Siren, DSD, RealAudio 14.4/28.8, ATRAC1, ATRAC3 and ATRAC3AL base layer have distinct decoders. Use the exact codec/profile and initialize using its track parameters. WMA v1/v2 also have encoders. Audio-only Matroska tracks for FLAC/Vorbis/MP3/ALAC and integer PCM (`A_PCM/INT/LIT`/`BIG`) are produced and decoded through the media helpers (`wav_to_mkv_pcm`, `mkv_pcm_to_wav`). |
 
 The public signatures and per-family sample and packet types are in [audio_decode](audio_decode) and [audio_encode](audio_encode).
 

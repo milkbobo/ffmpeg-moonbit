@@ -10,6 +10,7 @@ priv struct MkvAlacTrack {
   mut codec_private : Bytes
   mut channels : Int
   mut sample_rate : Int
+  mut bits : Int
 }
 
 ///|
@@ -196,6 +197,8 @@ fn mkv_parse_audio(
       } else {
         fail("restricted: invalid Matroska sampling frequency size")
       }
+    } else if id == 0x6264U {
+      track.bits = mkv_read_uint(data, ds, e)
     }
     p = e
   }
@@ -214,6 +217,7 @@ fn mkv_parse_track_entry(
     codec_private: Bytes::from_array([]),
     channels: 0,
     sample_rate: 0,
+    bits: 0,
   }
   let mut p = start
   while p < end {
@@ -237,6 +241,7 @@ fn mkv_parse_track_entry(
     out.codec_private = cand.codec_private
     out.channels = cand.channels
     out.sample_rate = cand.sample_rate
+    out.bits = cand.bits
   }
 }
 
@@ -478,6 +483,7 @@ pub fn mkv_alac_to_wav(data : Bytes) -> Bytes raise {
     codec_private: Bytes::from_array([]),
     channels: 0,
     sample_rate: 0,
+    bits: 0,
   }
   let frames : Array[(Int, Bytes)] = []
   mkv_parse_segment(data, seg_start, seg_end, track, frames)
