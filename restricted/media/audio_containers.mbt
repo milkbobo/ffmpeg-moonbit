@@ -837,3 +837,21 @@ pub fn wav_to_aiff_ima4(data : Bytes) -> Bytes raise {
     wave.channels * 34,
   )
 }
+
+///|
+/// Encode a mono or stereo integer PCM WAV as an AIFF-C `ADP4` file using
+/// continuous Westwood IMA: each byte carries two samples per channel with
+/// the earlier sample in the low nibble. COMM uses the encoder packet
+/// alignment (1024) and sample size 4 like FFmpeg's aiffenc.
+pub fn wav_to_aiff_adp4(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: AIFF ADP4 supports mono or stereo")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: AIFF ADP4 needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let payload = require(@audio_encode.encode_adpcm_ima_ws(pcm[:], channels))
+  @format_encode.aifc_mux_compressed(payload, rate, channels, "ADP4", 4, 1024)
+}

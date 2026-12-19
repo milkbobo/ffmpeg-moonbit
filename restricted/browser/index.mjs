@@ -579,8 +579,11 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       if (codec === "ima4") {
         return decodeMediaBytes(media.call("wav_to_aiff_ima4", bytes(input)).data);
       }
+      if (codec === "adp4") {
+        return decodeMediaBytes(media.call("wav_to_aiff_adp4", bytes(input)).data);
+      }
       if (codec !== "pcm") {
-        throw new RangeError('wavToAiff codec must be "pcm" or "ima4"');
+        throw new RangeError('wavToAiff codec must be "pcm", "ima4" or "adp4"');
       }
       return decodeMediaBytes(media.call("wav_to_aiff", bytes(input)).data);
     },

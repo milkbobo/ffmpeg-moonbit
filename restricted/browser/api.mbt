@@ -1949,3 +1949,10 @@ pub fn ff_png_to_mkv(data : String, frame_duration_ms : Int) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_wav_to_aiff_adp4")
+pub fn ff_wav_to_aiff_adp4(data : String) -> String {
+  tool_output(@media.wav_to_aiff_adp4(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

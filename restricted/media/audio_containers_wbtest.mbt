@@ -2103,3 +2103,53 @@ test "wav_to_caf_ima4 writes CAF ima4 blocks and round-trips" {
     }
   }
 }
+
+///|
+test "wav_to_aiff_adp4 writes AIFC ADP4 matching FFmpeg reference md5s" {
+  let cases : Array[(Int32, String, String)] = [
+    (
+      1,
+      "a0ed733742c9f790ba504ecfd7428ffc",
+      "384d60d384599b8da19d0f5f5f42c691",
+    ),
+    (
+      2,
+      "bdf11ceed70e98b675ddd8b2000cb9b3",
+      "45eaf7d55d38935385cadf65e8695d45",
+    ),
+  ]
+  for case in cases {
+    let (channels, file_md5, pcm_md5) = case
+    let raw : Array[Byte] = []
+    let count = 8346 * channels.to_int()
+    for i in 0..<count {
+      let s = (i * 12289) % 65536 - 32768
+      raw.push((s & 0xff).to_byte())
+      raw.push(((s >> 8) & 0xff).to_byte())
+    }
+    let wav = test_wav(channels, 22050, 16, Bytes::from_array(raw))
+    let aifc = wav_to_aiff_adp4(wav)
+    assert_eq(md5_hex(aifc), file_md5)
+    assert_true(aifc.length() % 2 == 0)
+    guard probe_media(aifc) is Some(env) else {
+      fail("AIFF ADP4 probe none")
+    }
+    assert_true(env.stringify().contains("\"codec_name\":\"adpcm_ima_ws\""))
+    let back = aiff_to_wav(aifc)
+    let wave = require(@wav.pcm_wav_read(back))
+    assert_eq(wave.channels, channels)
+    assert_eq(wave.sample_rate, 22050)
+    assert_eq(wave.samples.length(), 8346 * channels.to_int() * 2)
+    assert_eq(md5_hex(wave.samples.to_owned()), pcm_md5)
+  }
+  let multich = test_wav(3, 22050, 16, test_payload(16, 3 * 16))
+  for input in [multich, b"junk"] {
+    try
+      wav_to_aiff_adp4(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected AIFF ADP4 rejection")
+    }
+  }
+}
