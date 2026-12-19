@@ -246,6 +246,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mkvToMjpeg(input) {
       return decodeMediaBytes(media.call("mkv_to_mjpeg", bytes(input)).data);
     },
+    mjpegToMkv(input, { frameDurationMs = 40 } = {}) {
+      if (!Number.isInteger(frameDurationMs) || frameDurationMs <= 0 || frameDurationMs > 0x7fffffff) {
+        throw new RangeError("frameDurationMs must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("mjpeg_to_mkv", bytes(input), frameDurationMs).data);
+    },
     wavToMkvFlac(input) {
       return decodeMediaBytes(media.call("wav_to_mkv_flac", bytes(input)).data);
     },

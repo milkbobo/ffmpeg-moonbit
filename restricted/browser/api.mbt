@@ -1928,3 +1928,10 @@ pub fn ff_mkv_to_mjpeg(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mjpeg_to_mkv")
+pub fn ff_mjpeg_to_mkv(data : String, frame_duration_ms : Int) -> String {
+  tool_output(@media.mjpeg_to_mkv(media_bytes(data), frame_duration_ms)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

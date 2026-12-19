@@ -74,3 +74,38 @@ pub fn mkv_to_mjpeg(data : Bytes) -> Bytes raise {
   }
   Bytes::from_array(out)
 }
+
+///|
+/// Wrap a concatenated JPEG/MJPEG stream in a Matroska document with one
+/// `V_MJPEG` video track, splitting pictures like the MJPEG parser and
+/// spacing them `frame_duration_ms` apart.
+pub fn mjpeg_to_mkv(data : Bytes, frame_duration_ms : Int32) -> Bytes raise {
+  guard frame_duration_ms > 0 else {
+    fail("restricted: MJPEG frame duration must be positive")
+  }
+  let packets = require(@format_decode.av_image2_split(data, "mjpeg"))
+  guard !packets.is_empty() else {
+    fail("restricted: MJPEG stream has no frames")
+  }
+  guard probe_jpeg_sof(packets[0]) is Some((width, height, _pix_fmt)) else {
+    fail("restricted: MJPEG stream header is invalid")
+  }
+  let events : Array[@format_encode.MkvVideoEvent] = []
+  for i, packet in packets {
+    events.push({
+      pts_ms: i.to_int64() * frame_duration_ms.to_int64(),
+      data: packet,
+      keyframe: true,
+    })
+  }
+  let frame_ns = frame_duration_ms.to_int64() * 1000000L
+  @format_encode.mkv_video_document(
+    "V_MJPEG",
+    b"",
+    width,
+    height,
+    events,
+    default_duration_ns=frame_ns.reinterpret_as_uint64(),
+    duration_ms=(packets.length().to_int64() * frame_duration_ms.to_int64()).to_double(),
+  )
+}

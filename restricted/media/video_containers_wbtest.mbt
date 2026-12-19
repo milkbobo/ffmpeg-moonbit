@@ -1524,3 +1524,49 @@ test "Matroska MJPEG track extracts to the concatenated JPEG stream" {
     }
   }
 }
+
+///|
+test "mjpeg_to_mkv wraps a JPEG stream as a Matroska MJPEG track" {
+  let pixels1 = Bytes::makei(16 * 16 * 3, i => ((i * 37 + 11) & 255).to_byte())
+  let pixels2 = Bytes::makei(16 * 16 * 3, i => ((i * 53 + 29) & 255).to_byte())
+  let jpg1 = encode_image("jpeg", "rgb24", 16, 16, pixels1, quality=85)
+  let jpg2 = encode_image("jpeg", "rgb24", 16, 16, pixels2, quality=60)
+  let stream = jpg1 + jpg2
+  let mkv = mjpeg_to_mkv(stream, 40)
+  guard probe_media(mkv) is Some(env) else {
+    fail("Matroska MJPEG probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"mjpeg\""))
+  assert_true(text.contains("\"width\":16"))
+  assert_true(text.contains("\"height\":16"))
+  assert_true(text.contains("\"r_frame_rate\":\"25/1\""))
+  guard env is { "probe": { "format": { "duration": Number(dur, ..), .. }, .. }, .. } else {
+    fail("unexpected mjpeg_to_mkv probe shape")
+  }
+  assert_true((dur - 0.08).abs() < 0.001)
+  assert_eq(mkv_to_mjpeg(mkv), stream)
+  let (_, src_frames) = mjpeg_decode_frames(stream)
+  let (_, frames) = mkv_decode_frames(mkv)
+  assert_eq(frames.length(), src_frames.length())
+  for i in 0..<frames.length() {
+    assert_eq(frames[i], src_frames[i])
+  }
+  for input in [b"", b"junk"] {
+    try
+      mjpeg_to_mkv(input, 40)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected mjpeg_to_mkv rejection")
+    }
+  }
+  try
+    mjpeg_to_mkv(stream, 0)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mjpeg_to_mkv zero duration rejection")
+  }
+}
