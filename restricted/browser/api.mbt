@@ -2121,6 +2121,13 @@ pub fn ff_mp4_alac_to_m4a(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_mp4_alac_to_mkv")
+pub fn ff_mp4_alac_to_mkv(data : String) -> String {
+  tool_output(@media.mp4_alac_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_mov_pcm_to_wav")
 pub fn ff_mov_pcm_to_wav(data : String) -> String {
   tool_output(@media.mov_pcm_to_wav(media_bytes(data))) catch {

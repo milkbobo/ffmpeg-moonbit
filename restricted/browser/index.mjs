@@ -156,6 +156,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mp4AlacToM4a(input) {
       return decodeMediaBytes(media.call("mp4_alac_to_m4a", bytes(input)).data);
     },
+    mp4AlacToMkv(input) {
+      return decodeMediaBytes(media.call("mp4_alac_to_mkv", bytes(input)).data);
+    },
     movIma4ToCaf(input) {
       return decodeMediaBytes(media.call("mov_ima4_to_caf", bytes(input)).data);
     },

@@ -724,74 +724,11 @@ pub fn mov_ima4_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Extract the ALAC audio track of an MP4/M4A or MOV file as a Core Audio
-/// Format file without re-encoding. The `alac` sample entry's cookie and the
-/// sample table payloads are written into desc/kuki/data/pakt, with pakt
-/// valid frames parsed from each packet's ALAC header.
-pub fn mp4_alac_to_caf(data : Bytes) -> Bytes raise {
-  let track = mov_audio_track(data, "alac")
-  let cookie = match track.cookie {
-    Some(c) => c
-    None => fail("restricted: MP4 ALAC track has no magic cookie")
-  }
-  let cookie_channels = cookie[21].to_int()
-  let cookie_rate = mov_be32(cookie, 32)
-  let channels = if cookie_channels > 0 {
-    cookie_channels
-  } else {
-    track.channels
-  }
-  let rate = if cookie_rate > 0 {
-    cookie_rate
-  } else {
-    track.sample_rate
-  }
-  let frames : Array[Bytes] = []
-  for (off, size) in track.samples {
-    guard size > 0 && off >= 0 && off + size <= data.length() else {
-      fail("restricted: invalid MP4 ALAC sample offset")
-    }
-    frames.push(data[off:off + size].to_owned())
-  }
-  guard !frames.is_empty() else {
-    fail("restricted: MP4 ALAC track has no samples")
-  }
-  caf_alac_from_packets(cookie, rate, channels, frames)
-}
-
-///|
-/// Extract the Apple IMA4 (`ima4`) audio track of a QuickTime/MOV (or MP4)
-/// file as a Core Audio Format file without re-encoding: each sample-table
-/// entry is one 34-byte-per-channel block, written verbatim into data.
-pub fn mov_ima4_to_caf(data : Bytes) -> Bytes raise {
-  let track = mov_audio_track(data, "ima4")
-  guard track.channels == 1 || track.channels == 2 else {
-    fail("restricted: MOV IMA4 supports mono or stereo")
-  }
-  guard track.sample_rate > 0 else {
-    fail("restricted: invalid MOV IMA4 sample rate")
-  }
-  let expected = 34 * track.channels
-  let payload : Array[Byte] = []
-  for (off, size) in track.samples {
-    guard size == expected && off >= 0 && off + size <= data.length() else {
-      fail("restricted: invalid MOV IMA4 sample")
-    }
-    for b in data[off:off + size] {
-      payload.push(b)
-    }
-  }
-  guard !payload.is_empty() else {
-    fail("restricted: MOV IMA4 track has no samples")
-  }
-  caf_ima4_from_packets(track.channels, track.sample_rate, Bytes::from_array(payload))
-}
-///|
-/// Extract the ALAC audio track of an MP4/M4A or MOV file as a standalone
-/// MP4/M4A file without re-encoding: the `alac` magic cookie and sample table
-/// payloads are copied into a fresh M4A with exact valid frames summed from
-/// the ALAC packet headers.
-pub fn mp4_alac_to_m4a(data : Bytes) -> Bytes raise {
+/// Parse an MP4/M4A/MOV ALAC track into its magic cookie, stream parameters,
+/// packet payloads and exact valid sample count.
+fn mp4_alac_packets(
+  data : Bytes,
+) -> (Bytes, Int, Int, Array[Bytes], Int64) raise {
   let track = mov_audio_track(data, "alac")
   let cookie = match track.cookie {
     Some(c) => c
@@ -836,6 +773,65 @@ pub fn mp4_alac_to_m4a(data : Bytes) -> Bytes raise {
   guard channels > 0 && rate > 0 else {
     fail("restricted: MP4 ALAC stream parameters are invalid")
   }
+  (cookie, channels, rate, frames, total_samples)
+}
+
+///|
+/// Extract the ALAC audio track of an MP4/M4A or MOV file as a Core Audio
+/// Format file without re-encoding. The `alac` sample entry's cookie and the
+/// sample table payloads are written into desc/kuki/data/pakt, with pakt
+/// valid frames parsed from each packet's ALAC header.
+pub fn mp4_alac_to_caf(data : Bytes) -> Bytes raise {
+  let (cookie, channels, rate, frames, _) = mp4_alac_packets(data)
+  caf_alac_from_packets(cookie, rate, channels, frames)
+}
+
+///|
+/// Extract the ALAC audio track of an MP4/M4A or MOV file as an audio-only
+/// Matroska document (`A_ALAC`) without re-encoding: the 24-byte
+/// ALACSpecificConfig from the `alac` magic cookie becomes CodecPrivate and
+/// every sample-table payload is copied verbatim with its sample count read
+/// from the ALAC element header.
+pub fn mp4_alac_to_mkv(data : Bytes) -> Bytes raise {
+  let (cookie, channels, rate, frames, _) = mp4_alac_packets(data)
+  mkv_alac_from_packets(cookie, channels, rate, frames)
+}
+
+///|
+/// Extract the Apple IMA4 (`ima4`) audio track of a QuickTime/MOV (or MP4)
+/// file as a Core Audio Format file without re-encoding: each sample-table
+/// entry is one 34-byte-per-channel block, written verbatim into data.
+pub fn mov_ima4_to_caf(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "ima4")
+  guard track.channels == 1 || track.channels == 2 else {
+    fail("restricted: MOV IMA4 supports mono or stereo")
+  }
+  guard track.sample_rate > 0 else {
+    fail("restricted: invalid MOV IMA4 sample rate")
+  }
+  let expected = 34 * track.channels
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size == expected && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV IMA4 sample")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV IMA4 track has no samples")
+  }
+  caf_ima4_from_packets(track.channels, track.sample_rate, Bytes::from_array(payload))
+}
+///|
+/// Extract the ALAC audio track of an MP4/M4A or MOV file as a standalone
+/// MP4/M4A file without re-encoding: the `alac` magic cookie and sample table
+/// payloads are copied into a fresh M4A with exact valid frames summed from
+/// the ALAC packet headers.
+pub fn mp4_alac_to_m4a(data : Bytes) -> Bytes raise {
+  let (cookie, channels, rate, frames, total_samples) = mp4_alac_packets(data)
+  let frame_size = mov_be32(cookie, 12)
   @format_encode.mp4_alac_document(
     cookie,
     channels,

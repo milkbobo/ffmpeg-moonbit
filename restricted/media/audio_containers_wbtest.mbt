@@ -3786,3 +3786,52 @@ test "CAF ALAC extraction to Matroska" {
     _ => fail("expected empty CAF input to be rejected")
   }
 }
+///|
+test "MP4/M4A/MOV ALAC track extraction to Matroska" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 2)
+  let m4a = wav_to_m4a_alac(src)
+  let mkv = mp4_alac_to_mkv(m4a)
+  assert_eq(mkv, wav_to_mkv_alac(src))
+  assert_eq(mkv_alac_to_wav(mkv), mp4_alac_to_wav(m4a))
+  guard probe_media(mkv) is Some(env) else {
+    fail("extracted ALAC Matroska probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"alac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let samples24 : Array[Int32] = Array::makei(1000, i => {
+    ((i * 53) % 100000) - 50000
+  })
+  let src24 = acw_wav_from_samples(samples24, 24, 44100, 1)
+  let m4a24 = wav_to_m4a_alac(src24)
+  let mkv24 = mp4_alac_to_mkv(m4a24)
+  assert_eq(mkv_alac_to_wav(mkv24), mp4_alac_to_wav(m4a24))
+  let ima4_mov = wav_to_mov_ima4(src)
+  try mp4_alac_to_mkv(ima4_mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 MOV to be rejected by MP4 ALAC extraction")
+  }
+  let pcm_mov = wav_to_mov_pcm(src)
+  try mp4_alac_to_mkv(pcm_mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected by MP4 ALAC extraction")
+  }
+  try mp4_alac_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed MP4 input to be rejected")
+  }
+  try mp4_alac_to_mkv(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MP4 input to be rejected")
+  }
+}
