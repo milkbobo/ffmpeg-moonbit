@@ -986,6 +986,14 @@ pub fn aiff_ima4_to_caf(data : Bytes) -> Bytes raise {
 /// sample values while normalizing the byte order to CAF. Compressed AIFC
 /// codecs and G.711 are rejected.
 pub fn aiff_pcm_to_caf(data : Bytes) -> Bytes raise {
+  wav_to_caf_pcm(aiff_pcm_wav(data))
+}
+
+///|
+/// Decode an AIFF/AIFF-C PCM track to WAV after confirming the container
+/// carries uncompressed integer or IEEE-float PCM rather than a compressed
+/// AIFC codec or G.711.
+fn aiff_pcm_wav(data : Bytes) -> Bytes raise {
   let demux = require(@format_decode.av_aiff_open(data))
   let codec = demux.format.codec
   match codec {
@@ -993,7 +1001,17 @@ pub fn aiff_pcm_to_caf(data : Bytes) -> Bytes raise {
     "pcm_s32be" | "pcm_f32be" | "pcm_f64be" => ()
     _ => fail("restricted: AIFF file has no PCM track")
   }
-  wav_to_caf_pcm(aiff_to_wav(data))
+  aiff_to_wav(data)
+}
+
+///|
+/// Extract the PCM track of an AIFF or AIFF-C file as a complete QuickTime
+/// MOV file: integer 8/16/24/32-bit and AIFC `fl32`/`fl64` sample values are
+/// preserved while the sample entry byte order matches MOV PCM (`raw `,
+/// `sowt`, `in24`/`in32`, `fl32`/`fl64`). Compressed AIFC codecs, G.711,
+/// more than two channels and malformed input are rejected.
+pub fn aiff_pcm_to_mov(data : Bytes) -> Bytes raise {
+  wav_to_mov_pcm(aiff_pcm_wav(data))
 }
 
 ///|

@@ -4042,3 +4042,75 @@ test "AIFF/AIFC PCM extraction to CAF" {
     _ => fail("expected empty AIFF to be rejected")
   }
 }
+///|
+test "AIFF/AIFC PCM extraction to MOV" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let mov = aiff_pcm_to_mov(wav_to_aiff(wav))
+    assert_eq(mov, wav_to_mov_pcm(wav))
+    assert_eq(mov_pcm_to_wav(mov), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mov16 = aiff_pcm_to_mov(wav_to_aiff(wav16))
+  guard probe_media(mov16) is Some(env) else { fail("AIFF PCM MOV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoMov = aiff_pcm_to_mov(wav_to_aiff(monoWav))
+  assert_eq(mov_pcm_to_wav(monoMov), monoWav)
+  let f32pat = b"\x00\x00\x00\x00\x00\x00\x00\x3f\x00\x00\x80\xbf\x00\x00\x80\x3f"
+  let f32bytes : Array[Byte] = []
+  for _ in 0..<50 {
+    f32bytes.append(f32pat.to_array())
+  }
+  let wav32 = acw_float_wav_from_bits(Bytes::from_array(f32bytes), false, 44100, 1)
+  let mov32 = aiff_pcm_to_mov(wav_to_aiff(wav32))
+  assert_eq(mov32, wav_to_mov_pcm(wav32))
+  assert_eq(mov_pcm_to_wav(mov32), wav32)
+  let f64pat = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xe0\x3f\x00\x00\x00\x00\x00\x00\xf0\xbf\x00\x00\x00\x00\x00\x00\xf0\x3f"
+  let f64bytes : Array[Byte] = []
+  for _ in 0..<25 {
+    f64bytes.append(f64pat.to_array())
+  }
+  let wav64 = acw_float64_wav_from_bits(Bytes::from_array(f64bytes), false, 44100, 1)
+  let mov64 = aiff_pcm_to_mov(wav_to_aiff(wav64))
+  assert_eq(mov64, wav_to_mov_pcm(wav64))
+  assert_eq(mov_pcm_to_wav(mov64), wav64)
+  let ima4Aiff = wav_to_aiff_ima4(wav16)
+  let adp4Aiff = wav_to_aiff_adp4(wav16)
+  let alawAiff = wav_to_aiff_g711(wav16, false)
+  try aiff_pcm_to_mov(ima4Aiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 AIFF-C to be rejected by AIFF PCM MOV extraction")
+  }
+  try aiff_pcm_to_mov(adp4Aiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ADP4 AIFF-C to be rejected by AIFF PCM MOV extraction")
+  }
+  try aiff_pcm_to_mov(alawAiff) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected G.711 AIFF-C to be rejected by AIFF PCM MOV extraction")
+  }
+  try aiff_pcm_to_mov(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk AIFF to be rejected")
+  }
+  try aiff_pcm_to_mov(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty AIFF to be rejected")
+  }
+}
