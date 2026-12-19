@@ -783,3 +783,55 @@ test "encode_image encodes yuvj422p JPEG with horizontal chroma subsampling" {
     _ => fail("expected mismatched yuvj422p buffer rejection")
   }
 }
+
+///|
+test "encode_image exposes TIFF compression, dpi and software options" {
+  let pixels = Bytes::makei(16 * 16 * 3, i => ((i * 13 + 7) & 255).to_byte())
+  let default_tiff = encode_image("tiff", "rgb24", 16, 16, pixels)
+  assert_eq(
+    default_tiff,
+    encode_image("tiff", "rgb24", 16, 16, pixels, compression="packbits"),
+  )
+  for compression in ["raw", "packbits", "lzw", "deflate"] {
+    let encoded = encode_image(
+      "tiff",
+      "rgb24",
+      16,
+      16,
+      pixels,
+      compression=compression,
+      dpi=300,
+      software="MoonBitTest",
+    )
+    let (info, decoded) = decode(encoded)
+    guard info is {
+      "format": "tiff",
+      "width": Number(w, ..),
+      "height": Number(h, ..),
+      "pixel_format": String(pf),
+      ..
+    } else {
+      fail("unexpected TIFF decode info")
+    }
+    assert_eq(w.to_int(), 16)
+    assert_eq(h.to_int(), 16)
+    assert_eq(pf, "rgb24")
+    assert_eq(decoded.to_owned(), pixels)
+  }
+  let raw_base = encode_image("tiff", "rgb24", 16, 16, pixels, compression="raw")
+  let raw_dpi = encode_image(
+    "tiff", "rgb24", 16, 16, pixels, compression="raw", dpi=300,
+  )
+  let raw_soft = encode_image(
+    "tiff", "rgb24", 16, 16, pixels, compression="raw", software="MoonBitTest",
+  )
+  assert_true(raw_base != raw_dpi)
+  assert_true(raw_base != raw_soft)
+  try {
+    ignore(encode_image("tiff", "rgb24", 16, 16, pixels, compression="bad"))
+  } catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unsupported TIFF compression rejection")
+  }
+}

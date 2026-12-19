@@ -144,6 +144,9 @@ pub fn encode_image(
   height : Int32,
   data : Bytes,
   quality~ : Int32 = 85,
+  compression~ : String = "",
+  dpi~ : Int32 = 72,
+  software~ : String = "",
 ) -> Bytes raise {
   match format {
     "png" =>
@@ -211,13 +214,18 @@ pub fn encode_image(
       )
     "tiff" =>
       require(
-        @encoder.av_tiff_encode({
-          width,
-          height,
-          pix_fmt: pixel_format,
-          palette: b"",
-          data,
-        }),
+        @encoder.av_tiff_encode(
+          {
+            width,
+            height,
+            pix_fmt: pixel_format,
+            palette: b"",
+            data,
+          },
+          compression=if compression == "" { "packbits" } else { compression },
+          dpi=dpi,
+          software=software,
+        ),
       )
     "pnm" =>
       require(
