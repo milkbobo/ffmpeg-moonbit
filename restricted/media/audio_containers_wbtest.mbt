@@ -3026,3 +3026,48 @@ test "WAV PCM encoding to MOV" {
     _ => fail("expected empty WAV to be rejected")
   }
 }
+///|
+let tiny_mov_mp3_b64 = "AAAAFGZ0eXBxdCAgAAACAHF0ICAAAAAId2lkZQAAAOBtZGF0/+MYxAAMII69GAhMDOAnLdtx+MfkAC8Y/MYEZMBgMBkx58ocwfyhz95d+nUc0/l+nKOw/qdl+//+n/rP4gWNIBNySAAMBN8Z/+MYxAoNGJbaWBhGIpl+EIV9mZv6qqvGYBOwVBWWBp8ShqsGnxEDNYKnZYO4KurBrET8Nan5LWpWWWOhsrWWWBgoYGCBmWoi/+MYxBAMUJmgABmMYUhIoDECyBNclaaYQNVEDEVVVVdNNIlbtNNFVVV///+mmmpMQU1FMy45OS41qqqqqqqqqqqqqqqqqqqqAAACom1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+gAAACVAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAINdHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAQAAAAAAAACVAAAAAAAAAAAAAAABAQAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAAACgAABFEAAQAAAAABhW1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAH0AAAAShAAAAAAAAAC1oZGxyAAAAAG1obHJzb3VuAAAAAAAAAAAAAAAADFNvdW5kSGFuZGxlcgAAATBtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACxoZGxyAAAAAGRobHJ1cmwgAAAAAAAAAAAAAAAAC0RhdGFIYW5kbGVyAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAAyHN0YmwAAABcc3RzZAAAAAAAAAABAAAATC5tcDMAAAAAAAAAAQABAAAAAAAAAAEAEP/+AAAfQAAAAAACQAAAAAAAAAAAAAAAAgAAABhjaGFuAAAAAAABAAAAAAAEAAAAAAAAACBzdHRzAAAAAAAAAAIAAAACAAACQAAAAAEAAAAhAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAADAAAAAQAAABRzdHN6AAAAAAAAAEgAAAADAAAAFHN0Y28AAAAAAAAAAQAAACQAAAAhdWR0YQAAABmpc3dyAA1VxExhdmY1Ny4yNC4xMDA="
+
+///|
+test "MOV MP3 audio track decodes to WAV" {
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let wav = mov_mp3_to_wav(mp3)
+  let wave = require(@wav.pcm_wav_read(wav))
+  inspect(wave.channels, content="1")
+  inspect(wave.sample_rate, content="8000")
+  inspect(wave.bits_per_sample, content="16")
+  assert_true(wave.samples.length() > 0)
+  guard probe_media(mp3) is Some(env) else { fail("MOV MP3 probe none") }
+  assert_true(env.stringify().contains("\"codec_name\":\"mp3\""))
+
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let samples : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let pcmMov = wav_to_mov_pcm(
+    acw_wav_from_samples(samples, 16, 8000, 1),
+  )
+  try mov_mp3_to_wav(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV MP3 decoding")
+  }
+  try mov_mp3_to_wav(pcmMov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected by MOV MP3 decoding")
+  }
+  try mov_mp3_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV MP3 to be rejected")
+  }
+  try mov_mp3_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV MP3 to be rejected")
+  }
+}

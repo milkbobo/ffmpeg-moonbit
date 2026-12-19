@@ -890,3 +890,29 @@ pub fn mov_pcm_to_wav(data : Bytes) -> Bytes raise {
     acw_wav_from_samples(samples, wav_bits, rate, channels)
   }
 }
+///|
+/// Decode the MP3 (`mp3`) audio track of an MP4/M4A or MOV file to signed
+/// 16-bit WAV. Sample entries `.mp3` and `mp3 ` are accepted: their sample
+/// table payloads are concatenated into one MPEG audio elementary stream and
+/// decoded with the raw MPEG audio decoder.
+pub fn mov_mp3_to_wav(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track_accept(
+    data, format => format == ".mp3" || format == "mp3 ", "MP3",
+  )
+  guard track.sample_rate > 0 && track.channels > 0 else {
+    fail("restricted: MOV MP3 track has invalid parameters")
+  }
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV MP3 sample offset")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV MP3 track has no samples")
+  }
+  mpeg_audio_to_wav(Bytes::from_array(payload))
+}
