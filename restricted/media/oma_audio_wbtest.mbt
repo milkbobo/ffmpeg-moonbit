@@ -187,3 +187,71 @@ test "OMA audio: ATRAC3AL tag 34 decodes BLK chunks and rejects bad markers" {
     "missing ATRAC3AL blocks",
   )
 }
+
+///|
+test "OMA audio: probe reports codec parameters and rejects unsupported tags" {
+  let lpcm = oma_test_header(4)
+  for b in b"\x12\x34\xab\xcd\x00\x01\xff\xfe" {
+    lpcm.push(b)
+  }
+  guard probe_media(Bytes::from_array(lpcm)) is Some(env) else {
+    fail("OMA LPCM probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"oma\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(text.contains("\"sample_rate\":44100"))
+  assert_true(text.contains("\"channels\":2"))
+  let mp3 = @base64.decode(oma_mp3_raw_b64) catch {
+    _ => fail("invalid MP3 fixture")
+  }
+  let oma_mp3 = oma_test_header(3)
+  for b in mp3 {
+    oma_mp3.push(b)
+  }
+  guard probe_media(Bytes::from_array(oma_mp3)) is Some(menv) else {
+    fail("OMA MP3 probe none")
+  }
+  let mtext = menv.stringify()
+  assert_true(mtext.contains("\"codec_name\":\"mp3\""))
+  assert_true(mtext.contains("\"sample_rate\":44100"))
+  assert_true(mtext.contains("\"channels\":1"))
+  let at3 = oma_test_header(0)
+  at3[34] = (0x20).to_byte()
+  at3[35] = (0x40).to_byte()
+  for _ in 0..<1024 {
+    at3.push(b'\x00')
+  }
+  guard probe_media(Bytes::from_array(at3)) is Some(aenv) else {
+    fail("OMA ATRAC3 probe none")
+  }
+  let atext = aenv.stringify()
+  assert_true(atext.contains("\"codec_name\":\"atrac3\""))
+  assert_true(atext.contains("\"sample_rate\":44100"))
+  assert_true(atext.contains("\"channels\":2"))
+  guard aenv is {
+    "probe": { "format": { "duration": Number(ad, ..), .. }, .. },
+    ..
+  } else {
+    fail("OMA ATRAC3 probe missing duration")
+  }
+  assert_true((ad - 2048.0 / 44100.0).abs() < 0.000000001)
+  let unit : Bytes = b"\xA0\x00\x00\x00\x00\xA0\x00\x00\x00"
+  let al = oma_test_header(34)
+  al.append(oma_test_blk(unit))
+  guard probe_media(Bytes::from_array(al)) is Some(alen) else {
+    fail("OMA ATRAC3AL probe none")
+  }
+  let altext = alen.stringify()
+  assert_true(altext.contains("\"codec_name\":\"atrac3al\""))
+  assert_true(altext.contains("\"sample_rate\":44100"))
+  assert_true(altext.contains("\"channels\":2"))
+  let bad = oma_test_header(1)
+  for b in b"\x00\x00\x00\x00" {
+    bad.push(b)
+  }
+  match probe_media(Bytes::from_array(bad)) {
+    None => ()
+    Some(_) => fail("unsupported OMA tag should not probe")
+  }
+}

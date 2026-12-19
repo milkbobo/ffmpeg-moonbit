@@ -323,6 +323,97 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       Err(_) => return None
     }
   }
+  if bytes.has_prefix(b"EA3") || bytes.has_prefix(b"ea3") {
+    let header = oma_parse_audio_header(bytes) catch { _ => return None }
+    let n = bytes.length()
+    if header.content_start >= n {
+      return None
+    }
+    let payload_len = n - header.content_start
+    match header.codec_tag {
+      0 => {
+        let rate = oma_srate_from_index((header.codec_params >> 13) & 7)
+        let block_align = (header.codec_params & 0x3FF) * 8
+        if rate > 0 && block_align > 0 {
+          let packets = payload_len / block_align
+          if packets > 0 {
+            return Some(
+              probe_audio_envelope(
+                "oma",
+                "atrac3",
+                rate,
+                2,
+                packets.to_int64() * 1024L,
+              ),
+            )
+          }
+        }
+      }
+      3 => {
+        let payload = bytes[header.content_start:n].to_owned()
+        match @format_shared.av_mp3_open(payload) {
+          Ok(track) =>
+            if track.sample_rate > 0 && track.channels > 0 {
+              return Some(
+                probe_audio_envelope(
+                  "oma",
+                  track.codec,
+                  track.sample_rate,
+                  track.channels,
+                  track.total_samples,
+                ),
+              )
+            }
+          Err(_) => ()
+        }
+      }
+      4 =>
+        if payload_len % 4 == 0 {
+          let frames = payload_len / 4
+          return Some(
+            probe_audio_envelope(
+              "oma",
+              "pcm_s16be",
+              44100,
+              2,
+              frames.to_int64(),
+            ),
+          )
+        }
+      34 => {
+        let mut cur = header.content_start
+        let mut blocks = 0
+        while cur + 24 <= n {
+          let tag24 = oma_be24(bytes, cur)
+          if tag24 == 0 {
+            break
+          }
+          if tag24 != 0x424C4B {
+            break
+          }
+          let pkt_sz = oma_be16(bytes, cur + 4)
+          if pkt_sz <= 0 || cur + 24 + pkt_sz > n {
+            break
+          }
+          blocks += 1
+          cur += 24 + pkt_sz
+        }
+        if blocks > 0 {
+          return Some(
+            probe_audio_envelope(
+              "oma",
+              "atrac3al",
+              44100,
+              2,
+              blocks.to_int64() * 1024L,
+            ),
+          )
+        }
+      }
+      _ => ()
+    }
+    return None
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),
