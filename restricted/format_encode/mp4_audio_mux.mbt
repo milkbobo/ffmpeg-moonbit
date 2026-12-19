@@ -1,0 +1,187 @@
+// Minimal ALAC-in-MP4 (M4A) writer: one audio track with an `alac` sample
+// entry (nested 36-byte magic cookie), sample tables and a single mdat chunk.
+//
+// Original FFmpeg mp4/mov muxing behavior is LGPL-2.1-or-later; this port
+// keeps the same license. Distributed WITHOUT ANY WARRANTY.
+
+///|
+/// Build one non-fragmented MP4/M4A document carrying one ALAC audio track.
+/// `frames` are complete ALAC packets; `total_samples` is the presentation
+/// length used for the movie/track duration and final stts sample duration.
+pub fn mp4_alac_document(
+  cookie : Bytes,
+  channels : Int32,
+  bits : Int32,
+  sample_rate : Int32,
+  frame_size : Int32,
+  total_samples : Int64,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  guard cookie.length() >= 36 &&
+    channels > 0 &&
+    sample_rate > 0 &&
+    frame_size > 0 else {
+    fail("EINVAL: invalid MP4 ALAC parameters")
+  }
+  guard !frames.is_empty() else {
+    fail("EINVAL: MP4 ALAC stream has no frames")
+  }
+  guard total_samples > 0L && total_samples <= 0xffffffffL else {
+    fail("EINVAL: MP4 ALAC duration out of range")
+  }
+  let sample_count = frames.length()
+  let last_samples = total_samples -
+    (sample_count - 1).to_int64() * frame_size.to_int64()
+  guard last_samples > 0L && last_samples <= frame_size.to_int64() else {
+    fail("EINVAL: MP4 ALAC frame count disagrees with duration")
+  }
+  let last_duration = last_samples.to_int()
+  let data : Array[Byte] = []
+  for frame in frames {
+    data.append(frame.to_array())
+  }
+  let ftyp_body : Array[Byte] = []
+  mp4_tag(ftyp_body, "isom")
+  mp4_u32(ftyp_body, 0x200U)
+  for brand in ["isom", "iso2", "M4A ", "mp41"] {
+    mp4_tag(ftyp_body, brand)
+  }
+  let ftyp = mp4_box("ftyp", ftyp_body)
+  let mdat = mp4_box("mdat", data)
+  let chunk_offset = ftyp.length() + 8
+  let duration = total_samples.to_int().reinterpret_as_uint()
+  let rate = sample_rate.reinterpret_as_uint()
+
+  let mvhd_body : Array[Byte] = []
+  mp4_u32(mvhd_body, 0U)
+  mp4_u32(mvhd_body, 0U)
+  mp4_u32(mvhd_body, rate)
+  mp4_u32(mvhd_body, duration)
+  mp4_u32(mvhd_body, 0x00010000U)
+  mp4_u16(mvhd_body, 0x0100)
+  mp4_u16(mvhd_body, 0)
+  for _ in 0..<2 {
+    mp4_u32(mvhd_body, 0U)
+  }
+  mp4_matrix(mvhd_body)
+  for _ in 0..<6 {
+    mp4_u32(mvhd_body, 0U)
+  }
+  mp4_u32(mvhd_body, 2U)
+  let mvhd = mp4_full_box("mvhd", 0, 0, mvhd_body)
+
+  let tkhd_body : Array[Byte] = []
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, 1U)
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, duration)
+  for _ in 0..<2 {
+    mp4_u32(tkhd_body, 0U)
+  }
+  mp4_u16(tkhd_body, 0)
+  mp4_u16(tkhd_body, 0)
+  mp4_u16(tkhd_body, 0x0100)
+  mp4_u16(tkhd_body, 0)
+  mp4_matrix(tkhd_body)
+  mp4_u32(tkhd_body, 0U)
+  mp4_u32(tkhd_body, 0U)
+  let tkhd = mp4_full_box("tkhd", 0, 3, tkhd_body)
+
+  let mdhd_body : Array[Byte] = []
+  mp4_u32(mdhd_body, 0U)
+  mp4_u32(mdhd_body, 0U)
+  mp4_u32(mdhd_body, rate)
+  mp4_u32(mdhd_body, duration)
+  mp4_u16(mdhd_body, 0x55C4)
+  mp4_u16(mdhd_body, 0)
+  let mdhd = mp4_full_box("mdhd", 0, 0, mdhd_body)
+
+  let hdlr_body : Array[Byte] = []
+  mp4_u32(hdlr_body, 0U)
+  mp4_tag(hdlr_body, "soun")
+  for _ in 0..<3 {
+    mp4_u32(hdlr_body, 0U)
+  }
+  mp4_tag(hdlr_body, "SoundHandler")
+  hdlr_body.push(b'\x00')
+  let hdlr = mp4_full_box("hdlr", 0, 0, hdlr_body)
+
+  let smhd_body : Array[Byte] = []
+  mp4_u16(smhd_body, 0)
+  mp4_u16(smhd_body, 0)
+  let smhd = mp4_full_box("smhd", 0, 0, smhd_body)
+
+  let url_body : Array[Byte] = []
+  mp4_u32(url_body, 1U)
+  let url = mp4_box("url ", url_body)
+  let dref_body : Array[Byte] = []
+  mp4_u32(dref_body, 1U)
+  dref_body.append(url)
+  let dref = mp4_full_box("dref", 0, 0, dref_body)
+  let dinf = mp4_box("dinf", dref)
+
+  let entry_body : Array[Byte] = []
+  for _ in 0..<6 {
+    entry_body.push(b'\x00')
+  }
+  mp4_u16(entry_body, 1)
+  for _ in 0..<2 {
+    mp4_u32(entry_body, 0U)
+  }
+  mp4_u16(entry_body, channels)
+  mp4_u16(entry_body, bits)
+  mp4_u16(entry_body, 0)
+  mp4_u16(entry_body, 0)
+  mp4_u32(entry_body, rate << 16)
+  entry_body.append(cookie.to_array())
+  let sample_entry = mp4_box("alac", entry_body)
+  let stsd_body : Array[Byte] = []
+  mp4_u32(stsd_body, 1U)
+  stsd_body.append(sample_entry)
+  let stsd = mp4_full_box("stsd", 0, 0, stsd_body)
+
+  let runs : Array[(Int32, Int32)] = []
+  for i in 0..<sample_count {
+    let d = if i + 1 == sample_count { last_duration } else { frame_size.to_int() }
+    if runs.length() > 0 && runs[runs.length() - 1].1 == d {
+      runs[runs.length() - 1] = (runs[runs.length() - 1].0 + 1, d)
+    } else {
+      runs.push((1, d))
+    }
+  }
+  let stts_body : Array[Byte] = []
+  mp4_u32(stts_body, runs.length().reinterpret_as_uint())
+  for run in runs {
+    mp4_u32(stts_body, run.0.reinterpret_as_uint())
+    mp4_u32(stts_body, run.1.reinterpret_as_uint())
+  }
+  let stts = mp4_full_box("stts", 0, 0, stts_body)
+
+  let stsc_body : Array[Byte] = []
+  mp4_u32(stsc_body, 1U)
+  mp4_u32(stsc_body, 1U)
+  mp4_u32(stsc_body, sample_count.reinterpret_as_uint())
+  mp4_u32(stsc_body, 1U)
+  let stsc = mp4_full_box("stsc", 0, 0, stsc_body)
+
+  let stsz_body : Array[Byte] = []
+  mp4_u32(stsz_body, 0U)
+  mp4_u32(stsz_body, sample_count.reinterpret_as_uint())
+  for frame in frames {
+    mp4_u32(stsz_body, frame.length().reinterpret_as_uint())
+  }
+  let stsz = mp4_full_box("stsz", 0, 0, stsz_body)
+
+  let stco_body : Array[Byte] = []
+  mp4_u32(stco_body, 1U)
+  mp4_u32(stco_body, chunk_offset.reinterpret_as_uint())
+  let stco = mp4_full_box("stco", 0, 0, stco_body)
+
+  let stbl = mp4_box("stbl", mp4_cat([stsd, stts, stsc, stsz, stco]))
+  let minf = mp4_box("minf", mp4_cat([smhd, dinf, stbl]))
+  let mdia = mp4_box("mdia", mp4_cat([mdhd, hdlr, minf]))
+  let trak = mp4_box("trak", mp4_cat([tkhd, mdia]))
+  let moov = mp4_box("moov", mp4_cat([mvhd, trak]))
+  Bytes::from_array(mp4_cat([ftyp, mdat, moov]))
+}

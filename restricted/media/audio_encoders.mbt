@@ -715,3 +715,27 @@ pub fn wav_to_mp3_vbr_tagged(
   }
   out
 }
+
+///|
+/// Encode a mono or stereo 16/24/32-bit integer PCM WAV as ALAC in a complete
+/// MP4/M4A file (ftyp/mdat/moov with an `alac` sample entry carrying the
+/// 36-byte magic cookie). Decodable by FFmpeg and by `mp4_alac_to_wav`.
+pub fn wav_to_m4a_alac(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: M4A ALAC encoding supports mono or stereo WAV")
+  }
+  guard bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: M4A ALAC encoding needs a 16-, 24- or 32-bit integer PCM WAV")
+  }
+  let encoded = require(@audio_encode.alac_encode(samples, channels, rate, bits))
+  @format_encode.mp4_alac_document(
+    encoded.cookie,
+    channels,
+    bits,
+    rate,
+    encoded.frame_size,
+    encoded.total_samples,
+    encoded.frames,
+  )
+}

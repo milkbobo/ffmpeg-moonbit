@@ -218,6 +218,7 @@ restricted/format_encode/mkv_subtitle_mux.mbt
 restricted/format_encode/mkv_video_write.mbt
 restricted/format_encode/moon.pkg
 restricted/format_encode/mp4_box_core.mbt
+restricted/format_encode/mp4_audio_mux.mbt
 restricted/format_encode/mp4_faststart.mbt
 restricted/format_encode/mp4_still_mux.mbt
 restricted/format_encode/mp4_subtitle_mux.mbt
