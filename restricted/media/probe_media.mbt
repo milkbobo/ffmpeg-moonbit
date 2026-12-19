@@ -329,7 +329,7 @@ pub fn probe_media(bytes : Bytes) -> Json? {
         } else {
           return None
         }
-      Err(_) => return None
+      Err(_) => ()
     }
   }
   if bytes.has_prefix(b".snd") {
@@ -472,6 +472,18 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     ("epaf", b => @format_decode.av_epaf_open(b)),
     ("svx", b => @format_decode.av_svx_open(b)),
     ("qoa", b => @format_decode.av_qoa_open(b)),
+    ("w64", b => @format_decode.w64_pcm_open(b)),
+    ("ircam", b => @format_decode.ircam_open(b)),
+    ("sox", b => @format_decode.sox_open(b)),
+    ("nistsphere", b => @format_decode.sphere_open(b)),
+    ("avr", b => @format_decode.avr_open(b)),
+    ("wve", b => @format_decode.wve_open(b)),
+    ("mmf", b => @format_decode.mmf_open(b)),
+    ("sol", b => @format_decode.sol_open(b)),
+    ("apc", b => @format_decode.apc_open(b)),
+    ("maud", b => @format_decode.maud_open(b)),
+    ("derf", b => @format_decode.derf_wady_open(b, wady=false)),
+    ("wady", b => @format_decode.derf_wady_open(b, wady=true)),
   ] {
     let (name, open) = entry
     match open(bytes) {

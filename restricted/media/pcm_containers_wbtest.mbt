@@ -517,3 +517,229 @@ test "pcm containers: LXF pcm_lxf 20-bit audio decodes to 32-bit WAV" {
     _ => fail("expected misaligned LXF pcm_lxf packet rejection")
   }
 }
+
+///
+test "additional pcm containers: probe covers w64/ircam/sox/sphere/wve/avr/mmf/sol/apc/maud/derf/wady" {
+  let samples : Array[Int32] = Array::makei(320, i => ((i * 53) % 20000) - 10000)
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let w64 = wav_to_w64(wav)
+  guard probe_media(w64) is Some(env_w64) else { fail("w64 probe none") }
+  let text_w64 = env_w64.stringify()
+  assert_true(text_w64.contains("\"format_name\":\"w64\""))
+  assert_true(text_w64.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text_w64.contains("\"sample_rate\":8000"))
+  assert_true(text_w64.contains("\"channels\":1"))
+  let ircam = wav_to_ircam(wav, "pcm_s16le")
+  guard probe_media(ircam) is Some(env_ircam) else { fail("ircam probe none") }
+  let text_ircam = env_ircam.stringify()
+  assert_true(text_ircam.contains("\"format_name\":\"ircam\""))
+  assert_true(text_ircam.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text_ircam.contains("\"sample_rate\":8000"))
+  let sox = wav_to_sox(wav, false)
+  guard probe_media(sox) is Some(env_sox) else { fail("sox probe none") }
+  let text_sox = env_sox.stringify()
+  assert_true(text_sox.contains("\"format_name\":\"sox\""))
+  assert_true(text_sox.contains("\"codec_name\":\"pcm_s32le\""))
+  let sphere = wav_to_sphere(wav, "pcm_s16le")
+  guard probe_media(sphere) is Some(env_sphere) else { fail("sphere probe none") }
+  let text_sphere = env_sphere.stringify()
+  assert_true(text_sphere.contains("\"format_name\":\"nistsphere\""))
+  assert_true(text_sphere.contains("\"codec_name\":\"pcm_s16le\""))
+  let wve = wav_to_wve(wav)
+  guard probe_media(wve) is Some(env_wve) else { fail("wve probe none") }
+  let text_wve = env_wve.stringify()
+  assert_true(text_wve.contains("\"format_name\":\"wve\""))
+  assert_true(text_wve.contains("\"codec_name\":\"pcm_alaw\""))
+  assert_true(text_wve.contains("\"sample_rate\":8000"))
+  assert_true(text_wve.contains("\"duration\":0.04"))
+
+  // AVR: 128-byte header, mono 16-bit signed big-endian at 8000 Hz.
+  let avr : Array[Byte] = Array::make(128, b'\x00')
+  for i, c in b"2BIT" {
+    avr[i] = c
+  }
+  avr[12] = 0
+  avr[13] = 0 // channel flag 0 = mono
+  avr[14] = 0
+  avr[15] = 16 // bits
+  avr[16] = 0xFF
+  avr[17] = 0xFF // signed
+  avr[22] = 0
+  avr[23] = 0
+  avr[24] = 0x1F
+  avr[25] = 0x40 // rate 8000 in the low 24 bits of the big-endian word
+  for i in 0..<32 {
+    avr.push(((i * 7) & 0xFF).to_byte())
+  }
+  let avr_bytes = Bytes::from_array(avr)
+  guard probe_media(avr_bytes) is Some(env_avr) else { fail("avr probe none") }
+  let text_avr = env_avr.stringify()
+  assert_true(text_avr.contains("\"format_name\":\"avr\""))
+  assert_true(text_avr.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(text_avr.contains("\"sample_rate\":8000"))
+  assert_true(text_avr.contains("\"duration\":0.002"))
+
+  // Yamaha SMAF MMF with one Awa waveform subchunk (16 bytes -> 32 samples).
+  let mmf_body : Array[Byte] = []
+  test_tag(mmf_body, "ATR ")
+  test_be32(mmf_body, 30)
+  mmf_body.push(b'\x00')
+  mmf_body.push(b'\x00')
+  mmf_body.push(b'\x11') // stereo flag clear, ADPCM params 0x10, rate code 1
+  mmf_body.push(b'\x00')
+  mmf_body.push(b'\x00')
+  mmf_body.push(b'\x00')
+  test_tag(mmf_body, "Awa")
+  mmf_body.push(b'\x00')
+  test_be32(mmf_body, 16)
+  for i in 0..<16 {
+    mmf_body.push(((i * 11) & 0xFF).to_byte())
+  }
+  let mmf : Array[Byte] = []
+  test_tag(mmf, "MMMD")
+  test_be32(mmf, mmf_body.length())
+  mmf.append(mmf_body)
+  guard probe_media(Bytes::from_array(mmf)) is Some(env_mmf) else {
+    fail("mmf probe none")
+  }
+  let text_mmf = env_mmf.stringify()
+  assert_true(text_mmf.contains("\"format_name\":\"mmf\""))
+  assert_true(text_mmf.contains("\"codec_name\":\"adpcm_yamaha\""))
+  assert_true(text_mmf.contains("\"sample_rate\":8000"))
+  assert_true(text_mmf.contains("\"duration\":0.004"))
+
+  // Sierra SOL PCM (flags 0, magic 0x0C0D, mono u8 at 8000 Hz).
+  let sol : Array[Byte] = []
+  test_le16(sol, 0x0C0D)
+  test_tag(sol, "SOL")
+  sol.push(b'\x00')
+  test_le16(sol, 8000)
+  sol.push(b'\x00')
+  test_le32(sol, 40)
+  sol.push(b'\x00')
+  for i in 0..<40 {
+    sol.push(((i * 5) & 0xFF).to_byte())
+  }
+  guard probe_media(Bytes::from_array(sol)) is Some(env_sol) else {
+    fail("sol probe none")
+  }
+  let text_sol = env_sol.stringify()
+  assert_true(text_sol.contains("\"format_name\":\"sol\""))
+  assert_true(text_sol.contains("\"codec_name\":\"pcm_u8\""))
+  assert_true(text_sol.contains("\"sample_rate\":8000"))
+  assert_true(text_sol.contains("\"duration\":0.005"))
+
+  // CRYO APC header with 64-byte payload (mono IMA APC at 8000 Hz).
+  let apc : Array[Byte] = Array::make(32, b'\x00')
+  for i, c in b"CRYO_APC" {
+    apc[i] = c
+  }
+  apc[16] = 0x40
+  apc[17] = 0x1F // rate 8000 LE32
+  apc[18] = 0x00
+  apc[19] = 0x00
+  for i in 0..<64 {
+    apc.push(((i * 3) & 0xFF).to_byte())
+  }
+  guard probe_media(Bytes::from_array(apc)) is Some(env_apc) else {
+    fail("apc probe none")
+  }
+  let text_apc = env_apc.stringify()
+  assert_true(text_apc.contains("\"format_name\":\"apc\""))
+  assert_true(text_apc.contains("\"codec_name\":\"adpcm_ima_apc\""))
+  assert_true(text_apc.contains("\"sample_rate\":8000"))
+  assert_true(text_apc.contains("\"duration\":0.016"))
+
+  // Amiga MAUD PCM (FORM MAUD, MHDR + MDAT).
+  let maud_payload : Array[Byte] = Array::make(20, b'\x7f')
+  let mhdr : Array[Byte] = []
+  test_be32(mhdr, 3)
+  test_be16(mhdr, 8) // bits
+  test_be16(mhdr, 8)
+  test_be32(mhdr, 8000)
+  test_be16(mhdr, 1) // divisor
+  test_be16(mhdr, 0)
+  test_be16(mhdr, 1) // channels
+  test_be16(mhdr, 0) // unsigned PCM
+  test_be32(mhdr, 0)
+  test_be32(mhdr, 0)
+  test_be32(mhdr, 0)
+  let maud_body : Array[Byte] = []
+  test_tag(maud_body, "MAUD")
+  test_tag(maud_body, "MHDR")
+  test_be32(maud_body, 32)
+  maud_body.append(mhdr)
+  test_tag(maud_body, "MDAT")
+  test_be32(maud_body, maud_payload.length())
+  maud_body.append(maud_payload)
+  let maud : Array[Byte] = []
+  test_tag(maud, "FORM")
+  test_be32(maud, maud_body.length())
+  maud.append(maud_body)
+  guard probe_media(Bytes::from_array(maud)) is Some(env_maud) else {
+    fail("maud probe none")
+  }
+  let text_maud = env_maud.stringify()
+  assert_true(text_maud.contains("\"format_name\":\"maud\""))
+  assert_true(text_maud.contains("\"codec_name\":\"pcm_u8\""))
+  assert_true(text_maud.contains("\"sample_rate\":8000"))
+  guard env_maud is {
+    "probe": { "format": { "duration": Number(maud_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("maud probe missing duration")
+  }
+  assert_true((maud_dur - 20.0 / 8000.0).abs() < 0.000000001)
+
+  // Xilam DERF and Marble WADY DPCM headers.
+  let derf : Array[Byte] = []
+  test_tag(derf, "DERF")
+  test_le32(derf, 1)
+  test_le32(derf, 32)
+  for i in 0..<32 {
+    derf.push(((i * 9) & 0xFF).to_byte())
+  }
+  guard probe_media(Bytes::from_array(derf)) is Some(env_derf) else {
+    fail("derf probe none")
+  }
+  let text_derf = env_derf.stringify()
+  assert_true(text_derf.contains("\"format_name\":\"derf\""))
+  assert_true(text_derf.contains("\"codec_name\":\"derf_dpcm\""))
+  assert_true(text_derf.contains("\"channels\":1"))
+  let wady : Array[Byte] = []
+  test_tag(wady, "WADY")
+  wady.push(b'\x00')
+  wady.push(b'\x53')
+  test_le16(wady, 1)
+  test_le32(wady, 22050)
+  test_le32(wady, 0)
+  test_le32(wady, 32)
+  wady.append(Array::make(28, b'\x00'))
+  for i in 0..<32 {
+    wady.push(((i * 9) & 0xFF).to_byte())
+  }
+  guard probe_media(Bytes::from_array(wady)) is Some(env_wady) else {
+    fail("wady probe none")
+  }
+  let text_wady = env_wady.stringify()
+  assert_true(text_wady.contains("\"format_name\":\"wady\""))
+  assert_true(text_wady.contains("\"codec_name\":\"wady_dpcm\""))
+  assert_true(text_wady.contains("\"sample_rate\":22050"))
+  guard env_wady is {
+    "probe": { "format": { "duration": Number(wady_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("wady probe missing duration")
+  }
+  assert_true((wady_dur - 32.0 / 22050.0).abs() < 0.000000001)
+
+  // Truncated headers must not be misidentified.
+  match probe_media(b"CRYO_APC") {
+    Some(_) => fail("truncated APC accepted")
+    None => ()
+  }
+  match probe_media(b"2BIT") {
+    Some(_) => fail("truncated AVR accepted")
+    None => ()
+  }
+}
