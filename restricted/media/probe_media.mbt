@@ -414,6 +414,29 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     }
     return None
   }
+  if bytes.length() >= 30 && asf_guid_is(bytes, 0, asf_guid_header) {
+    let file = asf_parse_file(bytes) catch { _ => return None }
+    let mut selected : AsfWmaTrack? = None
+    for track in file.tracks {
+      if selected is None && !track.is_video &&
+        track.sample_rate > 0 && track.channels > 0 {
+        selected = Some(track)
+      }
+    }
+    match selected {
+      Some(track) =>
+        return Some(
+          probe_audio_envelope_seconds(
+            "asf",
+            track.codec,
+            track.sample_rate,
+            track.channels,
+            file.duration,
+          ),
+        )
+      None => return None
+    }
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),

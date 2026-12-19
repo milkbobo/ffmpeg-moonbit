@@ -1882,3 +1882,31 @@ test "container: AIFF and AU probe envelopes" {
   }
   assert_true((ad - 1000.0 / 44100.0).abs() < 0.000000001)
 }
+
+///|
+test "container: ASF audio probe envelope" {
+  let asf = @base64.decode(tiny_wmav2_asf_b64) catch {
+    _ => fail("invalid WMA ASF fixture base64")
+  }
+  guard probe_media(asf) is Some(env) else { fail("ASF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"asf\""))
+  assert_true(text.contains("\"codec_name\":\"wmav2\""))
+  assert_true(text.contains("\"sample_rate\":22050"))
+  assert_true(text.contains("\"channels\":1"))
+  guard env is {
+    "probe": { "format": { "duration": Number(d, ..), .. }, .. },
+    ..
+  } else {
+    fail("ASF probe missing duration")
+  }
+  assert_true(d > 0.0)
+  // A video-only ASF has no audio track and is not probed as audio.
+  let wmv = @base64.decode(tiny_wmv2_asf_b64) catch {
+    _ => fail("invalid WMV ASF fixture base64")
+  }
+  match probe_media(wmv) {
+    None => ()
+    Some(_) => fail("video-only ASF should not produce an audio probe")
+  }
+}

@@ -477,6 +477,7 @@ priv struct AsfFile {
   tracks : Array[AsfWmaTrack]
   data_start : Int
   data_size : Int64
+  duration : Double
 }
 
 ///|
@@ -491,6 +492,7 @@ fn asf_parse_file(data : Bytes) -> AsfFile raise {
   }
   let num_objects = asf_u32(data, 24)
   let mut packet_size = 0
+  let mut duration = 0.0
   let tracks : Array[AsfWmaTrack] = []
   let mut pos = 30
   for _ in 0..<num_objects {
@@ -509,6 +511,17 @@ fn asf_parse_file(data : Bytes) -> AsfFile raise {
         let min_pkt = asf_u32(data, body + 68)
         let max_pkt = asf_u32(data, body + 72)
         packet_size = if max_pkt > 0 { max_pkt } else { min_pkt }
+      }
+      if body_size >= 80 && (asf_u32(data, body + 64) & 1) == 0 {
+        let play_duration = asf_u64(data, body + 40)
+        let preroll = asf_u64(data, body + 56)
+        if play_duration > 0L {
+          let seconds = play_duration.to_double() / 10000000.0 -
+            preroll.to_double() / 1000.0
+          if seconds > 0.0 {
+            duration = seconds
+          }
+        }
       }
     } else if guid == asf_guid_stream_header[:] {
       match asf_parse_stream_properties(data, body, body_size) {
@@ -540,7 +553,7 @@ fn asf_parse_file(data : Bytes) -> AsfFile raise {
   guard data_start >= 0 && packet_size > 0 else {
     fail("restricted: ASF file has no data object or packet size")
   }
-  { packet_size, tracks, data_start, data_size }
+  { packet_size, tracks, data_start, data_size, duration }
 }
 
 ///|
