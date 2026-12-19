@@ -1683,3 +1683,34 @@ test "container: MKV IEEE float PCM round-trips float32 and float64 WAV" {
   assert_true(env64.stringify().contains("\"codec_name\":\"pcm_f64le\""))
   assert_true(env64.stringify().contains("\"sample_rate\":48000"))
 }
+
+///|
+test "container: MKV MP2 MPEG audio track decode, mux and probe" {
+  let samples : Array[Int32] = Array::makei(4096 * 2, i => {
+    ((i * 37 + 11) % 8000) - 4000
+  })
+  let src = acw_wav_from_samples(samples, 16, 44100, 2)
+  let mp2 = wav_to_mp2(src, 192000)
+  let reference = mpeg_audio_to_wav(mp2)
+  let mkv_encoded = wav_to_mkv_mp2(src, 192000)
+  let mkv_raw = mp2_to_mkv(mp2)
+  assert_eq(mkv_mpeg_audio_to_wav(mkv_encoded), reference)
+  assert_eq(mkv_mpeg_audio_to_wav(mkv_raw), reference)
+  guard probe_media(mkv_encoded) is Some(env) else { fail("MP2 probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"mp2\""))
+  assert_true(text.contains("\"sample_rate\":44100"))
+  assert_true(text.contains("\"channels\":2"))
+  // The MP3-specific entry rejects an A_MPEG/L2 track.
+  try mkv_mp3_to_wav(mkv_encoded) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP2 MKV to be rejected by MKV MP3")
+  }
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_mpeg_audio_to_wav(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC-only MKV to be rejected by MKV MPEG audio")
+  }
+}

@@ -123,6 +123,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mkvMp3ToWav(input) {
       return decodeMediaBytes(media.call("mkv_mp3_to_wav", bytes(input)).data);
     },
+    mkvMpegAudioToWav(input) {
+      return decodeMediaBytes(media.call("mkv_mpeg_audio_to_wav", bytes(input)).data);
+    },
     mkvPcmToWav(input) {
       return decodeMediaBytes(media.call("mkv_pcm_to_wav", bytes(input)).data);
     },
@@ -225,11 +228,20 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mp3ToMkv(input) {
       return decodeMediaBytes(media.call("mp3_to_mkv", bytes(input)).data);
     },
+    mp2ToMkv(input) {
+      return decodeMediaBytes(media.call("mp2_to_mkv", bytes(input)).data);
+    },
     wavToMkvMp3(input, { bitRate = 128000 } = {}) {
       if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
         throw new RangeError("bitRate must be a positive 32-bit integer");
       }
       return decodeMediaBytes(media.call("wav_to_mkv_mp3", bytes(input), bitRate).data);
+    },
+    wavToMkvMp2(input, { bitRate = 192000 } = {}) {
+      if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
+        throw new RangeError("bitRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("wav_to_mkv_mp2", bytes(input), bitRate).data);
     },
     wavToMkvAlac(input) {
       return decodeMediaBytes(media.call("wav_to_mkv_alac", bytes(input)).data);

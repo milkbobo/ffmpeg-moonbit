@@ -165,13 +165,10 @@ pub fn vorbis_to_mkv(data : Bytes) -> Bytes raise {
 pub fn wav_to_mkv_vorbis(data : Bytes) -> Bytes raise {
   vorbis_to_mkv(wav_to_ogg_vorbis(data))
 }///|
-/// Wrap a raw MP3 elementary stream (optionally with leading ID3v2/Info
-/// frame, skipped by `av_mp3_open`) in an audio-only Matroska document
-/// (`A_MPEG/L3`, no CodecPrivate, one MP3 frame per block).
-pub fn mp3_to_mkv(data : Bytes) -> Bytes raise {
+fn mkv_mpeg_audio_document(codec_id : String, data : Bytes) -> Bytes raise {
   let track = require(@format_shared.av_mp3_open(data))
   guard !track.frames.is_empty() else {
-    fail("restricted: MP3 stream has no frames")
+    fail("restricted: MPEG audio stream has no frames")
   }
   let rate = track.sample_rate.to_int64()
   let audio : Array[Byte] = []
@@ -200,7 +197,7 @@ pub fn mp3_to_mkv(data : Bytes) -> Bytes raise {
   }
   let duration_ms = track.total_samples.to_double() * 1000.0 / rate.to_double()
   @format_encode.mkv_audio_document(
-    "A_MPEG/L3",
+    codec_id,
     b"",
     audio,
     events,
@@ -209,11 +206,34 @@ pub fn mp3_to_mkv(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Wrap a raw MP3 elementary stream (optionally with leading ID3v2/Info
+/// frame, skipped by `av_mp3_open`) in an audio-only Matroska document
+/// (`A_MPEG/L3`, no CodecPrivate, one MP3 frame per block).
+pub fn mp3_to_mkv(data : Bytes) -> Bytes raise {
+  mkv_mpeg_audio_document("A_MPEG/L3", data)
+}
+
+///|
+/// Wrap a raw MPEG-1 Layer II (MP2) elementary stream in an audio-only
+/// Matroska document (`A_MPEG/L2`, no CodecPrivate, one frame per block).
+pub fn mp2_to_mkv(data : Bytes) -> Bytes raise {
+  mkv_mpeg_audio_document("A_MPEG/L2", data)
+}
+
+///|
 /// Encode a mono/stereo WAV as MP3 at `bit_rate` and wrap it in an
 /// audio-only Matroska document.
 pub fn wav_to_mkv_mp3(data : Bytes, bit_rate : Int32) -> Bytes raise {
   mp3_to_mkv(wav_to_mp3(data, bit_rate))
-}///|
+}
+
+///|
+/// Encode a mono/stereo WAV as MP2 at `bit_rate` and wrap it in an
+/// audio-only Matroska document.
+pub fn wav_to_mkv_mp2(data : Bytes, bit_rate : Int32) -> Bytes raise {
+  mp2_to_mkv(wav_to_mp2(data, bit_rate))
+}
+///|
 /// Encode a mono/stereo 16/24/32-bit WAV as ALAC and wrap it in an
 /// audio-only Matroska document (`A_ALAC`; CodecPrivate is the 24-byte
 /// ALACSpecificConfig from the magic cookie).

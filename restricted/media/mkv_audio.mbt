@@ -88,8 +88,8 @@ pub fn mkv_flac_to_wav(data : Bytes) -> Bytes raise {
 ///|
 /// Decode the MP3 audio track of a Matroska/WebM file (`A_MPEG/L3`) to
 /// signed 16-bit WAV. The block payloads are concatenated into an MPEG
-/// audio stream and decoded through the raw MP3 path (Xing/Info frames are
-/// skipped by `av_mp3_open`).
+/// audio stream and decoded through the raw MPEG audio path (Xing/Info
+/// frames are skipped by `av_mp3_open`).
 pub fn mkv_mp3_to_wav(data : Bytes) -> Bytes raise {
   let (track, frames) = mkv_audio_track_and_frames(data)
   guard track.codec_id == "A_MPEG/L3" else {
@@ -97,6 +97,26 @@ pub fn mkv_mp3_to_wav(data : Bytes) -> Bytes raise {
   }
   guard !frames.is_empty() else {
     fail("restricted: Matroska MP3 track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  mpeg_audio_to_wav(Bytes::from_array(joined))
+}
+
+///|
+/// Decode the MPEG audio track of a Matroska/WebM file (`A_MPEG/L1`
+/// MP1, `A_MPEG/L2` MP2 or `A_MPEG/L3` MP3) to signed 16-bit WAV.
+pub fn mkv_mpeg_audio_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_MPEG/L1" ||
+    track.codec_id == "A_MPEG/L2" ||
+    track.codec_id == "A_MPEG/L3" else {
+    fail("restricted: Matroska file has no MPEG audio track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska MPEG audio track has no frames")
   }
   let joined : Array[Byte] = []
   for frame in frames {

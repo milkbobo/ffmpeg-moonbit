@@ -48,6 +48,7 @@ pub fn run() -> Unit raise {
       println("restricted mkv-vorbis-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-mp3-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-pcm-to-wav INPUT.mka OUTPUT.wav")
+      println("restricted mkv-mpeg-audio-to-wav INPUT.mka OUTPUT.wav")
       println("restricted wma-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmavoice-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wmapro-to-wav INPUT.asf OUTPUT.wav")
@@ -77,7 +78,9 @@ pub fn run() -> Unit raise {
       println("restricted vorbis-to-mkv INPUT.ogg OUTPUT.mkv")
       println("restricted wav-to-mkv-vorbis INPUT.wav OUTPUT.mkv")
       println("restricted mp3-to-mkv INPUT.mp3 OUTPUT.mkv")
+      println("restricted mp2-to-mkv INPUT.mp2 OUTPUT.mkv")
       println("restricted wav-to-mkv-mp3 BIT_RATE INPUT.wav OUTPUT.mkv")
+      println("restricted wav-to-mkv-mp2 BIT_RATE INPUT.wav OUTPUT.mkv")
       println("restricted wav-to-mkv-alac INPUT.wav OUTPUT.mkv")
       println("restricted wav-to-mkv-pcm INPUT.wav OUTPUT.mkv")
       println("restricted wav-to-ircam CODEC INPUT.wav OUTPUT")
@@ -1066,6 +1069,11 @@ pub fn run() -> Unit raise {
         output,
         @media.mkv_pcm_to_wav(@fs.read_file_to_bytes(input)),
       )
+    [_, "mkv-mpeg-audio-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_mpeg_audio_to_wav(@fs.read_file_to_bytes(input)),
+      )
     [_, "wma-to-wav", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -1235,10 +1243,23 @@ pub fn run() -> Unit raise {
         output,
         @media.mp3_to_mkv(@fs.read_file_to_bytes(input)),
       )
+    [_, "mp2-to-mkv", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mp2_to_mkv(@fs.read_file_to_bytes(input)),
+      )
     [_, "wav-to-mkv-mp3", bit_rate, input, output] =>
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_mkv_mp3(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bit_rate).to_int(),
+        ),
+      )
+    [_, "wav-to-mkv-mp2", bit_rate, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_mp2(
           @fs.read_file_to_bytes(input),
           @string.parse_int(bit_rate).to_int(),
         ),
