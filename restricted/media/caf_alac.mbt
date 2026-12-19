@@ -411,6 +411,53 @@ pub fn caf_pcm_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Build a complete CAF LPCM file from raw sample bytes with the given
+/// `format_flags` (bit 0 float, bit 1 little-endian).
+fn caf_lpcm_document(
+  rate : Int,
+  channels : Int,
+  bits : Int,
+  flags : Int,
+  payload : Bytes,
+) -> Bytes raise {
+  guard channels >= 1 && channels <= 8 && rate > 0 && payload.length() > 0 else {
+    fail("restricted: invalid CAF LPCM stream parameters")
+  }
+  guard bits > 0 && bits % 8 == 0 else {
+    fail("restricted: invalid CAF LPCM bit depth")
+  }
+  let sample_bytes = bits / 8
+  let bytes_per_packet = channels * sample_bytes
+  guard payload.length() % bytes_per_packet == 0 else {
+    fail("restricted: CAF LPCM input has incomplete sample frames")
+  }
+  let out : Array[Byte] = []
+  for c in "caff" {
+    out.push(c.to_int().to_byte())
+  }
+  out.push((0).to_byte())
+  out.push((1).to_byte())
+  out.push((0).to_byte())
+  out.push((0).to_byte())
+  let desc : Array[Byte] = []
+  @format_encode.caf_mux_double(desc, rate.to_double())
+  @format_encode.caf_mux_tag(desc, "lpcm")
+  @format_encode.caf_mux_u32be(desc, flags.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, bytes_per_packet.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, 1U)
+  @format_encode.caf_mux_u32be(desc, channels.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, bits.reinterpret_as_uint())
+  @format_encode.caf_mux_chunk(out, "desc", desc)
+  let body : Array[Byte] = []
+  @format_encode.caf_mux_u32be(body, 0U)
+  for b in payload {
+    body.push(b)
+  }
+  @format_encode.caf_mux_chunk(out, "data", body)
+  Bytes::from_array(out)
+}
+
+///|
 /// Encode an integer PCM (8/16/24/32-bit) or IEEE-float (32/64-bit) WAV
 /// as a Core Audio Format file with a single linear PCM (`lpcm`) track,
 /// always little-endian. Integer WAV samples become signed little-endian
@@ -442,39 +489,8 @@ pub fn wav_to_caf_pcm(data : Bytes) -> Bytes raise {
       (r, c, b, p, false)
     }
   }
-  guard channels >= 1 && channels <= 8 && rate > 0 && payload.length() > 0 else {
-    fail("restricted: invalid CAF LPCM stream parameters")
-  }
-  let sample_bytes = bits / 8
-  let bytes_per_packet = channels * sample_bytes
-  guard payload.length() % bytes_per_packet == 0 else {
-    fail("restricted: CAF LPCM input has incomplete sample frames")
-  }
-  let out : Array[Byte] = []
-  for c in "caff" {
-    out.push(c.to_int().to_byte())
-  }
-  out.push((0).to_byte())
-  out.push((1).to_byte())
-  out.push((0).to_byte())
-  out.push((0).to_byte())
   let flags = (if is_float { 1 } else { 0 }) | 2
-  let desc : Array[Byte] = []
-  @format_encode.caf_mux_double(desc, rate.to_double())
-  @format_encode.caf_mux_tag(desc, "lpcm")
-  @format_encode.caf_mux_u32be(desc, flags.reinterpret_as_uint())
-  @format_encode.caf_mux_u32be(desc, bytes_per_packet.reinterpret_as_uint())
-  @format_encode.caf_mux_u32be(desc, 1U)
-  @format_encode.caf_mux_u32be(desc, channels.reinterpret_as_uint())
-  @format_encode.caf_mux_u32be(desc, bits.reinterpret_as_uint())
-  @format_encode.caf_mux_chunk(out, "desc", desc)
-  let body : Array[Byte] = []
-  @format_encode.caf_mux_u32be(body, 0U)
-  for b in payload {
-    body.push(b)
-  }
-  @format_encode.caf_mux_chunk(out, "data", body)
-  Bytes::from_array(out)
+  caf_lpcm_document(rate, channels, bits, flags, payload)
 }
 
 ///|

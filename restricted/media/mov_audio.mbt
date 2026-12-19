@@ -1054,3 +1054,48 @@ pub fn mov_ima4_to_aiff(data : Bytes) -> Bytes raise {
     packet_bytes,
   )
 }
+///|
+/// Extract the PCM audio track of an MP4/M4A/MOV file as a Core Audio Format
+/// LPCM file without re-encoding: `raw ` becomes signed 8-bit LPCM, `sowt`/
+/// `twos` 16-bit little/big-endian LPCM, `in24`/`in32` big-endian integer
+/// LPCM and `fl32`/`fl64` big-endian IEEE-float LPCM.
+pub fn mov_pcm_to_caf(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track_accept(data, mov_pcm_format, "PCM")
+  guard track.sample_rate > 0 && track.channels >= 1 && track.channels <= 8 else {
+    fail("restricted: MOV PCM track has invalid parameters")
+  }
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV PCM sample offset")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV PCM track has no samples")
+  }
+  let payload = Bytes::from_array(payload)
+  let (bits, flags, converted) = match track.format {
+    "raw " => {
+      let out : Array[Byte] = Array(capacity=payload.length())
+      for b in payload {
+        out.push((b.to_int() ^ 0x80).to_byte())
+      }
+      (8, 2, Bytes::from_array(out))
+    }
+    "sowt" => (16, 2, payload)
+    "twos" => (16, 0, payload)
+    "in24" => (24, 0, payload)
+    "in32" => (32, 0, payload)
+    "fl32" => (32, 1, payload)
+    "fl64" => (64, 1, payload)
+    _ => fail("restricted: unsupported MOV PCM sample entry \{track.format}")
+  }
+  let frame_bytes = track.channels * (bits / 8)
+  guard converted.length() % frame_bytes == 0 else {
+    fail("restricted: MOV PCM payload is incomplete")
+  }
+  caf_lpcm_document(track.sample_rate, track.channels, bits, flags, converted)
+}

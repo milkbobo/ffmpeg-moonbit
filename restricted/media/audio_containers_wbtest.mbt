@@ -3489,3 +3489,63 @@ test "MOV IMA4 extraction to AIFF-C" {
     _ => fail("expected empty MOV to be rejected")
   }
 }
+///|
+test "MOV PCM extraction to CAF" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let mov = wav_to_mov_pcm(wav)
+    let caf = mov_pcm_to_caf(mov)
+    assert_eq(caf_pcm_to_wav(caf), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let caf16 = mov_pcm_to_caf(wav_to_mov_pcm(wav16))
+  guard probe_media(caf16) is Some(env) else { fail("MOV PCM CAF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"caf\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoCaf = mov_pcm_to_caf(wav_to_mov_pcm(monoWav))
+  assert_eq(caf_pcm_to_wav(monoCaf), monoWav)
+
+  let ima4Mov = wav_to_mov_ima4(wav16)
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  try mov_pcm_to_caf(ima4Mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 MOV to be rejected by MOV PCM extraction")
+  }
+  try mov_pcm_to_caf(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV PCM extraction")
+  }
+  try mov_pcm_to_caf(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV PCM extraction")
+  }
+  try mov_pcm_to_caf(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV to be rejected")
+  }
+  try mov_pcm_to_caf(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV to be rejected")
+  }
+}
