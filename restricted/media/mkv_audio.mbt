@@ -88,10 +88,10 @@ pub fn mkv_mp3_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Decode the Speex track of a Matroska/WebM file (`A_MS/ACM` with the
-/// Speex WAVEFORMATEX tag `0xA109`) to signed 16-bit WAV. The CodecPrivate
-/// holds an 18-byte WAVEFORMATEX followed by the 80-byte Speex header.
-pub fn mkv_speex_to_wav(data : Bytes) -> Bytes raise {
+/// Locate the Matroska Speex track (`A_MS/ACM`, WAVEFORMATEX tag `0xA109`)
+/// and validate its 18-byte WAVEFORMATEX plus 80-byte Speex header, returning
+/// the header, stream parameters, samples per packet and block payloads.
+fn mkv_speex_parts(data : Bytes) -> (Bytes, Int, Int, Int, Array[Bytes]) raise {
   let (track, frames) = mkv_audio_track_and_frames(data)
   guard track.codec_id == "A_MS/ACM" else {
     fail("restricted: Matroska file has no Speex track")
@@ -117,6 +117,34 @@ pub fn mkv_speex_to_wav(data : Bytes) -> Bytes raise {
     fail("restricted: Matroska Speex track has no frames")
   }
   let header = cp[18:18 + 80].to_owned()
+  let frame_size = mkv_wv_u32(header, 56)
+  let frames_per_packet = mkv_wv_u32(header, 64)
+  let multiplier = if frames_per_packet > 0 {
+    frames_per_packet.to_int64()
+  } else {
+    1L
+  }
+  guard frame_size > 0 &&
+    frames_per_packet >= 0 &&
+    frame_size.to_int64() * multiplier <= 0x7fffffffL else {
+    fail("restricted: invalid Matroska Speex packet size")
+  }
+  let samples_per_packet = if frames_per_packet > 0 {
+    frame_size * frames_per_packet
+  } else {
+    frame_size
+  }
+  (header, channels, rate, samples_per_packet, frames)
+}
+
+///|
+/// Decode the Speex track of a Matroska/WebM file (`A_MS/ACM` with the
+/// Speex WAVEFORMATEX tag `0xA109`) to signed 16-bit WAV. The CodecPrivate
+/// holds an 18-byte WAVEFORMATEX followed by the 80-byte Speex header.
+pub fn mkv_speex_to_wav(data : Bytes) -> Bytes raise {
+  let (header, channels, rate, _samples_per_packet, frames) = mkv_speex_parts(
+    data,
+  )
   let decoder = require(
     @audio_decode.speex_decoder_new(Some(header), rate, channels),
   )
@@ -694,4 +722,58 @@ pub fn mkv_mpeg_audio_to_raw(data : Bytes) -> Bytes raise {
     joined.append(frame.to_array())
   }
   Bytes::from_array(joined)
+}
+
+///|
+/// Extract the Speex track of a Matroska/WebM file (`A_MS/ACM`) as an Ogg
+/// Speex stream without re-encoding: the Speex header from CodecPrivate is
+/// written as the BOS identification packet, an empty Vorbis comment packet
+/// is synthesized (Matroska stores no comment header), and every block is
+/// written as an Ogg packet with granules advancing by the header's frame
+/// size and frames-per-packet; the final granule uses the container duration
+/// (bounded by the packet total) when available.
+pub fn mkv_speex_to_ogg(data : Bytes) -> Bytes raise {
+  let (header, _channels, rate, samples_per_packet, frames) = mkv_speex_parts(
+    data,
+  )
+  let count = frames.length()
+  let raw_total = samples_per_packet.to_int64() * count.to_int64()
+  let min_total = (count - 1).to_int64() * samples_per_packet.to_int64() + 1L
+  let duration = mkv_probe_duration_seconds(data) catch { _ => 0.0 }
+  let from_duration = if duration > 0.0 {
+    (duration * rate.to_double() + 0.5).to_int64()
+  } else {
+    0L
+  }
+  let total_samples = if from_duration >= min_total &&
+    from_duration <= raw_total {
+    from_duration.to_int()
+  } else {
+    raw_total.to_int()
+  }
+  let out : Array[Byte] = []
+  let comment = Bytes::from_array(
+    @format_shared.vorbis_comment_body("moonbit", []),
+  )
+  let serial = 0x53504558
+  @format_encode.ogg_write_page(out, serial, 0, 2, 0L, header)
+  let mut seq = 1
+  seq = @format_encode.ogg_write_packet_pages(out, serial, seq, 0L, comment, false)
+  for i, frame in frames {
+    let last = i + 1 == count
+    let granule = if last {
+      total_samples.to_int64()
+    } else {
+      (i + 1).to_int64() * samples_per_packet.to_int64()
+    }
+    seq = @format_encode.ogg_write_packet_pages(
+      out,
+      serial,
+      seq,
+      granule,
+      frame,
+      last,
+    )
+  }
+  Bytes::from_array(out)
 }

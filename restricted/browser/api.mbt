@@ -2019,3 +2019,10 @@ pub fn ff_mkv_mpeg_audio_to_raw(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_speex_to_ogg")
+pub fn ff_mkv_speex_to_ogg(data : String) -> String {
+  tool_output(@media.mkv_speex_to_ogg(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

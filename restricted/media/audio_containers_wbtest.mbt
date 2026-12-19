@@ -2340,3 +2340,38 @@ test "Matroska MPEG audio track extraction to raw stream" {
     _ => fail("expected malformed Matroska input to be rejected")
   }
 }
+
+///|
+test "Matroska Speex track extraction to Ogg Speex" {
+  let ogg = @base64.decode(speex_ogg_b64) catch {
+    _ => fail("invalid Speex fixture")
+  }
+  let mkv = speex_to_mkv(ogg)
+  let extracted = mkv_speex_to_ogg(mkv)
+  let reference = ogg_speex_to_wav(ogg)
+  assert_eq(ogg_speex_to_wav(extracted), reference)
+  assert_eq(mkv_speex_to_wav(mkv), reference)
+  let src = require(@format_decode.av_ogg_speex_open(ogg))
+  let out = require(@format_decode.av_ogg_speex_open(extracted))
+  assert_eq(out.rate, src.rate)
+  assert_eq(out.channels, src.channels)
+  assert_eq(out.packets.length(), src.packets.length())
+  for i, packet in src.packets {
+    assert_eq(out.packets[i].data, packet.data)
+  }
+  assert_eq(out.extradata, src.extradata)
+  assert_eq(out.total_samples, src.total_samples)
+  let flac_mkv = wav_to_mkv_flac(
+    acw_wav_from_samples(Array::makei(1000, i => i - 500), 16, 48000, 1),
+  )
+  try mkv_speex_to_ogg(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV Speex extraction")
+  }
+  try mkv_speex_to_ogg(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+}

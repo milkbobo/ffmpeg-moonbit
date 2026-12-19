@@ -147,6 +147,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mkvMpegAudioToWav(input) {
       return decodeMediaBytes(media.call("mkv_mpeg_audio_to_wav", bytes(input)).data);
     },
+    mkvSpeexToOgg(input) {
+      return decodeMediaBytes(media.call("mkv_speex_to_ogg", bytes(input)).data);
+    },
     mkvSpeexToWav(input) {
       return decodeMediaBytes(media.call("mkv_speex_to_wav", bytes(input)).data);
     },
