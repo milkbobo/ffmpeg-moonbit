@@ -1026,6 +1026,14 @@ pub fn mov_flac_to_flac(data : Bytes) -> Bytes raise {
 pub fn mov_flac_to_mkv(data : Bytes) -> Bytes raise {
   flac_to_mkv(mov_flac_to_flac(data))
 }
+
+///|
+/// Extract the FLAC audio track (`glbl`/`dfLa` STREAMINFO) of an MP4/M4A
+/// or MOV file as an Ogg FLAC stream without re-encoding: the native FLAC
+/// stream rebuilt from the sample table is wrapped into Ogg FLAC pages.
+pub fn mov_flac_to_ogg_flac(data : Bytes) -> Bytes raise {
+  flac_to_ogg_flac(mov_flac_to_flac(data))
+}
 ///|
 /// Collect the GSM 06.10 (`agsm`) sample-table payloads of an MP4/M4A or MOV
 /// file into one native 33-byte-frame GSM stream, returning the sample rate

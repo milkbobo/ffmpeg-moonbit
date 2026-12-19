@@ -2261,6 +2261,13 @@ pub fn ff_mov_flac_to_mkv(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_mov_flac_to_ogg_flac")
+pub fn ff_mov_flac_to_ogg_flac(data : String) -> String {
+  tool_output(@media.mov_flac_to_ogg_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_mov_mp3_to_raw")
 pub fn ff_mov_mp3_to_raw(data : String) -> String {
   tool_output(@media.mov_mp3_to_raw(media_bytes(data))) catch {

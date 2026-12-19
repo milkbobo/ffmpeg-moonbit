@@ -201,6 +201,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     movFlacToMkv(input) {
       return decodeMediaBytes(media.call("mov_flac_to_mkv", bytes(input)).data);
     },
+    movFlacToOggFlac(input) {
+      return decodeMediaBytes(media.call("mov_flac_to_ogg_flac", bytes(input)).data);
+    },
     movGsmToWav(input) {
       return decodeMediaBytes(media.call("mov_gsm_to_wav", bytes(input)).data);
     },
