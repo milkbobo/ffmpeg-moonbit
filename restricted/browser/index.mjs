@@ -803,6 +803,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     ivfToWebm(input) {
       return decodeMediaBytes(media.call("ivf_to_webm", bytes(input)).data);
     },
+    webmToIvf(input) {
+      return decodeMediaBytes(media.call("webm_to_ivf", bytes(input)).data);
+    },
     ivfEncode(frames, { codec, width, height, timeBaseNum = 1, timeBaseDen = 30 }) {
       positiveDimensions(width, height);
       if (!Array.isArray(frames) || frames.length === 0) {

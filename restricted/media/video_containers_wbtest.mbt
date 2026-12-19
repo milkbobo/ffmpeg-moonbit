@@ -1440,3 +1440,45 @@ test "ivf_to_webm wraps VP9 and VP8 packets as WebM video tracks" {
     }
   }
 }
+
+///|
+test "webm_to_ivf extracts VP9 and VP8 tracks back into IVF" {
+  let vp9_key = b"\x82\x49\x83\x42\x20"
+  let vp9_inter = b"\x86"
+  let ivf = ivf_encode("VP90", 32, 32, [(vp9_key, 0L), (vp9_inter, 1L)], 1, 10)
+  let webm = ivf_to_webm(ivf)
+  let back = webm_to_ivf(webm)
+  assert_eq(back, ivf)
+  let (info, frames) = ivf_decode(back)
+  let text = info.stringify()
+  assert_true(text.contains("\"fourcc\":\"VP90\""))
+  assert_true(text.contains("\"codec\":\"vp9\""))
+  assert_true(text.contains("\"width\":32"))
+  assert_true(text.contains("\"height\":32"))
+  assert_true(text.contains("\"time_base_num\":1"))
+  assert_true(text.contains("\"time_base_den\":10"))
+  assert_true(text.contains("\"pts\":[0,1]"))
+  assert_eq(frames.length(), 2)
+  assert_eq(frames[0], vp9_key)
+  assert_eq(frames[1], vp9_inter)
+
+  let vp8 = ivf_encode(
+    "VP80",
+    16,
+    16,
+    [(b"\x10\x00\x00", 0L), (b"\x11\x00\x00", 2L)],
+    1,
+    25,
+  )
+  assert_eq(webm_to_ivf(ivf_to_webm(vp8)), vp8)
+
+  for input in [b"", b"junk", ivf] {
+    try
+      webm_to_ivf(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected webm_to_ivf rejection")
+    }
+  }
+}

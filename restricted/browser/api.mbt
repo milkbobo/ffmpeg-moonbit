@@ -1907,3 +1907,10 @@ pub fn ff_wav_to_caf_ima4(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_webm_to_ivf")
+pub fn ff_webm_to_ivf(data : String) -> String {
+  tool_output(@media.webm_to_ivf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

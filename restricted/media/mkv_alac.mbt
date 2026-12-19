@@ -871,3 +871,52 @@ fn mkv_video_is_png(info : MkvVideoTrackInfo) -> Bool {
   info.codec_id == "V_MS/VFW/FOURCC" && info.codec_private.length() >= 40 &&
   info.codec_private[16:20] == b"MPNG"[:]
 }
+
+///|
+/// Read the Segment Info TimestampScale (nanoseconds per timestamp unit),
+/// defaulting to 1,000,000 (milliseconds).
+fn mkv_timestamp_scale(data : Bytes) -> Int64 raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else {
+      fail("restricted: unknown-size element before Segment")
+    }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else {
+    fail("restricted: Matroska file has no Segment")
+  }
+  let mut scale = 1000000L
+  let mut p = seg_start
+  while p < seg_end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    guard !unknown else { break }
+    let e = ds + size.to_int()
+    if id == 0x1549A966U {
+      let mut ip = ds
+      while ip < e {
+        let (cid, cds, csize, cunknown) = mkv_read_header(data, ip, e)
+        guard !cunknown else { break }
+        let ce = cds + csize.to_int()
+        if cid == 0x2AD7B1U {
+          let v = mkv_read_u64(data, cds, ce)
+          if v > 0L {
+            scale = v
+          }
+        }
+        ip = ce
+      }
+    }
+    p = e
+  }
+  scale
+}

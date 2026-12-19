@@ -513,3 +513,84 @@ pub fn ivf_to_webm(data : Bytes) -> Bytes raise {
     doctype="webm",
   )
 }
+
+///|
+fn video_gcd(a : Int64, b : Int64) -> Int64 {
+  let mut x = a
+  let mut y = b
+  while y != 0L {
+    let t = x % y
+    x = y
+    y = t
+  }
+  if x < 0L {
+    -x
+  } else {
+    x
+  }
+}
+
+///|
+/// Extract the first VP8/VP9 video track of a Matroska/WebM file into an
+/// IVF file. Packets are copied in block order; timestamps are converted
+/// using the segment TimestampScale and the track DefaultDuration (falling
+/// back to the timestamp scale when PTS are not exact multiples).
+pub fn webm_to_ivf(data : Bytes) -> Bytes raise {
+  let track = mkv_video_track_info(data)
+  guard (track.codec_id == "V_VP8" || track.codec_id == "V_VP9") &&
+    track.track_number > 0 else {
+    fail("restricted: Matroska file has no VP8/VP9 video track")
+  }
+  guard track.width > 0 && track.height > 0 else {
+    fail("restricted: Matroska video dimensions are invalid")
+  }
+  let timed = mkv_video_collect_timed_packets(
+    data,
+    track.track_number,
+    1_000_000,
+  )
+  guard !timed.is_empty() else {
+    fail("restricted: Matroska VP8/VP9 track has no frames")
+  }
+  let scale_ns = mkv_timestamp_scale(data)
+  guard scale_ns > 0L else {
+    fail("restricted: invalid Matroska timestamp scale")
+  }
+  let dur = track.default_duration_ns
+  let mut use_dur = dur > 0L
+  if use_dur {
+    for item in timed {
+      let raw = item.0
+      guard raw >= 0L else { fail("restricted: negative Matroska timestamp") }
+      if raw * scale_ns % dur != 0L {
+        use_dur = false
+        break
+      }
+    }
+  }
+  let tb_ns = if use_dur { dur } else { scale_ns }
+  let g = video_gcd(tb_ns, 1000000000L)
+  let tb_num = tb_ns / g
+  let tb_den = 1000000000L / g
+  guard tb_num > 0L && tb_num <= 0x7fffffffL && tb_den > 0L &&
+    tb_den <= 0x7fffffffL else {
+    fail("restricted: IVF time base out of range")
+  }
+  let frames : Array[(Bytes, Int64)] = []
+  for item in timed {
+    let raw = item.0
+    let payload = item.1
+    guard raw >= 0L else { fail("restricted: negative Matroska timestamp") }
+    let ticks = if use_dur { raw * scale_ns / dur } else { raw }
+    frames.push((payload, ticks))
+  }
+  let fourcc = if track.codec_id == "V_VP9" { "VP90" } else { "VP80" }
+  ivf_encode(
+    fourcc,
+    track.width,
+    track.height,
+    frames,
+    tb_num.to_int(),
+    tb_den.to_int(),
+  )
+}
