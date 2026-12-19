@@ -475,39 +475,8 @@ pub fn mkv_wavpack_to_wav(data : Bytes) -> Bytes raise {
   guard !frames.is_empty() else {
     fail("restricted: Matroska WavPack track has no frames")
   }
-  let version = if track.codec_private.length() >= 2 {
-    mkv_wv_u16(track.codec_private, 0)
-  } else {
-    0x410
-  }
-  let blocks : Array[MkvWvBlock] = []
-  let mut total_samples = 0
-  for frame in frames {
-    let parsed = mkv_wavpack_parse_payload(frame)
-    total_samples += parsed[0].samples
-    guard total_samples <= 0x7fffffff else {
-      fail("restricted: Matroska WavPack sample count overflows")
-    }
-    blocks.append(parsed)
-  }
-  let out : Array[Byte] = []
-  let mut block_index = 0
-  for block in blocks {
-    for b in b"wvpk" {
-      out.push(b)
-    }
-    mkv_tta_push_le32(out, block.data.length() + 24)
-    mkv_tta_push_le16(out, version)
-    mkv_tta_push_le16(out, 0)
-    mkv_tta_push_le32(out, total_samples)
-    mkv_tta_push_le32(out, block_index)
-    mkv_tta_push_le32(out, block.samples)
-    mkv_tta_push_le32(out, block.flags)
-    mkv_tta_push_le32(out, block.crc)
-    out.append(block.data.to_array())
-    block_index += block.samples
-  }
-  let audio = require(@audio_decode.ff_wavpack_decode(Bytes::from_array(out)))
+  let out = mkv_wavpack_stream(track, frames)
+  let audio = require(@audio_decode.ff_wavpack_decode(out))
   guard (track.sample_rate == 0 || audio.sample_rate == track.sample_rate) &&
     (track.channels == 0 || audio.channels == track.channels) else {
     fail("restricted: Matroska WavPack track parameters disagree with stream")
@@ -595,4 +564,62 @@ pub fn mkv_vorbis_to_ogg(data : Bytes) -> Bytes raise {
     mux.write_packet(packet, duration)
   }
   mux.finish()
+}
+
+///|
+/// Rebuild the native WavPack stream from the stripped blocks of a Matroska
+/// `A_WAVPACK4` track: every block gets the full 32-byte `wvpk` header using
+/// the 16-bit version from CodecPrivate and incremental block indices.
+fn mkv_wavpack_stream(
+  track : MkvAlacTrack,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  let version = if track.codec_private.length() >= 2 {
+    mkv_wv_u16(track.codec_private, 0)
+  } else {
+    0x410
+  }
+  let blocks : Array[MkvWvBlock] = []
+  let mut total_samples = 0
+  for frame in frames {
+    let parsed = mkv_wavpack_parse_payload(frame)
+    total_samples += parsed[0].samples
+    guard total_samples <= 0x7fffffff else {
+      fail("restricted: Matroska WavPack sample count overflows")
+    }
+    blocks.append(parsed)
+  }
+  let out : Array[Byte] = []
+  let mut block_index = 0
+  for block in blocks {
+    for b in b"wvpk" {
+      out.push(b)
+    }
+    mkv_tta_push_le32(out, block.data.length() + 24)
+    mkv_tta_push_le16(out, version)
+    mkv_tta_push_le16(out, 0)
+    mkv_tta_push_le32(out, total_samples)
+    mkv_tta_push_le32(out, block_index)
+    mkv_tta_push_le32(out, block.samples)
+    mkv_tta_push_le32(out, block.flags)
+    mkv_tta_push_le32(out, block.crc)
+    out.append(block.data.to_array())
+    block_index += block.samples
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Extract the WavPack audio track of a Matroska/WebM file (`A_WAVPACK4`) as
+/// a native `.wv` stream without re-encoding: each stripped block is restored
+/// with its full `wvpk` header and the blocks are written in order.
+pub fn mkv_wavpack_to_wavpack(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_WAVPACK4" else {
+    fail("restricted: Matroska file has no WavPack track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska WavPack track has no frames")
+  }
+  mkv_wavpack_stream(track, frames)
 }

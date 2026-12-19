@@ -1998,3 +1998,10 @@ pub fn ff_mkv_vorbis_to_ogg(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_wavpack_to_wavpack")
+pub fn ff_mkv_wavpack_to_wavpack(data : String) -> String {
+  tool_output(@media.mkv_wavpack_to_wavpack(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
