@@ -482,3 +482,33 @@ pub fn mp4_flac_document(
     frames,
   )
 }
+///|
+/// Build one non-fragmented QuickTime MOV document carrying one ALAC audio
+/// track (`qt  ` ftyp and an `alac` sample entry with the 36-byte magic
+/// cookie). `frames` are complete ALAC packets.
+pub fn mp4_mov_alac_document(
+  cookie : Bytes,
+  channels : Int32,
+  bits : Int32,
+  sample_rate : Int32,
+  frame_size : Int32,
+  total_samples : Int64,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  guard cookie.length() >= 36 else {
+    fail("EINVAL: invalid MP4 ALAC parameters")
+  }
+  mp4_audio_document(
+    "MOV ALAC",
+    "alac",
+    cookie,
+    "qt  ",
+    ["qt  "],
+    channels,
+    bits,
+    sample_rate,
+    frame_size,
+    total_samples,
+    frames,
+  )
+}

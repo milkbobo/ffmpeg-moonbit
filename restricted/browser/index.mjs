@@ -156,6 +156,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToMovFlac(input) {
       return decodeMediaBytes(media.call("wav_to_mov_flac", bytes(input)).data);
     },
+    wavToMovAlac(input) {
+      return decodeMediaBytes(media.call("wav_to_mov_alac", bytes(input)).data);
+    },
     wavToCafAlac(input) {
       return decodeMediaBytes(media.call("wav_to_caf_alac", bytes(input)).data);
     },

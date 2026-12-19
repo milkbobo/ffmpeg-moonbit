@@ -740,6 +740,30 @@ pub fn wav_to_m4a_alac(data : Bytes) -> Bytes raise {
   )
 }
 ///|
+/// Encode a mono or stereo 16/24/32-bit integer PCM WAV as ALAC in a complete
+/// QuickTime MOV file (`qt  ` ftyp with an `alac` sample entry carrying the
+/// 36-byte magic cookie). Decodable by FFmpeg, `mp4_alac_to_wav` and
+/// `mp4_alac_to_m4a`.
+pub fn wav_to_mov_alac(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: MOV ALAC encoding supports mono or stereo WAV")
+  }
+  guard bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: MOV ALAC encoding needs a 16-, 24- or 32-bit integer PCM WAV")
+  }
+  let encoded = require(@audio_encode.alac_encode(samples, channels, rate, bits))
+  @format_encode.mp4_mov_alac_document(
+    encoded.cookie,
+    channels,
+    bits,
+    rate,
+    encoded.frame_size,
+    encoded.total_samples,
+    encoded.frames,
+  )
+}
+///|
 /// Encode a mono or stereo 8/16/24/32-bit integer PCM WAV as Apple IMA4
 /// (`ima4`) in a complete QuickTime MOV file: 64-sample blocks become
 /// 34-byte packets per channel written into an `ima4` audio track.

@@ -4630,3 +4630,47 @@ test "Matroska FLAC track extraction to MOV" {
     _ => fail("expected empty Matroska input to be rejected")
   }
 }
+///|
+test "WAV encoding to MOV ALAC" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mov = wav_to_mov_alac(wav)
+  assert_eq(mp4_alac_to_m4a(mov), wav_to_m4a_alac(wav))
+  assert_eq(mp4_alac_to_wav(mov), wav)
+  guard probe_media(mov) is Some(env) else { fail("MOV ALAC probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"alac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let s24 = Array::makei(1000, i => ((i * 53) % 100000) - 50000)
+  let wav24 = acw_wav_from_samples(s24, 24, 44100, 1)
+  let mov24 = wav_to_mov_alac(wav24)
+  assert_eq(mp4_alac_to_m4a(mov24), wav_to_m4a_alac(wav24))
+  assert_eq(mp4_alac_to_wav(mov24), mp4_alac_to_wav(wav_to_m4a_alac(wav24)))
+  let wav8 = acw_wav_from_samples(samples, 8, 48000, 2)
+  let tri = acw_wav_from_samples(Array::makei(300, i => i - 150), 16, 48000, 3)
+  try wav_to_mov_alac(wav8) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 8-bit WAV to be rejected by MOV ALAC encoding")
+  }
+  try wav_to_mov_alac(tri) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel WAV to be rejected by MOV ALAC encoding")
+  }
+  try wav_to_mov_alac(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk WAV to be rejected by MOV ALAC encoding")
+  }
+  try wav_to_mov_alac(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty WAV to be rejected by MOV ALAC encoding")
+  }
+}
