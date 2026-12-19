@@ -4540,3 +4540,51 @@ test "WAV and native FLAC encoding to MOV FLAC" {
     _ => fail("expected empty WAV to be rejected by WAV to MOV FLAC")
   }
 }
+///|
+test "Ogg FLAC extraction to MOV" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let native = wav_to_flac(wav)
+  let ogg = flac_to_ogg_flac(native)
+  let mov = ogg_flac_to_mov(ogg)
+  assert_eq(mov_flac_to_wav(mov), ogg_flac_to_wav(ogg))
+  assert_eq(mov_flac_to_wav(mov), flac_to_wav(native))
+  guard probe_media(mov) is Some(env) else {
+    fail("Ogg FLAC MOV probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mov,mp4,m4a,3gp,3g2,mj2\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let s24 = acw_wav_from_samples(
+    Array::makei(1000, i => ((i * 53) % 100000) - 50000), 24, 44100, 1,
+  )
+  let ogg24 = flac_to_ogg_flac(wav_to_flac(s24))
+  let mov24 = ogg_flac_to_mov(ogg24)
+  assert_eq(mov_flac_to_wav(mov24), flac_to_wav(wav_to_flac(s24)))
+  let vorbis = wav_to_ogg_vorbis(wav)
+  try ogg_flac_to_mov(vorbis) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected Ogg Vorbis to be rejected by Ogg FLAC MOV extraction")
+  }
+  try ogg_flac_to_mov(native) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected native FLAC to be rejected by Ogg FLAC MOV extraction")
+  }
+  try ogg_flac_to_mov(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk input to be rejected")
+  }
+  try ogg_flac_to_mov(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty input to be rejected")
+  }
+}

@@ -171,6 +171,7 @@ pub fn run() -> Unit raise {
       println("restricted ogg-flac-to-wav INPUT.oga OUTPUT.wav")
       println("restricted ogg-flac-to-flac INPUT.oga OUTPUT.flac")
       println("restricted ogg-flac-to-mkv INPUT.oga OUTPUT.mkv")
+      println("restricted ogg-flac-to-mov INPUT.oga OUTPUT.mov")
       println("restricted wav-to-ogg-flac INPUT.wav OUTPUT.oga")
      println("restricted flac-to-ogg-flac INPUT.flac OUTPUT.oga")
       println("restricted ogg-speex-to-wav INPUT.spx OUTPUT.wav")
@@ -664,6 +665,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.ogg_flac_to_mkv(@fs.read_file_to_bytes(input)),
+      )
+    [_, "ogg-flac-to-mov", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.ogg_flac_to_mov(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-to-ogg-flac", input, output] =>
       @fs.write_bytes_to_file(

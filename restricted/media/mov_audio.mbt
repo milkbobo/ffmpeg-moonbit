@@ -1036,10 +1036,18 @@ pub fn mov_flac_to_ogg_flac(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Extract the FLAC track of an Ogg FLAC file as a complete QuickTime MOV
+/// file with one FLAC audio track without re-encoding: the native FLAC
+/// stream is wrapped using FFmpeg's MOV FLAC layout.
+pub fn ogg_flac_to_mov(data : Bytes) -> Bytes raise {
+  flac_to_mov(ogg_flac_to_flac(data))
+}
+
+///|
 /// Wrap a native FLAC stream in a complete QuickTime MOV file with one FLAC
-/// audio track without re-encoding: the STREAMINFO is stored in a `dfLa` box
-/// inside an `fLaC` sample entry and every FLAC frame becomes one sample.
-/// Variable block sizes are rejected.
+/// audio track without re-encoding using FFmpeg's MOV FLAC layout (`ms` WAV-tag
+/// sample entry + `glbl` STREAMINFO, one FLAC frame per sample). Variable
+/// block sizes are rejected.
 pub fn flac_to_mov(data : Bytes) -> Bytes raise {
   let track = require(@format_decode.av_flac_open(data))
   guard !track.frames.is_empty() else {
