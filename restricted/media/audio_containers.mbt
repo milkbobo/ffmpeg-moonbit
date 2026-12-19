@@ -981,6 +981,22 @@ pub fn aiff_ima4_to_caf(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Extract the PCM track of an AIFF or AIFF-C file as a Core Audio Format
+/// LPCM file, preserving integer 8/16/24/32-bit and IEEE-float 32/64-bit
+/// sample values while normalizing the byte order to CAF. Compressed AIFC
+/// codecs and G.711 are rejected.
+pub fn aiff_pcm_to_caf(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_aiff_open(data))
+  let codec = demux.format.codec
+  match codec {
+    "pcm_u8" | "pcm_s8" | "pcm_s16be" | "pcm_s16le" | "pcm_s24be" |
+    "pcm_s32be" | "pcm_f32be" | "pcm_f64be" => ()
+    _ => fail("restricted: AIFF file has no PCM track")
+  }
+  wav_to_caf_pcm(aiff_to_wav(data))
+}
+
+///|
 /// Extract the Apple IMA4 (`ima4`) track of an AIFF-C file as a complete
 /// QuickTime MOV file without re-encoding: each 34-bytes-per-channel AIFF-C
 /// IMA4 block becomes one `ima4` sample and the AIFF-C block count sets the
