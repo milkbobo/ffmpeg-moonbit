@@ -806,3 +806,34 @@ pub fn wav_to_au(data : Bytes) -> Bytes raise {
   mux.write_samples(samples[:])
   mux.finish()
 }
+
+///|
+/// Encode an integer PCM WAV as an AIFF-C `ima4` file: each 64-sample block
+/// per channel becomes one 34-byte Apple IMA4 packet (low nibble first,
+/// padded with silence), and the COMM packet count matches FFmpeg's aiffenc
+/// (payload bytes divided by `channels * 34`, sample size 4).
+pub fn wav_to_aiff_ima4(data : Bytes) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  guard wave.channels == 1 || wave.channels == 2 else {
+    fail("restricted: AIFF IMA4 supports mono or stereo")
+  }
+  guard wave.bits_per_sample == 8 || wave.bits_per_sample == 16 ||
+    wave.bits_per_sample == 24 || wave.bits_per_sample == 32 else {
+    fail("restricted: AIFF IMA4 needs 8/16/24/32-bit integer PCM WAV")
+  }
+  let samples = telem_to_s16(
+    acw_wav_to_int_samples(wave),
+    wave.bits_per_sample,
+  )
+  let payload = require(
+    @audio_encode.encode_adpcm_ima_qt(samples[:], wave.channels),
+  )
+  @format_encode.aifc_mux_compressed(
+    payload,
+    wave.sample_rate,
+    wave.channels,
+    "ima4",
+    4,
+    wave.channels * 34,
+  )
+}

@@ -1893,3 +1893,10 @@ pub fn ff_ivf_to_webm(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_wav_to_aiff_ima4")
+pub fn ff_wav_to_aiff_ima4(data : String) -> String {
+  tool_output(@media.wav_to_aiff_ima4(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

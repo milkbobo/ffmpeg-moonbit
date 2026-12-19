@@ -2009,3 +2009,57 @@ test "container: CAF LPCM encoding round trips integer and float WAV" {
     _ => fail("expected CAF LPCM rejection by ALAC entry")
   }
 }
+
+///|
+test "wav_to_aiff_ima4 writes AIFF-C ima4 blocks and round-trips" {
+  let wav = test_wav(1, 48000, 16, test_payload(16, 384))
+  let aifc = wav_to_aiff_ima4(wav)
+  assert_eq(aifc[0:4].to_owned(), b"FORM")
+  assert_eq(aifc[8:12].to_owned(), b"AIFC")
+  // COMM: channels 1, packet count 6 (384/64), sample size 4, "ima4"
+  assert_true(aifc.length() > 72)
+  assert_eq(aifc[33].to_int(), 1)
+  assert_eq(aifc[37].to_int(), 6)
+  assert_eq(aifc[39].to_int(), 4)
+  let mut found_ima4 = false
+  for i in 0..<(aifc.length() - 4) {
+    if aifc[i:i + 4] == b"ima4"[:] {
+      found_ima4 = true
+    }
+  }
+  assert_true(found_ima4)
+  // Payload is the IMA4 encoder output for the 16-bit source samples.
+  let wave = require(@wav.pcm_wav_read(wav))
+  let samples = telem_to_s16(acw_wav_to_int_samples(wave), 16)
+  let expected = require(@audio_encode.encode_adpcm_ima_qt(samples[:], 1))
+  let ssnd = aifc.length() - expected.length()
+  assert_eq(aifc[ssnd:].to_owned(), expected)
+  let back = aiff_to_wav(aifc)
+  let back_wave = require(@wav.pcm_wav_read(back))
+  assert_eq(back_wave.channels, 1)
+  assert_eq(back_wave.sample_rate, 48000)
+  assert_eq(back_wave.bits_per_sample, 16)
+  assert_eq(back_wave.samples.length(), 384 * 2)
+
+  let stereo = test_wav(2, 44100, 16, test_payload(16, 2 * 128))
+  let stereo_back = aiff_to_wav(wav_to_aiff_ima4(stereo))
+  let stereo_wave = require(@wav.pcm_wav_read(stereo_back))
+  assert_eq(stereo_wave.channels, 2)
+  assert_eq(stereo_wave.samples.length(), 128 * 2 * 2)
+
+  let multich = test_wav(3, 48000, 16, test_payload(16, 3 * 64))
+  try
+    wav_to_aiff_ima4(multich)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected 3-channel AIFF IMA4 rejection")
+  }
+  try
+    wav_to_aiff_ima4(b"junk")
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk AIFF IMA4 rejection")
+  }
+}

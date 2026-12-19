@@ -129,6 +129,7 @@ pub fn run() -> Unit raise {
      println("restricted wav-read-tags INPUT.wav")
       println("restricted aiff-to-wav INPUT.aiff OUTPUT.wav")
       println("restricted wav-to-aiff INPUT.wav OUTPUT.aiff")
+      println("restricted wav-to-aiff-ima4 INPUT.wav OUTPUT.aiff")
       println("restricted au-to-wav INPUT.au OUTPUT.wav")
       println("restricted wav-to-au INPUT.wav OUTPUT.au")
       println("restricted decode-y4m INPUT.y4m OUTPUT_PREFIX")
@@ -582,6 +583,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.wav_to_aiff(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-aiff-ima4", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_aiff_ima4(@fs.read_file_to_bytes(input)),
       )
     [_, "au-to-wav", input, output] =>
       @fs.write_bytes_to_file(
