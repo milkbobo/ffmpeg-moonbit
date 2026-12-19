@@ -326,12 +326,11 @@ fn mkv_tta_push_le32(out : Array[Byte], v : Int) -> Unit {
 }
 
 ///|
-/// Decode the TTA audio track of a Matroska/WebM file (`A_TTA1`) to WAV.
-/// Matroska stores one TTA frame per block without CodecPrivate; like FFmpeg,
-/// the TTA1 header is synthesized from the track parameters and the container
-/// duration. 8- and 16-bit streams produce 8/16-bit WAV; 24-bit streams
-/// produce left-justified 32-bit WAV.
-pub fn mkv_tta_to_wav(data : Bytes) -> Bytes raise {
+///|
+/// Locate the Matroska TTA track, validate its parameters and frame count
+/// against the container duration, and return the track, frames and total
+/// sample count shared by the WAV decoder and native TTA extractor.
+fn mkv_tta_parts(data : Bytes) -> (MkvAlacTrack, Array[Bytes], Int) raise {
   let (track, frames) = mkv_audio_track_and_frames(data)
   guard track.codec_id == "A_TTA1" else {
     fail("restricted: Matroska file has no TTA track")
@@ -356,6 +355,18 @@ pub fn mkv_tta_to_wav(data : Bytes) -> Bytes raise {
     total_samples <= frame_count * frame_samples else {
     fail("restricted: Matroska TTA duration does not match frame count")
   }
+  (track, frames, total_samples)
+}
+
+///|
+/// Decode the TTA audio track of a Matroska/WebM file (`A_TTA1`) to WAV.
+/// Matroska stores one TTA frame per block without CodecPrivate; like FFmpeg,
+/// the TTA1 header is synthesized from the track parameters and the container
+/// duration. 8- and 16-bit streams produce 8/16-bit WAV; 24-bit streams
+/// produce left-justified 32-bit WAV.
+pub fn mkv_tta_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames, total_samples) = mkv_tta_parts(data)
+  let rate = track.sample_rate
   let hdr : Array[Byte] = []
   for b in b"TTA1" {
     hdr.push(b)
@@ -622,4 +633,44 @@ pub fn mkv_wavpack_to_wavpack(data : Bytes) -> Bytes raise {
     fail("restricted: Matroska WavPack track has no frames")
   }
   mkv_wavpack_stream(track, frames)
+}
+
+///|
+/// Append a native TTA section (payload followed by its little-endian CRC32).
+fn mkv_tta_append_section(out : Array[Byte], payload : Bytes) -> Unit {
+  for b in payload {
+    out.push(b)
+  }
+  let crc = @shared.tta_crc32(payload)
+  for i in 0..<4 {
+    out.push(((crc >> (8 * i)) & 0xffU).to_byte())
+  }
+}
+
+///|
+/// Extract the TTA audio track of a Matroska/WebM file (`A_TTA1`) as a
+/// complete native TTA1 file without re-encoding: synthesized header with
+/// CRC, frame-size seek table with CRC, then every stored frame verbatim.
+pub fn mkv_tta_to_tta(data : Bytes) -> Bytes raise {
+  let (track, frames, total_samples) = mkv_tta_parts(data)
+  let header : Array[Byte] = []
+  for b in b"TTA1" {
+    header.push(b)
+  }
+  mkv_tta_push_le16(header, 1)
+  mkv_tta_push_le16(header, track.channels)
+  mkv_tta_push_le16(header, track.bits)
+  mkv_tta_push_le32(header, track.sample_rate)
+  mkv_tta_push_le32(header, total_samples)
+  let seek : Array[Byte] = []
+  for frame in frames {
+    mkv_tta_push_le32(seek, frame.length())
+  }
+  let out : Array[Byte] = []
+  mkv_tta_append_section(out, Bytes::from_array(header))
+  mkv_tta_append_section(out, Bytes::from_array(seek))
+  for frame in frames {
+    out.append(frame.to_array())
+  }
+  Bytes::from_array(out)
 }

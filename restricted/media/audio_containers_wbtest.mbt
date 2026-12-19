@@ -2274,3 +2274,38 @@ test "Matroska WavPack track extraction to native WavPack" {
     _ => fail("expected malformed Matroska input to be rejected")
   }
 }
+
+///|
+test "Matroska TTA track extraction to native TTA" {
+  let samples : Array[Int32] = Array::makei(52000, i => {
+    let phase = (i * 37) % 12000
+    phase - 6000
+  })
+  let src = acw_wav_from_samples(samples, 16, 48000, 1)
+  let tta = wav_to_tta(src)
+  let mkv = tta_to_mkv(tta)
+  let extracted = mkv_tta_to_tta(mkv)
+  let reference = tta_to_wav(tta)
+  assert_eq(tta_to_wav(extracted), reference)
+  assert_eq(mkv_tta_to_wav(mkv), reference)
+  assert_eq(extracted, tta)
+  guard probe_media(extracted) is Some(env) else {
+    fail("extracted TTA probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"tta\""))
+  assert_true(text.contains("\"codec_name\":\"tta\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":1"))
+  let flac_mkv = wav_to_mkv_flac(src)
+  try mkv_tta_to_tta(flac_mkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV TTA extraction")
+  }
+  try mkv_tta_to_tta(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+}

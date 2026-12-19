@@ -2005,3 +2005,10 @@ pub fn ff_mkv_wavpack_to_wavpack(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_tta_to_tta")
+pub fn ff_mkv_tta_to_tta(data : String) -> String {
+  tool_output(@media.mkv_tta_to_tta(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
