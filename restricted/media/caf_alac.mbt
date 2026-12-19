@@ -648,11 +648,11 @@ pub fn caf_ima4_from_packets(
 }
 
 ///|
-/// Extract the ALAC track of a CAF file as a complete MP4/M4A file without
-/// re-encoding: the CAF cookie and packet table payloads are copied into the
-/// `alac` sample entry and `mdat`, with exact valid frames summed from the
-/// packets.
-pub fn caf_alac_to_m4a(data : Bytes) -> Bytes raise {
+/// Parse a CAF ALAC file into its magic cookie, stream parameters, packet
+/// payloads and exact valid sample count.
+fn caf_alac_packets(
+  data : Bytes,
+) -> (Bytes, Int, Int, Array[Bytes], Int64) raise {
   let caf = caf_parse(data)
   guard caf.codec_tag == 0x63616C61 else {
     fail("restricted: CAF audio is not ALAC")
@@ -708,6 +708,17 @@ pub fn caf_alac_to_m4a(data : Bytes) -> Bytes raise {
   guard channels > 0 && rate > 0 else {
     fail("restricted: CAF ALAC stream parameters are invalid")
   }
+  (cookie, channels, rate, frames, total_samples)
+}
+
+///|
+/// Extract the ALAC track of a CAF file as a complete MP4/M4A file without
+/// re-encoding: the CAF cookie and packet table payloads are copied into the
+/// `alac` sample entry and `mdat`, with exact valid frames summed from the
+/// packets.
+pub fn caf_alac_to_m4a(data : Bytes) -> Bytes raise {
+  let (cookie, channels, rate, frames, total_samples) = caf_alac_packets(data)
+  let frame_size = mov_be32(cookie, 12)
   @format_encode.mp4_alac_document(
     cookie,
     channels,
@@ -717,6 +728,16 @@ pub fn caf_alac_to_m4a(data : Bytes) -> Bytes raise {
     total_samples,
     frames,
   )
+}
+
+///|
+/// Extract the ALAC track of a CAF file as an audio-only Matroska document
+/// (`A_ALAC`) without re-encoding: the 24-byte ALACSpecificConfig from the
+/// CAF cookie becomes CodecPrivate and every packet is copied verbatim with
+/// its sample count read from the ALAC element header.
+pub fn caf_alac_to_mkv(data : Bytes) -> Bytes raise {
+  let (cookie, channels, rate, frames, _) = caf_alac_packets(data)
+  mkv_alac_from_packets(cookie, channels, rate, frames)
 }
 ///|
 /// Stream-copy the Apple IMA4 (`ima4`) track of a CAF file into a QuickTime

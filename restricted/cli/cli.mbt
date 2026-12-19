@@ -48,6 +48,7 @@ pub fn run() -> Unit raise {
       println("restricted subtitles-to-mkv srt|vtt INPUT OUTPUT [LANGUAGE]")
       println("restricted caf-alac-to-wav INPUT.caf OUTPUT.wav")
       println("restricted caf-alac-to-m4a INPUT.caf OUTPUT.m4a")
+      println("restricted caf-alac-to-mkv INPUT.caf OUTPUT.mka")
       println("restricted caf-ima4-to-wav INPUT.caf OUTPUT.wav")
       println("restricted caf-ima4-to-mov INPUT.caf OUTPUT.mov")
       println("restricted caf-ima4-to-aiff INPUT.caf OUTPUT.aiff")
@@ -1214,6 +1215,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.caf_alac_to_m4a(@fs.read_file_to_bytes(input)),
+      )
+    [_, "caf-alac-to-mkv", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.caf_alac_to_mkv(@fs.read_file_to_bytes(input)),
       )
     [_, "caf-ima4-to-wav", input, output] =>
       @fs.write_bytes_to_file(

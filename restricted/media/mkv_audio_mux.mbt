@@ -360,6 +360,72 @@ pub fn wav_to_mkv_alac(data : Bytes) -> Bytes raise {
   )
 }
 ///|
+/// Wrap ALAC packets and their 36-byte magic cookie in an audio-only
+/// Matroska document (`A_ALAC`): CodecPrivate is the 24-byte
+/// ALACSpecificConfig from `cookie[12:36]`, packet sizes are read from each
+/// packet's ALAC element header and timestamps advance by the valid sample
+/// counts.
+pub fn mkv_alac_from_packets(
+  cookie : Bytes,
+  channels : Int,
+  rate : Int,
+  frames : Array[Bytes],
+) -> Bytes raise {
+  guard cookie.length() >= 36 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  let bits = cookie[17].to_int()
+  let frame_size = mov_be32(cookie, 12)
+  guard channels > 0 && rate > 0 && bits > 0 && frame_size > 0 else {
+    fail("restricted: invalid ALAC magic cookie")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: ALAC stream has no packets")
+  }
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(audio, 0xB5, 1, rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    channels.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x6264,
+    2,
+    bits.reinterpret_as_uint().to_uint64(),
+  )
+  let rate64 = rate.to_int64()
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut cursor = 0L
+  for frame in frames {
+    let n = match mkv_alac_packet_samples(frame, frame_size) {
+      Some(value) => value
+      None => fail("restricted: invalid ALAC packet size")
+    }
+    let start = cursor
+    let end = cursor + n.to_int64()
+    let pts_ms = start * 1000L / rate64
+    let end_ms = end * 1000L / rate64
+    events.push({
+      pts_ms,
+      data: frame,
+      duration_ms: (end_ms - pts_ms).to_int(),
+    })
+    cursor = end
+  }
+  let duration_ms = cursor.to_double() * 1000.0 / rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_ALAC",
+    cookie[12:36].to_owned(),
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
 fn mkv_pcm_document(
   codec_id : String,
   channels : Int32,

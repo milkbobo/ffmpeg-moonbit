@@ -2093,6 +2093,13 @@ pub fn ff_caf_alac_to_m4a(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_caf_alac_to_mkv")
+pub fn ff_caf_alac_to_mkv(data : String) -> String {
+  tool_output(@media.caf_alac_to_mkv(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_caf_ima4_to_mov")
 pub fn ff_caf_ima4_to_mov(data : String) -> String {
   tool_output(@media.caf_ima4_to_mov(media_bytes(data))) catch {
