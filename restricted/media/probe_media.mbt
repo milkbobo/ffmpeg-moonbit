@@ -270,6 +270,34 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     let codec = match caf.codec_tag {
       0x63616C61 => "alac"
       0x34616D69 => "adpcm_ima_qt"
+      0x6D63706C =>
+        if (caf.format_flags & 1) != 0 {
+          if caf.bits == 32 {
+            if (caf.format_flags & 2) != 0 {
+              "pcm_f32le"
+            } else {
+              "pcm_f32be"
+            }
+          } else if caf.bits == 64 {
+            if (caf.format_flags & 2) != 0 {
+              "pcm_f64le"
+            } else {
+              "pcm_f64be"
+            }
+          } else {
+            ""
+          }
+        } else if caf.bits == 8 {
+          "pcm_s8"
+        } else if caf.bits == 16 || caf.bits == 24 || caf.bits == 32 {
+          if (caf.format_flags & 2) != 0 {
+            "pcm_s\{caf.bits}le"
+          } else {
+            "pcm_s\{caf.bits}be"
+          }
+        } else {
+          ""
+        }
       _ => ""
     }
     if codec == "" || caf.rate <= 0 || caf.channels <= 0 {

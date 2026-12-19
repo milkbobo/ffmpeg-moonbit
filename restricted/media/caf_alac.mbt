@@ -74,6 +74,8 @@ priv struct CafFile {
   rate : Int
   channels : Int
   codec_tag : Int32
+  format_flags : Int
+  bits : Int
   bytes_per_packet : Int
   total_frames : Int64
   cookie : Bytes?
@@ -91,6 +93,8 @@ fn caf_parse(data : Bytes) -> CafFile raise {
   let mut rate = 0
   let mut channels = 0
   let mut codec_tag : Int32 = 0
+  let mut format_flags = 0
+  let mut bits_per_channel = 0
   let mut bytes_per_packet = 0
   let mut frames_per_packet = 0
   let mut total_frames = 0L
@@ -121,9 +125,11 @@ fn caf_parse(data : Bytes) -> CafFile raise {
         (caf_be32(data, body + 4).to_int64() & 0xffffffffL)
       rate = bits.reinterpret_as_double().to_int()
       codec_tag = caf_le32(data, body + 8)
+      format_flags = caf_be32(data, body + 12)
       bytes_per_packet = caf_be32(data, body + 16)
       frames_per_packet = caf_be32(data, body + 20)
       channels = caf_be32(data, body + 24)
+      bits_per_channel = caf_be32(data, body + 28)
       saw_desc = true
     } else if tag == b"kuki"[:] {
       cookie = Some(caf_alac_extradata(data, body, size))
@@ -178,6 +184,8 @@ fn caf_parse(data : Bytes) -> CafFile raise {
     rate,
     channels,
     codec_tag,
+    format_flags,
+    bits: bits_per_channel,
     bytes_per_packet,
     total_frames,
     cookie,
@@ -343,4 +351,61 @@ pub fn wav_to_caf_alac(data : Bytes) -> Bytes raise {
   pakt.append(pakt_entries)
   @format_encode.caf_mux_chunk(out, "pakt", pakt)
   Bytes::from_array(out)
+}
+///|
+/// Decode a CAF file containing a linear PCM (`lpcm`) track to WAV at the
+/// coded rate, channel count and depth. Format flags bit 0 selects IEEE
+/// float (32/64-bit), bit 1 selects little-endian (otherwise big-endian);
+/// integer PCM supports 8/16/24/32-bit samples. The output is an integer
+/// WAV in little-endian byte order, or a 32/64-bit IEEE-float WAV for float
+/// tracks.
+pub fn caf_pcm_to_wav(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x6D63706C else { // MKTAG('l','p','c','m') little-endian
+    fail("restricted: CAF audio is not LPCM")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
+    fail("restricted: CAF LPCM has no data chunk")
+  }
+  guard caf.format_flags >= 0 && caf.format_flags <= 3 else {
+    fail("restricted: unsupported CAF LPCM format flags")
+  }
+  let is_float = (caf.format_flags & 1) != 0
+  let little = (caf.format_flags & 2) != 0
+  let bits = caf.bits
+  guard bits > 0 && bits % 8 == 0 else {
+    fail("restricted: invalid CAF LPCM bit depth")
+  }
+  let sample_bytes = bits / 8
+  let packet_bytes = caf.channels * sample_bytes
+  guard caf.bytes_per_packet == 0 || caf.bytes_per_packet == packet_bytes else {
+    fail("restricted: invalid CAF LPCM packet size")
+  }
+  let payload = data[caf.data_start:caf.data_end].to_owned()
+  guard payload.length() > 0 && payload.length() % packet_bytes == 0 else {
+    fail("restricted: CAF LPCM has incomplete sample frames")
+  }
+  if is_float {
+    guard bits == 32 || bits == 64 else {
+      fail("restricted: invalid CAF LPCM float bit depth")
+    }
+    if bits == 32 {
+      acw_float_wav_from_bits(payload, !little, caf.rate, caf.channels)
+    } else {
+      acw_float64_wav_from_bits(payload, !little, caf.rate, caf.channels)
+    }
+  } else {
+    guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+      fail("restricted: invalid CAF LPCM integer bit depth")
+    }
+    let codec = if bits == 8 {
+      "pcm_s8"
+    } else if little {
+      "pcm_s\{bits}le"
+    } else {
+      "pcm_s\{bits}be"
+    }
+    let (samples, wav_bits) = acw_decode_int_samples(payload, codec)
+    acw_wav_from_samples(samples, wav_bits, caf.rate, caf.channels)
+  }
 }

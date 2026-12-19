@@ -1910,3 +1910,56 @@ test "container: ASF audio probe envelope" {
     Some(_) => fail("video-only ASF should not produce an audio probe")
   }
 }
+
+///|
+let caf_lpcm_s16be_b64 = "Y2FmZgABAABkZXNjAAAAAAAAACBA5YiAAAAAAGxwY20AAAAAAAAAAgAAAAEAAAABAAAAEGNoYW4AAAAAAAAADABkAAEAAAAAAAAAAGluZm8AAAAAAAAAGgAAAAFlbmNvZGVyAExhdmY1Ny4yNC4xMDAAZGF0YQAAAAAAAACEAAAAAOit6Tbpv+pI6tHrWuvj7Gzs9e1+7gfukO8Z76LwK/C08T3xxvJP8tjzYfPq9HP0/PWF9g72l/cg96n4Mvi7+UT5zfpW+t/7aPvx/Hr9A/2M/hX+nv8n/7AAOQDCAUsB1AJdAuYDbwP4BIEFCgWTBhwGpQcuB7cIQAjJCVIJ2wpk"
+///|
+let caf_lpcm_s24be_b64 = "Y2FmZgABAABkZXNjAAAAAAAAACBA5YiAAAAAAGxwY20AAAAAAAAAAwAAAAEAAAABAAAAGGNoYW4AAAAAAAAADABkAAEAAAAAAAAAAGluZm8AAAAAAAAAGgAAAAFlbmNvZGVyAExhdmY1Ny4yNC4xMDAAZGF0YQAAAAAAAADEAAAAAOitAOk2AOm/AOpIAOrRAOtaAOvjAOxsAOz1AO1+AO4HAO6QAO8ZAO+iAPArAPC0APE9APHGAPJPAPLYAPNhAPPqAPRzAPT8APWFAPYOAPaXAPcgAPepAPgyAPi7APlEAPnNAPpWAPrfAPtoAPvxAPx6AP0DAP2MAP4VAP6eAP8nAP+wAAA5AADCAAFLAAHUAAJdAALmAANvAAP4AASBAAUKAAWTAAYcAAalAAcuAAe3AAhAAAjJAAlSAAnbAApkAA=="
+///|
+let caf_lpcm_f32le_b64 = "Y2FmZgABAABkZXNjAAAAAAAAACBA5YiAAAAAAGxwY20AAAADAAAABAAAAAEAAAABAAAAIGNoYW4AAAAAAAAADABkAAEAAAAAAAAAAGluZm8AAAAAAAAAGgAAAAFlbmNvZGVyAExhdmY1Ny4yNC4xMDAAZGF0YQAAAAAAAAEEAAAAAACYOr4AUDa+AAgyvgDALb4AeCm+ADAlvgDoIL4AoBy+AFgYvgAQFL4AyA++AIALvgA4B74A8AK+AFD9vQDA9L0AMOy9AKDjvQAQ270AgNK9APDJvQBgwb0A0Li9AECwvQCwp70AIJ+9AJCWvQAAjr0AcIW9AMB5vQCgaL0AgFe9AGBGvQBANb0AICS9AAATvQDgAb0AgOG8AEC/vAAAnbwAgHW8AAAxvAAA2bsAACC7AADkOgAAwjsAgCU8AABqPABAlzwAgLk8AMDbPAAA/jwAIBA9AEAhPQBgMj0AgEM9AKBUPQDAZT0A4HY9AACEPQCQjD0AIJU9ALCdPQBApj0="
+
+///|
+test "container: CAF LPCM integer/float decode and probe" {
+  let s16 = @base64.decode(caf_lpcm_s16be_b64) catch {
+    _ => fail("invalid CAF LPCM s16be fixture")
+  }
+  let wav16 = caf_pcm_to_wav(s16)
+  assert_eq(wav16.length(), 44 + 128)
+  assert_eq(md5_hex(wav16[44:].to_owned()), "e35bd12fb74ae5f35692a9a7fc71f8ba")
+  guard probe_media(s16) is Some(env16) else { fail("CAF LPCM s16be probe none") }
+  let t16 = env16.stringify()
+  assert_true(t16.contains("\"format_name\":\"caf\""))
+  assert_true(t16.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(t16.contains("\"sample_rate\":44100"))
+  assert_true(t16.contains("\"channels\":1"))
+  let s24 = @base64.decode(caf_lpcm_s24be_b64) catch {
+    _ => fail("invalid CAF LPCM s24be fixture")
+  }
+  let wav24 = caf_pcm_to_wav(s24)
+  assert_eq(wav24.length(), 44 + 192)
+  assert_eq(md5_hex(wav24[44:].to_owned()), "3bc4c06a8d41fd657c816715db69d282")
+  guard probe_media(s24) is Some(env24) else { fail("CAF LPCM s24be probe none") }
+  assert_true(env24.stringify().contains("\"codec_name\":\"pcm_s24be\""))
+  let f32 = @base64.decode(caf_lpcm_f32le_b64) catch {
+    _ => fail("invalid CAF LPCM f32le fixture")
+  }
+  let wav32 = caf_pcm_to_wav(f32)
+  assert_eq(wav32.length(), 56 + 256)
+  assert_eq(md5_hex(wav32[56:].to_owned()), "22eb8600cbdc7afc90c01ccbda3a1d38")
+  guard probe_media(f32) is Some(env32) else { fail("CAF LPCM f32le probe none") }
+  assert_true(env32.stringify().contains("\"codec_name\":\"pcm_f32le\""))
+  // Cross-codec entries reject the other CAF codec.
+  try caf_ima4_to_wav(s16) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected CAF LPCM rejection by IMA4 entry")
+  }
+  let ima4 = @base64.decode(caf_ima4_tiny_b64) catch {
+    _ => fail("invalid CAF IMA4 fixture")
+  }
+  try caf_pcm_to_wav(ima4) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected CAF IMA4 rejection by LPCM entry")
+  }
+}

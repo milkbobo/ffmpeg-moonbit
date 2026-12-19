@@ -105,6 +105,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     cafIma4ToWav(input) {
       return decodeMediaBytes(media.call("caf_ima4_to_wav", bytes(input)).data);
     },
+    cafPcmToWav(input) {
+      return decodeMediaBytes(media.call("caf_pcm_to_wav", bytes(input)).data);
+    },
     wavToCafAlac(input) {
       return decodeMediaBytes(media.call("wav_to_caf_alac", bytes(input)).data);
     },
