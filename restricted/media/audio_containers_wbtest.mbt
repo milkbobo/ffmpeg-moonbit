@@ -2153,3 +2153,44 @@ test "wav_to_aiff_adp4 writes AIFC ADP4 matching FFmpeg reference md5s" {
     }
   }
 }
+///|
+test "Ogg Speex remux preserves packets and can replace tags" {
+  let ogg = @base64.decode(speex_ogg_b64) catch {
+    _ => fail("invalid Speex fixture")
+  }
+  let stream = require(@format_decode.av_ogg_speex_open(ogg))
+  let reference = ogg_speex_to_wav(ogg)
+  let remux = ogg_speex_remux(ogg, None)
+  let back = require(@format_decode.av_ogg_speex_open(remux))
+  assert_eq(back.rate, stream.rate)
+  assert_eq(back.channels, stream.channels)
+  assert_eq(back.frame_size, stream.frame_size)
+  assert_eq(back.total_samples, stream.total_samples)
+  assert_eq(back.packets.length(), stream.packets.length())
+  for i, packet in stream.packets {
+    assert_eq(back.packets[i].data, packet.data)
+  }
+  assert_eq(back.extradata, stream.extradata)
+  assert_eq(back.comment_header, stream.comment_header)
+  assert_eq(back.tags.length(), stream.tags.length())
+  assert_eq(ogg_speex_to_wav(remux), reference)
+  let tagged = ogg_speex_remux(
+    ogg,
+    Some([("TITLE", "Clip"), ("ARTIST", "Band")]),
+  )
+  let tagged_stream = require(@format_decode.av_ogg_speex_open(tagged))
+  assert_eq(tagged_stream.tags.length(), 2)
+  assert_eq(tagged_stream.tags[0].0, "TITLE")
+  assert_eq(tagged_stream.tags[0].1, "Clip")
+  assert_eq(tagged_stream.tags[1].0, "ARTIST")
+  assert_eq(tagged_stream.tags[1].1, "Band")
+  assert_eq(tagged_stream.total_samples, stream.total_samples)
+  assert_eq(ogg_speex_to_wav(tagged), reference)
+  let cleared = ogg_speex_remux(ogg, Some([]))
+  assert_eq(require(@format_decode.av_ogg_speex_open(cleared)).tags.length(), 0)
+  try ogg_speex_remux(b"junk", None) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Ogg Speex input to be rejected")
+  }
+}

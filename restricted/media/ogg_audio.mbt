@@ -381,4 +381,55 @@ pub fn flac_to_ogg_flac(data : Bytes) -> Bytes raise {
     require(mux.write_packet(data[start:start + frame.size].to_owned()))
   }
   mux.finish()
+}///|
+/// Stream-copy a single Ogg Speex logical stream through the restricted Ogg
+/// page writer: the Speex header and every audio packet are preserved and
+/// granules advance by packet durations, ending on the original total. Omit
+/// `tags` to keep the original Vorbis comment packet verbatim, or pass
+/// key/value pairs to rebuild it (an empty array clears all comments).
+pub fn ogg_speex_remux(
+  data : Bytes,
+  tags : Array[(String, String)]?,
+) -> Bytes raise {
+  let stream = require(@format_decode.av_ogg_speex_open(data))
+  guard !stream.packets.is_empty() else {
+    fail("restricted: Ogg Speex stream has no audio packets")
+  }
+  let comment = match tags {
+    Some(value) =>
+      Bytes::from_array(@format_shared.vorbis_comment_body("moonbit", value))
+    None => stream.comment_header
+  }
+  let out : Array[Byte] = []
+  let mut seq = 0
+  @format_encode.ogg_write_page(out, stream.serial, seq, 2, 0L, stream.extradata)
+  seq += 1
+  seq = @format_encode.ogg_write_packet_pages(
+    out,
+    stream.serial,
+    seq,
+    0L,
+    comment,
+    false,
+  )
+  let last = stream.packets.length() - 1
+  for i, packet in stream.packets {
+    // Preserve the original packet timing: the first packet may start
+    // before zero when the Speex encoder lookahead is carried in the granule.
+    let step = if stream.samples_per_packet > 0 {
+      stream.samples_per_packet
+    } else {
+      packet.duration
+    }
+    let granule = packet.pts + step.to_int64()
+    seq = @format_encode.ogg_write_packet_pages(
+      out,
+      stream.serial,
+      seq,
+      granule,
+      packet.data,
+      i == last,
+    )
+  }
+  Bytes::from_array(out)
 }

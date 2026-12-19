@@ -30,6 +30,8 @@ pub(all) struct OggSpeexDemux {
   samples_per_packet : Int32
   /// The first header packet, whole, as the decoder's extradata.
   extradata : Bytes
+  /// The second header packet (Vorbis comment payload) verbatim.
+  comment_header : Bytes
   tags : Array[(String, String)]
   packets : Array[OggSpeexPacket]
   /// Total samples indicated by the final Ogg granule position.
@@ -63,6 +65,7 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
   let mut vbr = false
   let mut bitrate = 0
   let mut extradata : Bytes = b""
+  let mut comment_header : Bytes = b""
   let tags : Array[(String, String)] = []
   let mut pending : Array[Byte] = []
   let packets : Array[OggSpeexPacket] = []
@@ -168,6 +171,7 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
           }
           extradata = packet
         } else if seq == 1 {
+          comment_header = packet
           match vorbis_comment_read(packet, 0, packet.length()) {
             Ok((t, _)) =>
               for pair in t {
@@ -230,6 +234,7 @@ pub fn av_ogg_speex_open(data : Bytes) -> Result[OggSpeexDemux, String] {
     bitrate,
     samples_per_packet,
     extradata,
+    comment_header,
     tags,
     packets,
     total_samples: total,

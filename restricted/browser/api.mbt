@@ -1956,3 +1956,23 @@ pub fn ff_wav_to_aiff_adp4(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_ogg_speex_remux")
+pub fn ff_ogg_speex_remux(
+  data : String,
+  tags_text : String,
+  replace_tags : Int32,
+) -> String {
+  let tags : Array[(String, String)]? = if replace_tags != 0 {
+    Some(
+      tags_nul_parse(tags_text) catch {
+        error => return media_error("ENCODE_ERROR", error.to_string())
+      },
+    )
+  } else {
+    None
+  }
+  tool_output(@media.ogg_speex_remux(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

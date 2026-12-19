@@ -538,6 +538,22 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("ogg_vorbis_remux", bytes(input), encoded, replace).data);
     },
+    oggSpeexRemux(input, { tags } = {}) {
+      let encoded = "";
+      let replace = 0;
+      if (tags !== undefined) {
+        if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+          throw new TypeError("tags must be an object of key/value pairs");
+        }
+        const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+        if (entries.some(([key, value]) => key.includes("=") || key.includes("\0") || value.includes("\0"))) {
+          throw new TypeError("tag keys cannot contain '=' or NUL and values cannot contain NUL");
+        }
+        encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
+        replace = 1;
+      }
+      return decodeMediaBytes(media.call("ogg_speex_remux", bytes(input), encoded, replace).data);
+    },
     oggFlacToWav(input) {
       return decodeMediaBytes(media.call("ogg_flac_to_wav", bytes(input)).data);
     },
