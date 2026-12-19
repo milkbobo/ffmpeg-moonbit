@@ -265,6 +265,26 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       ),
     )
   }
+  if bytes.has_prefix(b"caff") {
+    let caf = caf_parse(bytes) catch { _ => return None }
+    let codec = match caf.codec_tag {
+      0x63616C61 => "alac"
+      0x34616D69 => "adpcm_ima_qt"
+      _ => ""
+    }
+    if codec == "" || caf.rate <= 0 || caf.channels <= 0 {
+      return None
+    }
+    return Some(
+      probe_audio_envelope_seconds(
+        "caf",
+        codec,
+        caf.rate,
+        caf.channels,
+        caf.total_frames.to_double() / caf.rate.to_double(),
+      ),
+    )
+  }
   // Uniform RawAudioTrack containers.
   for entry in [
     ("voc", b => @format_decode.av_voc_open(b)),

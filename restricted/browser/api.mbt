@@ -1126,6 +1126,13 @@ pub fn ff_caf_alac_to_wav(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_caf_ima4_to_wav")
+pub fn ff_caf_ima4_to_wav(data : String) -> String {
+  tool_output(@media.caf_ima4_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_wav_to_caf_alac")
 pub fn ff_wav_to_caf_alac(data : String) -> String {
   tool_output(@media.wav_to_caf_alac(media_bytes(data))) catch {

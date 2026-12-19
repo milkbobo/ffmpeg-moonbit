@@ -1814,3 +1814,37 @@ test "container: MKV WavPack track mux, decode and probe" {
     _ => fail("expected FLAC MKV rejection by MKV WavPack entry")
   }
 }
+
+///|
+let caf_ima4_tiny_b64 = "Y2FmZgABAABkZXNjAAAAAAAAACBA5YiAAAAAAGltYTQAAAAAAAAARAAAAEAAAAACAAAABGNoYW4AAAAAAAAADABlAAIAAAAAAAAAAGluZm8AAAAAAAAAGgAAAAFlbmNvZGVyAExhdmY1Ny4yNC4xMDAAZGF0YQAAAAAAAACMAAAAAAAA////vwABARESISIzMzQkQzNDQ0IyM///CQgACAABAAAAAP///78QABERESIxMjM0NDM0Q0MzQ0P//4AAgAAACAAB/LUBEREREjIyMzQ0MzT//4gACAAAAAAAAREQERIiMjI0M/44ABABEREhISMzQ0Pz/48ACAAIAAAAARAQESAhITIzQ0M="
+
+///|
+test "container: CAF IMA4 decode and CAF probe" {
+  let caf = @base64.decode(caf_ima4_tiny_b64) catch {
+    _ => fail("invalid CAF IMA4 fixture")
+  }
+  let wav = caf_ima4_to_wav(caf)
+  assert_eq(wav.length(), 44 + 128 * 2 * 2)
+  assert_eq(md5_hex(wav[44:].to_owned()), "585157ad66944e8090570afd7679a979")
+  guard probe_media(caf) is Some(env) else { fail("CAF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"caf\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":44100"))
+  assert_true(text.contains("\"channels\":2"))
+  // The ALAC entry rejects an IMA4 CAF; the IMA4 entry rejects ALAC.
+  try caf_alac_to_wav(caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF rejection by ALAC entry")
+  }
+  let alac_wav = acw_wav_from_samples(Array::makei(1000, i => i - 500), 16, 8000, 1)
+  let alac_caf = wav_to_caf_alac(alac_wav)
+  try caf_ima4_to_wav(alac_caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC CAF rejection by IMA4 entry")
+  }
+  guard probe_media(alac_caf) is Some(aenv) else { fail("CAF ALAC probe none") }
+  assert_true(aenv.stringify().contains("\"codec_name\":\"alac\""))
+}

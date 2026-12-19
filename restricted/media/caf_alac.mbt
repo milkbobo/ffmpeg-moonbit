@@ -69,20 +69,31 @@ fn caf_alac_extradata(data : Bytes, start : Int, size : Int) -> Bytes raise {
 }
 
 ///|
-/// Decode a CAF file containing an ALAC track to WAV at the coded rate,
-/// channels and depth. The `kuki` magic cookie is normalized to the ALAC
-/// atom, packet sizes come from the `pakt` packet table (or a constant
-/// `bytesPerPacket`), and 16-bit streams become 16-bit WAV while wider
-/// streams keep FFmpeg's left-justified 32-bit output.
-pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
+/// Parsed CAF container description and chunk locations.
+priv struct CafFile {
+  rate : Int
+  channels : Int
+  codec_tag : Int32
+  bytes_per_packet : Int
+  total_frames : Int64
+  cookie : Bytes?
+  data_start : Int
+  data_end : Int
+  packet_sizes : Array[Int]
+}
+
+///|
+fn caf_parse(data : Bytes) -> CafFile raise {
   guard data.length() >= 8 && data[0:4] == b"caff"[:] else {
     fail("restricted: not a CAF file")
   }
   let mut pos = 8
   let mut rate = 0
   let mut channels = 0
+  let mut codec_tag : Int32 = 0
   let mut bytes_per_packet = 0
   let mut frames_per_packet = 0
+  let mut total_frames = 0L
   let mut cookie : Bytes? = None
   let mut data_start = -1
   let mut data_end = -1
@@ -109,13 +120,10 @@ pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
       let bits = (caf_be32(data, body).to_int64() << 32) |
         (caf_be32(data, body + 4).to_int64() & 0xffffffffL)
       rate = bits.reinterpret_as_double().to_int()
-      let codec_tag = caf_le32(data, body + 8)
+      codec_tag = caf_le32(data, body + 8)
       bytes_per_packet = caf_be32(data, body + 16)
       frames_per_packet = caf_be32(data, body + 20)
       channels = caf_be32(data, body + 24)
-      guard codec_tag == 0x63616C61 else { // MKTAG('a','l','a','c') little-endian
-        fail("restricted: CAF audio is not ALAC")
-      }
       saw_desc = true
     } else if tag == b"kuki"[:] {
       cookie = Some(caf_alac_extradata(data, body, size))
@@ -124,6 +132,10 @@ pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
       let num_packets = caf_be64(data, body)
       guard num_packets >= 0L && num_packets <= 1048576L else {
         fail("restricted: invalid CAF packet count")
+      }
+      let valid_frames = caf_be64(data, body + 8)
+      if valid_frames > 0L {
+        total_frames = valid_frames
       }
       let count = num_packets.to_int()
       let mut p = body + 24
@@ -152,20 +164,53 @@ pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
   }
   guard saw_desc else { fail("restricted: CAF has no desc chunk") }
   guard rate > 0 && channels > 0 else {
-    fail("restricted: CAF ALAC has invalid rate/channels")
+    fail("restricted: CAF has invalid rate/channels")
   }
-  guard cookie is Some(cookie_bytes) else {
-    fail("restricted: CAF ALAC has no magic cookie")
+  if total_frames <= 0L &&
+    frames_per_packet > 0 &&
+    bytes_per_packet > 0 &&
+    data_start >= 0 &&
+    data_end > data_start {
+    let packets = (data_end - data_start) / bytes_per_packet
+    total_frames = packets.to_int64() * frames_per_packet.to_int64()
   }
-  guard data_start >= 0 && data_end >= data_start else {
+  {
+    rate,
+    channels,
+    codec_tag,
+    bytes_per_packet,
+    total_frames,
+    cookie,
+    data_start,
+    data_end,
+    packet_sizes,
+  }
+}
+
+///|
+/// Decode a CAF file containing an ALAC track to WAV at the coded rate,
+/// channels and depth. The `kuki` magic cookie is normalized to the ALAC
+/// atom, packet sizes come from the `pakt` packet table (or a constant
+/// `bytesPerPacket`), and 16-bit streams become 16-bit WAV while wider
+/// streams keep FFmpeg's left-justified 32-bit output.
+pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x63616C61 else { // MKTAG('a','l','a','c') little-endian
+    fail("restricted: CAF audio is not ALAC")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
     fail("restricted: CAF ALAC has no data chunk")
+  }
+  let cookie_bytes = match caf.cookie {
+    Some(value) => value
+    None => fail("restricted: CAF ALAC has no magic cookie")
   }
   let decoder = require(@audio_decode.alac_decoder_new(cookie_bytes))
   let samples : Array[Int32] = []
-  let mut at = data_start
-  if !packet_sizes.is_empty() {
-    for packet_size in packet_sizes {
-      guard packet_size > 0 && at + packet_size <= data_end else {
+  let mut at = caf.data_start
+  if !caf.packet_sizes.is_empty() {
+    for packet_size in caf.packet_sizes {
+      guard packet_size > 0 && at + packet_size <= caf.data_end else {
         fail("restricted: CAF ALAC packet exceeds data chunk")
       }
       let frame = require(
@@ -174,13 +219,13 @@ pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
       samples.append(frame.samples)
       at += packet_size
     }
-  } else if bytes_per_packet > 0 {
-    while at + bytes_per_packet <= data_end {
+  } else if caf.bytes_per_packet > 0 {
+    while at + caf.bytes_per_packet <= caf.data_end {
       let frame = require(
-        decoder.decode_frame(data[at:at + bytes_per_packet].to_owned()),
+        decoder.decode_frame(data[at:at + caf.bytes_per_packet].to_owned()),
       )
       samples.append(frame.samples)
-      at += bytes_per_packet
+      at += caf.bytes_per_packet
     }
   } else {
     fail("restricted: CAF ALAC has no packet table")
@@ -188,8 +233,56 @@ pub fn caf_alac_to_wav(data : Bytes) -> Bytes raise {
   guard !samples.is_empty() else { fail("restricted: CAF ALAC has no samples") }
   let sample_bits = cookie_bytes[17].to_int()
   let wav_bits = if sample_bits > 16 { 32 } else { 16 }
-  acw_wav_from_samples(samples, wav_bits, rate, channels)
+  acw_wav_from_samples(samples, wav_bits, caf.rate, caf.channels)
 }
+
+///|
+/// Decode a CAF file containing an Apple IMA4 (`ima4`) track to a 16-bit
+/// WAV. Each packet holds 34 bytes per channel and decodes to 64 samples per
+/// channel; `pakt` valid frames trim the final packet when present.
+pub fn caf_ima4_to_wav(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x34616D69 else { // MKTAG('i','m','a','4') little-endian
+    fail("restricted: CAF audio is not IMA4")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
+    fail("restricted: CAF IMA4 has no data chunk")
+  }
+  let packet_bytes = 34 * caf.channels
+  guard caf.bytes_per_packet == 0 || caf.bytes_per_packet == packet_bytes else {
+    fail("restricted: invalid CAF IMA4 packet size")
+  }
+  let decoder = require(
+    @audio_decode.adpcm_ima_qt_decoder_new(caf.channels),
+  )
+  let samples : Array[Int32] = []
+  let mut at = caf.data_start
+  if !caf.packet_sizes.is_empty() {
+    for size in caf.packet_sizes {
+      guard size == packet_bytes && at + size <= caf.data_end else {
+        fail("restricted: CAF IMA4 packet exceeds data chunk")
+      }
+      samples.append(require(decoder.decode_block(data[at:at + size].to_owned())))
+      at += size
+    }
+  } else {
+    while at + packet_bytes <= caf.data_end {
+      samples.append(
+        require(decoder.decode_block(data[at:at + packet_bytes].to_owned())),
+      )
+      at += packet_bytes
+    }
+  }
+  guard !samples.is_empty() else { fail("restricted: CAF IMA4 has no samples") }
+  let want = caf.total_frames * caf.channels.to_int64()
+  let trimmed = if want > 0L && want < samples.length().to_int64() {
+    samples[0:want.to_int()].to_owned()
+  } else {
+    samples
+  }
+  acw_wav_from_samples(trimmed, 16, caf.rate, caf.channels)
+}
+
 ///|
 /// Encode a mono or stereo 16/24/32-bit integer PCM WAV as ALAC in a complete
 /// Core Audio Format file (desc + kuki + data + pakt). The produced file is
