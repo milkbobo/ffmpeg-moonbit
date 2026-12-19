@@ -476,3 +476,55 @@ pub fn wav_to_caf_pcm(data : Bytes) -> Bytes raise {
   @format_encode.caf_mux_chunk(out, "data", body)
   Bytes::from_array(out)
 }
+
+///|
+/// Encode a mono or stereo 8/16/24/32-bit integer PCM WAV as a Core Audio
+/// Format file with one Apple IMA4 (`ima4`) track: 64-sample blocks become
+/// 34-byte packets per channel, `desc` stores bytesPerPacket 34*channels,
+/// framesPerPacket 64 and 4 bits per channel, and a `chan` chunk records
+/// mono/stereo layout. Decodable by FFmpeg and `caf_ima4_to_wav`.
+pub fn wav_to_caf_ima4(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: CAF IMA4 supports mono or stereo WAV")
+  }
+  guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: CAF IMA4 needs an 8/16/24/32-bit integer PCM WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let payload = require(@audio_encode.encode_adpcm_ima_qt(pcm[:], channels))
+  let out : Array[Byte] = []
+  for c in "caff" {
+    out.push(c.to_int().to_byte())
+  }
+  out.push((0).to_byte())
+  out.push((1).to_byte())
+  out.push((0).to_byte())
+  out.push((0).to_byte())
+  let desc : Array[Byte] = []
+  @format_encode.caf_mux_double(desc, rate.to_double())
+  @format_encode.caf_mux_tag(desc, "ima4")
+  @format_encode.caf_mux_u32be(desc, 0U)
+  @format_encode.caf_mux_u32be(desc, (34 * channels).reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, 64U)
+  @format_encode.caf_mux_u32be(desc, channels.reinterpret_as_uint())
+  @format_encode.caf_mux_u32be(desc, 4U)
+  @format_encode.caf_mux_chunk(out, "desc", desc)
+  let chan : Array[Byte] = []
+  @format_encode.caf_mux_u32be(
+    chan,
+    if channels == 1 {
+      0x00640001U
+    } else {
+      0x00650002U
+    },
+  )
+  @format_encode.caf_mux_u32be(chan, 0U)
+  @format_encode.caf_mux_u32be(chan, 0U)
+  @format_encode.caf_mux_chunk(out, "chan", chan)
+  let body : Array[Byte] = []
+  @format_encode.caf_mux_u32be(body, 0U)
+  body.append(payload.to_array())
+  @format_encode.caf_mux_chunk(out, "data", body)
+  Bytes::from_array(out)
+}

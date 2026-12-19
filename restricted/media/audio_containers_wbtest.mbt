@@ -2063,3 +2063,43 @@ test "wav_to_aiff_ima4 writes AIFF-C ima4 blocks and round-trips" {
     _ => fail("expected junk AIFF IMA4 rejection")
   }
 }
+
+///|
+test "wav_to_caf_ima4 writes CAF ima4 blocks and round-trips" {
+  let wav = test_wav(1, 48000, 16, test_payload(16, 384))
+  let caf = wav_to_caf_ima4(wav)
+  assert_eq(caf[0:4].to_owned(), b"caff")
+  let mut found_ima4 = false
+  for i in 0..<(caf.length() - 4) {
+    if caf[i:i + 4] == b"ima4"[:] {
+      found_ima4 = true
+    }
+  }
+  assert_true(found_ima4)
+  let from_caf = caf_ima4_to_wav(caf)
+  let from_aiff = aiff_to_wav(wav_to_aiff_ima4(wav))
+  let wc = require(@wav.pcm_wav_read(from_caf))
+  let wa = require(@wav.pcm_wav_read(from_aiff))
+  assert_eq(wc.channels, 1)
+  assert_eq(wc.sample_rate, 48000)
+  assert_eq(wc.bits_per_sample, 16)
+  assert_eq(wc.samples, wa.samples)
+
+  let stereo = test_wav(2, 44100, 16, test_payload(16, 2 * 128))
+  let scaf = wav_to_caf_ima4(stereo)
+  let sw = require(@wav.pcm_wav_read(caf_ima4_to_wav(scaf)))
+  assert_eq(sw.channels, 2)
+  assert_eq(sw.sample_rate, 44100)
+  assert_eq(sw.samples.length(), 128 * 2 * 2)
+
+  let multich = test_wav(3, 48000, 16, test_payload(16, 3 * 64))
+  for input in [multich, b"junk"] {
+    try
+      wav_to_caf_ima4(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected CAF IMA4 rejection")
+    }
+  }
+}
