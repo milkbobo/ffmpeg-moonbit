@@ -3432,3 +3432,60 @@ test "CAF IMA4 extraction to AIFF-C" {
     _ => fail("expected empty CAF to be rejected")
   }
 }
+///|
+test "MOV IMA4 extraction to AIFF-C" {
+  let frames = 2304
+  let samples : Array[Int32] = Array::makei(frames * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mov = wav_to_mov_ima4(wav)
+  let aiff = mov_ima4_to_aiff(mov)
+  assert_eq(aiff, wav_to_aiff_ima4(wav))
+  assert_eq(aiff_to_wav(aiff), mov_ima4_to_wav(mov))
+  guard probe_media(aiff) is Some(env) else { fail("MOV IMA4 AIFF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+
+  let monoWav = acw_wav_from_samples(
+    Array::makei(128, i => i * 20 - 1000), 16, 8000, 1,
+  )
+  let monoMov = wav_to_mov_ima4(monoWav)
+  let monoAiff = mov_ima4_to_aiff(monoMov)
+  assert_eq(monoAiff, wav_to_aiff_ima4(monoWav))
+  assert_eq(aiff_to_wav(monoAiff), mov_ima4_to_wav(monoMov))
+
+  let caf = wav_to_caf_ima4(wav)
+  let pcmMov = wav_to_mov_pcm(wav)
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  try mov_ima4_to_aiff(caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected")
+  }
+  try mov_ima4_to_aiff(pcmMov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected PCM MOV to be rejected")
+  }
+  try mov_ima4_to_aiff(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV IMA4 extraction")
+  }
+  try mov_ima4_to_aiff(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV to be rejected")
+  }
+  try mov_ima4_to_aiff(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV to be rejected")
+  }
+}

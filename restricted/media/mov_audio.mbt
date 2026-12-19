@@ -1019,3 +1019,38 @@ pub fn mov_gsm_to_wav(data : Bytes) -> Bytes raise {
   }
   gsm_to_wav(Bytes::from_array(payload), track.sample_rate, false)
 }
+///|
+/// Extract the Apple IMA4 (`ima4`) track of a QuickTime/MOV (or MP4) file as
+/// an AIFF-C `ima4` file without re-encoding: each 34-bytes-per-channel
+/// sample-table entry becomes one AIFF-C IMA4 block and the packet count sets
+/// the COMM frame count.
+pub fn mov_ima4_to_aiff(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "ima4")
+  guard track.channels == 1 || track.channels == 2 else {
+    fail("restricted: MOV IMA4 supports mono or stereo")
+  }
+  guard track.sample_rate > 0 else {
+    fail("restricted: invalid MOV IMA4 sample rate")
+  }
+  let packet_bytes = 34 * track.channels
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size == packet_bytes && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV IMA4 sample")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV IMA4 track has no samples")
+  }
+  @format_encode.aifc_mux_compressed(
+    Bytes::from_array(payload),
+    track.sample_rate,
+    track.channels,
+    "ima4",
+    4,
+    packet_bytes,
+  )
+}
