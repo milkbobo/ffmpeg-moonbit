@@ -95,6 +95,7 @@ pub fn run() -> Unit raise {
       println("restricted mkv-pcm-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-pcm-to-caf INPUT.mka OUTPUT.caf")
       println("restricted mkv-pcm-to-mov INPUT.mka OUTPUT.mov")
+      println("restricted mkv-pcm-to-aiff INPUT.mka OUTPUT.aiff")
       println("restricted mkv-mpeg-audio-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-mpeg-audio-to-raw INPUT.mka OUTPUT.mp3")
       println("restricted mkv-speex-to-wav INPUT.mka OUTPUT.wav")
@@ -1466,6 +1467,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mkv_pcm_to_mov(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-pcm-to-aiff", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_pcm_to_aiff(@fs.read_file_to_bytes(input)),
       )
     [_, "mkv-mpeg-audio-to-wav", input, output] =>
       @fs.write_bytes_to_file(

@@ -455,6 +455,15 @@ pub fn mkv_pcm_to_mov(data : Bytes) -> Bytes raise {
     format, channels, rate, frame_bytes, total_frames, converted,
   )
 }
+
+///|
+/// Extract the PCM audio track of a Matroska/WebM file (`A_PCM/INT/LIT`,
+/// `A_PCM/INT/BIG` or `A_PCM/FLOAT/IEEE`) as an AIFF file (8/16/24/32-bit
+/// signed big-endian PCM) or AIFF-C `fl32`/`fl64` for IEEE-float tracks,
+/// preserving sample values without re-encoding.
+pub fn mkv_pcm_to_aiff(data : Bytes) -> Bytes raise {
+  wav_to_aiff(mkv_pcm_to_wav(data))
+}
 ///|
 fn mkv_tta_push_le16(out : Array[Byte], v : Int) -> Unit {
   out.push((v & 0xff).to_byte())

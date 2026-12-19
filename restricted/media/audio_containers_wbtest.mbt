@@ -4428,3 +4428,64 @@ test "Matroska PCM track extraction to MOV" {
     _ => fail("expected empty Matroska input to be rejected")
   }
 }
+///|
+test "Matroska PCM track extraction to AIFF" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let aiff = mkv_pcm_to_aiff(wav_to_mkv_pcm(wav))
+    assert_eq(aiff, wav_to_aiff(wav))
+    assert_eq(aiff_to_wav(aiff), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let aiff16 = mkv_pcm_to_aiff(wav_to_mkv_pcm(wav16))
+  guard probe_media(aiff16) is Some(env) else { fail("MKV PCM AIFF probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"aiff\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16be\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let f32pat = b"\x00\x00\x00\x00\x00\x00\x00\x3f\x00\x00\x80\xbf\x00\x00\x80\x3f"
+  let f32bytes : Array[Byte] = []
+  for _ in 0..<50 {
+    f32bytes.append(f32pat.to_array())
+  }
+  let wav32 = acw_float_wav_from_bits(Bytes::from_array(f32bytes), false, 44100, 1)
+  let aiff32 = mkv_pcm_to_aiff(wav_to_mkv_pcm(wav32))
+  assert_eq(aiff32, wav_to_aiff(wav32))
+  assert_eq(aiff_to_wav(aiff32), wav32)
+  let f64pat = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xe0\x3f\x00\x00\x00\x00\x00\x00\xf0\xbf\x00\x00\x00\x00\x00\x00\xf0\x3f"
+  let f64bytes : Array[Byte] = []
+  for _ in 0..<25 {
+    f64bytes.append(f64pat.to_array())
+  }
+  let wav64 = acw_float64_wav_from_bits(Bytes::from_array(f64bytes), false, 44100, 1)
+  let aiff64 = mkv_pcm_to_aiff(wav_to_mkv_pcm(wav64))
+  assert_eq(aiff64, wav_to_aiff(wav64))
+  assert_eq(aiff_to_wav(aiff64), wav64)
+  let alacMkv = wav_to_mkv_alac(wav16)
+  let flacMkv = wav_to_mkv_flac(wav16)
+  try mkv_pcm_to_aiff(alacMkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC MKV to be rejected by MKV PCM AIFF extraction")
+  }
+  try mkv_pcm_to_aiff(flacMkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV PCM AIFF extraction")
+  }
+  try mkv_pcm_to_aiff(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk Matroska input to be rejected")
+  }
+  try mkv_pcm_to_aiff(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty Matroska input to be rejected")
+  }
+}
