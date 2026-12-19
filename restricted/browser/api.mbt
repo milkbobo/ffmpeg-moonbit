@@ -1878,3 +1878,11 @@ pub fn ff_mpeg4_to_mkv(data : String) -> String {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
+///|
+#export_name("ff_mkv_decode_frames")
+pub fn ff_mkv_decode_frames(data : String) -> String {
+  let (info, frames) = @media.mkv_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}

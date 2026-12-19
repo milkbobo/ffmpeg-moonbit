@@ -211,3 +211,74 @@ pub fn mpeg4_to_mkv(data : Bytes) -> Bytes raise {
     duration_ms~,
   )
 }
+
+///|
+/// Decode every frame of the first MPEG-4 Part 2 video track of a
+/// Matroska/WebM file in one pass. Blocks are fed in decode order to the
+/// restricted MPEG-4 decoder; the track CodecPrivate is carried in the
+/// first block or before it, matching FFmpeg's Matroska muxer.
+pub fn mkv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
+  let track = mkv_video_track_info(data)
+  guard track.codec_id.has_prefix("V_MPEG4/ISO/") && track.track_number > 0 else {
+    fail("restricted: Matroska file has no MPEG-4 video track")
+  }
+  let packets = mkv_video_collect_packets(data, track.track_number, 1_000_000)
+  guard !packets.is_empty() else {
+    fail("restricted: Matroska MPEG-4 video track has no frames")
+  }
+  let decoder = @mpeg4.Mpeg4Decoder::new()
+  let frames : Array[Bytes] = []
+  let mut width : Int32 = 0
+  let mut height : Int32 = 0
+  let mut pix_fmt = ""
+  for packet in packets {
+    let decoded = decoder.decode(packet)
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: Matroska MPEG-4 decoding produced \{decoder.error_count()} errors",
+      )
+    }
+    for frame in decoded {
+      if frames.is_empty() {
+        width = frame.width
+        height = frame.height
+        pix_fmt = frame.pix_fmt
+      } else {
+        guard frame.width == width && frame.height == height else {
+          fail("restricted: Matroska MPEG-4 stream changes dimensions")
+        }
+      }
+      frames.push(frame.data)
+    }
+  }
+  let flushed = decoder.flush()
+  guard decoder.error_count() == 0 else {
+    fail(
+      "restricted: Matroska MPEG-4 decoding produced \{decoder.error_count()} errors",
+    )
+  }
+  for frame in flushed {
+    if frames.is_empty() {
+      width = frame.width
+      height = frame.height
+      pix_fmt = frame.pix_fmt
+    } else {
+      guard frame.width == width && frame.height == height else {
+        fail("restricted: Matroska MPEG-4 stream changes dimensions")
+      }
+    }
+    frames.push(frame.data)
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska MPEG-4 stream has no decoded frames")
+  }
+  let info : Json = {
+    "format": "matroska,webm",
+    "codec": "mpeg4",
+    "width": width,
+    "height": height,
+    "pixel_format": pix_fmt,
+    "frame_count": frames.length(),
+  }
+  (info, frames)
+}

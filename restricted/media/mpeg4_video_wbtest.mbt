@@ -321,3 +321,43 @@ test "MPEG-4 raw stream muxes into a Matroska video track" {
     }
   }
 }
+
+///|
+test "Matroska MPEG-4 video track decodes frames and rejects invalid inputs" {
+  let data = @base64.decode(mpeg4_video_fixture_b64) catch {
+    _ => fail("invalid MPEG-4 fixture base64")
+  }
+  let (ref_info, ref_frames) = mpeg4_decode_frames(data)
+  let mkv = mpeg4_to_mkv(data)
+  let (info, frames) = mkv_decode_frames(mkv)
+  guard info is {
+    "format": "matroska,webm",
+    "codec": "mpeg4",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected Matroska MPEG-4 info shape")
+  }
+  assert_eq(w.to_int(), 32)
+  assert_eq(h.to_int(), 32)
+  assert_eq(n.to_int(), 2)
+  let _ = ref_info
+  assert_eq(frames.length(), ref_frames.length())
+  for i in 0..<frames.length() {
+    assert_eq(frames[i], ref_frames[i])
+  }
+  assert_eq(md5_hex(frames[0]), "144c479d50885e3e993b6ae4ad25d0d3")
+  assert_eq(md5_hex(frames[1]), "4e2b0aad376916742b003e6921bbcd97")
+  for input in [b"", b"junk", mkv[:mkv.length() / 2].to_owned()] {
+    try
+      mkv_decode_frames(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected Matroska MPEG-4 decode rejection")
+    }
+  }
+}

@@ -25,6 +25,7 @@ pub fn run() -> Unit raise {
       println("restricted flv-decode-frames INPUT.flv OUTPUT_PREFIX")
       println("restricted mpeg4-decode-frames INPUT.m4v OUTPUT_PREFIX")
       println("restricted mpeg4-to-mkv INPUT.m4v OUTPUT.mkv")
+      println("restricted mkv-decode-frames INPUT.mkv OUTPUT_PREFIX")
       println("restricted siff-decode-frames INPUT.vb OUTPUT_PREFIX")
       println("restricted lxf-decode-frames INPUT.lxf OUTPUT_PREFIX")
       println("restricted wsvqa-decode-frames INPUT.vqa OUTPUT_PREFIX")
@@ -308,6 +309,11 @@ pub fn run() -> Unit raise {
         output,
         @media.mpeg4_to_mkv(@fs.read_file_to_bytes(input)),
       )
+    [_, "mkv-decode-frames", input, output] => {
+      let (info, frames) = @media.mkv_decode_frames(@fs.read_file_to_bytes(input))
+      write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
     [_, "siff-decode-frames", input, output] => {
       let (info, frames) = @media.siff_decode_frames(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".raw")

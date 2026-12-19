@@ -381,6 +381,10 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       const { info, frames } = media.call("mpeg4_decode_frames", bytes(input));
       return { info, frames: frames.map(decodeMediaBytes) };
     },
+    decodeMkvFrames(input) {
+      const { info, frames } = media.call("mkv_decode_frames", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
     decodeSiffFrames(input) {
       const { info, frames } = media.call("siff_decode_frames", bytes(input));
       return { info, frames: frames.map(decodeMediaBytes) };
