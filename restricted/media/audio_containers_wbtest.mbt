@@ -2900,3 +2900,64 @@ test "MP4 ALAC extraction to M4A" {
     _ => fail("expected empty MP4 to be rejected")
   }
 }
+///|
+test "MOV PCM audio tracks decode to WAV" {
+  let pcm = @base64.decode(tiny_mov_pcm_s16le_b64) catch {
+    _ => fail("tiny MOV PCM s16 fixture is not base64")
+  }
+  let wav = mov_pcm_to_wav(pcm)
+  let wave = require(@wav.pcm_wav_read(wav))
+  inspect(wave.channels, content="1")
+  inspect(wave.sample_rate, content="8000")
+  inspect(wave.bits_per_sample, content="16")
+  inspect(wave.samples.length(), content="160")
+
+  let pcm24 = @base64.decode(tiny_mov_pcm_s24be_b64) catch {
+    _ => fail("tiny MOV PCM s24 fixture is not base64")
+  }
+  let wav24 = mov_pcm_to_wav(pcm24)
+  let wave24 = require(@wav.pcm_wav_read(wav24))
+  inspect(wave24.channels, content="1")
+  inspect(wave24.sample_rate, content="8000")
+  inspect(wave24.bits_per_sample, content="24")
+  inspect(wave24.samples.length(), content="240")
+
+  let sowt = probe_find_bytes(pcm, b"sowt")
+  assert_true(sowt >= 0)
+  let twos = mov_pcm_to_wav(probe_patch(pcm, sowt, b"twos"))
+  assert_eq(twos.length(), wav.length())
+  let alaw = mov_pcm_to_wav(probe_patch(pcm, sowt, b"alaw"))
+  assert_true(alaw.length() > wav.length())
+
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  let samples : Array[Int32] = Array::makei(128, i => i * 20 - 1000)
+  let src16 = acw_wav_from_samples(samples, 16, 8000, 1)
+  let ima4Mov = wav_to_mov_ima4(src16)
+  try mov_pcm_to_wav(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV PCM decoding")
+  }
+  try mov_pcm_to_wav(ima4Mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 MOV to be rejected by MOV PCM decoding")
+  }
+  try mov_pcm_to_wav(pcm[:32].to_owned()) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated MOV PCM to be rejected")
+  }
+  try mov_pcm_to_wav(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV PCM to be rejected")
+  }
+  try mov_pcm_to_wav(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV PCM to be rejected")
+  }
+}

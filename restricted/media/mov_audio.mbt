@@ -603,7 +603,11 @@ fn mov_probe_audio_track(
 }
 
 ///|
-fn mov_audio_track(data : Bytes, wanted : String) -> MovAudioTrack raise {
+fn mov_audio_track_accept(
+  data : Bytes,
+  accept : (String) -> Bool,
+  label : String,
+) -> MovAudioTrack raise {
   let top = mov_boxes(data, 0, data.length())
   let mut moov : (Int, Int)? = None
   for (tag, start, end) in top {
@@ -617,13 +621,18 @@ fn mov_audio_track(data : Bytes, wanted : String) -> MovAudioTrack raise {
   }
   for (tag, start, end) in mov_boxes(data, ms, me) {
     if tag == "trak" {
-      match mov_parse_track(data, start, end, wanted) {
+      match mov_parse_track_matching(data, start, end, accept) {
         Some(track) => return track
         None => ()
       }
     }
   }
-  fail("restricted: MP4 container has no \{wanted} audio track")
+  fail("restricted: MP4 container has no \{label} audio track")
+}
+
+///|
+fn mov_audio_track(data : Bytes, wanted : String) -> MovAudioTrack raise {
+  mov_audio_track_accept(data, format => format == wanted, wanted)
 }
 
 ///|
@@ -807,4 +816,77 @@ pub fn mp4_alac_to_m4a(data : Bytes) -> Bytes raise {
     total_samples,
     frames,
   )
+}
+///|
+fn mov_pcm_format(format : String) -> Bool {
+  match format {
+    "sowt" | "twos" | "raw " | "alaw" | "ulaw" | "in24" | "in32" | "fl32" |
+    "fl64" => true
+    _ => false
+  }
+}
+
+///|
+fn mov_pcm_codec(format : String, bits : Int) -> String raise {
+  match format {
+    "sowt" => if bits <= 8 { "pcm_s8" } else { "pcm_s16le" }
+    "twos" => if bits <= 8 { "pcm_s8" } else { "pcm_s16be" }
+    "raw " => "pcm_u8"
+    "alaw" => "pcm_alaw"
+    "ulaw" => "pcm_mulaw"
+    "in24" => "pcm_s24be"
+    "in32" => "pcm_s32be"
+    _ => fail("restricted: unsupported MOV PCM sample entry \{format}")
+  }
+}
+
+///|
+/// Decode the PCM audio track of an MP4/M4A/MOV file to WAV: QuickTime PCM
+/// sample entries `sowt`/`twos` (8/16-bit), `raw ` (8-bit unsigned),
+/// `in24`/`in32`, `fl32`/`fl64` and G.711 `alaw`/`ulaw`. Integer and float
+/// streams keep their native sample depth in the WAV output.
+pub fn mov_pcm_to_wav(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track_accept(data, mov_pcm_format, "PCM")
+  guard track.channels > 0 && track.sample_rate > 0 else {
+    fail("restricted: MOV PCM track has invalid parameters")
+  }
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size > 0 && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV PCM sample offset")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV PCM track has no samples")
+  }
+  let payload = Bytes::from_array(payload)
+  let rate = track.sample_rate
+  let channels = track.channels
+  if track.format == "fl32" {
+    guard payload.length() % (channels * 4) == 0 else {
+      fail("restricted: MOV PCM float32 payload is incomplete")
+    }
+    acw_float_wav_from_bits(payload, true, rate, channels)
+  } else if track.format == "fl64" {
+    guard payload.length() % (channels * 8) == 0 else {
+      fail("restricted: MOV PCM float64 payload is incomplete")
+    }
+    acw_float64_wav_from_bits(payload, true, rate, channels)
+  } else {
+    let codec = mov_pcm_codec(track.format, track.bits)
+    let sample_bytes = match codec {
+      "pcm_s16le" | "pcm_s16be" => 2
+      "pcm_s24be" => 3
+      "pcm_s32be" => 4
+      _ => 1
+    }
+    guard payload.length() % (channels * sample_bytes) == 0 else {
+      fail("restricted: MOV PCM payload is incomplete")
+    }
+    let (samples, wav_bits) = acw_decode_int_samples(payload, codec)
+    acw_wav_from_samples(samples, wav_bits, rate, channels)
+  }
 }
