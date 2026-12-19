@@ -2538,3 +2538,38 @@ test "MP4 ALAC track extraction to CAF" {
     _ => fail("expected empty MP4 to be rejected")
   }
 }
+
+///|
+test "MOV IMA4 track extraction to CAF" {
+  let ima = @base64.decode(tiny_mov_ima4_b64) catch {
+    _ => fail("invalid IMA4 fixture base64")
+  }
+  let caf = mov_ima4_to_caf(ima)
+  assert_eq(caf_ima4_to_wav(caf), mov_ima4_to_wav(ima))
+  guard probe_media(caf) is Some(env) else {
+    fail("extracted MOV IMA4 CAF probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"caf\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ima_qt\""))
+  assert_true(text.contains("\"sample_rate\":8000"))
+  assert_true(text.contains("\"channels\":1"))
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("invalid ALAC fixture base64")
+  }
+  try mov_ima4_to_caf(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC MP4 to be rejected by MOV IMA4 extraction")
+  }
+  try mov_ima4_to_caf(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV to be rejected")
+  }
+  try mov_ima4_to_caf(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV to be rejected")
+  }
+}

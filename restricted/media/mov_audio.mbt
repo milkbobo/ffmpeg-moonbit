@@ -463,3 +463,31 @@ pub fn mp4_alac_to_caf(data : Bytes) -> Bytes raise {
   }
   caf_alac_from_packets(cookie, rate, channels, frames)
 }
+
+///|
+/// Extract the Apple IMA4 (`ima4`) audio track of a QuickTime/MOV (or MP4)
+/// file as a Core Audio Format file without re-encoding: each sample-table
+/// entry is one 34-byte-per-channel block, written verbatim into data.
+pub fn mov_ima4_to_caf(data : Bytes) -> Bytes raise {
+  let track = mov_audio_track(data, "ima4")
+  guard track.channels == 1 || track.channels == 2 else {
+    fail("restricted: MOV IMA4 supports mono or stereo")
+  }
+  guard track.sample_rate > 0 else {
+    fail("restricted: invalid MOV IMA4 sample rate")
+  }
+  let expected = 34 * track.channels
+  let payload : Array[Byte] = []
+  for (off, size) in track.samples {
+    guard size == expected && off >= 0 && off + size <= data.length() else {
+      fail("restricted: invalid MOV IMA4 sample")
+    }
+    for b in data[off:off + size] {
+      payload.push(b)
+    }
+  }
+  guard !payload.is_empty() else {
+    fail("restricted: MOV IMA4 track has no samples")
+  }
+  caf_ima4_from_packets(track.channels, track.sample_rate, Bytes::from_array(payload))
+}
