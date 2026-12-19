@@ -135,6 +135,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mkvVorbisToWav(input) {
       return decodeMediaBytes(media.call("mkv_vorbis_to_wav", bytes(input)).data);
     },
+    mkvVorbisToOgg(input) {
+      return decodeMediaBytes(media.call("mkv_vorbis_to_ogg", bytes(input)).data);
+    },
     mkvMp3ToWav(input) {
       return decodeMediaBytes(media.call("mkv_mp3_to_wav", bytes(input)).data);
     },

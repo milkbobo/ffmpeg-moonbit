@@ -306,3 +306,50 @@ test "flac_to_ogg_flac stream-copies frames and metadata" {
     _ => fail("expected malformed FLAC input to be rejected")
   }
 }
+///|
+test "Matroska Vorbis track extraction to Ogg Vorbis" {
+  let frames = 3000
+  let input = ogg_test_tone16(frames)
+  let wav = ogg_test_wav(ogg_test_pack_s16(input), 2, 44100, 16)
+  let ogg = wav_to_ogg_vorbis(wav)
+  let mkv = vorbis_to_mkv(ogg)
+  let back = mkv_vorbis_to_ogg(mkv)
+  let src = require(@format_decode.av_ogg_vorbis_open(ogg))
+  let out = require(@format_decode.av_ogg_vorbis_open(back))
+  assert_eq(out.channels, 2)
+  assert_eq(out.sample_rate, 44100)
+  assert_eq(out.packets.length(), src.packets.length())
+  for i, packet in src.packets {
+    assert_eq(out.packets[i].data, packet.data)
+  }
+  assert_eq(out.id_header, src.id_header)
+  assert_eq(out.comment_header, src.comment_header)
+  assert_eq(out.setup_header, src.setup_header)
+  // Matroska carries no Ogg granule, so the extracted granule is the sum of
+  // the parser's raw packet durations; the decoded PCM matches the untrimmed
+  // Matroska track below.
+  let raw = require(
+    @format_decode.ogg_vorbis_packet_durations(
+      src.id_header,
+      src.setup_header,
+      src.packets.map(packet => packet.data),
+    ),
+  )
+  let mut raw_total = 0L
+  for duration in raw {
+    raw_total += duration.to_int64()
+  }
+  assert_eq(out.total_samples, raw_total)
+  assert_eq(ogg_vorbis_to_wav(back), mkv_vorbis_to_wav(mkv))
+  let wrong = wav_to_mkv_flac(wav)
+  try mkv_vorbis_to_ogg(wrong) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected FLAC MKV to be rejected by MKV Vorbis extraction")
+  }
+  try mkv_vorbis_to_ogg(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+}

@@ -176,10 +176,10 @@ fn mkv_xiph_lace_size(data : Bytes, start : Int) -> (Int, Int) raise {
 }
 
 ///|
-/// Split an A_VORBIS CodecPrivate into the identification and setup headers.
-/// The CodecPrivate is `2`, Xiph-laced sizes for identification and comment,
-/// then the three header packets.
-fn mkv_vorbis_headers(codec_private : Bytes) -> (Bytes, Bytes) raise {
+/// Split an A_VORBIS CodecPrivate into the identification, comment and setup
+/// headers. The CodecPrivate is `2`, Xiph-laced sizes for identification and
+/// comment, then the three header packets.
+fn mkv_vorbis_headers(codec_private : Bytes) -> (Bytes, Bytes, Bytes) raise {
   guard codec_private.length() >= 4 && codec_private[0].to_int() == 2 else {
     fail("restricted: invalid Matroska Vorbis codec private")
   }
@@ -194,6 +194,7 @@ fn mkv_vorbis_headers(codec_private : Bytes) -> (Bytes, Bytes) raise {
   }
   (
     codec_private[p2:p2 + id_len].to_owned(),
+    codec_private[p2 + id_len:setup_start].to_owned(),
     codec_private[setup_start:codec_private.length()].to_owned(),
   )
 }
@@ -212,7 +213,9 @@ pub fn mkv_vorbis_to_wav(data : Bytes) -> Bytes raise {
   guard !frames.is_empty() else {
     fail("restricted: Matroska Vorbis track has no frames")
   }
-  let (id_header, setup_header) = mkv_vorbis_headers(track.codec_private)
+  let (id_header, _comment_header, setup_header) = mkv_vorbis_headers(
+    track.codec_private,
+  )
   let decoder = require(
     @audio_decode.vorbis_decoder_new(id_header, setup_header),
   )
@@ -554,4 +557,42 @@ pub fn mkv_flac_to_flac(data : Bytes) -> Bytes raise {
     joined.append(frame.to_array())
   }
   Bytes::from_array(joined)
+}
+
+///|
+/// Extract the Vorbis audio track of a Matroska/WebM file (`A_VORBIS`) as an
+/// Ogg Vorbis stream without re-encoding. The Xiph-laced CodecPrivate headers
+/// are written verbatim (identification, comment and setup) and every block
+/// payload becomes an Ogg packet whose duration is parsed from the Vorbis
+/// mode table.
+pub fn mkv_vorbis_to_ogg(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_VORBIS" else {
+    fail("restricted: Matroska file has no Vorbis track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska Vorbis track has no frames")
+  }
+  let (id_header, comment_header, setup_header) = mkv_vorbis_headers(
+    track.codec_private,
+  )
+  let durations = require(
+    @format_decode.ogg_vorbis_packet_durations(id_header, setup_header, frames),
+  )
+  let mux = require(
+    @format_encode.ogg_vorbis_muxer_new(
+      id_header,
+      comment_header,
+      setup_header,
+      preserve_comment=true,
+    ),
+  )
+  for i, packet in frames {
+    let duration = durations[i]
+    guard duration > 0 else {
+      fail("restricted: Matroska Vorbis packet has an invalid duration")
+    }
+    mux.write_packet(packet, duration)
+  }
+  mux.finish()
 }
