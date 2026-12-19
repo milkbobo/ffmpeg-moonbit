@@ -538,3 +538,4 @@ restricted/media/tiff_pages.mbt
 restricted/video_decode/mpeg4/mpeg4_qpel.mbt
 restricted/media/dds_wbtest.mbt
 restricted/media/mov_audio_probe_wbtest.mbt
+restricted/media/mov_mjpeg_wbtest.mbt

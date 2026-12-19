@@ -101,6 +101,7 @@ let mov_default_palette_256 : Array[Byte] = [
 fn mov_video_codec(format : String) -> String? {
   match format {
     "rle " => Some("qtrle")
+    "jpeg" | "mjpa" | "mjpg" => Some("mjpeg")
     "cvid" => Some("cinepak")
     "MSVC" | "msvc" => Some("msvideo1")
     "rpza" | "RPZA" => Some("rpza")
@@ -610,11 +611,13 @@ fn mov_push_frames(
 /// Decode every video frame of a QuickTime/MOV (or MP4) file whose track is
 /// QuickTime Animation (`rle `, 1/2/4/8/16/24/32-bit), Cinepak (`cvid`),
 /// Microsoft Video 1 (`MSVC`), QuickTime Video RPZA (`rpza`), QuickTime
-/// Graphics SMC (`smc `), QuickTime Planar RGB (`8BPS`) or MPEG-4 Part 2
-/// (`mp4v`, using `esds` VOL extradata) or DV (`dvc `/`dvcp`/`dvpp`/`dv25`/
-/// `dv50`, via `DvDecoder`). Returns the summary (`format`, `codec`, `width`,
-/// `height`, `pixel_format`, `frame_count`) and packed frames (`rgb24` for
-/// legacy codecs, `yuv420p` for MPEG-4, planar DV formats for DV).
+/// Graphics SMC (`smc `), QuickTime Planar RGB (`8BPS`), Motion JPEG
+/// (`jpeg`/`mjpa`/`mjpg`, via `MjpegDecoder`, planar yuvj420p/yuvj422p/
+/// yuvj444p/gray), MPEG-4 Part 2 (`mp4v`, using `esds` VOL extradata) or DV
+/// (`dvc `/`dvcp`/`dvpp`/`dv25`/`dv50`, via `DvDecoder`). Returns the summary
+/// (`format`, `codec`, `width`, `height`, `pixel_format`, `frame_count`) and
+/// packed frames (`rgb24` for legacy codecs, yuvj* planes for MJPEG,
+/// `yuv420p` for MPEG-4, planar DV formats for DV).
 pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = mov_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -750,6 +753,32 @@ pub fn mov_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
         "restricted: MOV 8BPS decoding produced \{decoder.error_count()} errors",
       )
     }
+  } else if track.codec == "mjpeg" {
+    let decoder = @image.MjpegDecoder::new()
+    let mut width : Int32 = 0
+    let mut height : Int32 = 0
+    let mut pix_fmt = ""
+    for (off, size) in track.samples {
+      let image = require(decoder.decode(data[off:off + size].to_owned()))
+      if frames.is_empty() {
+        width = image.width
+        height = image.height
+        pix_fmt = image.pix_fmt
+      } else {
+        guard image.width == width && image.height == height else {
+          fail("restricted: MOV MJPEG stream changes dimensions")
+        }
+        guard image.pix_fmt == pix_fmt else {
+          fail("restricted: MOV MJPEG stream changes pixel format")
+        }
+      }
+      let bytes : Array[Byte] = []
+      for plane in image.planes {
+        bytes.append(plane.to_array())
+      }
+      frames.push(Bytes::from_array(bytes))
+    }
+    pixel_format = pix_fmt
   } else if track.codec == "mpeg4" {
     let decoder = @mpeg4.Mpeg4Decoder::new()
     match track.extradata {
