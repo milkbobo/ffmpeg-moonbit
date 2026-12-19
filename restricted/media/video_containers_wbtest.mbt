@@ -724,3 +724,62 @@ test "tiff_decode_pages decodes IFD chain pages and rejects malformed chains" {
     _ => fail("expected truncated TIFF rejection")
   }
 }
+
+///|
+test "encode_image encodes yuvj422p JPEG with horizontal chroma subsampling" {
+  let planar = fn(w : Int, h : Int, fmt : String) -> Bytes {
+    let cw = if fmt == "yuvj420p" || fmt == "yuvj422p" {
+      (w + 1) / 2
+    } else {
+      w
+    }
+    let ch = if fmt == "yuvj420p" { (h + 1) / 2 } else { h }
+    Bytes::makei(w * h + 2 * cw * ch, i => {
+      let v = if i < w * h {
+        (i * 5 + 3) / 2
+      } else {
+        (i * 7 + 40) / 3
+      }
+      (v & 255).to_byte()
+    })
+  }
+  for c in [(16, 16), (17, 9)] {
+    let (w, h) = c
+    let data = planar(w, h, "yuvj422p")
+    let jpg = encode_image("jpeg", "yuvj422p", w, h, data)
+    assert_true(jpg.has_prefix(b"\xFF\xD8"))
+    let (info, pixels) = decode(jpg)
+    guard info is {
+      "format": "jpeg",
+      "width": Number(dw, ..),
+      "height": Number(dh, ..),
+      "pixel_format": String(pf),
+      ..
+    } else {
+      fail("unexpected JPEG decode info")
+    }
+    assert_eq(dw.to_int(), w)
+    assert_eq(dh.to_int(), h)
+    assert_eq(pf, "yuvj422p")
+    assert_eq(pixels.length(), data.length())
+  }
+  // Other planar JPEG formats keep their subsampling.
+  let d420 = planar(16, 16, "yuvj420p")
+  let (info420, p420) = decode(encode_image("jpeg", "yuvj420p", 16, 16, d420))
+  guard info420 is { "pixel_format": String(pf420), .. } else { fail("info") }
+  assert_eq(pf420, "yuvj420p")
+  assert_eq(p420.length(), d420.length())
+  let d444 = planar(16, 16, "yuvj444p")
+  let (info444, p444) = decode(encode_image("jpeg", "yuvj444p", 16, 16, d444))
+  guard info444 is { "pixel_format": String(pf444), .. } else { fail("info") }
+  assert_eq(pf444, "yuvj444p")
+  assert_eq(p444.length(), d444.length())
+  // A 4:2:0-sized buffer is rejected for yuvj422p.
+  try {
+    ignore(encode_image("jpeg", "yuvj422p", 16, 16, d420))
+  } catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mismatched yuvj422p buffer rejection")
+  }
+}

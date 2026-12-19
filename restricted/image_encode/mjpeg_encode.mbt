@@ -103,7 +103,8 @@ priv struct JpegEncodePlane {
   offset : Int32
   width : Int32
   height : Int32
-  sampling : Int32
+  sampling_x : Int32
+  sampling_y : Int32
   rgb_component : Int32?
 }
 
@@ -224,8 +225,8 @@ fn jpeg_enc_scan_block(
 
 ///|
 /// Encode one 8-bit baseline JPEG for use as a still image or MJPEG frame.
-/// `gray` and `rgb24` use packed rows. `yuvj420p` and `yuvj444p` use
-/// full-range Y, Cb and Cr planes. Odd edges are extended to complete MCUs.
+/// `gray` and `rgb24` use packed rows. `yuvj420p`, `yuvj422p` and `yuvj444p`
+/// use full-range Y, Cb and Cr planes. Odd edges are extended to complete MCUs.
 pub fn av_mjpeg_encode(
   width : Int32,
   height : Int32,
@@ -245,13 +246,19 @@ pub fn av_mjpeg_encode(
   guard format == "gray" ||
     format == "rgb24" ||
     format == "yuvj420p" ||
+    format == "yuvj422p" ||
     format == "yuvj444p" else {
     return Err("mjpeg: unsupported encoder pixel format")
   }
   let gray = format == "gray"
-  let sampling = if format == "yuvj420p" { 2 } else { 1 }
-  let cw = (width + sampling - 1) / sampling
-  let ch = (height + sampling - 1) / sampling
+  let sampling_x = if format == "yuvj420p" || format == "yuvj422p" {
+    2
+  } else {
+    1
+  }
+  let sampling_y = if format == "yuvj420p" { 2 } else { 1 }
+  let cw = (width + sampling_x - 1) / sampling_x
+  let ch = (height + sampling_y - 1) / sampling_y
   let luma = width * height
   guard pixels.length() == (if gray { luma } else { luma + 2 * cw * ch }) else {
     return Err("mjpeg: incorrect pixel buffer size")
@@ -275,8 +282,13 @@ pub fn av_mjpeg_encode(
       } else {
         ch
       },
-      sampling: if i == 0 {
-        sampling
+      sampling_x: if i == 0 {
+        sampling_x
+      } else {
+        1
+      },
+      sampling_y: if i == 0 {
+        sampling_y
       } else {
         1
       },
@@ -311,7 +323,7 @@ pub fn av_mjpeg_encode(
   for i, plane in planes {
     sof.append([
       (i + 1).to_byte(),
-      (plane.sampling * 17).to_byte(),
+      ((plane.sampling_x << 4) | plane.sampling_y).to_byte(),
       (if i == 0 { 0 } else { 1 }).to_byte(),
     ])
   }
@@ -339,18 +351,19 @@ pub fn av_mjpeg_encode(
   let samples = FixedArray::make(8, 0.0)
   let row = FixedArray::make(64, 0.0)
   let levels = FixedArray::make(64, 0)
-  let mcu_width = 8 * sampling
-  for my in 0..<((height + mcu_width - 1) / mcu_width) {
+  let mcu_width = 8 * sampling_x
+  let mcu_height = 8 * sampling_y
+  for my in 0..<((height + mcu_height - 1) / mcu_height) {
     for mx in 0..<((width + mcu_width - 1) / mcu_width) {
       for i, plane in planes {
         let dc = if i == 0 { dc_y } else { dc_c }
         let ac = if i == 0 { ac_y } else { ac_c }
-        for yy in 0..<plane.sampling {
-          for xx in 0..<plane.sampling {
+        for yy in 0..<plane.sampling_y {
+          for xx in 0..<plane.sampling_x {
             jpeg_enc_block(
               plane,
-              (mx * plane.sampling + xx) * 8,
-              (my * plane.sampling + yy) * 8,
+              (mx * plane.sampling_x + xx) * 8,
+              (my * plane.sampling_y + yy) * 8,
               if i == 0 {
                 qy
               } else {
