@@ -845,3 +845,43 @@ pub fn caf_pcm_to_mov(data : Bytes) -> Bytes raise {
     format, caf.channels, caf.rate, frame_bytes, total_frames, converted,
   )
 }
+///|
+/// Extract the Apple IMA4 (`ima4`) track of a CAF file as an AIFF-C `ima4`
+/// file without re-encoding: each 34-bytes-per-channel CAF packet is copied
+/// into `SSND` and the COMM frame count is the packet count, matching the
+/// AIFF-C IMA4 convention.
+pub fn caf_ima4_to_aiff(data : Bytes) -> Bytes raise {
+  let caf = caf_parse(data)
+  guard caf.codec_tag == 0x34616D69 else {
+    fail("restricted: CAF audio is not IMA4")
+  }
+  guard caf.channels == 1 || caf.channels == 2 else {
+    fail("restricted: CAF IMA4 supports mono or stereo")
+  }
+  guard caf.rate > 0 else {
+    fail("restricted: CAF IMA4 has an invalid sample rate")
+  }
+  guard caf.data_start >= 0 && caf.data_end >= caf.data_start else {
+    fail("restricted: CAF IMA4 has no data chunk")
+  }
+  let packet_bytes = 34 * caf.channels
+  let payload_len = caf.data_end - caf.data_start
+  guard payload_len > 0 && payload_len % packet_bytes == 0 else {
+    fail("restricted: CAF IMA4 has incomplete packets")
+  }
+  let packets = payload_len / packet_bytes
+  if !caf.packet_sizes.is_empty() {
+    guard caf.packet_sizes.length() == packets else {
+      fail("restricted: CAF IMA4 packet table disagrees with data")
+    }
+    for size in caf.packet_sizes {
+      guard size == packet_bytes else {
+        fail("restricted: invalid CAF IMA4 packet size")
+      }
+    }
+  }
+  let payload = data[caf.data_start:caf.data_end].to_owned()
+  @format_encode.aifc_mux_compressed(
+    payload, caf.rate, caf.channels, "ima4", 4, packet_bytes,
+  )
+}
