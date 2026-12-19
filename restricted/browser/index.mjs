@@ -264,6 +264,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mkvPcmToWav(input) {
       return decodeMediaBytes(media.call("mkv_pcm_to_wav", bytes(input)).data);
     },
+    mkvPcmToCaf(input) {
+      return decodeMediaBytes(media.call("mkv_pcm_to_caf", bytes(input)).data);
+    },
     wmaToWav(input) {
       return decodeMediaBytes(media.call("wma_to_wav", bytes(input)).data);
     },

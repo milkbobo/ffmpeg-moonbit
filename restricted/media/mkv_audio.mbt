@@ -340,6 +340,69 @@ pub fn mkv_pcm_to_wav(data : Bytes) -> Bytes raise {
   }
   acw_wav_from_samples(samples, bits, track.sample_rate, track.channels)
 }
+
+///|
+/// Extract the PCM audio track of a Matroska/WebM file (`A_PCM/INT/LIT`,
+/// `A_PCM/INT/BIG` or `A_PCM/FLOAT/IEEE`) as a Core Audio Format LPCM file
+/// without re-encoding: little/big-endian signed integer PCM keeps its
+/// samples with the matching CAF endianness flag, unsigned 8-bit little
+/// samples become signed 8-bit CAF samples, and IEEE float32/float64 stays
+/// little-endian float LPCM.
+pub fn mkv_pcm_to_caf(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  let codec_id = track.codec_id
+  let is_float = codec_id == "A_PCM/FLOAT/IEEE"
+  let little = codec_id == "A_PCM/INT/LIT"
+  guard is_float || little || codec_id == "A_PCM/INT/BIG" else {
+    fail("restricted: Matroska file has no PCM track")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska PCM track has no frames")
+  }
+  guard track.channels > 0 && track.sample_rate > 0 else {
+    fail("restricted: Matroska PCM stream parameters are invalid")
+  }
+  let bits = track.bits
+  if is_float {
+    guard bits == 32 || bits == 64 else {
+      fail("restricted: Matroska float PCM bit depth must be 32/64 bits")
+    }
+  } else {
+    guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
+      fail("restricted: Matroska PCM bit depth must be 8/16/24/32 bits")
+    }
+    guard bits != 8 || little else {
+      fail("restricted: 8-bit Matroska PCM must be little-endian")
+    }
+  }
+  let width = bits / 8
+  let raw_list : Array[Byte] = []
+  for frame in frames {
+    raw_list.append(frame.to_array())
+  }
+  let stride = track.channels * width
+  guard raw_list.length() > 0 && raw_list.length() % stride == 0 else {
+    fail("restricted: Matroska PCM track has incomplete samples")
+  }
+  let raw = Bytes::from_array(raw_list)
+  let flags = if is_float {
+    3
+  } else if little {
+    2
+  } else {
+    0
+  }
+  let converted = if !is_float && bits == 8 {
+    let out : Array[Byte] = Array(capacity=raw.length())
+    for b in raw {
+      out.push((b.to_int() ^ 0x80).to_byte())
+    }
+    Bytes::from_array(out)
+  } else {
+    raw
+  }
+  caf_lpcm_document(track.sample_rate, track.channels, bits, flags, converted)
+}
 ///|
 fn mkv_tta_push_le16(out : Array[Byte], v : Int) -> Unit {
   out.push((v & 0xff).to_byte())
