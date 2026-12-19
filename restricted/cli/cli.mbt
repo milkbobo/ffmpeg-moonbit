@@ -86,6 +86,7 @@ pub fn run() -> Unit raise {
       println("restricted mkv-alac-to-m4a INPUT.mka OUTPUT.m4a")
       println("restricted mkv-flac-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-flac-to-flac INPUT.mka OUTPUT.flac")
+      println("restricted mkv-flac-to-ogg-flac INPUT.mka OUTPUT.oga")
       println("restricted mkv-vorbis-to-wav INPUT.mka OUTPUT.wav")
       println("restricted mkv-vorbis-to-ogg INPUT.mka OUTPUT.ogg")
       println("restricted mkv-mp3-to-wav INPUT.mka OUTPUT.wav")
@@ -1410,6 +1411,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.mkv_flac_to_flac(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-flac-to-ogg-flac", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_flac_to_ogg_flac(@fs.read_file_to_bytes(input)),
       )
     [_, "mkv-vorbis-to-wav", input, output] =>
       @fs.write_bytes_to_file(

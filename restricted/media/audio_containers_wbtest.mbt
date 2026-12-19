@@ -4114,3 +4114,45 @@ test "AIFF/AIFC PCM extraction to MOV" {
     _ => fail("expected empty AIFF to be rejected")
   }
 }
+///|
+test "Matroska FLAC track extraction to Ogg FLAC" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 41 + 7) % 8000
+    phase - 4000
+  })
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mkv = wav_to_mkv_flac(wav)
+  let ogg = mkv_flac_to_ogg_flac(mkv)
+  assert_eq(ogg, flac_to_ogg_flac(mkv_flac_to_flac(mkv)))
+  assert_eq(ogg_flac_to_wav(ogg), mkv_flac_to_wav(mkv))
+  guard probe_media(ogg) is Some(env) else {
+    fail("Matroska Ogg FLAC probe none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"oggflac\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let s24 = acw_wav_from_samples(
+    Array::makei(1000, i => ((i * 53) % 100000) - 50000), 24, 44100, 1,
+  )
+  let mkv24 = wav_to_mkv_flac(s24)
+  let ogg24 = mkv_flac_to_ogg_flac(mkv24)
+  assert_eq(ogg_flac_to_wav(ogg24), mkv_flac_to_wav(mkv24))
+  let alacMkv = wav_to_mkv_alac(wav)
+  try mkv_flac_to_ogg_flac(alacMkv) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC MKV to be rejected by MKV FLAC Ogg extraction")
+  }
+  try mkv_flac_to_ogg_flac(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected malformed Matroska input to be rejected")
+  }
+  try mkv_flac_to_ogg_flac(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty Matroska input to be rejected")
+  }
+}

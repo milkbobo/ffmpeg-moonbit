@@ -1992,6 +1992,13 @@ pub fn ff_mkv_flac_to_flac(data : String) -> String {
   }
 }
 ///|
+#export_name("ff_mkv_flac_to_ogg_flac")
+pub fn ff_mkv_flac_to_ogg_flac(data : String) -> String {
+  tool_output(@media.mkv_flac_to_ogg_flac(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_mkv_vorbis_to_ogg")
 pub fn ff_mkv_vorbis_to_ogg(data : String) -> String {
   tool_output(@media.mkv_vorbis_to_ogg(media_bytes(data))) catch {
