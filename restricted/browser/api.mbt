@@ -1886,3 +1886,10 @@ pub fn ff_mkv_decode_frames(data : String) -> String {
   }
   frames_output(info, frames)
 }
+///|
+#export_name("ff_ivf_to_webm")
+pub fn ff_ivf_to_webm(data : String) -> String {
+  tool_output(@media.ivf_to_webm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}

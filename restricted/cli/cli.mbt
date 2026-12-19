@@ -135,6 +135,7 @@ pub fn run() -> Unit raise {
       println("restricted encode-y4m PIX_FMT WIDTH HEIGHT FPS_NUM FPS_DEN INPUT.raw OUTPUT.y4m")
       println("restricted decode-ivf INPUT.ivf OUTPUT_PREFIX")
       println("restricted encode-ivf CODEC WIDTH HEIGHT TB_NUM TB_DEN PTS_CSV INPUT.pack OUTPUT.ivf")
+      println("restricted ivf-to-webm INPUT.ivf OUTPUT.webm")
       println("restricted wavpack-to-wav INPUT.wv OUTPUT.wav")
       println("restricted tta-to-wav INPUT.tta OUTPUT.wav")
       println("restricted shorten-to-wav INPUT.shn OUTPUT.wav")
@@ -626,6 +627,11 @@ pub fn run() -> Unit raise {
           pts,
           @fs.read_file_to_bytes(input),
         ),
+      )
+    [_, "ivf-to-webm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.ivf_to_webm(@fs.read_file_to_bytes(input)),
       )
     [_, "wavpack-to-wav", input, output] =>
       @fs.write_bytes_to_file(

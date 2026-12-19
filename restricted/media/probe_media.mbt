@@ -311,6 +311,34 @@ fn probe_mkv_video(bytes : Bytes) -> Json? {
       ),
     )
   }
+  if info.codec_id == "V_VP8" || info.codec_id == "V_VP9" {
+    let first = mkv_video_collect_packets(bytes, info.track_number, 1) catch {
+      _ => []
+    }
+    guard !first.is_empty() && info.width > 0 && info.height > 0 else {
+      return None
+    }
+    let pix_fmt = if info.codec_id == "V_VP8" {
+      "yuv420p"
+    } else {
+      match vp9_frame_header(first[0]) {
+        Some(h) if h.keyframe => vp9_pix_fmt(h)
+        _ => return None
+      }
+    }
+    let codec = if info.codec_id == "V_VP9" { "vp9" } else { "vp8" }
+    return Some(
+      probe_video_envelope(
+        "matroska,webm",
+        codec,
+        info.width,
+        info.height,
+        pix_fmt,
+        probe_mkv_duration_seconds(bytes),
+        probe_mkv_still_rate(bytes, info),
+      ),
+    )
+  }
   if mkv_video_is_png(info) {
     let first = mkv_video_collect_packets(bytes, info.track_number, 1) catch {
       _ => []

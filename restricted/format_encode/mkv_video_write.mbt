@@ -71,6 +71,7 @@ pub fn mkv_video_document(
   height : Int,
   events : Array[MkvVideoEvent],
   default_duration_ns~ : UInt64 = 0UL,
+  doctype~ : String = "matroska",
   duration_ms? : Double,
 ) -> Bytes {
   let header_body : Array[Byte] = []
@@ -78,7 +79,7 @@ pub fn mkv_video_document(
   webm_uint_elem(header_body, 0x42F7, 2, 1UL)
   webm_uint_elem(header_body, 0x42F2, 2, 4UL)
   webm_uint_elem(header_body, 0x42F3, 2, 8UL)
-  webm_string_elem(header_body, 0x4282, 2, "matroska")
+  webm_string_elem(header_body, 0x4282, 2, doctype)
   webm_uint_elem(header_body, 0x4287, 2, 4UL)
   webm_uint_elem(header_body, 0x4285, 2, 2UL)
   let ebml : Array[Byte] = []

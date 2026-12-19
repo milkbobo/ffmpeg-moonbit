@@ -305,3 +305,211 @@ pub fn image2_split(data : Bytes, codec : String) -> (Json, Array[Bytes]) raise 
   }
   (info, frames)
 }
+///|
+priv struct Vp9FrameHeader {
+  bit_depth : Int
+  subsampling_x : Int
+  subsampling_y : Int
+  color_space : Int
+  keyframe : Bool
+}
+
+///|
+fn vp9_bits_at(data : Bytes, bitpos : Int, n : Int) -> Int {
+  let mut v = 0
+  for i in 0..<n {
+    let b = (bitpos + i) / 8
+    let byte = if b < data.length() { data[b].to_int() } else { 0 }
+    let bit = (byte >> (7 - ((bitpos + i) % 8))) & 1
+    v = (v << 1) | bit
+  }
+  v
+}
+
+///|
+/// Parse the VP9 uncompressed frame header far enough to recover profile,
+/// bit depth, chroma subsampling and whether the frame is a keyframe.
+fn vp9_frame_header(data : Bytes) -> Vp9FrameHeader? {
+  if data.length() < 2 {
+    return None
+  }
+  let total_bits = data.length() * 8
+  if vp9_bits_at(data, 0, 2) != 2 {
+    return None
+  }
+  let low = vp9_bits_at(data, 2, 1)
+  let high = vp9_bits_at(data, 3, 1)
+  let profile = (high << 1) | low
+  let mut pos = 4
+  if profile == 3 {
+    if pos + 1 > total_bits {
+      return None
+    }
+    pos += 1
+  }
+  if pos + 1 > total_bits {
+    return None
+  }
+  let show_existing = vp9_bits_at(data, pos, 1)
+  pos += 1
+  if show_existing != 0 {
+    return Some({
+      bit_depth: 8,
+      subsampling_x: 1,
+      subsampling_y: 1,
+      color_space: 0,
+      keyframe: false,
+    })
+  }
+  if pos + 3 > total_bits {
+    return None
+  }
+  let frame_type = vp9_bits_at(data, pos, 1)
+  pos += 1
+  pos += 2 // show_frame, error_resilient_mode
+  if frame_type != 0 {
+    return Some({
+      bit_depth: 8,
+      subsampling_x: 1,
+      subsampling_y: 1,
+      color_space: 0,
+      keyframe: false,
+    })
+  }
+  if pos + 24 > total_bits {
+    return None
+  }
+  let sync = vp9_bits_at(data, pos, 24)
+  pos += 24
+  if sync != 0x498342 {
+    return None
+  }
+  let mut bit_depth = 8
+  if profile >= 2 {
+    if pos + 1 > total_bits {
+      return None
+    }
+    let ten = vp9_bits_at(data, pos, 1)
+    pos += 1
+    bit_depth = if ten != 0 { 12 } else { 10 }
+  }
+  if pos + 3 > total_bits {
+    return None
+  }
+  let color_space = vp9_bits_at(data, pos, 3)
+  pos += 3
+  let mut ssx = 1
+  let mut ssy = 1
+  if color_space != 7 {
+    if pos + 1 > total_bits {
+      return None
+    }
+    pos += 1 // color_range
+    if profile == 1 || profile == 3 {
+      if pos + 3 > total_bits {
+        return None
+      }
+      ssx = vp9_bits_at(data, pos, 1)
+      pos += 1
+      ssy = vp9_bits_at(data, pos, 1)
+      pos += 1
+      pos += 1 // reserved_zero
+    }
+  } else if profile == 1 || profile == 3 {
+    if pos + 1 > total_bits {
+      return None
+    }
+    ssx = 0
+    ssy = 0
+    pos += 1
+  }
+  Some({
+    bit_depth,
+    subsampling_x: ssx,
+    subsampling_y: ssy,
+    color_space,
+    keyframe: true,
+  })
+}
+
+///|
+fn vp9_pix_fmt(h : Vp9FrameHeader) -> String {
+  if h.color_space == 7 {
+    if h.bit_depth == 8 {
+      return "gbrp"
+    }
+    return "gbrp\{h.bit_depth}le"
+  }
+  let base = if h.subsampling_x == 1 && h.subsampling_y == 1 {
+    "yuv420p"
+  } else if h.subsampling_x == 1 && h.subsampling_y == 0 {
+    "yuv422p"
+  } else if h.subsampling_x == 0 && h.subsampling_y == 0 {
+    "yuv444p"
+  } else {
+    "yuv440p"
+  }
+  if h.bit_depth == 8 {
+    base
+  } else {
+    base + h.bit_depth.to_string() + "le"
+  }
+}
+
+///|
+/// Stream-copy an IVF file (VP8 or VP9) into a WebM document with one video
+/// track (`V_VP8`/`V_VP9`), preserving packets, PTS-derived millisecond
+/// timestamps and keyframe flags.
+pub fn ivf_to_webm(data : Bytes) -> Bytes raise {
+  let stream = require(@format_decode.av_ivf_open(data))
+  guard stream.codec == "vp8" || stream.codec == "vp9" else {
+    fail("restricted: IVF to WebM supports VP8 or VP9")
+  }
+  guard !stream.packets.is_empty() else {
+    fail("restricted: IVF file has no packets")
+  }
+  guard stream.width > 0 && stream.height > 0 else {
+    fail("restricted: IVF dimensions are invalid")
+  }
+  guard stream.time_base_num > 0 && stream.time_base_den > 0 else {
+    fail("restricted: IVF time base is invalid")
+  }
+  let codec_id = if stream.codec == "vp9" { "V_VP9" } else { "V_VP8" }
+  let events : Array[@format_encode.MkvVideoEvent] = []
+  let mut max_pts = 0L
+  for packet in stream.packets {
+    guard packet.pts >= 0L else {
+      fail("restricted: negative IVF timestamp")
+    }
+    let pts_ms = packet.pts * stream.time_base_num.to_int64() * 1000L /
+      stream.time_base_den.to_int64()
+    if pts_ms > max_pts {
+      max_pts = pts_ms
+    }
+    let keyframe = if stream.codec == "vp9" {
+      match vp9_frame_header(packet.data) {
+        Some(h) => h.keyframe
+        None => false
+      }
+    } else {
+      packet.data.length() > 0 && (packet.data[0].to_int() & 1) == 0
+    }
+    events.push({ pts_ms, data: packet.data, keyframe })
+  }
+  let frame_ns = 1000000000L * stream.time_base_num.to_int64() /
+    stream.time_base_den.to_int64()
+  let frame_ms = (stream.time_base_num.to_int64() * 1000L +
+    stream.time_base_den.to_int64() - 1L) /
+    stream.time_base_den.to_int64()
+  let duration_ms = (max_pts + frame_ms).to_double()
+  @format_encode.mkv_video_document(
+    codec_id,
+    b"",
+    stream.width.to_int(),
+    stream.height.to_int(),
+    events,
+    default_duration_ns=frame_ns.reinterpret_as_uint64(),
+    duration_ms~,
+    doctype="webm",
+  )
+}

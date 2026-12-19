@@ -1301,3 +1301,142 @@ test "Matroska PNG video track probes and decodes frames" {
     }
   }
 }
+
+///|
+test "ivf_to_webm wraps VP9 and VP8 packets as WebM video tracks" {
+  let vp9_key = b"\x82\x49\x83\x42\x20"
+  let vp9_inter = b"\x86"
+  let ivf = ivf_encode("VP90", 32, 32, [(vp9_key, 0L), (vp9_inter, 1L)], 1, 10)
+  let webm = ivf_to_webm(ivf)
+  guard probe_media(webm) is Some(env) else {
+    fail("WebM VP9 probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"vp9\""))
+  assert_true(text.contains("\"width\":32"))
+  assert_true(text.contains("\"height\":32"))
+  assert_true(text.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(text.contains("\"r_frame_rate\":\"10/1\""))
+  guard env is { "probe": { "format": { "duration": Number(dur, ..), .. }, .. }, .. } else {
+    fail("unexpected WebM VP9 probe shape")
+  }
+  assert_true((dur - 0.2).abs() < 0.001)
+
+  let len = webm.length()
+  let (id, ds, size, unknown) = mkv_read_header(webm, 0, len)
+  assert_eq(id, 0x1A45DFA3U)
+  assert_true(!unknown)
+  let mut found_webm = false
+  for i in 0..<(len - 4) {
+    if webm[i:i + 4] == b"webm"[:] {
+      found_webm = true
+    }
+  }
+  assert_true(found_webm)
+  let pos = ds + size.to_int()
+  let (sid, sds, ssize, _) = mkv_read_header(webm, pos, len)
+  assert_eq(sid, 0x18538067U)
+  let seg_end = sds + ssize.to_int()
+  let mut p = sds
+  let mut codec_id = ""
+  let mut width = 0
+  let mut height = 0
+  let mut default_dur = 0L
+  let timestamps : Array[Int] = []
+  let flags : Array[Int] = []
+  let payloads : Array[Bytes] = []
+  while p < seg_end {
+    let (cid, cds, csize, cunknown) = mkv_read_header(webm, p, seg_end)
+    assert_true(!cunknown)
+    let e = cds + csize.to_int()
+    if cid == 0x1654AE6BU {
+      let mut tp = cds
+      while tp < e {
+        let (tid, tds, tsize, _) = mkv_read_header(webm, tp, e)
+        let te = tds + tsize.to_int()
+        if tid == 0xAEU {
+          let mut ep = tds
+          while ep < te {
+            let (eid, eds, esize, _) = mkv_read_header(webm, ep, te)
+            let ee = eds + esize.to_int()
+            if eid == 0x86U {
+              codec_id = mkv_read_string(webm, eds, ee)
+            } else if eid == 0x23E383U {
+              default_dur = mkv_read_u64(webm, eds, ee)
+            } else if eid == 0xE0U {
+              let mut vp = eds
+              while vp < ee {
+                let (vid, vds, vsize, _) = mkv_read_header(webm, vp, ee)
+                let ve = vds + vsize.to_int()
+                if vid == 0xB0U {
+                  width = mkv_read_uint(webm, vds, ve)
+                } else if vid == 0xBAU {
+                  height = mkv_read_uint(webm, vds, ve)
+                }
+                vp = ve
+              }
+            }
+            ep = ee
+          }
+        }
+        tp = te
+      }
+    } else if cid == 0x1F43B675U {
+      let mut cp = cds
+      while cp < e {
+        let (bid, bds, bsize, _) = mkv_read_header(webm, cp, e)
+        let be = bds + bsize.to_int()
+        if bid == 0xA3U {
+          let rel = (webm[bds + 1].to_int() << 8) | webm[bds + 2].to_int()
+          timestamps.push(rel)
+          flags.push(webm[bds + 3].to_int())
+          payloads.push(webm[bds + 4:be].to_owned())
+        }
+        cp = be
+      }
+    }
+    p = e
+  }
+  assert_eq(codec_id, "V_VP9")
+  assert_eq(width, 32)
+  assert_eq(height, 32)
+  assert_eq(default_dur, 100000000L)
+  assert_eq(timestamps, [0, 100])
+  assert_eq(flags, [0x80, 0x00])
+  assert_eq(payloads.length(), 2)
+  assert_eq(payloads[0], vp9_key)
+  assert_eq(payloads[1], vp9_inter)
+
+  let vp8 = ivf_encode(
+    "VP80",
+    16,
+    16,
+    [(b"\x10\x00\x00", 0L), (b"\x11\x00\x00", 2L)],
+    1,
+    25,
+  )
+  guard probe_media(ivf_to_webm(vp8)) is Some(v8env) else {
+    fail("WebM VP8 probe returned none")
+  }
+  let v8text = v8env.stringify()
+  assert_true(v8text.contains("\"codec_name\":\"vp8\""))
+  assert_true(v8text.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(v8text.contains("\"r_frame_rate\":\"25/1\""))
+  guard v8env is { "probe": { "format": { "duration": Number(v8dur, ..), .. }, .. }, .. } else {
+    fail("unexpected WebM VP8 probe shape")
+  }
+  assert_true((v8dur - 0.12).abs() < 0.001)
+
+  let av1 = ivf_encode("AV01", 16, 16, [(b"\x00\x01", 0L)], 1, 25)
+  let cases : Array[Bytes] = [b"", b"junk", av1]
+  for input in cases {
+    try
+      ivf_to_webm(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected IVF to WebM rejection")
+    }
+  }
+}
