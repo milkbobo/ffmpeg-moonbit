@@ -198,6 +198,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     movPcmToAiff(input) {
       return decodeMediaBytes(media.call("mov_pcm_to_aiff", bytes(input)).data);
     },
+    movPcmToMkv(input) {
+      return decodeMediaBytes(media.call("mov_pcm_to_mkv", bytes(input)).data);
+    },
     movMp3ToWav(input) {
       return decodeMediaBytes(media.call("mov_mp3_to_wav", bytes(input)).data);
     },

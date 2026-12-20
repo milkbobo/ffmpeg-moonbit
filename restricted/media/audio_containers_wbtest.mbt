@@ -4800,3 +4800,73 @@ test "CAF LPCM encoding to Matroska" {
     _ => fail("expected empty CAF to be rejected")
   }
 }
+///|
+test "MOV PCM encoding to Matroska" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let mkv = mov_pcm_to_mkv(wav_to_mov_pcm(wav))
+    assert_eq(mkv, wav_to_mkv_pcm(wav))
+    assert_eq(mkv_pcm_to_wav(mkv), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mkv16 = mov_pcm_to_mkv(wav_to_mov_pcm(wav16))
+  guard probe_media(mkv16) is Some(env) else { fail("MOV PCM MKV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let f32pat = b"\x00\x00\x00\x00\x00\x00\x00\x3f\x00\x00\x80\xbf\x00\x00\x80\x3f"
+  let f32bytes : Array[Byte] = []
+  for _ in 0..<50 {
+    f32bytes.append(f32pat.to_array())
+  }
+  let wav32 = acw_float_wav_from_bits(Bytes::from_array(f32bytes), false, 44100, 1)
+  let mkv32 = mov_pcm_to_mkv(wav_to_mov_pcm(wav32))
+  assert_eq(mkv32, wav_to_mkv_pcm(wav32))
+  assert_eq(mkv_pcm_to_wav(mkv32), wav32)
+  let f64pat = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xe0\x3f\x00\x00\x00\x00\x00\x00\xf0\xbf\x00\x00\x00\x00\x00\x00\xf0\x3f"
+  let f64bytes : Array[Byte] = []
+  for _ in 0..<25 {
+    f64bytes.append(f64pat.to_array())
+  }
+  let wav64 = acw_float64_wav_from_bits(Bytes::from_array(f64bytes), false, 44100, 1)
+  let mkv64 = mov_pcm_to_mkv(wav_to_mov_pcm(wav64))
+  assert_eq(mkv64, wav_to_mkv_pcm(wav64))
+  assert_eq(mkv_pcm_to_wav(mkv64), wav64)
+  let ima4Mov = wav_to_mov_ima4(wav16)
+  let mp3 = @base64.decode(tiny_mov_mp3_b64) catch {
+    _ => fail("tiny MOV MP3 fixture is not base64")
+  }
+  let alac = @base64.decode(tiny_mp4_alac_b64) catch {
+    _ => fail("tiny MP4 ALAC fixture is not base64")
+  }
+  try mov_pcm_to_mkv(ima4Mov) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 MOV to be rejected by MOV PCM MKV encoding")
+  }
+  try mov_pcm_to_mkv(mp3) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected MP3 MOV to be rejected by MOV PCM MKV encoding")
+  }
+  try mov_pcm_to_mkv(alac) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC M4A to be rejected by MOV PCM MKV encoding")
+  }
+  try mov_pcm_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk MOV to be rejected")
+  }
+  try mov_pcm_to_mkv(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty MOV to be rejected")
+  }
+}

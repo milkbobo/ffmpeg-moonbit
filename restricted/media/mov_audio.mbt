@@ -1230,3 +1230,12 @@ pub fn mov_pcm_to_caf(data : Bytes) -> Bytes raise {
 pub fn mov_pcm_to_aiff(data : Bytes) -> Bytes raise {
   wav_to_aiff(mov_pcm_to_wav(data))
 }
+
+///|
+/// Encode the PCM audio track of an MP4/M4A/MOV file as an audio-only
+/// Matroska PCM document (`A_PCM/INT/LIT` for integer tracks,
+/// `A_PCM/FLOAT/IEEE` for float tracks), preserving sample values; G.711
+/// `alaw`/`ulaw` tracks decode to 16-bit signed PCM.
+pub fn mov_pcm_to_mkv(data : Bytes) -> Bytes raise {
+  wav_to_mkv_pcm(mov_pcm_to_wav(data))
+}

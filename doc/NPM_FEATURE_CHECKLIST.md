@@ -18,6 +18,12 @@
 
 分发资格以 [格式分发清单](FORMAT_DISTRIBUTION.md) 为准。HLS、DASH、MPEG-TS、MPEG-PS 保持在本次受限范围之外。涉及待核功能或容器所载编解码器时，按现有中美审查记录逐项核实。
 
+## MOV PCM 转 Matroska 本地验证
+
+`mov_pcm_to_mkv` 已接入 JavaScript `movPcmToMkv` 和 CLI `mov-pcm-to-mkv INPUT.mov OUTPUT.mka`。输出为纯音频 Matroska，保留整数和浮点 PCM 样本，G.711 解码为有符号 16 位 PCM。
+
+受限 CLI 和浏览器 Wasm 构建通过，media 和 browser 共 263 项测试通过。24 位立体声 MOV 的 JS 与 CLI 输出逐字节一致。FFmpeg 从源 MOV 和输出 MKA 解码得到的 24 位 PCM 校验值一致。
+
 ## 2026-12-18 本地接入与验证记录
 
 本轮基于 npm 9.0.7 之后的工作区（尚未提交、尚未发布新版本）。以下新增项均属于**本地已接入**，还没有经过独立受限快照、干净目录 tarball 安装和 npm registry 复验，因此不写入“已发布 9.0.7”列。

@@ -714,6 +714,14 @@ await writeFile("extracted.aiff", ffmpeg.movPcmToAiff(await readFile("clip.mov")
 
 CLI: `moonrun "$cli" -- mov-pcm-to-aiff clip.mov extracted.aiff`.
 
+- **`movPcmToMkv(input)`** writes the PCM audio track of an MP4/M4A/MOV file to audio-only Matroska. It preserves 8/16/24/32-bit integer and 32/64-bit floating-point samples. G.711 A-law and mu-law decode to signed 16-bit PCM. Unsupported codecs and malformed input raise `ENCODE_ERROR`.
+
+```js
+await writeFile("extracted.mka", ffmpeg.movPcmToMkv(await readFile("clip.mov")));
+```
+
+CLI: `moonrun "$cli" -- mov-pcm-to-mkv clip.mov extracted.mka`.
+
 - **`movMp3ToWav(input)`** decodes the MP3 audio track (`.mp3` or `mp3 ` sample entry) of an MP4/M4A or MOV file to signed 16-bit WAV: sample table payloads are concatenated into one MPEG audio stream and decoded with the raw MPEG audio decoder (applying Xing/LAME gapless metadata when present). Wrong-codec tracks, malformed tables and invalid input raise `DECODE_ERROR`.
 
 ```js
