@@ -334,8 +334,9 @@ fn mov_parse_stsz(
     fail("restricted: invalid MP4 stsz sample count")
   }
   let sizes : Array[Int] = []
+  guard fixed >= 0 else { fail("restricted: invalid MP4 fixed sample size") }
   if fixed == 0 {
-    guard start + 12 + count * 4 <= end else {
+    guard count <= (end - start - 12) / 4 else {
       fail("restricted: truncated MP4 stsz table")
     }
     for i in 0..<count {
@@ -482,7 +483,8 @@ fn mov_parse_track_matching(
         break
       }
       let size = if fixed_size > 0 { fixed_size } else { sizes[sample_idx] }
-      guard size >= 0 && off + size <= data.length() else {
+      guard off >= 0 && off <= data.length() &&
+        size >= 0 && size <= data.length() - off else {
         fail("restricted: MP4 sample exceeds file bounds")
       }
       samples.push((off, size))

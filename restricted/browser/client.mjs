@@ -3,9 +3,11 @@ const wasmOptions = { builtins: ["js-string"], importedStringConstants: "_" };
 // Convert file bytes to the string ABI used by the media exports.
 export function encodeMediaBytes(bytes) {
   const parts = [];
-  for (let offset = 0; offset < bytes.length; offset += 8192) {
-    const block = bytes.subarray(offset, offset + 8192);
-    parts.push(String.fromCharCode(...Uint16Array.from(block, byte => byte + 0x100)));
+  const block = new Uint16Array(Math.min(bytes.length, 8192));
+  for (let offset = 0; offset < bytes.length; offset += block.length) {
+    const length = Math.min(block.length, bytes.length - offset);
+    for (let i = 0; i < length; i++) block[i] = bytes[offset + i] + 0x100;
+    parts.push(String.fromCharCode(...block.subarray(0, length)));
   }
   return parts.join("");
 }

@@ -43,6 +43,9 @@ pub fn y4m_frame_bytes(width : Int32, height : Int32, pixel_format : String) -> 
   guard fmt.planar else {
     fail("restricted: Y4M needs a planar pixel format, \{pixel_format} is packed")
   }
+  guard width.to_int64() * height.to_int64() <= 0x7fffffffL else {
+    fail("restricted: Y4M picture is too large")
+  }
   let size = @format_shared.av_raw_frame_size(fmt, width, height)
   guard size <= 0x7fffffffL else { fail("restricted: Y4M picture is too large") }
   size.to_int()
