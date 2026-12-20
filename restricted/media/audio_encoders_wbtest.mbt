@@ -583,3 +583,77 @@ test "mp3 vbr: varying level encodes valid frames, Xing header and tags" {
     _ => fail("expected MP3 VBR quality out of range rejection")
   }
 }
+
+///|
+test "RealMedia RA144 muxer and demuxer round trip" {
+  let samples : Array[Int32] = []
+  for i in 0..<1600 {
+    samples.push(((i * 257) % 12000) - 6000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let rm = wav_to_rm(wav)
+  assert_true(rm.has_prefix(b".RMF"))
+  let back = realmedia_ra144_to_wav(rm)
+  assert_eq(back[22].to_int(), 1)
+  assert_eq(back[24].to_int(), 8000 & 255)
+  assert_eq(back[34].to_int(), 16)
+  let pcm = back[44:].to_owned()
+  assert_eq(pcm.length(), 3200)
+  let mut energy = 0.0
+  for i in 0..<(pcm.length() / 2) {
+    let v = pcm[i * 2].to_int() | (pcm[i * 2 + 1].to_int() << 8)
+    let s = (v << 16 >> 16).to_double()
+    energy = energy + s * s
+  }
+  assert_true(energy > 1000000.0)
+  // FFmpeg N-78313 real_144 output (11 packets) decodes to the reference PCM.
+  let ref_b64 = "LlJNRgAAABIAAAAAAAAAAAAFUFJPUAAAADIAAAAAH0AAAB9AAAAEAAAAABQAAAALAAAAAAAAAAAAAAAAAAAA8QABAANDT05UAAAAEgAAAAAAAAAAAABNRFBSAAAAmwAAAAAAAB9AAAAfQAAABAAAAAAUAAAAAAAAAAAAAAAAEFRoZSBBdWRpbyBTdHJlYW0UYXVkaW8veC1wbi1yZWFsYXVkaW8AAABJLnJh/QAEAAAucmE0AbU1MAAEAAAAOQADAAAAAAAFFUAAAOpgAADqYAABAAAAAAAAH0AAAAAQAAEESW50MARscGNKAAAAAAAAAERBVEEAAAGEAAAAAAALAAAAAAAAACAAAAAAAAAAAieUOFXGYAAAAAAAAAAAEAAAgO/+AAAAIAAAAAAAAAACk+Coutqp+kRyJUutlKWx5sl2ddYAAAAgAAAAAAAAAAKT4Ki62qR7yYHb2mtMjvEjdnehbgAAACAAAAAAAAAAAkPgl7baqTv7n0ffFMWPM9x0Z0dOAAAAIAAAAAAAAAACk+C6umap7VeCd+uV6R70g0j2lugAAAAgAAAAAAAAAAKT4Lq6Zq27Zke13xWv7v+F2vef1gAAACAAAAAAAAAAApPgqLrarbtMPNvaoKNe9Xakd+DKAAAAIAAAAAAAAAACk+Coutqo+9o++97AHs75KX935KwAAAAgAAAAAAAAAAJD4Je22rI7+pv92thtn4Xa9GeiygAAACAAAAAAAAAAApPgurpmpZ3PyyXvNiEu+IfJd6iIAAAAIAAAAAAAAAACK/AoVdaI/JIwI5emmR9EihneKWYAAAAAAAAAAA=="
+  let ref_rm = @base64.decode(ref_b64) catch {
+    _ => fail("invalid RealMedia RA144 fixture")
+  }
+  let ref_wav = realmedia_ra144_to_wav(ref_rm)
+  assert_eq(ref_wav[22].to_int(), 1)
+  assert_eq(ref_wav[34].to_int(), 16)
+  let ref_pcm = ref_wav[44:].to_owned()
+  assert_eq(ref_pcm.length(), 3520)
+  assert_eq(md5_hex(ref_pcm), "d0a3a6603bc35a4009778d32db4fb10c")
+  // Only 8 kHz mono WAV can be encoded; bad containers are rejected.
+  let stereo : Array[Int32] = [1, -1, 2, -2]
+  let bad_stereo = acw_wav_from_samples(stereo, 16, 8000, 2)
+  let mut rejected = false
+  let _ = wav_to_rm(bad_stereo) catch {
+    _ => {
+      rejected = true
+      b""
+    }
+  }
+  assert_true(rejected)
+  let bad_rate = acw_wav_from_samples(samples, 16, 44100, 1)
+  rejected = false
+  let _ = wav_to_rm(bad_rate) catch {
+    _ => {
+      rejected = true
+      b""
+    }
+  }
+  assert_true(rejected)
+  let empty_wav = acw_wav_from_samples(Array::make(0, 0), 16, 8000, 1)
+  rejected = false
+  let _ = wav_to_rm(empty_wav) catch {
+    _ => {
+      rejected = true
+      b""
+    }
+  }
+  assert_true(rejected)
+  for bad in [b"", b"junk", rm[:200].to_owned(), ref_rm[:120].to_owned()] {
+    let mut failed = false
+    let _ = realmedia_ra144_to_wav(bad) catch {
+      _ => {
+        failed = true
+        b""
+      }
+    }
+    assert_true(failed)
+  }
+}

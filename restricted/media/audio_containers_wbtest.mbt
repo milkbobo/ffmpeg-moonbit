@@ -4870,3 +4870,686 @@ test "MOV PCM encoding to Matroska" {
     _ => fail("expected empty MOV to be rejected")
   }
 }
+
+///|
+test "restricted browser PCM quantization rounds to nearest even" {
+  assert_eq(wav_sample_s16(b"\x00"[:], 0, 1), -32768)
+  assert_eq(wav_sample_s16(b"\x80\x00\x00"[:], 0, 3), 0)
+  assert_eq(wav_sample_s16(b"\x80\x01\x00"[:], 0, 3), 2)
+  assert_eq(wav_sample_s16(b"\x01\x80\x00\x00"[:], 0, 4), 1)
+  assert_eq(wav_sample_s16(b"\xff\xff\x7f"[:], 0, 3), 32767)
+}
+///|
+test "probe native FLAC exposes Vorbis comment tags" {
+  let wav = test_wav(1, 8000, 16, b"\x01\x00\x02\x00\x03\x00\x04\x00")
+  let flac = flac_set_tags(
+    wav_to_flac(wav), [("TITLE", "Song"), ("ARTIST", "Band")],
+  )
+  guard probe_media(flac) is Some(envelope) else {
+    fail("native FLAC probe returned none")
+  }
+  let text = envelope.stringify()
+  assert_true(text.contains("\"format_name\":\"flac\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"tags\":{"))
+  assert_true(text.contains("\"TITLE\":\"Song\""))
+  assert_true(text.contains("\"ARTIST\":\"Band\""))
+  let plain = wav_to_flac(wav)
+  guard probe_media(plain) is Some(plain_env) else {
+    fail("untagged native FLAC probe returned none")
+  }
+  assert_true(!plain_env.stringify().contains("\"tags\":"))
+}///|
+let mkv_probe_tags_b64 = "GkXfowEAAAAAAAAjQoaBAUL3gQFC8oEEQvOBCEKCiG1hdHJvc2thQoeBBEKFgQIYU4BnAQAAAAAABBQRTZt0QCxNu4tTq4QVSalmU6yB3027jFOrhBZUrmtTrIIBPE27jFOrhBJUw2dTrIIBtOwBAAAAAAAApAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFUmpZgEAAAAAAABRKtexgw9CQHupiU1rdiBUaXRsZU2AjUxhdmY1Ny4yNC4xMDBXQY1MYXZmNTcuMjQuMTAwc6SQj9u03Xr3uQfD2XRPWBrDfkSJiEBJAAAAAAAAFlSuawEAAAAAAABsrgEAAAAAAABj14EBc8WBAZyBACK1nIN1bmSGhkFfRkxBQ4OBAuEBAAAAAAAAEZ+BAbWIQL9AAAAAAABiZIEQY6KqZkxhQ4AAACICQAJAAAAAAASVAfQA8AAAAAAAAAAAAAAAAAAAAAAAAAAAElTDZwEAAAAAAAFzc3MBAAAAAAAAv2PAAQAAAAAAAABnyAEAAAAAAAAWRaOGQVJUSVNURIeKTWt2IEFydGlzdGfIAQAAAAAAABRFo4VBTEJVTUSHiU1rdiBBbGJ1bWfIAQAAAAAAAA5Fo4REQVRFRIeEMjAyNmfIAQAAAAAAABhFo4dDT01NRU5URIeLbWt2IGNvbW1lbnRnyAEAAAAAAAAPRaOFR0VOUkVEh4RUZXN0Z8gBAAAAAAAAGkWjh0VOQ09ERVJEh41MYXZmNTcuMjQuMTAwc3MBAAAAAAAAXGPAAQAAAAAAAARjxYEBZ8gBAAAAAAAAG0Wji1RSQUNLX0VYVFJBRIeKVHJhY2tWYWx1ZWfIAQAAAAAAAB9Fo4dFTkNPREVSRIeSTGF2YzU3LjI0LjEwMSBmbGFjc3MBAAAAAAAAOmPAAQAAAAAAAARjxYEBZ8gBAAAAAAAAIkWjiERVUkFUSU9ORIeUMDA6MDA6MDAuMDUwMDAwMDAwAAAfQ7Z1AQAAAAAAANXngQCjQM+BAACA//h0CAABjyROAAAFawoyDcUPtg/NDgUKlOWZyr5sVL+vEHLfMMEs/x4AKZKJCgjFkMI5UWEwiyJrprlESQstd6YRhRIWS1fryiJEkVZDVqEwjAuF1zRhMsEYSksjEeXiiSFEpfTLKJEUIwjXMuKREURa+60iwUikxGEGSZKJCgjFkMI5UWEwiyJrprlESQstd6YRhRIWS1fryiJEkVZDVqEwjAuF1zRhMsEYSksjEeXiiSFEpfTLKJEUIwjXMuKREURa+60iwUiA5qQ="
+
+///|
+test "probe Matroska audio exposes container tags and skips track tags" {
+  let data = @base64.decode(mkv_probe_tags_b64) catch {
+    _ => fail("invalid Matroska tags fixture base64")
+  }
+  guard probe_media(data) is Some(env) else {
+    fail("Matroska tags probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"ARTIST\":\"Mkv Artist\""))
+  assert_true(text.contains("\"ALBUM\":\"Mkv Album\""))
+  assert_true(text.contains("\"DATE\":\"2026\""))
+  assert_true(text.contains("\"COMMENT\":\"mkv comment\""))
+  assert_true(text.contains("\"GENRE\":\"Test\""))
+  assert_true(text.contains("\"ENCODER\":\"Lavf57.24.100\""))
+  assert_true(!text.contains("TRACK_EXTRA"))
+  assert_true(!text.contains("Lavc57.24.101 flac"))
+  assert_true(!text.contains("DURATION"))
+}///|
+test "mkv_add_tags appends container tags and preserves audio decode" {
+  let data = @base64.decode(mkv_probe_tags_b64) catch {
+    _ => fail("invalid Matroska tags fixture base64")
+  }
+  let out = mkv_add_tags(
+    data, [("title", "New Title"), ("artist", "New Artist"), ("custom key", "value")],
+  )
+  let tags = mkv_read_tags(out)
+  assert_eq(tags.length(), 9)
+  let mut title = ""
+  let mut artist = ""
+  let mut custom = ""
+  for pair in tags {
+    match pair.0 {
+      "TITLE" => title = pair.1
+      "ARTIST" => artist = pair.1
+      "CUSTOM_KEY" => custom = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "New Title")
+  assert_eq(artist, "New Artist")
+  assert_eq(custom, "value")
+  guard probe_media(out) is Some(env) else {
+    fail("Matroska tagged output probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"TITLE\":\"New Title\""))
+  assert_true(text.contains("\"ARTIST\":\"New Artist\""))
+  assert_true(text.contains("\"CUSTOM_KEY\":\"value\""))
+  assert_true(text.contains("\"ALBUM\":\"Mkv Album\""))
+  assert_eq(mkv_flac_to_wav(out), mkv_flac_to_wav(data))
+  assert_eq(mkv_add_tags(data, []), data)
+  try
+    mkv_add_tags(b"junk", [("a", "b")])
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mkv_add_tags junk rejection")
+  }
+  try
+    mkv_read_tags(b"junk")
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mkv_read_tags junk rejection")
+  }
+}///|
+test "w64 summarylist tags write, read, probe and reject invalid input" {
+  let pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00"
+  let wav = test_wav(2, 8000, 16, pcm)
+  let w64 = wav_to_w64(wav)
+  assert_eq(w64_read_tags(w64).length(), 0)
+  guard probe_media(w64) is Some(plain_env) else {
+    fail("untagged Wave64 probe returned none")
+  }
+  assert_true(!plain_env.stringify().contains("\"tags\":"))
+  let tagged = w64_set_tags(w64, [
+    ("title", "Song"),
+    ("IART", "Artist"),
+    ("album", "Album"),
+    ("track", "3"),
+  ])
+  let tags = w64_read_tags(tagged)
+  assert_eq(tags.length(), 4)
+  let mut title = ""
+  let mut artist = ""
+  let mut album = ""
+  let mut track = ""
+  for pair in tags {
+    match pair.0 {
+      "title" => title = pair.1
+      "artist" => artist = pair.1
+      "album" => album = pair.1
+      "track" => track = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Song")
+  assert_eq(artist, "Artist")
+  assert_eq(album, "Album")
+  assert_eq(track, "3")
+  assert_eq(w64_to_wav(tagged), w64_to_wav(w64))
+  guard probe_media(tagged) is Some(env) else {
+    fail("tagged Wave64 probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"w64\""))
+  assert_true(text.contains("\"codec_name\":\"pcm_s16le\""))
+  assert_true(text.contains("\"title\":\"Song\""))
+  assert_true(text.contains("\"artist\":\"Artist\""))
+  // Replacing rewrites the summarylist; an empty list removes it.
+  let replaced = w64_set_tags(tagged, [("title", "New"), ("comment", "")])
+  let relist = w64_read_tags(replaced)
+  assert_eq(relist.length(), 1)
+  assert_eq(relist[0].0, "title")
+  assert_eq(relist[0].1, "New")
+  assert_eq(w64_to_wav(replaced), w64_to_wav(w64))
+  let cleared = w64_set_tags(replaced, [])
+  assert_eq(w64_read_tags(cleared).length(), 0)
+  let restored = w64_to_wav(cleared)
+  let orig = w64_to_wav(w64)
+  assert_eq(restored, orig)
+  // WAV probe exposes RIFF INFO tags as format.tags.
+  let tagged_wav = wav_set_tags(wav, [("title", "Wav Song"), ("artist", "Wav Band")])
+  guard probe_media(tagged_wav) is Some(wav_env) else {
+    fail("tagged WAV probe returned none")
+  }
+  let wav_text = wav_env.stringify()
+  assert_true(wav_text.contains("\"format_name\":\"wav\""))
+  assert_true(wav_text.contains("\"tags\":{"))
+  assert_true(wav_text.contains("\"title\":\"Wav Song\""))
+  assert_true(wav_text.contains("\"artist\":\"Wav Band\""))
+  guard probe_media(wav) is Some(plain_wav_env) else {
+    fail("untagged WAV probe returned none")
+  }
+  assert_true(!plain_wav_env.stringify().contains("\"tags\":"))
+  try w64_set_tags(w64, [("bogus", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected unknown Wave64 INFO key to be rejected")
+  }
+  try w64_set_tags(b"junk", []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-Wave64 input to be rejected by w64_set_tags")
+  }
+  try w64_read_tags(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-Wave64 input to be rejected by w64_read_tags")
+  }
+  let truncated = tagged[:tagged.length() - 4].to_owned()
+  try w64_set_tags(truncated, []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated Wave64 input to be rejected")
+  }
+}
+///|
+test "mp3 ID3v2 tags read, write, replace, clear and probe" {
+  let samples : Array[Int32] = []
+  for i in 0..<3000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let raw = wav_to_mp3(wav, 128000)
+  assert_eq(mp3_read_tags(raw).length(), 0)
+  guard probe_media(raw) is Some(raw_env) else {
+    fail("untagged raw MP3 probe returned none")
+  }
+  let raw_text = raw_env.stringify()
+  assert_true(raw_text.contains("\"format_name\":\"mp3\""))
+  assert_true(raw_text.contains("\"codec_name\":\"mp3\""))
+  assert_true(raw_text.contains("\"sample_rate\":44100"))
+  assert_true(raw_text.contains("\"channels\":1"))
+  assert_true(!raw_text.contains("\"tags\":"))
+  let tagged = mp3_set_tags(raw, [
+    ("title", "Song"),
+    ("artist", "Artist"),
+    ("album", "Album"),
+    ("album_artist", "Band"),
+    ("track", "3"),
+    ("date", "2026"),
+    ("MY_KEY", "Custom Value"),
+  ])
+  assert_true(tagged.has_prefix(b"ID3"))
+  let tags = mp3_read_tags(tagged)
+  assert_eq(tags.length(), 7)
+  let mut title = ""
+  let mut artist = ""
+  let mut album = ""
+  let mut album_artist = ""
+  let mut track = ""
+  let mut date = ""
+  let mut custom = ""
+  for pair in tags {
+    match pair.0 {
+      "title" => title = pair.1
+      "artist" => artist = pair.1
+      "album" => album = pair.1
+      "album_artist" => album_artist = pair.1
+      "track" => track = pair.1
+      "date" => date = pair.1
+      "MY_KEY" => custom = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Song")
+  assert_eq(artist, "Artist")
+  assert_eq(album, "Album")
+  assert_eq(album_artist, "Band")
+  assert_eq(track, "3")
+  assert_eq(date, "2026")
+  assert_eq(custom, "Custom Value")
+  assert_eq(mpeg_audio_to_wav(tagged), mpeg_audio_to_wav(raw))
+  guard probe_media(tagged) is Some(env) else {
+    fail("tagged raw MP3 probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mp3\""))
+  assert_true(text.contains("\"codec_name\":\"mp3\""))
+  assert_true(text.contains("\"title\":\"Song\""))
+  assert_true(text.contains("\"artist\":\"Artist\""))
+  assert_true(text.contains("\"album_artist\":\"Band\""))
+  assert_true(text.contains("\"MY_KEY\":\"Custom Value\""))
+  // Replacing rewrites the ID3v2 tag; an empty list strips it again.
+  let replaced = mp3_set_tags(tagged, [("title", "New"), ("comment", "")])
+  let relist = mp3_read_tags(replaced)
+  assert_eq(relist.length(), 1)
+  assert_eq(relist[0].0, "title")
+  assert_eq(relist[0].1, "New")
+  assert_eq(mpeg_audio_to_wav(replaced), mpeg_audio_to_wav(raw))
+  let cleared = mp3_set_tags(replaced, [])
+  assert_eq(mp3_read_tags(cleared).length(), 0)
+  assert_true(!cleared.has_prefix(b"ID3"))
+  assert_eq(cleared, raw)
+  guard probe_media(cleared) is Some(cleared_env) else {
+    fail("cleared raw MP3 probe returned none")
+  }
+  assert_true(!cleared_env.stringify().contains("\"tags\":"))
+  // Invalid keys/values, truncated ID3 tags and non-MPEG payloads are rejected.
+  try mp3_set_tags(raw, [("a=b", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected '=' in ID3v2 key to be rejected")
+  }
+  try mp3_set_tags(raw, [("title", "a\u{0}b")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected NUL in ID3v2 value to be rejected")
+  }
+  try mp3_set_tags(b"junk", [("title", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-MPEG input to be rejected by mp3_set_tags")
+  }
+  try
+    mp3_read_tags(b"ID3\x04\x00\x00\x00\x00\x00\x10")
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated ID3v2 input to be rejected")
+  }
+  let id3_junk = b"ID3\x04\x00\x00\x00\x00\x00\x00junk-junk"
+  try mp3_set_tags(id3_junk, [("title", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ID3-prefixed non-MPEG payload to be rejected")
+  }
+}
+///|
+test "mkv_set_tags replaces all container and targeted tags and preserves audio" {
+  let data = @base64.decode(mkv_probe_tags_b64) catch {
+    _ => fail("invalid Matroska tags fixture base64")
+  }
+  let replaced = mkv_set_tags(
+    data,
+    [("title", "Final Title"), ("artist", "Final Artist"), ("custom key", "value")],
+  )
+  let tags = mkv_read_tags(replaced)
+  assert_eq(tags.length(), 3)
+  let mut title = ""
+  let mut artist = ""
+  let mut custom = ""
+  for pair in tags {
+    match pair.0 {
+      "TITLE" => title = pair.1
+      "ARTIST" => artist = pair.1
+      "CUSTOM_KEY" => custom = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Final Title")
+  assert_eq(artist, "Final Artist")
+  assert_eq(custom, "value")
+  guard probe_media(replaced) is Some(env) else {
+    fail("replaced Matroska tags probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"codec_name\":\"flac\""))
+  assert_true(text.contains("\"TITLE\":\"Final Title\""))
+  assert_true(text.contains("\"ARTIST\":\"Final Artist\""))
+  assert_true(text.contains("\"CUSTOM_KEY\":\"value\""))
+  assert_true(!text.contains("\"ALBUM\":"))
+  assert_true(!text.contains("TRACK_EXTRA"))
+  assert_true(!text.contains("\"ENCODER\":"))
+  assert_eq(mkv_flac_to_wav(replaced), mkv_flac_to_wav(data))
+  // Setting after an append removes both Tags elements and keeps only the new one.
+  let added = mkv_add_tags(data, [("title", "Added Title")])
+  let after_add = mkv_set_tags(added, [("title", "After Add")])
+  let after_tags = mkv_read_tags(after_add)
+  assert_eq(after_tags.length(), 1)
+  assert_eq(after_tags[0].0, "TITLE")
+  assert_eq(after_tags[0].1, "After Add")
+  assert_eq(mkv_flac_to_wav(after_add), mkv_flac_to_wav(data))
+  // An empty list replaces existing Tags with an empty Tags element.
+  let cleared = mkv_set_tags(replaced, [])
+  assert_eq(mkv_read_tags(cleared).length(), 0)
+  guard probe_media(cleared) is Some(cleared_env) else {
+    fail("cleared Matroska tags probe returned none")
+  }
+  let cleared_text = cleared_env.stringify()
+  assert_true(cleared_text.contains("\"codec_name\":\"flac\""))
+  assert_true(!cleared_text.contains("\"tags\":"))
+  assert_eq(mkv_flac_to_wav(cleared), mkv_flac_to_wav(data))
+  // A file without Tags is unchanged by an empty set and gets one on demand.
+  let wav = test_wav(1, 8000, 16, b"\x01\x00\x02\x00\x03\x00\x04\x00")
+  let plain = wav_to_mkv_flac(wav)
+  assert_eq(mkv_set_tags(plain, []), plain)
+  let inserted = mkv_set_tags(plain, [("title", "Inserted")])
+  let inserted_tags = mkv_read_tags(inserted)
+  assert_eq(inserted_tags.length(), 1)
+  assert_eq(inserted_tags[0].0, "TITLE")
+  assert_eq(inserted_tags[0].1, "Inserted")
+  assert_eq(mkv_flac_to_wav(inserted), mkv_flac_to_wav(plain))
+  try mkv_set_tags(b"junk", []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mkv_set_tags junk rejection")
+  }
+}
+///|
+test "wav bext metadata read, write, replace, clear and probe" {
+  let pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00"
+  let wav = test_wav(2, 8000, 16, pcm)
+  guard wav_read_bext(wav) is None else {
+    fail("plain WAV unexpectedly has a bext chunk")
+  }
+  guard probe_media(wav) is Some(plain_env) else {
+    fail("untagged WAV probe returned none")
+  }
+  assert_true(!plain_env.stringify().contains("\"tags\":"))
+  let umid = Bytes::makei(64, i => ((i * 7 + 3) & 0xFF).to_byte())
+  let umid_hex = @format_shared.wav_bext_umid_hex(umid)
+  assert_eq(require(@format_shared.wav_bext_umid_from_hex(umid_hex)), umid)
+  assert_eq(
+    @format_shared.wav_bext_time_reference_string(1234567890123UL),
+    "1234567890123",
+  )
+  assert_eq(
+    require(
+      @format_shared.wav_bext_time_reference_parse("18446744073709551615"),
+    ),
+    18446744073709551615UL,
+  )
+  let bext = @format_shared.WavBext::new(
+    description="Desc",
+    originator="Orig",
+    originator_reference="Ref",
+    origination_date="2026-12-20",
+    origination_time="06:45:17",
+    time_reference=1234567890123UL,
+    umid=umid,
+    coding_history="A=PCM\r\n",
+  )
+  let tagged = wav_set_bext(wav, Some(bext))
+  let read = match wav_read_bext(tagged) {
+    Some(b) => b
+    None => fail("wav_read_bext returned none after write")
+  }
+  assert_eq(read.description, "Desc")
+  assert_eq(read.originator, "Orig")
+  assert_eq(read.originator_reference, "Ref")
+  assert_eq(read.origination_date, "2026-12-20")
+  assert_eq(read.origination_time, "06:45:17")
+  assert_eq(read.time_reference, 1234567890123UL)
+  assert_eq(read.umid, umid)
+  assert_eq(read.coding_history, "A=PCM\r\n")
+  assert_eq(require(@wav.pcm_wav_read(tagged)).samples.to_owned(), pcm)
+  let json_text = wav_bext_json(read).stringify()
+  assert_true(json_text.contains("\"time_reference\":\"1234567890123\""))
+  assert_true(json_text.contains("\"umid\":\"\{umid_hex}\""))
+  guard probe_media(tagged) is Some(env) else {
+    fail("bext WAV probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"comment\":\"Desc\""))
+  assert_true(text.contains("\"encoded_by\":\"Orig\""))
+  assert_true(text.contains("\"originator_reference\":\"Ref\""))
+  assert_true(text.contains("\"date\":\"2026-12-20\""))
+  assert_true(text.contains("\"creation_time\":\"06:45:17\""))
+  assert_true(text.contains("\"time_reference\":\"1234567890123\""))
+  assert_true(text.contains("\"umid\":\"\{umid_hex}\""))
+  assert_true(text.contains("\"coding_history\":\"A=PCM\\r\\n\""))
+  // INFO tags stay alongside the bext fields; bext wins on duplicate generic
+  // keys because it is appended after the INFO pairs.
+  let merged = wav_set_tags(tagged, [("title", "T"), ("comment", "InfoComment")])
+  guard probe_media(merged) is Some(merged_env) else {
+    fail("merged WAV probe returned none")
+  }
+  let merged_text = merged_env.stringify()
+  assert_true(merged_text.contains("\"title\":\"T\""))
+  assert_true(merged_text.contains("\"comment\":\"Desc\""))
+  let replaced = wav_set_bext(
+    tagged, Some(@format_shared.WavBext::new(description="Only")),
+  )
+  let read2 = match wav_read_bext(replaced) {
+    Some(b) => b
+    None => fail("wav_read_bext returned none after replace")
+  }
+  assert_eq(read2.description, "Only")
+  assert_eq(read2.originator, "")
+  assert_eq(read2.time_reference, 0UL)
+  let cleared = wav_set_bext(replaced, None)
+  guard wav_read_bext(cleared) is None else {
+    fail("cleared WAV still has a bext chunk")
+  }
+  assert_eq(cleared, wav)
+  assert_eq(require(@wav.pcm_wav_read(cleared)).samples.to_owned(), pcm)
+  let strings = wav_set_bext_strings(
+    wav, "S", "O", "R", "D", "T", "18446744073709551615", "0x0102", "H",
+  )
+  let read3 = match wav_read_bext(strings) {
+    Some(b) => b
+    None => fail("wav_read_bext returned none after string helper")
+  }
+  assert_eq(read3.time_reference, 18446744073709551615UL)
+  assert_eq(read3.umid.length(), 64)
+  assert_eq(read3.umid[0], b'\x01')
+  assert_eq(read3.umid[1], b'\x02')
+  assert_eq(read3.umid[2], b'\x00')
+  let short_hex = @format_shared.wav_bext_umid_hex(read3.umid)
+  assert_true(short_hex.has_prefix("0x0102"))
+  assert_eq(short_hex.length(), 66)
+  try wav_set_bext_strings(wav, "", "", "", "", "", "abc", "", "") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-decimal time_reference to be rejected")
+  }
+  try
+    wav_set_bext_strings(
+      wav, "", "", "", "", "", "18446744073709551616", "", "",
+    ) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected out-of-range time_reference to be rejected")
+  }
+  try wav_set_bext_strings(wav, "", "", "", "", "", "0", "0x1", "") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected odd-length UMID hex to be rejected")
+  }
+  try wav_set_bext_strings(wav, "", "", "", "", "", "0", "0xzz", "") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-hex UMID to be rejected")
+  }
+  try wav_read_bext(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-RIFF input to be rejected by wav_read_bext")
+  }
+  try wav_set_bext(b"junk", None) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-RIFF input to be rejected by wav_set_bext")
+  }
+}///|
+test "mp3 ID3v1 tags read, write, replace, clear and probe" {
+  let samples : Array[Int32] = []
+  for i in 0..<3000 {
+    samples.push(((i * 97 + 3) % 20000) - 10000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 1)
+  let raw = wav_to_mp3(wav, 128000)
+  assert_eq(mp3_read_id3v1(raw).length(), 0)
+  let tagged = mp3_set_id3v1(raw, [
+    ("title", "Title"),
+    ("artist", "Artist"),
+    ("album", "Album"),
+    ("date", "1999-05-06"),
+    ("comment", "Comment"),
+    ("track", "7"),
+    ("genre", "Jazz"),
+  ])
+  assert_eq(tagged.length(), raw.length() + 128)
+  let tail = tagged.length() - 128
+  assert_true(tagged[tail] == b'T' && tagged[tail + 1] == b'A' &&
+    tagged[tail + 2] == b'G')
+  let tags = mp3_read_id3v1(tagged)
+  assert_eq(tags.length(), 7)
+  let mut title = ""
+  let mut artist = ""
+  let mut album = ""
+  let mut date = ""
+  let mut comment = ""
+  let mut track = ""
+  let mut genre = ""
+  for pair in tags {
+    match pair.0 {
+      "title" => title = pair.1
+      "artist" => artist = pair.1
+      "album" => album = pair.1
+      "date" => date = pair.1
+      "comment" => comment = pair.1
+      "track" => track = pair.1
+      "genre" => genre = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(title, "Title")
+  assert_eq(artist, "Artist")
+  assert_eq(album, "Album")
+  assert_eq(date, "1999")
+  assert_eq(comment, "Comment")
+  assert_eq(track, "7")
+  assert_eq(genre, "Jazz")
+  // Without an ID3v2 tag mp3_read_tags and probe fall back to ID3v1.
+  let fallback = mp3_read_tags(tagged)
+  assert_eq(fallback.length(), 7)
+  guard probe_media(tagged) is Some(env) else {
+    fail("ID3v1-tagged MP3 probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"mp3\""))
+  assert_true(text.contains("\"title\":\"Title\""))
+  assert_true(text.contains("\"artist\":\"Artist\""))
+  assert_true(text.contains("\"date\":\"1999\""))
+  assert_true(text.contains("\"track\":\"7\""))
+  assert_true(text.contains("\"genre\":\"Jazz\""))
+  assert_eq(mpeg_audio_to_wav(tagged), mpeg_audio_to_wav(raw))
+  // With both tags ID3v2 wins for mp3_read_tags/probe while the explicit
+  // ID3v1 reader still sees the trailer.
+  let both = mp3_set_tags(tagged, [("title", "V2 Title")])
+  let v2_tags = mp3_read_tags(both)
+  assert_eq(v2_tags.length(), 1)
+  assert_eq(v2_tags[0].0, "title")
+  assert_eq(v2_tags[0].1, "V2 Title")
+  let v1_both = mp3_read_id3v1(both)
+  assert_eq(v1_both.length(), 7)
+  guard probe_media(both) is Some(both_env) else {
+    fail("dual-tagged MP3 probe returned none")
+  }
+  let both_text = both_env.stringify()
+  assert_true(both_text.contains("\"title\":\"V2 Title\""))
+  assert_true(!both_text.contains("\"title\":\"Title\""))
+  // Replacing and clearing the ID3v1 trailer preserves the ID3v2 tag/audio.
+  let replaced = mp3_set_id3v1(both, [
+    ("title", "New V1"),
+    ("genre", "Rock"),
+    ("date", "2026"),
+  ])
+  let rtags = mp3_read_id3v1(replaced)
+  assert_eq(rtags.length(), 3)
+  let mut r_title = ""
+  let mut r_genre = ""
+  let mut r_date = ""
+  for pair in rtags {
+    match pair.0 {
+      "title" => r_title = pair.1
+      "genre" => r_genre = pair.1
+      "date" => r_date = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(r_title, "New V1")
+  assert_eq(r_genre, "Rock")
+  assert_eq(r_date, "2026")
+  assert_eq(replaced.length(), both.length() - 128 + 128)
+  assert_eq(mp3_read_tags(replaced).length(), 1)
+  let cleared = mp3_set_id3v1(both, [])
+  assert_eq(cleared, mp3_set_tags(raw, [("title", "V2 Title")]))
+  assert_eq(mp3_read_id3v1(cleared).length(), 0)
+  assert_eq(mp3_read_tags(cleared).length(), 1)
+  // Unknown keys have no ID3v1 field and remove the trailer.
+  assert_eq(mp3_set_id3v1(tagged, [("MY_KEY", "x")]), raw)
+  // Clearing ID3v2 on a dual-tagged file exposes the ID3v1 fallback.
+  let cleared_v2 = mp3_set_tags(both, [])
+  assert_eq(mp3_read_id3v1(cleared_v2).length(), 7)
+  assert_eq(mp3_read_tags(cleared_v2).length(), 7)
+  // Trailing spaces are trimmed on read, long fields truncated to 30/4
+  // bytes, unknown genres stay 0xFF and are not reported.
+  let weird = mp3_set_id3v1(raw, [
+    ("title", "Trail   "),
+    ("artist", "0123456789012345678901234567890123456789"),
+    ("comment", "0123456789012345678901234567"),
+    ("genre", "NotAGenre"),
+  ])
+  let wtags = mp3_read_id3v1(weird)
+  assert_eq(wtags.length(), 3)
+  let mut w_title = ""
+  let mut w_artist = ""
+  let mut w_comment = ""
+  for pair in wtags {
+    match pair.0 {
+      "title" => w_title = pair.1
+      "artist" => w_artist = pair.1
+      "comment" => w_comment = pair.1
+      _ => ()
+    }
+  }
+  assert_eq(w_title, "Trail")
+  assert_eq(w_artist, "012345678901234567890123456789")
+  assert_eq(w_comment, "0123456789012345678901234567")
+  assert_eq(weird[weird.length() - 1].to_int(), 0xFF)
+  // Native ID3v2 frame ids are accepted as aliases, and genre 191 round-trips.
+  let native = mp3_set_id3v1(raw, [
+    ("TIT2", "Native"),
+    ("TPE1", "Native Artist"),
+    ("TYER", "2001"),
+    ("TRCK", "12"),
+    ("TCON", "Psybient"),
+  ])
+  assert_eq(native[native.length() - 1].to_int(), 191)
+  let ntags = mp3_read_id3v1(native)
+  assert_eq(ntags.length(), 5)
+  assert_eq(ntags[0].1, "Native")
+  assert_eq(ntags[1].1, "Native Artist")
+  assert_eq(ntags[2].1, "2001")
+  assert_eq(ntags[3].1, "12")
+  assert_eq(ntags[4].1, "Psybient")
+  // Invalid input and keys are rejected.
+  try mp3_set_id3v1(b"junk", [("title", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-MPEG input to be rejected by mp3_set_id3v1")
+  }
+  try mp3_set_id3v1(raw, [("a=b", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected '=' in ID3v1 key to be rejected")
+  }
+  try mp3_set_id3v1(raw, [("title", "a\u{0}b")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected NUL in ID3v1 value to be rejected")
+  }
+}

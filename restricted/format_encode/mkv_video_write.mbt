@@ -10,7 +10,11 @@ pub(all) struct MkvVideoEvent {
 }
 
 ///|
-fn mkv_video_clusters(out : Array[Byte], events : Array[MkvVideoEvent]) -> Unit {
+fn mkv_video_clusters(
+  events : Array[MkvVideoEvent],
+) -> (Array[Array[Byte]], Array[(Int64, Int32)]) {
+  let clusters : Array[Array[Byte]] = []
+  let cues : Array[(Int64, Int32)] = []
   let n = events.length()
   let mut start = 0
   while start < n {
@@ -35,8 +39,12 @@ fn mkv_video_clusters(out : Array[Byte], events : Array[MkvVideoEvent]) -> Unit 
     let base = min_pts
     let cluster : Array[Byte] = []
     webm_uint_elem(cluster, 0xE7, 1, base.reinterpret_as_uint64())
+    let cluster_index = clusters.length()
     for i in start..<end {
       let e = events[i]
+      if e.keyframe {
+        cues.push((e.pts_ms, cluster_index))
+      }
       let rel = (e.pts_ms - base).to_int()
       let block : Array[Byte] = [
         b'\x81',
@@ -53,9 +61,12 @@ fn mkv_video_clusters(out : Array[Byte], events : Array[MkvVideoEvent]) -> Unit 
       }
       webm_elem(cluster, 0xA3, 1, block)
     }
-    webm_elem(out, 0x1F43B675, 4, cluster)
+    let elem : Array[Byte] = []
+    webm_elem(elem, 0x1F43B675, 4, cluster)
+    clusters.push(elem)
     start = end
   }
+  (clusters, cues)
 }
 
 ///|
@@ -134,9 +145,28 @@ pub fn mkv_video_document(
   webm_elem(tracks, 0xEC, 1, [])
 
   let segment_body : Array[Byte] = []
-  webm_elem(segment_body, 0x1549A966, 4, info)
-  webm_elem(segment_body, 0x1654AE6B, 4, tracks)
-  mkv_video_clusters(segment_body, events)
+  let info_elem : Array[Byte] = []
+  webm_elem(info_elem, 0x1549A966, 4, info)
+  let tracks_elem : Array[Byte] = []
+  webm_elem(tracks_elem, 0x1654AE6B, 4, tracks)
+  let (clusters, cues) = mkv_video_clusters(events)
+  let empty_mid : Array[Array[Byte]] = []
+  let (seekhead, cue_elem) = mkv_seekhead_cues_clusters(
+    info_elem, tracks_elem, empty_mid, clusters, cues,
+  )
+  for part in [seekhead, info_elem, tracks_elem] {
+    for b in part {
+      segment_body.push(b)
+    }
+  }
+  for cluster in clusters {
+    for b in cluster {
+      segment_body.push(b)
+    }
+  }
+  for b in cue_elem {
+    segment_body.push(b)
+  }
   let segment : Array[Byte] = []
   webm_elem(segment, 0x18538067, 4, segment_body)
   let out : Array[Byte] = []

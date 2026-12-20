@@ -24,14 +24,14 @@ pub fn Ra144Decoder::new() -> Ra144Decoder {
 }
 
 ///|
-let ra144_refl_tables : FixedArray[FixedArray[Int32]] = [
+pub let ra144_refl_tables : FixedArray[FixedArray[Int32]] = [
   ra144_lpc_refl_cb1, ra144_lpc_refl_cb2, ra144_lpc_refl_cb3, ra144_lpc_refl_cb4,
   ra144_lpc_refl_cb5, ra144_lpc_refl_cb6, ra144_lpc_refl_cb7, ra144_lpc_refl_cb8,
   ra144_lpc_refl_cb9, ra144_lpc_refl_cb10,
 ]
 
 ///|
-fn ra144_scaled_sqrt(value : UInt32) -> UInt32 {
+pub fn ra144_scaled_sqrt(value : UInt32) -> UInt32 {
   for x = value, shift = 2; x > 0xfff; x = x >> 2, shift = shift + 1 {
 
   } nobreak {
@@ -40,7 +40,7 @@ fn ra144_scaled_sqrt(value : UInt32) -> UInt32 {
 }
 
 ///|
-fn ra144_refl_rms(refl : FixedArray[Int32]) -> UInt32 {
+pub fn ra144_refl_rms(refl : FixedArray[Int32]) -> UInt32 {
   let mut result = 0x10000U
   let mut shift = 10
   for coef in refl {
@@ -58,7 +58,7 @@ fn ra144_refl_rms(refl : FixedArray[Int32]) -> UInt32 {
 }
 
 ///|
-fn ra144_eval_lpc(lpc : FixedArray[Int32], refl : FixedArray[Int32]) -> Unit {
+pub fn ra144_eval_lpc(lpc : FixedArray[Int32], refl : FixedArray[Int32]) -> Unit {
   let mut current = lpc
   let mut next = FixedArray::make(10, 0)
   for i = 0; i < 10; i = i + 1 {
@@ -76,7 +76,7 @@ fn ra144_eval_lpc(lpc : FixedArray[Int32], refl : FixedArray[Int32]) -> Unit {
 }
 
 ///|
-fn ra144_eval_refl(lpc : FixedArray[Int32]) -> FixedArray[Int32]? {
+pub fn ra144_eval_refl(lpc : FixedArray[Int32]) -> FixedArray[Int32]? {
   let refl = FixedArray::make(10, 0)
   let mut current = FixedArray::makei(10, i => lpc[i])
   let mut next = FixedArray::make(10, 0)
@@ -252,13 +252,13 @@ pub fn Ra144Decoder::decode_packet(
 /// `adsp.scalarproduct_int16(old, old, 40)` of `ra144`. Native/wasm run
 /// `pmaddwd` via `takdsp_v128`.
 #cfg(any(target="native", target="wasm"))
-fn ra144_energy40(old : FixedArray[Int32]) -> UInt32 {
+pub fn ra144_energy40(old : FixedArray[Int32]) -> UInt32 {
   @lossless_audiodsp_v128.scalarproduct_int16_fixed_v128(old, old, 40).reinterpret_as_uint()
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
-fn ra144_energy40(old : FixedArray[Int32]) -> UInt32 {
+pub fn ra144_energy40(old : FixedArray[Int32]) -> UInt32 {
   let mut sum = 0U
   for i = 0; i < 40; i = i + 1 {
     let sample = old[i]

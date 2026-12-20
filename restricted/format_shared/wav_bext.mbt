@@ -156,9 +156,9 @@ pub fn wav_bext_push_u16(dst : Array[Byte], v : Int32) -> Unit {
 }
 
 ///|
-/// Build the complete `bext` chunk (header, payload and pad byte) exactly as
-/// `bwf_write_bext_chunk` does with version 1 and a zero/tagged UMID.
-pub fn wav_bext_chunk(bext : WavBext) -> Array[Byte] {
+/// `bext` chunk payload (602 fixed bytes plus the optional coding history)
+/// exactly as `bwf_write_bext_chunk` writes it with version 1.
+pub fn wav_bext_payload(bext : WavBext) -> Array[Byte] {
   let payload : Array[Byte] = []
   wav_bext_push_fixed(payload, bext.description, 256)
   wav_bext_push_fixed(payload, bext.originator, 32)
@@ -182,6 +182,14 @@ pub fn wav_bext_chunk(bext : WavBext) -> Array[Byte] {
     }
     payload.push(b'\x00')
   }
+  payload
+}
+
+///|
+/// Build the complete `bext` chunk (header, payload and pad byte) exactly as
+/// `bwf_write_bext_chunk` does with version 1 and a zero/tagged UMID.
+pub fn wav_bext_chunk(bext : WavBext) -> Array[Byte] {
+  let payload = wav_bext_payload(bext)
   let out : Array[Byte] = []
   for c in "bext" {
     out.push(c.to_int().to_byte())
@@ -196,4 +204,176 @@ pub fn wav_bext_chunk(bext : WavBext) -> Array[Byte] {
     out.push(b'\x00')
   }
   out
+}
+
+///|
+fn wav_bext_hex_char(v : Int32) -> Char {
+  if v < 10 {
+    (48 + v).unsafe_to_char()
+  } else {
+    (55 + v).unsafe_to_char()
+  }
+}
+
+///|
+/// Format the 64-byte UMID the way FFmpeg's `wav_parse_bext_tag` does for the
+/// `umid` metadata value: `0x` plus uppercase hex, 32 bytes for a basic UMID
+/// (the last 32 bytes all zero) or 64 bytes for an extended UMID.
+pub fn wav_bext_umid_hex(umid : Bytes) -> String {
+  let mut basic = true
+  let mut i = 32
+  while i < 64 {
+    let byte = if i < umid.length() { umid[i] } else { b'\x00' }
+    if byte != b'\x00' {
+      basic = false
+    }
+    i = i + 1
+  }
+  let n = if basic { 32 } else { 64 }
+  let chars : Array[Char] = ['0', 'x']
+  let mut j = 0
+  while j < n {
+    let byte = if j < umid.length() { umid[j] } else { b'\x00' }
+    let v = byte.to_int()
+    chars.push(wav_bext_hex_char((v >> 4) & 0x0F))
+    chars.push(wav_bext_hex_char(v & 0x0F))
+    j = j + 1
+  }
+  String::from_array(chars[:])
+}
+
+///|
+/// Parse a `0x`-prefixed or bare hex UMID of 1 to 64 bytes, right-padded
+/// with zeros to the 64-byte `bext` UMID field.
+pub fn wav_bext_umid_from_hex(text : String) -> Result[Bytes, String] {
+  let trimmed = text.trim()
+  let body = if trimmed.has_prefix("0x") || trimmed.has_prefix("0X") {
+    trimmed[2:].to_owned()
+  } else {
+    trimmed.to_owned()
+  }
+  let nibbles : Array[Int32] = []
+  for c in body {
+    let v = if c >= '0' && c <= '9' {
+      c.to_int() - 48
+    } else if c >= 'a' && c <= 'f' {
+      c.to_int() - 87
+    } else if c >= 'A' && c <= 'F' {
+      c.to_int() - 55
+    } else {
+      return Err("EINVAL: UMID contains non-hex characters")
+    }
+    nibbles.push(v)
+  }
+  if nibbles.length() == 0 ||
+    nibbles.length() % 2 != 0 ||
+    nibbles.length() > 128 {
+    return Err("EINVAL: UMID must be 1-64 bytes of hex digits")
+  }
+  let out : Array[Byte] = []
+  let mut i = 0
+  while i < nibbles.length() {
+    out.push(((nibbles[i] << 4) | nibbles[i + 1]).to_byte())
+    i = i + 2
+  }
+  while out.length() < 64 {
+    out.push(b'\x00')
+  }
+  Ok(Bytes::from_array(out))
+}
+
+///|
+/// Decimal rendering of `time_reference` (the `wavdec.c` metadata value).
+pub fn wav_bext_time_reference_string(v : UInt64) -> String {
+  if v == 0UL {
+    return "0"
+  }
+  let digits : Array[Char] = []
+  let mut n = v
+  while n > 0UL {
+    let digit = (n % 10UL).to_int()
+    digits.push((48 + digit).unsafe_to_char())
+    n = n / 10UL
+  }
+  let out : Array[Char] = []
+  let mut i = digits.length() - 1
+  while i >= 0 {
+    out.push(digits[i])
+    i = i - 1
+  }
+  String::from_array(out[:])
+}
+
+///|
+/// Parse a non-negative decimal UInt64 (`0..18446744073709551615`).
+pub fn wav_bext_time_reference_parse(text : String) -> Result[UInt64, String] {
+  let trimmed = text.trim()
+  if trimmed.is_empty() {
+    return Err("EINVAL: empty time_reference")
+  }
+  let mut v = 0UL
+  for c in trimmed {
+    if c < '0' || c > '9' {
+      return Err("EINVAL: time_reference must be a decimal UInt64")
+    }
+    let d = (c.to_int() - 48).to_uint64()
+    if v > (18446744073709551615UL - d) / 10UL {
+      return Err("EINVAL: time_reference out of range")
+    }
+    v = v * 10UL + d
+  }
+  Ok(v)
+}
+
+///|
+/// Insert, replace or remove (`None`) the RIFF/RF64 `bext` chunk of a WAV
+/// file. A new chunk goes right after `fmt ` (matching the muxer order);
+/// all other chunks, audio data and the RIFF/RF64 sizes are preserved. When
+/// no `bext` exists and `None` is requested, the input is returned unchanged.
+pub fn wav_set_bext(file : Bytes, bext : WavBext?) -> Result[Bytes, String] {
+  let chunks = match wav_tags_chunks(file) {
+    Some(c) => c
+    None => return Err("EINVAL: not a RIFF/WAVE file")
+  }
+  let rf64 = wav_tags_fourcc(file, 0) == "RF64"
+  let kept : Array[WavTagsChunk] = []
+  let mut had_bext = false
+  for chunk in chunks {
+    if chunk.id == "bext" {
+      had_bext = true
+    } else {
+      kept.push(chunk)
+    }
+  }
+  match bext {
+    None =>
+      if !had_bext {
+        Ok(file)
+      } else {
+        Ok(wav_tags_assemble(file, kept, rf64))
+      }
+    Some(b) => {
+      let chunk : WavTagsChunk = {
+        id: "bext",
+        body: Bytes::from_array(wav_bext_payload(b)),
+      }
+      let ordered : Array[WavTagsChunk] = []
+      let mut inserted = false
+      for c in kept {
+        ordered.push(c)
+        if !inserted && c.id == "fmt " {
+          ordered.push(chunk)
+          inserted = true
+        }
+      }
+      if !inserted {
+        let with_bext : Array[WavTagsChunk] = [chunk]
+        for c in ordered {
+          with_bext.push(c)
+        }
+        return Ok(wav_tags_assemble(file, with_bext, rf64))
+      }
+      Ok(wav_tags_assemble(file, ordered, rf64))
+    }
+  }
 }

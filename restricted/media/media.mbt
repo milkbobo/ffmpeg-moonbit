@@ -692,3 +692,64 @@ pub fn ogg_vorbis_to_wav(data : Bytes) -> Bytes raise {
   )
   vorbis_planes_to_wav(planes, stream.channels, stream.sample_rate)
 }
+
+///|
+fn wav_sample_s16(samples : BytesView, offset : Int32, width : Int32) -> Int32 {
+  if width == 1 {
+    return (samples[offset].to_int() - 128) << 8
+  }
+  let high = samples[offset + width - 2].to_int() |
+    (samples[offset + width - 1].to_int() << 8)
+  let signed = high << 16 >> 16
+  if width == 2 {
+    return signed
+  }
+  let round_byte = samples[offset + width - 3].to_int()
+  let tail_nonzero = width == 4 && samples[offset] != 0
+  if round_byte > 128 ||
+    (round_byte == 128 && (tail_nonzero || (signed & 1) != 0)) {
+    (signed + 1).min(32767)
+  } else {
+    signed
+  }
+}
+
+///|
+pub fn pcm_wave_to_wav16(wave : @shared.PcmWave) -> Result[Bytes, String] {
+  let width = wave.bits_per_sample / 8
+  guard width >= 1 && width <= 4 else { return Err("Invalid PCM depth") }
+  let count = wave.samples.length() / width
+  guard count <= (0x7fffffff - 44) / 2 else {
+    return Err("WAV exceeds RIFF capacity")
+  }
+  let pcm = if width == 2 {
+    wave.samples
+  } else {
+    Bytes::makei(count * 2, i => {
+      let sample = wav_sample_s16(wave.samples, i / 2 * width, width)
+      (sample >> (i % 2 * 8)).to_byte()
+    })[:]
+  }
+  @wav_encoder.pcm_wav_write({ ..wave, samples: pcm, bits_per_sample: 16, })
+}
+
+///|
+pub fn wav_to_wav16(data : Bytes) -> Bytes raise {
+  require(pcm_wave_to_wav16(require(@wav.pcm_wav_read(data))))
+}
+
+///|
+/// Return the local tag and universal label mapping used by the MXF primer.
+pub fn mxf_primer_tags() -> Json {
+  let hex = "0123456789abcdef"
+  let tags : Array[Json] = @format_encode.mxf_mux_tag_batch.map(entry => {
+    let (tag, label) = entry
+    let text = StringBuilder()
+    for byte in label {
+      text.write_char(hex[(byte.to_int() >> 4) & 15].to_int().unsafe_to_char())
+      text.write_char(hex[byte.to_int() & 15].to_int().unsafe_to_char())
+    }
+    { "tag": tag, "ul": text.to_string() }
+  })
+  Json::array(tags)
+}

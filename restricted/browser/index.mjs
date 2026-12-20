@@ -60,6 +60,21 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     lxfAudioToWav(input) {
       return decodeMediaBytes(media.call("lxf_audio_to_wav", bytes(input)).data);
     },
+    wavToLxf(input) {
+      return decodeMediaBytes(media.call("wav_to_lxf", bytes(input)).data);
+    },
+    wavVideoToLxf(wav, video) {
+      return decodeMediaBytes(media.call("wav_video_to_lxf", bytes(wav), bytes(video)).data);
+    },
+    wavToRm(input) {
+      return decodeMediaBytes(media.call("wav_to_rm", bytes(input)).data);
+    },
+    flvAudioToWav(input) {
+      return decodeMediaBytes(media.call("flv_audio_to_wav", bytes(input)).data);
+    },
+    spdifToWav(input) {
+      return decodeMediaBytes(media.call("spdif_to_wav", bytes(input)).data);
+    },
     siffAudioToWav(input) {
       return decodeMediaBytes(media.call("siff_audio_to_wav", bytes(input)).data);
     },
@@ -68,6 +83,15 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     md5(input) {
       return media.call("md5", bytes(input)).md5;
+    },
+    mxfPrimerTags() {
+      return media.call("mxf_primer_tags").tags;
+    },
+    mxfMetadata(input) {
+      return media.call("mxf_metadata", bytes(input)).metadata;
+    },
+    mxfToWav(input) {
+      return decodeMediaBytes(media.call("mxf_to_wav", bytes(input)).data);
     },
     crc32(input) {
       return media.call("crc32", bytes(input)).crc32;
@@ -315,6 +339,18 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("wav_to_swf", bytes(input), bitRate, avm2 ? 1 : 0).data);
     },
+    wavToFlv(input, { codec = "mp3", bitRate = 128000 } = {}) {
+      if (codec === "adpcm") {
+        return decodeMediaBytes(media.call("wav_to_flv_adpcm", bytes(input)).data);
+      }
+      if (codec !== "mp3") {
+        throw new RangeError('codec must be "mp3" or "adpcm"');
+      }
+      if (!Number.isInteger(bitRate) || bitRate <= 0 || bitRate > 0x7fffffff) {
+        throw new RangeError("bitRate must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("wav_to_flv", bytes(input), bitRate).data);
+    },
     ircamToWav(input) {
       return decodeMediaBytes(media.call("ircam_to_wav", bytes(input)).data);
     },
@@ -360,6 +396,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     realmediaAtrac3ToWav(input) {
       return decodeMediaBytes(media.call("realmedia_atrac3_to_wav", bytes(input)).data);
     },
+    realmediaRa144ToWav(input) {
+      return decodeMediaBytes(media.call("realmedia_ra144_to_wav", bytes(input)).data);
+    },
     solToWav(input) {
       return decodeMediaBytes(media.call("sol_to_wav", bytes(input)).data);
     },
@@ -395,6 +434,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
         throw new RangeError("frameDurationMs must be a positive 32-bit integer");
       }
       return decodeMediaBytes(media.call("mjpeg_to_mkv", bytes(input), frameDurationMs).data);
+    },
+    mjpegToLxf(input) {
+      return decodeMediaBytes(media.call("mjpeg_to_lxf", bytes(input)).data);
+    },
+    dvToLxf(input) {
+      return decodeMediaBytes(media.call("dv_to_lxf", bytes(input)).data);
     },
     mkvToPng(input) {
       return decodeMediaBytes(media.call("mkv_to_png", bytes(input)).data);
@@ -728,6 +773,19 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToW64(input) {
       return decodeMediaBytes(media.call("wav_to_w64", bytes(input)).data);
     },
+    w64ReadTags(input) {
+      return media.call("w64_read_tags", bytes(input)).tags;
+    },
+    w64SetTags(input, {
+      title = "", artist = "", album = "", comment = "", date = "", genre = "",
+      copyright = "", language = "", track = "", encoder = "", encodedBy = "", timecode = "",
+    } = {}) {
+      return decodeMediaBytes(media.call(
+        "w64_set_tags", bytes(input),
+        String(title), String(artist), String(album), String(comment), String(date), String(genre),
+        String(copyright), String(language), String(track), String(encoder), String(encodedBy), String(timecode),
+      ).data);
+    },
     wavReadTags(input) {
       return media.call("wav_read_tags", bytes(input)).tags;
     },
@@ -739,6 +797,70 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
         "wav_set_tags", bytes(input),
         String(title), String(artist), String(album), String(comment), String(date), String(genre),
         String(copyright), String(language), String(track), String(encoder), String(encodedBy), String(timecode),
+      ).data);
+    },
+    wavReadBext(input) {
+      const bext = media.call("wav_read_bext", bytes(input)).bext;
+      if (bext === null) return null;
+      return {
+        description: bext.description,
+        originator: bext.originator,
+        originatorReference: bext.originator_reference,
+        originationDate: bext.origination_date,
+        originationTime: bext.origination_time,
+        timeReference: bext.time_reference,
+        umid: bext.umid,
+        codingHistory: bext.coding_history,
+      };
+    },
+    wavSetBext(input, options = {}) {
+      if (options === null) options = {};
+      if (typeof options !== "object" || Array.isArray(options)) {
+        throw new TypeError("wavSetBext options must be an object");
+      }
+      const {
+        description = "", originator = "", originatorReference = "", originationDate = "",
+        originationTime = "", timeReference = 0, umid = "", codingHistory = "",
+      } = options;
+      let timeText;
+      if (typeof timeReference === "bigint") {
+        if (timeReference < 0n || timeReference > 18446744073709551615n) {
+          throw new RangeError("timeReference must be a 64-bit unsigned integer");
+        }
+        timeText = timeReference.toString();
+      } else if (typeof timeReference === "number") {
+        if (!Number.isInteger(timeReference) || timeReference < 0 || timeReference > Number.MAX_SAFE_INTEGER) {
+          throw new RangeError("timeReference must be a non-negative safe integer, bigint, or decimal string");
+        }
+        timeText = String(timeReference);
+      } else if (typeof timeReference === "string") {
+        timeText = timeReference.trim();
+        if (!/^[0-9]+$/.test(timeText)) {
+          throw new RangeError("timeReference must be a non-negative integer, bigint, or decimal string");
+        }
+        if (BigInt(timeText) > 18446744073709551615n) {
+          throw new RangeError("timeReference must fit in a 64-bit unsigned integer");
+        }
+      } else {
+        throw new RangeError("timeReference must be a non-negative integer, bigint, or decimal string");
+      }
+      let umidText;
+      if (umid instanceof Uint8Array || umid instanceof ArrayBuffer) {
+        const raw = bytes(umid);
+        umidText = raw.length === 0
+          ? ""
+          : "0x" + Array.from(raw, b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+        if (raw.length > 64) throw new RangeError("UMID must be at most 64 bytes");
+      } else {
+        umidText = String(umid);
+      }
+      const textFields = [description, originator, originatorReference, originationDate, originationTime, codingHistory]
+        .map(value => String(value));
+      const remove = textFields.every(value => value === "") && timeText === "0" && umidText === "";
+      return decodeMediaBytes(media.call(
+        "wav_set_bext", bytes(input),
+        textFields[0], textFields[1], textFields[2], textFields[3], textFields[4],
+        timeText, umidText, textFields[5], remove ? 1 : 0,
       ).data);
     },
     aiffToWav(input) {
@@ -1050,6 +1172,41 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     flacToWav(input) {
       return decodeMediaBytes(media.call("flac_to_wav", bytes(input)).data);
     },
+    mp3ReadTags(input) {
+      return media.call("mp3_read_tags", bytes(input)).tags;
+    },
+    mp3SetTags(input, tags = {}, { writeId3v1 = false } = {}) {
+      if (typeof writeId3v1 !== "boolean") {
+        throw new TypeError("writeId3v1 must be a boolean");
+      }
+      if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new TypeError("tags must be an object of key/value pairs");
+      }
+      const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+      if (entries.some(([key, value]) => key === "" || key.includes("=") || key.includes("\0") || value.includes("\0"))) {
+        throw new TypeError("ID3v2 tag keys cannot be empty or contain '=' or NUL and values cannot contain NUL");
+      }
+      const encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
+      let result = decodeMediaBytes(media.call("mp3_set_tags", bytes(input), encoded).data);
+      if (writeId3v1) {
+        result = decodeMediaBytes(media.call("mp3_set_id3v1", result, encoded).data);
+      }
+      return result;
+    },
+    mp3ReadId3v1(input) {
+      return media.call("mp3_read_id3v1", bytes(input)).tags;
+    },
+    mp3SetId3v1(input, tags = {}) {
+      if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new TypeError("tags must be an object of key/value pairs");
+      }
+      const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+      if (entries.some(([key, value]) => key === "" || key.includes("=") || key.includes("\0") || value.includes("\0"))) {
+        throw new TypeError("ID3v1 tag keys cannot be empty or contain '=' or NUL and values cannot contain NUL");
+      }
+      const encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
+      return decodeMediaBytes(media.call("mp3_set_id3v1", bytes(input), encoded).data);
+    },
     flacReadTags(input) {
       return media.call("flac_read_tags", bytes(input)).tags;
     },
@@ -1063,6 +1220,31 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       const encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
       return decodeMediaBytes(media.call("flac_set_tags", bytes(input), encoded).data);
+    },
+    mkvReadTags(input) {
+      return media.call("mkv_read_tags", bytes(input)).tags;
+    },
+    mkvAddTags(input, tags = {}) {
+      if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new TypeError("tags must be an object of key/value pairs");
+      }
+      const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+      if (entries.some(([key, value]) => key.includes("=") || key.includes("\0") || value.includes("\0"))) {
+        throw new TypeError("Matroska tag keys cannot contain '=' or NUL and values cannot contain NUL");
+      }
+      const encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
+      return decodeMediaBytes(media.call("mkv_add_tags", bytes(input), encoded).data);
+    },
+    mkvSetTags(input, tags = {}) {
+      if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new TypeError("tags must be an object of key/value pairs");
+      }
+      const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+      if (entries.some(([key, value]) => key.includes("=") || key.includes("\0") || value.includes("\0"))) {
+        throw new TypeError("Matroska tag keys cannot contain '=' or NUL and values cannot contain NUL");
+      }
+      const encoded = entries.map(([key, value]) => `${key}=${value}`).join("\0");
+      return decodeMediaBytes(media.call("mkv_set_tags", bytes(input), encoded).data);
     },
     faststart(input) {
       return decodeMediaBytes(media.call("faststart", bytes(input)).data);

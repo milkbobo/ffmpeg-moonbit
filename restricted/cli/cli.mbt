@@ -29,6 +29,9 @@ pub fn run() -> Unit raise {
       println("restricted mkv-decode-frames INPUT.mkv OUTPUT_PREFIX")
       println("restricted mkv-to-mjpeg INPUT.mkv OUTPUT.mjpeg")
       println("restricted mjpeg-to-mkv FRAME_MS INPUT.mjpeg OUTPUT.mkv")
+      println("restricted mjpeg-to-lxf INPUT.mjpeg OUTPUT.lxf")
+      println("restricted dv-to-lxf INPUT.dv OUTPUT.lxf")
+      println("restricted wav-video-to-lxf INPUT.wav INPUT_VIDEO OUTPUT.lxf")
       println("restricted mkv-to-png INPUT.mkv OUTPUT.png")
       println("restricted png-to-mkv FRAME_MS INPUT.png OUTPUT.mkv")
       println("restricted siff-decode-frames INPUT.vb OUTPUT_PREFIX")
@@ -40,6 +43,7 @@ pub fn run() -> Unit raise {
       println(
         "restricted encode-image png|qoi|bmp|pcx|dpx|tga|sunrast|sgi|tiff|pnm|hdr|jpeg PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT [QUALITY [COMPRESSION DPI SOFTWARE [RLE [PALETTE]]]]",
       )
+      println("restricted to-wav16 INPUT.wav OUTPUT.wav")
       println("restricted encode-wav CHANNELS RATE BITS INPUT.pcm OUTPUT.wav")
       println("restricted convert-subtitles srt|vtt srt|vtt INPUT OUTPUT")
       println("restricted images-to-mp4 png|mjpeg WIDTH HEIGHT FRAME_MS FRAMES_PACKED OUTPUT")
@@ -116,6 +120,11 @@ pub fn run() -> Unit raise {
       println("restricted wmalossless-to-wav INPUT.asf OUTPUT.wav")
       println("restricted wav-to-swf BIT_RATE [avm2] INPUT.wav OUTPUT.swf")
       println("restricted wav-to-swf adpcm [avm2] INPUT.wav OUTPUT.swf")
+      println("restricted wav-to-lxf INPUT.wav OUTPUT.lxf")
+      println("restricted wav-to-flv BIT_RATE INPUT.wav OUTPUT.flv")
+      println("restricted wav-to-flv adpcm INPUT.wav OUTPUT.flv")
+      println("restricted flv-audio-to-wav INPUT.flv OUTPUT.wav")
+      println("restricted spdif-to-wav INPUT.spdif OUTPUT.wav")
       println("restricted ircam-to-wav INPUT OUTPUT.wav")
       println("restricted sox-to-wav INPUT OUTPUT.wav")
       println("restricted sphere-to-wav INPUT OUTPUT.wav")
@@ -129,6 +138,7 @@ pub fn run() -> Unit raise {
       println("restricted oma-atrac3-to-wav INPUT.oma OUTPUT.wav")
       println("restricted oma-to-wav INPUT.oma OUTPUT.wav")
       println("restricted realmedia-atrac3-to-wav INPUT.rm OUTPUT.wav")
+      println("restricted realmedia-ra144-to-wav INPUT.rm OUTPUT.wav")
       println("restricted sol-to-wav INPUT OUTPUT.wav")
       println("restricted apc-to-wav INPUT OUTPUT.wav")
       println("restricted maud-to-wav INPUT OUTPUT.wav")
@@ -154,10 +164,14 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-sox be|le INPUT.wav OUTPUT")
       println("restricted wav-to-sphere CODEC INPUT.wav OUTPUT")
       println("restricted wav-to-wve INPUT.wav OUTPUT")
+      println("restricted wav-to-rm INPUT.wav OUTPUT.rm")
       println("restricted xwma-to-wav INPUT.xwma OUTPUT.wav")
       println("restricted wav-to-wma VERSION BIT_RATE INPUT.wav OUTPUT.xwma")
       println("restricted aea-to-wav INPUT.aea OUTPUT.wav")
       println("restricted md5 INPUT")
+      println("restricted mxf-primer-tags")
+     println("restricted mxf-metadata INPUT.mxf")
+     println("restricted mxf-to-wav INPUT.mxf OUTPUT.wav")
       println("restricted crc32 INPUT")
       println("restricted ogg-vorbis-to-wav INPUT.ogg OUTPUT.wav")
      println("restricted ogg-vorbis-remux INPUT.ogg OUTPUT.ogg [KEY=VALUE ...]")
@@ -166,6 +180,13 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-flac INPUT.wav OUTPUT.flac")
      println("restricted flac-set-tags INPUT.flac OUTPUT.flac [KEY=VALUE ...]")
      println("restricted flac-read-tags INPUT.flac")
+     println("restricted mp3-set-tags INPUT.mp3 OUTPUT.mp3 [--id3v1] [KEY=VALUE ...]")
+     println("restricted mp3-read-tags INPUT.mp3")
+     println("restricted mp3-read-id3v1 INPUT.mp3")
+     println("restricted mp3-set-id3v1 INPUT.mp3 OUTPUT.mp3 [KEY=VALUE ...]")
+     println("restricted mkv-add-tags INPUT.mkv OUTPUT.mkv [KEY=VALUE ...]")
+     println("restricted mkv-set-tags INPUT.mkv OUTPUT.mkv [KEY=VALUE ...]")
+     println("restricted mkv-read-tags INPUT.mkv")
       println("restricted flac-to-wav INPUT.flac OUTPUT.wav")
       println("restricted faststart INPUT.mp4 OUTPUT.mp4")
       println("restricted zlib-compress INPUT OUTPUT.zlib")
@@ -185,6 +206,10 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-w64 INPUT.wav OUTPUT.w64")
      println("restricted wav-set-tags INPUT.wav OUTPUT.wav [KEY=VALUE ...]")
      println("restricted wav-read-tags INPUT.wav")
+     println("restricted wav-read-bext INPUT.wav")
+     println("restricted wav-set-bext INPUT.wav OUTPUT.wav [KEY=VALUE ...]")
+     println("restricted w64-set-tags INPUT.w64 OUTPUT.w64 [KEY=VALUE ...]")
+     println("restricted w64-read-tags INPUT.w64")
       println("restricted aiff-to-wav INPUT.aiff OUTPUT.wav")
       println("restricted wav-to-aiff INPUT.wav OUTPUT.aiff")
       println("restricted wav-to-aiff-ima4 INPUT.wav OUTPUT.aiff")
@@ -399,6 +424,24 @@ pub fn run() -> Unit raise {
           @string.parse_int(frame_ms),
         ),
       )
+    [_, "mjpeg-to-lxf", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mjpeg_to_lxf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "dv-to-lxf", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.dv_to_lxf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-video-to-lxf", wav, video, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_video_to_lxf(
+          @fs.read_file_to_bytes(wav),
+          @fs.read_file_to_bytes(video),
+        ),
+      )
     [_, "mkv-to-png", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -543,6 +586,8 @@ pub fn run() -> Unit raise {
       )
       @fs.write_bytes_to_file(output, image)
     }
+    [_, "to-wav16", input, output] =>
+      @fs.write_bytes_to_file(output, @media.wav_to_wav16(@fs.read_file_to_bytes(input)))
     [_, "encode-wav", channels, rate, bits, input, output] => {
       let samples = @fs.read_file_to_bytes(input)
       let wave = @media.encode_wav(
@@ -1178,6 +1223,14 @@ pub fn run() -> Unit raise {
       }
       println(result.stringify())
     }
+    [_, "mxf-primer-tags"] => println(@media.mxf_primer_tags().stringify())
+    [_, "mxf-metadata", input] =>
+      println(@media.mxf_metadata(@fs.read_file_to_bytes(input)).stringify())
+    [_, "mxf-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mxf_to_wav(@fs.read_file_to_bytes(input)),
+      )
     [_, "crc32", input] => {
       let result : Json = {
         "ok": true,
@@ -1604,6 +1657,34 @@ pub fn run() -> Unit raise {
           true,
         ),
       )
+    [_, "wav-to-lxf", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_lxf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-flv", "adpcm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_flv_adpcm(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-flv", bit_rate, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_flv(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bit_rate).to_int(),
+        ),
+      )
+    [_, "flv-audio-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.flv_audio_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "spdif-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.spdif_to_wav(@fs.read_file_to_bytes(input)),
+      )
     [_, "ircam-to-wav", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -1674,6 +1755,11 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.realmedia_atrac3_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "realmedia-ra144-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.realmedia_ra144_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "sol-to-wav", input, output] =>
       @fs.write_bytes_to_file(
@@ -1854,13 +1940,153 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_wve(@fs.read_file_to_bytes(input)),
       )
+    [_, "wav-to-rm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_rm(@fs.read_file_to_bytes(input)),
+      )
     [_, "wav-read-tags", input] => {
       let tags = @media.wav_read_tags(@fs.read_file_to_bytes(input))
       println(@media.tags_json(tags).stringify())
     }
+    [_, "wav-read-bext", input] => {
+      let bext = @media.wav_read_bext(@fs.read_file_to_bytes(input))
+      let value : Json = match bext {
+        Some(b) => @media.wav_bext_json(b)
+        None => null
+      }
+      println(value.stringify())
+    }
+    [_, "wav-set-bext", input, output, ..pairs] => {
+      let bytes = @fs.read_file_to_bytes(input)
+      if pairs.is_empty() {
+        @fs.write_bytes_to_file(output, @media.wav_remove_bext(bytes))
+      } else {
+        let mut description = ""
+        let mut originator = ""
+        let mut originator_reference = ""
+        let mut origination_date = ""
+        let mut origination_time = ""
+        let mut time_reference = "0"
+        let mut umid = ""
+        let mut coding_history = ""
+        for pair in pairs {
+          match pair.split_once("=") {
+            Some((key, value)) => {
+              let value = value.to_owned()
+              match key {
+                "description" => description = value
+                "originator" => originator = value
+                "originator_reference" => originator_reference = value
+                "origination_date" => origination_date = value
+                "origination_time" => origination_time = value
+                "time_reference" => time_reference = value
+                "umid" => umid = value
+                "coding_history" => coding_history = value
+                _ => fail("wav-set-bext: unknown key '\{key}'")
+              }
+            }
+            None => fail("wav-set-bext: expected KEY=VALUE, got \{pair}")
+          }
+        }
+        @fs.write_bytes_to_file(
+          output,
+          @media.wav_set_bext_strings(
+            bytes,
+            description,
+            originator,
+            originator_reference,
+            origination_date,
+            origination_time,
+            time_reference,
+            umid,
+            coding_history,
+          ),
+        )
+      }
+    }
     [_, "flac-read-tags", input] => {
       let tags = @media.flac_read_tags(@fs.read_file_to_bytes(input))
       println(@media.tags_json(tags).stringify())
+    }
+    [_, "mp3-read-tags", input] => {
+      let tags = @media.mp3_read_tags(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
+    }
+    [_, "mp3-set-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      let mut write_id3v1 = false
+      for pair in pairs {
+        if pair == "--id3v1" {
+          write_id3v1 = true
+          continue
+        }
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("mp3-set-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      let bytes = @fs.read_file_to_bytes(input)
+      let tagged = @media.mp3_set_tags(bytes, tags)
+      @fs.write_bytes_to_file(
+        output,
+        if write_id3v1 {
+          @media.mp3_set_id3v1(tagged, tags)
+        } else {
+          tagged
+        },
+      )
+    }
+    [_, "mp3-read-id3v1", input] => {
+      let tags = @media.mp3_read_id3v1(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
+    }
+    [_, "mp3-set-id3v1", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("mp3-set-id3v1: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.mp3_set_id3v1(@fs.read_file_to_bytes(input), tags),
+      )
+    }
+    [_, "mkv-read-tags", input] => {
+      let tags = @media.mkv_read_tags(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
+    }
+    [_, "mkv-add-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("mkv-add-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_add_tags(@fs.read_file_to_bytes(input), tags),
+      )
+    }
+    [_, "mkv-set-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("mkv-set-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_set_tags(@fs.read_file_to_bytes(input), tags),
+      )
     }
     [_, "flac-set-tags", input, output, ..pairs] => {
       let tags : Array[(String, String)] = []
@@ -1889,6 +2115,24 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_set_tags(@fs.read_file_to_bytes(input), tags),
       )
+    }
+    [_, "w64-set-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("w64-set-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.w64_set_tags(@fs.read_file_to_bytes(input), tags),
+      )
+    }
+    [_, "w64-read-tags", input] => {
+      let tags = @media.w64_read_tags(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
     }
     _ => fail("restricted: invalid arguments; use --help")
   }

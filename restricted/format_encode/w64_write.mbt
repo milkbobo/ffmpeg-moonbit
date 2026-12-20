@@ -338,3 +338,85 @@ fn w64_summary_payload(tags : Array[(String, String)]) -> Array[Byte] {
   }
   out
 }
+///|
+/// Replace the Wave64 `summarylist` chunk with `tags` (RIFF INFO keys or
+/// four-character INFO ids; unknown keys and empty values are skipped). All
+/// other chunks are preserved byte-for-byte and the 64-bit file size is
+/// updated; an empty tag list removes the summarylist chunk.
+pub fn w64_add_tags(
+  file : Bytes,
+  tags : Array[(String, String)],
+) -> Result[Bytes, String] {
+  if file.length() < 40 ||
+    file[0:16] != w64_guid_riff ||
+    file[24:40] != w64_guid_wave {
+    return Err("EINVAL: not a Wave64 file")
+  }
+  let summary_guid = w64_summary_guid()
+  let chunks : Array[Bytes] = []
+  let mut pos = 40
+  while pos < file.length() {
+    if pos + 24 > file.length() {
+      return Err("EINVAL: truncated Wave64 chunk header")
+    }
+    let size = w64_u64_at(file, pos + 16)
+    let remaining = (file.length() - pos).to_int64()
+    if size < 24L || size > remaining {
+      return Err("EINVAL: invalid Wave64 chunk size")
+    }
+    let span = w64_align8(size)
+    if span > remaining {
+      return Err("EINVAL: truncated Wave64 chunk")
+    }
+    let span_i = span.to_int()
+    if file[pos:pos + 16] != summary_guid {
+      chunks.push(file[pos:pos + span_i].to_owned())
+    }
+    pos += span_i
+  }
+  let payload = w64_summary_payload(tags)
+  let summary_span = if payload.length() > 4 {
+    w64_align8(24L + payload.length().to_int64())
+  } else {
+    0L
+  }
+  let mut total = 40L + summary_span
+  for chunk in chunks {
+    total += chunk.length().to_int64()
+  }
+  let out : Array[Byte] = []
+  for b in file[0:16] {
+    out.push(b)
+  }
+  w64_le64(out, total)
+  for b in file[24:40] {
+    out.push(b)
+  }
+  for chunk in chunks {
+    for b in chunk {
+      out.push(b)
+    }
+  }
+  if summary_span > 0L {
+    for b in summary_guid {
+      out.push(b)
+    }
+    w64_le64(out, summary_span)
+    for b in payload {
+      out.push(b)
+    }
+    while out.length() % 8 != 0 {
+      out.push(b'\x00')
+    }
+  }
+  Ok(Bytes::from_array(out))
+}
+
+///|
+fn w64_u64_at(file : Bytes, pos : Int) -> Int64 {
+  let mut v = 0L
+  for i in 0..<8 {
+    v = v | (file[pos + i].to_int().to_int64() << (8 * i))
+  }
+  v
+}

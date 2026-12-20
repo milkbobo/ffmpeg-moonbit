@@ -42,8 +42,10 @@ fn racc_pcm_u8_to_s16(data : Bytes) -> Array[Int32] {
 
 ///|
 /// Decode a Creative VOC file to WAV. Supported codecs: pcm_u8, pcm_s16le,
-/// pcm_alaw and pcm_mulaw (the FFmpeg muxer writes these); Creative ADPCM and
-/// Sound Blaster Pro blocks raise `DECODE_ERROR`.
+/// pcm_alaw, pcm_mulaw and the three Creative Sound Blaster Pro ADPCM block
+/// formats (`adpcm_sbpro_4` 4-bit, `adpcm_sbpro_3` 2.6-bit mono and
+/// `adpcm_sbpro_2` 2-bit). Creative Technology ADPCM still raises
+/// `DECODE_ERROR`.
 pub fn voc_to_wav(data : Bytes) -> Bytes raise {
   let track = require(@format_decode.av_voc_open(data))
   guard track.frames.length() > 0 else {
@@ -87,7 +89,22 @@ pub fn voc_to_wav(data : Bytes) -> Bytes raise {
       }
       acw_wav_from_samples(samples, 16, track.sample_rate, track.channels)
     }
-    other => fail("restricted: unsupported VOC codec \{other}")
+    "adpcm_sbpro_4" | "adpcm_sbpro_3" | "adpcm_sbpro_2" => {
+     let width = match track.codec {
+       "adpcm_sbpro_4" => 4
+       "adpcm_sbpro_3" => 3
+       _ => 2
+     }
+     let decoder = require(
+       @audio_decode.sbpro_decoder_new(track.channels, width),
+     )
+     let samples : Array[Int32] = []
+     for chunk in payload {
+       samples.append(require(decoder.decode_packet(chunk)))
+     }
+     acw_wav_from_samples(samples, 16, track.sample_rate, track.channels)
+   }
+   other => fail("restricted: unsupported VOC codec \{other}")
   }
 }
 
@@ -506,4 +523,494 @@ pub fn lxf_audio_to_wav(data : Bytes) -> Bytes raise {
     }
     other => fail("restricted: unsupported LXF audio codec \{other}")
   }
+}///|
+fn lxf_put_u32(out : Array[Byte], value : UInt32) -> Unit {
+  out.push(value.to_byte())
+  out.push((value >> 8).to_byte())
+  out.push((value >> 16).to_byte())
+  out.push((value >> 24).to_byte())
+}
+
+///|
+fn lxf_packet_header(out : Array[Byte], packet_type : UInt32) -> Int {
+  let start = out.length()
+  for char in "LEITCH" {
+    out.push(char.to_int().to_byte())
+  }
+  out.push(0)
+  out.push(0)
+  lxf_put_u32(out, 0U)
+  lxf_put_u32(out, 60U)
+  lxf_put_u32(out, packet_type)
+  while out.length() - start < 32 {
+    out.push(0)
+  }
+  start
+}
+
+///|
+fn lxf_finish_packet_header(out : Array[Byte], start : Int) -> Unit {
+  let words = (out.length() - start) / 4
+  let mut sum = 0U
+  for i in 0..<words {
+    let at = start + i * 4
+    let word = out[at].to_uint() |
+      (out[at + 1].to_uint() << 8) |
+      (out[at + 2].to_uint() << 16) |
+      (out[at + 3].to_uint() << 24)
+    sum = sum + word
+  }
+  lxf_put_u32(out, 0U - sum)
+}
+
+///|
+fn lxf_store_u32(out : Array[Byte], offset : Int, value : UInt32) -> Unit {
+  out[offset] = value.to_byte()
+  out[offset + 1] = (value >> 8).to_byte()
+  out[offset + 2] = (value >> 16).to_byte()
+  out[offset + 3] = (value >> 24).to_byte()
+}
+
+///|
+fn lxf_write_metadata(
+  out : Array[Byte],
+  duration_frames : Int32,
+  channels : Int32,
+  video_tag~ : UInt32 = 2U,
+  bit_rate_mbps~ : UInt32 = 0U,
+) -> Unit raise {
+  let start = lxf_packet_header(out, 2U)
+  lxf_put_u32(out, 0U)
+  lxf_put_u32(out, 120U)
+  while out.length() - start < 56 {
+    out.push(0)
+  }
+  lxf_finish_packet_header(out, start)
+  let data = out.length()
+  while out.length() - data < 120 {
+    out.push(0)
+  }
+  lxf_store_u32(out, data + 32, duration_frames.reinterpret_as_uint())
+  // The default video codec tag 2 keeps FFmpeg's LXF header layout for an audio-only file.
+  lxf_store_u32(out, data + 40, video_tag | (bit_rate_mbps << 14))
+  let channels_code = match channels {
+    2 => 0
+    4 => 1
+    8 => 2
+    16 => 3
+    _ => fail("restricted: LXF audio supports 2, 4, 8 or 16 channels")
+  }
+  lxf_store_u32(out, data + 116, (channels_code << 4).reinterpret_as_uint())
+}
+
+///|
+fn lxf_write_audio_packet(
+  out : Array[Byte],
+  channels : Int32,
+  bits : Int32,
+  samples : Array[Int32],
+  first_frame : Int32,
+  frames : Int32,
+) -> Unit {
+  let start = lxf_packet_header(out, 1U)
+  lxf_put_u32(out, 0U)
+  lxf_put_u32(out, 0U)
+  let format = bits.reinterpret_as_uint() | (bits.reinterpret_as_uint() << 6)
+  lxf_put_u32(out, format)
+  lxf_put_u32(out, (1U << channels) - 1U)
+  let width = bits / 8
+  lxf_put_u32(out, (frames * width).reinterpret_as_uint())
+  while out.length() - start < 56 {
+    out.push(0)
+  }
+  lxf_finish_packet_header(out, start)
+  for ch in 0..<channels {
+    for i in 0..<frames {
+      let value = samples[(first_frame + i) * channels + ch].reinterpret_as_uint()
+      for byte in 0..<width {
+        out.push((value >> (8 * byte)).to_byte())
+      }
+    }
+  }
+}
+
+///|
+/// Write an audio-only Leitch/Harris LXF file from 48 kHz integer PCM WAV.
+/// Supported layouts mirror the restricted LXF decoder: 2, 4, 8 or 16
+/// channels at 16, 24 or 32 bits per sample, stored as little-endian planar
+/// PCM in 25 fps audio packets.
+pub fn wav_to_lxf(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard rate == 48000 else {
+    fail("restricted: LXF audio requires 48000 Hz")
+  }
+  guard channels == 2 || channels == 4 || channels == 8 || channels == 16 else {
+    fail("restricted: LXF audio supports 2, 4, 8 or 16 channels")
+  }
+  guard bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: LXF PCM audio supports 16, 24 or 32 bits")
+  }
+  guard samples.length() % channels == 0 else {
+    fail("restricted: WAV has an incomplete sample frame")
+  }
+  let frames = samples.length() / channels
+  guard frames > 0 else { fail("restricted: LXF audio has no samples") }
+  let packets = (frames + 1919) / 1920
+  let out : Array[Byte] = []
+  lxf_write_metadata(out, packets, channels)
+  let mut first = 0
+  while first < frames {
+    let count = if frames - first < 1920 { frames - first } else { 1920 }
+    lxf_write_audio_packet(out, channels, bits, samples, first, count)
+    first += count
+  }
+  Bytes::from_array(out)
+}
+
+///|
+fn lxf_write_video_packet(
+  out : Array[Byte],
+  frame : Bytes,
+  video_tag : UInt32,
+) -> Unit {
+  let start = lxf_packet_header(out, 0U)
+  lxf_put_u32(out, video_tag)
+  lxf_put_u32(out, frame.length().reinterpret_as_uint())
+  lxf_put_u32(out, 0U)
+  lxf_put_u32(out, 0U)
+  lxf_put_u32(out, 0U)
+  lxf_put_u32(out, 0U)
+  lxf_finish_packet_header(out, start)
+  for byte in frame {
+    out.push(byte)
+  }
+}
+
+///|
+fn lxf_video_source(data : Bytes) -> (Array[Bytes], UInt32, UInt32, Bool) raise {
+  if data.length() >= 2 &&
+    data[0].to_int() == 0xFF &&
+    data[1].to_int() == 0xD8 {
+    let packets = require(@format_decode.av_image2_split(data, "mjpeg"))
+    guard !packets.is_empty() else {
+      fail("restricted: MJPEG stream has no frames")
+    }
+    for packet in packets {
+      guard probe_jpeg_sof(packet) is Some(_) else {
+        fail("restricted: MJPEG stream has an invalid picture header")
+      }
+    }
+    (packets, 0U, 0U, false)
+  } else {
+    let frames : Array[Bytes] = []
+    let mut off = 0
+    let mut first_size = 0
+    let mut video_tag = 4U
+    let mut bit_rate = 25U
+    let mut ntsc = false
+    while off < data.length() {
+      let info = match dv_header_info(data, off) {
+        Some(value) => value
+        None => fail("restricted: invalid DV frame header")
+      }
+      if first_size == 0 {
+        first_size = info.frame_size
+        ntsc = !info.pal
+        if info.frame_size >= 240000 {
+          video_tag = 6U
+          bit_rate = if info.frame_size >= 480000 { 100U } else { 50U }
+        }
+      } else {
+        guard info.frame_size == first_size else {
+          fail("restricted: DV stream changes profile")
+        }
+      }
+      let end = off + info.frame_size
+      guard end <= data.length() else {
+        fail("restricted: truncated DV frame")
+      }
+      frames.push(data[off:end].to_owned())
+      off = end
+    }
+    guard !frames.is_empty() else {
+      fail("restricted: DV stream has no frames")
+    }
+    (frames, video_tag, bit_rate, ntsc)
+  }
+}
+
+///|
+/// Write a video-only Leitch/Harris LXF file from a concatenated JPEG/MJPEG
+/// stream (one MJPEG video packet per picture, 25 fps LXF time base).
+pub fn mjpeg_to_lxf(data : Bytes) -> Bytes raise {
+  let (packets, video_tag, bit_rate, _) = lxf_video_source(data)
+  guard video_tag == 0U else {
+    fail("restricted: MJPEG stream has an invalid picture header")
+  }
+  let out : Array[Byte] = []
+  lxf_write_metadata(
+    out,
+    packets.length(),
+    2,
+    video_tag=video_tag,
+    bit_rate_mbps=bit_rate,
+  )
+  for packet in packets {
+    lxf_write_video_packet(out, packet, video_tag)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Write a video-only Leitch/Harris LXF file from a raw DV stream (frames
+/// split by the DV frame header, tag 4 for DV25 and tag 6 for DVCPRO50/100).
+pub fn dv_to_lxf(data : Bytes) -> Bytes raise {
+  let (frames, video_tag, bit_rate, _) = lxf_video_source(data)
+  guard video_tag != 0U else { fail("restricted: invalid DV frame header") }
+  let out : Array[Byte] = []
+  lxf_write_metadata(
+    out,
+    frames.length(),
+    2,
+    video_tag=video_tag,
+    bit_rate_mbps=bit_rate,
+  )
+  for frame in frames {
+    lxf_write_video_packet(out, frame, video_tag)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Write a synchronized A/V Leitch/Harris LXF file from a 48 kHz integer PCM
+/// WAV and a raw MJPEG or DV video stream. MJPEG uses 1920-sample audio
+/// packets (25 fps); DV PAL uses 1920 samples and DV NTSC uses 8008-sample
+/// audio packets per five video frames, matching FFmpeg's LXF demuxer rule.
+pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(wav)
+  guard rate == 48000 else {
+    fail("restricted: LXF audio requires 48000 Hz")
+  }
+  guard channels == 2 || channels == 4 || channels == 8 || channels == 16 else {
+    fail("restricted: LXF audio supports 2, 4, 8 or 16 channels")
+  }
+  guard bits == 16 || bits == 24 || bits == 32 else {
+    fail("restricted: LXF PCM audio supports 16, 24 or 32 bits")
+  }
+  guard samples.length() % channels == 0 else {
+    fail("restricted: WAV has an incomplete sample frame")
+  }
+  let audio_frames = samples.length() / channels
+  guard audio_frames > 0 else { fail("restricted: LXF audio has no samples") }
+  let (video_frames, video_tag, bit_rate, ntsc) = lxf_video_source(video)
+  let audio_per_packet = if ntsc { 8008 } else { 1920 }
+  let video_per_audio = if ntsc { 5 } else { 1 }
+  let audio_packets = (audio_frames + audio_per_packet - 1) / audio_per_packet
+  let video_count = video_frames.length()
+  let audio_duration_frames = audio_packets * video_per_audio
+  let duration_frames = if video_count > audio_duration_frames {
+    video_count
+  } else {
+    audio_duration_frames
+  }
+  let out : Array[Byte] = []
+  lxf_write_metadata(
+    out,
+    duration_frames,
+    channels,
+    video_tag=video_tag,
+    bit_rate_mbps=bit_rate,
+  )
+  let mut video_index = 0
+  let mut audio_packet = 0
+  while video_index < video_count || audio_packet < audio_packets {
+    let mut k = 0
+    while k < video_per_audio && video_index < video_count {
+      lxf_write_video_packet(out, video_frames[video_index], video_tag)
+      video_index += 1
+      k += 1
+    }
+    if audio_packet < audio_packets {
+      let first = audio_packet * audio_per_packet
+      let count = if audio_frames - first < audio_per_packet {
+        audio_frames - first
+      } else {
+        audio_per_packet
+      }
+      lxf_write_audio_packet(out, channels, bits, samples, first, count)
+      audio_packet += 1
+    }
+  }
+  Bytes::from_array(out)
+}
+
+///|
+fn spdif_u16(data : Bytes, off : Int32, big_endian : Bool) -> Int32 {
+  if big_endian {
+    (data[off].to_int() << 8) | data[off + 1].to_int()
+  } else {
+    data[off].to_int() | (data[off + 1].to_int() << 8)
+  }
+}
+
+///|
+fn spdif_mpeg_period(kind : Int32) -> Int32? {
+  match kind {
+    0x04 => Some(1536)
+    0x05 | 0x06 | 0x0A => Some(4608)
+    0x08 => Some(3072)
+    0x09 => Some(9216)
+    _ => None
+  }
+}
+
+///|
+priv struct SpdifMpegBurst {
+  big_endian : Bool
+  period : Int32
+  burst : @format_shared.SpdifBurst
+  coded : Bytes
+}
+
+///|
+fn spdif_parse_mpeg_burst(data : Bytes, pos : Int32) -> SpdifMpegBurst? {
+  guard pos >= 0 && pos + 8 <= data.length() else { return None }
+  let big_endian = match @format_shared.spdif_preamble_endian(data[:], pos) {
+    Some(value) => value
+    None => return None
+  }
+  let data_type = spdif_u16(data, pos + 4, big_endian)
+  let kind = data_type & 0xff
+  let period = match spdif_mpeg_period(kind) {
+    Some(value) => value
+    None => return None
+  }
+  let length_code = spdif_u16(data, pos + 6, big_endian)
+  let size = (length_code + 15) / 16 * 2
+  guard size > 0 && size <= period - 8 && pos + 8 + size <= data.length() else {
+    return None
+  }
+  let stored = data[pos + 8:pos + 8 + size]
+  let coded = if big_endian {
+    stored.to_owned()
+  } else {
+    @format_shared.spdif_swap_words(stored, size)
+  }
+  match @format_decode.spdif_mpeg_burst(coded, kind, period, big_endian) {
+    Some(burst) => Some({ big_endian, period, burst, coded })
+    None => None
+  }
+}
+
+///|
+fn spdif_find_start(data : Bytes) -> Int32? {
+  let limit = data.length().min(32768)
+  let mut pos = 0
+  while pos + 8 <= limit {
+    if data[pos] == 0x72 || data[pos] == 0xf8 {
+      if @format_shared.spdif_mat_endian(data[:], pos) is Some(_) {
+        return Some(pos)
+      }
+      if spdif_parse_mpeg_burst(data, pos) is Some(_) {
+        return Some(pos)
+      }
+    }
+    pos += 1
+  }
+  None
+}
+
+///|
+/// Decode a raw IEC 61937 (S/PDIF) stream carrying MPEG audio or a TrueHD
+/// Dolby MAT stream to a WAV. MPEG audio bursts (MP1/MP2/MP3) are collected
+/// in decoder byte order and decoded through the MPEG audio path; TrueHD MAT
+/// bursts are unwrapped and decoded through the restricted MLP decoder. Other
+/// IEC 61937 payload types are rejected.
+pub fn spdif_to_wav(data : Bytes) -> Bytes raise {
+  let start = match spdif_find_start(data) {
+    Some(value) => value
+    None => fail("restricted: no valid IEC 61937 burst")
+  }
+  if @format_shared.spdif_mat_endian(data[:], start) is Some(big_endian) {
+    let (sample_rate, channels, frames, _total, _end) = require(
+      @format_decode.spdif_mat_index(
+        data[:],
+        start,
+        big_endian,
+        wave_padding=None,
+      ),
+    )
+    let decoder = @audio_decode.MlpDecoder::new(true)
+    let samples : Array[Int32] = []
+    let mut out_rate = sample_rate
+    let mut out_channels = channels
+    for frame in frames {
+      let packet = require(
+        @format_decode.spdif_mat_packet_data(
+          data[:],
+          start,
+          big_endian,
+          frame.pos,
+          frame.size,
+        ),
+      )
+      match decoder.decode_packet(packet) {
+        Ok(Some(audio)) => {
+          out_rate = audio.sample_rate
+          out_channels = audio.channels
+          samples.append(audio.samples)
+        }
+        Ok(None) => ()
+        Err(error) => fail("restricted: TrueHD MAT decode failed: \{error}")
+      }
+    }
+    guard !samples.is_empty() else {
+      fail("restricted: TrueHD MAT stream has no samples")
+    }
+    return acw_wav_from_samples(
+      samples.map(value => value >> 8),
+      24,
+      out_rate,
+      out_channels,
+    )
+  }
+  let first = match spdif_parse_mpeg_burst(data, start) {
+    Some(value) => value
+    None => fail("restricted: unsupported S/PDIF burst")
+  }
+  let chunks : Array[Byte] = []
+  let mut pos = start
+  let mut current = first
+  while true {
+    for frame in current.burst.frames {
+      let frame_pos = frame.pos.to_int()
+      let frame_size = frame.size
+      guard frame_pos >= 0 &&
+        frame_size > 0 &&
+        frame_pos + frame_size <= current.coded.length() else {
+        fail("restricted: invalid S/PDIF MPEG frame span")
+      }
+      for i in 0..<frame_size {
+        chunks.push(current.coded[frame_pos + i])
+      }
+    }
+    let remaining = data.length() - pos
+    pos += current.period.min(remaining)
+    if pos >= data.length() {
+      break
+    }
+    let next = match spdif_parse_mpeg_burst(data, pos) {
+      Some(value) => value
+      None => fail("restricted: invalid or truncated S/PDIF burst")
+    }
+    guard next.big_endian == first.big_endian &&
+      next.burst.same_format(first.burst) else {
+      fail("restricted: changing S/PDIF stream format")
+    }
+    current = next
+  }
+  guard !chunks.is_empty() else {
+    fail("restricted: S/PDIF stream has no MPEG frames")
+  }
+  mpeg_audio_to_wav(Bytes::from_array(chunks))
 }

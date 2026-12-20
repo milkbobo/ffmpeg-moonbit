@@ -179,3 +179,220 @@ test "LXF video track: MJPEG packets decode to planar yuvj420p frames" {
   assert_eq(md5_hex(frames[0]), "e30559f7ceb81d8161327738aa051437")
   assert_eq(md5_hex(frames[1]), "e30559f7ceb81d8161327738aa051437")
 }
+///|
+test "mjpeg_to_lxf wraps a JPEG stream as an LXF MJPEG video track" {
+  let jpeg = @base64.decode(lxf_test_mjpeg_b64) catch {
+    _ => fail("invalid LXF MJPEG fixture base64")
+  }
+  let lxf = mjpeg_to_lxf(jpeg + jpeg)
+  assert_true(lxf.has_prefix(b"LEITCH"))
+  guard probe_media(lxf) is Some(env) else {
+    fail("LXF MJPEG probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"lxf\""))
+  assert_true(text.contains("\"codec_name\":\"mjpeg\""))
+  assert_true(text.contains("\"width\":64"))
+  assert_true(text.contains("\"height\":48"))
+  assert_true(text.contains("\"pix_fmt\":\"yuvj420p\""))
+  assert_true(text.contains("\"r_frame_rate\":\"25/1\""))
+  guard env is { "probe": { "format": { "duration": Number(dur, ..), .. }, .. }, .. } else {
+    fail("unexpected LXF MJPEG probe shape")
+  }
+  assert_true((dur - 0.08).abs() < 0.001)
+  let (info, frames) = lxf_decode_frames(lxf)
+  guard info is {
+    "format": "lxf",
+    "codec": "mjpeg",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuvj420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected LXF MJPEG info shape")
+  }
+  assert_eq(w.to_int(), 64)
+  assert_eq(h.to_int(), 48)
+  assert_eq(n.to_int(), 2)
+  assert_eq(frames.length(), 2)
+  assert_eq(frames[0].length(), 64 * 48 * 3 / 2)
+  assert_eq(md5_hex(frames[0]), "e30559f7ceb81d8161327738aa051437")
+  assert_eq(md5_hex(frames[1]), "e30559f7ceb81d8161327738aa051437")
+  for input in [b"", b"junk"] {
+    try
+      mjpeg_to_lxf(input)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected mjpeg_to_lxf rejection")
+    }
+  }
+}///|
+test "dv_to_lxf wraps raw DV frames as an LXF DV video track" {
+  let ntsc = dv_wire_test_frame(0)
+  let lxf = dv_to_lxf(ntsc + ntsc)
+  assert_true(lxf.has_prefix(b"LEITCH"))
+  guard probe_media(lxf) is Some(env) else {
+    fail("LXF DV probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"lxf\""))
+  assert_true(text.contains("\"codec_name\":\"dvvideo\""))
+  assert_true(text.contains("\"width\":720"))
+  assert_true(text.contains("\"height\":480"))
+  assert_true(text.contains("\"pix_fmt\":\"yuv411p\""))
+  assert_true(text.contains("\"r_frame_rate\":\"30000/1001\""))
+  guard env is { "probe": { "format": { "duration": Number(dv_dur, ..), .. }, .. }, .. } else {
+    fail("unexpected LXF DV probe shape")
+  }
+  assert_true((dv_dur - 2.0 * 1001.0 / 30000.0).abs() < 0.000001)
+  let (info, frames) = lxf_decode_frames(lxf)
+  guard info is {
+    "format": "lxf",
+    "codec": "dvvideo",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv411p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected LXF DV info shape")
+  }
+  assert_eq(w.to_int(), 720)
+  assert_eq(h.to_int(), 480)
+  assert_eq(n.to_int(), 2)
+  assert_eq(frames.length(), 2)
+  let fsize = 720 * 480 + 2 * 180 * 480
+  assert_eq(frames[0].length(), fsize)
+  assert_true(lxf_test_all_equal(frames[0], 128))
+  assert_true(lxf_test_all_equal(frames[1], 128))
+  let pal = dv_wire_test_frame(1)
+  let lxf_pal = dv_to_lxf(pal)
+  guard probe_media(lxf_pal) is Some(pal_env) else {
+    fail("LXF PAL DV probe returned none")
+  }
+  let pal_text = pal_env.stringify()
+  assert_true(pal_text.contains("\"height\":576"))
+  assert_true(pal_text.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(pal_text.contains("\"r_frame_rate\":\"25/1\""))
+  for bad in [b"", b"junk", ntsc + pal, ntsc[:ntsc.length() - 100].to_owned()] {
+    try
+      dv_to_lxf(bad)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected dv_to_lxf rejection")
+    }
+  }
+}///|
+fn lxf_test_pcm(frames : Int32, channels : Int32, bits : Int32) -> Bytes raise {
+  let samples : Array[Int32] = []
+  for i in 0..<frames {
+    for ch in 0..<channels {
+      let base = ((i * 37 + ch * 101) % 50000) - 25000
+      samples.push(if bits == 32 {
+        base * 256
+      } else if bits == 24 {
+        base * 16
+      } else {
+        base
+      })
+    }
+  }
+  acw_wav_from_samples(samples, bits, 48000, channels)
+}
+
+///|
+test "wav_video_to_lxf muxes synchronized audio with MJPEG and DV" {
+  let jpeg = @base64.decode(lxf_test_mjpeg_b64) catch {
+    _ => fail("invalid LXF MJPEG fixture base64")
+  }
+  let wav = lxf_test_pcm(3840, 2, 16)
+  let lxf = wav_video_to_lxf(wav, jpeg + jpeg)
+  assert_true(lxf.has_prefix(b"LEITCH"))
+  let (_, frames) = lxf_decode_frames(lxf)
+  assert_eq(frames.length(), 2)
+  assert_eq(md5_hex(frames[0]), "e30559f7ceb81d8161327738aa051437")
+  assert_eq(frames[1], frames[0])
+  assert_eq(lxf_audio_to_wav(lxf), wav)
+  guard probe_media(lxf) is Some(env) else {
+    fail("AV LXF MJPEG probe returned none")
+  }
+  assert_true(env.stringify().contains("\"codec_name\":\"mjpeg\""))
+  guard env is { "probe": { "format": { "duration": Number(mjpeg_dur, ..), .. }, .. }, .. } else {
+    fail("unexpected AV LXF MJPEG probe shape")
+  }
+  assert_true((mjpeg_dur - 0.08).abs() < 0.001)
+
+  let pal = dv_wire_test_frame(1)
+  let lxf_pal = wav_video_to_lxf(wav, pal + pal)
+  let (_, pal_frames) = lxf_decode_frames(lxf_pal)
+  assert_eq(pal_frames.length(), 2)
+  assert_true(lxf_test_all_equal(pal_frames[0], 128))
+  assert_eq(lxf_audio_to_wav(lxf_pal), wav)
+  guard probe_media(lxf_pal) is Some(pal_env) else {
+    fail("AV LXF PAL probe returned none")
+  }
+  assert_true(pal_env.stringify().contains("\"r_frame_rate\":\"25/1\""))
+  guard pal_env is {
+    "probe": { "format": { "duration": Number(pal_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("unexpected AV LXF PAL probe shape")
+  }
+  assert_true((pal_dur - 0.08).abs() < 0.001)
+
+  let ntsc = dv_wire_test_frame(0)
+  let ntsc_wav = lxf_test_pcm(8008, 2, 16)
+  let lxf_ntsc = wav_video_to_lxf(
+    ntsc_wav, ntsc + ntsc + ntsc + ntsc + ntsc,
+  )
+  let (_, ntsc_frames) = lxf_decode_frames(lxf_ntsc)
+  assert_eq(ntsc_frames.length(), 5)
+  assert_true(lxf_test_all_equal(ntsc_frames[4], 128))
+  assert_eq(lxf_audio_to_wav(lxf_ntsc), ntsc_wav)
+  guard probe_media(lxf_ntsc) is Some(ntsc_env) else {
+    fail("AV LXF NTSC probe returned none")
+  }
+  let ntsc_text = ntsc_env.stringify()
+  assert_true(ntsc_text.contains("\"r_frame_rate\":\"30000/1001\""))
+  guard ntsc_env is {
+    "probe": { "format": { "duration": Number(ntsc_dur, ..), .. }, .. },
+    ..
+  } else {
+    fail("unexpected AV LXF NTSC probe shape")
+  }
+  assert_true((ntsc_dur - 5.0 * 1001.0 / 30000.0).abs() < 0.0001)
+
+  for bad_video in [b"", b"junk"] {
+    try
+      wav_video_to_lxf(wav, bad_video)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected wav_video_to_lxf bad-video rejection")
+    }
+  }
+  try
+    wav_video_to_lxf(b"junk", jpeg + jpeg)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected wav_video_to_lxf bad-wav rejection")
+  }
+  try
+    mjpeg_to_lxf(pal)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected mjpeg_to_lxf DV rejection")
+  }
+  try
+    dv_to_lxf(jpeg)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected dv_to_lxf JPEG rejection")
+  }
+}

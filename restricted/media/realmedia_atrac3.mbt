@@ -332,3 +332,142 @@ pub fn realmedia_atrac3_to_wav(data : Bytes) -> Bytes raise {
     raw,
   )
 }
+
+///|
+/// Decode the RealAudio 14.4 (`lpcJ`) audio stream of a RealMedia `.rm`/`.RMF`
+/// file (version-4 `.ra` header) to signed 16-bit mono WAV.
+pub fn realmedia_ra144_to_wav(data : Bytes) -> Bytes raise {
+  guard data.length() >= 8 && data[0:4] == b".RMF"[:] else {
+    fail("restricted: expected a RealMedia .RMF file")
+  }
+  let tag_size = rm_u32be(data, 4)
+  guard tag_size >= 8 && tag_size <= data.length() else {
+    fail("restricted: invalid RealMedia file header size")
+  }
+  let mut pos = tag_size
+  let mut stream_number = -1
+  let mut sample_rate = 0
+  let mut channels = 0
+  let mut codec_ok = false
+  let mut data_start = -1
+  let mut data_ver = 0
+  while pos + 10 <= data.length() {
+    let chunk_start = pos
+    let tag = rm_u32le(data, pos)
+    let size = rm_u32be(data, pos + 4)
+    let ver = rm_u16(data, pos + 8)
+    guard size >= 10 && (ver == 0 || ver == 2) else {
+      fail("restricted: invalid RealMedia chunk header")
+    }
+    pos += 10
+    if tag == rm_tag("MDPR") {
+      let bound = chunk_start + size
+      guard bound <= data.length() && pos + 30 <= bound else {
+        fail("restricted: truncated RealMedia MDPR chunk")
+      }
+      let sn = rm_u16(data, pos)
+      pos += 30
+      pos = rm_str8(data, pos)
+      pos = rm_str8(data, pos)
+      guard pos + 4 <= bound else {
+        fail("restricted: truncated RealMedia MDPR codec data")
+      }
+      let codec_size = rm_u32be(data, pos)
+      pos += 4
+      guard codec_size >= 0 && pos + 4 <= bound else {
+        fail("restricted: invalid RealMedia MDPR codec data size")
+      }
+      if rm_u32be(data, pos) == 0x2E7261FD {
+        pos += 4
+        guard pos + 2 <= bound else {
+          fail("restricted: truncated RealMedia audio header")
+        }
+        let audio_ver = rm_u16(data, pos)
+        pos += 2
+        guard audio_ver == 4 else {
+          fail(
+            "restricted: unsupported RealMedia audio header version \{audio_ver}",
+          )
+        }
+        guard pos + 16 <= bound else {
+          fail("restricted: truncated RealMedia audio header")
+        }
+        pos += 16
+        guard pos + 2 + 4 + 4 + 4 + 4 + 2 * 4 + 2 + 4 + 2 <= bound else {
+          fail("restricted: truncated RealMedia audio header")
+        }
+        pos += 2 // flavor
+        pos += 4 // coded frame size
+        pos += 4
+        pos += 4 // bytes per minute
+        pos += 4
+        pos += 2 // sub_packet_h
+        pos += 2 // block align
+        pos += 2 // sub_packet_size
+        pos += 2
+        let rate = rm_u16(data, pos)
+        pos += 2
+        pos += 4
+        let ch = rm_u16(data, pos)
+        pos += 2
+        guard pos < bound else {
+          fail("restricted: truncated RealMedia audio codec name")
+        }
+        let deint_start = pos
+        pos = rm_str8(data, pos)
+        guard data[deint_start + 1:pos] == b"Int0"[:] else {
+          fail("restricted: unsupported RealMedia interleaver")
+        }
+        let tag_start = pos
+        pos = rm_str8(data, pos)
+        if data[tag_start + 1:pos] == b"lpcJ"[:] {
+          stream_number = sn
+          sample_rate = rate
+          channels = ch
+          codec_ok = true
+        }
+        pos = bound
+      } else {
+        pos = bound
+      }
+    } else if tag == rm_tag("DATA") {
+      data_start = chunk_start
+      data_ver = ver
+      break
+    } else {
+      guard chunk_start + size <= data.length() else {
+        fail("restricted: truncated RealMedia chunk")
+      }
+      pos = chunk_start + size
+    }
+  }
+  guard data_start >= 0 else {
+    fail("restricted: RealMedia file has no DATA chunk")
+  }
+  guard codec_ok && stream_number >= 0 && sample_rate > 0 && channels == 1 else {
+    fail("restricted: RealMedia file has no supported RealAudio 14.4 stream")
+  }
+  let header = if data_ver == 0 { 18 } else { 30 }
+  let mut p = data_start + header
+  guard p <= data.length() else {
+    fail("restricted: truncated RealMedia DATA header")
+  }
+  let raw : Array[Byte] = []
+  while p + 12 <= data.length() {
+    let len = rm_u16(data, p + 2)
+    guard len >= 12 && p + len <= data.length() else {
+      break
+    }
+    let stream = rm_u16(data, p + 4)
+    if stream == stream_number {
+      for i in 12..<len {
+        raw.push(data[p + i])
+      }
+    }
+    p += len
+  }
+  guard !raw.is_empty() else {
+    fail("restricted: RealMedia file has no RealAudio 14.4 packets")
+  }
+  ra144_to_wav(Bytes::from_array(raw), sample_rate)
+}

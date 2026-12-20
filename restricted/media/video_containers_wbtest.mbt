@@ -1632,3 +1632,138 @@ test "png_to_mkv and mkv_to_png round-trip concatenated PNG streams" {
     _ => fail("expected png_to_mkv zero duration rejection")
   }
 }
+
+///|
+fn vc_be_uint(data : Bytes, start : Int, end : Int) -> Int64 {
+  let mut v = 0L
+  for i in start..<end {
+    v = (v << 8) | data[i].to_int64()
+  }
+  v
+}
+
+///|
+test "Matroska video writer emits SeekHead and Cues for keyframes" {
+  let events : Array[@format_encode.MkvVideoEvent] = []
+  for i in 0..<64 {
+    events.push({
+      pts_ms: i.to_int64() * 40L,
+      data: b"x",
+      keyframe: i % 16 == 0,
+    })
+  }
+  let doc = @format_encode.mkv_video_document(
+    "V_MJPEG",
+    b"",
+    16,
+    16,
+    events,
+    default_duration_ns=40000000UL,
+  )
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < doc.length() {
+    let (id, ds, size, unknown) = mkv_read_header(doc, pos, doc.length())
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { doc.length() } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else { fail("unknown-size element before Segment") }
+    pos = ds + size.to_int()
+  }
+  assert_true(seg_start >= 0)
+  let seek_entries : Array[(Int64, Int64)] = []
+  let cluster_positions : Array[Int64] = []
+  let cue_points : Array[(Int64, Int64)] = []
+  let mut info_pos = -1L
+  let mut tracks_pos = -1L
+  let mut cues_pos = -1L
+  let mut p = seg_start
+  while p < seg_end {
+    let (id, ds, size, unknown) = mkv_read_header(doc, p, seg_end)
+    guard !unknown else { fail("unknown-size segment child") }
+    let e = ds + size.to_int()
+    let rel = (p - seg_start).to_int64()
+    if id == 0x1549A966U {
+      info_pos = rel
+    } else if id == 0x1654AE6BU {
+      tracks_pos = rel
+    } else if id == 0x1C53BB6BU {
+      cues_pos = rel
+      let mut q = ds
+      while q < e {
+        let (cid, cds, csize, cunk) = mkv_read_header(doc, q, e)
+        guard !cunk else { fail("unknown-size cue") }
+        let ce = cds + csize.to_int()
+        if cid == 0xBBU {
+          let mut r = cds
+          let mut time = 0L
+          let mut cpos = 0L
+          while r < ce {
+            let (fid, fds, fsize, funk) = mkv_read_header(doc, r, ce)
+            guard !funk else { fail("unknown-size cuepoint") }
+            let fe = fds + fsize.to_int()
+            if fid == 0xB3U {
+              time = vc_be_uint(doc, fds, fe)
+            } else if fid == 0xB7U {
+              let mut t = fds
+              while t < fe {
+                let (gid, gds, gsize, gunk) = mkv_read_header(doc, t, fe)
+                guard !gunk else { fail("unknown-size cue track") }
+                let ge = gds + gsize.to_int()
+                if gid == 0xF1U {
+                  cpos = vc_be_uint(doc, gds, ge)
+                }
+                t = ge
+              }
+            }
+            r = fe
+          }
+          cue_points.push((time, cpos))
+        }
+        q = ce
+      }
+    } else if id == 0x114D9B74U {
+      let mut q = ds
+      while q < e {
+        let (cid, cds, csize, cunk) = mkv_read_header(doc, q, e)
+        guard !cunk else { fail("unknown-size seek entry") }
+        let ce = cds + csize.to_int()
+        if cid == 0x4DBBU {
+          let mut r = cds
+          let mut sid = -1L
+          let mut spos = -1L
+          while r < ce {
+            let (fid, fds, fsize, funk) = mkv_read_header(doc, r, ce)
+            guard !funk else { fail("unknown-size seek field") }
+            let fe = fds + fsize.to_int()
+            if fid == 0x53ABU {
+              sid = vc_be_uint(doc, fds, fe)
+            } else if fid == 0x53ACU {
+              spos = vc_be_uint(doc, fds, fe)
+            }
+            r = fe
+          }
+          seek_entries.push((sid, spos))
+        }
+        q = ce
+      }
+    } else if id == 0x1F43B675U {
+      cluster_positions.push(rel)
+    }
+    p = e
+  }
+  assert_eq(cluster_positions.length(), 2)
+  assert_eq(cue_points.length(), 4)
+  assert_eq(cue_points[0], (0L, cluster_positions[0]))
+  assert_eq(cue_points[1], (640L, cluster_positions[0]))
+  assert_eq(cue_points[2], (1280L, cluster_positions[1]))
+  assert_eq(cue_points[3], (1920L, cluster_positions[1]))
+  assert_eq(seek_entries, [
+    (0x1549A966L, info_pos),
+    (0x1654AE6BL, tracks_pos),
+    (0x1C53BB6BL, cues_pos),
+  ])
+}

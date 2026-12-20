@@ -167,11 +167,11 @@ pub fn wav_to_adpcm_wav(
 }
 
 ///|
-/// Decode an ADPCM RIFF/WAVE file (`adpcm_ima_wav` 0x0011, `adpcm_ms`
-/// 0x0002, `adpcm_yamaha` 0x0020, `adpcm_ima_oki` 0x0010/0x0017,
-/// `adpcm_ct` 0x0200, `adpcm_ima_dk4` 0x0061 or `adpcm_ima_dk3` 0x0062,
-/// mono or stereo) to a signed 16-bit PCM WAV. The fact chunk, when present,
-/// trims the zero padding of the final block.
+/// Decode an ADPCM or Xan DPCM RIFF/WAVE file (`adpcm_ima_wav` 0x0011,
+/// `adpcm_ms` 0x0002, `adpcm_yamaha` 0x0020, `adpcm_ima_oki` 0x0010/0x0017,
+/// `adpcm_ct` 0x0200, `adpcm_ima_dk4` 0x0061, `adpcm_ima_dk3` 0x0062 or
+/// `xan_dpcm` 0x594a, mono or stereo) to a signed 16-bit PCM WAV. The fact
+/// chunk, when present, trims the zero padding of the final block.
 pub fn adpcm_wav_to_wav(data : Bytes) -> Bytes raise {
   let u16 = (off : Int32) => data[off].to_int() | (data[off + 1].to_int() << 8)
   let u32 = (off : Int32) => u16(off) | (u16(off + 2) << 16)
@@ -183,6 +183,7 @@ pub fn adpcm_wav_to_wav(data : Bytes) -> Bytes raise {
   let mut channels = 0
   let mut rate = 0
   let mut block_align = 0
+  let mut byte_rate = 0
   let mut bits = 0
   let mut extra : Bytes = b""
   let mut have_fmt = false
@@ -200,6 +201,7 @@ pub fn adpcm_wav_to_wav(data : Bytes) -> Bytes raise {
       tag = u16(fp)
       channels = u16(fp + 2)
       rate = u32(fp + 4)
+      byte_rate = u32(fp + 8)
       block_align = u16(fp + 12)
       bits = u16(fp + 14)
       if size >= 18 {
@@ -229,14 +231,36 @@ pub fn adpcm_wav_to_wav(data : Bytes) -> Bytes raise {
     0x0061 => "adpcm_ima_dk4"
     0x0062 => "adpcm_ima_dk3"
     0x0200 => "adpcm_ct"
+    0x594a => "xan_dpcm"
     _ => fail("restricted: unsupported ADPCM WAV format tag \{tag}")
   }
-  guard channels >= 1 && channels <= 2 && rate > 0 && block_align > 0 else {
+  guard channels >= 1 && channels <= 2 && rate > 0 && (block_align > 0 || tag == 0x594a) else {
     fail("restricted: invalid ADPCM WAV stream parameters")
   }
   let raw = match payload {
     Some(value) => value
     None => fail("restricted: WAV is missing a data chunk")
+  }
+  if tag == 0x594a {
+    let mut packet_size = @format_shared.wav_pcm_default_packet_size(
+      block_align, codec, rate, channels, byte_rate * 8,
+    )
+    if packet_size < 0 {
+      packet_size = 4096
+    }
+    let samples : Array[Int32] = []
+    let mut at = 0
+    while at < raw.length() {
+      let end = (at + packet_size).min(raw.length())
+      samples.append(
+        require(@audio_decode.decode_xan_dpcm(raw[at:end], channels)),
+      )
+      at = end
+    }
+    guard !samples.is_empty() else {
+      fail("restricted: Xan DPCM WAV has no packets")
+    }
+    return acw_wav_from_samples(samples, 16, rate, channels)
   }
   let codec_bits = if codec == "adpcm_ima_wav" { bits } else { 4 }
   let decoder = require(
@@ -854,4 +878,30 @@ pub fn wav_to_mov_pcm(data : Bytes) -> Bytes raise {
   @format_encode.mp4_pcm_document(
     format, channels, rate, frame_bytes, total_frames, payload,
   )
+}
+
+///|
+/// Encode an 8000 Hz mono integer PCM WAV as a RealMedia `.rm` file with a
+/// RealAudio 14.4 (`lpcJ`, 20-byte frames of 160 samples) audio stream.
+pub fn wav_to_rm(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 8000 else {
+    fail(
+      "restricted: RealAudio 14.4 encoding needs an 8000 Hz mono integer PCM WAV",
+    )
+  }
+  let pcm = telem_to_s16(samples, bits)
+  guard !pcm.is_empty() else {
+    fail("restricted: RealMedia input has no samples")
+  }
+  let raw = @audio_encode.ra144_encode(pcm)
+  let muxer = require(
+    @format_encode.rm_audio_muxer_new_tag(b"lpcJ", 8000, 1, 8000, 160),
+  )
+  let mut pos = 0
+  while pos < raw.length() {
+    require(muxer.write_packet(raw[pos:pos + 20].to_owned()))
+    pos += 20
+  }
+  muxer.finish()
 }

@@ -743,3 +743,242 @@ test "additional pcm containers: probe covers w64/ircam/sox/sphere/wve/avr/mmf/s
     None => ()
   }
 }
+///|
+test "LXF audio writing round trips planar PCM" {
+  for (bits, channels) in [(16, 2), (24, 2), (32, 4), (16, 8), (16, 16)] {
+    let frames = 200
+    let samples : Array[Int32] = []
+    for i in 0..<frames {
+      for ch in 0..<channels {
+        let base = ((i * 37 + ch * 101) % 50000) - 25000
+        samples.push(if bits == 32 {
+          base * 256
+        } else if bits == 24 {
+          base * 16
+        } else {
+          base
+        })
+      }
+    }
+    let wav = acw_wav_from_samples(samples, bits, 48000, channels)
+    let lxf = wav_to_lxf(wav)
+    let back = lxf_audio_to_wav(lxf)
+    assert_eq(back, wav)
+  }
+  let rejected : Array[Bytes] = [
+    acw_wav_from_samples([0, 0, 0, 0], 16, 44100, 2),
+    acw_wav_from_samples([0, 0, 0, 0], 16, 48000, 1),
+    acw_wav_from_samples([0, 0, 0, 0], 8, 48000, 2),
+    acw_wav_from_samples([], 16, 48000, 2),
+  ]
+  for wav in rejected {
+    let mut failed = false
+    let _ = wav_to_lxf(wav) catch {
+      _ => {
+        failed = true
+        b""
+      }
+    }
+    assert_true(failed)
+  }
+}///|
+test "FLV audio writing and reading round trips MP3 and ADPCM" {
+  let frames = 4000
+  let samples : Array[Int32] = []
+  for i in 0..<frames {
+    let left = ((i * 41) % 20000) - 10000
+    let right = ((i * 29) % 16000) - 8000
+    samples.push(left)
+    samples.push(right)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 2)
+  let mp3 = wav_to_mp3(wav, 128000)
+  let expected_mp3 = mpeg_audio_to_wav(mp3)
+  let flv = wav_to_flv(wav, 128000)
+  assert_eq(flv_audio_to_wav(flv), expected_mp3)
+  let flv_adpcm = wav_to_flv_adpcm(wav)
+  let expected_adpcm = swf_audio_to_wav(wav_to_swf_adpcm(wav, false))
+  assert_eq(flv_audio_to_wav(flv_adpcm), expected_adpcm)
+  let wav48 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mut rejected = false
+  let _ = wav_to_flv_adpcm(wav48) catch {
+    _ => {
+      rejected = true
+      b""
+    }
+  }
+  assert_true(rejected)
+  for bad in [b"", b"FLV", flv[:flv.length() - 3].to_owned()] {
+    let mut failed = false
+    let _ = flv_audio_to_wav(bad) catch {
+      _ => {
+        failed = true
+        b""
+      }
+    }
+    assert_true(failed)
+  }
+}///|
+test "S/PDIF MPEG burst decodes through the MPEG audio path" {
+  let samples : Array[Int32] = []
+  for i in 0..<2000 {
+    samples.push(((i * 37) % 16000) - 8000)
+    samples.push(((i * 23) % 12000) - 6000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 44100, 2)
+  let mp3 = wav_to_mp3(wav, 128000)
+  let track = require(@format_shared.av_mp3_open(mp3))
+  let first = track.frames[0]
+  let start = first.pos.to_int()
+  let frame = mp3[start:start + first.size].to_owned()
+  let even_size = (first.size + 1) & -2
+  let arr : Array[Byte] = Array::make(even_size, b'\x00')
+  for i, byte in frame {
+    arr[i] = byte
+  }
+  let coded_bytes = Bytes::from_array(arr)
+  let coded = @format_shared.spdif_swap_words(coded_bytes[:], even_size)
+  let period = 4608
+  let burst : Array[Byte] = [
+    b'\x72', b'\xf8', b'\x1f', b'\x4e', b'\x05', b'\x00',
+  ]
+  let length_code = first.size * 8
+  burst.push((length_code & 0xff).to_byte())
+  burst.push(((length_code >> 8) & 0xff).to_byte())
+  for byte in coded {
+    burst.push(byte)
+  }
+  while burst.length() < period {
+    burst.push(0)
+  }
+  assert_eq(
+    spdif_to_wav(Bytes::from_array(burst)),
+    mpeg_audio_to_wav(frame),
+  )
+  let mut failed = false
+  let _ = spdif_to_wav(b"junk") catch {
+    _ => {
+      failed = true
+      b""
+    }
+  }
+  assert_true(failed)
+}
+
+///|
+fn pc_le16(out : Array[Byte], v : Int) -> Unit {
+  out.push((v & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+}
+
+///|
+fn pc_le32(out : Array[Byte], v : Int) -> Unit {
+  out.push((v & 0xff).to_byte())
+  out.push(((v >> 8) & 0xff).to_byte())
+  out.push(((v >> 16) & 0xff).to_byte())
+  out.push(((v >> 24) & 0xff).to_byte())
+}
+
+///|
+fn pc_tag(out : Array[Byte], tag : String) -> Unit {
+  for c in tag {
+    out.push(c.to_int().to_byte())
+  }
+}
+
+///|
+test "pcm containers: VOC Sound Blaster Pro ADPCM matches FFmpeg" {
+  let fixtures : Array[(String, Int32, Int32, String, String)] = [
+    (
+      "adpcm_sbpro_2", 1, 33,
+      "Q3JlYXRpdmUgVm9pY2UgRmlsZRoaABQBHxEBBwAAgwPA/xehzAUFAABub3RlAAIEAABC8QCXAA==",
+      "7e9c5817f6875b41a6f7495b3792ecf4",
+    ),
+    (
+      "adpcm_sbpro_3", 1, 25,
+      "Q3JlYXRpdmUgVm9pY2UgRmlsZRoaABQBHxEBBwAAgwLA/xehzAUFAABub3RlAAIEAABC8QCXAA==",
+      "f040f699421160cc092af29f06f06489",
+    ),
+    (
+      "adpcm_sbpro_4", 2, 9,
+      "Q3JlYXRpdmUgVm9pY2UgRmlsZRoaABQBHxEIBAAAgMEBAQEIAACDAcAQ/xehzAUFAABub3RlAAIEAABC8QCXAA==",
+      "c08a9c4060d9d2f6b09e8689c7b35e55",
+    ),
+  ]
+  for (codec, channels, count, b64, hash) in fixtures {
+    let file = @base64.decode(b64) catch {
+      _ => fail("invalid SBPro VOC fixture \{codec}")
+    }
+    let wav = voc_to_wav(file)
+    let (ch, rate, bits, fmt, payload) = pc_aenc_wav_data(wav)
+    assert_eq(ch, channels, msg=codec)
+    assert_eq(rate, 8000, msg=codec)
+    assert_eq(bits, 16, msg=codec)
+    assert_eq(fmt, 1, msg=codec)
+    assert_eq(payload.length(), count * channels * 2, msg=codec)
+    assert_eq(md5_hex(payload), hash, msg=codec)
+  }
+}
+
+///|
+test "pcm containers: Xan DPCM WAV uses packet predictor boundaries" {
+  for (channels, hash) in [
+    (1, "4888de29968a062f481ceaf22c53cdfd"),
+    (2, "3529c8936e70a90d4afe912f86075b88"),
+  ] {
+    let file : Array[Byte] = []
+    let size = 4112 * channels
+    pc_tag(file, "RIFF")
+    pc_le32(file, 38 + size)
+    pc_tag(file, "WAVE")
+    pc_tag(file, "fmt ")
+    pc_le32(file, 18)
+    pc_le16(file, 0x594a)
+    pc_le16(file, channels)
+    pc_le32(file, 22050)
+    pc_le32(file, 22050 * channels)
+    pc_le16(file, channels)
+    pc_le16(file, 8)
+    pc_le16(file, 0)
+    pc_tag(file, "data")
+    pc_le32(file, size)
+    for i in 0..<size {
+      file.push(((i * 73) ^ (i >> 3)).to_byte())
+    }
+    let wav = adpcm_wav_to_wav(Bytes::from_array(file))
+    let (ch, rate, bits, fmt, payload) = pc_aenc_wav_data(wav)
+    assert_eq(ch, channels)
+    assert_eq(rate, 22050)
+    assert_eq(bits, 16)
+    assert_eq(fmt, 1)
+    assert_eq(payload.length(), 4106 * channels * 2)
+    assert_eq(md5_hex(payload), hash)
+  }
+  // A packet without room for predictors is rejected rather than padded.
+  let bad : Array[Byte] = []
+  pc_tag(bad, "RIFF")
+  pc_le32(bad, 42)
+  pc_tag(bad, "WAVE")
+  pc_tag(bad, "fmt ")
+  pc_le32(bad, 18)
+  pc_le16(bad, 0x594a)
+  pc_le16(bad, 2)
+  pc_le32(bad, 22050)
+  pc_le32(bad, 44100)
+  pc_le16(bad, 2)
+  pc_le16(bad, 8)
+  pc_le16(bad, 0)
+  pc_tag(bad, "data")
+  pc_le32(bad, 4)
+  for b in [1, 2, 3, 4] {
+    bad.push(b.to_byte())
+  }
+  let mut rejected = false
+  let _ = adpcm_wav_to_wav(Bytes::from_array(bad)) catch {
+    _ => {
+      rejected = true
+      b""
+    }
+  }
+  assert_true(rejected)
+}

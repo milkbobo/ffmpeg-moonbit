@@ -44,11 +44,21 @@ fn audio_probe(
   rate : Int32,
   channels : Int32,
   frames : Int64,
+  tags~ : Array[(String, String)] = [],
 ) -> String {
-  let format : Json = {
-    "format_name": format_name,
-    "nb_streams": 1,
-    "duration": frames.to_double() / rate.to_double(),
+  let format : Json = if tags.is_empty() {
+    {
+      "format_name": format_name,
+      "nb_streams": 1,
+      "duration": frames.to_double() / rate.to_double(),
+    }
+  } else {
+    {
+      "format_name": format_name,
+      "nb_streams": 1,
+      "duration": frames.to_double() / rate.to_double(),
+      "tags": @media.tags_json(tags),
+    }
   }
   let stream : Json = {
     "index": 0,
@@ -71,14 +81,17 @@ pub fn ff_probe(data : String) -> String {
   let bytes = media_bytes(data)
   if bytes.has_prefix(@format_shared.w64_guid_riff) {
     return match @format_decode.w64_pcm_open(bytes) {
-      Ok(track) =>
+      Ok(track) => {
+        let tags = @media.w64_read_tags(bytes) catch { _ => [] }
         audio_probe(
           "w64",
           track.codec,
           track.sample_rate,
           track.channels,
           track.total_samples,
+          tags=tags,
         )
+      }
       Err(error) => media_error("DECODE_ERROR", error)
     }
   }
@@ -86,12 +99,14 @@ pub fn ff_probe(data : String) -> String {
     Ok(wave) => {
       let frames = wave.samples.length() /
         (wave.channels * (wave.bits_per_sample / 8))
+      let tags = @media.wav_probe_tags(bytes) catch { _ => [] }
       audio_probe(
         "wav",
         wav_integer_codec(wave.bits_per_sample),
         wave.sample_rate,
         wave.channels,
         frames.to_int64(),
+        tags=tags,
       )
     }
     Err(error) => {
@@ -204,27 +219,6 @@ pub fn ff_encode_wav(
 }
 
 ///|
-fn wav_sample_s16(samples : BytesView, offset : Int32, width : Int32) -> Int32 {
-  if width == 1 {
-    return (samples[offset].to_int() - 128) << 8
-  }
-  let high = samples[offset + width - 2].to_int() |
-    (samples[offset + width - 1].to_int() << 8)
-  let signed = high << 16 >> 16
-  if width == 2 {
-    return signed
-  }
-  let round_byte = samples[offset + width - 3].to_int()
-  let tail_nonzero = width == 4 && samples[offset] != 0
-  if round_byte > 128 ||
-    (round_byte == 128 && (tail_nonzero || (signed & 1) != 0)) {
-    (signed + 1).min(32767)
-  } else {
-    signed
-  }
-}
-
-///|
 /// Convert integer PCM RIFF/WAVE to a 16-bit WAV at the source rate.
 #export_name("ff_decode_audio")
 pub fn ff_decode_audio(data : String, rate : Int32) -> String {
@@ -239,19 +233,7 @@ pub fn ff_decode_audio(data : String, rate : Int32) -> String {
   }
   let width = wave.bits_per_sample / 8
   let count = wave.samples.length() / width
-  guard count <= (0x7fffffff - 44) / 2 else {
-    return media_error("DECODE_ERROR", "WAV exceeds RIFF capacity")
-  }
-  let pcm = if width == 2 {
-    wave.samples
-  } else {
-    Bytes::makei(count * 2, i => {
-      let sample = wav_sample_s16(wave.samples, i / 2 * width, width)
-      (sample >> (i % 2 * 8)).to_byte()
-    })[:]
-  }
-  let data = match
-    @wav_encode.pcm_wav_write({ ..wave, samples: pcm, bits_per_sample: 16, }) {
+  let data = match @media.pcm_wave_to_wav16(wave) {
     Ok(value) => value
     Err(error) => return media_error("DECODE_ERROR", error)
   }
@@ -1163,7 +1145,16 @@ pub fn ff_wav_to_swf(
   tool_output(@media.wav_to_swf(media_bytes(data), bit_rate, avm2 != 0)) catch {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
-}///|
+}
+
+///|
+#export_name("ff_wav_to_lxf")
+pub fn ff_wav_to_lxf(data : String) -> String {
+  tool_output(@media.wav_to_lxf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_ircam_to_wav")
 pub fn ff_ircam_to_wav(data : String) -> String {
   tool_output(@media.ircam_to_wav(media_bytes(data))) catch {
@@ -1280,6 +1271,20 @@ pub fn ff_oma_to_wav(data : String) -> String {
 pub fn ff_realmedia_atrac3_to_wav(data : String) -> String {
   tool_output(@media.realmedia_atrac3_to_wav(media_bytes(data))) catch {
     error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_realmedia_ra144_to_wav")
+pub fn ff_realmedia_ra144_to_wav(data : String) -> String {
+  tool_output(@media.realmedia_ra144_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_rm")
+pub fn ff_wav_to_rm(data : String) -> String {
+  tool_output(@media.wav_to_rm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
 ///|
@@ -1487,6 +1492,50 @@ pub fn ff_flac_set_tags(data : String, tags_text : String) -> String {
 }
 
 ///|
+#export_name("ff_mp3_set_tags")
+pub fn ff_mp3_set_tags(data : String, tags_text : String) -> String {
+  let tags = tags_nul_parse(tags_text) catch {
+    error => return media_error("ENCODE_ERROR", error.to_string())
+  }
+  tool_output(@media.mp3_set_tags(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_mp3_set_id3v1")
+pub fn ff_mp3_set_id3v1(data : String, tags_text : String) -> String {
+  let tags = tags_nul_parse(tags_text) catch {
+    error => return media_error("ENCODE_ERROR", error.to_string())
+  }
+  tool_output(@media.mp3_set_id3v1(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_mkv_add_tags")
+pub fn ff_mkv_add_tags(data : String, tags_text : String) -> String {
+  let tags = tags_nul_parse(tags_text) catch {
+    error => return media_error("ENCODE_ERROR", error.to_string())
+  }
+  tool_output(@media.mkv_add_tags(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_mkv_set_tags")
+pub fn ff_mkv_set_tags(data : String, tags_text : String) -> String {
+  let tags = tags_nul_parse(tags_text) catch {
+    error => return media_error("ENCODE_ERROR", error.to_string())
+  }
+  tool_output(@media.mkv_set_tags(media_bytes(data), tags)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
 fn tags_nul_parse(text : String) -> Array[(String, String)] raise {
   let out : Array[(String, String)] = []
   if text != "" {
@@ -1554,6 +1603,57 @@ pub fn ff_wav_set_tags(
       ("encoded_by", encoded_by),
       ("timecode", timecode),
     ]),
+  ) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_read_bext")
+pub fn ff_wav_read_bext(data : String) -> String {
+  let bext = @media.wav_read_bext(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  let value : Json = match bext {
+    Some(b) => @media.wav_bext_json(b)
+    None => null
+  }
+  let result : Json = { "ok": true, "bext": value }
+  result.stringify()
+}
+
+///|
+#export_name("ff_wav_set_bext")
+pub fn ff_wav_set_bext(
+  data : String,
+  description : String,
+  originator : String,
+  originator_reference : String,
+  origination_date : String,
+  origination_time : String,
+  time_reference : String,
+  umid : String,
+  coding_history : String,
+  remove : Int32,
+) -> String {
+  let bytes = media_bytes(data)
+  if remove != 0 {
+    return tool_output(@media.wav_remove_bext(bytes)) catch {
+      error => media_error("ENCODE_ERROR", error.to_string())
+    }
+  }
+  tool_output(
+    @media.wav_set_bext_strings(
+      bytes,
+      description,
+      originator,
+      originator_reference,
+      origination_date,
+      origination_time,
+      time_reference,
+      umid,
+      coding_history,
+    ),
   ) catch {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
@@ -1654,9 +1754,73 @@ fn tags_output(tags : Array[(String, String)]) -> String {
 }
 
 ///|
+#export_name("ff_w64_set_tags")
+pub fn ff_w64_set_tags(
+  data : String,
+  title : String,
+  artist : String,
+  album : String,
+  comment : String,
+  date : String,
+  genre : String,
+  copyright : String,
+  language : String,
+  track : String,
+  encoder : String,
+  encoded_by : String,
+  timecode : String,
+) -> String {
+  tool_output(
+    @media.w64_set_tags(media_bytes(data), [
+      ("title", title),
+      ("artist", artist),
+      ("album", album),
+      ("comment", comment),
+      ("date", date),
+      ("genre", genre),
+      ("copyright", copyright),
+      ("language", language),
+      ("track", track),
+      ("encoder", encoder),
+      ("encoded_by", encoded_by),
+      ("timecode", timecode),
+    ]),
+  ) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_w64_read_tags")
+pub fn ff_w64_read_tags(data : String) -> String {
+  let tags = @media.w64_read_tags(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  tags_output(tags)
+}
+
+///|
 #export_name("ff_wav_read_tags")
 pub fn ff_wav_read_tags(data : String) -> String {
   let tags = @media.wav_read_tags(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  tags_output(tags)
+}
+
+///|
+#export_name("ff_mp3_read_tags")
+pub fn ff_mp3_read_tags(data : String) -> String {
+  let tags = @media.mp3_read_tags(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  tags_output(tags)
+}
+
+///|
+#export_name("ff_mp3_read_id3v1")
+pub fn ff_mp3_read_id3v1(data : String) -> String {
+  let tags = @media.mp3_read_id3v1(media_bytes(data)) catch {
     error => return media_error("DECODE_ERROR", error.to_string())
   }
   tags_output(tags)
@@ -1669,7 +1833,18 @@ pub fn ff_flac_read_tags(data : String) -> String {
     error => return media_error("DECODE_ERROR", error.to_string())
   }
   tags_output(tags)
-}///|
+}
+
+///|
+#export_name("ff_mkv_read_tags")
+pub fn ff_mkv_read_tags(data : String) -> String {
+  let tags = @media.mkv_read_tags(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  tags_output(tags)
+}
+
+///|
 #export_name("ff_wav_to_swf_adpcm")
 pub fn ff_wav_to_swf_adpcm(data : String, avm2 : Int32) -> String {
   tool_output(@media.wav_to_swf_adpcm(media_bytes(data), avm2 != 0)) catch {
@@ -1960,6 +2135,27 @@ pub fn ff_mkv_to_mjpeg(data : String) -> String {
 #export_name("ff_mjpeg_to_mkv")
 pub fn ff_mjpeg_to_mkv(data : String, frame_duration_ms : Int) -> String {
   tool_output(@media.mjpeg_to_mkv(media_bytes(data), frame_duration_ms)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_mjpeg_to_lxf")
+pub fn ff_mjpeg_to_lxf(data : String) -> String {
+  tool_output(@media.mjpeg_to_lxf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_dv_to_lxf")
+pub fn ff_dv_to_lxf(data : String) -> String {
+  tool_output(@media.dv_to_lxf(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_video_to_lxf")
+pub fn ff_wav_video_to_lxf(data : String, video : String) -> String {
+  tool_output(@media.wav_video_to_lxf(media_bytes(data), media_bytes(video))) catch {
     error => media_error("ENCODE_ERROR", error.to_string())
   }
 }
@@ -2363,5 +2559,59 @@ pub fn ff_mov_gsm_to_raw(data : String) -> String {
 pub fn ff_mkv_alac_to_m4a(data : String) -> String {
   tool_output(@media.mkv_alac_to_m4a(media_bytes(data))) catch {
     error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_mxf_primer_tags")
+pub fn ff_mxf_primer_tags() -> String {
+  let result : Json = { "ok": true, "tags": @media.mxf_primer_tags() }
+  result.stringify()
+}
+
+///|
+#export_name("ff_mxf_metadata")
+pub fn ff_mxf_metadata(data : String) -> String {
+  let metadata = @media.mxf_metadata(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  let result : Json = { "ok": true, "metadata": metadata }
+  result.stringify()
+}
+
+///|
+#export_name("ff_mxf_to_wav")
+pub fn ff_mxf_to_wav(data : String) -> String {
+  tool_output(@media.mxf_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_wav_to_flv")
+pub fn ff_wav_to_flv(data : String, bit_rate : Int32) -> String {
+  tool_output(@media.wav_to_flv(media_bytes(data), bit_rate)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_wav_to_flv_adpcm")
+pub fn ff_wav_to_flv_adpcm(data : String) -> String {
+  tool_output(@media.wav_to_flv_adpcm(media_bytes(data))) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+
+///|
+#export_name("ff_flv_audio_to_wav")
+pub fn ff_flv_audio_to_wav(data : String) -> String {
+  tool_output(@media.flv_audio_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
+  }
+}///|
+#export_name("ff_spdif_to_wav")
+pub fn ff_spdif_to_wav(data : String) -> String {
+  tool_output(@media.spdif_to_wav(media_bytes(data))) catch {
+    error => media_error("DECODE_ERROR", error.to_string())
   }
 }

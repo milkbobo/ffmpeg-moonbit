@@ -386,3 +386,178 @@ pub fn flv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   }
   (info, frames)
 }
+///|
+fn flv_audio_rate_code(sample_rate : Int32) -> Int32? {
+  match sample_rate {
+    5512 => Some(0)
+    11025 => Some(1)
+    22050 => Some(2)
+    44100 => Some(3)
+    _ => None
+  }
+}
+
+///|
+fn flv_mp3_rate_code(sample_rate : Int32) -> Int32? {
+  match sample_rate {
+    48000 | 44100 => Some(3)
+    22050 => Some(2)
+    11025 => Some(1)
+    _ => None
+  }
+}
+
+///|
+fn flv_audio_prefix(format : Int32, rate_code : Int32, channels : Int32) -> Bytes {
+  let flags = (format << 4) |
+    (rate_code << 2) |
+    0x02 |
+    (if channels == 2 { 1 } else { 0 })
+  Bytes::from_array([flags.to_byte()])
+}
+
+///|
+/// Encode a mono/stereo integer PCM WAV as an audio-only FLV carrying MP3.
+/// Supports 11025, 22050, 44100 and 48000 Hz; the encoder constants match
+/// `wav_to_mp3`.
+pub fn wav_to_flv(data : Bytes, bit_rate : Int32) -> Bytes raise {
+  guard bit_rate > 0 else {
+    fail("restricted: FLV MP3 bit rate must be positive")
+  }
+  let encoded = wav_to_mp3(data, bit_rate)
+  let track = require(@format_shared.av_mp3_open(encoded))
+  guard track.channels == 1 || track.channels == 2 else {
+    fail("restricted: FLV MP3 audio requires mono or stereo")
+  }
+  guard !track.frames.is_empty() else {
+    fail("restricted: MP3 stream has no frames")
+  }
+  let rate_code = match flv_mp3_rate_code(track.sample_rate) {
+    Some(value) => value
+    None => fail("restricted: FLV MP3 requires 11025, 22050, 44100 or 48000 Hz")
+  }
+  let prefix = flv_audio_prefix(2, rate_code, track.channels)
+  let out = @format_encode.flv_audio_header.to_array()
+  let rate = track.sample_rate.to_int64()
+  for frame in track.frames {
+    let start = frame.pos.to_int()
+    let pts = frame.pts * 1000L / rate
+    require(
+      @format_encode.flv_write_audio_tag(
+        out,
+        pts,
+        prefix,
+        encoded[start:start + frame.size],
+      ),
+    )
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Encode a mono/stereo integer PCM WAV as an audio-only FLV carrying 4-bit
+/// Flash ADPCM (4096 samples per channel per packet, final packet padded).
+/// Supports 5512, 11025, 22050 and 44100 Hz.
+pub fn wav_to_flv_adpcm(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: FLV ADPCM audio requires mono or stereo")
+  }
+  let rate_code = match flv_audio_rate_code(rate) {
+    Some(value) => value
+    None => fail("restricted: FLV ADPCM requires 5512, 11025, 22050 or 44100 Hz")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let packets = require(@audio_encode.encode_swf_adpcm(pcm[:], channels))
+  let prefix = flv_audio_prefix(1, rate_code, channels)
+  let out = @format_encode.flv_audio_header.to_array()
+  let rate64 = rate.to_int64()
+  for i, packet in packets {
+    let timestamp = (i.to_int64() * 4096000L + rate64 / 2L) / rate64
+    require(@format_encode.flv_write_audio_tag(out, timestamp, prefix, packet[:]))
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Decode one audio track of an FLV file to a WAV. Supported audio codecs are
+/// MP3 (sound format 2) and Flash ADPCM (format 1); other formats raise an
+/// error. All audio tags must keep the same format and channel count.
+pub fn flv_audio_to_wav(data : Bytes) -> Bytes raise {
+  guard data.length() >= 13 &&
+    data[0:3] == b"FLV"[:] &&
+    data[3].to_int() == 1 else {
+    fail("restricted: expected an FLV version 1 file")
+  }
+  let header_size = flv_be32(data, 5)
+  guard header_size >= 9 && header_size + 4 <= data.length() else {
+    fail("restricted: invalid FLV header size")
+  }
+  let mut pos = header_size + 4
+  let mut format = -1
+  let mut channels = 0
+  let mut rate = 0
+  let mut audio_tags = 0
+  let mp3_chunks : Array[Byte] = []
+  let adpcm : Array[Int32] = []
+  while pos + 11 <= data.length() {
+    let tag_type = data[pos].to_int()
+    let data_size = flv_be24(data, pos + 1)
+    let payload = pos + 11
+    guard data_size >= 0 &&
+      payload <= data.length() &&
+      data_size <= data.length() - payload - 4 else {
+      fail("restricted: truncated FLV tag")
+    }
+    let previous_size = flv_be32(data, payload + data_size)
+    guard previous_size == 11 + data_size else {
+      fail("restricted: invalid FLV previous tag size")
+    }
+    if tag_type == 8 && data_size >= 1 {
+      let flags = data[payload].to_int()
+      let tag_format = (flags >> 4) & 0x0F
+      let rate_code = (flags >> 2) & 0x03
+      let tag_channels = if (flags & 1) != 0 { 2 } else { 1 }
+      guard tag_format == 2 || tag_format == 1 else {
+        fail("restricted: unsupported FLV audio codec \{tag_format}")
+      }
+      let tag_rate = match rate_code {
+        0 => 5512
+        1 => 11025
+        2 => 22050
+        _ => 44100
+      }
+      if format < 0 {
+        format = tag_format
+        channels = tag_channels
+        rate = tag_rate
+      } else {
+        guard tag_format == format &&
+          tag_channels == channels &&
+          (tag_format == 2 || tag_rate == rate) else {
+          fail("restricted: changing FLV audio format")
+        }
+      }
+      let body = data[payload + 1:payload + data_size].to_owned()
+      if tag_format == 2 {
+        for byte in body {
+          mp3_chunks.push(byte)
+        }
+      } else {
+        adpcm.append(require(@audio_decode.decode_swf_adpcm(body, channels)))
+      }
+      audio_tags += 1
+    }
+    pos = payload + data_size + 4
+  }
+  guard audio_tags > 0 else {
+    fail("restricted: FLV file has no audio tags")
+  }
+  if format == 2 {
+    guard mp3_chunks.length() > 0 else { fail("restricted: FLV MP3 stream is empty") }
+    mpeg_audio_to_wav(Bytes::from_array(mp3_chunks))
+  } else {
+    guard adpcm.length() > 0 else { fail("restricted: FLV ADPCM stream is empty") }
+    acw_wav_from_samples(adpcm, 16, rate, channels)
+  }
+}

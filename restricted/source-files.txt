@@ -177,6 +177,7 @@ restricted/format_decode/mmf_audio.mbt
 restricted/format_decode/moon.pkg
 restricted/format_decode/musepack.mbt
 restricted/format_decode/musepack8.mbt
+restricted/format_decode/mxf_demux.mbt
 restricted/format_decode/ogg.mbt
 restricted/format_decode/ogg_flac.mbt
 restricted/format_decode/ogg_speex.mbt
@@ -242,6 +243,7 @@ restricted/format_shared/byte_io.mbt
 restricted/format_shared/codec_tags.mbt
 restricted/format_shared/flac_tags.mbt
 restricted/format_shared/format_helpers.mbt
+restricted/format_shared/id3v1_tags.mbt
 restricted/format_shared/id3v2_tags.mbt
 restricted/format_shared/media_type.mbt
 restricted/format_shared/moon.pkg
@@ -540,3 +542,8 @@ restricted/media/dds_wbtest.mbt
 restricted/media/mov_audio_probe_wbtest.mbt
 restricted/media/mov_mjpeg_wbtest.mbt
 restricted/media/avi_mjpeg_wbtest.mbt
+restricted/audio_encode/ra144_encode.mbt
+restricted/audio_encode/ra144_encode_wbtest.mbt
+restricted/format_encode/mkv_tags_write.mbt
+restricted/media/mxf_media.mbt
+restricted/media/mxf_media_wbtest.mbt

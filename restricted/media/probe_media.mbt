@@ -445,15 +445,170 @@ fn mov_probe_audio_codec(
 }
 
 ///|
+fn probe_mkv_metadata_key(name : String) -> String {
+  if name == "LEAD_PERFORMER" {
+    "performer"
+  } else if name == "PART_NUMBER" {
+    "track"
+  } else {
+    name
+  }
+}
+
+///|
+fn probe_mkv_parse_simpletag(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  targeted : Bool,
+  out : Array[(String, String)],
+) -> Unit raise {
+  let mut p = start
+  let mut name : String? = None
+  let mut value : String? = None
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska SimpleTag child")
+    }
+    let e = ds + size.to_int()
+    if id == 0x45A3U {
+      name = Some(mkv_read_string(data, ds, e))
+    } else if id == 0x4487U {
+      value = Some(mkv_read_string(data, ds, e))
+    } else if id == 0x67C8U {
+      probe_mkv_parse_simpletag(data, ds, e, targeted, out)
+    }
+    match (name, value) {
+      (Some(key), Some(text)) => {
+        if !targeted {
+          out.push((probe_mkv_metadata_key(key), text))
+        }
+        name = None
+        value = None
+      }
+      _ => ()
+    }
+    p = e
+  }
+}
+
+///|
+fn probe_mkv_parse_tag(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  out : Array[(String, String)],
+) -> Unit raise {
+  let mut p = start
+  let mut targeted = false
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Tag child")
+    }
+    let e = ds + size.to_int()
+    if id == 0x63C0U {
+      let mut q = ds
+      while q < e {
+        let (tid, tds, tsize, tunk) = mkv_read_header(data, q, e)
+        guard !tunk else {
+          fail("restricted: unknown-size Matroska Targets child")
+        }
+        let te = tds + tsize.to_int()
+        if tid == 0x63C5U || tid == 0x63C4U || tid == 0x63C6U {
+          if te > tds && mkv_read_uint(data, tds, te) != 0 {
+            targeted = true
+          }
+        }
+        q = te
+      }
+    } else if id == 0x67C8U {
+      probe_mkv_parse_simpletag(data, ds, e, targeted, out)
+    }
+    p = e
+  }
+}
+
+///|
+fn probe_mkv_parse_tags(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  out : Array[(String, String)],
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Tags child")
+    }
+    let e = ds + size.to_int()
+    if id == 0x7373U {
+      probe_mkv_parse_tag(data, ds, e, out)
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_read_probe_tags(data : Bytes) -> Array[(String, String)] raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else {
+      fail("restricted: unknown-size element before Segment")
+    }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else { fail("restricted: Matroska file has no Segment") }
+  let out : Array[(String, String)] = []
+  let dummy_frames : Array[(Int, Bytes)] = []
+  let mut p = seg_start
+  while p < seg_end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    if id == 0x1254C367U {
+      guard !unknown else { fail("restricted: unknown-size Matroska Tags") }
+      let e = ds + size.to_int()
+      probe_mkv_parse_tags(data, ds, e, out)
+      p = e
+    } else if id == 0x1F43B675U {
+      if unknown {
+        p = mkv_parse_unknown_cluster(data, ds, seg_end, dummy_frames)
+      } else {
+        p = ds + size.to_int()
+      }
+    } else {
+      guard !unknown else {
+        fail("restricted: unknown-size Matroska segment child")
+      }
+      p = ds + size.to_int()
+    }
+  }
+  out
+}
+
+///|
 pub fn probe_media(bytes : Bytes) -> Json? {
   if bytes.length() >= 4 &&
     bytes[0] == b'\x1a' &&
     bytes[1] == b'\x45' &&
     bytes[2] == b'\xdf' &&
     bytes[3] == b'\xa3' {
+    let mkv_tags : Array[(String, String)] = mkv_read_probe_tags(bytes) catch {
+      _ => []
+    }
     let (track, frames) = mkv_audio_track_and_frames(bytes) catch {
       _ => match probe_mkv_video(bytes) {
-        Some(env) => return Some(env)
+        Some(env) => return Some(probe_envelope_add_tags(env, mkv_tags))
         None => return None
       }
     }
@@ -461,7 +616,7 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       Some(name) => name
       None =>
         match probe_mkv_video(bytes) {
-          Some(env) => return Some(env)
+          Some(env) => return Some(probe_envelope_add_tags(env, mkv_tags))
           None => return None
         }
     }
@@ -481,14 +636,67 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       }
     }
     return Some(
-      probe_audio_envelope_seconds(
-        "matroska,webm",
-        codec,
-        track.sample_rate.to_int(),
-        track.channels.to_int(),
-        duration,
+      probe_envelope_add_tags(
+        probe_audio_envelope_seconds(
+          "matroska,webm",
+          codec,
+          track.sample_rate.to_int(),
+          track.channels.to_int(),
+          duration,
+        ),
+        mkv_tags,
       ),
     )
+  }
+  if bytes.length() >= 12 &&
+    bytes.has_prefix(b"RIFF") &&
+    bytes[8:12] == b"WAVE" {
+    match @wav.pcm_wav_read(bytes) {
+      Ok(wave) => {
+        let frames = wave.samples.length() /
+          (wave.channels * (wave.bits_per_sample / 8))
+        let codec = match wave.bits_per_sample {
+          8 => "pcm_u8"
+          16 => "pcm_s16le"
+          24 => "pcm_s24le"
+          _ => "pcm_s32le"
+        }
+        let tags = wav_probe_tags(bytes) catch { _ => [] }
+        return Some(
+          probe_audio_envelope_with_tags(
+            "wav",
+            codec,
+            wave.sample_rate,
+            wave.channels,
+            frames.to_int64(),
+            tags,
+          ),
+        )
+      }
+      Err(_) => ()
+    }
+  }
+  if bytes.has_prefix(@format_shared.w64_guid_riff) {
+    match @format_decode.w64_pcm_open(bytes) {
+      Ok(track) => {
+        let tags : Array[(String, String)] = match
+          @format_decode.w64_read_tags(bytes) {
+          Ok(tags) => tags
+          Err(_) => []
+        }
+        return Some(
+          probe_audio_envelope_with_tags(
+            "w64",
+            track.codec,
+            track.sample_rate,
+            track.channels,
+            track.total_samples,
+            tags,
+          ),
+        )
+      }
+      Err(_) => ()
+    }
   }
   if bytes.has_prefix(b"caff") {
     let caf = caf_parse(bytes) catch { _ => return None }
@@ -912,7 +1120,6 @@ pub fn probe_media(bytes : Bytes) -> Json? {
     ("epaf", b => @format_decode.av_epaf_open(b)),
     ("svx", b => @format_decode.av_svx_open(b)),
     ("qoa", b => @format_decode.av_qoa_open(b)),
-    ("w64", b => @format_decode.w64_pcm_open(b)),
     ("ircam", b => @format_decode.ircam_open(b)),
     ("sox", b => @format_decode.sox_open(b)),
     ("nistsphere", b => @format_decode.sphere_open(b)),
@@ -943,8 +1150,20 @@ pub fn probe_media(bytes : Bytes) -> Json? {
   }
   match @format_decode.av_flac_open(bytes) {
     Ok(demux) => {
+      let tags : Array[(String, String)] = match
+        @format_shared.flac_read_tags(bytes) {
+        Ok(tags) => tags
+        Err(_) => []
+      }
       return Some(
-        probe_audio_envelope("flac", "flac", demux.sample_rate, demux.channels, demux.total_samples),
+        probe_audio_envelope_with_tags(
+          "flac",
+          "flac",
+          demux.sample_rate,
+          demux.channels,
+          demux.total_samples,
+          tags,
+        ),
       )
     }
     Err(_) => ()
@@ -1350,6 +1569,48 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       )
     }
     Err(_) => ()
+  }
+  if @format_decode.av_mxf_probe(bytes) > 0 {
+    match @format_decode.av_mxf_open(bytes) {
+      Ok(demux) => {
+        let streams = mxf_streams_json(demux)
+        return Some(
+          {
+            "ok": true,
+            "probe": {
+              "format": mxf_format_json(demux),
+              "streams": Json::array(streams),
+            },
+          },
+        )
+      }
+      Err(_) => ()
+    }
+  }
+  let has_id3 = bytes.length() >= 3 &&
+    bytes[0] == b'I' &&
+    bytes[1] == b'D' &&
+    bytes[2] == b'3'
+  let has_mpeg_sync = bytes.length() >= 4 &&
+    bytes[0].to_int() == 0xFF &&
+    (bytes[1].to_int() & 0xE0) == 0xE0
+  if has_id3 || has_mpeg_sync {
+    match @format_shared.av_mp3_open(bytes) {
+      Ok(track) => {
+        let tags = mp3_read_tags(bytes) catch { _ => [] }
+        return Some(
+          probe_audio_envelope_with_tags(
+            "mp3",
+            track.codec,
+            track.sample_rate,
+            track.channels,
+            track.total_samples,
+            tags,
+          ),
+        )
+      }
+      Err(_) => ()
+    }
   }
   None
 }

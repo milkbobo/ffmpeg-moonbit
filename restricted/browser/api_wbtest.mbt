@@ -15,15 +15,6 @@ test "restricted browser WAV path preserves the wire format" {
 }
 
 ///|
-test "restricted browser PCM quantization rounds to nearest even" {
-  assert_eq(wav_sample_s16(b"\x00"[:], 0, 1), -32768)
-  assert_eq(wav_sample_s16(b"\x80\x00\x00"[:], 0, 3), 0)
-  assert_eq(wav_sample_s16(b"\x80\x01\x00"[:], 0, 3), 2)
-  assert_eq(wav_sample_s16(b"\x01\x80\x00\x00"[:], 0, 4), 1)
-  assert_eq(wav_sample_s16(b"\xff\xff\x7f"[:], 0, 3), 32767)
-}
-
-///|
 test "restricted browser probes and decodes QOI" {
   let payload = b"\x0c\x22\x38"
   let response = ff_encode_image(media_string(payload), "qoi", "rgb24", 1, 1, 85, "", 72, "", 1, "")
