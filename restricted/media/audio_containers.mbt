@@ -1015,6 +1015,15 @@ pub fn aiff_pcm_to_mov(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Encode the PCM track of an AIFF or AIFF-C file as an audio-only Matroska
+/// PCM document (`A_PCM/INT/LIT` for integer tracks, `A_PCM/FLOAT/IEEE` for
+/// float tracks), preserving sample values. Compressed AIFC codecs and
+/// G.711 are rejected.
+pub fn aiff_pcm_to_mkv(data : Bytes) -> Bytes raise {
+  wav_to_mkv_pcm(aiff_pcm_wav(data))
+}
+
+///|
 /// Extract the Apple IMA4 (`ima4`) track of an AIFF-C file as a complete
 /// QuickTime MOV file without re-encoding: each 34-bytes-per-channel AIFF-C
 /// IMA4 block becomes one `ima4` sample and the AIFF-C block count sets the
