@@ -891,6 +891,14 @@ pub fn caf_pcm_to_mov(data : Bytes) -> Bytes raise {
 pub fn caf_pcm_to_aiff(data : Bytes) -> Bytes raise {
   wav_to_aiff(caf_pcm_to_wav(data))
 }
+
+///|
+/// Encode the linear PCM (`lpcm`) track of a CAF file as an audio-only
+/// Matroska PCM document (`A_PCM/INT/LIT` for integer tracks,
+/// `A_PCM/FLOAT/IEEE` for float tracks), preserving sample values.
+pub fn caf_pcm_to_mkv(data : Bytes) -> Bytes raise {
+  wav_to_mkv_pcm(caf_pcm_to_wav(data))
+}
 ///|
 /// Extract the Apple IMA4 (`ima4`) track of a CAF file as an AIFF-C `ima4`
 /// file without re-encoding: each 34-bytes-per-channel CAF packet is copied

@@ -4740,3 +4740,63 @@ test "AIFF/AIFC PCM extraction to Matroska" {
     _ => fail("expected empty AIFF to be rejected")
   }
 }
+///|
+test "CAF LPCM encoding to Matroska" {
+  let samples : Array[Int32] = Array::makei(2400 * 2, i => {
+    let phase = (i * 37 + 11) % 12000
+    phase - 6000
+  })
+  for bits in [8, 16, 24, 32] {
+    let wav = acw_wav_from_samples(samples, bits, 48000, 2)
+    let mkv = caf_pcm_to_mkv(wav_to_caf_pcm(wav))
+    assert_eq(mkv, wav_to_mkv_pcm(wav))
+    assert_eq(mkv_pcm_to_wav(mkv), wav)
+  }
+  let wav16 = acw_wav_from_samples(samples, 16, 48000, 2)
+  let mkv16 = caf_pcm_to_mkv(wav_to_caf_pcm(wav16))
+  guard probe_media(mkv16) is Some(env) else { fail("CAF PCM MKV probe none") }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"sample_rate\":48000"))
+  assert_true(text.contains("\"channels\":2"))
+  let f32pat = b"\x00\x00\x00\x00\x00\x00\x00\x3f\x00\x00\x80\xbf\x00\x00\x80\x3f"
+  let f32bytes : Array[Byte] = []
+  for _ in 0..<50 {
+    f32bytes.append(f32pat.to_array())
+  }
+  let wav32 = acw_float_wav_from_bits(Bytes::from_array(f32bytes), false, 44100, 1)
+  let mkv32 = caf_pcm_to_mkv(wav_to_caf_pcm(wav32))
+  assert_eq(mkv32, wav_to_mkv_pcm(wav32))
+  assert_eq(mkv_pcm_to_wav(mkv32), wav32)
+  let f64pat = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xe0\x3f\x00\x00\x00\x00\x00\x00\xf0\xbf\x00\x00\x00\x00\x00\x00\xf0\x3f"
+  let f64bytes : Array[Byte] = []
+  for _ in 0..<25 {
+    f64bytes.append(f64pat.to_array())
+  }
+  let wav64 = acw_float64_wav_from_bits(Bytes::from_array(f64bytes), false, 44100, 1)
+  let mkv64 = caf_pcm_to_mkv(wav_to_caf_pcm(wav64))
+  assert_eq(mkv64, wav_to_mkv_pcm(wav64))
+  assert_eq(mkv_pcm_to_wav(mkv64), wav64)
+  let ima4Caf = wav_to_caf_ima4(wav16)
+  let alacCaf = wav_to_caf_alac(wav16)
+  try caf_pcm_to_mkv(ima4Caf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected IMA4 CAF to be rejected by CAF PCM MKV encoding")
+  }
+  try caf_pcm_to_mkv(alacCaf) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected ALAC CAF to be rejected by CAF PCM MKV encoding")
+  }
+  try caf_pcm_to_mkv(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected junk CAF to be rejected")
+  }
+  try caf_pcm_to_mkv(b"") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty CAF to be rejected")
+  }
+}
