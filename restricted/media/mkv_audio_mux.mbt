@@ -507,11 +507,7 @@ pub fn wav_to_mkv_pcm(data : Bytes) -> Bytes raise {
       mkv_pcm_document("A_PCM/FLOAT/IEEE", channels, rate, bits, payload)
     }
     None => {
-      let (channels, rate, bits, samples) = telem_wav_samples(data)
-      guard bits == 8 || bits == 16 || bits == 24 || bits == 32 else {
-        fail("restricted: Matroska PCM needs an 8/16/24/32-bit integer WAV")
-      }
-      let payload = acw_encode_samples_le(samples, bits)
+      let (channels, rate, bits, payload) = telem_wav_payload(data)
       mkv_pcm_document("A_PCM/INT/LIT", channels, rate, bits, payload)
     }
   }

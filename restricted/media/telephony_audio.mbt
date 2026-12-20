@@ -5,10 +5,10 @@
 
 ///|
 /// WAV reader for integer PCM (plain PCM or WAVE_FORMAT_EXTENSIBLE with the
-/// PCM subformat). Returns `(channels, rate, bits, signed samples)`.
-fn telem_wav_samples(
+/// PCM subformat). Returns the stream parameters and raw PCM payload.
+fn telem_wav_payload(
   data : Bytes,
-) -> (Int32, Int32, Int32, Array[Int32]) raise {
+) -> (Int32, Int32, Int32, Bytes) raise {
   let u16 = (off : Int32) => data[off].to_int() | (data[off + 1].to_int() << 8)
   let u32 = (off : Int32) => u16(off) | (u16(off + 2) << 16)
   guard data.length() >= 12 && data[0:4] == b"RIFF"[:] && data[8:12] == b"WAVE"[:] else {
@@ -22,10 +22,10 @@ fn telem_wav_samples(
   let mut block_align = 0
   let mut have_fmt = false
   let mut payload : Bytes? = None
-  while pos + 8 <= data.length() {
+  while pos <= data.length() - 8 {
     let id = data[pos:pos + 4]
     let size = u32(pos + 4)
-    guard size >= 0 && pos + 8 + size <= data.length() else {
+    guard size >= 0 && size <= data.length() - pos - 8 else {
       fail("restricted: truncated WAV chunk")
     }
     if id == b"fmt "[:] {
@@ -50,7 +50,8 @@ fn telem_wav_samples(
     } else if id == b"data"[:] {
       payload = Some(data[pos + 8:pos + 8 + size].to_owned())
     }
-    pos += 8 + size + (size & 1)
+    pos += 8 + size
+    if pos < data.length() { pos += size & 1 }
   }
   guard have_fmt else { fail("restricted: WAV is missing a fmt chunk") }
   guard format == 1 else { fail("restricted: WAV is not integer PCM") }
@@ -66,6 +67,13 @@ fn telem_wav_samples(
     Some(value) => value
     None => fail("restricted: WAV is missing a data chunk")
   }
+  (channels, rate, bits, raw)
+}
+
+///|
+fn telem_wav_samples(data : Bytes) -> (Int32, Int32, Int32, Array[Int32]) raise {
+  let (channels, rate, bits, raw) = telem_wav_payload(data)
+  let width = bits / 8
   let out : Array[Int32] = []
   for i in 0..<(raw.length() / width) {
     let at = i * width

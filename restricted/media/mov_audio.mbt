@@ -355,17 +355,20 @@ fn mov_parse_stsc(
   guard start + 8 <= end else { fail("restricted: truncated MP4 stsc box") }
   let count = mov_be32(data, start + 4)
   guard count >= 0 && count <= 1024 * 1024 &&
-    start + 8 + count * 12 <= end else {
+    count <= (end - start - 8) / 12 else {
     fail("restricted: invalid MP4 stsc box")
   }
   let out : Array[(Int, Int, Int)] = []
   for i in 0..<count {
     let p = start + 8 + i * 12
-    out.push((
-      mov_be32(data, p),
-      mov_be32(data, p + 4),
-      mov_be32(data, p + 8),
-    ))
+    let first_chunk = mov_be32(data, p)
+    let samples_per_chunk = mov_be32(data, p + 4)
+    let description = mov_be32(data, p + 8)
+    guard samples_per_chunk > 0 && description == 1 &&
+      (if i == 0 { first_chunk == 1 } else { first_chunk > out[i - 1].0 }) else {
+      fail("restricted: invalid or unsupported MP4 sample-to-chunk entry")
+    }
+    out.push((first_chunk, samples_per_chunk, description))
   }
   out
 }
@@ -381,7 +384,7 @@ fn mov_parse_stco(
   let count = mov_be32(data, start + 4)
   let width = if wide { 8 } else { 4 }
   guard count >= 0 && count <= 16 * 1024 * 1024 &&
-    start + 8 + count * width <= end else {
+    count <= (end - start - 8) / width else {
     fail("restricted: invalid MP4 chunk offset box")
   }
   let out : Array[Int] = []
