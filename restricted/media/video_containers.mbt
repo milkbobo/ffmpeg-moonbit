@@ -151,6 +151,43 @@ pub fn ivf_decode(data : Bytes) -> (Json, Array[Bytes]) raise {
 }
 
 ///|
+pub fn dump_packets(data : Bytes, format : String) -> Json raise {
+  let stream = match format {
+    "ivf" => require(@format_decode.av_ivf_open(data))
+    "webm" => require(@format_decode.av_ivf_open(webm_to_ivf(data)))
+    other => fail("restricted: unsupported packet dump format \{other}")
+  }
+  let packets : Array[Json] = []
+  for index, packet in stream.packets {
+    packets.push({
+      "index": index,
+      "pts": packet.pts.to_string(),
+      "size": packet.data.length(),
+    })
+  }
+  {
+    "format": format,
+    "codec": stream.codec,
+    "time_base_num": stream.time_base_num,
+    "time_base_den": stream.time_base_den,
+    "packets": Json::array(packets),
+  }
+}
+
+///|
+pub fn remux(data : Bytes, route : String) -> Bytes raise {
+  match route {
+    "ivf-to-webm" => ivf_to_webm(data)
+    "webm-to-ivf" => webm_to_ivf(data)
+    "ogg-vorbis" => ogg_vorbis_remux(data, None)
+    "ogg-speex" => ogg_speex_remux(data, None)
+    "ogg-theora" => ogg_theora_remux(data, None)
+    "mpeg-to-lxf" => mpeg_to_lxf(data)
+    other => fail("restricted: unsupported remux route \{other}")
+  }
+}
+
+///|
 /// The codec name the IVF muxer takes, from a codec name or a fourcc. The
 /// comparison ignores case, so `"av1"`, `"AV1"`, `"AV01"` and `"av01"` all name
 /// AV1, and the `codec` or `fourcc` of `ivf_decode` can be fed back here.

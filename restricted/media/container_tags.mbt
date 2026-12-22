@@ -344,6 +344,75 @@ fn wav_bext_probe_pairs(
 }
 
 ///|
+/// Validate and normalize APEv2 tag entries for WavPack files. Keys must be
+/// 1-255 printable ASCII characters (`0x20`-`0x7E`) without `=` or NUL;
+/// values cannot contain NUL. Empty values are skipped.
+fn media_ape_tags_normalize(
+  tags : Array[(String, String)],
+  container : String,
+) -> Array[(String, String)] raise {
+  let normalized : Array[(String, String)] = []
+  for pair in tags {
+    let (key, value) = pair
+    if key.length() < 1 ||
+      key.length() > 255 ||
+      key.contains("=") ||
+      value.contains("\u{0}") {
+      fail("restricted: invalid \{container} tag key or value")
+    }
+    for i in 0..<key.length() {
+      let c = key[i].to_int()
+      if c < 0x20 || c > 0x7E {
+        fail("restricted: invalid \{container} tag key or value")
+      }
+    }
+    if value != "" {
+      normalized.push((key, value))
+    }
+  }
+  normalized
+}
+
+///|
+/// Read the trailing APEv2 tag of a WavPack `.wv` file as key/value pairs
+/// (keys keep the case stored in the tag, values are decoded as UTF-8).
+/// Files without an APEv2 tag return an empty list; non-WavPack or malformed
+/// input raises an error.
+pub fn wavpack_read_tags(data : Bytes) -> Array[(String, String)] raise {
+  let demux = require(@format_decode.av_wv_open(data))
+  demux.tags
+}
+
+///|
+/// Replace the trailing APEv2 tag of a WavPack `.wv` file with `tags`
+/// (keys: 1-255 printable ASCII characters without `=`; values UTF-8 without
+/// NUL; empty values are skipped). An empty list removes the tag, audio
+/// blocks and any ID3v1 trailer are preserved, and the input must be a valid
+/// WavPack stream.
+pub fn wavpack_set_tags(
+  data : Bytes,
+  tags : Array[(String, String)],
+) -> Bytes raise {
+  let normalized = media_ape_tags_normalize(tags, "WavPack")
+  match @format_decode.av_wv_open(data) {
+    Ok(_) => ()
+    Err(error) => fail(error)
+  }
+  let (tag_start, _) = @format_decode.av_ape_parse_tag(data)
+  let audio_end = if tag_start > 0L && tag_start <= data.length().to_int64() {
+    tag_start.to_int()
+  } else {
+    data.length()
+  }
+  let out : Array[Byte] = []
+  for i in 0..<audio_end {
+    out.push(data[i])
+  }
+  @format_encode.av_ape_write_tag(out, normalized)
+  Bytes::from_array(out)
+}
+
+///|
 /// WAV probe tags: the RIFF `LIST`/`INFO` pairs plus the `bext` fields under
 /// FFmpeg's metadata names (`comment`, `encoded_by`, `originator_reference`,
 /// `date`, `creation_time`, `time_reference`, `umid`, `coding_history`).

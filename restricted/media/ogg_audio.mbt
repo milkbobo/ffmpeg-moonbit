@@ -200,7 +200,7 @@ fn speex_planes_to_wav(
 /// carry only the remainder, so the last page granule equals the input frame
 /// count and decoding returns exactly that many frames (zero padding of the
 /// final block is not reported).
-pub fn wav_to_ogg_vorbis(data : Bytes) -> Bytes raise {
+pub fn wav_to_ogg_vorbis(data : Bytes, quality~ : Int32 = 8) -> Bytes raise {
   let wave = require(@wav.pcm_wav_read(data))
   guard wave.channels == 2 else {
     fail("restricted: the Vorbis encoder supports stereo input only")
@@ -211,7 +211,9 @@ pub fn wav_to_ogg_vorbis(data : Bytes) -> Bytes raise {
     wave.bits_per_sample == 32 else {
     fail("restricted: Vorbis encoding needs 8/16/24/32-bit integer PCM WAV")
   }
-  let encoder = require(@audio_encode.vorbis_encoder_new(wave.sample_rate, 2))
+  let encoder = require(
+    @audio_encode.vorbis_encoder_new(wave.sample_rate, 2, quality~),
+  )
   let block = encoder.frame_size
   guard block > 0 else { fail("restricted: invalid Vorbis frame size") }
   let samples = ogg_wav_pcm_to_i32(wave.samples, wave.bits_per_sample)

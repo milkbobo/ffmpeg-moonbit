@@ -5553,3 +5553,471 @@ test "mp3 ID3v1 tags read, write, replace, clear and probe" {
     _ => fail("expected NUL in ID3v1 value to be rejected")
   }
 }
+///|
+test "wavpack APEv2 tags read, write, replace, clear, probe and reject invalid input" {
+  let samples : Array[Int32] = []
+  for i in 0..<600 {
+    samples.push(((i * 131 + 7) % 16000) - 8000)
+  }
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let wv = wav_to_wavpack(wav)
+  assert_eq(wavpack_read_tags(wv).length(), 0)
+  guard probe_media(wv) is Some(plain_env) else {
+    fail("untagged WavPack probe returned none")
+  }
+  let plain_text = plain_env.stringify()
+  assert_true(plain_text.contains("\"format_name\":\"wv\""))
+  assert_true(!plain_text.contains("\"tags\":"))
+  let tagged = wavpack_set_tags(wv, [
+    ("Title", "Song"),
+    ("Artist", "Artist"),
+    ("Comment", "välue"),
+  ])
+  let tags = wavpack_read_tags(tagged)
+  assert_eq(tags.length(), 3)
+  assert_eq(tags[0].0, "Title")
+  assert_eq(tags[0].1, "Song")
+  assert_eq(tags[1].0, "Artist")
+  assert_eq(tags[1].1, "Artist")
+  assert_eq(tags[2].0, "Comment")
+  assert_eq(tags[2].1, "välue")
+  assert_eq(wavpack_to_wav(tagged), wavpack_to_wav(wv))
+  guard probe_media(tagged) is Some(env) else {
+    fail("tagged WavPack probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"tags\":{"))
+  assert_true(text.contains("\"Title\":\"Song\""))
+  assert_true(text.contains("\"Comment\":\"välue\""))
+  // Replace skips empty values; clearing removes the tag and restores bytes.
+  let replaced = wavpack_set_tags(tagged, [
+    ("Title", "New"),
+    ("Artist", ""),
+  ])
+  let relist = wavpack_read_tags(replaced)
+  assert_eq(relist.length(), 1)
+  assert_eq(relist[0].0, "Title")
+  assert_eq(relist[0].1, "New")
+  assert_eq(wavpack_to_wav(replaced), wavpack_to_wav(wv))
+  let cleared = wavpack_set_tags(replaced, [])
+  assert_eq(wavpack_read_tags(cleared).length(), 0)
+  assert_eq(cleared, wv)
+  // Encoding with tags matches encoding then tagging; an empty list is untagged.
+  let direct = wav_to_wavpack_tagged(wav, [("Title", "Song"), ("Artist", "Artist"), ("Comment", "välue")])
+  assert_eq(direct, tagged)
+  assert_eq(wav_to_wavpack_tagged(wav, []), wv)
+  // A trailing ID3v1 tag is preserved between the audio and the APEv2 tag.
+  let id3v1 : Array[Byte] = []
+  for c in "TAG" {
+    id3v1.push(c.to_int().to_byte())
+  }
+  for _ in 0..<125 {
+    id3v1.push(b'\x00')
+  }
+  let with_v1 : Array[Byte] = []
+  for b in wv {
+    with_v1.push(b)
+  }
+  for b in id3v1 {
+    with_v1.push(b)
+  }
+  let wv_v1 = Bytes::from_array(with_v1)
+  let tagged_v1 = wavpack_set_tags(wv_v1, [("Title", "V1")])
+  assert_eq(wavpack_read_tags(tagged_v1).length(), 1)
+  assert_eq(wavpack_to_wav(tagged_v1), wavpack_to_wav(wv))
+  let base = wv.length()
+  assert_eq(tagged_v1[base].to_int(), 'T'.to_int())
+  assert_eq(tagged_v1[base + 1].to_int(), 'A'.to_int())
+  assert_eq(tagged_v1[base + 2].to_int(), 'G'.to_int())
+  // Invalid keys, values and non-WavPack input are rejected.
+  try wavpack_set_tags(wv, [("bad key\u{7f}", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-printable APEv2 key to be rejected")
+  }
+  try wavpack_set_tags(wv, [("bad=key", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected '=' in APEv2 key to be rejected")
+  }
+  try wavpack_set_tags(wv, [("", "x")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected empty APEv2 key to be rejected")
+  }
+  try wavpack_set_tags(wv, [("title", "a\u{0}b")]) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected NUL in APEv2 value to be rejected")
+  }
+  try wavpack_set_tags(b"junk", []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-WavPack input to be rejected by wavpack_set_tags")
+  }
+  try wavpack_read_tags(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-WavPack input to be rejected by wavpack_read_tags")
+  }
+  try wavpack_set_tags(wv[:wv.length() - 4].to_owned(), []) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated WavPack input to be rejected")
+  }
+}
+
+///|
+test "probe WSD exposes playback_time and text metadata tags" {
+  let out : Array[Byte] = Array::make(0x800 + 64, b'\x00')
+  let put = fn(pos : Int32, text : String) {
+    for i in 0..<text.length() {
+      out[pos + i] = text[i].to_int().to_byte()
+    }
+  }
+  put(0, "1bit")
+  out[8] = b'\x10'
+  out[20] = b'\x00'
+  out[21] = b'\x00'
+  out[22] = b'\x00'
+  out[23] = b'\x80'
+  out[24] = b'\x00'
+  out[25] = b'\x00'
+  out[26] = b'\x08'
+  out[27] = b'\x00'
+  out[32] = b'\x00'
+  out[33] = b'\x02'
+  out[34] = b'\x01'
+  out[35] = b'\x00'
+  out[36] = b'\x01'
+  out[37] = b'\x58'
+  out[38] = b'\x90'
+  out[39] = b'\x00'
+  out[44] = b'\x02'
+  put(0x80, "My Title")
+  put(0x80 + 128 * 3, "My Artist")
+  for i in 0..<64 {
+    out[0x800 + i] = ((i * 37) & 0xff).to_byte()
+  }
+  let wsd = Bytes::from_array(out)
+  guard probe_media(wsd) is Some(env) else {
+    fail("WSD probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"wsd\""))
+  assert_true(text.contains("\"codec_name\":\"dsd_msbf\""))
+  assert_true(text.contains("\"playback_time\":\"00:01:02:00\""))
+  assert_true(text.contains("\"title\":\"My Title\""))
+  assert_true(text.contains("\"artist\":\"My Artist\""))
+}
+
+///|
+test "Matroska WMA v1/v2 A_MS/ACM mux, probe and decode" {
+  let samples : Array[Int32] = Array::makei(8192 * 2, i => ((i * 37) % 2000) - 1000)
+  let wav = acw_wav_from_samples(samples, 16, 44100, 2)
+  for version in [1, 2] {
+    let xwma = wav_to_wma(wav, version, 128000)
+    let mkv = xwma_to_mkv(xwma)
+    assert_true(mkv.has_prefix(b"\x1A\x45\xDF\xA3"))
+    assert_eq(mkv, wav_to_mkv_wma(wav, version, 128000))
+    assert_eq(mkv_wma_to_wav(mkv), xwma_to_wav(xwma))
+    guard probe_media(mkv) is Some(env) else {
+      fail("Matroska WMA probe returned none")
+    }
+    let text = env.stringify()
+    assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+    assert_true(
+      text.contains(
+        if version == 1 {
+          "\"codec_name\":\"wmav1\""
+        } else {
+          "\"codec_name\":\"wmav2\""
+        },
+      ),
+    )
+    assert_true(text.contains("\"sample_rate\":44100"))
+    assert_true(text.contains("\"channels\":2"))
+  }
+  try
+    mkv_wma_to_wav(b"junk")
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_wma_to_wav accepted junk")
+  }
+  try
+    wav_to_mkv_wma(wav, 3, 128000)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_wma accepted version 3")
+  }
+}
+
+///|
+test "Matroska A_MS/ACM G.711 and MS ADPCM mux, probe and decode" {
+  let samples : Array[Int32] = Array::makei(8192, i => ((i * 37) % 2000) - 1000)
+  let wav = acw_wav_from_samples(samples, 16, 8000, 1)
+  let alaw_mkv = wav_to_mkv_alaw(wav)
+  let mulaw_mkv = wav_to_mkv_mulaw(wav)
+  assert_true(alaw_mkv.has_prefix(b"\x1A\x45\xDF\xA3"))
+  assert_true(mulaw_mkv.has_prefix(b"\x1A\x45\xDF\xA3"))
+  assert_eq(
+    mkv_alaw_to_wav(alaw_mkv),
+    alaw_to_wav(wav_to_alaw(wav), 1, 8000),
+  )
+  assert_eq(
+    mkv_mulaw_to_wav(mulaw_mkv),
+    mulaw_to_wav(wav_to_mulaw(wav), 1, 8000),
+  )
+  for (mkv, codec) in [(alaw_mkv, "pcm_alaw"), (mulaw_mkv, "pcm_mulaw")] {
+    guard probe_media(mkv) is Some(env) else {
+      fail("Matroska G.711 probe returned none")
+    }
+    let text = env.stringify()
+    assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+    assert_true(text.contains("\"codec_name\":\"\{codec}\""))
+    assert_true(text.contains("\"sample_rate\":8000"))
+    assert_true(text.contains("\"channels\":1"))
+  }
+  let adpcm_mkv = wav_to_mkv_adpcm_ms(wav, 1024)
+  guard probe_media(adpcm_mkv) is Some(env) else {
+    fail("Matroska MS ADPCM probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"adpcm_ms\""))
+  assert_true(text.contains("\"sample_rate\":8000"))
+  let decoded = mkv_adpcm_ms_to_wav(adpcm_mkv)
+  guard @wav.pcm_wav_read(decoded) is Ok(wave) else {
+    fail("Matroska MS ADPCM decode is not PCM WAV")
+  }
+  assert_eq(wave.channels, 1)
+  assert_eq(wave.sample_rate, 8000)
+  assert_eq(wave.bits_per_sample, 16)
+  assert_eq(wave.samples.length() / 2, 5 * 2036)
+  try
+    mkv_alaw_to_wav(b"junk")
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_alaw_to_wav accepted junk")
+  }
+  try
+    mkv_mulaw_to_wav(alaw_mkv)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_mulaw_to_wav accepted an A-law track")
+  }
+  try
+    mkv_adpcm_ms_to_wav(mulaw_mkv)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_adpcm_ms_to_wav accepted a mu-law track")
+  }
+  try
+    wav_to_mkv_adpcm_ms(wav, 24)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_adpcm_ms accepted block size 24")
+  }
+}
+
+///|
+test "Matroska A_MS/ACM G.722, G.726, GSM and IMA ADPCM mux, probe and decode" {
+  let samples8 : Array[Int32] = Array::makei(8192, i => ((i * 37) % 2000) - 1000)
+  let samples16 : Array[Int32] = Array::makei(4096, i => ((i * 53) % 2000) - 1000)
+  let wav8 = acw_wav_from_samples(samples8, 16, 8000, 1)
+  let wav16 = acw_wav_from_samples(samples16, 16, 16000, 1)
+  let g722_mkv = wav_to_mkv_g722(wav16)
+  assert_true(g722_mkv.has_prefix(b"\x1A\x45\xDF\xA3"))
+  assert_eq(mkv_g722_to_wav(g722_mkv), g722_to_wav(wav_to_g722(wav16)))
+  mkv_test_probe_check(g722_mkv, "adpcm_g722", 16000, 1)
+  let g726_mkvs : Array[Bytes] = []
+  for bits in [2, 3, 4, 5] {
+    let mkv = wav_to_mkv_g726(wav8, bits)
+    assert_eq(
+      mkv_g726_to_wav(mkv),
+      g726_to_wav(wav_to_g726(wav8, bits, false), bits, 8000, false),
+    )
+    mkv_test_probe_check(mkv, "adpcm_g726", 8000, 1)
+    g726_mkvs.push(mkv)
+  }
+  let gsm_mkv = wav_to_mkv_gsm(wav8)
+  assert_eq(mkv_gsm_to_wav(gsm_mkv), gsm_to_wav(wav_to_gsm(wav8, true), 8000, true))
+  mkv_test_probe_check(gsm_mkv, "gsm_ms", 8000, 1)
+  let ima_mkv = wav_to_mkv_adpcm_ima(wav8, 1024)
+  mkv_test_probe_check(ima_mkv, "adpcm_ima_wav", 8000, 1)
+  let ima_dec = mkv_adpcm_ima_to_wav(ima_mkv)
+  guard @wav.pcm_wav_read(ima_dec) is Ok(wave) else {
+    fail("Matroska IMA ADPCM decode is not PCM WAV")
+  }
+  assert_eq(wave.channels, 1)
+  assert_eq(wave.sample_rate, 8000)
+  assert_eq(wave.bits_per_sample, 16)
+  assert_eq(wave.samples.length() / 2, 5 * 2041)
+  let ima_ref = adpcm_wav_to_wav(wav_to_adpcm_wav(wav8, "adpcm_ima_wav", 1024))
+  guard @wav.pcm_wav_read(ima_ref) is Ok(ref_wave) else {
+    fail("IMA ADPCM WAV decode failed")
+  }
+  for i in 0..<(ref_wave.samples.length() / 2) {
+    assert_eq(wave.samples[i * 2], ref_wave.samples[i * 2])
+    assert_eq(wave.samples[i * 2 + 1], ref_wave.samples[i * 2 + 1])
+  }
+  try
+    mkv_g722_to_wav(g726_mkvs[0])
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_g722_to_wav accepted a G.726 track")
+  }
+  try
+    mkv_g726_to_wav(gsm_mkv)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_g726_to_wav accepted a GSM track")
+  }
+  try
+    mkv_gsm_to_wav(ima_mkv)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_gsm_to_wav accepted an IMA ADPCM track")
+  }
+  try
+    mkv_adpcm_ima_to_wav(g722_mkv)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_adpcm_ima_to_wav accepted a G.722 track")
+  }
+  try
+    wav_to_mkv_g726(wav8, 6)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_g726 accepted bits 6")
+  }
+  try
+    wav_to_mkv_g722(wav8)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_g722 accepted an 8 kHz WAV")
+  }
+  try
+    wav_to_mkv_adpcm_ima(wav8, 24)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_adpcm_ima accepted block size 24")
+  }
+}
+
+///|
+fn mkv_test_probe_check(
+  mkv : Bytes,
+  codec : String,
+  rate : Int32,
+  channels : Int32,
+) -> Unit raise {
+  guard probe_media(mkv) is Some(env) else {
+    fail("Matroska telephony probe returned none")
+  }
+  let text = env.stringify()
+  assert_true(text.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text.contains("\"codec_name\":\"\{codec}\""))
+  assert_true(text.contains("\"sample_rate\":\{rate}"))
+  assert_true(text.contains("\"channels\":\{channels}"))
+}
+
+///|
+test "Matroska A_MS/ACM generic ADPCM variants mux, probe and decode" {
+  let mono_samples : Array[Int32] = Array::makei(8192, i => ((i * 37) % 2000) - 1000)
+  let wav_mono = acw_wav_from_samples(mono_samples, 16, 8000, 1)
+  let stereo_samples : Array[Int32] = Array::makei(4096 * 2, i => ((i * 53) % 2000) - 1000)
+  let wav_stereo = acw_wav_from_samples(stereo_samples, 16, 8000, 2)
+  for (codec, probe_name) in [
+    ("adpcm_yamaha", "adpcm_yamaha"),
+    ("adpcm_ima_oki", "adpcm_ima_oki"),
+    ("adpcm_ct", "adpcm_ct"),
+    ("adpcm_ima_dk4", "adpcm_ima_dk4"),
+  ] {
+    let mkv = wav_to_mkv_adpcm(wav_mono, codec, 1024)
+    assert_true(mkv.has_prefix(b"\x1A\x45\xDF\xA3"))
+    mkv_test_probe_check(mkv, probe_name, 8000, 1)
+    let decoded = mkv_adpcm_to_wav(mkv)
+    let reference = adpcm_wav_to_wav(wav_to_adpcm_wav(wav_mono, codec, 1024))
+    guard @wav.pcm_wav_read(decoded) is Ok(wave) else {
+      fail("Matroska ADPCM decode is not PCM WAV")
+    }
+    guard @wav.pcm_wav_read(reference) is Ok(base) else {
+      fail("ADPCM WAV decode failed")
+    }
+    assert_eq(wave.channels, 1)
+    assert_eq(wave.sample_rate, 8000)
+    assert_true(wave.samples.length() >= base.samples.length())
+    for i in 0..<base.samples.length() {
+      assert_eq(wave.samples[i], base.samples[i])
+    }
+  }
+  assert_eq(
+    wav_to_mkv_adpcm(wav_mono, "adpcm_ms", 1024),
+    wav_to_mkv_adpcm_ms(wav_mono, 1024),
+  )
+  assert_eq(
+    wav_to_mkv_adpcm(wav_mono, "adpcm_ima_wav", 1024),
+    wav_to_mkv_adpcm_ima(wav_mono, 1024),
+  )
+  let dk3_mkv = wav_to_mkv_adpcm(wav_stereo, "adpcm_ima_dk3", 1024)
+  mkv_test_probe_check(dk3_mkv, "adpcm_ima_dk3", 8000, 2)
+  let dk3_dec = mkv_adpcm_to_wav(dk3_mkv)
+  let dk3_ref = adpcm_wav_to_wav(
+    wav_to_adpcm_wav(wav_stereo, "adpcm_ima_dk3", 1024),
+  )
+  guard @wav.pcm_wav_read(dk3_dec) is Ok(wave3) else {
+    fail("Matroska DK3 decode is not PCM WAV")
+  }
+  guard @wav.pcm_wav_read(dk3_ref) is Ok(ref3) else {
+    fail("DK3 WAV decode failed")
+  }
+  assert_eq(wave3.channels, 2)
+  assert_eq(wave3.sample_rate, 8000)
+  assert_true(wave3.samples.length() >= ref3.samples.length())
+  for i in 0..<ref3.samples.length() {
+    assert_eq(wave3.samples[i], ref3.samples[i])
+  }
+  let gsm_mkv = wav_to_mkv_gsm(wav_mono)
+  try
+    mkv_adpcm_to_wav(gsm_mkv)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("mkv_adpcm_to_wav accepted a GSM track")
+  }
+  try
+    wav_to_mkv_adpcm(wav_mono, "adpcm_ima_dk3", 1024)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_adpcm accepted mono DK3")
+  }
+  try
+    wav_to_mkv_adpcm(wav_mono, "adpcm_bogus", 1024)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_adpcm accepted an unknown codec")
+  }
+  try
+    wav_to_mkv_adpcm(wav_mono, "adpcm_yamaha", 24)
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("wav_to_mkv_adpcm accepted block size 24")
+  }
+}

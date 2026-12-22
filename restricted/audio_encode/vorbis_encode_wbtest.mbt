@@ -320,3 +320,17 @@ fn vorbis_sq_frame_padded(t0 : Int32, n : Int32) -> Array[Double] {
   }
   out
 }
+
+///|
+test "Vorbis encoder: quality must be an integer from 1 to 10" {
+  match vorbis_encoder_new(44100, 2, quality=0) {
+    Ok(_) => fail("quality 0 accepted")
+    Err(e) => assert_true(e.contains("quality"))
+  }
+  match vorbis_encoder_new(44100, 2, quality=11) {
+    Ok(_) => fail("quality 11 accepted")
+    Err(e) => assert_true(e.contains("quality"))
+  }
+  assert_true(vorbis_encoder_new(44100, 2, quality=1) is Ok(_))
+  assert_true(vorbis_encoder_new(44100, 2, quality=10) is Ok(_))
+}

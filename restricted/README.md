@@ -24,7 +24,7 @@
 | `video_decode/mpeg4` | 仅视频解码 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile 常用子集）：VOL/VOP、视频包重同步、I/P/B、MPEG/H.263 量化、DC/AC 预测、16x16/8x8 MC、B direct，输出 yuv420p |
 | `video_decode/dv` | 仅视频解码 | DV/DVCPRO（DV25/DV50/DV100）：全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与多级 DV 位流池 |
 | `video_decode/theora` | 仅视频解码 | Theora（8-bit yuv420p/yuv422p/yuv444p）与 On2 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；拒绝 VP4 与 10-bit Theora |
-| `video_decode/wmv` | 仅视频解码 | Microsoft MPEG-4 v1/v2/v3（MSMPEG4/DivX 3）、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P、DC/AC 预测、半像素/四分之一像素 mspel MC、WMV2 8x4/4x8 ABT 与可选环路滤波；未移植 IntraX8（j_type） |
+| `video_decode/wmv` | 仅视频解码 | Microsoft MPEG-4 v1/v2/v3（MSMPEG4/DivX 3）、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P、DC/AC 预测、半像素/四分之一像素 mspel MC、WMV2 8x4/4x8 ABT 与可选环路滤波，以及 WMV2 IntraX8（j_type）I 帧子解码器 |
 | `video_decode/realvideo` | 仅视频解码 | RealVideo 1.0（RV10 v1/v3）与 RealVideo 2.0（RV20，含 AIC、modified quant、H.263 环路滤波与 B 帧 direct/双向预测）：8-bit 4:2:0 I/P/B、切片表、RPR 分辨率切换；以及 RealVideo 3.0/4.0（RV30/RV40，rv34：AIC 帧内模式、I/P/B 分区与加权预测、RV30 三分像素 / RV40 四分之一像素 MC、RV30 weak / RV40 adaptive 环路滤波、RPR）；拒绝 RV10 OBMC、4MV 与 PB 帧 |
 | `format_decode` | 仅解复用 / 读取 | AIFF、AU、FLAC、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、AEA（ATRAC1）、通用 IVF、LXF、SWF（PCM、Flash ADPCM、MP3）、image2、Y4M 读取、SRT/WebVTT 解析 |
 | `format_encode` | 仅复用 / 写入 | ISO BMFF/MP4 通用 box 核、EBML/WebM 通用核、通用 IVF、SWF、WAV、Matroska 索引/静帧/字幕、MXF 标签、MP4 faststart/静帧/字幕、Y4M 写入、SRT/WebVTT 生成 |

@@ -125,4 +125,11 @@ test "restricted export round-trips stereo Vorbis" {
   assert_true(ogg.has_prefix(b"OggS"))
   let decoded = @media.ogg_vorbis_to_wav(ogg)
   assert_eq(decoded.length(), wav.length())
+  let ogg_low = @media.wav_to_ogg_vorbis(wav, quality=1)
+  let ogg_high = @media.wav_to_ogg_vorbis(wav, quality=10)
+  assert_true(ogg_low.has_prefix(b"OggS"))
+  assert_true(ogg_high.has_prefix(b"OggS"))
+  assert_true(ogg_low != ogg_high)
+  assert_eq(@media.ogg_vorbis_to_wav(ogg_low).length(), wav.length())
+  assert_eq(@media.ogg_vorbis_to_wav(ogg_high).length(), wav.length())
 }

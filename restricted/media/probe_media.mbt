@@ -253,13 +253,44 @@ fn probe_mkv_codec_name(track : MkvAlacTrack) -> String? {
         _ => None
       }
     "A_MS/ACM" =>
-      if track.codec_private.length() >= 18 &&
-        (track.codec_private[0].to_int() |
-          (track.codec_private[1].to_int() << 8)) ==
-        0xA109 {
-        Some("speex")
-      } else {
+      if track.codec_private.length() < 18 {
         None
+      } else {
+        let tag = track.codec_private[0].to_int() |
+          (track.codec_private[1].to_int() << 8)
+        if tag == 0xA109 {
+          Some("speex")
+        } else if tag == 0x0160 {
+          Some("wmav1")
+        } else if tag == 0x0161 {
+          Some("wmav2")
+        } else if tag == 0x0002 {
+          Some("adpcm_ms")
+        } else if tag == 0x0006 {
+          Some("pcm_alaw")
+        } else if tag == 0x0007 {
+          Some("pcm_mulaw")
+        } else if tag == 0x0011 {
+          Some("adpcm_ima_wav")
+        } else if tag == 0x0020 {
+          Some("adpcm_yamaha")
+        } else if tag == 0x0010 || tag == 0x0017 {
+          Some("adpcm_ima_oki")
+        } else if tag == 0x0200 {
+          Some("adpcm_ct")
+        } else if tag == 0x0061 {
+          Some("adpcm_ima_dk4")
+        } else if tag == 0x0062 {
+          Some("adpcm_ima_dk3")
+        } else if tag == 0x0031 {
+          Some("gsm_ms")
+        } else if tag == 0x028f {
+          Some("adpcm_g722")
+        } else if tag == 0x0045 {
+          Some("adpcm_g726")
+        } else {
+          None
+        }
       }
     _ => None
   }
@@ -336,6 +367,54 @@ fn probe_mkv_video(bytes : Bytes) -> Json? {
         pix_fmt,
         probe_mkv_duration_seconds(bytes),
         probe_mkv_still_rate(bytes, info),
+      ),
+    )
+  }
+  if info.codec_id == "V_MPEG1" || info.codec_id == "V_MPEG2" {
+    let first = mkv_video_collect_packets(bytes, info.track_number, 1) catch {
+      _ => []
+    }
+    guard !first.is_empty() else { return None }
+    let buf : Array[Byte] = []
+    for b in info.codec_private {
+      buf.push(b)
+    }
+    for b in first[0] {
+      buf.push(b)
+    }
+    guard lxf_mpeg_sequence(Bytes::from_array(buf)) is Some(seq) else {
+      return None
+    }
+    let pix_fmt = if !seq.mpeg2 {
+      "yuv420p"
+    } else if seq.chroma_format == 2 {
+      "yuv422p"
+    } else if seq.chroma_format == 3 {
+      "yuv444p"
+    } else {
+      "yuv420p"
+    }
+    let fps = if seq.fps_num > 0 && seq.fps_den > 0 {
+      probe_rational(seq.fps_num.to_int64(), seq.fps_den.to_int64())
+    } else if info.default_duration_ns > 0L {
+      probe_rational(1000000000L, info.default_duration_ns)
+    } else {
+      "0/1"
+    }
+    let codec = if info.codec_id == "V_MPEG1" {
+      "mpeg1video"
+    } else {
+      "mpeg2video"
+    }
+    return Some(
+      probe_video_envelope(
+        "matroska,webm",
+        codec,
+        seq.width,
+        seq.height,
+        pix_fmt,
+        probe_mkv_duration_seconds(bytes),
+        fps,
       ),
     )
   }
@@ -1308,12 +1387,13 @@ pub fn probe_media(bytes : Bytes) -> Json? {
   match @format_decode.av_wsd_open(bytes) {
     Ok(demux) => {
       return Some(
-        probe_audio_envelope(
+        probe_audio_envelope_with_tags(
           "wsd",
           demux.track.codec,
           demux.track.sample_rate,
           demux.track.channels,
           demux.track.total_samples,
+          demux.tags,
         ),
       )
     }
@@ -1448,6 +1528,40 @@ pub fn probe_media(bytes : Bytes) -> Json? {
             probe_rational(tb_den.to_int64(), tb_num.to_int64()),
           ),
         )
+      } else if (demux.video_codec == "mpeg1video" ||
+        demux.video_codec == "mpeg2video") &&
+        video_packet is Some(pkt) &&
+        tb_num > 0 &&
+        tb_den > 0 {
+        match lxf_mpeg_sequence(pkt) {
+          Some(info) => {
+            let pix_fmt = if info.mpeg2 {
+              if info.chroma_format == 2 {
+                "yuv422p"
+              } else if info.chroma_format == 3 {
+                "yuv444p"
+              } else {
+                "yuv420p"
+              }
+            } else {
+              "yuv420p"
+            }
+            let duration = frames.to_double() * tb_num.to_double() /
+              tb_den.to_double()
+            return Some(
+              probe_video_envelope(
+                "lxf",
+                demux.video_codec,
+                info.width,
+                info.height,
+                pix_fmt,
+                duration,
+                probe_rational(tb_den.to_int64(), tb_num.to_int64()),
+              ),
+            )
+          }
+          None => ()
+        }
       }
       if demux.audio_codec != "" {
         let duration = frames.to_double() * tb_num.to_double() /

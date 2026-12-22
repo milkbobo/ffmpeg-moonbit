@@ -1,4 +1,4 @@
-import { decodeMediaBytes, loadMediaWasm } from "./client.mjs";
+import { decodeMediaBytes, encodeMediaBytes, loadMediaWasm } from "./client.mjs";
 
 function bytes(input) {
   if (input instanceof Uint8Array) return input;
@@ -49,6 +49,28 @@ function checkDelays(delays, count) {
   if (!Array.isArray(delays) || delays.length !== count) {
     throw new RangeError("Expected one delay per frame");
   }
+}
+
+function encodeApeTags(tags) {
+  if (tags === null || typeof tags !== "object" || Array.isArray(tags)) {
+    throw new TypeError("tags must be an object of key/value pairs");
+  }
+  const entries = Object.entries(tags).map(([key, value]) => [String(key), String(value)]);
+  for (const [key, value] of entries) {
+    if (key.length < 1 || key.length > 255) {
+      throw new TypeError("APEv2 tag keys must be 1-255 printable ASCII characters without '='");
+    }
+    for (let i = 0; i < key.length; i += 1) {
+      const c = key.charCodeAt(i);
+      if (c < 0x20 || c > 0x7e || c === 0x3d) {
+        throw new TypeError("APEv2 tag keys must be 1-255 printable ASCII characters without '='");
+      }
+    }
+    if (value.includes("\0")) {
+      throw new TypeError("APEv2 tag values cannot contain NUL");
+    }
+  }
+  return entries.map(([key, value]) => `${key}=${value}`).join("\0");
 }
 
 export async function createFFmpeg(source = new URL("./browser.wasm", import.meta.url)) {
@@ -441,6 +463,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     dvToLxf(input) {
       return decodeMediaBytes(media.call("dv_to_lxf", bytes(input)).data);
     },
+    mpegToLxf(input) {
+      return decodeMediaBytes(media.call("mpeg_to_lxf", bytes(input)).data);
+    },
+    mpegToMkv(input) {
+      return decodeMediaBytes(media.call("mpeg_to_mkv", bytes(input)).data);
+    },
     mkvToPng(input) {
       return decodeMediaBytes(media.call("mkv_to_png", bytes(input)).data);
     },
@@ -513,11 +541,83 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     xwmaToWav(input) {
       return decodeMediaBytes(media.call("xwma_to_wav", bytes(input)).data);
     },
+    xwmaToMkv(input) {
+      return decodeMediaBytes(media.call("xwma_to_mkv", bytes(input)).data);
+    },
     wavToWma(input, { version = 2, bitRate = 128000 } = {}) {
       if (![1, 2].includes(version) || !Number.isInteger(bitRate) || bitRate < 24000 || bitRate > 0x7fffffff) {
         throw new RangeError("version must be 1 or 2 and bitRate must be >= 24000");
       }
       return decodeMediaBytes(media.call("wav_to_wma", bytes(input), version, bitRate).data);
+    },
+    wavToMkvWma(input, { version = 2, bitRate = 128000 } = {}) {
+      if (![1, 2].includes(version) || !Number.isInteger(bitRate) || bitRate < 24000 || bitRate > 0x7fffffff) {
+        throw new RangeError("version must be 1 or 2 and bitRate must be >= 24000");
+      }
+      return decodeMediaBytes(media.call("wav_to_mkv_wma", bytes(input), version, bitRate).data);
+    },
+    mkvWmaToWav(input) {
+      return decodeMediaBytes(media.call("mkv_wma_to_wav", bytes(input)).data);
+    },
+    wavToMkvAlaw(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_alaw", bytes(input)).data);
+    },
+    wavToMkvMulaw(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_mulaw", bytes(input)).data);
+    },
+    mkvAlawToWav(input) {
+      return decodeMediaBytes(media.call("mkv_alaw_to_wav", bytes(input)).data);
+    },
+    mkvMulawToWav(input) {
+      return decodeMediaBytes(media.call("mkv_mulaw_to_wav", bytes(input)).data);
+    },
+    wavToMkvAdpcmMs(input, { blockSize = 1024 } = {}) {
+      if (!Number.isInteger(blockSize) || blockSize < 32 || blockSize > 8192 || (blockSize & (blockSize - 1)) !== 0) {
+        throw new RangeError("blockSize must be a power of two from 32 to 8192");
+      }
+      return decodeMediaBytes(media.call("wav_to_mkv_adpcm_ms", bytes(input), blockSize).data);
+    },
+    mkvAdpcmMsToWav(input) {
+      return decodeMediaBytes(media.call("mkv_adpcm_ms_to_wav", bytes(input)).data);
+    },
+    wavToMkvG722(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_g722", bytes(input)).data);
+    },
+    mkvG722ToWav(input) {
+      return decodeMediaBytes(media.call("mkv_g722_to_wav", bytes(input)).data);
+    },
+    wavToMkvG726(input, { bits = 4 } = {}) {
+      if (!Number.isInteger(bits) || bits < 2 || bits > 5) {
+        throw new RangeError("bits must be an integer from 2 to 5");
+      }
+      return decodeMediaBytes(media.call("wav_to_mkv_g726", bytes(input), bits).data);
+    },
+    mkvG726ToWav(input) {
+      return decodeMediaBytes(media.call("mkv_g726_to_wav", bytes(input)).data);
+    },
+    wavToMkvGsm(input) {
+      return decodeMediaBytes(media.call("wav_to_mkv_gsm", bytes(input)).data);
+    },
+    mkvGsmToWav(input) {
+      return decodeMediaBytes(media.call("mkv_gsm_to_wav", bytes(input)).data);
+    },
+    wavToMkvAdpcmIma(input, { blockSize = 1024 } = {}) {
+      if (!Number.isInteger(blockSize) || blockSize < 32 || blockSize > 8192 || (blockSize & (blockSize - 1)) !== 0) {
+        throw new RangeError("blockSize must be a power of two from 32 to 8192");
+      }
+      return decodeMediaBytes(media.call("wav_to_mkv_adpcm_ima", bytes(input), blockSize).data);
+    },
+    mkvAdpcmImaToWav(input) {
+      return decodeMediaBytes(media.call("mkv_adpcm_ima_to_wav", bytes(input)).data);
+    },
+    wavToMkvAdpcm(input, { codec = "adpcm_yamaha", blockSize = 1024 } = {}) {
+      if (!Number.isInteger(blockSize) || blockSize < 32 || blockSize > 8192 || (blockSize & (blockSize - 1)) !== 0) {
+        throw new RangeError("blockSize must be a power of two from 32 to 8192");
+      }
+      return decodeMediaBytes(media.call("wav_to_mkv_adpcm", bytes(input), codec, blockSize).data);
+    },
+    mkvAdpcmToWav(input) {
+      return decodeMediaBytes(media.call("mkv_adpcm_to_wav", bytes(input)).data);
     },
     aeaToWav(input) {
       return decodeMediaBytes(media.call("aea_to_wav", bytes(input)).data);
@@ -764,8 +864,11 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     oggSpeexToWav(input) {
       return decodeMediaBytes(media.call("ogg_speex_to_wav", bytes(input)).data);
     },
-    wavToOggVorbis(input) {
-      return decodeMediaBytes(media.call("wav_to_ogg_vorbis", bytes(input)).data);
+    wavToOggVorbis(input, { quality = 8 } = {}) {
+      if (!Number.isInteger(quality) || quality < 1 || quality > 10) {
+        throw new RangeError("quality must be an integer from 1 to 10");
+      }
+      return decodeMediaBytes(media.call("wav_to_ogg_vorbis_opts", bytes(input), quality).data);
     },
     w64ToWav(input) {
       return decodeMediaBytes(media.call("w64_to_wav", bytes(input)).data);
@@ -895,6 +998,13 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     wavpackToWav(input) {
       return decodeMediaBytes(media.call("wavpack_to_wav", bytes(input)).data);
+    },
+    wavpackReadTags(input) {
+      return media.call("wavpack_read_tags", bytes(input)).tags;
+    },
+    wavpackSetTags(input, tags = {}) {
+      const encoded = encodeApeTags(tags);
+      return decodeMediaBytes(media.call("wavpack_set_tags", bytes(input), encoded).data);
     },
     ttaToWav(input) {
       return decodeMediaBytes(media.call("tta_to_wav", bytes(input)).data);
@@ -1033,7 +1143,10 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavToTta(input) {
       return decodeMediaBytes(media.call("wav_to_tta", bytes(input)).data);
     },
-    wavToWavpack(input) {
+    wavToWavpack(input, { tags } = {}) {
+      if (tags !== undefined) {
+        return decodeMediaBytes(media.call("wav_to_wavpack_tagged", bytes(input), encodeApeTags(tags)).data);
+      }
       return decodeMediaBytes(media.call("wav_to_wavpack", bytes(input)).data);
     },
     wavToQoa(input) {
@@ -1106,6 +1219,59 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
         "y4m_encode", concatFrames(frames), pixelFormat, width, height, frameRateNum, frameRateDen,
       );
       return decodeMediaBytes(data);
+    },
+    y4mFilter(input, filters) {
+      if (typeof filters !== "string") {
+        throw new TypeError("filters must be a string");
+      }
+      const { info, data } = media.call("filter_y4m", bytes(input), filters);
+      return { info, data: decodeMediaBytes(data) };
+    },
+    wavFilter(input, filters, { sidechains = [] } = {}) {
+      if (typeof filters !== "string") {
+        throw new TypeError("filters must be a string");
+      }
+      if (!Array.isArray(sidechains)) {
+        throw new TypeError("sidechains must be an array");
+      }
+      const source = bytes(input);
+      const result = sidechains.length === 0
+        ? media.call("wav_filter", source, filters)
+        : media.call(
+          "wav_filter_sidechains",
+          source,
+          filters,
+          sidechains.map(extra => encodeMediaBytes(bytes(extra))).join("\n"),
+        );
+      if (result.outputs !== undefined) {
+        return { info: result.info, outputs: result.outputs.map(decodeMediaBytes) };
+      }
+      return { info: result.info, data: decodeMediaBytes(result.data) };
+    },
+    remux(input, route) {
+      if (typeof route !== "string") throw new TypeError("route must be a string");
+      return decodeMediaBytes(media.call("remux", bytes(input), route).data);
+    },
+    dumpPackets(input, format) {
+      if (typeof format !== "string") throw new TypeError("format must be a string");
+      return media.call("dump_packets", bytes(input), format).info;
+    },
+    extractCover(input) {
+      const { info, data } = media.call("extract_cover", bytes(input));
+      return { info, data: decodeMediaBytes(data) };
+    },
+    filterVideoFrame(input, { width, height, pixelFormat = "yuv420p", filters } = {}) {
+      positiveDimensions(width, height);
+      if (typeof pixelFormat !== "string" || pixelFormat === "") {
+        throw new TypeError("pixelFormat must be a non-empty string");
+      }
+      if (typeof filters !== "string") {
+        throw new TypeError("filters must be a string");
+      }
+      const { info, data } = media.call(
+        "filter_video_frame", bytes(input), width, height, pixelFormat, filters,
+      );
+      return { info, data: decodeMediaBytes(data) };
     },
     oggTheoraRemux(input, { tags } = {}) {
       let encoded = "";
@@ -1266,6 +1432,90 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
         sampleRate: sample_rate,
         duration: duration_seconds,
       };
+    },
+    wavToVoc(input, { codec = "pcm_s16le" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_voc", bytes(input), codec).data);
+    },
+    wavToSvx(input, { bits = 8 } = {}) {
+      if (bits !== 8 && bits !== 16) {
+        throw new RangeError("bits must be 8 or 16");
+      }
+      return decodeMediaBytes(media.call("wav_to_svx", bytes(input), bits).data);
+    },
+    wavToAvr(input, { bits = 16, signed = true } = {}) {
+      if (bits !== 8 && bits !== 16) {
+        throw new RangeError("bits must be 8 or 16");
+      }
+      return decodeMediaBytes(media.call("wav_to_avr", bytes(input), bits, signed ? 1 : 0).data);
+    },
+    wavToMaud(input, { codec = "pcm_s16be" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_maud", bytes(input), codec).data);
+    },
+    wavToMmf(input) {
+      return decodeMediaBytes(media.call("wav_to_mmf", bytes(input)).data);
+    },
+    wavToWavGsm49(input, { wave64 = false } = {}) {
+      return decodeMediaBytes(media.call("wav_to_wav_gsm49", bytes(input), wave64 ? 1 : 0).data);
+    },
+    wavToWavG722(input) {
+      return decodeMediaBytes(media.call("wav_to_wav_g722", bytes(input)).data);
+    },
+    wavToWavG726(input, { bits = 4 } = {}) {
+      if (!Number.isInteger(bits) || bits < 2 || bits > 5) {
+        throw new RangeError("bits must be 2..5");
+      }
+      return decodeMediaBytes(media.call("wav_to_wav_g726", bytes(input), bits).data);
+    },
+    wavToAuG722(input) {
+      return decodeMediaBytes(media.call("wav_to_au_g722", bytes(input)).data);
+    },
+    wavToAuG726le(input, { bits = 4 } = {}) {
+      if (!Number.isInteger(bits) || bits < 2 || bits > 5) {
+        throw new RangeError("bits must be 2..5");
+      }
+      return decodeMediaBytes(media.call("wav_to_au_g726le", bytes(input), bits).data);
+    },
+    wavToCafGsm(input, { wav49 = false } = {}) {
+      return decodeMediaBytes(media.call("wav_to_caf_gsm", bytes(input), wav49 ? 1 : 0).data);
+    },
+    wavToCafFlac(input, { bits = 24 } = {}) {
+      if (![16, 24, 32].includes(bits)) {
+        throw new RangeError("bits must be 16, 24 or 32");
+      }
+      return decodeMediaBytes(media.call("wav_to_caf_flac", bytes(input), bits).data);
+    },
+    wavToCafMp2(input) {
+      return decodeMediaBytes(media.call("wav_to_caf_mp2", bytes(input)).data);
+    },
+    wavToCafMp3(input) {
+      return decodeMediaBytes(media.call("wav_to_caf_mp3", bytes(input)).data);
+    },
+    wavToCafAdpcm(input, { codec = "adpcm_ima_wav" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_caf_adpcm", bytes(input), codec).data);
+    },
+    wavToCafSamples(input, { codec = "pcm_f32le" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_caf_samples", bytes(input), codec).data);
+    },
+    wavToMovGsm(input) {
+      return decodeMediaBytes(media.call("wav_to_mov_gsm", bytes(input)).data);
+    },
+    wavToWavFlac(input, { bits = 24, wave64 = false } = {}) {
+      if (![16, 24, 32].includes(bits)) {
+        throw new RangeError("bits must be 16, 24 or 32");
+      }
+      return decodeMediaBytes(media.call("wav_to_wav_flac", bytes(input), bits, wave64 ? 1 : 0).data);
+    },
+    wavToW64Samples(input, { codec = "pcm_f64le" } = {}) {
+      return decodeMediaBytes(media.call("wav_to_w64_samples", bytes(input), codec).data);
+    },
+    wavToW64Adpcm(input, { codec = "adpcm_ima_wav", blockSize = 1024 } = {}) {
+      if (!Number.isInteger(blockSize) || blockSize < 32 || blockSize > 8192 || (blockSize & (blockSize - 1)) !== 0) {
+        throw new RangeError("blockSize must be a power of two from 32 to 8192");
+      }
+      return decodeMediaBytes(media.call("wav_to_w64_adpcm", bytes(input), codec, blockSize).data);
+    },
+    wavToWavDfpwm(input, { wave64 = false } = {}) {
+      return decodeMediaBytes(media.call("wav_to_wav_dfpwm", bytes(input), wave64 ? 1 : 0).data);
     },
   });
 }

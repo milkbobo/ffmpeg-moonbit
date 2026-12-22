@@ -22,6 +22,8 @@ fn mp4_audio_document(
   frame_size : Int32,
   total_samples : Int64,
   frames : Array[Bytes],
+  compression_id~ : Int32 = 0,
+  quicktime_duration~ : Int32? = None,
 ) -> Bytes raise {
   guard channels > 0 && sample_rate > 0 && frame_size > 0 else {
     fail("EINVAL: invalid \{label} parameters")
@@ -32,6 +34,15 @@ fn mp4_audio_document(
   guard total_samples > 0L && total_samples <= 0xffffffffL else {
     fail("EINVAL: \{label} duration out of range")
   }
+  let total_duration = total_samples.to_int()
+  let presentation = match quicktime_duration {
+    Some(value) => value
+    None => total_duration
+  }
+  guard presentation > 0 && presentation <= total_duration else {
+    fail("EINVAL: \{label} presentation length is out of range")
+  }
+  let quicktime = quicktime_duration is Some(_)
   let sample_count = frames.length()
   let last_samples = total_samples -
     (sample_count - 1).to_int64() * frame_size.to_int64()
@@ -52,7 +63,8 @@ fn mp4_audio_document(
   let ftyp = mp4_box("ftyp", ftyp_body)
   let mdat = mp4_box("mdat", data)
   let chunk_offset = ftyp.length() + 8
-  let duration = total_samples.to_int().reinterpret_as_uint()
+  let duration = presentation.reinterpret_as_uint()
+  let media_duration = total_duration.reinterpret_as_uint()
   let rate = sample_rate.reinterpret_as_uint()
 
   let mvhd_body : Array[Byte] = []
@@ -89,25 +101,34 @@ fn mp4_audio_document(
   mp4_matrix(tkhd_body)
   mp4_u32(tkhd_body, 0U)
   mp4_u32(tkhd_body, 0U)
-  let tkhd = mp4_full_box("tkhd", 0, 3, tkhd_body)
+  let tkhd = mp4_full_box("tkhd", 0, if quicktime { 7 } else { 3 }, tkhd_body)
 
   let mdhd_body : Array[Byte] = []
   mp4_u32(mdhd_body, 0U)
   mp4_u32(mdhd_body, 0U)
   mp4_u32(mdhd_body, rate)
-  mp4_u32(mdhd_body, duration)
+  mp4_u32(mdhd_body, media_duration)
   mp4_u16(mdhd_body, 0x55C4)
   mp4_u16(mdhd_body, 0)
   let mdhd = mp4_full_box("mdhd", 0, 0, mdhd_body)
 
   let hdlr_body : Array[Byte] = []
-  mp4_u32(hdlr_body, 0U)
+  if quicktime {
+    mp4_tag(hdlr_body, "mhlr")
+  } else {
+    mp4_u32(hdlr_body, 0U)
+  }
   mp4_tag(hdlr_body, "soun")
   for _ in 0..<3 {
     mp4_u32(hdlr_body, 0U)
   }
+  if quicktime {
+    hdlr_body.push(12) // Pascal string in QuickTime
+  }
   mp4_tag(hdlr_body, "SoundHandler")
-  hdlr_body.push(b'\x00')
+  if !quicktime {
+    hdlr_body.push(b'\x00')
+  }
   let hdlr = mp4_full_box("hdlr", 0, 0, hdlr_body)
 
   let smhd_body : Array[Byte] = []
@@ -134,7 +155,7 @@ fn mp4_audio_document(
   }
   mp4_u16(entry_body, channels)
   mp4_u16(entry_body, bits)
-  mp4_u16(entry_body, 0)
+  mp4_u16(entry_body, compression_id)
   mp4_u16(entry_body, 0)
   mp4_u32(entry_body, rate << 16)
   entry_body.append(entry_extra.to_array())
@@ -184,9 +205,59 @@ fn mp4_audio_document(
   let stbl = mp4_box("stbl", mp4_cat([stsd, stts, stsc, stsz, stco]))
   let minf = mp4_box("minf", mp4_cat([smhd, dinf, stbl]))
   let mdia = mp4_box("mdia", mp4_cat([mdhd, hdlr, minf]))
-  let trak = mp4_box("trak", mp4_cat([tkhd, mdia]))
+  let edts : Array[Byte] = if quicktime && presentation < total_duration {
+    mp4_edit_list_at(0, presentation)
+  } else {
+    []
+  }
+  let trak = mp4_box("trak", mp4_cat([tkhd, edts, mdia]))
   let moov = mp4_box("moov", mp4_cat([mvhd, trak]))
   Bytes::from_array(mp4_cat([ftyp, mdat, moov]))
+}
+
+///|
+/// Build one non-fragmented QuickTime MOV document carrying one mono 8 kHz
+/// GSM (`agsm`) audio track. `packets` are 33-byte GSM frames (160 samples
+/// each); `total_samples` is the coded duration and `valid_samples` the exact
+/// PCM presentation length recorded in the edit list when it is shorter.
+pub fn mp4_gsm_document(
+  packets : Array[Bytes],
+  total_samples : Int64,
+  valid_samples : Int32,
+) -> Bytes raise {
+  guard !packets.is_empty() && total_samples > 0L &&
+    total_samples <= 0xffffffffL else {
+    fail("EINVAL: invalid MOV GSM parameters")
+  }
+  guard valid_samples > 0 && valid_samples.to_int64() <= total_samples &&
+    total_samples - valid_samples.to_int64() < 160L else {
+    fail("EINVAL: invalid MOV GSM presentation length")
+  }
+  for packet in packets {
+    guard packet.length() == 33 else {
+      fail("EINVAL: invalid MOV GSM frame size")
+    }
+  }
+  let extra : Array[Byte] = []
+  mp4_u32(extra, 160U) // samples per packet
+  mp4_u32(extra, 33U) // bytes per packet
+  mp4_u32(extra, 33U) // bytes per frame
+  mp4_u32(extra, 2U) // bytes per decoded sample
+  mp4_audio_document(
+    "MOV GSM",
+    "agsm",
+    Bytes::from_array(extra),
+    "qt  ",
+    ["qt  "],
+    1,
+    16,
+    8000,
+    160,
+    total_samples,
+    packets,
+    compression_id=0xfffe,
+    quicktime_duration=Some(valid_samples),
+  )
 }
 
 ///|

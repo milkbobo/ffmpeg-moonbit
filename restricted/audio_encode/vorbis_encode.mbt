@@ -323,14 +323,20 @@ pub struct VorbisEncoder {
 
 ///|
 /// `create_vorbis_context` + `vorbis_encode_init` (quality 8 => 64).
+/// `quality` is the audio quality scale 1–10 (default 8), squared exactly
+/// like `venc->quality = avctx->global_quality / FF_QP2LAMBDA`.
 pub fn vorbis_encoder_new(
   sample_rate : Int32,
   channels : Int32,
+  quality~ : Int32 = 8,
 ) -> Result[VorbisEncoder, String] {
   if channels != 2 {
     return Err(
       "vorbis_enc: current FFmpeg Vorbis encoder only supports 2 channels",
     )
+  }
+  if quality < 1 || quality > 10 {
+    return Err("vorbis_enc: quality must be an integer from 1 to 10")
   }
   let log2_blocksize = [11, 11]
   let ncodebooks = vorbis_enc_cvectors.length()
@@ -492,8 +498,8 @@ pub fn vorbis_encoder_new(
     @shared.vorbis_vwin[log2_blocksize[0] - 6],
     @shared.vorbis_vwin[log2_blocksize[1] - 6],
   ]
-  let mut quality = 8.0
-  quality = quality * quality
+  let mut enc_quality = quality.to_double()
+  enc_quality = enc_quality * enc_quality
   let enc : VorbisEncoder = {
     channels,
     sample_rate,
@@ -505,7 +511,7 @@ pub fn vorbis_encoder_new(
     floor: Array::make(half * channels, 0.0),
     coeffs: Array::make(half * channels, 0.0),
     scratch: Array::make(frame_size * channels, 0.0),
-    quality,
+    quality: enc_quality,
     ncodebooks,
     codebooks,
     floors: [

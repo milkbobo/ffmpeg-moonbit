@@ -165,6 +165,86 @@ pub fn mkv_speex_to_wav(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Decode the WMA v1/v2 track of a Matroska/WebM file (`A_MS/ACM` with a
+/// WAVEFORMATEX tag `0x0160`/`0x0161` and codec extradata in CodecPrivate)
+/// to signed 16-bit WAV, matching the xWMA decode path.
+pub fn mkv_wma_to_wav(data : Bytes) -> Bytes raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_MS/ACM" else {
+    fail("restricted: Matroska file has no WMA track")
+  }
+  let cp = track.codec_private
+  guard cp.length() >= 18 else {
+    fail("restricted: invalid Matroska WMA codec private")
+  }
+  let tag = cp[0].to_int() | (cp[1].to_int() << 8)
+  let version = if tag == 0x0160 {
+    1
+  } else if tag == 0x0161 {
+    2
+  } else {
+    fail("restricted: Matroska A_MS/ACM track is not WMA v1/v2")
+  }
+  let channels = cp[2].to_int() | (cp[3].to_int() << 8)
+  let rate = cp[4].to_int() |
+    (cp[5].to_int() << 8) |
+    (cp[6].to_int() << 16) |
+    (cp[7].to_int() << 24)
+  let avg = cp[8].to_int() |
+    (cp[9].to_int() << 8) |
+    (cp[10].to_int() << 16) |
+    (cp[11].to_int() << 24)
+  let block_align = cp[12].to_int() | (cp[13].to_int() << 8)
+  let cb = cp[16].to_int() | (cp[17].to_int() << 8)
+  guard channels > 0 && rate > 0 && avg > 0 && block_align > 0 &&
+    cp.length() >= 18 + cb else {
+    fail("restricted: invalid Matroska WMA format parameters")
+  }
+  let extra = cp[18:18 + cb].to_owned()
+  let offset = if version == 1 {
+    2
+  } else {
+    4
+  }
+  let flags2 = if extra.length() >= offset + 2 {
+    extra[offset].to_int() | (extra[offset + 1].to_int() << 8)
+  } else {
+    0
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska WMA track has no frames")
+  }
+  let decoder = require(
+    @audio_decode.wma_decoder_new(
+      version,
+      rate,
+      channels,
+      avg * 8,
+      block_align,
+      flags2,
+    ),
+  )
+  let planes : Array[Array[Double]] = []
+  for _ in 0..<channels {
+    planes.push([])
+  }
+  for frame in frames {
+    let rows = require(decoder.decode_packet(frame))
+    guard rows.length() == channels else {
+      fail("restricted: inconsistent WMA channel data")
+    }
+    for ch in 0..<channels {
+      planes[ch].append(rows[ch])
+    }
+  }
+  let n = planes[0].length()
+  guard n > 0 else {
+    fail("restricted: Matroska WMA has no presentation samples")
+  }
+  xwma_rows_to_wav(planes, n, channels, rate)
+}
+
+///|
 /// Decode the MPEG audio track of a Matroska/WebM file (`A_MPEG/L1`
 /// MP1, `A_MPEG/L2` MP2 or `A_MPEG/L3` MP3) to signed 16-bit WAV.
 pub fn mkv_mpeg_audio_to_wav(data : Bytes) -> Bytes raise {
@@ -917,4 +997,329 @@ pub fn mkv_speex_to_ogg(data : Bytes) -> Bytes raise {
     )
   }
   Bytes::from_array(out)
+}
+
+///|
+/// Parse the WAVEFORMATEX in an `A_MS/ACM` Matroska track's CodecPrivate
+/// and return its tag, stream parameters, codec extradata and block payloads.
+fn mkv_acm_parts(
+  data : Bytes,
+) -> (Int32, Int32, Int32, Int32, Int32, Int32, Bytes, Array[Bytes]) raise {
+  let (track, frames) = mkv_audio_track_and_frames(data)
+  guard track.codec_id == "A_MS/ACM" else {
+    fail("restricted: Matroska file has no A_MS/ACM audio track")
+  }
+  let cp = track.codec_private
+  guard cp.length() >= 18 else {
+    fail("restricted: invalid Matroska A_MS/ACM codec private")
+  }
+  let u16 = (off : Int32) => cp[off].to_int() | (cp[off + 1].to_int() << 8)
+  let u32 = (off : Int32) => u16(off) | (u16(off + 2) << 16)
+  let tag = u16(0)
+  let channels = u16(2)
+  let rate = u32(4)
+  let avg = u32(8)
+  let block_align = u16(12)
+  let bits = u16(14)
+  let cb = u16(16)
+  guard channels > 0 && rate > 0 && block_align > 0 && cp.length() >= 18 + cb else {
+    fail("restricted: invalid Matroska A_MS/ACM format parameters")
+  }
+  let extra = cp[18:18 + cb].to_owned()
+  (tag, channels, rate, avg, block_align, bits, extra, frames)
+}
+
+///|
+/// Decode the G.711 A-law track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x0006`) to signed 16-bit WAV at the track's rate and
+/// channel count.
+pub fn mkv_alaw_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, _block_align, bits, _extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x0006 else {
+    fail("restricted: Matroska A_MS/ACM track is not G.711 A-law")
+  }
+  guard bits == 8 else {
+    fail("restricted: Matroska A-law track is not 8-bit")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska A-law track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  acw_wav_from_samples(
+    @audio_decode.pcm_alaw_decode(Bytes::from_array(joined)),
+    16,
+    rate,
+    channels,
+  )
+}
+
+///|
+/// Decode the G.711 mu-law track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x0007`) to signed 16-bit WAV.
+pub fn mkv_mulaw_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, _block_align, bits, _extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x0007 else {
+    fail("restricted: Matroska A_MS/ACM track is not G.711 mu-law")
+  }
+  guard bits == 8 else {
+    fail("restricted: Matroska mu-law track is not 8-bit")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska mu-law track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  acw_wav_from_samples(
+    @audio_decode.pcm_mulaw_decode(Bytes::from_array(joined)),
+    16,
+    rate,
+    channels,
+  )
+}
+
+///|
+/// Decode the MS ADPCM track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x0002` and the coefficient table as codec extradata)
+/// to signed 16-bit WAV. Each block is decoded independently through the
+/// restricted MS ADPCM decoder; padding in the final block is kept, matching
+/// FFmpeg's Matroska decode.
+pub fn mkv_adpcm_ms_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, block_align, _bits, extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x0002 else {
+    fail("restricted: Matroska A_MS/ACM track is not MS ADPCM")
+  }
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: Matroska MS ADPCM track must be mono or stereo")
+  }
+  guard extra.length() >= 4 && !frames.is_empty() else {
+    fail("restricted: invalid Matroska MS ADPCM track")
+  }
+  let raw : Array[Byte] = []
+  for frame in frames {
+    raw.append(frame.to_array())
+  }
+  let joined = Bytes::from_array(raw)
+  let decoder = require(
+    @audio_decode.adpcm_decoder_new(
+      "adpcm_ms",
+      channels,
+      block_align=block_align,
+      bits_per_coded_sample=4,
+      extradata=Some(extra),
+    ),
+  )
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < joined.length() {
+    let end = (at + block_align).min(joined.length())
+    let block = joined[at:end].to_owned()
+    let decoded = require(decoder.decode_block(block))
+    samples.append(decoded.samples)
+    at += block_align
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: Matroska MS ADPCM has no samples")
+  }
+  acw_wav_from_samples(samples, 16, rate, channels)
+}
+
+///|
+/// Decode the G.722 track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x028F`) to mono signed 16-bit WAV at 16000 Hz.
+pub fn mkv_g722_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, _block_align, _bits, _extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x028f else {
+    fail("restricted: Matroska A_MS/ACM track is not G.722")
+  }
+  guard channels == 1 && rate > 0 else {
+    fail("restricted: invalid Matroska G.722 track parameters")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska G.722 track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  g722_to_wav(Bytes::from_array(joined))
+}
+
+///|
+/// Decode the G.726 track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x0045`; the bit width comes from the WAVEFORMATEX
+/// `nBitsPerSample` field) to mono signed 16-bit WAV.
+pub fn mkv_g726_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, _block_align, bits, _extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x0045 else {
+    fail("restricted: Matroska A_MS/ACM track is not G.726")
+  }
+  guard channels == 1 && rate > 0 && bits >= 2 && bits <= 5 else {
+    fail("restricted: invalid Matroska G.726 track parameters")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska G.726 track has no frames")
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  g726_to_wav(Bytes::from_array(joined), bits, rate, false)
+}
+
+///|
+/// Decode the GSM 06.10 track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x0031`; 65-byte WAV49 blocks when BlockAlign is 65 or
+/// native 33-byte frames when BlockAlign is 33) to mono signed 16-bit WAV.
+pub fn mkv_gsm_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, block_align, _bits, _extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x0031 else {
+    fail("restricted: Matroska A_MS/ACM track is not GSM 06.10")
+  }
+  guard channels == 1 && rate > 0 && (block_align == 33 || block_align == 65) else {
+    fail("restricted: invalid Matroska GSM track parameters")
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: Matroska GSM track has no frames")
+  }
+  let wav49 = block_align == 65
+  let stride = if wav49 {
+    65
+  } else {
+    33
+  }
+  let joined : Array[Byte] = []
+  for frame in frames {
+    joined.append(frame.to_array())
+  }
+  guard joined.length() > 0 && joined.length() % stride == 0 else {
+    fail("restricted: incomplete Matroska GSM frame")
+  }
+  gsm_to_wav(Bytes::from_array(joined), rate, wav49)
+}
+
+///|
+/// Decode the IMA ADPCM track of a Matroska/WebM file (`A_MS/ACM` with
+/// WAVEFORMATEX tag `0x0011` and samples-per-block extradata) to signed
+/// 16-bit WAV. Each block is decoded independently through the restricted
+/// IMA ADPCM decoder; padding in the final block is kept.
+pub fn mkv_adpcm_ima_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, block_align, bits, extra, frames) = mkv_acm_parts(
+    data,
+  )
+  guard tag == 0x0011 else {
+    fail("restricted: Matroska A_MS/ACM track is not IMA ADPCM")
+  }
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: Matroska IMA ADPCM track must be mono or stereo")
+  }
+  guard block_align > 0 && bits >= 2 && bits <= 5 && !frames.is_empty() else {
+    fail("restricted: invalid Matroska IMA ADPCM track")
+  }
+  let raw : Array[Byte] = []
+  for frame in frames {
+    raw.append(frame.to_array())
+  }
+  let joined = Bytes::from_array(raw)
+  let decoder = require(
+    @audio_decode.adpcm_decoder_new(
+      "adpcm_ima_wav",
+      channels,
+      block_align=block_align,
+      bits_per_coded_sample=bits,
+      extradata=if extra.length() > 0 { Some(extra) } else { None },
+    ),
+  )
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < joined.length() {
+    let end = (at + block_align).min(joined.length())
+    let block = joined[at:end].to_owned()
+    let decoded = require(decoder.decode_block(block))
+    samples.append(decoded.samples)
+    at += block_align
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: Matroska IMA ADPCM has no samples")
+  }
+  acw_wav_from_samples(samples, 16, rate, channels)
+}
+
+///|
+/// Decode an ADPCM track of a Matroska/WebM file (`A_MS/ACM` WAVEFORMATEX
+/// tags `0x0002` MS, `0x0011` IMA WAV, `0x0020` Yamaha, `0x0010`/`0x0017`
+/// IMA OKI, `0x0200` Creative CT, `0x0061` IMA DK4 or `0x0062` IMA DK3) to
+/// signed 16-bit WAV. Each block is decoded independently through the
+/// restricted ADPCM decoders; padding in the final block is kept.
+pub fn mkv_adpcm_to_wav(data : Bytes) -> Bytes raise {
+  let (tag, channels, rate, _avg, block_align, bits, extra, frames) = mkv_acm_parts(
+    data,
+  )
+  let codec = match tag {
+    0x0002 => "adpcm_ms"
+    0x0011 => "adpcm_ima_wav"
+    0x0020 => "adpcm_yamaha"
+    0x0010 | 0x0017 => "adpcm_ima_oki"
+    0x0200 => "adpcm_ct"
+    0x0061 => "adpcm_ima_dk4"
+    0x0062 => "adpcm_ima_dk3"
+    _ => fail("restricted: Matroska A_MS/ACM track is not a supported ADPCM codec")
+  }
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: Matroska ADPCM track must be mono or stereo")
+  }
+  guard block_align > 0 && !frames.is_empty() else {
+    fail("restricted: invalid Matroska ADPCM track")
+  }
+  if codec == "adpcm_ima_wav" && (bits < 2 || bits > 5) {
+    fail("restricted: invalid Matroska IMA ADPCM track")
+  }
+  let codec_bits = if codec == "adpcm_ima_wav" {
+    bits
+  } else {
+    4
+  }
+  let raw : Array[Byte] = []
+  for frame in frames {
+    raw.append(frame.to_array())
+  }
+  let joined = Bytes::from_array(raw)
+  let decoder = require(
+    @audio_decode.adpcm_decoder_new(
+      codec,
+      channels,
+      block_align=block_align,
+      bits_per_coded_sample=codec_bits,
+      extradata=if extra.length() > 0 { Some(extra) } else { None },
+    ),
+  )
+  let samples : Array[Int32] = []
+  let mut at = 0
+  while at < joined.length() {
+    let end = (at + block_align).min(joined.length())
+    let block = joined[at:end].to_owned()
+    let decoded = require(decoder.decode_block(block))
+    samples.append(decoded.samples)
+    at += block_align
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: Matroska ADPCM has no samples")
+  }
+  acw_wav_from_samples(samples, 16, rate, channels)
 }

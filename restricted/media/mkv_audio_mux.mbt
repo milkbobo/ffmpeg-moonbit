@@ -312,6 +312,100 @@ pub fn speex_to_mkv(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Wrap a Microsoft xWMA (WMA v1/v2) file in an audio-only Matroska document
+/// (`A_MS/ACM`, CodecPrivate = WAVEFORMATEX with the xWMA format tag and
+/// codec extradata, one block per coded packet).
+pub fn xwma_to_mkv(data : Bytes) -> Bytes raise {
+  let demux = require(@format_decode.av_xwma_open(data))
+  guard demux.codec == "wmav1" || demux.codec == "wmav2" else {
+    fail("restricted: xWMA codec is not WMA v1/v2")
+  }
+  guard demux.channels > 0 && demux.sample_rate > 0 &&
+    demux.block_align > 0 && demux.bits_per_sample > 0 &&
+    demux.bit_rate > 0 && !demux.packets.is_empty() else {
+    fail("restricted: invalid xWMA stream parameters")
+  }
+  guard demux.extradata.length() <= 0xffff else {
+    fail("restricted: xWMA extradata is too large")
+  }
+  let cp : Array[Byte] = []
+  let push16 = fn(v : Int32) -> Unit {
+    cp.push((v & 0xff).to_byte())
+    cp.push(((v >> 8) & 0xff).to_byte())
+  }
+  push16(demux.format_tag)
+  push16(demux.channels)
+  for i in 0..<4 {
+    cp.push(((demux.sample_rate >> (8 * i)) & 0xff).to_byte())
+  }
+  for i in 0..<4 {
+    cp.push((((demux.bit_rate / 8) >> (8 * i)) & 0xff).to_byte())
+  }
+  push16(demux.block_align)
+  push16(demux.bits_per_sample)
+  push16(demux.extradata.length())
+  for b in demux.extradata {
+    cp.push(b)
+  }
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(
+    audio,
+    0xB5,
+    1,
+    demux.sample_rate.to_double(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    demux.channels.reinterpret_as_uint().to_uint64(),
+  )
+  @format_encode.webm_uint_elem(
+    audio,
+    0x6264,
+    2,
+    demux.bits_per_sample.reinterpret_as_uint().to_uint64(),
+  )
+  let n = demux.packets.length()
+  let rate = demux.sample_rate.to_int64()
+  let total = demux.duration
+  let frame_samples = if total > 0L { total / n.to_int64() } else { 0L }
+  guard frame_samples > 0L else {
+    fail("restricted: xWMA stream has no packet duration")
+  }
+  let frame_ms = (frame_samples * 1000L + rate - 1L) / rate
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  for i, p in demux.packets {
+    let payload = require(demux.packet_data(data, p))
+    let pts_ms = i.to_int64() * frame_samples * 1000L / rate
+    events.push({
+      pts_ms,
+      data: payload,
+      duration_ms: frame_ms.to_int(),
+    })
+  }
+  let duration_ms = total.to_double() * 1000.0 / rate.to_double()
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    Bytes::from_array(cp),
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode an integer PCM WAV as WMA v1/v2 (`wav_to_wma`) and wrap the coded
+/// packets in an audio-only Matroska document (`A_MS/ACM`).
+pub fn wav_to_mkv_wma(
+  data : Bytes,
+  version : Int32,
+  bit_rate : Int32,
+) -> Bytes raise {
+  xwma_to_mkv(wav_to_wma(data, version, bit_rate))
+}
+
+///|
 /// Encode a mono/stereo 16/24/32-bit WAV as ALAC and wrap it in an
 /// audio-only Matroska document (`A_ALAC`; CodecPrivate is the 24-byte
 /// ALACSpecificConfig from the magic cookie).
@@ -668,4 +762,367 @@ pub fn wavpack_to_mkv(data : Bytes) -> Bytes raise {
 /// wrap it in an audio-only Matroska document (`A_WAVPACK4`).
 pub fn wav_to_mkv_wavpack(data : Bytes) -> Bytes raise {
   wavpack_to_mkv(wav_to_wavpack(data))
+}
+
+///|
+/// Build an 18-byte WAVEFORMATEX plus codec extradata for a Matroska
+/// `A_MS/ACM` CodecPrivate block.
+fn mkv_acm_codec_private(
+  tag : Int32,
+  channels : Int32,
+  rate : Int32,
+  byte_rate : Int32,
+  block_align : Int32,
+  bits : Int32,
+  extra : Bytes,
+) -> Bytes {
+  let cp : Array[Byte] = []
+  let push16 = fn(v : Int32) -> Unit {
+    cp.push((v & 0xff).to_byte())
+    cp.push(((v >> 8) & 0xff).to_byte())
+  }
+  let push32 = fn(v : Int32) -> Unit {
+    for i in 0..<4 {
+      cp.push(((v >> (8 * i)) & 0xff).to_byte())
+    }
+  }
+  push16(tag)
+  push16(channels)
+  push32(rate)
+  push32(byte_rate)
+  push16(block_align)
+  push16(bits)
+  push16(extra.length())
+  for b in extra {
+    cp.push(b)
+  }
+  Bytes::from_array(cp)
+}
+
+///|
+/// Matroska Audio element body shared by the `A_MS/ACM` writers.
+fn mkv_acm_audio_body(
+  rate : Int32,
+  channels : Int32,
+  bits : Int32,
+) -> Array[Byte] {
+  let audio : Array[Byte] = []
+  @format_encode.webm_float_elem(audio, 0xB5, 1, rate.to_double())
+  @format_encode.webm_uint_elem(
+    audio,
+    0x9F,
+    1,
+    channels.reinterpret_as_uint().to_uint64(),
+  )
+  if bits > 0 {
+    @format_encode.webm_uint_elem(
+      audio,
+      0x6264,
+      2,
+      bits.reinterpret_as_uint().to_uint64(),
+    )
+  }
+  audio
+}
+
+///|
+/// Wrap raw G.711 codewords in an audio-only Matroska document
+/// (`A_MS/ACM`, CodecPrivate = 18-byte WAVEFORMATEX, one block per 1024
+/// sample frames).
+fn mkv_g711_document(
+  tag : Int32,
+  coded : Bytes,
+  channels : Int32,
+  rate : Int32,
+) -> Bytes {
+  let avg = (rate.to_int64() * channels.to_int64()).to_int()
+  let cp = mkv_acm_codec_private(tag, channels, rate, avg, channels, 8, b"")
+  let audio = mkv_acm_audio_body(rate, channels, 8)
+  let bytes_per_chunk = 1024 * channels
+  let rate64 = rate.to_int64()
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut at = 0
+  let mut cursor = 0L
+  while at < coded.length() {
+    let end = (at + bytes_per_chunk).min(coded.length())
+    let packet = coded[at:end].to_owned()
+    let samples = (packet.length() / channels).to_int64()
+    let pts_ms = cursor * 1000L / rate64
+    let next = cursor + samples
+    let end_ms = next * 1000L / rate64
+    events.push({ pts_ms, data: packet, duration_ms: (end_ms - pts_ms).to_int() })
+    cursor = next
+    at = end
+  }
+  let duration_ms = cursor.to_double() * 1000.0 / rate64.to_double()
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    cp,
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode an integer PCM WAV as G.711 A-law (`wav_to_alaw`) and wrap the
+/// codewords in an audio-only Matroska document (`A_MS/ACM`, WAVEFORMATEX
+/// tag `0x0006`, 8-bit, one block per 1024 sample frames).
+pub fn wav_to_mkv_alaw(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels >= 1 && channels <= 0xffff else {
+    fail("restricted: G.711 WAV has an invalid channel count")
+  }
+  guard rate.to_int64() * channels.to_int64() <= 0x7fffffffL else {
+    fail("restricted: G.711 WAV parameters overflow")
+  }
+  let coded = @audio_encode.pcm_alaw_encode(telem_to_s16(samples, bits))
+  guard coded.length() > 0 else { fail("restricted: WAV has no samples") }
+  mkv_g711_document(0x0006, coded, channels, rate)
+}
+
+///|
+/// Encode an integer PCM WAV as G.711 mu-law (`wav_to_mulaw`) and wrap the
+/// codewords in an audio-only Matroska document (`A_MS/ACM`, WAVEFORMATEX
+/// tag `0x0007`, 8-bit, one block per 1024 sample frames).
+pub fn wav_to_mkv_mulaw(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels >= 1 && channels <= 0xffff else {
+    fail("restricted: G.711 WAV has an invalid channel count")
+  }
+  guard rate.to_int64() * channels.to_int64() <= 0x7fffffffL else {
+    fail("restricted: G.711 WAV parameters overflow")
+  }
+  let coded = @audio_encode.pcm_mulaw_encode(telem_to_s16(samples, bits))
+  guard coded.length() > 0 else { fail("restricted: WAV has no samples") }
+  mkv_g711_document(0x0007, coded, channels, rate)
+}
+
+///|
+/// Encode a mono or stereo integer PCM WAV as MS ADPCM blocks and wrap them
+/// in an audio-only Matroska document (`A_MS/ACM`, WAVEFORMATEX tag `0x0002`
+/// with the 32-byte MS ADPCM coefficient table as codec extradata, one block
+/// per packet).
+/// Encode a mono or stereo integer PCM WAV as ADPCM blocks (`codec` is
+/// `adpcm_ms`, `adpcm_ima_wav`, `adpcm_yamaha`, `adpcm_ima_oki`, `adpcm_ct`,
+/// `adpcm_ima_dk4` or `adpcm_ima_dk3`) and wrap them in an audio-only
+/// Matroska document (`A_MS/ACM`, WAVEFORMATEX tag from the encoder, one
+/// block per packet).
+fn mkv_adpcm_document(codec : String, data : Bytes, block_size : Int32) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 || channels == 2 else {
+    fail("restricted: Matroska ADPCM needs a mono or stereo WAV")
+  }
+  let pcm = telem_to_s16(samples, bits)
+  let encoded = require(
+    @audio_encode.encode_adpcm_wav(
+      pcm,
+      codec,
+      channels,
+      block_size=block_size,
+    ),
+  )
+  let extra = encoded.extradata
+  guard extra.length() <= 0xffff else {
+    fail("restricted: ADPCM extradata is too large")
+  }
+  let byte_rate64 = rate.to_int64() * block_size.to_int64() /
+    encoded.samples_per_block.to_int64()
+  guard byte_rate64 > 0L && byte_rate64 <= 0x7fffffffL else {
+    fail("restricted: invalid ADPCM byte rate")
+  }
+  let cp = mkv_acm_codec_private(
+    encoded.format_tag,
+    channels,
+    rate,
+    byte_rate64.to_int(),
+    block_size,
+    4,
+    extra,
+  )
+  let audio = mkv_acm_audio_body(rate, channels, 4)
+  let payload = encoded.payload
+  guard payload.length() > 0 && payload.length() % block_size == 0 else {
+    fail("restricted: invalid ADPCM payload size")
+  }
+  let spb = encoded.samples_per_block.to_int64()
+  let (events, duration_ms) = mkv_coded_events(
+    rate,
+    payload,
+    block_size,
+    _ => spb,
+  )
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    cp,
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a mono or stereo integer PCM WAV as the selected ADPCM codec
+/// (see `mkv_adpcm_document`) and wrap the blocks in an audio-only Matroska
+/// document (`A_MS/ACM`).
+pub fn wav_to_mkv_adpcm(
+  data : Bytes,
+  codec : String,
+  block_size : Int32,
+) -> Bytes raise {
+  mkv_adpcm_document(codec, data, block_size)
+}
+
+///|
+/// MS ADPCM wrapper around `wav_to_mkv_adpcm` (tag `0x0002`).
+pub fn wav_to_mkv_adpcm_ms(data : Bytes, block_size : Int32) -> Bytes raise {
+  mkv_adpcm_document("adpcm_ms", data, block_size)
+}
+
+///|
+/// Split coded audio into fixed-size packets with millisecond timestamps.
+/// `samples_of` maps packet byte length to sample frames at `rate`.
+fn mkv_coded_events(
+  rate : Int32,
+  coded : Bytes,
+  bytes_per_chunk : Int32,
+  samples_of : (Int) -> Int64,
+) -> (Array[@format_encode.MkvAudioEvent], Double) {
+  let rate64 = rate.to_int64()
+  let events : Array[@format_encode.MkvAudioEvent] = []
+  let mut at = 0
+  let mut cursor = 0L
+  while at < coded.length() {
+    let end = (at + bytes_per_chunk).min(coded.length())
+    let packet = coded[at:end].to_owned()
+    let samples = samples_of(packet.length())
+    let pts_ms = cursor * 1000L / rate64
+    let next = cursor + samples
+    let end_ms = next * 1000L / rate64
+    events.push({ pts_ms, data: packet, duration_ms: (end_ms - pts_ms).to_int() })
+    cursor = next
+    at = end
+  }
+  (events, cursor.to_double() * 1000.0 / rate64.to_double())
+}
+
+///|
+/// Encode a mono 16000 Hz integer PCM WAV as G.722 (`wav_to_g722`) and wrap
+/// the codewords in an audio-only Matroska document (`A_MS/ACM`, WAVEFORMATEX
+/// tag `0x028F`, 4-bit, one block per 1024 codewords).
+pub fn wav_to_mkv_g722(data : Bytes) -> Bytes raise {
+  let (channels, rate, bits, samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 16000 else {
+    fail("restricted: Matroska G.722 requires a mono 16000 Hz PCM WAV")
+  }
+  let coded = @audio_encode.encode_g722(telem_to_s16(samples, bits))
+  guard coded.length() > 0 else {
+    fail("restricted: G.722 WAV has no audio samples")
+  }
+  let cp = mkv_acm_codec_private(0x028f, 1, 16000, 16000, 1, 4, b"")
+  let audio = mkv_acm_audio_body(16000, 1, 4)
+  let (events, duration_ms) = mkv_coded_events(
+    16000,
+    coded,
+    1024,
+    n => n.to_int64() * 2L,
+  )
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    cp,
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a mono 8000 Hz integer PCM WAV as G.726 codewords at `bits` per
+/// sample (2..5, MSB-first) and wrap them in an audio-only Matroska document
+/// (`A_MS/ACM`, WAVEFORMATEX tag `0x0045`, one block per 1024 samples).
+pub fn wav_to_mkv_g726(data : Bytes, bits : Int32) -> Bytes raise {
+  let (channels, rate, in_bits, samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 8000 else {
+    fail("restricted: Matroska G.726 requires a mono 8000 Hz PCM WAV")
+  }
+  guard bits >= 2 && bits <= 5 else {
+    fail("restricted: G.726 codeword width must be 2..=5")
+  }
+  let coded = require(
+    @audio_encode.encode_g726(
+      telem_to_s16(samples, in_bits),
+      bits,
+      little_endian=false,
+    ),
+  )
+  guard coded.length() > 0 else {
+    fail("restricted: G.726 WAV has no audio samples")
+  }
+  let align = if bits % 2 == 0 {
+    1
+  } else {
+    bits
+  }
+  let cp = mkv_acm_codec_private(
+    0x0045,
+    1,
+    8000,
+    bits * 1000,
+    align,
+    bits,
+    b"",
+  )
+  let audio = mkv_acm_audio_body(8000, 1, bits)
+  let bytes_per_chunk = 128 * bits
+  let (events, duration_ms) = mkv_coded_events(
+    8000,
+    coded,
+    bytes_per_chunk,
+    n => n.to_int64() * 8L / bits.to_int64(),
+  )
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    cp,
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a mono 8000 Hz integer PCM WAV as GSM 06.10 WAV49 blocks
+/// (`wav_to_gsm` with `wav49 = true`) and wrap them in an audio-only Matroska
+/// document (`A_MS/ACM`, WAVEFORMATEX tag `0x0031`, block align 65, 320
+/// samples per block).
+pub fn wav_to_mkv_gsm(data : Bytes) -> Bytes raise {
+  let (channels, rate, _bits, samples) = telem_wav_samples(data)
+  guard channels == 1 && rate == 8000 else {
+    fail("restricted: Matroska GSM requires a mono 8000 Hz PCM WAV")
+  }
+  guard !samples.is_empty() else {
+    fail("restricted: Matroska GSM needs at least one sample")
+  }
+  let coded = wav_to_gsm(data, true)
+  guard coded.length() > 0 && coded.length() % 65 == 0 else {
+    fail("restricted: invalid GSM WAV49 payload")
+  }
+  let cp = mkv_acm_codec_private(0x0031, 1, 8000, 1625, 65, 0, b"\x40\x01")
+  let audio = mkv_acm_audio_body(8000, 1, 0)
+  let (events, duration_ms) = mkv_coded_events(8000, coded, 65, _ => 320L)
+  @format_encode.mkv_audio_document(
+    "A_MS/ACM",
+    cp,
+    audio,
+    events,
+    duration_ms=duration_ms,
+  )
+}
+
+///|
+/// Encode a mono or stereo integer PCM WAV as IMA ADPCM WAV blocks and wrap
+/// them in an audio-only Matroska document (`A_MS/ACM`, WAVEFORMATEX tag
+/// `0x0011` with the 2-byte samples-per-block extradata, one block per
+/// packet).
+pub fn wav_to_mkv_adpcm_ima(data : Bytes, block_size : Int32) -> Bytes raise {
+  mkv_adpcm_document("adpcm_ima_wav", data, block_size)
 }

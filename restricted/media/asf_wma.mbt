@@ -285,7 +285,6 @@ fn asf_parse_one_packet(
   let mut left = packet_end - header_end
   guard left >= 0 else { fail("restricted: invalid ASF packet header") }
   let mut multi_size = 0
-  let mut multi_active = false
   while segments > 0 && left >= 3 && cur.pos < limit {
     segments -= 1
     if cur.pos + 2 > packet_end {
@@ -319,7 +318,6 @@ fn asf_parse_one_packet(
         fail("restricted: truncated ASF multi-payload header")
       }
       cur.pos += 1
-      multi_active = true
     } else if replic_size != 0 {
       fail("restricted: unsupported ASF replicated data size")
     }
@@ -378,7 +376,7 @@ fn asf_parse_one_packet(
         stream_index = t
       }
     }
-    if stream_index >= 0 && !multi_active {
+    if stream_index >= 0 {
       let current = pending[stream_index]
       let need_new = match current {
         None => true

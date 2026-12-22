@@ -3,6 +3,12 @@
 // Shared between generic CAF and the AAC-specific writer on 2026-12-09.
 
 ///|
+pub fn caf_mux_u16be(dst : Array[Byte], v : Int32) -> Unit {
+  dst.push(((v >> 8) & 0xFF).to_byte())
+  dst.push((v & 0xFF).to_byte())
+}
+
+///|
 pub fn caf_mux_u32be(dst : Array[Byte], v : UInt32) -> Unit {
   dst.push(((v >> 24) & 0xFFU).to_byte())
   dst.push(((v >> 16) & 0xFFU).to_byte())

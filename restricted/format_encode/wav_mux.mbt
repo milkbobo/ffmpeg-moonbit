@@ -188,6 +188,38 @@ pub fn WavMuxer::write_float_samples(
 }
 
 ///|
+/// Write a RIFF/WAV file with a pre-built format payload and a `fact` chunk
+/// holding the sample count (FFmpeg `wav_write_header`/`wav_write_trailer`
+/// layout for compressed formats).
+pub fn wav_mux_fact_data(
+  payload : Bytes,
+  fmt : Array[Byte],
+  frames : Int32,
+) -> Bytes {
+  let pad = payload.length() & 1
+  let size = 32 + fmt.length() + payload.length() + pad
+  let out : Array[Byte] = Array(capacity=8 + size)
+  wav_mux_tag(out, "RIFF")
+  wav_mux_u32(out, size.reinterpret_as_uint())
+  wav_mux_tag(out, "WAVE")
+  wav_mux_tag(out, "fmt ")
+  wav_mux_u32(out, fmt.length().reinterpret_as_uint())
+  out.append(fmt)
+  wav_mux_tag(out, "fact")
+  wav_mux_u32(out, 4U)
+  wav_mux_u32(out, frames.reinterpret_as_uint())
+  wav_mux_tag(out, "data")
+  wav_mux_u32(out, payload.length().reinterpret_as_uint())
+  for byte in payload {
+    out.push(byte)
+  }
+  if pad != 0 {
+    out.push(0)
+  }
+  Bytes::from_array(out)
+}
+
+///|
 /// Finish the RIFF/WAVE file. The muxer should not be written to afterwards.
 pub fn WavMuxer::finish(self : WavMuxer) -> Bytes {
   let data_size = self.data.length()

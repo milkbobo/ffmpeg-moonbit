@@ -31,6 +31,8 @@ pub fn run() -> Unit raise {
       println("restricted mjpeg-to-mkv FRAME_MS INPUT.mjpeg OUTPUT.mkv")
       println("restricted mjpeg-to-lxf INPUT.mjpeg OUTPUT.lxf")
       println("restricted dv-to-lxf INPUT.dv OUTPUT.lxf")
+      println("restricted mpeg-to-lxf INPUT.m1v|m2v OUTPUT.lxf")
+      println("restricted mpeg-to-mkv INPUT.m1v|m2v OUTPUT.mkv")
       println("restricted wav-video-to-lxf INPUT.wav INPUT_VIDEO OUTPUT.lxf")
       println("restricted mkv-to-png INPUT.mkv OUTPUT.png")
       println("restricted png-to-mkv FRAME_MS INPUT.png OUTPUT.mkv")
@@ -160,6 +162,25 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-mkv-tta INPUT.wav OUTPUT.mkv")
       println("restricted wavpack-to-mkv INPUT.wv OUTPUT.mkv")
       println("restricted wav-to-mkv-wavpack INPUT.wav OUTPUT.mkv")
+      println("restricted xwma-to-mkv INPUT.xwma OUTPUT.mkv")
+      println("restricted wav-to-mkv-wma VERSION BIT_RATE INPUT.wav OUTPUT.mkv")
+      println("restricted mkv-wma-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted wav-to-mkv-alaw INPUT.wav OUTPUT.mkv")
+     println("restricted wav-to-mkv-mulaw INPUT.wav OUTPUT.mkv")
+     println("restricted wav-to-mkv-adpcm-ms [BLOCK_SIZE] INPUT.wav OUTPUT.mkv")
+     println("restricted mkv-alaw-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted mkv-mulaw-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted mkv-adpcm-ms-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted wav-to-mkv-g722 INPUT.wav OUTPUT.mkv")
+     println("restricted mkv-g722-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted wav-to-mkv-g726 BITS INPUT.wav OUTPUT.mkv")
+     println("restricted mkv-g726-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted wav-to-mkv-gsm INPUT.wav OUTPUT.mkv")
+     println("restricted mkv-gsm-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted wav-to-mkv-adpcm-ima [BLOCK_SIZE] INPUT.wav OUTPUT.mkv")
+     println("restricted mkv-adpcm-ima-to-wav INPUT.mkv OUTPUT.wav")
+     println("restricted wav-to-mkv-adpcm CODEC [BLOCK_SIZE] INPUT.wav OUTPUT.mkv")
+     println("restricted mkv-adpcm-to-wav INPUT.mkv OUTPUT.wav")
       println("restricted wav-to-ircam CODEC INPUT.wav OUTPUT")
       println("restricted wav-to-sox be|le INPUT.wav OUTPUT")
       println("restricted wav-to-sphere CODEC INPUT.wav OUTPUT")
@@ -201,7 +222,7 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-ogg-flac INPUT.wav OUTPUT.oga")
      println("restricted flac-to-ogg-flac INPUT.flac OUTPUT.oga")
       println("restricted ogg-speex-to-wav INPUT.spx OUTPUT.wav")
-      println("restricted wav-to-ogg-vorbis INPUT.wav OUTPUT.ogg")
+      println("restricted wav-to-ogg-vorbis [QUALITY] INPUT.wav OUTPUT.ogg")
       println("restricted w64-to-wav INPUT.w64 OUTPUT.wav")
       println("restricted wav-to-w64 INPUT.wav OUTPUT.w64")
      println("restricted wav-set-tags INPUT.wav OUTPUT.wav [KEY=VALUE ...]")
@@ -223,11 +244,19 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-au INPUT.wav OUTPUT.au")
       println("restricted decode-y4m INPUT.y4m OUTPUT_PREFIX")
       println("restricted encode-y4m PIX_FMT WIDTH HEIGHT FPS_NUM FPS_DEN INPUT.raw OUTPUT.y4m")
+      println("restricted y4m-filter INPUT.y4m OUTPUT.y4m FILTERS")
+      println("restricted filter-video-frame PIX_FMT WIDTH HEIGHT INPUT.raw OUTPUT.raw FILTERS")
+      println("restricted remux ROUTE INPUT OUTPUT")
+      println("restricted dump-packets FORMAT INPUT")
+      println("restricted extract-cover INPUT OUTPUT")
+      println("restricted wav-filter INPUT.wav OUTPUT.wav FILTERS [SIDECHAIN.wav ...]")
       println("restricted decode-ivf INPUT.ivf OUTPUT_PREFIX")
       println("restricted encode-ivf CODEC WIDTH HEIGHT TB_NUM TB_DEN PTS_CSV INPUT.pack OUTPUT.ivf")
       println("restricted ivf-to-webm INPUT.ivf OUTPUT.webm")
       println("restricted webm-to-ivf INPUT.webm OUTPUT.ivf")
       println("restricted wavpack-to-wav INPUT.wv OUTPUT.wav")
+      println("restricted wavpack-read-tags INPUT.wv")
+      println("restricted wavpack-set-tags INPUT.wv OUTPUT.wv [KEY=VALUE ...]")
       println("restricted tta-to-wav INPUT.tta OUTPUT.wav")
       println("restricted shorten-to-wav INPUT.shn OUTPUT.wav")
       println("restricted qoa-to-wav INPUT.qoa OUTPUT.wav")
@@ -263,12 +292,37 @@ pub fn run() -> Unit raise {
       println("restricted planar-s16le-to-wav CHANNELS RATE INPUT.raw OUTPUT.wav")
       println("restricted planar-s16be-to-wav CHANNELS RATE INPUT.raw OUTPUT.wav")
       println("restricted wav-to-tta INPUT.wav OUTPUT.tta")
-      println("restricted wav-to-wavpack INPUT.wav OUTPUT.wv")
+      println("restricted wav-to-wavpack INPUT.wav OUTPUT.wv [KEY=VALUE ...]")
       println("restricted wav-to-qoa INPUT.wav OUTPUT.qoa")
       println("restricted roq-dpcm-to-wav CHANNELS RATE INPUT.roq OUTPUT.wav")
       println("restricted wav-to-roq-dpcm INPUT.wav OUTPUT.roq")
       println("restricted wav-to-adpcm-wav CODEC BLOCK_SIZE INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-w64-adpcm CODEC BLOCK_SIZE INPUT.wav OUTPUT.w64")
       println("restricted adpcm-wav-to-wav INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-voc CODEC INPUT.wav OUTPUT.voc")
+      println("restricted wav-to-svx BITS INPUT.wav OUTPUT.svx")
+      println("restricted wav-to-avr BITS SIGNED INPUT.wav OUTPUT.avr")
+      println("restricted wav-to-maud CODEC INPUT.wav OUTPUT.maud")
+      println("restricted wav-to-mmf INPUT.wav OUTPUT.mmf")
+      println("restricted wav-to-wav-gsm49 INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-w64-gsm49 INPUT.wav OUTPUT.w64")
+      println("restricted wav-to-wav-g722 INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-wav-g726 BITS INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-au-g722 INPUT.wav OUTPUT.au")
+      println("restricted wav-to-au-g726le BITS INPUT.wav OUTPUT.au")
+      println("restricted wav-to-caf-gsm INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-caf-gsm49 INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-caf-flac BITS INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-caf-mp2 INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-caf-mp3 INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-caf-adpcm CODEC INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-caf-samples CODEC INPUT.wav OUTPUT.caf")
+      println("restricted wav-to-mov-gsm INPUT.wav OUTPUT.mov")
+      println("restricted wav-to-wav-flac BITS INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-w64-flac BITS INPUT.wav OUTPUT.w64")
+      println("restricted wav-to-w64-samples CODEC INPUT.wav OUTPUT.w64")
+      println("restricted wav-to-wav-dfpwm INPUT.wav OUTPUT.wav")
+      println("restricted wav-to-w64-dfpwm INPUT.wav OUTPUT.w64")
       println("restricted h263-decode INPUT.h263 INDEX OUTPUT.raw")
       println("restricted h261-decode INPUT.h261 INDEX OUTPUT.raw")
       println("restricted voc-to-wav INPUT.voc OUTPUT.wav")
@@ -433,6 +487,16 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.dv_to_lxf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mpeg-to-lxf", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mpeg_to_lxf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mpeg-to-mkv", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mpeg_to_mkv(@fs.read_file_to_bytes(input)),
       )
     [_, "wav-video-to-lxf", wav, video, output] =>
       @fs.write_bytes_to_file(
@@ -741,6 +805,14 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_ogg_vorbis(@fs.read_file_to_bytes(input)),
       )
+    [_, "wav-to-ogg-vorbis", quality, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_ogg_vorbis(
+          @fs.read_file_to_bytes(input),
+          quality=@string.parse_int(quality).to_int(),
+        ),
+      )
     [_, "w64-to-wav", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -823,6 +895,54 @@ pub fn run() -> Unit raise {
           @string.parse_int(fps_den),
         ),
       )
+    [_, "y4m-filter", input, output, filters] => {
+      let (info, filtered) = @media.filter_y4m(
+        @fs.read_file_to_bytes(input), filters,
+      )
+      @fs.write_bytes_to_file(output, filtered)
+      println(info.stringify())
+    }
+    [_, "wav-filter", input, output, filters, ..sidechain_paths] => {
+      let extras : Array[Bytes] = []
+      for path in sidechain_paths {
+        extras.push(@fs.read_file_to_bytes(path))
+      }
+      let (info, outputs) = @media.filter_wav_multi(
+        @fs.read_file_to_bytes(input), filters, extras,
+      )
+      if outputs.length() == 1 && outputs[0].0 == "" {
+        @fs.write_bytes_to_file(output, outputs[0].1)
+      } else {
+        for pair in outputs {
+          let (name, bytes) = pair
+          @fs.write_bytes_to_file(wav_split_output_path(output, name), bytes)
+        }
+      }
+      println(info.stringify())
+    }
+    [_, "remux", route, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.remux(@fs.read_file_to_bytes(input), route),
+      )
+    [_, "dump-packets", format, input] =>
+      println(@media.dump_packets(@fs.read_file_to_bytes(input), format).stringify())
+    [_, "extract-cover", input, output] => {
+      let (info, image) = @media.extract_cover(@fs.read_file_to_bytes(input))
+      @fs.write_bytes_to_file(output, image)
+      println(info.stringify())
+    }
+    [_, "filter-video-frame", pixel_format, width, height, input, output, filters] => {
+      let (info, filtered) = @media.filter_video_frame(
+        @fs.read_file_to_bytes(input),
+        @string.parse_int(width),
+        @string.parse_int(height),
+        pixel_format,
+        filters,
+      )
+      @fs.write_bytes_to_file(output, filtered)
+      println(info.stringify())
+    }
     [_, "decode-ivf", input, output] => {
       let (info, frames) = @media.ivf_decode(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".bin")
@@ -1071,11 +1191,43 @@ pub fn run() -> Unit raise {
         output,
         @media.wav_to_tta(@fs.read_file_to_bytes(input)),
       )
-    [_, "wav-to-wavpack", input, output] =>
+    [_, "wav-to-wavpack", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("wav-to-wavpack: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      let bytes = @fs.read_file_to_bytes(input)
       @fs.write_bytes_to_file(
         output,
-        @media.wav_to_wavpack(@fs.read_file_to_bytes(input)),
+        if tags.is_empty() {
+          @media.wav_to_wavpack(bytes)
+        } else {
+          @media.wav_to_wavpack_tagged(bytes, tags)
+        },
       )
+    }
+    [_, "wavpack-read-tags", input] => {
+      let tags = @media.wavpack_read_tags(@fs.read_file_to_bytes(input))
+      println(@media.tags_json(tags).stringify())
+    }
+    [_, "wavpack-set-tags", input, output, ..pairs] => {
+      let tags : Array[(String, String)] = []
+      for pair in pairs {
+        match pair.split_once("=") {
+          Some((key, value)) =>
+            tags.push((key.to_owned(), value.to_owned()))
+          None => fail("wavpack-set-tags: expected KEY=VALUE, got \{pair}")
+        }
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.wavpack_set_tags(@fs.read_file_to_bytes(input), tags),
+      )
+    }
     [_, "wav-to-qoa", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -1288,6 +1440,137 @@ pub fn run() -> Unit raise {
       @fs.write_bytes_to_file(
         output,
         @media.xwma_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "xwma-to-mkv", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.xwma_to_mkv(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-wma", version, bit_rate, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_wma(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(version).to_int(),
+          @string.parse_int(bit_rate).to_int(),
+        ),
+      )
+    [_, "mkv-wma-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_wma_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-alaw", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_alaw(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-mulaw", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_mulaw(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-adpcm-ms", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_adpcm_ms(@fs.read_file_to_bytes(input), 1024),
+      )
+    [_, "wav-to-mkv-adpcm-ms", block_size, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_adpcm_ms(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(block_size).to_int(),
+        ),
+      )
+    [_, "mkv-alaw-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_alaw_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-mulaw-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_mulaw_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-adpcm-ms-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_adpcm_ms_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-g722", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_g722(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-g722-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_g722_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-g726", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_g726(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits).to_int(),
+        ),
+      )
+    [_, "mkv-g726-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_g726_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-gsm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_gsm(@fs.read_file_to_bytes(input)),
+      )
+    [_, "mkv-gsm-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_gsm_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-adpcm-ima", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_adpcm_ima(@fs.read_file_to_bytes(input), 1024),
+      )
+    [_, "wav-to-mkv-adpcm-ima", block_size, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_adpcm_ima(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(block_size).to_int(),
+        ),
+      )
+    [_, "mkv-adpcm-ima-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_adpcm_ima_to_wav(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-mkv-adpcm", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_adpcm(
+          @fs.read_file_to_bytes(input),
+          codec,
+          1024,
+        ),
+      )
+    [_, "wav-to-mkv-adpcm", codec, block_size, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mkv_adpcm(
+          @fs.read_file_to_bytes(input),
+          codec,
+          @string.parse_int(block_size).to_int(),
+        ),
+      )
+    [_, "mkv-adpcm-to-wav", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.mkv_adpcm_to_wav(@fs.read_file_to_bytes(input)),
       )
     [_, "caf-alac-to-wav", input, output] =>
       @fs.write_bytes_to_file(
@@ -2134,6 +2417,168 @@ pub fn run() -> Unit raise {
       let tags = @media.w64_read_tags(@fs.read_file_to_bytes(input))
       println(@media.tags_json(tags).stringify())
     }
+    [_, "wav-to-w64-adpcm", codec, block_size, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_w64_adpcm(
+          @fs.read_file_to_bytes(input),
+          codec,
+          @string.parse_int(block_size),
+        ),
+      )
+    [_, "wav-to-voc", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_voc(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-svx", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_svx(@fs.read_file_to_bytes(input), @string.parse_int(bits)),
+      )
+    [_, "wav-to-avr", bits, signed, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_avr(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits),
+          @string.parse_int(signed) != 0,
+        ),
+      )
+    [_, "wav-to-maud", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_maud(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-mmf", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mmf(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-wav-gsm49", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_gsm49(@fs.read_file_to_bytes(input), false),
+      )
+    [_, "wav-to-w64-gsm49", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_gsm49(@fs.read_file_to_bytes(input), true),
+      )
+    [_, "wav-to-wav-g722", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_g722(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-wav-g726", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_g726(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits),
+        ),
+      )
+    [_, "wav-to-au-g722", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_au_g722(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-au-g726le", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_au_g726le(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits),
+        ),
+      )
+    [_, "wav-to-caf-gsm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_gsm(@fs.read_file_to_bytes(input), false),
+      )
+    [_, "wav-to-caf-gsm49", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_gsm(@fs.read_file_to_bytes(input), true),
+      )
+    [_, "wav-to-caf-flac", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_flac(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits),
+        ),
+      )
+    [_, "wav-to-caf-mp2", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_mp2(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-caf-mp3", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_mp3(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-caf-adpcm", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_adpcm(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-caf-samples", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_caf_samples(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-mov-gsm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_mov_gsm(@fs.read_file_to_bytes(input)),
+      )
+    [_, "wav-to-wav-flac", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_flac(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits),
+          false,
+        ),
+      )
+    [_, "wav-to-w64-flac", bits, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_flac(
+          @fs.read_file_to_bytes(input),
+          @string.parse_int(bits),
+          true,
+        ),
+      )
+    [_, "wav-to-w64-samples", codec, input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_w64_samples(@fs.read_file_to_bytes(input), codec),
+      )
+    [_, "wav-to-wav-dfpwm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_dfpwm(@fs.read_file_to_bytes(input), false),
+      )
+    [_, "wav-to-w64-dfpwm", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.wav_to_wav_dfpwm(@fs.read_file_to_bytes(input), true),
+      )
     _ => fail("restricted: invalid arguments; use --help")
   }
+}
+///|
+fn wav_split_output_path(output : String, name : String) -> String {
+  let mut cut = output.length()
+  for i in 0..<output.length() {
+    if output[i] == '.' {
+      cut = i
+    } else if output[i] == '/' || output[i] == '\\' {
+      cut = output.length()
+    }
+  }
+  "\{output[:cut]}_\{name}\{output[cut:]}"
 }

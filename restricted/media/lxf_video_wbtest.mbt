@@ -396,3 +396,247 @@ test "wav_video_to_lxf muxes synchronized audio with MJPEG and DV" {
     _ => fail("expected dv_to_lxf JPEG rejection")
   }
 }
+///|
+fn lxf_test_mpeg_sequence(
+  width : Int,
+  height : Int,
+  fps_code : Int,
+  mpeg2 : Bool,
+  chroma : Int,
+) -> Array[Byte] {
+  let out : Array[Byte] = [
+    b'\x00',
+    b'\x00',
+    b'\x01',
+    b'\xB3',
+    ((width >> 4) & 0xFF).to_byte(),
+    (((width & 0xF) << 4) | ((height >> 8) & 0xF)).to_byte(),
+    (height & 0xFF).to_byte(),
+    ((2 << 4) | (fps_code & 0xF)).to_byte(),
+    b'\xff',
+    b'\xff',
+    b'\xe0',
+    b'\x18',
+  ]
+  if mpeg2 {
+    for b in [
+      0, 0, 1, 0xB5, 0x14, 0x80 | 0x08 | ((chroma & 3) << 1), 0, 0, 0, 0, 0, 0,
+    ] {
+      out.push(b.to_byte())
+    }
+  }
+  out
+}
+
+///|
+fn lxf_test_mpeg_picture(tag : Int) -> Array[Byte] {
+  [
+    b'\x00',
+    b'\x00',
+    b'\x01',
+    b'\x00',
+    b'\x00',
+    b'\x0F',
+    b'\xFF',
+    b'\xF8',
+    b'\x00',
+    b'\x00',
+    b'\x01',
+    b'\x01',
+    tag.to_byte(),
+    2,
+    3,
+    4,
+  ]
+}
+
+///|
+fn lxf_test_mpeg_es(
+  width : Int,
+  height : Int,
+  fps_code : Int,
+  mpeg2 : Bool,
+  chroma : Int,
+  pictures : Int,
+) -> Bytes {
+  let out = lxf_test_mpeg_sequence(width, height, fps_code, mpeg2, chroma)
+  for b in [0, 0, 1, 0xB8, 0, 8, 0, 64] {
+    out.push(b.to_byte())
+  }
+  for i in 0..<pictures {
+    for b in lxf_test_mpeg_picture(i + 1) {
+      out.push(b)
+    }
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "mpeg_to_lxf wraps MPEG-1/2 streams and probe reads the sequence" {
+  let es1 = lxf_test_mpeg_es(64, 48, 3, false, 1, 2)
+  let lxf1 = mpeg_to_lxf(es1)
+  assert_true(lxf1.has_prefix(b"LEITCH"))
+  let d1 = require(@format_decode.av_lxf_open(lxf1))
+  assert_eq(d1.video_codec, "mpeg1video")
+  assert_eq(d1.packets.length(), 2)
+  assert_true(d1.packets[0].data.has_prefix(b"\x00\x00\x01\xB3"))
+  assert_true(d1.packets[1].data.has_prefix(b"\x00\x00\x01\x00"))
+  guard probe_media(lxf1) is Some(env1) else {
+    fail("MPEG-1 LXF probe returned none")
+  }
+  let text1 = env1.stringify()
+  assert_true(text1.contains("\"codec_name\":\"mpeg1video\""))
+  assert_true(text1.contains("\"width\":64"))
+  assert_true(text1.contains("\"height\":48"))
+  assert_true(text1.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(text1.contains("\"r_frame_rate\":\"25/1\""))
+
+  let es2 = lxf_test_mpeg_es(320, 240, 4, true, 2, 5)
+  let lxf2 = mpeg_to_lxf(es2)
+  let d2 = require(@format_decode.av_lxf_open(lxf2))
+  assert_eq(d2.video_codec, "mpeg2video")
+  assert_eq(d2.packets.length(), 5)
+  guard probe_media(lxf2) is Some(env2) else {
+    fail("MPEG-2 LXF probe returned none")
+  }
+  let text2 = env2.stringify()
+  assert_true(text2.contains("\"codec_name\":\"mpeg2video\""))
+  assert_true(text2.contains("\"width\":320"))
+  assert_true(text2.contains("\"pix_fmt\":\"yuv422p\""))
+
+  // MPEG-1 and NTSC MPEG-2 (30000/1001) in synchronized A/V files.
+  let wav = lxf_test_pcm(3840, 2, 16)
+  let av = wav_video_to_lxf(wav, es1)
+  assert_eq(lxf_audio_to_wav(av), wav)
+  guard probe_media(av) is Some(av_env) else {
+    fail("AV LXF MPEG probe returned none")
+  }
+  assert_true(av_env.stringify().contains("\"codec_name\":\"mpeg1video\""))
+  let ntsc_wav = lxf_test_pcm(8008, 2, 16)
+  let av_ntsc = wav_video_to_lxf(ntsc_wav, es2)
+  assert_eq(lxf_audio_to_wav(av_ntsc), ntsc_wav)
+  guard probe_media(av_ntsc) is Some(ntsc_env) else {
+    fail("AV LXF NTSC MPEG probe returned none")
+  }
+  assert_true(ntsc_env.stringify().contains("\"r_frame_rate\":\"30000/1001\""))
+
+  // 24 fps and 4:4:4 MPEG-2 are outside the LXF PAL/NTSC layouts.
+  for bad in [
+    lxf_test_mpeg_es(64, 48, 2, false, 1, 2),
+    lxf_test_mpeg_es(64, 48, 3, true, 3, 2),
+    lxf_test_mpeg_es(64, 48, 3, false, 1, 0),
+    b"junk",
+  ] {
+    try
+      mpeg_to_lxf(bad)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected mpeg_to_lxf rejection")
+    }
+  }
+}
+
+///|
+fn lxf_test_mpeg_picture_typed(
+  temporal : Int,
+  picture_type : Int,
+  tag : Int,
+) -> Array[Byte] {
+  let b0 = (temporal >> 2) & 0xFF
+  let b1 = ((temporal & 3) << 6) | ((picture_type & 7) << 3) | 7
+  [
+    b'\x00',
+    b'\x00',
+    b'\x01',
+    b'\x00',
+    b0.to_byte(),
+    b1.to_byte(),
+    b'\xFF',
+    b'\xF8',
+    b'\x00',
+    b'\x00',
+    b'\x01',
+    b'\x01',
+    tag.to_byte(),
+    2,
+    3,
+    4,
+  ]
+}
+
+///|
+fn lxf_test_mpeg_typed_es(
+  fps_code : Int,
+  mpeg2 : Bool,
+  chroma : Int,
+) -> Bytes {
+  let out = lxf_test_mpeg_sequence(64, 48, fps_code, mpeg2, chroma)
+  for b in [0, 0, 1, 0xB8, 0, 8, 0, 64] {
+    out.push(b.to_byte())
+  }
+  // Decode order I0 P3 B1 B2 (temporal references are display order).
+  for (tref, ptype, tag) in [(0, 1, 1), (3, 2, 2), (1, 3, 3), (2, 3, 4)] {
+    for b in lxf_test_mpeg_picture_typed(tref, ptype, tag) {
+      out.push(b)
+    }
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "mpeg_to_mkv wraps MPEG-1/2 streams with track metadata and probe" {
+  let es1 = lxf_test_mpeg_typed_es(3, false, 1)
+  let mkv1 = mpeg_to_mkv(es1)
+  assert_true(mkv1.has_prefix(b"\x1A\x45\xDF\xA3"))
+  let info1 = mkv_video_track_info(mkv1) catch {
+    _ => fail("cannot read MPEG-1 Matroska track")
+  }
+  assert_eq(info1.codec_id, "V_MPEG1")
+  assert_eq(info1.width, 64)
+  assert_eq(info1.height, 48)
+  assert_eq(info1.default_duration_ns, 40000000L)
+  let frames1 = mkv_video_collect_packets(mkv1, info1.track_number, 10) catch {
+    _ => fail("cannot collect MPEG-1 Matroska packets")
+  }
+  assert_eq(frames1.length(), 4)
+  assert_true(frames1[0].has_prefix(b"\x00\x00\x01\xB3"))
+  guard probe_media(mkv1) is Some(env1) else {
+    fail("MPEG-1 Matroska probe returned none")
+  }
+  let text1 = env1.stringify()
+  assert_true(text1.contains("\"format_name\":\"matroska,webm\""))
+  assert_true(text1.contains("\"codec_name\":\"mpeg1video\""))
+  assert_true(text1.contains("\"width\":64"))
+  assert_true(text1.contains("\"pix_fmt\":\"yuv420p\""))
+  assert_true(text1.contains("\"r_frame_rate\":\"25/1\""))
+
+  let es2 = lxf_test_mpeg_typed_es(4, true, 2)
+  let mkv2 = mpeg_to_mkv(es2)
+  let info2 = mkv_video_track_info(mkv2) catch {
+    _ => fail("cannot read MPEG-2 Matroska track")
+  }
+  assert_eq(info2.codec_id, "V_MPEG2")
+  guard probe_media(mkv2) is Some(env2) else {
+    fail("MPEG-2 Matroska probe returned none")
+  }
+  let text2 = env2.stringify()
+  assert_true(text2.contains("\"codec_name\":\"mpeg2video\""))
+  assert_true(text2.contains("\"pix_fmt\":\"yuv422p\""))
+  assert_true(text2.contains("\"r_frame_rate\":\"30000/1001\""))
+
+  for bad in [
+    lxf_test_mpeg_es(64, 48, 2, false, 1, 2),
+    lxf_test_mpeg_es(64, 48, 3, true, 3, 2),
+    lxf_test_mpeg_es(64, 48, 3, false, 1, 0),
+    b"junk",
+  ] {
+    try
+      mpeg_to_mkv(bad)
+    catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected mpeg_to_mkv rejection")
+    }
+  }
+}

@@ -17,8 +17,8 @@
 /// Scope: 8-bit 4:2:0 I/P frames, MSMPEG4 v1/v2/v3, WMV1 and WMV2,
 /// including WMV1/WMV2 intra/DC/AC prediction, WMV2 mspel interpolation,
 /// WMV2 adaptive block transforms (8x4 / 4x8) and the optional H.263 loop
-/// filter. Not ported: WMV2 IntraX8 (`j_type`) and error concealment; a
-/// WMV2 I frame that selects IntraX8 is rejected with an error count.
+/// filter, WMV2 IntraX8 (`j_type`) I frames and the optional H.263 loop
+/// filter. Not ported: error concealment.
 
 ///|
 /// MSMPEG4 / WMV version codes (ordered like FFmpeg's enum).
@@ -153,6 +153,7 @@ pub struct WmvDecoder {
   priv v_mv0 : WmvVlc
   priv v_mv1 : WmvVlc
   priv rl : Array[WmvRl]
+  priv mut x8 : X8State?
 }
 
 ///|
@@ -321,6 +322,7 @@ fn WmvDecoder::create(width : Int32, height : Int32, version : Int) -> WmvDecode
     v_mv0: wmv_vlc_from_lengths(wmv_mv_table0_lens, wmv_mv_table0, 1100),
     v_mv1: wmv_vlc_from_lengths(wmv_mv_table1_lens, wmv_mv_table1, 1100),
     rl,
+    x8: None,
   }
 }
 
@@ -946,14 +948,22 @@ pub fn WmvDecoder::decode(
     return out
   }
   self.start_frame_state()
+  let mut intrax8_done = false
   if self.version == wmv_ver_wmv2 {
     let sec = self.parse_wmv2_secondary_header()
-    if sec != 0 {
+    if sec < 0 {
       self.errors += 1
       return out
     }
+    if sec == 1 {
+      if !self.decode_intrax8_frame() {
+        self.errors += 1
+        return out
+      }
+      intrax8_done = true
+    }
   }
-  if !self.decode_frame_mbs() {
+  if !intrax8_done && !self.decode_frame_mbs() {
     self.errors += 1
     return out
   }

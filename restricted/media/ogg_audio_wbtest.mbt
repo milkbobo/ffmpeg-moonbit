@@ -353,3 +353,30 @@ test "Matroska Vorbis track extraction to Ogg Vorbis" {
     _ => fail("expected malformed Matroska input to be rejected")
   }
 }
+
+///|
+test "Ogg Vorbis encode: quality option changes bitstream but keeps length" {
+  let frames = 4096
+  let input = ogg_test_tone16(frames)
+  let wav = ogg_test_wav(ogg_test_pack_s16(input), 2, 44100, 16)
+  let default = wav_to_ogg_vorbis(wav)
+  let q8 = wav_to_ogg_vorbis(wav, quality=8)
+  assert_true(default == q8)
+  let low = wav_to_ogg_vorbis(wav, quality=1)
+  let high = wav_to_ogg_vorbis(wav, quality=10)
+  assert_true(low != high)
+  let stream_low = require(@format_decode.av_ogg_vorbis_open(low))
+  let stream_high = require(@format_decode.av_ogg_vorbis_open(high))
+  assert_eq(stream_low.total_samples, frames.to_int64())
+  assert_eq(stream_high.total_samples, frames.to_int64())
+  let decoded_low = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(low)))
+  let decoded_high = require(@wav.pcm_wav_read(ogg_vorbis_to_wav(high)))
+  assert_eq(ogg_test_unpack_s16(decoded_low.samples).length(), frames * 2)
+  assert_eq(ogg_test_unpack_s16(decoded_high.samples).length(), frames * 2)
+  try wav_to_ogg_vorbis(wav, quality=0) catch { _ => () } noraise {
+    _ => fail("wav_to_ogg_vorbis accepted quality 0")
+  }
+  try wav_to_ogg_vorbis(wav, quality=11) catch { _ => () } noraise {
+    _ => fail("wav_to_ogg_vorbis accepted quality 11")
+  }
+}

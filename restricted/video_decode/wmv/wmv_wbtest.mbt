@@ -326,3 +326,68 @@ test "WMV motion VLC tables preserve the escape code positions" {
     assert_eq(decoder.gb.pos, escape_length + 12)
   }
 }
+///|
+fn wmv_test_put_vlc_symbol(
+  b : WmvTestBits,
+  pairs : Array[Int],
+  count : Int,
+  symbol : Int,
+) -> Unit raise {
+  let mut code : UInt64 = 0UL
+  for i in 0..<count {
+    let sym = pairs[i * 2]
+    let len = pairs[i * 2 + 1]
+    if len > 0 {
+      if sym == symbol {
+        b.put((code >> (32 - len)).to_int(), len)
+        return
+      }
+      code = code + (1UL << (32 - len))
+    }
+  }
+  fail("symbol \{symbol} is not in the VLC table")
+}
+
+///|
+test "wmv2: synthetic IntraX8 I frame decodes a uniform 128 picture" {
+  let ext = WmvTestBits::new()
+  ext.put(0, 5) // fps
+  ext.put(0, 11) // bit_rate
+  ext.put1(0) // mspel_bit
+  ext.put1(0) // loop_filter
+  ext.put1(0) // abt_flag
+  ext.put1(1) // j_type_bit
+  ext.put1(0) // top_left_mv_flag
+  ext.put1(0) // per_mb_rl_bit
+  ext.put(1, 3) // slice code = 1
+  let dec = WmvDecoder::new_wmv2(16, 16)
+  dec.parse_extradata(ext.to_bytes())
+  assert_eq(dec.error_count(), 0)
+  let b = WmvTestBits::new()
+  b.put1(0) // I frame
+  b.put(0, 7) // I7
+  b.put(2, 5) // qscale 2 (lowquant tables)
+  b.put1(1) // j_type = 1
+  b.put1(0) // IntraX8 use_quant_matrix
+  // DC-only blocks with DC level 0 and final = 1 (symbol 17), table index 0.
+  b.put(0, 3) // first luma block uses DC mode 1
+  wmv_test_put_vlc_symbol(b, x8_dc_list[1][0], 34, 17)
+  b.put(0, 3) // the remaining luma blocks use DC mode 0
+  wmv_test_put_vlc_symbol(b, x8_dc_list[1][0], 34, 17)
+  for _ in 0..<2 {
+    wmv_test_put_vlc_symbol(b, x8_dc_list[1][0], 34, 17)
+  }
+  b.put(0, 3) // chroma blocks use DC mode 2
+  wmv_test_put_vlc_symbol(b, x8_dc_list[1][0], 34, 17)
+  wmv_test_put_vlc_symbol(b, x8_dc_list[1][0], 34, 17)
+  let frames = dec.decode(b.to_bytes())
+  assert_eq(dec.error_count(), 0)
+  assert_eq(frames.length(), 1)
+  let f = frames[0]
+  assert_eq(f.width, 16)
+  assert_eq(f.height, 16)
+  assert_eq(f.pict_type, 1)
+  assert_true(f.keyframe)
+  assert_true(dec.j_type)
+  assert_true(wmv_test_all_128(f.data))
+}

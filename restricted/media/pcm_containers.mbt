@@ -687,8 +687,141 @@ fn lxf_write_video_packet(
 }
 
 ///|
+priv struct LxfMpegInfo {
+  width : Int32
+  height : Int32
+  fps_num : Int32
+  fps_den : Int32
+  mpeg2 : Bool
+  chroma_format : Int32
+}
+
+///|
+/// Parse an MPEG-1/2 video sequence header at the start of `data` and the
+/// following MPEG-2 sequence extension, if any.
+fn lxf_mpeg_sequence(data : Bytes) -> LxfMpegInfo? {
+  if data.length() < 12 ||
+    data[0].to_int() != 0 ||
+    data[1].to_int() != 0 ||
+    data[2].to_int() != 1 ||
+    data[3].to_int() != 0xB3 {
+    return None
+  }
+  let width = (data[4].to_int() << 4) | (data[5].to_int() >> 4)
+  let height = ((data[5].to_int() & 0xF) << 8) | data[6].to_int()
+  if width <= 0 || height <= 0 {
+    return None
+  }
+  let code = data[7].to_int() & 0xF
+  let (fps_num, fps_den) = match code {
+    1 => (24000, 1001)
+    2 => (24, 1)
+    3 => (25, 1)
+    4 => (30000, 1001)
+    5 => (30, 1)
+    6 => (50, 1)
+    7 => (60000, 1001)
+    8 => (60, 1)
+    _ => return None
+  }
+  let mut mpeg2 = false
+  let mut chroma_format = 1
+  let mut i = 12
+  while i + 5 < data.length() {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 {
+      let sc = data[i + 3].to_int()
+      if sc == 0x00 {
+        break
+      }
+      if sc == 0xB5 && (data[i + 4].to_int() >> 4) == 1 {
+        mpeg2 = true
+        chroma_format = (data[i + 5].to_int() >> 1) & 3
+        break
+      }
+      i += 4
+    } else {
+      i += 1
+    }
+  }
+  Some({ width, height, fps_num, fps_den, mpeg2, chroma_format })
+}
+
+///|
+/// Split an MPEG-1/2 elementary stream into one packet per picture, keeping
+/// leading sequence/GOP headers with the picture that follows them.
+fn lxf_mpeg_split(data : Bytes) -> (Array[Bytes], UInt32, Bool) raise {
+  let info = match lxf_mpeg_sequence(data) {
+    Some(value) => value
+    None => fail("restricted: invalid MPEG-1/2 elementary stream header")
+  }
+  guard (info.fps_num == 25 && info.fps_den == 1) ||
+    (info.fps_num == 30000 && info.fps_den == 1001) else {
+    fail("restricted: LXF MPEG video requires 25 or 30000/1001 fps")
+  }
+  let video_tag = if !info.mpeg2 {
+    1U
+  } else if info.chroma_format == 1 {
+    2U
+  } else if info.chroma_format == 2 {
+    3U
+  } else {
+    fail("restricted: LXF MPEG-2 supports 4:2:0 or 4:2:2 video")
+  }
+  let packets : Array[Bytes] = []
+  let mut current_start = 0
+  let mut picture_seen = false
+  let mut pictures = 0
+  let n = data.length()
+  let mut i = 0
+  while i + 3 < n {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 {
+      let code = data[i + 3].to_int()
+      if code == 0x00 {
+        if picture_seen {
+          packets.push(data[current_start:i].to_owned())
+          current_start = i
+        }
+        picture_seen = true
+        pictures += 1
+        i += 4
+      } else if (code == 0xB3 || code == 0xB8) && picture_seen {
+        packets.push(data[current_start:i].to_owned())
+        current_start = i
+        picture_seen = false
+        i += 4
+      } else {
+        i += 4
+      }
+    } else {
+      i += 1
+    }
+  }
+  guard pictures > 0 else {
+    fail("restricted: MPEG video stream has no pictures")
+  }
+  if current_start < n {
+    packets.push(data[current_start:n].to_owned())
+  }
+  guard !packets.is_empty() else {
+    fail("restricted: MPEG video stream has no pictures")
+  }
+  (packets, video_tag, info.fps_num == 30000)
+}
+
+///|
 fn lxf_video_source(data : Bytes) -> (Array[Bytes], UInt32, UInt32, Bool) raise {
-  if data.length() >= 2 &&
+  if data.length() >= 4 &&
+    data[0].to_int() == 0 &&
+    data[1].to_int() == 0 &&
+    data[2].to_int() == 1 &&
+    data[3].to_int() == 0xB3 {
+    let (frames, video_tag, ntsc) = lxf_mpeg_split(data)
+    (frames, video_tag, 0U, ntsc)
+  } else if data.length() >= 2 &&
     data[0].to_int() == 0xFF &&
     data[1].to_int() == 0xD8 {
     let packets = require(@format_decode.av_image2_split(data, "mjpeg"))
@@ -762,6 +895,154 @@ pub fn mjpeg_to_lxf(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Write a video-only Leitch/Harris LXF file from an MPEG-1 or MPEG-2
+/// elementary stream by stream copy (one LXF video packet per picture).
+/// MPEG-1 uses tag 1, MPEG-2 4:2:0 tag 2 and MPEG-2 4:2:2 tag 3; the frame
+/// rate must be 25 or 30000/1001 fps for the LXF PAL/NTSC time bases.
+pub fn mpeg_to_lxf(data : Bytes) -> Bytes raise {
+  let (packets, video_tag, _, _) = lxf_video_source(data)
+  guard video_tag == 1U || video_tag == 2U || video_tag == 3U else {
+    fail("restricted: MPEG stream has an unsupported video tag")
+  }
+  let out : Array[Byte] = []
+  lxf_write_metadata(
+    out,
+    packets.length(),
+    2,
+    video_tag=video_tag,
+    bit_rate_mbps=0U,
+  )
+  for packet in packets {
+    lxf_write_video_packet(out, packet, video_tag)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+priv struct MpegPictureInfo {
+  temporal_reference : Int32
+  picture_type : Int32
+  starts_gop : Bool
+}
+
+///|
+/// Read the MPEG-1/2 picture header (temporal_reference and picture_coding_type)
+/// from one packet produced by `lxf_mpeg_split` (FFmpeg `mpeg12dec`
+/// `picture_header` fields).
+fn mpeg_picture_info(packet : Bytes, first_packet : Bool) -> MpegPictureInfo raise {
+  let mut i = 0
+  let mut gop = false
+  let mut found = false
+  let mut temporal = 0
+  let mut ptype = 0
+  while i + 5 < packet.length() {
+    if packet[i].to_int() == 0 &&
+      packet[i + 1].to_int() == 0 &&
+      packet[i + 2].to_int() == 1 {
+      let code = packet[i + 3].to_int()
+      if code == 0xB8 || (code == 0xB3 && !first_packet) {
+        gop = true
+      }
+      if code == 0x00 {
+        temporal = (packet[i + 4].to_int() << 2) |
+          (packet[i + 5].to_int() >> 6)
+        ptype = (packet[i + 5].to_int() >> 3) & 7
+        guard ptype >= 1 && ptype <= 3 else {
+          fail("restricted: invalid MPEG picture header")
+        }
+        found = true
+        break
+      }
+      i += 4
+    } else {
+      i += 1
+    }
+  }
+  guard found else {
+    fail("restricted: MPEG packet has no picture header")
+  }
+  { temporal_reference: temporal, picture_type: ptype, starts_gop: first_packet || gop }
+}
+
+///|
+/// Wrap an MPEG-1 or MPEG-2 video elementary stream in a Matroska document
+/// with one `V_MPEG1`/`V_MPEG2` video track by stream copy. One block is
+/// written per picture in decode order; presentation timestamps come from the
+/// picture header `temporal_reference` within each GOP (GOP/sequence headers
+/// split groups), I pictures are marked as keyframes, and DefaultDuration /
+/// Duration come from the sequence header frame rate (25 or 30000/1001 fps).
+pub fn mpeg_to_mkv(data : Bytes) -> Bytes raise {
+  let seq = match lxf_mpeg_sequence(data) {
+    Some(value) => value
+    None => fail("restricted: invalid MPEG-1/2 elementary stream header")
+  }
+  let (packets, video_tag, _) = lxf_mpeg_split(data)
+  guard video_tag == 1U || video_tag == 2U || video_tag == 3U else {
+    fail("restricted: MPEG stream has an unsupported video tag")
+  }
+  let codec_id = if video_tag == 1U { "V_MPEG1" } else { "V_MPEG2" }
+  let infos : Array[(MpegPictureInfo, Bytes)] = []
+  for idx, packet in packets {
+    infos.push((mpeg_picture_info(packet, idx == 0), packet))
+  }
+  let display_index : Array[Int] = []
+  let mut group_base = 0
+  let mut i = 0
+  while i < infos.length() {
+    let mut j = i + 1
+    while j < infos.length() {
+      let (next, _) = infos[j]
+      if next.starts_gop {
+        break
+      }
+      j += 1
+    }
+    let mut max_ref = 0
+    for k in i..<j {
+      let (p, _) = infos[k]
+      if p.temporal_reference > max_ref {
+        max_ref = p.temporal_reference
+      }
+    }
+    for k in i..<j {
+      let (p, _) = infos[k]
+      display_index.push(group_base + p.temporal_reference)
+    }
+    group_base += max_ref + 1
+    i = j
+  }
+  let fps_num = seq.fps_num.to_int64()
+  let fps_den = seq.fps_den.to_int64()
+  let events : Array[@format_encode.MkvVideoEvent] = []
+  let mut max_pts = 0L
+  for k, item in infos {
+    let (pic, packet) = item
+    let idx = display_index[k].to_int64()
+    let pts_ms = (idx * fps_den * 1000L + fps_num / 2L) / fps_num
+    if pts_ms > max_pts {
+      max_pts = pts_ms
+    }
+    events.push({
+      pts_ms,
+      data: packet,
+      keyframe: pic.picture_type == 1,
+    })
+  }
+  let frame_ns = fps_den * 1000000000L / fps_num
+  let frame_ms = (fps_den * 1000L + fps_num - 1L) / fps_num
+  let duration_ms = (max_pts + frame_ms).to_double()
+  @format_encode.mkv_video_document(
+    codec_id,
+    b"",
+    seq.width,
+    seq.height,
+    events,
+    default_duration_ns=frame_ns.reinterpret_as_uint64(),
+    duration_ms~,
+  )
+}
+
+///|
 /// Write a video-only Leitch/Harris LXF file from a raw DV stream (frames
 /// split by the DV frame header, tag 4 for DV25 and tag 6 for DVCPRO50/100).
 pub fn dv_to_lxf(data : Bytes) -> Bytes raise {
@@ -783,9 +1064,10 @@ pub fn dv_to_lxf(data : Bytes) -> Bytes raise {
 
 ///|
 /// Write a synchronized A/V Leitch/Harris LXF file from a 48 kHz integer PCM
-/// WAV and a raw MJPEG or DV video stream. MJPEG uses 1920-sample audio
-/// packets (25 fps); DV PAL uses 1920 samples and DV NTSC uses 8008-sample
-/// audio packets per five video frames, matching FFmpeg's LXF demuxer rule.
+/// WAV and a raw MJPEG, DV or MPEG-1/2 video stream. MJPEG and MPEG use
+/// 1920-sample audio packets (25 fps) or NTSC MPEG uses 8008-sample packets;
+/// DV PAL uses 1920 samples and DV NTSC uses 8008-sample packets per five
+/// video frames, matching FFmpeg's LXF demuxer rule.
 pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
   let (channels, rate, bits, samples) = telem_wav_samples(wav)
   guard rate == 48000 else {

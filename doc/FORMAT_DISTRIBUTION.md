@@ -23,7 +23,7 @@
 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile） | 解码 | 最后一组视频编码专利于 2026-07-19 到期，已无活跃许可计划；本实现覆盖 SP/ASP 常用子集（VOL/VOP、I/P/B、量化、预测、MC、B direct），不含 GMC/四分之一像素/数据分区/RVLC/可分级等高级工具。 |
 | DV / DVCPRO（DV25/DV50/DV100） | 解码 | 1990 年代 DV 格式与 SMPTE 314M/370M 规范；所核对的视频编码专利已过期，无活跃许可计划。 |
 | Theora / On2 VP3 | 解码 | Xiph.Org 以 BSD 风格许可发布 Theora/VP3 规范与参考实现并声明不主张专利；VP3 为 On2 捐赠给 Xiph 的基底格式，Theora 为其后继。 |
-| MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 解码 | 1990 年代末至 2000 年代初 Microsoft MPEG-4 变体与 Windows Media Video 7/8 早期格式；所核对的视频编码专利已到期，无活跃许可计划。本实现覆盖 MSMPEG4 v1/v2/v3 与 WMV1/WMV2 的 I/P、DC/AC 预测、MC、WMV2 ABT 与可选环路滤波，不含 WMV2 IntraX8。 |
+| MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 解码 | 1990 年代末至 2000 年代初 Microsoft MPEG-4 变体与 Windows Media Video 7/8 早期格式；所核对的视频编码专利已到期，无活跃许可计划。本实现覆盖 MSMPEG4 v1/v2/v3 与 WMV1/WMV2 的 I/P、DC/AC 预测、MC、WMV2 ABT 与可选环路滤波，并含 WMV2 IntraX8（j_type）I 帧子解码器。 |
 | RealVideo 1.0–4.0（RV10 / RV20 / RV30 / RV40） | 解码 | 1996–2004 年 RealNetworks 视频格式；所核对的视频编码专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。本实现覆盖 RV10/RV20 的 8-bit 4:2:0 I/P（RV20 含 B 帧）、AIC、modified quant、环路滤波与 RPR，以及 RV30/RV40（rv34 帧内预测与 AIC 模式、I/P/B、分区/加权预测、三分像素与四分之一像素 MC、RV30/RV40 环路滤波、RPR），不含 RV10 OBMC、4MV 与 PB 帧。 |
 | PNG / APNG | 解码 + 编码 | [W3C PNG 第三版](https://www.w3.org/TR/png-3/)说明格式设计的免专利背景。 |
 | JPEG / MJPEG（baseline） | 解码 + 编码 | 基础 JPEG 专利在 1990 年代到期；编码器为原创实现。 |
@@ -157,7 +157,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 
 编码方向用完整 CLI 从同一 48 kHz 双声道 WAV 分别生成 ADTS/AAC-LC、AC-3、E-AC-3、Ogg/Opus 和 ASF/WMA v1。FFmpeg 9.0.3 均可在 `-xerror` 下解码到文件结尾。
 
-与 FFmpeg n9.0.3 的注册表对照，MPEG-2 Video 编码、AMR-NB/WB 编码仍是已知缺口。音频滤镜中除 7 个外部库/模型滤镜（`asr`、`bs2b`、`ladspa`、`lv2`、`rubberband`、`sofalizer`、`whisper`）及框架/多输入输出/时间元数据类外，信号处理滤镜均已接入本仓库的音频滤镜入口；视频滤镜已支持 crop/hflip/vflip/transpose 及 `negate`、`limiter`、`lumakey`、`hue` 像素滤镜。现有浮点 FFT/RDFT 是音频滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
+与 FFmpeg n9.0.3 的注册表对照，MPEG-2 Video 编码、AMR-NB/WB 编码仍是已知缺口。音频滤镜中除 7 个外部库/模型滤镜（`asr`、`bs2b`、`ladspa`、`lv2`、`rubberband`、`sofalizer`、`whisper`）及框架/多输入输出/时间元数据类外，信号处理滤镜均已接入本仓库的音频滤镜入口；视频滤镜已支持 crop/hflip/vflip/transpose 及 `negate`、`limiter`、`lumakey`、`hue`、`vignette`、`colorbalance`、`colorchannelmixer`、`colorkey`、`drawbox`、`drawgrid`、`edgedetect`、`unsharp`、`swapuv`、`colorlevels`、`chromakey`、`convolution` 像素滤镜（共 20 个视频滤镜）。现有浮点 FFT/RDFT 是音频滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
 
 ## 5 物理目录分类映射（专利归类 × 解码 / 编码）
 
@@ -181,7 +181,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/video_decode/mpeg4` | 仅解码 | MPEG-4 Part 2 Visual SP/ASP 常用子集：VOL/VOP 头、视频包重同步、I/P/B 帧、MPEG 与 H.263 量化、帧内 DC/AC 预测、16x16/8x8 半像素 MC、B 帧 direct 模式；输出 yuv420p |
 | `restricted/video_decode/dv` | 仅解码 | DV/DVCPRO（DV25/DV50/DV100）全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p；含 2x4x8 IDCT 与 DV 位流池 |
 | `restricted/video_decode/theora` | 仅解码 | Theora（8-bit 4:2:0/4:2:2/4:4:4）与 On2 VP3（版本 0/1，4:2:0）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC；拒绝 VP4 与 10-bit Theora |
-| `restricted/video_decode/wmv` | 仅解码 | MSMPEG4 v1/v2/v3、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P，DC/AC 预测，半像素与 WMV2 mspel MC，WMV2 8x4/4x8 ABT 与可选 h263 环路滤波；拒绝/计数 WMV2 IntraX8 |
+| `restricted/video_decode/wmv` | 仅解码 | MSMPEG4 v1/v2/v3、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P，DC/AC 预测，半像素与 WMV2 mspel MC，WMV2 8x4/4x8 ABT 与可选 h263 环路滤波；含 WMV2 IntraX8（j_type）I 帧子解码器 |
 | `restricted/video_decode/realvideo` | 仅解码 | RealVideo 1.0–4.0：RV10/RV20 的 8-bit 4:2:0 I/P/B、RV10 DC 差分 VLC、RV20 AIC/modified quant/H.263 环路滤波/B direct 与双向/RPR；RV30/RV40 的 rv34 帧内预测与 AIC 模式、I/P/B 分区与加权预测、RV30 三分像素 / RV40 四分之一像素 MC、RV30 weak / RV40 adaptive 环路滤波、RPR；拒绝 RV10 OBMC、4MV、PB 帧 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |

@@ -53,6 +53,21 @@ pub fn wav_to_wavpack(data : Bytes) -> Bytes raise {
 }
 
 ///|
+/// Encode a mono or stereo integer PCM WAV as a WavPack file carrying an
+/// APEv2 tag (same key/value rules as `wavpack_set_tags`; an empty list
+/// produces an untagged file).
+pub fn wav_to_wavpack_tagged(
+  data : Bytes,
+  tags : Array[(String, String)],
+) -> Bytes raise {
+  let encoded = wav_to_wavpack(data)
+  if tags.is_empty() {
+    return encoded
+  }
+  wavpack_set_tags(encoded, tags)
+}
+
+///|
 /// Encode a mono or stereo integer PCM WAV as a complete QOA ("Quite OK
 /// Audio") file with the `qoaf` header. Samples deeper than 16 bits are
 /// reduced to signed 16-bit. QOA is lossy; `qoaToWav` decodes the result.

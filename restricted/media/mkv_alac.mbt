@@ -737,7 +737,9 @@ fn mkv_parse_video_tracks(
         (cand.codec_id.has_prefix("V_MPEG4/ISO/") ||
           cand.codec_id == "V_MJPEG" ||
           cand.codec_id == "V_VP8" ||
-          cand.codec_id == "V_VP9" || is_vfw_png) {
+          cand.codec_id == "V_VP9" ||
+          cand.codec_id == "V_MPEG1" ||
+          cand.codec_id == "V_MPEG2" || is_vfw_png) {
         out.track_number = cand.track_number
         out.codec_id = cand.codec_id
         out.codec_private = cand.codec_private
