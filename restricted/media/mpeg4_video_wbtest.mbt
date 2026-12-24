@@ -409,3 +409,42 @@ test "Matroska MPEG-4 track extracts back to the original m4v stream" {
     }
   }
 }
+
+///|
+/// FFmpeg 9.0.3 libxvid `-gmc 1 -mpeg_quant 1 -q:v 4 -mbd 2` 64x48 stream:
+/// 3-point affine GMC (`num_sprite_warping_points=3`, `sprite_warping_accuracy=3`,
+/// `VOLC`), 20 frames. Reference MD5 is FFmpeg `-idct simple` yuv420p output.
+let mpeg4_gmc_fixture_b64 = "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"
+
+///|
+test "MPEG-4 raw stream decodes 3-point affine GMC frames" {
+  let data = @base64.decode(mpeg4_gmc_fixture_b64) catch {
+    _ => fail("invalid GMC fixture base64")
+  }
+  let (info, frames) = mpeg4_decode_frames(data)
+  guard info is {
+    "format": "m4v",
+    "codec": "mpeg4",
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "pixel_format": "yuv420p",
+    "frame_count": Number(n, ..),
+    ..
+  } else {
+    fail("unexpected GMC info shape")
+  }
+  assert_eq(w.to_int(), 64)
+  assert_eq(h.to_int(), 48)
+  assert_eq(n.to_int(), 20)
+  assert_eq(frames.length(), 20)
+  let cat : Array[Byte] = []
+  for frame in frames {
+    assert_eq(frame.length(), 64 * 48 * 3 / 2)
+    for b in frame {
+      cat.push(b)
+    }
+  }
+  assert_eq(md5_hex(Bytes::from_array(cat)), "df221fc1ffdea623077d6ca0e6ac7e74")
+  let mkv = mpeg4_to_mkv(data)
+  assert_true(mkv.length() > data.length())
+}

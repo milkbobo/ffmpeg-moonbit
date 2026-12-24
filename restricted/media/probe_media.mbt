@@ -1811,6 +1811,25 @@ fn probe_avi_pix_fmt(track : AviVideoTrack, data : Bytes) -> String {
     } else {
       ""
     }
+  } else if track.codec == "mpeg1video" || track.codec == "mpeg2video" {
+    if track.frames.length() > 0 {
+      let (off, size) = track.frames[0]
+      match lxf_mpeg_sequence(data[off:off + size].to_owned()) {
+        Some(seq) =>
+          if !seq.mpeg2 {
+            "yuv420p"
+          } else if seq.chroma_format == 2 {
+            "yuv422p"
+          } else if seq.chroma_format == 3 {
+            "yuv444p"
+          } else {
+            "yuv420p"
+          }
+        None => ""
+      }
+    } else {
+      ""
+    }
   } else if track.codec == "dvvideo" {
     let (off, _) = track.frames[0]
     match dv_header_info(data, off) {

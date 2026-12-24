@@ -511,3 +511,61 @@ test "MPEG-4 intra AC decoder handles first and second escapes" {
   assert_eq(blk2[m4_zigzag[pos2]].to_int(), 1)
   assert_eq(blk2[m4_zigzag[pos2 + 1]].to_int(), 1)
 }
+
+///|
+/// 16x16 10-bit 4:2:2 Studio Profile DPCM frame with flat 512 luma/chroma
+/// (FFmpeg N-130592 `-f m4v` reference: 1024 bytes, MD5
+/// `4ecd555d111592f69b0bded0ddec52d2`).
+let mpeg4_studio_dpcm_b64 = "AAABAAAAAAEgB6HlUAQgCEVAAEAAQABAAIAAwAAAAAABtv//////////8AACAAAAAAG3CKABqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoAGqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoAGqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg"
+
+///|
+test "Studio profile 10-bit 4:2:2 DPCM macroblock decodes to flat 512" {
+  let data = @base64.decode(mpeg4_studio_dpcm_b64) catch {
+    _ => fail("invalid studio fixture base64")
+  }
+  let dec = Mpeg4Decoder::new()
+  let frames = dec.decode(data)
+  assert_eq(dec.error_count(), 0)
+  assert_eq(frames.length(), 1)
+  let frame = frames[0]
+  assert_eq(frame.width, 16)
+  assert_eq(frame.height, 16)
+  assert_eq(frame.pix_fmt, "yuv422p10le")
+  assert_eq(frame.data.length(), 16 * 16 * 2 + 2 * 16 * 8 * 2)
+  for i in 0..<frame.data.length() {
+    let b = frame.data[i].to_int()
+    assert_eq(b, if i % 2 == 0 { 0 } else { 2 })
+  }
+}
+
+///|
+test "GMC 1-point bilinear interpolation and AMV translation" {
+  let src : Array[Int32] = []
+  for r in 0..<4 {
+    for c in 0..<4 {
+      src.push(m4_i16(r * 16 + c))
+    }
+  }
+  let dst = Array::make(16, m4_i16(0))
+  m4_gmc1_part(dst, 0, 4, src, 0, 0, 2, 2, 4, 4, 128, 4, 4)
+  assert_eq(dst[0].to_int(), 4)
+  assert_eq(dst[1].to_int(), 5)
+  assert_eq(dst[4].to_int(), 20)
+  assert_eq(dst[5].to_int(), 21)
+  // Border replication on a 4x4 plane: both sub-blocks clamp to (3, 3).
+  m4_gmc1_part(dst, 0, 4, src, 3, 3, 2, 2, 4, 4, 128, 4, 4)
+  assert_eq(dst[0].to_int(), 51)
+  assert_eq(dst[1].to_int(), 51)
+  assert_eq(dst[4].to_int(), 51)
+  assert_eq(dst[5].to_int(), 51)
+
+  let dec = Mpeg4Decoder::new()
+  dec.f_code = 2
+  dec.quarter_sample = true
+  dec.sprite_warping_accuracy = 3
+  dec.real_sprite_warping_points = 1
+  dec.sprite_offset[0] = 16
+  dec.sprite_offset[1] = -8
+  assert_eq(dec.get_amv(0), 4)
+  assert_eq(dec.get_amv(1), -2)
+}

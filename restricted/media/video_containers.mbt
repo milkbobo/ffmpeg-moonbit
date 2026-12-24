@@ -151,26 +151,747 @@ pub fn ivf_decode(data : Bytes) -> (Json, Array[Bytes]) raise {
 }
 
 ///|
-pub fn dump_packets(data : Bytes, format : String) -> Json raise {
-  let stream = match format {
-    "ivf" => require(@format_decode.av_ivf_open(data))
-    "webm" => require(@format_decode.av_ivf_open(webm_to_ivf(data)))
-    other => fail("restricted: unsupported packet dump format \{other}")
+fn dump_packets_ogg(data : Bytes) -> Json raise {
+  match @format_decode.av_ogg_vorbis_open(data) {
+    Ok(demux) => {
+      let packets : Array[Json] = []
+      for index, packet in demux.packets {
+        packets.push({
+          "index": index,
+          "pts": packet.pts.to_string(),
+          "size": packet.data.length(),
+        })
+      }
+      return {
+        "format": "ogg",
+        "codec": "vorbis",
+        "time_base_num": 1,
+        "time_base_den": demux.sample_rate,
+        "packets": Json::array(packets),
+      }
+    }
+    Err(_) => ()
   }
+  match @format_decode.av_ogg_speex_open(data) {
+    Ok(demux) => {
+      let packets : Array[Json] = []
+      for index, packet in demux.packets {
+        packets.push({
+          "index": index,
+          "pts": packet.pts.to_string(),
+          "size": packet.data.length(),
+        })
+      }
+      return {
+        "format": "ogg",
+        "codec": "speex",
+        "time_base_num": 1,
+        "time_base_den": demux.rate,
+        "packets": Json::array(packets),
+      }
+    }
+    Err(_) => ()
+  }
+  match @format_decode.av_ogg_theora_open(data) {
+    Ok(demux) => {
+      let packets : Array[Json] = []
+      for index, packet in demux.packets {
+        packets.push({
+          "index": index,
+          "pts": packet.pts.to_string(),
+          "size": packet.data.length(),
+        })
+      }
+      let (num, den) = if demux.fps_num > 0 && demux.fps_den > 0 {
+        (demux.fps_den, demux.fps_num)
+      } else {
+        (1, 1)
+      }
+      return {
+        "format": "ogg",
+        "codec": "theora",
+        "time_base_num": num,
+        "time_base_den": den,
+        "packets": Json::array(packets),
+      }
+    }
+    Err(_) => ()
+  }
+  match @format_decode.av_ogg_flac_open(data) {
+    Ok(demux) => {
+      let packets : Array[Json] = []
+      for index, frame in demux.frames {
+        packets.push({
+          "index": index,
+          "pts": frame.pts.to_string(),
+          "size": frame.data.length(),
+        })
+      }
+      return {
+        "format": "ogg",
+        "codec": "flac",
+        "time_base_num": 1,
+        "time_base_den": demux.sample_rate,
+        "packets": Json::array(packets),
+      }
+    }
+    Err(_) => ()
+  }
+  fail("restricted: invalid Ogg stream")
+}
+
+///|
+fn mxf_packet_list(
+  demux : @format_decode.MxfDemux,
+  stream : @format_decode.MxfStream,
+) -> Array[Json] {
   let packets : Array[Json] = []
-  for index, packet in stream.packets {
-    packets.push({
-      "index": index,
-      "pts": packet.pts.to_string(),
-      "size": packet.data.length(),
-    })
+  for packet in demux.packets {
+    if packet.stream_index == stream.index {
+      packets.push({
+        "index": packets.length(),
+        "pts": packet.pts.to_string(),
+        "size": packet.size,
+      })
+    }
   }
+  packets
+}
+
+///|
+fn mxf_codec_type(stream : @format_decode.MxfStream) -> String {
+  if stream.media_type.equal(@format_shared.MediaType::Video) {
+    "video"
+  } else {
+    "audio"
+  }
+}
+
+///|
+fn mxf_stream_packets_json(
+  demux : @format_decode.MxfDemux,
+  stream : @format_decode.MxfStream,
+) -> Json {
   {
-    "format": format,
+    "index": stream.index,
+    "codec_type": mxf_codec_type(stream),
     "codec": stream.codec,
     "time_base_num": stream.time_base_num,
     "time_base_den": stream.time_base_den,
-    "packets": Json::array(packets),
+    "packets": Json::array(mxf_packet_list(demux, stream)),
+  }
+}
+
+///|
+/// Packet metadata of an MXF OP1a file. `format` is `"mxf"`, which reports the
+/// first stream at the top level plus every stream in `streams`, or `"mxf:N"`,
+/// which reports stream `N` (its `index` in the stream table) as a single
+/// stream object.
+fn dump_packets_mxf(data : Bytes, format : String) -> Json raise {
+  let demux = require(@format_decode.av_mxf_open(data))
+  guard !demux.streams.is_empty() else {
+    fail("restricted: MXF file has no streams")
+  }
+  if format == "mxf" {
+    let first = demux.streams[0]
+    let streams : Array[Json] = []
+    for stream in demux.streams {
+      streams.push(mxf_stream_packets_json(demux, stream))
+    }
+    return {
+      "format": "mxf",
+      "stream_index": first.index,
+      "codec_type": mxf_codec_type(first),
+      "codec": first.codec,
+      "time_base_num": first.time_base_num,
+      "time_base_den": first.time_base_den,
+      "packets": Json::array(mxf_packet_list(demux, first)),
+      "streams": Json::array(streams),
+    }
+  }
+  let text = format[4:].to_owned()
+  let index : Int32 = @string.from_str(text) catch {
+    _ => fail("restricted: MXF stream index must be a number: \{text}")
+  }
+  let mut chosen : @format_decode.MxfStream? = None
+  for stream in demux.streams {
+    if stream.index == index {
+      chosen = Some(stream)
+    }
+  }
+  guard chosen is Some(stream) else {
+    fail("restricted: MXF file has no stream \{index}")
+  }
+  {
+    "format": "mxf",
+    "stream_index": stream.index,
+    "codec_type": mxf_codec_type(stream),
+    "codec": stream.codec,
+    "time_base_num": stream.time_base_num,
+    "time_base_den": stream.time_base_den,
+    "packets": Json::array(mxf_packet_list(demux, stream)),
+  }
+}
+///|
+priv struct MkvDumpTrack {
+  track_number : Int
+  track_type : Int
+  codec : String
+  default_duration_ns : Int64
+  packets : Array[Json]
+}
+
+///|
+priv struct MkvDumpCluster {
+  start : Int
+  stop : Int
+}
+
+///|
+fn mkv_dump_uint64(data : Bytes, start : Int, end : Int) -> Int64 raise {
+  guard end > start && end - start <= 8 else {
+    fail("restricted: invalid Matroska uint size")
+  }
+  let mut value = 0L
+  for i = start; i < end; i = i + 1 {
+    value = (value << 8) | data[i].to_int().to_int64()
+  }
+  guard value >= 0L else { fail("restricted: Matroska uint overflows") }
+  value
+}
+
+///|
+fn mkv_dump_signed_vint(
+  data : Bytes,
+  pos : Int,
+  end : Int,
+) -> (Int64, Int) raise {
+  guard pos < end else { fail("restricted: truncated Matroska vint") }
+  let b = data[pos].to_int()
+  guard b != 0 else { fail("restricted: invalid Matroska vint") }
+  let mut len = 1
+  let mut mask = 0x80
+  while len <= 8 && (b & mask) == 0 {
+    len += 1
+    mask = mask >> 1
+  }
+  guard len <= 8 && pos + len <= end else {
+    fail("restricted: truncated Matroska vint")
+  }
+  let mut unum = (b & (mask - 1)).to_int64()
+  for i = 1; i < len; i = i + 1 {
+    unum = (unum << 8) | data[pos + i].to_int().to_int64()
+  }
+  let bias = (1L << (7 * len - 1)) - 1L
+  (unum - bias, pos + len)
+}
+
+///|
+fn mkv_dump_track_type_name(track_type : Int) -> String {
+  match track_type {
+    1 => "video"
+    2 => "audio"
+    3 => "complex"
+    16 => "logo"
+    17 => "subtitle"
+    18 => "buttons"
+    32 => "control"
+    33 => "metadata"
+    _ => "other"
+  }
+}
+
+///|
+fn mkv_dump_gcd(a : Int64, b : Int64) -> Int64 {
+  let mut a = a
+  let mut b = b
+  while b != 0L {
+    let t = a % b
+    a = b
+    b = t
+  }
+  a
+}
+
+///|
+fn mkv_dump_push_packet(
+  track : MkvDumpTrack,
+  have_pts : Bool,
+  pts : Int64,
+  size : Int,
+) -> Unit {
+  let pts_json : Json = if have_pts {
+    Json::string(pts.to_string())
+  } else {
+    Json::null()
+  }
+  track.packets.push({
+    "index": track.packets.length(),
+    "pts": pts_json,
+    "size": size,
+  })
+}
+
+///|
+fn mkv_dump_parse_info(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  current : Int64,
+) -> Int64 raise {
+  let mut scale = current
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else { fail("restricted: unknown-size Matroska Info element") }
+    let e = ds + size.to_int()
+    if id == 0x2AD7B1U {
+      let value = mkv_dump_uint64(data, ds, e)
+      guard value > 0L && value <= 0x7fffffffL else {
+        fail("restricted: invalid Matroska timestamp scale")
+      }
+      scale = value
+    }
+    p = e
+  }
+  scale
+}
+
+///|
+fn mkv_dump_parse_track_entry(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  tracks : Array[MkvDumpTrack],
+) -> Unit raise {
+  let mut track_number = 0
+  let mut track_type = 0
+  let mut codec = ""
+  let mut default_duration = 0L
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska TrackEntry field")
+    }
+    let e = ds + size.to_int()
+    if id == 0xD7U {
+      track_number = mkv_read_uint(data, ds, e)
+    } else if id == 0x83U {
+      track_type = mkv_read_uint(data, ds, e)
+    } else if id == 0x86U {
+      codec = mkv_read_string(data, ds, e)
+    } else if id == 0x23E383U {
+      default_duration = mkv_dump_uint64(data, ds, e)
+    }
+    p = e
+  }
+  guard track_number > 0 && codec != "" else {
+    fail("restricted: invalid Matroska track entry")
+  }
+  tracks.push({
+    track_number,
+    track_type,
+    codec,
+    default_duration_ns: default_duration,
+    packets: [],
+  })
+}
+
+///|
+fn mkv_dump_parse_tracks(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  tracks : Array[MkvDumpTrack],
+) -> Unit raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Tracks element")
+    }
+    let e = ds + size.to_int()
+    if id == 0xAEU {
+      mkv_dump_parse_track_entry(data, ds, e, tracks)
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_dump_unknown_cluster_end(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Int raise {
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    if mkv_is_segment_child(id) {
+      return p
+    }
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Cluster child")
+    }
+    p = ds + size.to_int()
+  }
+  p
+}
+
+///|
+fn mkv_dump_block(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  tracks : Array[MkvDumpTrack],
+  cluster_time : Int64,
+  time_scale : Int64,
+  block_duration : Int64,
+) -> Unit raise {
+  let (track_no, p1) = mkv_read_uint_vint(data, start, end)
+  guard p1 + 3 <= end else { fail("restricted: truncated Matroska block") }
+  let raw_time = (data[p1].to_int() << 8) | data[p1 + 1].to_int()
+  let rel = if raw_time >= 0x8000 { raw_time - 0x10000 } else { raw_time }
+  let flags = data[p1 + 2].to_int()
+  let lacing = (flags >> 1) & 3
+  let mut pos = p1 + 3
+  let sizes : Array[Int] = []
+  if lacing == 0 {
+    sizes.push(end - pos)
+  } else {
+    guard pos < end else { fail("restricted: truncated Matroska lace count") }
+    let count = data[pos].to_int() + 1
+    pos += 1
+    let first_count = count - 1
+    if lacing == 1 {
+      let mut total = 0
+      for _ in 0..<first_count {
+        let mut size = 0
+        let mut done = false
+        while !done {
+          guard pos < end else { fail("restricted: truncated Xiph lacing") }
+          let b = data[pos].to_int()
+          pos += 1
+          size += b
+          if b < 255 {
+            done = true
+          }
+        }
+        sizes.push(size)
+        total += size
+      }
+      guard pos <= end && total <= end - pos else {
+        fail("restricted: Xiph lacing exceeds block")
+      }
+      sizes.push(end - pos - total)
+    } else if lacing == 2 {
+      let remaining = end - pos
+      guard remaining >= 0 && remaining % count == 0 else {
+        fail("restricted: invalid fixed-size lacing")
+      }
+      let size = remaining / count
+      for _ in 0..<count {
+        sizes.push(size)
+      }
+    } else if count == 1 {
+      sizes.push(end - pos)
+    } else {
+      let (first_size, next) = mkv_read_uint_vint(data, pos, end)
+      pos = next
+      let mut total = first_size
+      sizes.push(first_size)
+      let mut previous = first_size.to_int64()
+      for _ in 1..<first_count {
+        let (diff, next_pos) = mkv_dump_signed_vint(data, pos, end)
+        pos = next_pos
+        let size64 = previous + diff
+        guard size64 >= 0L && size64 <= 0x7fffffffL else {
+          fail("restricted: invalid EBML lacing size")
+        }
+        let size = size64.to_int()
+        sizes.push(size)
+        total += size
+        previous = size64
+      }
+      guard pos <= end && total <= end - pos else {
+        fail("restricted: EBML lacing exceeds block")
+      }
+      sizes.push(end - pos - total)
+    }
+  }
+  let mut track : MkvDumpTrack? = None
+  for cand in tracks {
+    if cand.track_number == track_no {
+      track = Some(cand)
+    }
+  }
+  guard track is Some(track) else { return }
+  let laces = sizes.length()
+  let mut duration = block_duration
+  if duration == 0L &&
+    track.default_duration_ns > 0L &&
+    time_scale > 0L &&
+    laces > 0 {
+    duration = track.default_duration_ns * laces.to_int64() / time_scale
+  }
+  let mut pts = cluster_time + rel.to_int64()
+  let mut have_pts = true
+  for index, size in sizes {
+    mkv_dump_push_packet(track, have_pts, pts, size)
+    let lace_duration = duration * (index + 1).to_int64() / laces.to_int64() -
+      duration * index.to_int64() / laces.to_int64()
+    if have_pts {
+      if lace_duration != 0L {
+        pts = pts + lace_duration
+      } else if laces > 1 {
+        have_pts = false
+      }
+    }
+  }
+}
+
+///|
+fn mkv_dump_parse_cluster(
+  data : Bytes,
+  start : Int,
+  end : Int,
+  tracks : Array[MkvDumpTrack],
+  time_scale : Int64,
+) -> Unit raise {
+  let mut cluster_time = 0L
+  let mut p = start
+  while p < end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, end)
+    guard !unknown else {
+      fail("restricted: unknown-size Matroska Cluster child")
+    }
+    let e = ds + size.to_int()
+    if id == 0xE7U {
+      cluster_time = mkv_dump_uint64(data, ds, e)
+    } else if id == 0xA3U {
+      mkv_dump_block(data, ds, e, tracks, cluster_time, time_scale, 0L)
+    } else if id == 0xA0U {
+      let mut block_start = -1
+      let mut block_end = -1
+      let mut block_duration = 0L
+      let mut q = ds
+      while q < e {
+        let (fid, fds, fsize, funknown) = mkv_read_header(data, q, e)
+        guard !funknown else {
+          fail("restricted: unknown-size Matroska BlockGroup field")
+        }
+        let fe = fds + fsize.to_int()
+        if fid == 0xA1U {
+          block_start = fds
+          block_end = fe
+        } else if fid == 0x9BU {
+          block_duration = mkv_dump_uint64(data, fds, fe)
+        }
+        q = fe
+      }
+      if block_start >= 0 {
+        mkv_dump_block(
+          data,
+          block_start,
+          block_end,
+          tracks,
+          cluster_time,
+          time_scale,
+          block_duration,
+        )
+      }
+    }
+    p = e
+  }
+}
+
+///|
+fn mkv_dump_parse_track_number(text : String) -> Int raise {
+  guard text.length() > 0 else {
+    fail("restricted: Matroska track number must be a number: \{text}")
+  }
+  let mut number = 0
+  for c in text {
+    let code = c.to_int()
+    guard code >= '0'.to_int() && code <= '9'.to_int() else {
+      fail("restricted: Matroska track number must be a number: \{text}")
+    }
+    number = number * 10 + (code - '0'.to_int())
+    guard number <= 0x7fffffff else {
+      fail("restricted: Matroska track number out of range")
+    }
+  }
+  number
+}
+
+///|
+fn mkv_dump_track_json(
+  track : MkvDumpTrack,
+  time_base_num : Int,
+  time_base_den : Int,
+) -> Json {
+  {
+    "track_number": track.track_number,
+    "codec_type": mkv_dump_track_type_name(track.track_type),
+    "codec": track.codec,
+    "time_base_num": time_base_num,
+    "time_base_den": time_base_den,
+    "packets": Json::array(track.packets),
+  }
+}
+
+///|
+/// Packet metadata of a Matroska file. `format` is `"mkv"` (first track at
+/// the top level plus every track in `tracks`) or `"mkv:N"` (track number `N`
+/// only). The time base is `TimestampScale / 1e9` reduced; packet `pts` is a
+/// decimal string in those units, or `null` for a laced frame that follows a
+/// block with no duration.
+fn dump_packets_mkv(data : Bytes, format : String) -> Json raise {
+  let len = data.length()
+  let mut pos = 0
+  let mut seg_start = -1
+  let mut seg_end = -1
+  while pos < len {
+    let (id, ds, size, unknown) = mkv_read_header(data, pos, len)
+    if id == 0x18538067U {
+      seg_start = ds
+      seg_end = if unknown { len } else { ds + size.to_int() }
+      break
+    }
+    guard !unknown else { fail("restricted: unknown-size Matroska element") }
+    pos = ds + size.to_int()
+  }
+  guard seg_start >= 0 else { fail("restricted: Matroska file has no Segment") }
+  let mut time_scale = 1_000_000L
+  let tracks : Array[MkvDumpTrack] = []
+  let clusters : Array[MkvDumpCluster] = []
+  let mut p = seg_start
+  while p < seg_end {
+    let (id, ds, size, unknown) = mkv_read_header(data, p, seg_end)
+    if id == 0x1549A966U {
+      guard !unknown else { fail("restricted: unknown-size Matroska Info") }
+      let e = ds + size.to_int()
+      time_scale = mkv_dump_parse_info(data, ds, e, time_scale)
+      p = e
+    } else if id == 0x1654AE6BU {
+      guard !unknown else { fail("restricted: unknown-size Matroska Tracks") }
+      let e = ds + size.to_int()
+      mkv_dump_parse_tracks(data, ds, e, tracks)
+      p = e
+    } else if id == 0x1F43B675U {
+      if unknown {
+        let stop = mkv_dump_unknown_cluster_end(data, ds, seg_end)
+        clusters.push({ start: ds, stop })
+        p = stop
+      } else {
+        let e = ds + size.to_int()
+        clusters.push({ start: ds, stop: e })
+        p = e
+      }
+    } else {
+      guard !unknown else {
+        fail("restricted: unsupported unknown-size Matroska element")
+      }
+      p = ds + size.to_int()
+    }
+  }
+  guard !tracks.is_empty() else { fail("restricted: Matroska file has no tracks") }
+  for span in clusters {
+    mkv_dump_parse_cluster(data, span.start, span.stop, tracks, time_scale)
+  }
+  let g = mkv_dump_gcd(time_scale, 1_000_000_000L)
+  let time_base_num = (time_scale / g).to_int()
+  let time_base_den = (1_000_000_000L / g).to_int()
+  if format == "mkv" {
+    let first = tracks[0]
+    let track_jsons : Array[Json] = []
+    for track in tracks {
+      track_jsons.push(mkv_dump_track_json(track, time_base_num, time_base_den))
+    }
+    return {
+      "format": "mkv",
+      "track_number": first.track_number,
+      "codec_type": mkv_dump_track_type_name(first.track_type),
+      "codec": first.codec,
+      "time_base_num": time_base_num,
+      "time_base_den": time_base_den,
+      "packets": Json::array(first.packets),
+      "tracks": Json::array(track_jsons),
+    }
+  }
+  let text = format[4:].to_owned()
+  let number = mkv_dump_parse_track_number(text)
+  let mut chosen : MkvDumpTrack? = None
+  for track in tracks {
+    if track.track_number == number {
+      chosen = Some(track)
+    }
+  }
+  guard chosen is Some(track) else {
+    fail("restricted: Matroska file has no track \{number}")
+  }
+  {
+    "format": "mkv",
+    "track_number": track.track_number,
+    "codec_type": mkv_dump_track_type_name(track.track_type),
+    "codec": track.codec,
+    "time_base_num": time_base_num,
+    "time_base_den": time_base_den,
+    "packets": Json::array(track.packets),
+  }
+}
+
+
+///|
+pub fn dump_packets(data : Bytes, format : String) -> Json raise {
+  if format.has_prefix("mxf:") {
+    return dump_packets_mxf(data, format)
+  }
+  if format.has_prefix("mkv:") {
+    return dump_packets_mkv(data, format)
+  }
+  match format {
+    "ivf" => {
+      let stream = require(@format_decode.av_ivf_open(data))
+      let packets : Array[Json] = []
+      for index, packet in stream.packets {
+        packets.push({
+          "index": index,
+          "pts": packet.pts.to_string(),
+          "size": packet.data.length(),
+        })
+      }
+      {
+        "format": format,
+        "codec": stream.codec,
+        "time_base_num": stream.time_base_num,
+        "time_base_den": stream.time_base_den,
+        "packets": Json::array(packets),
+      }
+    }
+    "webm" => {
+      let stream = require(@format_decode.av_ivf_open(webm_to_ivf(data)))
+      let packets : Array[Json] = []
+      for index, packet in stream.packets {
+        packets.push({
+          "index": index,
+          "pts": packet.pts.to_string(),
+          "size": packet.data.length(),
+        })
+      }
+      {
+        "format": format,
+        "codec": stream.codec,
+        "time_base_num": stream.time_base_num,
+        "time_base_den": stream.time_base_den,
+        "packets": Json::array(packets),
+      }
+    }
+    "ogg" => dump_packets_ogg(data)
+    "mxf" => dump_packets_mxf(data, format)
+   "mkv" => dump_packets_mkv(data, format)
+    other => fail("restricted: unsupported packet dump format \{other}")
   }
 }
 
@@ -183,6 +904,58 @@ pub fn remux(data : Bytes, route : String) -> Bytes raise {
     "ogg-speex" => ogg_speex_remux(data, None)
     "ogg-theora" => ogg_theora_remux(data, None)
     "mpeg-to-lxf" => mpeg_to_lxf(data)
+    "mjpeg-to-lxf" => mjpeg_to_lxf(data)
+    "dv-to-lxf" => dv_to_lxf(data)
+    "mpeg-to-mkv" => mpeg_to_mkv(data)
+    "mpeg4-to-mkv" => mpeg4_to_mkv(data)
+    "mkv-to-m4v" => mkv_to_m4v(data)
+    "mkv-to-mjpeg" => mkv_to_mjpeg(data)
+    "mkv-to-png" => mkv_to_png(data)
+    "flac-to-ogg-flac" => flac_to_ogg_flac(data)
+    "flac-to-mov" => flac_to_mov(data)
+    "flac-to-mkv" => flac_to_mkv(data)
+    "ogg-flac-to-flac" => ogg_flac_to_flac(data)
+    "ogg-flac-to-mkv" => ogg_flac_to_mkv(data)
+    "ogg-flac-to-mov" => ogg_flac_to_mov(data)
+    "mkv-flac-to-flac" => mkv_flac_to_flac(data)
+    "mkv-flac-to-ogg-flac" => mkv_flac_to_ogg_flac(data)
+    "mkv-flac-to-mov" => mkv_flac_to_mov(data)
+    "mov-flac-to-flac" => mov_flac_to_flac(data)
+    "mov-flac-to-mkv" => mov_flac_to_mkv(data)
+    "mov-flac-to-ogg-flac" => mov_flac_to_ogg_flac(data)
+    "mkv-vorbis-to-ogg" => mkv_vorbis_to_ogg(data)
+    "mkv-wavpack-to-wavpack" => mkv_wavpack_to_wavpack(data)
+    "mkv-tta-to-tta" => mkv_tta_to_tta(data)
+    "mkv-mpeg-audio-to-raw" => mkv_mpeg_audio_to_raw(data)
+    "mkv-speex-to-ogg" => mkv_speex_to_ogg(data)
+    "mkv-alac-to-caf" => mkv_alac_to_caf(data)
+    "mkv-alac-to-m4a" => mkv_alac_to_m4a(data)
+    "mp4-alac-to-caf" => mp4_alac_to_caf(data)
+    "mp4-alac-to-m4a" => mp4_alac_to_m4a(data)
+    "mp4-alac-to-mkv" => mp4_alac_to_mkv(data)
+    "caf-alac-to-m4a" => caf_alac_to_m4a(data)
+    "caf-alac-to-mkv" => caf_alac_to_mkv(data)
+    "mov-ima4-to-caf" => mov_ima4_to_caf(data)
+    "mov-ima4-to-aiff" => mov_ima4_to_aiff(data)
+    "caf-ima4-to-mov" => caf_ima4_to_mov(data)
+    "caf-ima4-to-aiff" => caf_ima4_to_aiff(data)
+    "aiff-ima4-to-caf" => aiff_ima4_to_caf(data)
+    "aiff-ima4-to-mov" => aiff_ima4_to_mov(data)
+    "mov-pcm-to-caf" => mov_pcm_to_caf(data)
+    "mov-pcm-to-aiff" => mov_pcm_to_aiff(data)
+    "mov-pcm-to-mkv" => mov_pcm_to_mkv(data)
+    "mov-mp3-to-raw" => mov_mp3_to_raw(data)
+    "mov-gsm-to-raw" => mov_gsm_to_raw(data)
+    "mkv-pcm-to-caf" => mkv_pcm_to_caf(data)
+    "mkv-pcm-to-mov" => mkv_pcm_to_mov(data)
+    "mkv-pcm-to-aiff" => mkv_pcm_to_aiff(data)
+    "caf-pcm-to-mov" => caf_pcm_to_mov(data)
+    "caf-pcm-to-aiff" => caf_pcm_to_aiff(data)
+    "caf-pcm-to-mkv" => caf_pcm_to_mkv(data)
+    "aiff-pcm-to-caf" => aiff_pcm_to_caf(data)
+    "aiff-pcm-to-mov" => aiff_pcm_to_mov(data)
+    "aiff-pcm-to-mkv" => aiff_pcm_to_mkv(data)
+    "wav-to-lxf" => wav_to_lxf(data)
     other => fail("restricted: unsupported remux route \{other}")
   }
 }

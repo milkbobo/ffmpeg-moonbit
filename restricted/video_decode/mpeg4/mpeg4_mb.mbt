@@ -749,6 +749,7 @@ fn Mpeg4Decoder::decode_mb(
   self.mv_is_8x8 = false
   self.mv_dir_fwd = false
   self.mv_dir_bwd = false
+  self.mcsel = false
   for i in 0..<4 {
     self.mv0x[i] = 0
     self.mv0y[i] = 0
@@ -758,13 +759,23 @@ fn Mpeg4Decoder::decode_mb(
   pic.mb_8x8[xy] = false
   pic.mb_skip[xy] = false
   self.clear_blocks()
-  if self.pict_type == 2 {
+  if self.pict_type == 2 || self.pict_type == 4 {
     while true {
       if gb.bit() != 0 {
         self.mb_intra = false
         self.mv_dir_fwd = true
         self.mv_is_8x8 = false
-        pic.mb_skip[xy] = true
+        if self.pict_type == 4 && self.vol_sprite_usage == 2 {
+          self.mcsel = true
+          let mx = self.get_amv(0)
+          let my = self.get_amv(1)
+          for i in 0..<4 {
+            self.mv0x[i] = mx
+            self.mv0y[i] = my
+          }
+        } else {
+          pic.mb_skip[xy] = true
+        }
         return true
       }
       let cbpc = self.v_inter_mcbpc.decode(gb)
@@ -779,6 +790,9 @@ fn Mpeg4Decoder::decode_mb(
       if self.mb_intra {
         return self.decode_intra_mb(pic, cbpc, dquant)
       }
+      if self.pict_type == 4 && self.vol_sprite_usage == 2 && (cbpc & 16) == 0 {
+        self.mcsel = gb.bit() != 0
+      }
       let cbpy_raw = self.v_cbpy.decode(gb)
       if cbpy_raw < 0 {
         return false
@@ -792,18 +806,27 @@ fn Mpeg4Decoder::decode_mb(
       }
       self.mv_dir_fwd = true
       if (cbpc & 16) == 0 {
-        let (pred_x, pred_y) = self.pred_motion(pic, 0)
-        let mx = self.decode_motion(pred_x, self.f_code)
-        if mx >= 0xFFFF {
-          return false
-        }
-        let my = self.decode_motion(pred_y, self.f_code)
-        if my >= 0xFFFF {
-          return false
-        }
-        for i in 0..<4 {
-          self.mv0x[i] = mx
-          self.mv0y[i] = my
+        if self.mcsel {
+          let mx = self.get_amv(0)
+          let my = self.get_amv(1)
+          for i in 0..<4 {
+            self.mv0x[i] = mx
+            self.mv0y[i] = my
+          }
+        } else {
+          let (pred_x, pred_y) = self.pred_motion(pic, 0)
+          let mx = self.decode_motion(pred_x, self.f_code)
+          if mx >= 0xFFFF {
+            return false
+          }
+          let my = self.decode_motion(pred_y, self.f_code)
+          if my >= 0xFFFF {
+            return false
+          }
+          for i in 0..<4 {
+            self.mv0x[i] = mx
+            self.mv0y[i] = my
+          }
         }
         self.mv_is_8x8 = false
       } else {
@@ -1201,8 +1224,14 @@ fn Mpeg4Decoder::reconstruct_mb(
   let cs = pic.c_stride
   if !self.mb_intra {
     let mut wrote = false
-    if self.mv_dir_fwd {
-      let nr = self.no_rounding && self.pict_type == 2
+    if self.mcsel {
+      match self.last_pic {
+        Some(refp) => self.mcsel_motion(refp, pic)
+        None => ()
+      }
+      wrote = true
+    } else if self.mv_dir_fwd {
+      let nr = self.no_rounding && (self.pict_type == 2 || self.pict_type == 4)
       self.mc_dir(pic, 0, false, nr)
       wrote = true
     }

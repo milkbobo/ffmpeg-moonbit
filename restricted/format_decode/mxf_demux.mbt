@@ -257,6 +257,9 @@ priv struct MxfSet {
   mut essence_codec_ul : Bytes
   mut width : Int32
   mut height : Int32
+  mut display_width : Int32
+  mut display_height : Int32
+  mut frame_layout : Int32
   mut sample_rate_num : Int32
   mut sample_rate_den : Int32
   mut channels : Int32
@@ -334,6 +337,9 @@ fn mxf_parse_set(body : Bytes) -> MxfSet {
     essence_codec_ul: b"",
     width: 0,
     height: 0,
+    display_width: 0,
+    display_height: 0,
+    frame_layout: 0,
     sample_rate_num: 0,
     sample_rate_den: 0,
     channels: 0,
@@ -396,6 +402,12 @@ fn mxf_parse_set(body : Bytes) -> MxfSet {
       st.width = mxf_be32(v, 0)
     } else if tag == 0x3202 {
       st.height = mxf_be32(v, 0)
+    } else if tag == 0x3209 {
+      st.display_width = mxf_be32(v, 0)
+    } else if tag == 0x3208 {
+      st.display_height = mxf_be32(v, 0)
+    } else if tag == 0x320C && len == 1 {
+      st.frame_layout = v[0].to_int()
     } else if tag == 0x3D03 {
       if len == 8 {
         st.sample_rate_num = mxf_be32(v, 0)
@@ -902,13 +914,20 @@ fn mxf_resolve(
       let bits = if desc.bits_per_sample > 0 { desc.bits_per_sample } else { 16 }
       (1, sr, sr, desc.channels, bits)
     }
+    let width = if desc.display_width > 0 { desc.display_width } else { desc.width }
+    let field_height = if desc.display_height > 0 { desc.display_height } else { desc.height }
+    let height = if desc.frame_layout == 1 && field_height > 0 && field_height <= 0x3fffffff {
+      field_height * 2
+    } else {
+      field_height
+    }
     streams.push({
       index: streams.length().to_int(),
       track_number: src.track_number,
       media_type: if is_video { Video } else { Audio },
       codec,
-      width: desc.width,
-      height: desc.height,
+      width,
+      height,
       sample_rate,
       channels,
       bits_per_sample: bits,

@@ -88,6 +88,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     wavVideoToLxf(wav, video) {
       return decodeMediaBytes(media.call("wav_video_to_lxf", bytes(wav), bytes(video)).data);
     },
+    wavVideoToAvi(wav, video, { tags } = {}) {
+      if (tags !== undefined) {
+        return decodeMediaBytes(media.call("wav_video_to_avi", bytes(wav), bytes(video), encodeApeTags(tags)).data);
+      }
+      return decodeMediaBytes(media.call("wav_video_to_avi", bytes(wav), bytes(video), "").data);
+    },
     wavToRm(input) {
       return decodeMediaBytes(media.call("wav_to_rm", bytes(input)).data);
     },
@@ -114,6 +120,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     },
     mxfToWav(input) {
       return decodeMediaBytes(media.call("mxf_to_wav", bytes(input)).data);
+    },
+    dvToMxf(input, { wav } = {}) {
+      return decodeMediaBytes(media.call("dv_to_mxf", bytes(input), wav === undefined ? "" : bytes(wav)).data);
+    },
+    mpeg2ToMxf(input, { wav } = {}) {
+      return decodeMediaBytes(media.call("mpeg2_to_mxf", bytes(input), wav === undefined ? "" : bytes(wav)).data);
     },
     crc32(input) {
       return media.call("crc32", bytes(input)).crc32;
@@ -445,6 +457,9 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mpeg4ToMkv(input) {
       return decodeMediaBytes(media.call("mpeg4_to_mkv", bytes(input)).data);
     },
+    mpeg4ToAvi(input) {
+      return decodeMediaBytes(media.call("mpeg4_to_avi", bytes(input)).data);
+    },
     mkvToM4v(input) {
       return decodeMediaBytes(media.call("mkv_to_m4v", bytes(input)).data);
     },
@@ -457,17 +472,29 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("mjpeg_to_mkv", bytes(input), frameDurationMs).data);
     },
+    mjpegToAvi(input, { frameDurationMs = 40 } = {}) {
+      if (!Number.isInteger(frameDurationMs) || frameDurationMs <= 0 || frameDurationMs > 0x7fffffff) {
+        throw new RangeError("frameDurationMs must be a positive 32-bit integer");
+      }
+      return decodeMediaBytes(media.call("mjpeg_to_avi", bytes(input), frameDurationMs).data);
+    },
     mjpegToLxf(input) {
       return decodeMediaBytes(media.call("mjpeg_to_lxf", bytes(input)).data);
     },
     dvToLxf(input) {
       return decodeMediaBytes(media.call("dv_to_lxf", bytes(input)).data);
     },
+    dvToAvi(input) {
+      return decodeMediaBytes(media.call("dv_to_avi", bytes(input)).data);
+    },
     mpegToLxf(input) {
       return decodeMediaBytes(media.call("mpeg_to_lxf", bytes(input)).data);
     },
     mpegToMkv(input) {
       return decodeMediaBytes(media.call("mpeg_to_mkv", bytes(input)).data);
+    },
+    mpegToAvi(input) {
+      return decodeMediaBytes(media.call("mpeg_to_avi", bytes(input)).data);
     },
     mkvToPng(input) {
       return decodeMediaBytes(media.call("mkv_to_png", bytes(input)).data);
@@ -889,6 +916,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       }
       return decodeMediaBytes(media.call("wav_to_ogg_vorbis_opts", bytes(input), quality).data);
     },
+    wavToOggSpeex(input, { quality = 8 } = {}) {
+      if (!Number.isInteger(quality) || quality < 0 || quality > 10) {
+        throw new RangeError("quality must be an integer from 0 to 10");
+      }
+      return decodeMediaBytes(media.call("wav_to_ogg_speex_opts", bytes(input), quality).data);
+    },
     w64ToWav(input) {
       return decodeMediaBytes(media.call("w64_to_wav", bytes(input)).data);
     },
@@ -1167,6 +1200,12 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
         return decodeMediaBytes(media.call("wav_to_wavpack_tagged", bytes(input), encodeApeTags(tags)).data);
       }
       return decodeMediaBytes(media.call("wav_to_wavpack", bytes(input)).data);
+    },
+    wavToAvi(input, { tags } = {}) {
+      if (tags !== undefined) {
+        return decodeMediaBytes(media.call("wav_to_avi_tagged", bytes(input), encodeApeTags(tags)).data);
+      }
+      return decodeMediaBytes(media.call("wav_to_avi", bytes(input)).data);
     },
     wavToQoa(input) {
       return decodeMediaBytes(media.call("wav_to_qoa", bytes(input)).data);

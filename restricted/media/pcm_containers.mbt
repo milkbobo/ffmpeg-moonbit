@@ -769,6 +769,11 @@ fn lxf_mpeg_split(data : Bytes) -> (Array[Bytes], UInt32, Bool) raise {
   } else {
     fail("restricted: LXF MPEG-2 supports 4:2:0 or 4:2:2 video")
   }
+  (mpeg_elementary_pictures(data), video_tag, info.fps_num == 30000)
+}
+
+///|
+fn mpeg_elementary_pictures(data : Bytes) -> Array[Bytes] raise {
   let packets : Array[Bytes] = []
   let mut current_start = 0
   let mut picture_seen = false
@@ -809,7 +814,7 @@ fn lxf_mpeg_split(data : Bytes) -> (Array[Bytes], UInt32, Bool) raise {
   guard !packets.is_empty() else {
     fail("restricted: MPEG video stream has no pictures")
   }
-  (packets, video_tag, info.fps_num == 30000)
+  packets
 }
 
 ///|

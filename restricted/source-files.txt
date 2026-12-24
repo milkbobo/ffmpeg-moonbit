@@ -130,6 +130,18 @@ restricted/audio_encode/roq_dpcm_encode.mbt
 restricted/audio_encode/s302m_encode.mbt
 restricted/audio_encode/sbc_enc_tables.mbt
 restricted/audio_encode/sbc_encode.mbt
+restricted/audio_encode/speex_encode.mbt
+restricted/audio_encode/speex_encode_bits.mbt
+restricted/audio_encode/speex_encode_cb.mbt
+restricted/audio_encode/speex_encode_dsp.mbt
+restricted/audio_encode/speex_encode_lsp.mbt
+restricted/audio_encode/speex_encode_ltp.mbt
+restricted/audio_encode/speex_encode_modes.mbt
+restricted/audio_encode/speex_encode_nb.mbt
+restricted/audio_encode/speex_encode_sb.mbt
+restricted/audio_encode/speex_encode_tables.mbt
+restricted/audio_encode/speex_encode_vq.mbt
+restricted/audio_encode/speex_encode_wbtest.mbt
 restricted/audio_encode/tta_encode.mbt
 restricted/audio_encode/vorbis_enc_tables.mbt
 restricted/audio_encode/vorbis_encode.mbt
@@ -140,6 +152,7 @@ restricted/audio_encode/wavpack_encode.mbt
 restricted/audio_encode/wma_encode.mbt
 restricted/audio_encode/wma_encode_interop_wbtest.mbt
 restricted/audio_encode/wma_encode_wbtest.mbt
+restricted/browser/JS_API.md
 restricted/browser/README.md
 restricted/browser/api.mbt
 restricted/browser/api_wbtest.mbt
@@ -211,6 +224,7 @@ restricted/format_decode/xwma_demux.mbt
 restricted/format_decode/y4m_decode.mbt
 restricted/format_encode/aiff_write.mbt
 restricted/format_encode/au_mux.mbt
+restricted/format_encode/avi_mux.mbt
 restricted/format_encode/caf_write_helpers.mbt
 restricted/format_encode/dfpwm_wave.mbt
 restricted/format_encode/flv_audio_write.mbt
@@ -229,6 +243,7 @@ restricted/format_encode/mp4_faststart.mbt
 restricted/format_encode/mp4_still_mux.mbt
 restricted/format_encode/mp4_subtitle_mux.mbt
 restricted/format_encode/mxf_mux_tags.mbt
+restricted/format_encode/mxf_op1a.mbt
 restricted/format_encode/ogg_flac_write.mbt
 restricted/format_encode/ogg_theora_mux.mbt
 restricted/format_encode/ogg_vorbis_mux.mbt
@@ -475,6 +490,8 @@ restricted/media/audio_tx_float.mbt
 restricted/media/audio_virtualbass.mbt
 restricted/media/audio_volumedetect.mbt
 restricted/media/avi_mjpeg_wbtest.mbt
+restricted/media/avi_mux_video.mbt
+restricted/media/avi_mux_video_wbtest.mbt
 restricted/media/avi_video.mbt
 restricted/media/avi_video_wbtest.mbt
 restricted/media/block_audio.mbt
@@ -511,8 +528,11 @@ restricted/media/mpeg4_video.mbt
 restricted/media/mpeg4_video_wbtest.mbt
 restricted/media/mxf_media.mbt
 restricted/media/mxf_media_wbtest.mbt
+restricted/media/mxf_video.mbt
+restricted/media/mxf_video_wbtest.mbt
 restricted/media/ogg_audio.mbt
 restricted/media/ogg_audio_wbtest.mbt
+restricted/media/ogg_speex_encode_wbtest.mbt
 restricted/media/oma_atrac3.mbt
 restricted/media/oma_audio.mbt
 restricted/media/oma_audio_wbtest.mbt
@@ -666,9 +686,12 @@ restricted/video_decode/legacy/vb.mbt
 restricted/video_decode/legacy/vqa.mbt
 restricted/video_decode/mpeg4/moon.pkg
 restricted/video_decode/mpeg4/mpeg4.mbt
+restricted/video_decode/mpeg4/mpeg4_adv_tables.mbt
 restricted/video_decode/mpeg4/mpeg4_bits.mbt
+restricted/video_decode/mpeg4/mpeg4_gmc.mbt
 restricted/video_decode/mpeg4/mpeg4_mb.mbt
 restricted/video_decode/mpeg4/mpeg4_qpel.mbt
+restricted/video_decode/mpeg4/mpeg4_studio.mbt
 restricted/video_decode/mpeg4/mpeg4_tables.mbt
 restricted/video_decode/mpeg4/mpeg4_wbtest.mbt
 restricted/video_decode/realvideo/moon.pkg

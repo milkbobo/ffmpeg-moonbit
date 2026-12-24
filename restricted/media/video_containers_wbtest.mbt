@@ -1767,3 +1767,278 @@ test "Matroska video writer emits SeekHead and Cues for keyframes" {
     (0x1C53BB6BL, cues_pos),
   ])
 }
+///|
+test "remux routes cover existing container conversions" {
+  let routes : Array[String] = [
+    "mjpeg-to-lxf", "dv-to-lxf", "mpeg-to-mkv", "mpeg4-to-mkv", "mkv-to-m4v",
+    "mkv-to-mjpeg", "mkv-to-png", "flac-to-ogg-flac", "flac-to-mov",
+    "flac-to-mkv", "ogg-flac-to-flac", "ogg-flac-to-mkv", "ogg-flac-to-mov",
+    "mkv-flac-to-flac", "mkv-flac-to-ogg-flac", "mkv-flac-to-mov",
+    "mov-flac-to-flac", "mov-flac-to-mkv", "mov-flac-to-ogg-flac",
+    "mkv-vorbis-to-ogg", "mkv-wavpack-to-wavpack", "mkv-tta-to-tta",
+    "mkv-mpeg-audio-to-raw", "mkv-speex-to-ogg", "mkv-alac-to-caf",
+    "mkv-alac-to-m4a", "mp4-alac-to-caf", "mp4-alac-to-m4a",
+    "mp4-alac-to-mkv", "caf-alac-to-m4a", "caf-alac-to-mkv",
+    "mov-ima4-to-caf", "mov-ima4-to-aiff", "caf-ima4-to-mov",
+    "caf-ima4-to-aiff", "aiff-ima4-to-caf", "aiff-ima4-to-mov",
+    "mov-pcm-to-caf", "mov-pcm-to-aiff", "mov-pcm-to-mkv",
+    "mov-mp3-to-raw", "mov-gsm-to-raw", "mkv-pcm-to-caf", "mkv-pcm-to-mov",
+    "mkv-pcm-to-aiff", "caf-pcm-to-mov", "caf-pcm-to-aiff", "caf-pcm-to-mkv",
+    "aiff-pcm-to-caf", "aiff-pcm-to-mov", "aiff-pcm-to-mkv", "wav-to-lxf",
+  ]
+  for route in routes {
+    let mut unsupported = false
+    try {
+      ignore(remux(b"junk", route))
+    } catch {
+      message =>
+        if message.to_string().contains("unsupported remux route") {
+          unsupported = true
+        }
+    }
+    assert_false(unsupported, msg=route)
+  }
+  let mut rejected = false
+  try {
+    ignore(remux(b"junk", "not-a-route"))
+  } catch {
+    message =>
+      if message.to_string().contains("unsupported remux route") {
+        rejected = true
+      }
+  }
+  assert_true(rejected)
+}
+
+///|
+test "dump_packets supports Ogg and MXF containers" {
+  let file = @base64.decode(theora_fixture_b64) catch {
+    _ => fail("invalid Theora fixture")
+  }
+  let info = dump_packets(file, "ogg")
+  match info {
+    { "format": "ogg", "codec": "theora", "packets": Array(packets), .. } =>
+      assert_true(packets.length() > 0)
+    _ => fail("unexpected Ogg packet dump")
+  }
+  for format in ["ogg", "mxf", "mxf:0", "mxf:abc"] {
+    let mut unsupported = false
+    try {
+      ignore(dump_packets(b"junk", format))
+    } catch {
+      message =>
+        if message.to_string().contains("unsupported packet dump format") {
+          unsupported = true
+        }
+    }
+    assert_false(unsupported, msg=format)
+  }
+  let mut rejected = false
+  try {
+    ignore(dump_packets(b"junk", "not-a-format"))
+  } catch {
+    message =>
+      if message.to_string().contains("unsupported packet dump format") {
+        rejected = true
+      }
+  }
+  assert_true(rejected)
+}
+///|
+fn vc_mkv_test_bytes(values : Array[Int]) -> Array[Byte] {
+  let out : Array[Byte] = []
+  for value in values {
+    out.push(value.to_byte())
+  }
+  out
+}
+
+///|
+fn vc_mkv_test_id_bytes(id : Int) -> Array[Byte] {
+  let out : Array[Byte] = []
+  if id > 0xFFFFFF {
+    out.push((id >> 24).to_byte())
+  }
+  if id > 0xFFFF {
+    out.push(((id >> 16) & 0xFF).to_byte())
+  }
+  if id > 0xFF {
+    out.push(((id >> 8) & 0xFF).to_byte())
+  }
+  out.push((id & 0xFF).to_byte())
+  out
+}
+
+///|
+fn vc_mkv_test_elem(id : Int, body : Array[Byte]) -> Array[Byte] {
+  let out = vc_mkv_test_id_bytes(id)
+  let size = body.length()
+  if size < 127 {
+    out.push((0x80 | size).to_byte())
+  } else {
+    out.push((0x40 | ((size >> 8) & 0x3F)).to_byte())
+    out.push((size & 0xFF).to_byte())
+  }
+  out.append(body)
+  out
+}
+
+///|
+fn vc_mkv_test_uint(id : Int, value : Int) -> Array[Byte] {
+  let bytes : Array[Byte] = []
+  if value == 0 {
+    bytes.push((0).to_byte())
+  } else {
+    let tmp : Array[Int] = []
+    let mut v = value
+    while v > 0 {
+      tmp.push(v & 0xFF)
+      v = v >> 8
+    }
+    for i = tmp.length() - 1; i >= 0; i = i - 1 {
+      bytes.push(tmp[i].to_byte())
+    }
+  }
+  vc_mkv_test_elem(id, bytes)
+}
+
+///|
+fn vc_mkv_test_string(id : Int, text : String) -> Array[Byte] {
+  let bytes : Array[Byte] = []
+  for c in text {
+    bytes.push(c.to_int().to_byte())
+  }
+  vc_mkv_test_elem(id, bytes)
+}
+
+///|
+fn vc_mkv_test_concat(parts : Array[Array[Byte]]) -> Array[Byte] {
+  let out : Array[Byte] = []
+  for part in parts {
+    out.append(part)
+  }
+  out
+}
+
+///|
+fn vc_mkv_test_block(
+  track : Int,
+  rel : Int,
+  flags : Int,
+  payload : Array[Byte],
+) -> Array[Byte] {
+  let out : Array[Byte] = []
+  out.push((0x80 | track).to_byte())
+  let rel_u = if rel < 0 { rel + 0x10000 } else { rel }
+  out.push(((rel_u >> 8) & 0xFF).to_byte())
+  out.push((rel_u & 0xFF).to_byte())
+  out.push(flags.to_byte())
+  out.append(payload)
+  out
+}
+
+///|
+fn vc_mkv_test_file(time_scale : Int, with_info : Bool) -> Bytes {
+  let info = vc_mkv_test_elem(
+    0x1549A966,
+    vc_mkv_test_uint(0x2AD7B1, time_scale),
+  )
+  let track1 = vc_mkv_test_elem(
+    0xAE,
+    vc_mkv_test_concat([
+      vc_mkv_test_uint(0xD7, 1),
+      vc_mkv_test_uint(0x83, 1),
+      vc_mkv_test_string(0x86, "V_MPEG4/ISO/ASP"),
+    ]),
+  )
+  let track2 = vc_mkv_test_elem(
+    0xAE,
+    vc_mkv_test_concat([
+      vc_mkv_test_uint(0xD7, 2),
+      vc_mkv_test_uint(0x83, 2),
+      vc_mkv_test_string(0x86, "A_PCM/INT/LIT"),
+      vc_mkv_test_uint(0x23E383, 20_000_000),
+    ]),
+  )
+  let tracks = vc_mkv_test_elem(
+    0x1654AE6B,
+    vc_mkv_test_concat([track1, track2]),
+  )
+  let simple1 = vc_mkv_test_elem(
+    0xA3,
+    vc_mkv_test_block(1, 0, 0x80, vc_mkv_test_bytes([1, 2, 3])),
+  )
+  let block_group = vc_mkv_test_elem(
+    0xA0,
+    vc_mkv_test_concat([
+      vc_mkv_test_elem(
+        0xA1,
+        vc_mkv_test_block(1, 80, 0x00, vc_mkv_test_bytes([4, 5])),
+      ),
+      vc_mkv_test_uint(0x9B, 40),
+    ]),
+  )
+  let laced_audio = vc_mkv_test_bytes([1, 0xAA, 0xBB, 0xCC, 0xDD])
+  let laced1 = vc_mkv_test_elem(
+    0xA3,
+    vc_mkv_test_block(2, 40, 0x84, laced_audio),
+  )
+  let laced_video = vc_mkv_test_bytes([1, 7, 8, 9, 10])
+  let laced2 = vc_mkv_test_elem(
+    0xA3,
+    vc_mkv_test_block(1, 120, 0x84, laced_video),
+  )
+  let cluster = vc_mkv_test_elem(
+    0x1F43B675,
+    vc_mkv_test_concat([
+      vc_mkv_test_uint(0xE7, 1000),
+      simple1,
+      block_group,
+      laced1,
+      laced2,
+    ]),
+  )
+  let parts = if with_info { [info, tracks, cluster] } else { [tracks, cluster] }
+  Bytes::from_array(vc_mkv_test_elem(0x18538067, vc_mkv_test_concat(parts)))
+}
+
+///|
+test "dump_packets reports Matroska tracks, timestamps and lacing" {
+  let file = vc_mkv_test_file(1_000_000, true)
+  let expected =
+    #|{"format":"mkv","track_number":1,"codec_type":"video","codec":"V_MPEG4/ISO/ASP","time_base_num":1,"time_base_den":1000,"packets":[{"index":0,"pts":"1000","size":3},{"index":1,"pts":"1080","size":2},{"index":2,"pts":"1120","size":2},{"index":3,"pts":null,"size":2}],"tracks":[{"track_number":1,"codec_type":"video","codec":"V_MPEG4/ISO/ASP","time_base_num":1,"time_base_den":1000,"packets":[{"index":0,"pts":"1000","size":3},{"index":1,"pts":"1080","size":2},{"index":2,"pts":"1120","size":2},{"index":3,"pts":null,"size":2}]},{"track_number":2,"codec_type":"audio","codec":"A_PCM/INT/LIT","time_base_num":1,"time_base_den":1000,"packets":[{"index":0,"pts":"1040","size":2},{"index":1,"pts":"1060","size":2}]}]}
+  assert_eq(dump_packets(file, "mkv").stringify(), expected)
+  assert_eq(
+    dump_packets(file, "mkv:2").stringify(),
+    "{\"format\":\"mkv\",\"track_number\":2,\"codec_type\":\"audio\",\"codec\":\"A_PCM/INT/LIT\",\"time_base_num\":1,\"time_base_den\":1000,\"packets\":[{\"index\":0,\"pts\":\"1040\",\"size\":2},{\"index\":1,\"pts\":\"1060\",\"size\":2}]}",
+  )
+  let scaled = vc_mkv_test_file(500_000, true)
+  guard dump_packets(scaled, "mkv:2")
+    is { "time_base_num": Number(num, ..), "time_base_den": Number(den, ..), .. } else {
+    fail("unexpected scaled Matroska dump")
+  }
+  assert_eq(num.to_int(), 1)
+  assert_eq(den.to_int(), 2000)
+  let defaults = vc_mkv_test_file(1_000_000, false)
+  guard dump_packets(defaults, "mkv:1")
+    is { "time_base_num": Number(dnum, ..), "time_base_den": Number(dden, ..), .. } else {
+    fail("unexpected default Matroska dump")
+  }
+  assert_eq(dnum.to_int(), 1)
+  assert_eq(dden.to_int(), 1000)
+  try dump_packets(file, "mkv:9") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected missing Matroska track rejection")
+  }
+  try dump_packets(file, "mkv:x") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-numeric Matroska track rejection")
+  }
+  try dump_packets(b"junk", "mkv") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid Matroska dump rejection")
+  }
+}

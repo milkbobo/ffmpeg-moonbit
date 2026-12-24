@@ -6021,3 +6021,57 @@ test "Matroska A_MS/ACM generic ADPCM variants mux, probe and decode" {
     _ => fail("wav_to_mkv_adpcm accepted block size 24")
   }
 }
+///|
+fn awt51_contains(data : Bytes, needle : Bytes) -> Bool {
+  if needle.length() == 0 {
+    return true
+  }
+  let mut i = 0
+  while i + needle.length() <= data.length() {
+    let mut j = 0
+    while j < needle.length() && data[i + j] == needle[j] {
+      j += 1
+    }
+    if j == needle.length() {
+      return true
+    }
+    i += 1
+  }
+  false
+}
+
+///|
+test "wav_to_avi writes PCM, float and tagged AVI files" {
+  let samples = Array::makei(300, i => ((i * 53) % 4000 - 2000))
+  let wav = acw_wav_from_samples(samples, 16, 48000, 2)
+  let avi = wav_to_avi(wav)
+  assert_true(avi.has_prefix(b"RIFF"))
+  assert_true(avi[8:12] == b"AVI ")
+  assert_eq(wav_to_avi_tagged(wav, []), avi)
+  let tagged = wav_to_avi_tagged(
+    wav,
+    [("title", "AVI Sound"), ("artist", "MoonBit")],
+  )
+  assert_true(tagged.length() > avi.length())
+  assert_true(awt51_contains(tagged, b"INAM"))
+  assert_true(awt51_contains(tagged, b"AVI Sound"))
+  assert_true(awt51_contains(tagged, b"IART"))
+  assert_true(awt51_contains(tagged, b"MoonBit"))
+  let wav8 = acw_wav_from_samples(samples, 8, 8000, 1)
+  assert_true(wav_to_avi(wav8).has_prefix(b"RIFF"))
+  let wav24 = acw_wav_from_samples(samples, 24, 44100, 1)
+  assert_true(wav_to_avi(wav24).has_prefix(b"RIFF"))
+  let wav32 = acw_wav_from_samples(samples, 32, 48000, 1)
+  assert_true(wav_to_avi(wav32).has_prefix(b"RIFF"))
+  let float_payload = Bytes::makei(16, i => if i % 4 == 3 { 63 } else { 0 })
+  let wavf = acw_float_wav_from_bits(float_payload, false, 44100, 1)
+  assert_true(wav_to_avi(wavf).has_prefix(b"RIFF"))
+  let float64_payload = Bytes::makei(16, i => if i % 8 == 7 { 63 } else { 0 })
+  let wavf64 = acw_float64_wav_from_bits(float64_payload, false, 44100, 1)
+  assert_true(wav_to_avi(wavf64).has_prefix(b"RIFF"))
+  try wav_to_avi(b"junk") catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid WAV rejection")
+  }
+}

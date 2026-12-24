@@ -1,10 +1,10 @@
 ///|
 /// Raw MPEG-4 Part 2 Visual elementary stream (`.m4v`) decoder wiring for
-/// the restricted package: splits the stream at VOP start codes, keeps the
-/// preceding VOS/VOL headers in the first packet, and feeds each packet to
-/// the restricted MPEG-4 decoder (Simple/Advanced Simple 8-bit 4:2:0
-/// subset including quarter-pel; GMC/studio-profile streams are rejected by
-/// it).
+/// the restricted package: splits the stream at packet-boundary start codes,
+/// keeps the preceding VOS/VOL headers in the first packet, and feeds each
+/// packet to the restricted MPEG-4 decoder (Simple/Advanced Simple 8-bit
+/// 4:2:0 including quarter-pel and GMC sprites, plus Studio 10-bit 4:2:2
+/// and 4:4:4 DCT and DPCM profiles).
 
 ///|
 fn mpeg4_is_vop_start(data : Bytes, i : Int) -> Bool {
@@ -56,16 +56,12 @@ fn mpeg4_packet_ranges(data : Bytes) -> Array[(Int, Int)] raise {
   let starts : Array[Int] = [0]
   let mut scan_from = first_vop + 4
   while scan_from < data.length() {
-    let next_sc = mpeg4_find_start_code(data, scan_from)
+    let next_sc = mpeg4_find_packet_boundary(data, scan_from)
     if next_sc < 0 {
       break
     }
-    let vop = mpeg4_find_vop(data, next_sc)
-    if vop < 0 {
-      break
-    }
     starts.push(next_sc)
-    scan_from = vop + 4
+    scan_from = next_sc + 4
   }
   let ranges : Array[(Int, Int)] = []
   for k in 0..<starts.length() {
@@ -84,9 +80,29 @@ fn mpeg4_packet_ranges(data : Bytes) -> Array[(Int, Int)] raise {
 }
 
 ///|
+/// Like FFmpeg's MPEG-4 video parser, slice start codes (0x1B7) and
+/// extension start codes (0x1B8) inside a VOP do not start a new packet.
+fn mpeg4_find_packet_boundary(data : Bytes, from : Int) -> Int {
+  let mut i = if from < 0 { 0 } else { from }
+  while i + 3 < data.length() {
+    if data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0 &&
+      data[i + 2].to_int() == 1 {
+      let code = data[i + 3].to_int()
+      if code != 0xB7 && code != 0xB8 {
+        return i
+      }
+    }
+    i += 1
+  }
+  -1
+}
+
+///|
 /// Decode every frame of a raw MPEG-4 Part 2 elementary stream (`.m4v`)
 /// in one pass. Returns the summary (`format`, `codec`, `width`, `height`,
-/// `pixel_format`, `frame_count`) and packed planar yuv420p frames.
+/// `pixel_format`, `frame_count`) and packed planar frames (`yuv420p`,
+/// or 16-bit little-endian planar `yuv422p10le`/`yuv444p10le` for Studio).
 ///
 /// Packets are split like FFmpeg's MPEG-4 video parser: a frame starts at
 /// the first start code after the previous VOP, so VOS/VOL/user-data/GOP
@@ -180,11 +196,29 @@ pub fn mpeg4_to_mkv(data : Bytes) -> Bytes raise {
   }
   let events : Array[@format_encode.MkvVideoEvent] = []
   let mut max_pts = 0L
+  let mut pending : Array[Byte] = []
   for range in ranges {
     let (start, end) = range
     let packet = data[start:end].to_owned()
+    let vop = mpeg4_find_vop(packet, 0)
+    if vop < 0 {
+      // VOS/VOL/user-data/GOP packets between VOPs belong to the next VOP.
+      for b in packet {
+        pending.push(b)
+      }
+      continue
+    }
+    let merged : Array[Byte] = []
+    for b in pending {
+      merged.push(b)
+    }
+    pending = []
+    for i in 0..<packet.length() {
+      merged.push(packet[i])
+    }
+    let packet : Bytes = Bytes::from_array(merged)
     let (time, pict_type) = decoder.read_vop_timing(packet)
-    guard time >= 0L && pict_type >= 1 && pict_type <= 3 else {
+    guard time >= 0L && pict_type >= 1 && pict_type <= 4 else {
       fail("restricted: invalid MPEG-4 VOP header")
     }
     let pts_ms = time * 1000L / res.to_int64()

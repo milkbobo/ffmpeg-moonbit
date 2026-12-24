@@ -33,12 +33,22 @@ pub fn pcm_wav_read(data : Bytes) -> Result[@shared.PcmWave, String] {
     let next = stop + (size & 1L)
     guard next <= end else { return Err("WAV: truncated chunk") }
     if data[offset:offset + 4] == b"fmt "[:] {
-      guard format is None && size >= 16 && pcm_u16(data, start) == 1 else {
+      guard format is None && size >= 16 else {
         return Err("WAV: expected one format chunk with PCM tag 1")
       }
       let channels = pcm_u16(data, start + 2)
       let rate = pcm_u32(data, start + 4)
       let bits = pcm_u16(data, start + 14)
+      let tag = pcm_u16(data, start)
+      // FFmpeg writes WAVE_FORMAT_EXTENSIBLE for 24-bit and multichannel PCM.
+      let extensible_pcm = tag == 0xfffe && size >= 40L &&
+        pcm_u16(data, start + 16) >= 22 &&
+        pcm_u16(data, start + 16).to_int64() <= size - 18L &&
+        pcm_u16(data, start + 18) == bits &&
+        data[start + 24:start + 40] == b"\x01\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"[:]
+      guard tag == 1 || extensible_pcm else {
+        return Err("WAV: expected one format chunk with PCM tag 1")
+      }
       guard rate <= 0x7fffffffL else {
         return Err("WAV: sample rate exceeds supported range")
       }

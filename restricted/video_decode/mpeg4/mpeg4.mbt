@@ -11,12 +11,14 @@
 /// Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>.
 /// This port keeps the same license and notices.
 ///
-/// Ported on 2026-12-16. Scope: 8-bit 4:2:0 rectangular progressive
-/// Simple/Advanced Simple Profile streams: VOL/VOP headers, I/P/B VOPs,
-/// MPEG and H.263 quantization, intra DC/AC prediction, half- and
-/// quarter-pel 16x16 and 8x8 motion compensation, and B-frame direct mode.
-/// Not ported: studio profile, binary/gray shapes, static sprites / GMC,
-/// data partitioning, RVLC, scalability, newpred and error concealment.
+/// Ported on 2026-12-16, GMC and Studio profile added on 2026-12-24. Scope:
+/// 8-bit 4:2:0 rectangular progressive Simple/Advanced Simple Profile streams
+/// (VOL/VOP headers, I/P/B VOPs, MPEG and H.263 quantization, intra DC/AC
+/// prediction, half- and quarter-pel 16x16 and 8x8 motion compensation,
+/// B-frame direct mode), 1/3-point affine GMC S-VOPs, and 8/10-bit Studio
+/// profile DPCM/IDCT slices (4:2:0/4:2:2/4:4:4).
+/// Not ported: binary/gray shapes, data partitioning, RVLC, scalability,
+/// newpred and error concealment.
 /// Streams requesting those modes are rejected or counted as errors instead
 /// of being decoded incorrectly.
 
@@ -56,6 +58,9 @@ priv struct M4Pic {
   ac_y : Array[Int32]
   ac_u : Array[Int32]
   ac_v : Array[Int32]
+  pix_fmt : String
+  c_vis_w : Int
+  c_vis_h : Int
 }
 
 ///|
@@ -105,6 +110,57 @@ fn M4Pic::new(
     ac_y: Array::make(grid_w * grid_h * 16, 0),
     ac_u: Array::make(cw * ch * 16, 0),
     ac_v: Array::make(cw * ch * 16, 0),
+    pix_fmt: "yuv420p",
+    c_vis_w: (width + 1) / 2,
+    c_vis_h: (height + 1) / 2,
+  }
+}
+
+///|
+fn M4Pic::new_studio(
+  width : Int,
+  height : Int,
+  pict_type : Int,
+  cx_shift : Int,
+  cy_shift : Int,
+  pix_fmt : String,
+) -> M4Pic {
+  let mb_width = (width + 15) / 16
+  let mb_height = (height + 15) / 16
+  let y_stride = mb_width * 16
+  let cw_mb = 16 >> cx_shift
+  let ch_mb = 16 >> cy_shift
+  let c_stride = mb_width * cw_mb
+  let y_len = y_stride * mb_height * 16
+  let c_len = c_stride * mb_height * ch_mb
+  let cw_vis = (width + (1 << cx_shift) - 1) >> cx_shift
+  let ch_vis = (height + (1 << cy_shift) - 1) >> cy_shift
+  {
+    width,
+    height,
+    pict_type,
+    mb_height,
+    y_stride,
+    c_stride,
+    y: Array::make(y_len, 0),
+    u: Array::make(c_len, 0),
+    v: Array::make(c_len, 0),
+    grid_w: 1,
+    cw: 1,
+    mv_x: Array::make(1, 0),
+    mv_y: Array::make(1, 0),
+    mb_8x8: Array::make(mb_width * mb_height, false),
+    mb_skip: Array::make(mb_width * mb_height, false),
+    qscale: Array::make(mb_width * mb_height, 0),
+    dc_y: Array::make(1, 0),
+    dc_u: Array::make(1, 0),
+    dc_v: Array::make(1, 0),
+    ac_y: Array::make(1, 0),
+    ac_u: Array::make(1, 0),
+    ac_v: Array::make(1, 0),
+    pix_fmt,
+    c_vis_w: cw_vis,
+    c_vis_h: ch_vis,
   }
 }
 
@@ -112,25 +168,60 @@ fn M4Pic::new(
 fn M4Pic::to_frame(self : M4Pic) -> Mpeg4Frame {
   let w = self.width
   let h = self.height
-  let cw = (w + 1) / 2
-  let ch = (h + 1) / 2
-  let out = Array::make(w * h + 2 * cw * ch, b'\x00')
-  for y in 0..<h {
-    for x in 0..<w {
-      out[y * w + x] = self.y[y * self.y_stride + x].to_byte()
+  if self.pix_fmt == "yuv420p" {
+    let cw = (w + 1) / 2
+    let ch = (h + 1) / 2
+    let out = Array::make(w * h + 2 * cw * ch, b'\x00')
+    for y in 0..<h {
+      for x in 0..<w {
+        out[y * w + x] = self.y[y * self.y_stride + x].to_byte()
+      }
+    }
+    let off = w * h
+    for y in 0..<ch {
+      for x in 0..<cw {
+        out[off + y * cw + x] = self.u[y * self.c_stride + x].to_byte()
+        out[off + cw * ch + y * cw + x] = self.v[y * self.c_stride + x].to_byte()
+      }
+    }
+    return {
+      width: w,
+      height: h,
+      pix_fmt: "yuv420p",
+      data: Bytes::from_array(out),
+      pict_type: self.pict_type,
+      keyframe: self.pict_type == 1,
     }
   }
-  let off = w * h
+  let cw = self.c_vis_w
+  let ch = self.c_vis_h
+  let luma_bytes = w * h * 2
+  let plane_bytes = cw * ch * 2
+  let out = Array::make(luma_bytes + 2 * plane_bytes, b'\x00')
+  for y in 0..<h {
+    for x in 0..<w {
+      let v = self.y[y * self.y_stride + x]
+      let o = (y * w + x) * 2
+      out[o] = (v & 255).to_byte()
+      out[o + 1] = ((v >> 8) & 255).to_byte()
+    }
+  }
   for y in 0..<ch {
     for x in 0..<cw {
-      out[off + y * cw + x] = self.u[y * self.c_stride + x].to_byte()
-      out[off + cw * ch + y * cw + x] = self.v[y * self.c_stride + x].to_byte()
+      let u = self.u[y * self.c_stride + x]
+      let v = self.v[y * self.c_stride + x]
+      let ou = luma_bytes + (y * cw + x) * 2
+      out[ou] = (u & 255).to_byte()
+      out[ou + 1] = ((u >> 8) & 255).to_byte()
+      let ov = luma_bytes + plane_bytes + (y * cw + x) * 2
+      out[ov] = (v & 255).to_byte()
+      out[ov + 1] = ((v >> 8) & 255).to_byte()
     }
   }
   {
     width: w,
     height: h,
-    pix_fmt: "yuv420p",
+    pix_fmt: self.pix_fmt,
     data: Bytes::from_array(out),
     pict_type: self.pict_type,
     keyframe: self.pict_type == 1,
@@ -214,6 +305,33 @@ pub struct Mpeg4Decoder {
   priv blocks : Array[Array[Int32]]
   priv block_coded : Array[Bool]
   priv idct_tmp : Array[Int32]
+  priv mut studio_profile : Bool
+  priv mut studio_pix_fmt : String
+  priv mut rgb : Bool
+  priv mut chroma_format : Int
+  priv mut chroma_x_shift : Int
+  priv mut chroma_y_shift : Int
+  priv mut studio_alternate_scan : Bool
+  priv mut dct_precision : Int
+  priv mut intra_dc_precision : Int
+  priv mut q_scale_type : Bool
+  priv mut dpcm_direction : Int
+  priv studio_dc_luma : M4Vlc
+  priv studio_dc_chroma : M4Vlc
+  priv studio_ac : Array[M4Vlc]
+  priv sprite_traj_vlc : M4Vlc
+  priv studio_chroma_intra_matrix : Array[Int]
+  priv last_dc : Array[Int]
+  priv block32 : Array[Array[Int]]
+  priv dpcm_mb : Array[Array[Int]]
+  priv mut mcsel : Bool
+  priv mut vol_sprite_usage : Int
+  priv mut num_sprite_warping_points : Int
+  priv mut sprite_warping_accuracy : Int
+  priv mut real_sprite_warping_points : Int
+  priv sprite_offset : Array[Int]
+  priv sprite_delta : Array[Int]
+  priv sprite_shift : Array[Int]
 }
 
 ///|
@@ -293,6 +411,33 @@ pub fn Mpeg4Decoder::new() -> Mpeg4Decoder {
     }),
     block_coded: Array::make(6, false),
     idct_tmp: Array::make(64, 0),
+    studio_profile: false,
+    studio_pix_fmt: "yuv422p10le",
+    rgb: false,
+    chroma_format: 1,
+    chroma_x_shift: 1,
+    chroma_y_shift: 1,
+    studio_alternate_scan: false,
+    dct_precision: 0,
+    intra_dc_precision: 0,
+    q_scale_type: false,
+    dpcm_direction: 0,
+    studio_dc_luma: m4_studio_dc_luma_build(),
+    studio_dc_chroma: m4_studio_dc_chroma_build(),
+    studio_ac: m4_studio_ac_build_all(),
+    sprite_traj_vlc: m4_sprite_traj_build(),
+    studio_chroma_intra_matrix: m4_default_intra_matrix.copy(),
+    last_dc: Array::make(3, 0),
+    block32: Array::makei(12, fn(_i : Int) -> Array[Int] { Array::make(64, 0) }),
+    dpcm_mb: Array::makei(3, fn(_i : Int) -> Array[Int] { Array::make(256, 0) }),
+    mcsel: false,
+    vol_sprite_usage: 0,
+    num_sprite_warping_points: 0,
+    sprite_warping_accuracy: 0,
+    real_sprite_warping_points: 0,
+    sprite_offset: Array::make(4, 0),
+    sprite_delta: Array::make(4, 0),
+    sprite_shift: Array::make(2, 0),
   }
 }
 
@@ -399,6 +544,9 @@ pub fn Mpeg4Decoder::reset(self : Mpeg4Decoder) -> Unit {
     self.intra_matrix[i] = m4_default_intra_matrix[i]
     self.inter_matrix[i] = m4_default_non_intra_matrix[i]
   }
+  self.studio_profile = false
+  self.vol_sprite_usage = 0
+  self.mcsel = false
 }
 
 ///|
@@ -445,6 +593,7 @@ fn Mpeg4Decoder::load_default_matrices(self : Mpeg4Decoder) -> Unit {
   for i in 0..<64 {
     self.intra_matrix[i] = m4_default_intra_matrix[i]
     self.inter_matrix[i] = m4_default_non_intra_matrix[i]
+    self.studio_chroma_intra_matrix[i] = m4_default_intra_matrix[i]
   }
 }
 
@@ -454,7 +603,7 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
   ignore(gb.bit()) // random_accessible_vol
   self.vo_type = gb.bits(8)
   if self.vo_type == 14 || self.vo_type == 15 {
-    return false
+    return self.decode_studio_vol_header()
   }
   let mut vo_ver_id = 1
   if gb.bit() != 0 {
@@ -537,8 +686,24 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
     return false
   }
   let sprite = if vo_ver_id == 1 { gb.bit() } else { gb.bits(2) }
-  if sprite != 0 {
-    return false
+  self.vol_sprite_usage = sprite
+  if sprite == 1 || sprite == 2 {
+    if sprite == 1 {
+      for _ in 0..<4 {
+        gb.skip(13)
+        ignore(gb.bit())
+      }
+    }
+    self.num_sprite_warping_points = gb.bits(6)
+    if self.num_sprite_warping_points > 3 {
+      self.num_sprite_warping_points = 0
+      return false
+    }
+    self.sprite_warping_accuracy = gb.bits(2)
+    ignore(gb.bit())
+    if sprite == 1 {
+      gb.skip(1)
+    }
   }
   if gb.bit() != 0 { // not_8_bit
     self.quant_precision = gb.bits(4)
@@ -699,9 +864,6 @@ fn Mpeg4Decoder::decode_vop_header(self : Mpeg4Decoder) -> Int {
     return -1
   }
   self.pict_type = gb.bits(2) + 1
-  if self.pict_type == 4 {
-    return -1
-  }
   if self.pict_type == 3 && self.low_delay && !self.vol_control_parameters {
     self.low_delay = false
   }
@@ -717,7 +879,7 @@ fn Mpeg4Decoder::decode_vop_header(self : Mpeg4Decoder) -> Int {
     (gb.peek(self.time_increment_bits + 1) & 1) == 0 {
     for b in 1..<16 {
       self.time_increment_bits = b
-      if self.pict_type == 2 &&
+      if (self.pict_type == 2 || (self.pict_type == 4 && self.vol_sprite_usage == 2)) &&
         (gb.peek(b + 6) & 0x37) == 0x30 {
         break
       } else if self.pict_type != 2 &&
@@ -762,7 +924,7 @@ fn Mpeg4Decoder::decode_vop_header(self : Mpeg4Decoder) -> Int {
     }
     ignore(gb.bit()) // marker
   }
-  if self.pict_type == 2 {
+  if self.pict_type == 2 || (self.pict_type == 4 && self.vol_sprite_usage == 2) {
     self.no_rounding = gb.bit() != 0
   } else {
     self.no_rounding = false
@@ -781,6 +943,18 @@ fn Mpeg4Decoder::decode_vop_header(self : Mpeg4Decoder) -> Int {
   if !self.progressive_sequence {
     ignore(gb.bit()) // top_field_first
     ignore(gb.bit()) // alternate_scan
+  }
+  if self.pict_type == 4 {
+    if self.vol_sprite_usage == 1 || self.vol_sprite_usage == 2 {
+      if !self.decode_sprite_trajectory() {
+        return -1
+      }
+    } else {
+      for i in 0..<4 {
+        self.sprite_offset[i] = 0
+        self.sprite_delta[i] = 0
+      }
+    }
   }
   self.f_code = 1
   self.b_code = 1
@@ -817,6 +991,9 @@ fn Mpeg4Decoder::decode_vop_header(self : Mpeg4Decoder) -> Int {
 ///|
 fn Mpeg4Decoder::decode_vop(self : Mpeg4Decoder) -> Array[Mpeg4Frame] {
   let out : Array[Mpeg4Frame] = []
+  if self.studio_profile {
+    return self.decode_studio_vop()
+  }
   let status = self.decode_vop_header()
   if status < 0 {
     self.errors += 1
@@ -891,6 +1068,23 @@ fn Mpeg4Decoder::scan(
         let nxt = self.gb.byte_pos()
         i = if nxt > payload { nxt } else { payload }
         continue
+      } else if code == 0xB0 {
+        if self.probe_studio_vos(data, payload) {
+          let nxt = self.gb.byte_pos()
+          i = if nxt > payload { nxt } else { payload }
+        } else {
+          i += 4
+        }
+        continue
+      } else if code == 0xB5 && self.studio_profile {
+        self.gb = M4Bits::new_at(data, payload)
+        if !self.decode_studiovisualobject() {
+          self.errors += 1
+          return out
+        }
+        let nxt = self.gb.byte_pos()
+        i = if nxt > payload { nxt } else { payload }
+        continue
       } else if code == 0xB6 {
         if !allow_vop {
           break
@@ -905,7 +1099,7 @@ fn Mpeg4Decoder::scan(
         self.decode_gop_header(data, payload)
         i += 4
         continue
-      } else if code == 0xB0 || code == 0xB1 || code == 0xB2 ||
+      } else if code == 0xB1 || code == 0xB2 ||
         code == 0xB5 || code == 0xB7 || code == 0xB8 {
         i += 4
         continue
@@ -917,6 +1111,28 @@ fn Mpeg4Decoder::scan(
     i += 1
   }
   out
+}
+
+///|
+/// Probe a Visual Object Sequence header for the Studio profile.
+fn Mpeg4Decoder::probe_studio_vos(
+  self : Mpeg4Decoder,
+  data : Bytes,
+  payload : Int,
+) -> Bool {
+  self.gb = M4Bits::new_at(data, payload)
+  if self.gb.left() < 16 {
+    return false
+  }
+  let profile = self.gb.bits(8)
+  let level = self.gb.bits(8)
+  if profile == 14 && level > 0 && level < 9 {
+    self.studio_profile = true
+    m4_next_start_code_studio(self.gb)
+    self.extension_and_user_data_studio(0)
+    return true
+  }
+  false
 }
 ///|
 /// Parse VOL headers (if present) and the VOP header of one packet without
@@ -946,6 +1162,13 @@ pub fn Mpeg4Decoder::read_vop_timing(
         continue
       } else if code == 0xB6 {
         self.gb = M4Bits::new_at(data, payload)
+        if self.studio_profile {
+          let st = self.decode_studio_vop_header()
+          if st < 0 {
+            return (-1L, 0)
+          }
+          return (self.time, self.pict_type)
+        }
         let st = self.decode_vop_header()
         if st < 0 {
           return (-1L, 0)

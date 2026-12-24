@@ -217,3 +217,38 @@
 - 本批向 `restricted/media/` 新增 4 个 LGPL 视频滤镜（`swapuv`、`colorlevels`、`chromakey`、`convolution`，`restricted/media/video_pixel_more2.mbt`），接入既有 `y4mFilter`/`filterVideoFrame` 与 CLI `y4m-filter`/`filter-video-frame`（共 20 个视频滤镜；无新增入口）。
 - `colorlevels` 按 N-78313 `vf_colorlevels.c` 处理 14 种 packed RGB/RGBA 8/16-bit 分量电平（负输入点取帧统计，x87 扩展精度截断，RGB0/0RGB 填充清零）；`swapuv` 按 `vf_swapuv.c` 交换平面 YUV 的 U/V 平面；`chromakey` 按 `vf_chromakey.c` 的 RGB/`yuv=1` 键色、3×3 U/V 邻域平均色差与 similarity/blend 更新 alpha（旧版 slice 线程会在切片边界重置局部 U/V 缓存，验证以旧版 `-threads 1` 单线程逐字节对照）；`convolution` 按 `vf_convolution.c` 的逐平面 3×3/5×5 整数矩阵、rdiv/bias 单精度舍入、镜像边界与恒等矩阵复制处理 8-bit 平面 YUV、gbrp/gbrap 与 gray8。
 - 详细验证见 [CLI 与 npm 接入复核](../NPM_CLI_INTEGRATION_AUDIT.md)（`9.0.8-audit.46`，源码级 291/291，安装包 420/420，run-verify 30 脚本 `failed scripts: 0`，Chromium 55 块，moon test 710 项）。
+
+## 后续扩展：统一 remux 路由与 Ogg/MXF 分包（audit.49）
+
+- 本批在 `restricted/media/video_containers.mbt` 将 52 条既有独立容器转换接入 `remux(data, route)`（连同原有 6 条共 58 条），并把 `dump_packets` 扩展到 Ogg（Vorbis/Speex/Theora/FLAC）与 MXF OP1a（首流顶层字段、`streams` 全轨数组与 `mxf:N` 选轨）；`restricted/media/video_containers_wbtest.mbt` 新增路由接线与 Ogg 分包白盒测试；无新增 CLI/JS/Wasm 入口，白名单仍 707 项。
+- 详细验证见 [CLI 与 npm 接入复核](../NPM_CLI_INTEGRATION_AUDIT.md)（`9.0.8-audit.49`，源码级 188/188，安装包 427/427，run-verify 31 脚本 `failed scripts: 0`，Chromium 56 块，moon test 712 项）。
+
+## 后续扩展：Matroska 轨道分包（audit.50）
+
+- 本批在 `restricted/media/video_containers.mbt` 为 `dump_packets` 新增 `mkv`/`mkv:N`，解析 Matroska Segment/Info/Tracks/Cluster（SimpleBlock/BlockGroup、Xiph/fixed/EBML lacing、`BlockDuration`/`DefaultDuration` 时序与无时长 laced 帧 `pts: null`），返回全轨 `tracks`（`track_number`、`codec_type`、Matroska `CodecID`、`TimestampScale/1e9` 约分时基、包列表）并支持按 TrackNumber 选轨；`restricted/media/video_containers_wbtest.mbt` 新增对应白盒测试；无新增 CLI/JS/Wasm 入口，白名单仍 707 项。
+- 详细验证见 [CLI 与 npm 接入复核](../NPM_CLI_INTEGRATION_AUDIT.md)（`9.0.8-audit.50`，源码级 513/513，安装包 541/541，run-verify 32 脚本 `failed scripts: 0`，Chromium 57 块，moon test 713 项）。
+
+## 后续扩展：仅音频 AVI 封装（audit.51）
+
+- 将完整树 `libavformat/avi_mux.mbt` 的 `AviMuxer`/`AviAudioStreamConfig`/`avi_mux_tag`/`av_avi_mux_audio` 迁入 `restricted/format_encode/avi_mux.mbt`，`restricted/media/audio_containers.mbt` 新增 `wav_to_avi`/`wav_to_avi_tagged`，JS `wavToAvi`/CLI `wav-to-avi`/`ff_wav_to_avi`/`ff_wav_to_avi_tagged` 接线（整数 PCM 8/16/24/32 位→`pcm_u8`/`pcm_s16le`/`pcm_s24le`/`pcm_s32le`，float32/64→`pcm_f32le`/`pcm_f64le`，1024 帧 `movi` 块与 `idx1`，可选 `LIST INFO` 标签；无视频轨，完整树 `AviMuxer` 视频轨能力尚未接入受限入口）；`restricted/media/audio_containers_wbtest.mbt` 新增白盒测试；白名单 707→708 项。
+- 详细验证见 [CLI 与 npm 接入复核](../NPM_CLI_INTEGRATION_AUDIT.md)（`9.0.8-audit.51`，源码级 1706/1706，安装包 1130/1130，run-verify 33 脚本 `failed scripts: 0`，Chromium 58 块，moon test 714 项）。
+
+## 后续扩展：AVI 视频轨封装（audit.52）
+
+- 新增 `restricted/media/avi_mux_video.mbt`：`mjpeg_to_avi`（MJPEG 码流按 `FRAME_MS` 约分帧周期）、`mpeg4_to_avi`（MPEG-4 Part 2 按 `Mpeg4Decoder::probe_stream` 尺寸/帧率与 VOP 关键帧）、`dv_to_avi`（DV 整帧按 PAL 25fps / NTSC 30000/1001fps）、`wav_video_to_avi_tagged`/`wav_video_to_avi`（WAV 音频流 + 上述视频流，`00dc`/`01wb` 按流时序交错，可选 `LIST INFO`）；`audio_containers.mbt` 抽出 `acw_avi_audio_stream` 供音频-only 与视频 AVI 共用；JS `mjpegToAvi`/`mpeg4ToAvi`/`dvToAvi`/`wavVideoToAvi`、CLI `mjpeg-to-avi`/`mpeg4-to-avi`/`dv-to-avi`/`wav-video-to-avi` 与 `ff_mjpeg_to_avi`/`ff_mpeg4_to_avi`/`ff_dv_to_avi`/`ff_wav_video_to_avi` 接线；`avi_mux_video_wbtest.mbt` 新增白盒测试；白名单 708→710 项；其他视频编解码器（H.264 等）的 AVI 封装尚未接入受限入口。
+- 详细验证见 [CLI 与 npm 接入复核](../NPM_CLI_INTEGRATION_AUDIT.md)（`9.0.8-audit.52`，源码级 1622/1622，安装包 1619/1619，run-verify 34 脚本 `failed scripts: 0`，Chromium 59 块，moon test 715 项）。
+
+## 后续扩展：MPEG-1/2 视频 AVI 封装（audit.53）
+
+- `restricted/media/avi_mux_video.mbt` 新增 `avmv_mpeg_track`/`mpeg_to_avi`，按 MPEG-1/2 序列头（尺寸/帧率码 1–8）与 picture 分包写 `mpg1`/`mpg2` 视频-only AVI（`00dc`/`idx1`，I 帧关键帧），并让 `wav_video_to_avi` 接受 MPEG-1/2 视频；`avi_video.mbt`/`probe_media.mbt` 的 AVI 映射与探测增加 `mpg1`/`mpg2` → `mpeg1video`/`mpeg2video` 及首块序列头 `pix_fmt`；JS `mpegToAvi`、CLI `mpeg-to-avi`、`ff_mpeg_to_avi` 接线；`avi_mux_video_wbtest.mbt` 扩充测试；白名单仍 710 项。
+- 详细验证见 [CLI 与 npm 接入复核](../NPM_CLI_INTEGRATION_AUDIT.md)（`9.0.8-audit.53`，源码级 1210/1210，安装包 1208/1208，run-verify 35 脚本 `failed scripts: 0`，Chromium 60 块，moon test 715 项）。
+
+## 后续扩展：MXF OP1a 受限写入（audit.54）
+
+- 将 `libavformat/mxf_mux.mbt` 的通用 OP1a 写入器（KLV 包装、Primer/结构元数据、Index Table、编辑单元与多分区、AES3 PCM 交错）迁入 `restricted/format_encode/mxf_op1a.mbt`（`MxfOp1aMuxer`/`MxfOp1aVideoConfig`/`MxfOp1aAudioConfig`）；完整树 `libavformat/mxf_mux.mbt` 只保留 H.264 门面（约 54 行），继续复用 `patented/format_encode` 的 SPS/索引判定并委托 `@format_encode.MxfOp1aMuxer`。`restricted/format_encode/mxf_mux_tags.mbt` 保持不变。
+- 新增 `restricted/media/mxf_video.mbt`：`dv_to_mxf(data, wav?)` 按 DV 帧头 `source_type` 选择 DV/DVCPRO 系列容器与编码 UL，逐帧校验同 profile、按帧头拆分，PAL 25/50、NTSC 30000/1001/60000/1001 时基，写入隔行、宽高比和色度抽样；`mpeg2_to_mxf(data, wav?)` 解析 MPEG-2 序列头（profile/level、色度格式、宽高比、时基）并按 picture 拆包，写 I/P/B 标志 0xC0/0x22/0x33，按 GOP 内 `temporal_reference` 生成 B 帧 temporal offset 与 MPEG2VideoDescriptor。可选 48 kHz 16/24 位 1–8 声道整数 PCM WAV，按编辑单元切分交错；WAV 与画面时长不等时拒绝。
+- 配套：`restricted/format_decode/mxf_demux.mbt` 读取 DisplayWidth/DisplayHeight/FrameLayout，隔行（FrameLayout=1）时把字段高度折算为完整帧高；`restricted/wav_decode/pcm_wav.mbt` 接受 FFmpeg 24 位/多声道 WAV 的 `WAVE_FORMAT_EXTENSIBLE`（PCM 子格式 GUID）。
+- 接线：CLI `dv-to-mxf`/`mpeg2-to-mxf`（可选 `AUDIO.wav`）、JS `dvToMxf`/`mpeg2ToMxf`、Wasm `ff_dv_to_mxf`/`ff_mpeg2_to_mxf`；`restricted/browser/README.md`、`restricted/browser/JS_API.md`、`restricted/USAGE.md` 已记录参数、支持范围和限制。
+- 白名单：`restricted/source-files.txt` 731 项（含 `mxf_op1a.mbt`、`mxf_video.mbt`、`mxf_video_wbtest.mbt`）；`restricted/compiled-packages.txt` 不变（`format_encode`/`media`/`cli`/`browser` 原已在列）。
+- 2026-12-24 复核：`moon test restricted/media --target wasm-gc` 682/682；`moon test restricted/browser --target wasm-gc` 8/8；`moon test libavformat --target wasm-gc --filter '*mxf*'` 12/12（连同受限包 2 项 MXF 测试共 14 项 MXF 专项）；`moon check --target wasm-gc restricted/format_encode restricted/format_decode restricted/media restricted/cli restricted/browser` 0 错误；`moon build --target wasm --release --target-dir _build/mxf-verify-cli restricted/cmd/restricted` 成功，`.core` 产物 36 项与 `compiled-packages.txt` 一致，`--help` 含两个新命令；`source-files.txt` 与工作区受限文件集合一致（731）；`python scripts/check_port_notices.py` 通过（175 文件）。
+- 未完成：MJPEG→OP1a。FFmpeg 9.0.3 的 `mxfenc.c`/`mxfdec.c`/`mxf.c` 均无 MJPEG→MXF 映射（仅 JPEG 2000），BMX 的 `AvidMJPEGTrack` 使用 Avid clip wrapping；拿到规范依据与可互操作参考样本前不接入，避免写出只能自读的非标准映射。既有 Python 候选包、Chromium 与发布验证未覆盖本轮 MXF 写入（候选版本仍为 `9.0.8-audit.53`）。

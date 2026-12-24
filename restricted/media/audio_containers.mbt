@@ -1063,3 +1063,82 @@ pub fn aiff_ima4_to_mov(data : Bytes) -> Bytes raise {
   }
   @format_encode.mp4_ima4_document(channels, rate, total_samples, frames)
 }
+///|
+fn acw_avi_write_audio(
+  mux : @format_encode.AviMuxer,
+  payload : Bytes,
+  block_align : Int,
+) -> Bytes raise {
+  let chunk_bytes = block_align * 1024
+  let mut pos = 0
+  while pos < payload.length() {
+    let end = (pos + chunk_bytes).min(payload.length())
+    require(mux.write_packet(0, payload[pos:end].to_owned()))
+    pos = end
+  }
+  mux.finish()
+}
+
+///|
+/// Build the AVI audio stream config and raw PCM payload of an integer PCM
+/// or IEEE float WAV. Returns `(config, payload, block_align, sample_rate)`.
+fn acw_avi_audio_stream(
+  data : Bytes,
+) -> (@format_encode.AviAudioStreamConfig, Bytes, Int, Int32) raise {
+  match acw_wav_float_read(data) {
+    Some((rate, channels, bits, payload)) => {
+      let codec = if bits == 32 { "pcm_f32le" } else { "pcm_f64le" }
+      let block_align = channels * (bits / 8)
+      let cfg = @format_encode.AviAudioStreamConfig::new(
+        codec,
+        rate,
+        channels,
+        bits_per_sample=bits,
+        bit_rate=rate * channels * bits,
+        block_align~,
+      )
+      (cfg, payload, block_align.to_int(), rate)
+    }
+    None => {
+      let wave = require(@wav.pcm_wav_read(data))
+      let codec = match wave.bits_per_sample {
+        8 => "pcm_u8"
+        16 => "pcm_s16le"
+        24 => "pcm_s24le"
+        32 => "pcm_s32le"
+        bits => fail("wav_to_avi: unsupported WAV bit width \{bits}")
+      }
+      let block_align = wave.channels * (wave.bits_per_sample / 8)
+      let cfg = @format_encode.AviAudioStreamConfig::new(
+        codec,
+        wave.sample_rate,
+        wave.channels,
+        bits_per_sample=wave.bits_per_sample,
+        bit_rate=wave.sample_rate * wave.channels * wave.bits_per_sample,
+        block_align~,
+      )
+      (cfg, wave.samples.to_owned(), block_align.to_int(), wave.sample_rate)
+    }
+  }
+}
+
+///|
+/// Convert an integer PCM or IEEE float32/float64 WAV to an audio-only AVI
+/// file with RIFF `hdrl`/`movi`/`idx1` structure and optional `LIST INFO`
+/// tags. Integer 8/16/24/32-bit samples stay `pcm_u8`/`pcm_s16le`/
+/// `pcm_s24le`/`pcm_s32le`; float32/float64 become `pcm_f32le`/`pcm_f64le`.
+/// Samples are chunked in 1024 frames per AVI audio chunk.
+pub fn wav_to_avi_tagged(
+  data : Bytes,
+  tags : Array[(String, String)],
+) -> Bytes raise {
+  let (cfg, payload, block_align, _) = acw_avi_audio_stream(data)
+  let mux = require(@format_encode.AviMuxer::new([cfg], tags~))
+  acw_avi_write_audio(mux, payload, block_align)
+}
+
+///|
+/// Convert an integer PCM or IEEE float WAV to an audio-only AVI file.
+pub fn wav_to_avi(data : Bytes) -> Bytes raise {
+  wav_to_avi_tagged(data, [])
+}

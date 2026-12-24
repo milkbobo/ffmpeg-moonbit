@@ -186,6 +186,92 @@ fn speex_planes_to_wav(
 }
 
 ///|
+/// Encode an integer PCM WAV (8/16-bit, mono or stereo, 8/16/32 kHz) as an
+/// Ogg Speex stream with the native Speex encoder (CBR, quality 0-10, default
+/// 8). One Speex frame per audio packet. The 80-byte Speex header opens the
+/// stream on a BOS page, followed by a Vorbis comment packet and the audio
+/// packets. Granules follow speexenc: `(id + 1) * frame_size - lookahead`,
+/// clamped to the input frame count, so the final granule equals the number
+/// of input frames after the encoder lookahead trim.
+///
+/// 8-bit WAV samples are converted the way speexenc does:
+/// `(sample << 8) ^ 0x8000`; 16-bit samples are passed through unchanged,
+/// both as floats in 16-bit PCM scale (the libspeex float-input convention).
+pub fn wav_to_ogg_speex(data : Bytes, quality~ : Int32 = 8) -> Bytes raise {
+  let wave = require(@wav.pcm_wav_read(data))
+  guard wave.channels == 1 || wave.channels == 2 else {
+    fail("restricted: Speex encoding supports mono or stereo input only")
+  }
+  guard wave.bits_per_sample == 8 || wave.bits_per_sample == 16 else {
+    fail("restricted: Speex encoding needs 8/16-bit integer PCM WAV")
+  }
+  let rate = wave.sample_rate
+  guard rate == 8000 || rate == 16000 || rate == 32000 else {
+    fail("restricted: Speex encoding needs an 8, 16 or 32 kHz WAV")
+  }
+  let encoder = require(
+    @audio_encode.speex_encoder_new(rate, wave.channels, quality~),
+  )
+  let width = wave.bits_per_sample / 8
+  let channels = wave.channels
+  let frame = encoder.frame_size()
+  let total_samples = wave.samples.length() / (width * channels)
+  guard total_samples > 0 else { fail("restricted: WAV has no audio frames") }
+  let lookahead = encoder.lookahead()
+  let nframes = (total_samples + lookahead + frame - 1) / frame
+  let serial = 0x53504558
+  let out : Array[Byte] = []
+  @format_encode.ogg_write_page(
+    out, serial, 0, 2, 0L, encoder.header_packet(),
+  )
+  let mut seq = 1
+  let comment = Bytes::from_array(
+    @format_shared.vorbis_comment_body("moonbit", []),
+  )
+  seq = @format_encode.ogg_write_packet_pages(
+    out, serial, seq, 0L, comment, false,
+  )
+  let frame_in : FixedArray[Float] = FixedArray::make(frame * channels, 0.0)
+  let total = total_samples.to_int64()
+  for id in 0..<nframes {
+    let base = id * frame
+    // speexenc's read_samples leaves its input buffer untouched once the WAV
+    // is exhausted, so the trailing lookahead frame re-encodes the last
+    // (zero padded) block instead of an all-zero block.
+    if base < total_samples {
+      for i in 0..<(frame * channels) {
+        frame_in[i] = 0.0
+      }
+      for i in 0..<frame {
+        let pos = base + i
+        if pos < total_samples {
+          for c in 0..<channels {
+            let idx = (pos * channels + c) * width
+            let value = if width == 1 {
+              (wave.samples[idx].to_int() - 128) * 256
+            } else {
+              let raw = wave.samples[idx].to_int() |
+                (wave.samples[idx + 1].to_int() << 8)
+              raw << 16 >> 16
+            }
+            frame_in[i * channels + c] = Float::from_int(value)
+          }
+        }
+      }
+    }
+    let packet = encoder.encode_frame(frame_in)
+    let mut granule = ((id + 1) * frame - lookahead).to_int64()
+    if granule > total {
+      granule = total
+    }
+    seq = @format_encode.ogg_write_packet_pages(
+      out, serial, seq, granule, packet, id + 1 == nframes,
+    )
+  }
+  Bytes::from_array(out)
+}
+
+///|
 /// Encode a stereo integer PCM WAV as an Ogg Vorbis stream using the native
 /// Vorbis encoder (stereo only, quality 8 => roughly 64). The WAV may be
 /// 8/16/24/32-bit PCM; samples are normalised to [-1, 1) with the same

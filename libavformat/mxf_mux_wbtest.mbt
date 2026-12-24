@@ -42,9 +42,9 @@ fn mxf_mux_check(
     )
   }
   assert_eq(out.length(), data.length())
-  assert_eq(muxer.body_partition_offsets.length(), partitions)
+  assert_eq(muxer.writer.partition_count(), partitions)
   let video_packets = demux.packets.filter(p => p.stream_index == 0).length()
-  assert_eq(muxer.duration, video_packets.to_int64())
+  assert_eq(muxer.writer.duration(), video_packets.to_int64())
 }
 
 ///|

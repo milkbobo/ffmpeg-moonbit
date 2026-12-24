@@ -144,6 +144,14 @@ fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
     avi_tag_is(data, comp_off, "DX50") {
     return "mpeg4"
   }
+  if avi_tag_is(data, comp_off, "mpg1") ||
+    avi_tag_is(data, comp_off, "MPG1") {
+    return "mpeg1video"
+  }
+  if avi_tag_is(data, comp_off, "mpg2") ||
+    avi_tag_is(data, comp_off, "MPG2") {
+    return "mpeg2video"
+  }
   if avi_tag_is(data, comp_off, "dvsd") ||
     avi_tag_is(data, comp_off, "DVSD") ||
     avi_tag_is(data, comp_off, "dvsl") ||
@@ -408,7 +416,9 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
     stream.codec == "msmpeg4v1" ||
     stream.codec == "mpeg4" ||
     stream.codec == "mjpeg" ||
-    stream.codec == "dvvideo" {
+    stream.codec == "dvvideo" ||
+    stream.codec == "mpeg1video" ||
+    stream.codec == "mpeg2video" {
     ()
   } else {
     fail("restricted: unsupported AVI video codec \{stream.codec}")

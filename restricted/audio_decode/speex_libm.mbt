@@ -94,7 +94,7 @@ fn speex_cosf_cos_poly(x2 : Double, entry : Int32) -> Float {
 ///|
 /// glibc `cosf` for finite inputs (the large-argument path is unreachable
 /// for Speex frequencies; infinities and NaN return NaN like the C).
-fn speex_cosf(y : Float) -> Float {
+pub fn speex_cosf(y : Float) -> Float {
   let x = y.to_double()
   let stop = speex_abstop12(y)
   if stop < speex_cosf_pio4_stop {

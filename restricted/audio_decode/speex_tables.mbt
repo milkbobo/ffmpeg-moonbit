@@ -5,7 +5,7 @@
 
 ///|
 /// high band LSP codebook (lsp_unquant_high).
-let speex_high_lsp_cdbk : FixedArray[Float] = [
+pub let speex_high_lsp_cdbk : FixedArray[Float] = [
   39.0, 12.0, -14.0, -20.0, -29.0, -61.0, -67.0, -76.0, -32.0, -71.0, -67.0, 68.0,
   77.0, 46.0, 34.0, 5.0, -13.0, -48.0, -46.0, -72.0, -81.0, -84.0, -60.0, -58.0,
   -40.0, -28.0, 82.0, 93.0, 68.0, 45.0, 29.0, 3.0, -19.0, -47.0, -28.0, -43.0, -35.0,
@@ -51,7 +51,7 @@ let speex_high_lsp_cdbk : FixedArray[Float] = [
 
 ///|
 /// second high band LSP codebook.
-let speex_high_lsp_cdbk2 : FixedArray[Float] = [
+pub let speex_high_lsp_cdbk2 : FixedArray[Float] = [
   -36.0, -62.0, 6.0, -9.0, -10.0, -14.0, -56.0, 23.0, 1.0, -26.0, 23.0, -48.0, -17.0,
   12.0, 8.0, -7.0, 23.0, 29.0, -36.0, -28.0, -6.0, -29.0, -17.0, -5.0, 40.0, 23.0,
   10.0, 10.0, -46.0, -13.0, 36.0, 6.0, 4.0, -30.0, -29.0, 62.0, 32.0, -32.0, -1.0,
@@ -95,7 +95,7 @@ let speex_high_lsp_cdbk2 : FixedArray[Float] = [
 
 ///|
 /// shape codebook, 5x8 bits (split_cb_sb).
-let speex_exc_5_256_table : FixedArray[Float] = [
+pub let speex_exc_5_256_table : FixedArray[Float] = [
   -8.0, -37.0, 5.0, -43.0, 5.0, 73.0, 61.0, 39.0, 12.0, -3.0, -61.0, -32.0, 2.0,
   42.0, 30.0, -3.0, 17.0, -27.0, 9.0, 34.0, 20.0, -1.0, -5.0, 2.0, 23.0, -7.0, -46.0,
   26.0, 53.0, -47.0, 20.0, -2.0, -33.0, -89.0, -51.0, -64.0, 27.0, 11.0, 15.0, -34.0,
@@ -199,7 +199,7 @@ let speex_exc_5_256_table : FixedArray[Float] = [
 
 ///|
 /// shape codebook, 5x6 bits (split_cb_nb).
-let speex_exc_5_64_table : FixedArray[Float] = [
+pub let speex_exc_5_64_table : FixedArray[Float] = [
   1.0, 5.0, -15.0, 49.0, -66.0, -48.0, -4.0, 50.0, -44.0, 7.0, 37.0, 16.0, -18.0,
   25.0, -26.0, -26.0, -15.0, 19.0, 19.0, -27.0, -47.0, 28.0, 57.0, 5.0, -17.0, -32.0,
   -41.0, 68.0, 21.0, -2.0, 64.0, 56.0, 8.0, -16.0, -13.0, -26.0, -9.0, -16.0, 11.0,
@@ -229,7 +229,7 @@ let speex_exc_5_64_table : FixedArray[Float] = [
 
 ///|
 /// shape codebook, 8x7 bits (split_cb_nb_med).
-let speex_exc_8_128_table : FixedArray[Float] = [
+pub let speex_exc_8_128_table : FixedArray[Float] = [
   -14.0, 9.0, 13.0, -32.0, 2.0, -10.0, 31.0, -10.0, -8.0, -8.0, 6.0, -4.0, -1.0,
   10.0, -64.0, 23.0, 6.0, 20.0, 13.0, 6.0, 8.0, -22.0, 16.0, 34.0, 7.0, 42.0, -49.0,
   -28.0, 5.0, 26.0, 4.0, -15.0, 41.0, 34.0, 41.0, 32.0, 33.0, 24.0, 23.0, 14.0, 8.0,
@@ -311,7 +311,7 @@ let speex_exc_8_128_table : FixedArray[Float] = [
 
 ///|
 /// shape codebook, 10x5 bits (split_cb_nb_lbr).
-let speex_exc_10_32_table : FixedArray[Float] = [
+pub let speex_exc_10_32_table : FixedArray[Float] = [
   7.0, 17.0, 17.0, 27.0, 25.0, 22.0, 12.0, 4.0, -3.0, 0.0, 28.0, -36.0, 39.0, -24.0,
   -15.0, 3.0, -9.0, 15.0, -5.0, 10.0, 31.0, -28.0, 11.0, 31.0, -21.0, 9.0, -11.0,
   -11.0, -2.0, -7.0, -25.0, 14.0, -22.0, 31.0, 4.0, -14.0, 19.0, -12.0, 14.0, -5.0,
@@ -340,7 +340,7 @@ let speex_exc_10_32_table : FixedArray[Float] = [
 
 ///|
 /// shape codebook, 10x4 bits (split_cb_nb_vlbr).
-let speex_exc_10_16_table : FixedArray[Float] = [
+pub let speex_exc_10_16_table : FixedArray[Float] = [
   22.0, 39.0, 14.0, 44.0, 11.0, 35.0, -2.0, 23.0, -4.0, 6.0, 46.0, -28.0, 13.0, -27.0,
   -23.0, 12.0, 4.0, 20.0, -5.0, 9.0, 37.0, -18.0, -23.0, 23.0, 0.0, 9.0, -6.0, -20.0,
   4.0, -1.0, -17.0, -5.0, -4.0, 17.0, 0.0, 1.0, 9.0, -2.0, 1.0, 2.0, 2.0, -12.0,
@@ -357,7 +357,7 @@ let speex_exc_10_16_table : FixedArray[Float] = [
 
 ///|
 /// shape codebook, 20x5 bits (split_cb_nb_ulbr).
-let speex_exc_20_32_table : FixedArray[Float] = [
+pub let speex_exc_20_32_table : FixedArray[Float] = [
   12.0, 32.0, 25.0, 46.0, 36.0, 33.0, 9.0, 14.0, -3.0, 6.0, 1.0, -8.0, 0.0, -10.0,
   -5.0, -7.0, -7.0, -7.0, -5.0, -5.0, 31.0, -27.0, 24.0, -32.0, -4.0, 10.0, -11.0,
   21.0, -3.0, 19.0, 23.0, -9.0, 22.0, 24.0, -10.0, -1.0, -10.0, -13.0, -7.0, -11.0,
@@ -409,7 +409,7 @@ let speex_exc_20_32_table : FixedArray[Float] = [
 
 ///|
 /// high band shape codebook, 8x7 bits (split_cb_high).
-let speex_hexc_table : FixedArray[Float] = [
+pub let speex_hexc_table : FixedArray[Float] = [
   -24.0, 21.0, -20.0, 5.0, -5.0, -7.0, 14.0, -10.0, 2.0, -27.0, 16.0, -20.0, 0.0,
   -32.0, 26.0, 19.0, 8.0, -11.0, -41.0, 31.0, 28.0, -27.0, -32.0, 34.0, 42.0, 34.0,
   -17.0, 22.0, -10.0, 13.0, -29.0, 18.0, -12.0, -26.0, -24.0, 11.0, 22.0, 5.0, -5.0,
@@ -491,7 +491,7 @@ let speex_hexc_table : FixedArray[Float] = [
 
 ///|
 /// high band shape codebook, 10x5 bits (split_cb_high_lbr).
-let speex_hexc_10_32_table : FixedArray[Float] = [
+pub let speex_hexc_10_32_table : FixedArray[Float] = [
   -3.0, -2.0, -1.0, 0.0, -4.0, 5.0, 35.0, -40.0, -9.0, 13.0, -44.0, 5.0, -27.0, -1.0,
   -7.0, 6.0, -11.0, 7.0, -8.0, 7.0, 19.0, -14.0, 15.0, -4.0, 9.0, -10.0, 10.0, -8.0,
   10.0, -9.0, -1.0, 1.0, 0.0, 0.0, 2.0, 5.0, -18.0, 22.0, -53.0, 50.0, 1.0, -23.0,
@@ -520,7 +520,7 @@ let speex_hexc_10_32_table : FixedArray[Float] = [
 
 ///|
 /// 3-tap gain codebook, 7 bits (pitch_unquant_3tap).
-let speex_gain_cdbk_nb : FixedArray[Float] = [
+pub let speex_gain_cdbk_nb : FixedArray[Float] = [
   -32.0, -32.0, -32.0, 0.0, -28.0, -67.0, -5.0, 33.0, -42.0, -6.0, -32.0, 18.0, -57.0,
   -10.0, -54.0, 35.0, -16.0, 27.0, -41.0, 42.0, 19.0, -19.0, -40.0, 36.0, -45.0,
   24.0, -21.0, 40.0, -8.0, -14.0, -18.0, 28.0, 1.0, 14.0, -58.0, 53.0, -18.0, -88.0,
@@ -565,7 +565,7 @@ let speex_gain_cdbk_nb : FixedArray[Float] = [
 
 ///|
 /// 3-tap gain codebook, 5 bits (low rates).
-let speex_gain_cdbk_lbr : FixedArray[Float] = [
+pub let speex_gain_cdbk_lbr : FixedArray[Float] = [
   -32.0, -32.0, -32.0, 0.0, -31.0, -58.0, -16.0, 22.0, -41.0, -24.0, -43.0, 14.0,
   -56.0, -22.0, -55.0, 29.0, -13.0, 33.0, -41.0, 47.0, -4.0, -39.0, -9.0, 29.0, -41.0,
   15.0, -12.0, 38.0, -8.0, -15.0, -12.0, 31.0, 1.0, 2.0, -44.0, 40.0, -22.0, -66.0,
@@ -580,7 +580,7 @@ let speex_gain_cdbk_lbr : FixedArray[Float] = [
 
 ///|
 /// narrowband LSP codebook.
-let speex_cdbk_nb : FixedArray[Float] = [
+pub let speex_cdbk_nb : FixedArray[Float] = [
   30.0, 19.0, 38.0, 34.0, 40.0, 32.0, 46.0, 43.0, 58.0, 43.0, 5.0, -18.0, -25.0,
   -40.0, -33.0, -55.0, -52.0, 20.0, 34.0, 28.0, -20.0, -63.0, -97.0, -92.0, 61.0,
   53.0, 47.0, 49.0, 53.0, 75.0, -14.0, -53.0, -77.0, -79.0, 0.0, -3.0, -5.0, 19.0,
@@ -635,7 +635,7 @@ let speex_cdbk_nb : FixedArray[Float] = [
 
 ///|
 /// narrowband LSP codebook, low 1.
-let speex_cdbk_nb_low1 : FixedArray[Float] = [
+pub let speex_cdbk_nb_low1 : FixedArray[Float] = [
   -34.0, -52.0, -15.0, 45.0, 2.0, 23.0, 21.0, 52.0, 24.0, -33.0, -9.0, -1.0, 9.0,
   -44.0, -41.0, -13.0, -17.0, 44.0, 22.0, -17.0, -6.0, -4.0, -1.0, 22.0, 38.0, 26.0,
   16.0, 2.0, 50.0, 27.0, -35.0, -34.0, -9.0, -41.0, 6.0, 0.0, -16.0, -34.0, 51.0,
@@ -665,7 +665,7 @@ let speex_cdbk_nb_low1 : FixedArray[Float] = [
 
 ///|
 /// narrowband LSP codebook, low 2.
-let speex_cdbk_nb_low2 : FixedArray[Float] = [
+pub let speex_cdbk_nb_low2 : FixedArray[Float] = [
   -6.0, 53.0, -21.0, -24.0, 4.0, 26.0, 17.0, -4.0, -37.0, 25.0, 17.0, -36.0, -13.0,
   31.0, 3.0, -6.0, 27.0, 15.0, -10.0, 31.0, 28.0, 26.0, -10.0, -10.0, -40.0, 16.0,
   -7.0, 15.0, 13.0, 41.0, -9.0, 0.0, -4.0, 50.0, -6.0, -7.0, 14.0, 38.0, 22.0, 0.0,
@@ -695,7 +695,7 @@ let speex_cdbk_nb_low2 : FixedArray[Float] = [
 
 ///|
 /// narrowband LSP codebook, high 1.
-let speex_cdbk_nb_high1 : FixedArray[Float] = [
+pub let speex_cdbk_nb_high1 : FixedArray[Float] = [
   -26.0, -8.0, 29.0, 21.0, 4.0, 19.0, -39.0, 33.0, -7.0, -36.0, 56.0, 54.0, 48.0,
   40.0, 29.0, -4.0, -24.0, -42.0, -66.0, -43.0, -60.0, 19.0, -2.0, 37.0, 41.0, -10.0,
   -37.0, -60.0, -64.0, 18.0, -22.0, 77.0, 73.0, 40.0, 25.0, 4.0, 19.0, -19.0, -66.0,
@@ -725,7 +725,7 @@ let speex_cdbk_nb_high1 : FixedArray[Float] = [
 
 ///|
 /// narrowband LSP codebook, high 2.
-let speex_cdbk_nb_high2 : FixedArray[Float] = [
+pub let speex_cdbk_nb_high2 : FixedArray[Float] = [
   11.0, 47.0, 16.0, -9.0, -46.0, -32.0, 26.0, -64.0, 34.0, -5.0, 38.0, -7.0, 47.0,
   20.0, 2.0, -73.0, -99.0, -3.0, -45.0, 20.0, 70.0, -52.0, 15.0, -6.0, -7.0, -82.0,
   31.0, 21.0, 47.0, 51.0, 39.0, -3.0, 9.0, 0.0, -41.0, -7.0, -15.0, -54.0, 2.0, 0.0,
@@ -755,7 +755,7 @@ let speex_cdbk_nb_high2 : FixedArray[Float] = [
 
 ///|
 /// pitch interpolation filter (interp_pitch).
-let speex_shift_filt : FixedArray[Float] = [
+pub let speex_shift_filt : FixedArray[Float] = [
   -0.011915000155568123, 0.046994999051094055, -0.15237300097942352, 0.6141080260276794,
   0.6141080260276794, -0.15237300097942352, 0.046994999051094055, -0.03248549997806549,
   0.08597680181264877, -0.20429860055446625, 0.9640297293663025, 0.20864200592041016,
@@ -766,7 +766,7 @@ let speex_shift_filt : FixedArray[Float] = [
 
 ///|
 /// QMF synthesis filter (qmf_synth).
-let speex_h0 : FixedArray[Float] = [
+pub let speex_h0 : FixedArray[Float] = [
   0.0000359618898073677, -0.00011235150304855779, -0.00011045869905501604, 0.0002790277067106217,
   0.00022984380484558642, -0.0005953562795184553, -0.0003823630977421999, 0.0011382600059732795,
   0.0005308539257384837, -0.0019861769396811724, -0.0006243723910301924, 0.003235877025872469,
@@ -787,7 +787,7 @@ let speex_h0 : FixedArray[Float] = [
 
 ///|
 /// high band gain quantization.
-let speex_gc_quant_bound : FixedArray[Float] = [
+pub let speex_gc_quant_bound : FixedArray[Float] = [
   0.9797899723052979, 1.2838399410247803, 1.682229995727539, 2.2042601108551025,
   2.8882899284362793, 3.7845799922943115, 4.959000110626221, 6.497869968414307, 8.514280319213867,
   11.15641975402832, 14.618459701538086, 19.15484046936035, 25.098949432373047, 32.887611389160156,
@@ -796,23 +796,23 @@ let speex_gc_quant_bound : FixedArray[Float] = [
 
 ///|
 /// stereo energy ratio quantization.
-let speex_e_ratio_quant : FixedArray[Float] = [
+pub let speex_e_ratio_quant : FixedArray[Float] = [
   0.25, 0.3149999976158142, 0.3970000147819519, 0.5,
 ]
 
 ///|
 /// sub-frame gain, 3 bits.
-let speex_exc_gain_quant_scal3 : FixedArray[Float] = [
+pub let speex_exc_gain_quant_scal3 : FixedArray[Float] = [
   0.06112999841570854, 0.16354599595069885, 0.3104130029678345, 0.4282200038433075,
   0.55588698387146, 0.7190549969673157, 0.9386940002441406, 1.326874017715454,
 ]
 
 ///|
 /// sub-frame gain, 1 bit.
-let speex_exc_gain_quant_scal1 : FixedArray[Float] = [
+pub let speex_exc_gain_quant_scal1 : FixedArray[Float] = [
   0.7046899795532227, 1.0512700080871582,
 ]
 
 ///|
 /// wideband block sizes to skip (wb_skip_table).
-let speex_wb_skip_table : FixedArray[Int32] = [0, 36, 112, 192, 352, 0, 0, 0]
+pub let speex_wb_skip_table : FixedArray[Int32] = [0, 36, 112, 192, 352, 0, 0, 0]
