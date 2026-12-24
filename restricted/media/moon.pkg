@@ -8,6 +8,8 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/realvideo" @realvideo,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/dv" @dv,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/mpeg4" @mpeg4,
+  "milkbobo/ffmpeg-moonbit/restricted/video_encode/ffv1" @ffv1enc,
+  "milkbobo/ffmpeg-moonbit/restricted/video_decode/ffv1" @ffv1dec,
   "milkbobo/ffmpeg-moonbit/restricted/audio_decode",
   "milkbobo/ffmpeg-moonbit/restricted/audio_encode",
   "milkbobo/ffmpeg-moonbit/restricted/format_decode" @format_decode,

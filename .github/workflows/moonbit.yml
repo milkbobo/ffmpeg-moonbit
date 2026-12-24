@@ -46,7 +46,9 @@ jobs:
           for direction in decode encode; do
             extra=""
             if [ "$direction" = decode ]; then
-              extra="restricted/video_decode/dv restricted/video_decode/h261 restricted/video_decode/h263 restricted/video_decode/legacy restricted/video_decode/mpeg4 restricted/video_decode/theora restricted/video_decode/wmv restricted/video_decode/realvideo"
+              extra="restricted/video_decode/dv restricted/video_decode/ffv1 restricted/video_decode/h261 restricted/video_decode/h263 restricted/video_decode/legacy restricted/video_decode/mpeg4 restricted/video_decode/theora restricted/video_decode/wmv restricted/video_decode/realvideo"
+            else
+              extra="restricted/video_encode/ffv1"
             fi
             moon build --target wasm --release --target-dir "_build/$direction" \
               "restricted/image_$direction" "restricted/audio_$direction" "restricted/wav_$direction" "restricted/format_$direction" $extra

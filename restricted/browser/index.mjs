@@ -694,6 +694,25 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       const { info, frames } = media.call("mpeg4_decode_frames", bytes(input));
       return { info, frames: frames.map(decodeMediaBytes) };
     },
+    decodeFfv1Frames(input) {
+      const { info, frames } = media.call("ffv1_decode_frames", bytes(input));
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
+    ffv1Y4mToMkv(input, { version = 3, coder = 0, gopSize = 12, twoPass = false } = {}) {
+      if (version !== 1 && version !== 3 && version !== 4) {
+        throw new RangeError("version must be 1, 3, or 4");
+      }
+      if (coder !== 0 && coder !== 1 && coder !== 2) {
+        throw new RangeError("coder must be 0, 1, or 2");
+      }
+      if (!Number.isInteger(gopSize) || gopSize < 0 || gopSize > 0x7fffffff) {
+        throw new RangeError("gopSize must be a nonnegative 32-bit integer");
+      }
+      if (typeof twoPass !== "boolean") {
+        throw new TypeError("twoPass must be a boolean");
+      }
+      return decodeMediaBytes(media.call("ffv1_y4m_to_mkv", bytes(input), version, coder, gopSize, Number(twoPass)).data);
+    },
     decodeMkvFrames(input) {
       const { info, frames } = media.call("mkv_decode_frames", bytes(input));
       return { info, frames: frames.map(decodeMediaBytes) };

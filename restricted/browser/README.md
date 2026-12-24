@@ -207,6 +207,26 @@ The corresponding CLI command is `mpeg4-decode-frames INPUT.m4v PREFIX`, which w
 
 **`mpegToMkv(input)`** wraps an MPEG-1 or MPEG-2 video elementary stream in a Matroska document with one `V_MPEG1` or `V_MPEG2` video track by stream copy. Sequence headers and the MPEG-2 sequence extension give the dimensions, pixel format (`yuv420p`/`yuv422p`) and frame rate (25 or 30000/1001 fps); each picture becomes one block in decode order, presentation timestamps come from the picture header `temporal_reference` within each GOP (GOP/sequence headers split groups, B-frame reordering preserved), I pictures are keyframes, and DefaultDuration/Duration follow the frame rate. FFmpeg N-78313 decodes the produced Matroska byte-identically to the source MPEG-1/MPEG-2 stream on 25 fps, 30000/1001 fps, 4:2:2 and `-bf 2` multi-GOP streams, and restricted `probe` reports `matroska,webm` with the matching codec, dimensions, pixel format and frame rate. Empty, junk, 24 fps, MPEG-2 4:4:4 and header-only streams raise `ENCODE_ERROR`. CLI: `moonrun "$cli" -- mpeg-to-mkv clip.m2v clip.mkv`.
 
+### FFV1 lossless video
+
+Use `ffv1Y4mToMkv(input, { version = 3, coder = 0, gopSize = 12, twoPass = false } = {})` to encode planar integer Y4M frames to a single-track Matroska file. It returns a `Uint8Array` and keeps the input dimensions, pixel format and frame cadence. Pick version 1 for inline headers, version 3 for a global header and slice CRCs, or version 4 for the experimental bitstream. Coder 0 selects Rice, 1 selects default-table range coding and 2 selects custom-table range coding. High-bit-depth input uses range coding. A GOP size of 0 or 1 makes every frame a keyframe. Two-pass encoding takes version 3 or 4 and coder 1 or 2.
+
+Use `decodeFfv1Frames(input)` to decode the first native Matroska `V_FFV1` track. It returns `{ info, frames }`, with dimensions, `pixel_format`, `bit_depth` and `frame_count` in `info`. Each frame is a `Uint8Array` in the decoder's native layout, with little-endian samples above 8 bits. Version 4 decoding supports RGGB Bayer, half-float grayscale and grayscale with alpha, and planar RGB float at 16 or 32 bits with optional alpha. To encode raw Bayer or float samples, use the MoonBit `Ffv1Encoder` library.
+
+```js
+const mkv = ffmpeg.ffv1Y4mToMkv(inputY4m, { gopSize: 1 });
+const { info, frames } = ffmpeg.decodeFfv1Frames(mkv);
+```
+
+```sh
+moonrun restricted.wasm -- ffv1-y4m-to-mkv input.y4m output.mkv
+moonrun restricted.wasm -- ffv1-y4m-to-mkv input.y4m output.mkv 1 0 12
+moonrun restricted.wasm -- ffv1-y4m-to-mkv input.y4m output.mkv 4 2 12 --two-pass
+moonrun restricted.wasm -- ffv1-decode-frames output.mkv frame
+```
+
+The decode command prints the summary JSON and writes `frame.N.raw`. The encode command accepts version, coder and GOP size together, followed by the optional `--two-pass` flag.
+
 **`decodeMkvFrames(input)`** decodes every frame of the first MPEG-4 Part 2 (`V_MPEG4/ISO/*`), MJPEG (`V_MJPEG`) or PNG still (`V_MS/VFW/FOURCC` with MPNG) video track of a Matroska/WebM file in one pass and returns `{ info, frames }` like `decodeMpeg4Frames`: `info` reports `format: "matroska,webm"`, `codec: "mpeg4"`, `"mjpeg"` or `"png"`, `width`, `height`, `pixel_format` (`"yuv420p"` for MPEG-4; native MJPEG planes `yuvj420p`/`yuvj422p`/`yuvj444p`/`gray`; the PNG decoder layout for PNG) and `frame_count`. MPEG-4 blocks are fed in decode order (including delayed B-frame flushing), so frames match `decodeMpeg4Frames` on the source `.m4v` and FFmpeg's yuv420p decode of the same Matroska file byte-for-byte. Each MJPEG block is a complete JPEG picture decoded through the restricted MJPEG decoder and matches FFmpeg's reference planes and decode of the same Matroska file byte-for-byte. Each PNG block is a complete PNG image decoded with the same path as `decode` and matches FFmpeg's rgb24 decode of the Matroska file byte-for-byte. Files without a supported video track, junk/truncated input and decode errors raise `DECODE_ERROR`. CLI: `mkv-decode-frames INPUT.mkv PREFIX` writes `PREFIX.N.raw` and prints the summary JSON.
 
 **`mkvToM4v(input)`** extracts the first MPEG-4 Part 2 (`V_MPEG4/ISO/*`) Matroska/WebM video track as a raw `.m4v` elementary stream by concatenating blocks in decode order; a VOP/GOP-only first block gets the track CodecPrivate (VOS/VOL headers) prepended. On every `.m4v` wrapped by `mpeg4ToMkv` and on FFmpeg-generated Matroska files it reproduces the original `.m4v` byte-for-byte and decodes identically. Files without an MPEG-4 track or with malformed blocks raise `ENCODE_ERROR`. CLI: `mkv-to-m4v INPUT.mkv OUTPUT.m4v`.

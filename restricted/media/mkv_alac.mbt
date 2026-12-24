@@ -690,6 +690,7 @@ fn mkv_parse_video_tracks(
   start : Int,
   end : Int,
   out : MkvVideoTrackInfo,
+  codec_id : String?,
 ) -> Unit raise {
   let mut p = start
   while p < end {
@@ -733,13 +734,17 @@ fn mkv_parse_video_tracks(
       let is_vfw_png = cand.codec_id == "V_MS/VFW/FOURCC" &&
         cand.codec_private.length() >= 40 &&
         cand.codec_private[16:20] == b"MPNG"[:]
-      if out.codec_id == "" && track_type == 1 &&
-        (cand.codec_id.has_prefix("V_MPEG4/ISO/") ||
+      let supported = match codec_id {
+        Some(id) => cand.codec_id == id
+        None =>
+          cand.codec_id.has_prefix("V_MPEG4/ISO/") ||
           cand.codec_id == "V_MJPEG" ||
           cand.codec_id == "V_VP8" ||
           cand.codec_id == "V_VP9" ||
           cand.codec_id == "V_MPEG1" ||
-          cand.codec_id == "V_MPEG2" || is_vfw_png) {
+          cand.codec_id == "V_MPEG2" || is_vfw_png
+      }
+      if out.codec_id == "" && track_type == 1 && supported {
         out.track_number = cand.track_number
         out.codec_id = cand.codec_id
         out.codec_private = cand.codec_private
@@ -753,7 +758,7 @@ fn mkv_parse_video_tracks(
 }
 
 ///|
-fn mkv_video_track_info(data : Bytes) -> MkvVideoTrackInfo raise {
+fn mkv_video_track_info(data : Bytes, codec_id? : String) -> MkvVideoTrackInfo raise {
   let len = data.length()
   let mut pos = 0
   let mut seg_start = -1
@@ -787,7 +792,7 @@ fn mkv_video_track_info(data : Bytes) -> MkvVideoTrackInfo raise {
     guard !unknown else { break }
     let e = ds + size.to_int()
     if id == 0x1654AE6BU {
-      mkv_parse_video_tracks(data, ds, e, out)
+      mkv_parse_video_tracks(data, ds, e, out, codec_id)
     }
     p = e
   }

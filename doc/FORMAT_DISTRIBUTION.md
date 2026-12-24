@@ -25,6 +25,7 @@
 | Theora / On2 VP3 | 解码 | Xiph.Org 以 BSD 风格许可发布 Theora/VP3 规范与参考实现并声明不主张专利；VP3 为 On2 捐赠给 Xiph 的基底格式，Theora 为其后继。 |
 | MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 解码 | 1990 年代末至 2000 年代初 Microsoft MPEG-4 变体与 Windows Media Video 7/8 早期格式；所核对的视频编码专利已到期，无活跃许可计划。本实现覆盖 MSMPEG4 v1/v2/v3 与 WMV1/WMV2 的 I/P、DC/AC 预测、MC、WMV2 ABT 与可选环路滤波，并含 WMV2 IntraX8（j_type）I 帧子解码器。 |
 | RealVideo 1.0–4.0（RV10 / RV20 / RV30 / RV40） | 解码 | 1996–2004 年 RealNetworks 视频格式；所核对的视频编码专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。本实现覆盖 RV10/RV20 的 8-bit 4:2:0 I/P（RV20 含 B 帧）、AIC、modified quant、环路滤波与 RPR，以及 RV30/RV40（rv34 帧内预测与 AIC 模式、I/P/B、分区/加权预测、三分像素与四分之一像素 MC、RV30/RV40 环路滤波、RPR），不含 RV10 OBMC、4MV 与 PB 帧。 |
+| FFV1 | 解码 + 编码 | [RFC 9043](https://www.rfc-editor.org/rfc/rfc9043) 定义的无损视频编码，另支持实验性 v4 的浮点重映射、RGGB Bayer 和两遍范围编码。 |
 | PNG / APNG | 解码 + 编码 | [W3C PNG 第三版](https://www.w3.org/TR/png-3/)说明格式设计的免专利背景。 |
 | JPEG / MJPEG（baseline） | 解码 + 编码 | 基础 JPEG 专利在 1990 年代到期；编码器为原创实现。 |
 | JPEG-LS | 解码 | HP 的核心专利已到期。 |
@@ -183,7 +184,9 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/video_decode/theora` | 仅解码 | Theora（8-bit 4:2:0/4:2:2/4:4:4）与 On2 VP3（版本 0/1，4:2:0）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC；拒绝 VP4 与 10-bit Theora |
 | `restricted/video_decode/wmv` | 仅解码 | MSMPEG4 v1/v2/v3、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P，DC/AC 预测，半像素与 WMV2 mspel MC，WMV2 8x4/4x8 ABT 与可选 h263 环路滤波；含 WMV2 IntraX8（j_type）I 帧子解码器 |
 | `restricted/video_decode/realvideo` | 仅解码 | RealVideo 1.0–4.0：RV10/RV20 的 8-bit 4:2:0 I/P/B、RV10 DC 差分 VLC、RV20 AIC/modified quant/H.263 环路滤波/B direct 与双向/RPR；RV30/RV40 的 rv34 帧内预测与 AIC 模式、I/P/B 分区与加权预测、RV30 三分像素 / RV40 四分之一像素 MC、RV30 weak / RV40 adaptive 环路滤波、RPR；拒绝 RV10 OBMC、4MV、PB 帧 |
+| `restricted/video_decode/ffv1` | 仅视频解码 | FFV1 版本 0/1/2/3/4，整数 YUV/RGB、v4 浮点重映射和 RGGB Bayer，逐切片 CRC 与损伤区域复制。 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
+| `restricted/video_encode/ffv1/` | 仅编码 | FFV1 版本 1/3/4，整数 YUV/RGB、v4 浮点重映射和 RGGB Bayer、两遍范围编码与逐切片 CRC。 |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `restricted/format_shared/` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 标签、RIFF/MOV 标签表、Wave64/IRCAM/SPHERE/DFPWM/WVE 公共字段、IEC 61937 burst 描述与 MPEG 类型判定、Y4M/字幕结构 |
 | `restricted/format_decode/` | 仅解复用 / 读取 | AIFF、AU、FLAC、Wave64 PCM/G.711 读取、chunk 遍历与标签、IRCAM、SoX、NIST SPHERE、DFPWM 裸流、WVE、DSD（DSF/DFF/WSD）、Ogg（Vorbis/Speex）、G.723.1、MLP/Shorten、PCM 容器、WavPack、xWMA、APE、APC、AEA（ATRAC1）、通用 IVF、LXF、SWF、image2、Y4M 读取、SRT/WebVTT 解析（**零依赖 `format_encode`**） |

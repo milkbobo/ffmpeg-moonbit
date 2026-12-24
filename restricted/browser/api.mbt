@@ -2102,6 +2102,33 @@ pub fn ff_mpeg4_decode_frames(data : String) -> String {
   frames_output(info, frames)
 }
 ///|
+#export_name("ff_ffv1_decode_frames")
+pub fn ff_ffv1_decode_frames(data : String) -> String {
+  let (info, frames) = @media.ffv1_mkv_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}
+///|
+#export_name("ff_ffv1_y4m_to_mkv")
+pub fn ff_ffv1_y4m_to_mkv(
+  data : String,
+  version : Int,
+  coder : Int,
+  gop_size : Int,
+  two_pass : Int,
+) -> String {
+  tool_output(
+    @media.ffv1_y4m_to_mkv(
+      media_bytes(data),
+      options={ version, ac: coder, gop_size },
+      two_pass=two_pass != 0,
+    ),
+  ) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_siff_decode_frames")
 pub fn ff_siff_decode_frames(data : String) -> String {
   let (info, frames) = @media.siff_decode_frames(media_bytes(data)) catch {

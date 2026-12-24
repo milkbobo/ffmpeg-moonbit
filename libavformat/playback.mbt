@@ -246,6 +246,7 @@ fn playback_mov_video_codec(fourcc : String) -> String {
     "h263" | "s263" | "H263" | "S263" => "h263"
     "h261" | "H261" => "h261"
     "flv1" | "FLV1" => "flv1"
+    "FFV1" | "ffv1" => "ffv1"
     "cvid" | "CVID" => "cinepak"
     "rle " | "RLE " => "qtrle"
     "rpza" | "RPZA" => "rpza"
@@ -7665,6 +7666,7 @@ pub(all) enum VideoDec {
   Wmv(@wmv.WmvDecoder)
   Rv(@realvideo.RvDecoder)
   Rv34(@realvideo.Rv34Decoder)
+  Ffv1(@ffv1.Ffv1Decoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -8108,6 +8110,18 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     }
     {
       dec: Rv34(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "ffv1" => {
+    let dec = match info.extradata {
+      Some(ed) => @ffv1.Ffv1Decoder::new(info.width, info.height, extradata=ed)
+      None => @ffv1.Ffv1Decoder::new(info.width, info.height)
+    }
+    {
+      dec: Ffv1(dec),
       width: info.width,
       height: info.height,
       pending: [],
@@ -8600,6 +8614,15 @@ pub fn VideoDecoder::decode(
      }
      frames
    }
+   Ffv1(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_ffv1_frame(f)),
+       })
+     }
+     frames
+   }
    Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
@@ -8626,6 +8649,22 @@ fn playback_yuv420_frame(
     log2_chroma_h: 1,
     has_chroma: true,
     data,
+  }
+}
+
+///|
+/// Wrap a decoded FFV1 picture: the frame already carries the pixel format,
+/// bit depth, chroma shifts and packed plane bytes.
+fn playback_ffv1_frame(f : @ffv1.Ffv1Frame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: f.bit_depth,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: f.has_chroma,
+    data: f.data,
   }
 }
 

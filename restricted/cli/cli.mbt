@@ -24,6 +24,8 @@ pub fn run() -> Unit raise {
       println("restricted dv-decode-frames INPUT.dv OUTPUT_PREFIX")
       println("restricted flv-decode-frames INPUT.flv OUTPUT_PREFIX")
       println("restricted mpeg4-decode-frames INPUT.m4v OUTPUT_PREFIX")
+      println("restricted ffv1-decode-frames INPUT.mkv OUTPUT_PREFIX")
+      println("restricted ffv1-y4m-to-mkv INPUT.y4m OUTPUT.mkv [VERSION CODER GOP_SIZE [--two-pass]]")
       println("restricted mpeg4-to-mkv INPUT.m4v OUTPUT.mkv")
       println("restricted mkv-to-m4v INPUT.mkv OUTPUT.m4v")
       println("restricted mkv-decode-frames INPUT.mkv OUTPUT_PREFIX")
@@ -449,6 +451,35 @@ pub fn run() -> Unit raise {
       let (info, frames) = @media.mpeg4_decode_frames(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".raw")
       println(info.stringify())
+    }
+    [_, "ffv1-decode-frames", input, output] => {
+      let (info, frames) = @media.ffv1_mkv_decode_frames(@fs.read_file_to_bytes(input))
+      write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
+    [_, "ffv1-y4m-to-mkv", input, output] =>
+      @fs.write_bytes_to_file(
+        output,
+        @media.ffv1_y4m_to_mkv(@fs.read_file_to_bytes(input)),
+      )
+    [_, "ffv1-y4m-to-mkv", input, output, version, coder, gop_size, ..flags] => {
+      let two_pass = match flags {
+        [] => false
+        ["--two-pass"] => true
+        _ => fail("restricted: expected --two-pass after FFV1 GOP size")
+      }
+      @fs.write_bytes_to_file(
+        output,
+        @media.ffv1_y4m_to_mkv(
+          @fs.read_file_to_bytes(input),
+          options={
+            version: @string.parse_int(version),
+            ac: @string.parse_int(coder),
+            gop_size: @string.parse_int(gop_size),
+          },
+          two_pass~,
+        ),
+      )
     }
     [_, "mpeg4-to-mkv", input, output] =>
       @fs.write_bytes_to_file(
