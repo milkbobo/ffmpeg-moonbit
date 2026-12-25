@@ -754,6 +754,10 @@ restricted/video_encode/ffv1/ffv1_roundtrip_wbtest.mbt
 restricted/video_encode/ffv1/ffv1_slice.mbt
 restricted/video_encode/ffv1/ffv1_ver2_state.mbt
 restricted/video_encode/ffv1/moon.pkg
+restricted/video_encode/h261/h261_encode.mbt
+restricted/video_encode/h261/h261_encode_tables.mbt
+restricted/video_encode/h261/h261_encode_wbtest.mbt
+restricted/video_encode/h261/moon.pkg
 restricted/vorbisdsp_v128/moon.pkg
 restricted/vorbisdsp_v128/vorbisdsp_v128.mbt
 restricted/vorbisdsp_v128/vorbisdsp_v128_wbtest.mbt

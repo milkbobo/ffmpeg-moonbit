@@ -32,6 +32,7 @@ restricted/video_decode/theora/theora.core
 restricted/video_decode/utvideo/utvideo.core
 restricted/video_decode/wmv/wmv.core
 restricted/video_encode/ffv1/ffv1.core
+restricted/video_encode/h261/h261.core
 restricted/vorbisdsp_v128/vorbisdsp_v128.core
 restricted/wav_decode/wav_decode.core
 restricted/wav_encode/wav_encode.core

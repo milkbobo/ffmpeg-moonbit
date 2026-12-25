@@ -14,6 +14,9 @@
 /// 1/3-point GMC and Studio profile DPCM are decoded by the restricted decoder).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn video_pict_type_name(pict_type : Int32) -> String {
   match pict_type {
     1 => "I"
@@ -156,6 +159,49 @@ fn h261_decode_all(data : Bytes) -> Array[@h261.H261Frame] raise {
   }
   frames.append(decoder.flush())
   frames
+}
+
+///|
+/// Encode packed 8-bit yuv420p frames as raw H.261 I pictures (QCIF 176x144
+/// or CIF 352x288). `qscale` is the 1..=31 GQUANT value. Returns the summary
+/// (`format`, `width`, `height`, `pixel_format`, `frame_count`, `qscale`) and
+/// the concatenated elementary-stream packets.
+pub fn h261_encode_frames(
+  width : Int,
+  height : Int,
+  qscale : Int,
+  data : Bytes,
+) -> (Json, Bytes) raise {
+  let enc = @h261enc.H261Encoder::new(width, height)
+  enc.set_quantiser_scale(qscale)
+  let ysize = width * height
+  let csize = (width / 2) * (height / 2)
+  let fsize = ysize + csize * 2
+  guard data.length() > 0 && data.length() % fsize == 0 else {
+    fail("restricted: H.261 encoder input is not a whole number of yuv420p frames")
+  }
+  let packed : Array[Byte] = []
+  let nframes = data.length() / fsize
+  for f in 0..<nframes {
+    let off = f * fsize
+    let y = data[off:off + ysize].to_owned()
+    let u = data[off + ysize:off + ysize + csize].to_owned()
+    let v = data[off + ysize + csize:off + fsize].to_owned()
+    let packet = enc.encode_frame(y, u, v)
+    for b in packet {
+      packed.push(b)
+    }
+  }
+  let info : Json = {
+    "format": "h261",
+    "width": width,
+    "height": height,
+    "pixel_format": "yuv420p",
+    "picture_type": "I",
+    "frame_count": nframes,
+    "qscale": qscale,
+  }
+  (info, Bytes::from_array(packed))
 }
 
 ///|

@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn write_frames(prefix : String, frames : Array[Bytes], suffix : String) -> Unit raise {
   for i, frame in frames {
     @fs.write_bytes_to_file(prefix + "." + i.to_string() + suffix, frame)
@@ -17,6 +20,7 @@ pub fn run() -> Unit raise {
       println("restricted decode-video-frames INPUT.ogv OUTPUT_PREFIX")
       println("restricted h263-decode-frames INPUT.h263 OUTPUT_PREFIX")
       println("restricted h261-decode-frames INPUT.h261 OUTPUT_PREFIX")
+      println("restricted h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE]")
       println("restricted wmv-decode-frames INPUT.asf OUTPUT_PREFIX")
       println("restricted mov-decode-frames INPUT.mov OUTPUT_PREFIX")
       println("restricted avi-decode-frames INPUT.avi OUTPUT_PREFIX")
@@ -427,6 +431,19 @@ pub fn run() -> Unit raise {
     [_, "h261-decode-frames", input, output] => {
       let (info, frames) = @media.h261_decode_frames(@fs.read_file_to_bytes(input))
       write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
+    [_, "h261-encode", input, width, height, output, ..args] => {
+      let w = @string.parse_int(width)
+      let h = @string.parse_int(height)
+      let qscale = match args[:] {
+        [] => 4
+        [q] => @string.parse_int(q)
+        _ => fail("restricted: expected h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE]")
+      }
+      let data = @fs.read_file_to_bytes(input)
+      let (info, packet) = @media.h261_encode_frames(w, h, qscale, data)
+      @fs.write_bytes_to_file(output, packet)
       println(info.stringify())
     }
     [_, "wmv-decode-frames", input, output] => {

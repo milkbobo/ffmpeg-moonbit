@@ -74,3 +74,28 @@ test "video codecs: batch frame decoders reject empty and malformed streams" {
     _ => fail("expected H.261 batch decode to reject a stream without pictures")
   }
 }
+
+///|
+test "video codecs: H.261 facade encodes and decodes QCIF frames" {
+  let ysize = 176 * 144
+  let csize = 88 * 72
+  let raw = Bytes::makei(ysize + csize * 2, i => (i * 7 + i / 176).to_byte())
+  let (enc_info, packet) = h261_encode_frames(176, 144, 4, raw)
+  assert_true(enc_info is {
+    "format": String(fmt),
+    "width": Number(w, ..),
+    "height": Number(h, ..),
+    "frame_count": Number(n, ..),
+    ..
+  } && fmt == "h261" && w == 176 && h == 144 && n == 1)
+  let (dec_info, frames) = h261_decode_frames(packet)
+  assert_true(dec_info is { "frame_count": Number(m, ..), .. } && m == 1)
+  assert_eq(frames.length(), 1)
+  assert_eq(frames[0].length(), ysize + csize * 2)
+  try {
+    ignore(h261_encode_frames(176, 144, 4, Bytes::make(10, b'\x00')))
+    fail("expected a partial frame to be rejected")
+  } catch {
+    _ => ()
+  }
+}

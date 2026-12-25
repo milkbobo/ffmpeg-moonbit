@@ -20,6 +20,7 @@
 | `wav_decode`、`wav_encode` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
 | `format_shared` | 双向容器公共件 | 字节序读写、ProbeData、UTF-8、RawAudioFrame/Track（ID3v2/MP3 帧扫）、ID3v2/Vorbis/FLAC/WAV/BEXT 元数据、RIFF/MOV 标签表、RawVideo/Y4M 与文本字幕数据结构 |
 | `video_decode/h261`、`video_decode/h263` | 仅视频解码 | H.261、H.263（基线/H.263+ 常用模式）与 FLV1（Sorenson Spark）8-bit 4:2:0 解码，输出 yuv420p 平面 |
+| `video_encode/h261` | 仅视频编码 | H.261 QCIF/CIF 8-bit 4:2:0 帧内 I 编码：picture/GOB 头、MBA/MTYPE、8-bit intra DC、run-level AC VLC 与 escape，GQUANT 1..=31 |
 | `video_decode/legacy` | 仅视频解码 | Cinepak（v1/v4 码本与矢量）、QuickTime Animation（QTRLE 1/2/4/8/16/24/32 bpp）、RPZA（RGB555 块）、SMC（PAL8 块）、Microsoft RLE（4/8/24 bpp）、Microsoft Video 1（8/16 bpp）、TechSmith TSCC/Camtasia（zlib + MS RLE，8/16/24/32 bpp）、QuickTime 8BPS（8/24/32 bpp 平面 RGB），输出 rgb24 |
 | `video_decode/mpeg4` | 仅视频解码 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile 常用子集）：VOL/VOP、视频包重同步、I/P/B、MPEG/H.263 量化、DC/AC 预测、16x16/8x8 MC、B direct，输出 yuv420p |
 | `video_decode/dv` | 仅视频解码 | DV/DVCPRO（DV25/DV50/DV100）：全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与多级 DV 位流池 |
@@ -56,7 +57,7 @@ moon build --target wasm --release --target-dir _build/decode \
 
 # 仅编码 / 复用方向（零解码/解复用 .core）
 moon build --target wasm --release --target-dir _build/encode \
-  restricted/image_encode restricted/audio_encode restricted/wav_encode restricted/format_encode restricted/video_encode/ffv1
+  restricted/image_encode restricted/audio_encode restricted/wav_encode restricted/format_encode restricted/video_encode/ffv1 restricted/video_encode/h261
 ```
 
 发布快照以 `restricted/source-files.txt` 为准，CI 在独立源码快照中构建并逐项比对

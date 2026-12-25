@@ -1,0 +1,4 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+  "milkbobo/ffmpeg-moonbit/restricted/video_decode/h261",
+} for "wbtest"

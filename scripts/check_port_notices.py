@@ -857,6 +857,20 @@ CHECKS = {
         "Copyright (c) 2004 Maarten Daniels",
         "LGPL-2.1-or-later",
     ],
+    "restricted/video_encode/h261/h261_encode.mbt": [
+        "libavcodec/h261enc.c",
+        "libavcodec/h261data.c",
+        "Copyright (c) 2002-2004 Michael Niedermayer",
+        "Copyright (c) 2004 Maarten Daniels",
+        "LGPL-2.1-or-later",
+    ],
+    "restricted/video_encode/h261/h261_encode_tables.mbt": [
+        "libavcodec/h261data.c",
+        "libavcodec/h261enc.c",
+        "Copyright (c) 2002-2004 Michael Niedermayer",
+        "Copyright (c) 2004 Maarten Daniels",
+        "LGPL-2.1-or-later",
+    ],
     "restricted/video_decode/h263/h263.mbt": [
         "libavcodec/ituh263dec.c",
         "libavcodec/h263dec.c",
