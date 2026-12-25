@@ -24,6 +24,7 @@ import {
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/realvideo" @realvideo,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/ffv1" @ffv1,
   "milkbobo/ffmpeg-moonbit/restricted/video_decode/utvideo" @utvideo,
+  "milkbobo/ffmpeg-moonbit/restricted/video_decode/huffyuv" @huffyuv,
   "milkbobo/ffmpeg-moonbit/restricted/video_encode/ffv1" @ffv1enc_playback,
   "milkbobo/ffmpeg-moonbit/pending_review/format_decode" @pending_format_decode,
   "milkbobo/ffmpeg-moonbit/pending_review/format_encode" @pending_format_encode,

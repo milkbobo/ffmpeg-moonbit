@@ -272,6 +272,7 @@ fn avi_video_codec_name(tag : UInt32) -> String {
     "ULRG" | "ULRA" | "ULY0" | "ULY2" | "ULY4" | "ULH0" | "ULH2" | "ULH4" |
     "UQY0" | "UQY2" | "UQRG" | "UQRA" | "UMY2" | "UMH2" | "UMY4" | "UMH4" |
     "UMRG" | "UMRA" => "utvideo"
+    "HFYU" | "FFVH" => "huffyuv"
     _ => s
   }
 }

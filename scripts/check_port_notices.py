@@ -1070,6 +1070,22 @@ CHECKS = {
         "Copyright (c) 2011 Konstantin Shishkov",
         "LGPL-2.1-or-later",
     ],
+    "restricted/video_decode/huffyuv/huffyuv_decode.mbt": [
+        "libavcodec/huffyuvdec.c",
+        "libavcodec/huffyuv.c",
+        "libavcodec/huffyuvdsp.c",
+        "libavcodec/lossless_videodsp.c",
+        "Copyright (c) 2002-2014 Michael Niedermayer",
+        "LGPL-2.1-or-later",
+    ],
+    "restricted/video_decode/huffyuv/huffyuv_huffman.mbt": [
+        "libavcodec/huffyuvdec.c",
+        "libavcodec/huffyuv.c",
+        "libavcodec/huffyuvdsp.c",
+        "libavcodec/lossless_videodsp.c",
+        "Copyright (c) 2002-2014 Michael Niedermayer",
+        "LGPL-2.1-or-later",
+    ],
     "restricted/video_decode/utvideo/utvideo_huffman.mbt": [
         "libavcodec/utvideodec.c",
         "libavcodec/utvideodsp.c",

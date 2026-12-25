@@ -5,8 +5,8 @@
 /// decodes them with the restricted video decoders: Microsoft RLE and
 /// TechSmith Screen Capture / TSCC (RGB24 output), plus VP31/VP30 (VP3),
 /// MPG4/MP41 (MSMPEG4 v1), FMP4/XVID/DIVX/DX50 (MPEG-4 Part 2) to yuv420p,
-/// DV (dvsd) with the restricted DV/DVCPRO decoder, and Ut Video
-/// (ULY*/ULH*/UQY*/UQR*/UM*/ULRG/ULRA).
+/// DV (dvsd) with the restricted DV/DVCPRO decoder, Ut Video
+/// (ULY*/ULH*/UQY*/UQR*/UM*/ULRG/ULRA), and HuffYUV/FFVH (`HFYU`/`FFVH`).
 
 ///|
 priv struct AviStreamInfo {
@@ -127,8 +127,12 @@ fn avi_palette_from_extra(extra : Bytes, bpp : Int) -> Bytes? {
 /// `dvsd`/`dv25`/`dv50`/`dvsl`/`dvhd` are DV (matching FFmpeg's AVI codec
 /// tag table). Ut Video tags (`ULRG`, `ULRA`, `ULY0`/`2`/`4`,
 /// `ULH0`/`2`/`4`, Pro `UQY0`/`UQY2`/`UQRG`/`UQRA`, packed
-/// `UMY2`/`UMH2`/`UMY4`/`UMH4`/`UMRG`/`UMRA`) map to `utvideo`.
+/// `UMY2`/`UMH2`/`UMY4`/`UMH4`/`UMRG`/`UMRA`) map to `utvideo`;
+/// `HFYU` (HuffYUV) and `FFVH` (FFmpeg HuffYUV) map to `huffyuv`.
 fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
+  if avi_tag_is(data, comp_off, "HFYU") || avi_tag_is(data, comp_off, "FFVH") {
+    return "huffyuv"
+  }
   if comp == 1 || comp == 2 {
     return "msrle"
   }
@@ -473,7 +477,8 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
     stream.codec == "dvvideo" ||
     stream.codec == "mpeg1video" ||
     stream.codec == "mpeg2video" ||
-    stream.codec == "utvideo" {
+    stream.codec == "utvideo" ||
+    stream.codec == "huffyuv" {
     ()
   } else {
     fail("restricted: unsupported AVI video codec \{stream.codec}")
@@ -506,13 +511,14 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
 /// (`tscc`, 8/16/24/32-bit), Motion JPEG (`MJPG`/`mjpg`/`JPEG`/`jpeg`, via
 /// `MjpegDecoder`), VP3 (`VP31`/`VP30`), MSMPEG4 v1 (`MPG4`/`MP41`),
 /// MPEG-4 Part 2 (`FMP4`/`XVID`/`DIVX`/`DX50`), DV (`dvsd` and related
-/// fourccs) or Ut Video (`ULRG`/`ULRA`/`ULY*`/`ULH*`/`UQ*`/`UM*`). Returns
+/// fourccs), Ut Video (`ULRG`/`ULRA`/`ULY*`/`ULH*`/`UQ*`/`UM*`) or HuffYUV
+/// (`HFYU`/`FFVH`). Returns
 /// the summary (`format`, `codec`, `width`, `height`, `pixel_format`,
 /// `frame_count`) and packed frames (`rgb24` for MSRLE/TSCC, planar
 /// yuvj420p/yuvj422p/yuvj444p/gray for MJPEG, `yuv420p` for
 /// VP3/MSMPEG4 v1/MPEG-4 Part 2, yuv411p/yuv420p/yuv422p for DV, and
 /// yuv420p/yuv422p/yuv444p/yuv420p10le/yuv422p10le/gbrp/gbrap/gbrp10le/
-/// gbrap10le for Ut Video).
+/// gbrap10le for Ut Video; HuffYUV's decoder-reported pixel formats).
 pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = avi_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -682,6 +688,32 @@ pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     guard decoder.error_count() == 0 else {
       fail(
         "restricted: AVI Ut Video decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else if track.codec == "huffyuv" {
+    let decoder = @huffyuv.HuffyuvDecoder::new(
+      track.width,
+      track.height,
+      bits_per_coded_sample=track.bpp,
+      extradata=track.extradata,
+    )
+    guard decoder.error_count() == 0 else {
+      fail("restricted: AVI HuffYUV decoder initialization failed")
+    }
+    for (off, size) in track.frames {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        guard frame.width == track.width && frame.height == track.height else {
+          fail("restricted: AVI HuffYUV stream changes dimensions")
+        }
+        if frames.is_empty() {
+          pixel_format = frame.pix_fmt
+        }
+        frames.push(frame.data)
+      }
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: AVI HuffYUV decoding produced \{decoder.error_count()} errors",
       )
     }
   } else {

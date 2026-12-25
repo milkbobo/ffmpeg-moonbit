@@ -16,6 +16,7 @@ restricted/video_decode/dv/dv.core
 restricted/video_decode/ffv1/ffv1.core
 restricted/video_decode/h261/h261.core
 restricted/video_decode/h263/h263.core
+restricted/video_decode/huffyuv/huffyuv.core
 restricted/video_decode/legacy/legacy.core
 restricted/video_decode/mpeg4/mpeg4.core
 restricted/video_decode/realvideo/realvideo.core

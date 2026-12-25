@@ -7668,6 +7668,7 @@ pub(all) enum VideoDec {
   Rv34(@realvideo.Rv34Decoder)
   Ffv1(@ffv1.Ffv1Decoder)
   Utvideo(@utvideo.UtVideoDecoder)
+  Huffyuv(@huffyuv.HuffyuvDecoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -8139,6 +8140,32 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     }
     {
       dec: Utvideo(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+   "huffyuv" => {
+    let dec = match info.extradata {
+      Some(ed) =>
+        @huffyuv.HuffyuvDecoder::new(
+          info.width,
+          info.height,
+          bits_per_coded_sample=info.bits_per_coded_sample,
+          extradata=ed,
+        )
+      None =>
+        @huffyuv.HuffyuvDecoder::new(
+          info.width,
+          info.height,
+          bits_per_coded_sample=info.bits_per_coded_sample,
+        )
+    }
+    if dec.error_count() > 0 {
+      raise DecodeError("huffyuv: invalid extradata or dimensions")
+    }
+    {
+      dec: Huffyuv(dec),
       width: info.width,
       height: info.height,
       pending: [],
@@ -8649,6 +8676,15 @@ pub fn VideoDecoder::decode(
      }
      frames
    }
+   Huffyuv(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_huffyuv_frame(f)),
+       })
+     }
+     frames
+   }
    Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
@@ -8700,6 +8736,20 @@ fn playback_ffv1_frame(f : @ffv1.Ffv1Frame) -> RawVideoFrame {
 /// `yuv420p10le`/`yuv422p10le`/`gbrp10le`/`gbrap10le`), bit depth, chroma
 /// shifts and packed plane bytes.
 fn playback_utvideo_frame(f : @utvideo.UtVideoFrame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: f.bit_depth,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: f.has_chroma,
+    data: f.data,
+  }
+}
+
+///|
+fn playback_huffyuv_frame(f : @huffyuv.HuffyuvFrame) -> RawVideoFrame {
   {
     width: f.width,
     height: f.height,

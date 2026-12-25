@@ -8,6 +8,8 @@ FFV1 的 `ffv1-raw-to-mkv` 和 `ffv1RawToMkv` 已接入受限源码。支持小�
 
 Ut Video 解码器已迁入受限源码 `restricted/video_decode/utvideo`（经典 8-bit `ULY*`/`ULH*`/`ULRG`/`ULRA`、Pro 10-bit `UQ*`、打包 8-bit `UM*`，none/left/gradient/median 预测、逐行/隔行恢复与 RGB 平面去相关），并接入 AVI 解码 `avi_decode_frames`（CLI `avi-decode-frames`、JS `decodeAviFrames`）与完整树 `MediaFile::open` 播放。CLI/JS 入口数量不变，无需新增命令；测试覆盖 5 份 FFmpeg（N-78313）编码真实样本、8 份按上游算法构造的合成样本与 AVI 端到端路径，FFmpeg 编码的 32x24 3 帧 `ULY0` AVI 逐帧 MD5 与 FFmpeg rawvideo 解码一致。正式版 `9.0.8` 早于本次变更，发布状态仍以候选包验收为准。
 
+HuffYUV/FFVH 解码器已迁入受限源码 `restricted/video_decode/huffyuv`（`HFYU`/`FFVH` 的 v0–v3 流：经典 12/16/24/32 bpp 与 8–16 bit 平面 YUV/Gray/RGB/Alpha，LEFT/PLANE/MEDIAN 预测、逐行/隔行恢复与 context 动态表），并接入 AVI 解码 `avi_decode_frames`（CLI `avi-decode-frames`、JS `decodeAviFrames`）与完整树 `MediaFile::open` 播放。CLI/JS 入口数量不变，无需新增命令；测试覆盖 46 份真实/经典样本 fixture、3 项非法配置/截断/畸形表校验，以及 AVI 端的 HFYU、FFVH、经典 v0/v1 与播放门面测试，逐帧 MD5 与本机 FFmpeg（N-78313）rawvideo 解码一致。正式版 `9.0.8` 早于本次变更，发布状态仍以候选包验收为准。
+
 | 检查项 | registry 9.0.7 | 本地候选 9.0.8-audit.53 |
 | --- | ---: | ---: |
 | CLI 帮助中可见的命令 | 11 | 338 |
@@ -33,7 +35,7 @@ Ut Video 解码器已迁入受限源码 `restricted/video_decode/utvideo`（经�
 
 | 优先级 | 漏项 | 当前行为 | 怎么补和验收 |
 | --- | --- | --- | --- |
-| 高 | npm 正式版内容 | 源码已有 FFV1、Ogg Speex 编码、DV/MPEG‑2 写 MXF、LXF ARGB、Ut Video 解码和后续解码覆盖。正式版 `9.0.8` 对应 `lite-9.0.8`，早于这批变更。 | 从白名单源码构建下一候选包，比较导出和文件，做 CLI、Node.js、Chromium 安装包验收。 |
+| 高 | npm 正式版内容 | 源码已有 FFV1、Ogg Speex 编码、DV/MPEG‑2 写 MXF、LXF ARGB、Ut Video、HuffYUV/FFVH 解码和后续解码覆盖。正式版 `9.0.8` 对应 `lite-9.0.8`，早于这批变更。 | 从白名单源码构建下一候选包，比较导出和文件，做 CLI、Node.js、Chromium 安装包验收。 |
 | 中 | AVI 其他视频编解码器封装 | 双端已提供 MJPEG、DV、MPEG-1/2 与 MPEG-4 Part 2 的仅视频 AVI（`mjpeg-to-avi`/`mjpegToAvi`、`mpeg4-to-avi`/`mpeg4ToAvi`、`mpeg-to-avi`/`mpegToAvi`、`dv-to-avi`/`dvToAvi`）与 WAV+视频 AVI（`wav-video-to-avi`/`wavVideoToAvi`），支持 `MJPG`/`FMP4`/`mpg1`/`mpg2`/`dvsd`、`00dc`/`01wb` 块与 `idx1`；完整树 `AviMuxer` 可写其他视频轨（如 H.264），但受限包不纳入 H.264/AAC 等专有编解码器，其他视频 AVI 组合未接入。 | 按分发清单核对允许写入的其它视频编解码器与比特流格式，补样本后再双端接线并验证独立工具读取、帧和音频同步。 |
 | 中 | MXF OP1a 画面格式 | 受限源码的 CLI 和 JS 已支持 DV/DVCPRO、MPEG-2 流复制及可选 48 kHz PCM。FFmpeg 9.0.3 读取了两种输出，视频码流与输入逐字节一致，MPEG-2 含 B 帧的解码结果一致。 | MJPEG 仍需确认可互操作的 OP1a 映射和参考样本。现有 BMX 的 Avid MJPEG 采用 clip wrapping。 |
 | 中 | Ogg Speex 编码选项 | CLI 和 JS 已支持 8/16/32 kHz、单声道与立体声的 CBR 编码。 | VBR 和 ABR 待补。 |

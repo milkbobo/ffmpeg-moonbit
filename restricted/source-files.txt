@@ -490,6 +490,7 @@ restricted/media/audio_tx_double.mbt
 restricted/media/audio_tx_float.mbt
 restricted/media/audio_virtualbass.mbt
 restricted/media/audio_volumedetect.mbt
+restricted/media/avi_huffyuv_wbtest.mbt
 restricted/media/avi_mjpeg_wbtest.mbt
 restricted/media/avi_mux_video.mbt
 restricted/media/avi_mux_video_wbtest.mbt
@@ -671,6 +672,11 @@ restricted/video_decode/h263/h263.mbt
 restricted/video_decode/h263/h263_tables.mbt
 restricted/video_decode/h263/h263_wbtest.mbt
 restricted/video_decode/h263/moon.pkg
+restricted/video_decode/huffyuv/huffyuv_decode.mbt
+restricted/video_decode/huffyuv/huffyuv_huffman.mbt
+restricted/video_decode/huffyuv/huffyuv_samples_wbtest.mbt
+restricted/video_decode/huffyuv/huffyuv_wbtest.mbt
+restricted/video_decode/huffyuv/moon.pkg
 restricted/video_decode/legacy/cinepak.mbt
 restricted/video_decode/legacy/eightbps.mbt
 restricted/video_decode/legacy/inflate.mbt
