@@ -493,6 +493,7 @@ restricted/media/audio_volumedetect.mbt
 restricted/media/avi_mjpeg_wbtest.mbt
 restricted/media/avi_mux_video.mbt
 restricted/media/avi_mux_video_wbtest.mbt
+restricted/media/avi_utvideo_wbtest.mbt
 restricted/media/avi_video.mbt
 restricted/media/avi_video_wbtest.mbt
 restricted/media/block_audio.mbt
@@ -719,6 +720,13 @@ restricted/video_decode/theora/theora_decode.mbt
 restricted/video_decode/theora/theora_dsp.mbt
 restricted/video_decode/theora/theora_tables.mbt
 restricted/video_decode/theora/theora_wbtest.mbt
+restricted/video_decode/utvideo/moon.pkg
+restricted/video_decode/utvideo/utvideo_decode.mbt
+restricted/video_decode/utvideo/utvideo_fixtures_wbtest.mbt
+restricted/video_decode/utvideo/utvideo_huffman.mbt
+restricted/video_decode/utvideo/utvideo_predict.mbt
+restricted/video_decode/utvideo/utvideo_synth_wbtest.mbt
+restricted/video_decode/utvideo/utvideo_wbtest.mbt
 restricted/video_decode/wmv/intrax8.mbt
 restricted/video_decode/wmv/intrax8_tables.mbt
 restricted/video_decode/wmv/moon.pkg

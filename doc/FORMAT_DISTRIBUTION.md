@@ -26,6 +26,7 @@
 | MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 解码 | 1990 年代末至 2000 年代初 Microsoft MPEG-4 变体与 Windows Media Video 7/8 早期格式；所核对的视频编码专利已到期，无活跃许可计划。本实现覆盖 MSMPEG4 v1/v2/v3 与 WMV1/WMV2 的 I/P、DC/AC 预测、MC、WMV2 ABT 与可选环路滤波，并含 WMV2 IntraX8（j_type）I 帧子解码器。 |
 | RealVideo 1.0–4.0（RV10 / RV20 / RV30 / RV40） | 解码 | 1996–2004 年 RealNetworks 视频格式；所核对的视频编码专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。本实现覆盖 RV10/RV20 的 8-bit 4:2:0 I/P（RV20 含 B 帧）、AIC、modified quant、环路滤波与 RPR，以及 RV30/RV40（rv34 帧内预测与 AIC 模式、I/P/B、分区/加权预测、三分像素与四分之一像素 MC、RV30/RV40 环路滤波、RPR），不含 RV10 OBMC、4MV 与 PB 帧。 |
 | FFV1 | 解码 + 编码 | [RFC 9043](https://www.rfc-editor.org/rfc/rfc9043) 定义的无损视频编码，另支持实验性 v4 的浮点重映射、RGGB Bayer 和两遍范围编码。 |
+| Ut Video | 解码 | Ut Video 无损视频格式（FFmpeg 上游实现为 LGPL-2.1-or-later，Copyright (c) 2011 Konstantin Shishkov）；本仓库从 FFmpeg 9.0.3 移植其解码器（`utvideodec.c`/`utvideodsp.c`/`lossless_videodsp.c`）并沿用同一许可，覆盖经典 8-bit、Pro 10-bit、打包 8-bit 与 AVI 封装读取；无编码器。 |
 | PNG / APNG | 解码 + 编码 | [W3C PNG 第三版](https://www.w3.org/TR/png-3/)说明格式设计的免专利背景。 |
 | JPEG / MJPEG（baseline） | 解码 + 编码 | 基础 JPEG 专利在 1990 年代到期；编码器为原创实现。 |
 | JPEG-LS | 解码 | HP 的核心专利已到期。 |
@@ -185,6 +186,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/video_decode/wmv` | 仅解码 | MSMPEG4 v1/v2/v3、WMV7（WMV1）与 WMV8（WMV2）：8-bit 4:2:0 I/P，DC/AC 预测，半像素与 WMV2 mspel MC，WMV2 8x4/4x8 ABT 与可选 h263 环路滤波；含 WMV2 IntraX8（j_type）I 帧子解码器 |
 | `restricted/video_decode/realvideo` | 仅解码 | RealVideo 1.0–4.0：RV10/RV20 的 8-bit 4:2:0 I/P/B、RV10 DC 差分 VLC、RV20 AIC/modified quant/H.263 环路滤波/B direct 与双向/RPR；RV30/RV40 的 rv34 帧内预测与 AIC 模式、I/P/B 分区与加权预测、RV30 三分像素 / RV40 四分之一像素 MC、RV30 weak / RV40 adaptive 环路滤波、RPR；拒绝 RV10 OBMC、4MV、PB 帧 |
 | `restricted/video_decode/ffv1` | 仅视频解码 | FFV1 版本 0/1/2/3/4，整数 YUV/RGB、v4 浮点重映射和 RGGB Bayer，逐切片 CRC 与损伤区域复制。 |
+| `restricted/video_decode/utvideo` | 仅视频解码 | Ut Video 解码器（FFmpeg 9.0.3 `utvideodec.c`/`utvideodsp.c`/`lossless_videodsp.c` 移植，LGPL-2.1-or-later）：经典 8-bit（`ULY*`/`ULH*`/`ULRG`/`ULRA`）、Pro 10-bit（`UQ*`）、打包 8-bit（`UM*`），none/left/gradient/median 预测、逐行/隔行恢复与 RGB 平面去相关；输出 yuv420p/yuv422p/yuv444p/gbrp/gbrap 及 10-bit 对应格式。 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/video_encode/ffv1/` | 仅编码 | FFV1 版本 1/3/4，整数 YUV/RGB、v4 浮点重映射和 RGGB Bayer、两遍范围编码与逐切片 CRC。 |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |

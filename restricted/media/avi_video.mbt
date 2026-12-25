@@ -4,13 +4,16 @@
 /// palette), scans the `movi` lists for the stream's video chunks and
 /// decodes them with the restricted video decoders: Microsoft RLE and
 /// TechSmith Screen Capture / TSCC (RGB24 output), plus VP31/VP30 (VP3),
-/// MPG4/MP41 (MSMPEG4 v1), FMP4/XVID/DIVX/DX50 (MPEG-4 Part 2) to yuv420p
-/// and DV (dvsd) with the restricted DV/DVCPRO decoder.
+/// MPG4/MP41 (MSMPEG4 v1), FMP4/XVID/DIVX/DX50 (MPEG-4 Part 2) to yuv420p,
+/// DV (dvsd) with the restricted DV/DVCPRO decoder, and Ut Video
+/// (ULY*/ULH*/UQY*/UQR*/UM*/ULRG/ULRA).
 
 ///|
 priv struct AviStreamInfo {
   is_video : Bool
   codec : String
+  codec_tag : String
+  extradata : Bytes
   width : Int
   height : Int
   bpp : Int
@@ -23,6 +26,8 @@ priv struct AviStreamInfo {
 ///|
 priv struct AviVideoTrack {
   codec : String
+  codec_tag : String
+  extradata : Bytes
   width : Int
   height : Int
   bpp : Int
@@ -45,6 +50,18 @@ fn avi_tag_is(data : Bytes, off : Int, tag : String) -> Bool {
   data[off + 1].to_int() == tag[1].to_int() &&
   data[off + 2].to_int() == tag[2].to_int() &&
   data[off + 3].to_int() == tag[3].to_int()
+}
+
+///|
+/// Read a four-character code as a string (used to hand FourCCs such as
+/// Ut Video's pixel-format tags to decoders).
+fn avi_tag_string(data : Bytes, off : Int) -> String {
+  guard off >= 0 && off + 4 <= data.length() else { return "" }
+  let sb = StringBuilder()
+  for i in 0..<4 {
+    sb.write_char(data[off + i].to_char())
+  }
+  sb.to_string()
 }
 
 ///|
@@ -108,10 +125,32 @@ fn avi_palette_from_extra(extra : Bytes, bpp : Int) -> Bytes? {
 /// MSMPEG4 v1, `FMP4`/`XVID`/`DIVX`/`DX50` are MPEG-4 Part 2,
 /// `MJPG`/`mjpg`/`JPEG`/`jpeg` are Motion JPEG and
 /// `dvsd`/`dv25`/`dv50`/`dvsl`/`dvhd` are DV (matching FFmpeg's AVI codec
-/// tag table).
+/// tag table). Ut Video tags (`ULRG`, `ULRA`, `ULY0`/`2`/`4`,
+/// `ULH0`/`2`/`4`, Pro `UQY0`/`UQY2`/`UQRG`/`UQRA`, packed
+/// `UMY2`/`UMH2`/`UMY4`/`UMH4`/`UMRG`/`UMRA`) map to `utvideo`.
 fn avi_video_codec(data : Bytes, comp_off : Int, comp : Int) -> String {
   if comp == 1 || comp == 2 {
     return "msrle"
+  }
+  if avi_tag_is(data, comp_off, "ULRG") ||
+    avi_tag_is(data, comp_off, "ULRA") ||
+    avi_tag_is(data, comp_off, "ULY0") ||
+    avi_tag_is(data, comp_off, "ULY2") ||
+    avi_tag_is(data, comp_off, "ULY4") ||
+    avi_tag_is(data, comp_off, "ULH0") ||
+    avi_tag_is(data, comp_off, "ULH2") ||
+    avi_tag_is(data, comp_off, "ULH4") ||
+    avi_tag_is(data, comp_off, "UQY0") ||
+    avi_tag_is(data, comp_off, "UQY2") ||
+    avi_tag_is(data, comp_off, "UQRG") ||
+    avi_tag_is(data, comp_off, "UQRA") ||
+    avi_tag_is(data, comp_off, "UMY2") ||
+    avi_tag_is(data, comp_off, "UMH2") ||
+    avi_tag_is(data, comp_off, "UMY4") ||
+    avi_tag_is(data, comp_off, "UMH4") ||
+    avi_tag_is(data, comp_off, "UMRG") ||
+    avi_tag_is(data, comp_off, "UMRA") {
+    return "utvideo"
   }
   if avi_tag_is(data, comp_off, "mrle") || avi_tag_is(data, comp_off, "MRLE") {
     return "msrle"
@@ -207,6 +246,8 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
     return {
       is_video,
       codec: "",
+      codec_tag: "",
+      extradata: b"",
       width: 0,
       height: 0,
       bpp: 0,
@@ -225,13 +266,26 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
   let bpp = avi_u16(data, strf_body + 14)
   let comp = avi_u32(data, strf_body + 16)
   let codec = avi_video_codec(data, strf_body + 16, comp)
+  let codec_tag = avi_tag_string(data, strf_body + 16)
   let extra = if strf_size > 40 {
     data[strf_body + 40:strf_body + strf_size].to_owned()
   } else {
     b""
   }
   let palette = avi_palette_from_extra(extra, bpp)
-  { is_video, codec, width, height, bpp, palette, scale, rate, length }
+  {
+    is_video,
+    codec,
+    codec_tag,
+    extradata: extra,
+    width,
+    height,
+    bpp,
+    palette,
+    scale,
+    rate,
+    length,
+  }
 }
 
 ///|
@@ -418,7 +472,8 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
     stream.codec == "mjpeg" ||
     stream.codec == "dvvideo" ||
     stream.codec == "mpeg1video" ||
-    stream.codec == "mpeg2video" {
+    stream.codec == "mpeg2video" ||
+    stream.codec == "utvideo" {
     ()
   } else {
     fail("restricted: unsupported AVI video codec \{stream.codec}")
@@ -432,6 +487,8 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
   }
   {
     codec: stream.codec,
+    codec_tag: stream.codec_tag,
+    extradata: stream.extradata,
     width: stream.width,
     height: stream.height,
     bpp: stream.bpp,
@@ -448,11 +505,14 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
 /// Microsoft RLE (`BI_RLE8`/`BI_RLE4` or `mrle`), TechSmith Screen Capture
 /// (`tscc`, 8/16/24/32-bit), Motion JPEG (`MJPG`/`mjpg`/`JPEG`/`jpeg`, via
 /// `MjpegDecoder`), VP3 (`VP31`/`VP30`), MSMPEG4 v1 (`MPG4`/`MP41`),
-/// MPEG-4 Part 2 (`FMP4`/`XVID`/`DIVX`/`DX50`) or DV (`dvsd` and related
-/// fourccs). Returns the summary (`format`, `codec`, `width`, `height`,
-/// `pixel_format`, `frame_count`) and packed frames (`rgb24` for
-/// MSRLE/TSCC, planar yuvj420p/yuvj422p/yuvj444p/gray for MJPEG, `yuv420p`
-/// for VP3/MSMPEG4 v1/MPEG-4 Part 2, and yuv411p/yuv420p/yuv422p for DV).
+/// MPEG-4 Part 2 (`FMP4`/`XVID`/`DIVX`/`DX50`), DV (`dvsd` and related
+/// fourccs) or Ut Video (`ULRG`/`ULRA`/`ULY*`/`ULH*`/`UQ*`/`UM*`). Returns
+/// the summary (`format`, `codec`, `width`, `height`, `pixel_format`,
+/// `frame_count`) and packed frames (`rgb24` for MSRLE/TSCC, planar
+/// yuvj420p/yuvj422p/yuvj444p/gray for MJPEG, `yuv420p` for
+/// VP3/MSMPEG4 v1/MPEG-4 Part 2, yuv411p/yuv420p/yuv422p for DV, and
+/// yuv420p/yuv422p/yuv444p/yuv420p10le/yuv422p10le/gbrp/gbrap/gbrp10le/
+/// gbrap10le for Ut Video).
 pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let track = avi_find_video_track(data)
   let frames : Array[Bytes] = []
@@ -596,6 +656,32 @@ pub fn avi_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
     guard decoder.error_count() == 0 else {
       fail(
         "restricted: AVI DV decoding produced \{decoder.error_count()} errors",
+      )
+    }
+  } else if track.codec == "utvideo" {
+    let decoder = @utvideo.UtVideoDecoder::new(
+      track.width,
+      track.height,
+      codec_tag=track.codec_tag,
+      extradata=track.extradata,
+    )
+    guard decoder.error_count() == 0 else {
+      fail("restricted: AVI Ut Video decoder initialization failed")
+    }
+    for (off, size) in track.frames {
+      for frame in decoder.decode(data[off:off + size].to_owned()) {
+        guard frame.width == track.width && frame.height == track.height else {
+          fail("restricted: AVI Ut Video stream changes dimensions")
+        }
+        if frames.is_empty() {
+          pixel_format = frame.pix_fmt
+        }
+        frames.push(frame.data)
+      }
+    }
+    guard decoder.error_count() == 0 else {
+      fail(
+        "restricted: AVI Ut Video decoding produced \{decoder.error_count()} errors",
       )
     }
   } else {

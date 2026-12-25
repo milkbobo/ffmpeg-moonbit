@@ -7667,6 +7667,7 @@ pub(all) enum VideoDec {
   Rv(@realvideo.RvDecoder)
   Rv34(@realvideo.Rv34Decoder)
   Ffv1(@ffv1.Ffv1Decoder)
+  Utvideo(@utvideo.UtVideoDecoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -8122,6 +8123,22 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     }
     {
       dec: Ffv1(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+  "utvideo" => {
+    let dec = match info.extradata {
+      Some(ed) =>
+        @utvideo.UtVideoDecoder::new(info.width, info.height, extradata=ed)
+      None => @utvideo.UtVideoDecoder::new(info.width, info.height)
+    }
+    if dec.error_count() > 0 {
+      raise DecodeError("utvideo: invalid extradata or dimensions")
+    }
+    {
+      dec: Utvideo(dec),
       width: info.width,
       height: info.height,
       pending: [],
@@ -8623,6 +8640,15 @@ pub fn VideoDecoder::decode(
      }
      frames
    }
+   Utvideo(dec) => {
+     let frames : Array[VideoFrame] = []
+     for f in dec.decode(pkt.data) {
+       frames.push({
+         data: Raw(playback_utvideo_frame(f)),
+       })
+     }
+     frames
+   }
    Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
@@ -8656,6 +8682,24 @@ fn playback_yuv420_frame(
 /// Wrap a decoded FFV1 picture: the frame already carries the pixel format,
 /// bit depth, chroma shifts and packed plane bytes.
 fn playback_ffv1_frame(f : @ffv1.Ffv1Frame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: f.bit_depth,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: f.has_chroma,
+    data: f.data,
+  }
+}
+
+///|
+/// Wrap a decoded Ut Video picture: the frame already carries the pixel
+/// format (`yuv420p`/`yuv422p`/`yuv444p`/`gbrp`/`gbrap` and 10-bit
+/// `yuv420p10le`/`yuv422p10le`/`gbrp10le`/`gbrap10le`), bit depth, chroma
+/// shifts and packed plane bytes.
+fn playback_utvideo_frame(f : @utvideo.UtVideoFrame) -> RawVideoFrame {
   {
     width: f.width,
     height: f.height,

@@ -269,6 +269,9 @@ fn avi_video_codec_name(tag : UInt32) -> String {
     "mpg1" | "MPG1" | "PIM1" => "mpeg1video"
     "mpg2" | "MPG2" | "MPEG" | "PIM2" | "EM2V" | "mpgv" => "mpeg2video"
     "I420" | "IYUV" | "YV12" | "YUY2" | "UYVY" => "rawvideo"
+    "ULRG" | "ULRA" | "ULY0" | "ULY2" | "ULY4" | "ULH0" | "ULH2" | "ULH4" |
+    "UQY0" | "UQY2" | "UQRG" | "UQRA" | "UMY2" | "UMH2" | "UMY4" | "UMH4" |
+    "UMRG" | "UMRA" => "utvideo"
     _ => s
   }
 }

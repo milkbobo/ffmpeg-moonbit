@@ -6,6 +6,8 @@ LXF tag 7 ARGB8888 已在 CLI、Node.js、Chromium 对拍。三端生成的 ARGB
 
 FFV1 的 `ffv1-raw-to-mkv` 和 `ffv1RawToMkv` 已接入受限源码。支持小端浮点灰度、灰度加 alpha、平面 RGB/RGBA 以及 RGGB Bayer，复用 Y4M 路线的 GOP、两遍编码和 Matroska 写入逻辑。CLI 和 Node.js 的半精度灰度带 alpha、32 位浮点 RGB 和 Bayer 样本输出一致，FFmpeg 9.0.3 解码后逐字节匹配原始帧。Chromium 对拍通过两遍浮点 RGB 和 Bayer 样本。
 
+Ut Video 解码器已迁入受限源码 `restricted/video_decode/utvideo`（经典 8-bit `ULY*`/`ULH*`/`ULRG`/`ULRA`、Pro 10-bit `UQ*`、打包 8-bit `UM*`，none/left/gradient/median 预测、逐行/隔行恢复与 RGB 平面去相关），并接入 AVI 解码 `avi_decode_frames`（CLI `avi-decode-frames`、JS `decodeAviFrames`）与完整树 `MediaFile::open` 播放。CLI/JS 入口数量不变，无需新增命令；测试覆盖 5 份 FFmpeg（N-78313）编码真实样本、8 份按上游算法构造的合成样本与 AVI 端到端路径，FFmpeg 编码的 32x24 3 帧 `ULY0` AVI 逐帧 MD5 与 FFmpeg rawvideo 解码一致。正式版 `9.0.8` 早于本次变更，发布状态仍以候选包验收为准。
+
 | 检查项 | registry 9.0.7 | 本地候选 9.0.8-audit.53 |
 | --- | ---: | ---: |
 | CLI 帮助中可见的命令 | 11 | 338 |
@@ -31,7 +33,7 @@ FFV1 的 `ffv1-raw-to-mkv` 和 `ffv1RawToMkv` 已接入受限源码。支持小�
 
 | 优先级 | 漏项 | 当前行为 | 怎么补和验收 |
 | --- | --- | --- | --- |
-| 高 | npm 正式版内容 | 源码已有 FFV1、Ogg Speex 编码、DV/MPEG‑2 写 MXF、LXF ARGB 和后续解码覆盖。正式版 `9.0.8` 对应 `lite-9.0.8`，早于这批变更。 | 从白名单源码构建下一候选包，比较导出和文件，做 CLI、Node.js、Chromium 安装包验收。 |
+| 高 | npm 正式版内容 | 源码已有 FFV1、Ogg Speex 编码、DV/MPEG‑2 写 MXF、LXF ARGB、Ut Video 解码和后续解码覆盖。正式版 `9.0.8` 对应 `lite-9.0.8`，早于这批变更。 | 从白名单源码构建下一候选包，比较导出和文件，做 CLI、Node.js、Chromium 安装包验收。 |
 | 中 | AVI 其他视频编解码器封装 | 双端已提供 MJPEG、DV、MPEG-1/2 与 MPEG-4 Part 2 的仅视频 AVI（`mjpeg-to-avi`/`mjpegToAvi`、`mpeg4-to-avi`/`mpeg4ToAvi`、`mpeg-to-avi`/`mpegToAvi`、`dv-to-avi`/`dvToAvi`）与 WAV+视频 AVI（`wav-video-to-avi`/`wavVideoToAvi`），支持 `MJPG`/`FMP4`/`mpg1`/`mpg2`/`dvsd`、`00dc`/`01wb` 块与 `idx1`；完整树 `AviMuxer` 可写其他视频轨（如 H.264），但受限包不纳入 H.264/AAC 等专有编解码器，其他视频 AVI 组合未接入。 | 按分发清单核对允许写入的其它视频编解码器与比特流格式，补样本后再双端接线并验证独立工具读取、帧和音频同步。 |
 | 中 | MXF OP1a 画面格式 | 受限源码的 CLI 和 JS 已支持 DV/DVCPRO、MPEG-2 流复制及可选 48 kHz PCM。FFmpeg 9.0.3 读取了两种输出，视频码流与输入逐字节一致，MPEG-2 含 B 帧的解码结果一致。 | MJPEG 仍需确认可互操作的 OP1a 映射和参考样本。现有 BMX 的 Avid MJPEG 采用 clip wrapping。 |
 | 中 | Ogg Speex 编码选项 | CLI 和 JS 已支持 8/16/32 kHz、单声道与立体声的 CBR 编码。 | VBR 和 ABR 待补。 |

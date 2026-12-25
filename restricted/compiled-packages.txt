@@ -28,6 +28,7 @@ restricted/video_decode/legacy/legacy.core
 restricted/video_decode/mpeg4/mpeg4.core
 restricted/video_decode/realvideo/realvideo.core
 restricted/video_decode/theora/theora.core
+restricted/video_decode/utvideo/utvideo.core
 restricted/video_decode/wmv/wmv.core
 restricted/video_encode/ffv1/ffv1.core
 restricted/vorbisdsp_v128/vorbisdsp_v128.core

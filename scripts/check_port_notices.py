@@ -1063,6 +1063,27 @@ CHECKS = {
         "Copyright (c) 2000, 2001 Fabrice Bellard",
         "LGPL-2.1-or-later",
     ],
+    "restricted/video_decode/utvideo/utvideo_decode.mbt": [
+        "libavcodec/utvideodec.c",
+        "libavcodec/utvideodsp.c",
+        "libavcodec/lossless_videodsp.c",
+        "Copyright (c) 2011 Konstantin Shishkov",
+        "LGPL-2.1-or-later",
+    ],
+    "restricted/video_decode/utvideo/utvideo_huffman.mbt": [
+        "libavcodec/utvideodec.c",
+        "libavcodec/utvideodsp.c",
+        "libavcodec/lossless_videodsp.c",
+        "Copyright (c) 2011 Konstantin Shishkov",
+        "LGPL-2.1-or-later",
+    ],
+    "restricted/video_decode/utvideo/utvideo_predict.mbt": [
+        "libavcodec/utvideodec.c",
+        "libavcodec/utvideodsp.c",
+        "libavcodec/lossless_videodsp.c",
+        "Copyright (c) 2011 Konstantin Shishkov",
+        "LGPL-2.1-or-later",
+    ],
     "restricted/video_decode/wmv/wmv.mbt": [
         "libavcodec/msmpeg4dec.c",
         "libavcodec/msmpeg4.c",
