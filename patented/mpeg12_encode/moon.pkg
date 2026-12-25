@@ -1,0 +1,7 @@
+import {
+}
+
+import {
+  "milkbobo/ffmpeg-moonbit/patented/mpeg12_decode" @mpeg12,
+  "milkbobo/ffmpeg-moonbit/restricted/shared" @shared,
+} for "wbtest"

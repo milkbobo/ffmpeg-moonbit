@@ -1312,6 +1312,17 @@ CHECKS = {
         "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
         "LGPL-2.1-or-later",
     ],
+    "patented/mpeg12_encode/mpeg2_encode.mbt": [
+        "libavcodec/mpeg12enc.c",
+        "Copyright (c) 2000,2001 Fabrice Bellard",
+        "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
+        "LGPL-2.1-or-later",
+        "Distributed without warranty",
+    ],
+    "patented/mpeg12_encode/mpeg12_encode_tables.mbt": [
+        "libavcodec/mpeg12data.c",
+        "LGPL-2.1-or-later",
+    ],
     "restricted/video_decode/flashsv/flashsv_decode.mbt": [
         "libavcodec/flashsv.c",
         "Copyright (C) 2004 Alex Beregszaszi",

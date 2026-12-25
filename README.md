@@ -88,7 +88,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | --- | --- | --- |
 | H.264、HEVC（H.265） | 已实现 I/P/B 帧；H.264 支持裸 Annex B（`.h264`/`.264`/`.avc`）探测、按访问单元分包和抽帧 | 已实现，可输出 MP4 |
 | AV1 | 已实现关键帧、帧间帧及 film grain 等工具 | 已实现关键帧、帧间帧、多参考帧、per-SB 64x64/32x32 分割与 NEARMV 栈复用，目标码率控制待实现 |
-| MPEG-1/2 视频 | 已实现 8 位 4:2:0/4:2:2/4:4:4、帧/场图像、I/P/B。裸流（`.m1v`、`.m2v`）、MPEG-PS/VOB、MPEG-TS、AVI 和逐帧封装的 MPEG-2 MXF OP1a 可直接播放和抽帧 | 无编码器；封装器可原样写入已有码流 |
+| MPEG-1/2 视频 | 已实现 8 位 4:2:0/4:2:2/4:4:4、帧/场图像、I/P/B。裸流（`.m1v`、`.m2v`）、MPEG-PS/VOB、MPEG-TS、AVI 和逐帧封装的 MPEG-2 MXF OP1a 可直接播放和抽帧 | 已实现 MPEG-2 8-bit 4:2:0 逐行仅 I 帧编码（`cmd/encode-mpeg2`，全帧内、无 P/B，输出裸 `.m2v`）；封装器可原样写入已有码流 |
 | H.261 | 已实现 QCIF/CIF、I/P 帧、半像素运动补偿与环路滤波 | 未实现 |
 | H.263 / FLV1（Sorenson Spark） | 已实现基线 H.263 与 FLV1 8-bit 4:2:0（I/P 帧、半像素运动补偿、UMV、modified quant、loop filter；不含 OBMC/4MV、AIC、PB/B 帧） | 未实现 |
 | Cinepak / QTRLE / RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 已实现 Cinepak（v1/v4）、QuickTime Animation（1/2/4/8/16/24/32 bpp）、RPZA、SMC、Microsoft RLE、Microsoft Video 1、TechSmith TSCC/Camtasia（zlib）、QuickTime 8BPS，输出 rgb24；MOV `ctab` 与 AVI BITMAPINFOHEADER 的调色板/位深传入解码器 | 未实现 |
