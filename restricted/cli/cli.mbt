@@ -20,7 +20,7 @@ pub fn run() -> Unit raise {
       println("restricted decode-video-frames INPUT.ogv OUTPUT_PREFIX")
       println("restricted h263-decode-frames INPUT.h263 OUTPUT_PREFIX")
       println("restricted h261-decode-frames INPUT.h261 OUTPUT_PREFIX")
-      println("restricted h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE]")
+      println("restricted h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE [GOP]]")
       println("restricted wmv-decode-frames INPUT.asf OUTPUT_PREFIX")
       println("restricted mov-decode-frames INPUT.mov OUTPUT_PREFIX")
       println("restricted avi-decode-frames INPUT.avi OUTPUT_PREFIX")
@@ -436,13 +436,14 @@ pub fn run() -> Unit raise {
     [_, "h261-encode", input, width, height, output, ..args] => {
       let w = @string.parse_int(width)
       let h = @string.parse_int(height)
-      let qscale = match args[:] {
-        [] => 4
-        [q] => @string.parse_int(q)
-        _ => fail("restricted: expected h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE]")
+      let (qscale, gop) = match args[:] {
+        [] => (4, 1)
+        [q] => (@string.parse_int(q), 1)
+        [q, g] => (@string.parse_int(q), @string.parse_int(g))
+        _ => fail("restricted: expected h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE [GOP]]")
       }
       let data = @fs.read_file_to_bytes(input)
-      let (info, packet) = @media.h261_encode_frames(w, h, qscale, data)
+      let (info, packet) = @media.h261_encode_frames(w, h, qscale, data, gop=gop)
       @fs.write_bytes_to_file(output, packet)
       println(info.stringify())
     }

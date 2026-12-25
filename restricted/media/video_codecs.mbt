@@ -162,18 +162,23 @@ fn h261_decode_all(data : Bytes) -> Array[@h261.H261Frame] raise {
 }
 
 ///|
-/// Encode packed 8-bit yuv420p frames as raw H.261 I pictures (QCIF 176x144
-/// or CIF 352x288). `qscale` is the 1..=31 GQUANT value. Returns the summary
-/// (`format`, `width`, `height`, `pixel_format`, `frame_count`, `qscale`) and
-/// the concatenated elementary-stream packets.
+/// Encode packed 8-bit yuv420p frames as raw H.261 pictures (QCIF 176x144 or
+/// CIF 352x288). `qscale` is the 1..=31 GQUANT value. `gop` (default 1)
+/// selects the I-picture interval; frames between I pictures are zero-motion P
+/// pictures predicted from the reconstructed previous frame. Returns the
+/// summary (`format`, `width`, `height`, `pixel_format`, `picture_type`,
+/// `frame_count`, `qscale`, `gop`) and the concatenated elementary-stream
+/// packets.
 pub fn h261_encode_frames(
   width : Int,
   height : Int,
   qscale : Int,
   data : Bytes,
+  gop~ : Int = 1,
 ) -> (Json, Bytes) raise {
   let enc = @h261enc.H261Encoder::new(width, height)
   enc.set_quantiser_scale(qscale)
+  enc.set_gop_size(gop)
   let ysize = width * height
   let csize = (width / 2) * (height / 2)
   let fsize = ysize + csize * 2
@@ -197,9 +202,10 @@ pub fn h261_encode_frames(
     "width": width,
     "height": height,
     "pixel_format": "yuv420p",
-    "picture_type": "I",
+    "picture_type": if gop == 1 { "I" } else { "I/P" },
     "frame_count": nframes,
     "qscale": qscale,
+    "gop": gop,
   }
   (info, Bytes::from_array(packed))
 }

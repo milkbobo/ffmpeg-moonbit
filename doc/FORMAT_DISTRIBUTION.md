@@ -17,7 +17,7 @@
 | 格式 | 仓库方向 | 公开依据 |
 | --- | --- | --- |
 | MPEG-1 视频 | 解码 | 专利池早已全部到期，无活跃许可计划。 |
-| H.261 | 解码 + 编码 | 1988/1990 年 ITU-T 建议；运动估计相关专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/) 列为 US/EU/JP/其他 FREE）。编码器移植自 FFmpeg `libavcodec/h261enc.c` 与 `h261data.c`（LGPL-2.1-or-later），覆盖 QCIF/CIF 8-bit 4:2:0 帧内 I 编码。 |
+| H.261 | 解码 + 编码 | 1988/1990 年 ITU-T 建议；运动估计相关专利已到期，无活跃许可计划（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/) 列为 US/EU/JP/其他 FREE）。编码器移植自 FFmpeg `libavcodec/h261enc.c` 与 `h261data.c`（LGPL-2.1-or-later），覆盖 QCIF/CIF 8-bit 4:2:0 I/P 编码，P 帧为零运动残差编码与运动补偿跳过宏块。 |
 | H.263 / H.263+ / FLV1（Sorenson Spark） | 解码 | 1996/1998/2002 年标准与 Flash 实现；所逐件核对的视频编码专利已到期，Wattenberg 表列为 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。FLV1 走 H.263 解码核。 |
 | Cinepak / QuickTime Animation（QTRLE）/ RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 解码 | 1990 年代至 2000 年代初 QuickTime/AVI/Windows 旧式帧内、块与 RLE 编码格式，无活跃专利池或授权计划，相关专利已过期；早期格式在 Wattenberg 表列为 FREE（[Wattenberg 表](https://leo.wattenberg.dk/2026/codecs-patents/)）。 |
 | MPEG-4 Part 2 Visual（Simple/Advanced Simple Profile） | 解码 | 最后一组视频编码专利于 2026-07-19 到期，已无活跃许可计划；本实现覆盖 SP/ASP 常用子集（VOL/VOP、I/P/B、量化、预测、MC、B direct），不含 GMC/四分之一像素/数据分区/RVLC/可分级等高级工具。 |
@@ -181,7 +181,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/image_encode/` | 仅编码 | PNG/APNG、QOI、PNM、BMP、PCX、DPX、TGA、Sun Raster、SGI、Radiance HDR、TIFF、GIF、MJPEG（baseline）及 zlib 压缩（**零依赖 `image_decode`**） |
 | `restricted/audio_decode/` | 仅解码 | FLAC、PCM 家族（DVD/Blu-ray LPCM/S302M/DAUD/planar s16be & s16le）、MP1/MP2/MP3、Vorbis、G.711/G.722/G.726/G.723.1、GSM 06.10（含 WAV49）、Speex、MACE、通用 ADPCM & DPCM、ALAC、WavPack、TTA、Shorten、Musepack SV7/SV8、QOA、APE、MLP/TrueHD、DSD/DST、DFPWM、WMA v1/v2/Pro/Lossless/Voice、MSN Siren、SBC/mSBC、**经典 aptX 解码**、RealAudio 14.4/28.8、ATRAC1、ATRAC3、ATRAC3AL 基础层 |
 | `restricted/video_decode/h261`、`h263` | 仅解码 | H.261（QCIF/CIF，loop filter）；H.263 / H.263+ 常用模式与 FLV1（Sorenson Spark）8-bit 4:2:0（半像素 MC、UMV、modified quant、loop filter）；输出 yuv420p |
-| `restricted/video_encode/h261/` | 仅编码 | H.261 QCIF/CIF 8-bit 4:2:0 帧内 I 编码：picture/GOB 头、MBA/MTYPE、8-bit intra DC、run-level AC VLC 与 escape；GQUANT 1..=31，无 P/B 帧、运动估计与环路滤波控制。 |
+| `restricted/video_encode/h261/` | 仅编码 | H.261 QCIF/CIF 8-bit 4:2:0 I/P 编码：picture/GOB 头、MBA/MTYPE、8-bit intra DC、run-level AC VLC 与 escape；P 帧使用零运动矢量，残差宏块（CBP）或零残差运动补偿宏块，基于共享 IDCT 维护重构参考帧；GQUANT 1..=31，GOP 1..=1024，无运动估计、B 帧与环路滤波控制。 |
 | `restricted/video_decode/legacy` | 仅解码 | Cinepak、QTRLE、RPZA、SMC、MSRLE、MSVideo1、TSCC/Camtasia、8BPS 旧式 QuickTime/AVI 解码器；输出统一转 packed RGB24（调色板与位深由构造参数指定；facade 从 MOV `ctab`/depth、AVI BITMAPINFOHEADER 与 Matroska VfW depth 传入，缺失时调色板默认灰度、位深取默认值） |
 | `restricted/video_decode/mpeg4` | 仅解码 | MPEG-4 Part 2 Visual SP/ASP 常用子集：VOL/VOP 头、视频包重同步、I/P/B 帧、MPEG 与 H.263 量化、帧内 DC/AC 预测、16x16/8x8 半像素 MC、B 帧 direct 模式；输出 yuv420p |
 | `restricted/video_decode/dv` | 仅解码 | DV/DVCPRO（DV25/DV50/DV100）全部 9 个 profile，8-bit yuv411p/yuv420p/yuv422p；含 2x4x8 IDCT 与 DV 位流池 |

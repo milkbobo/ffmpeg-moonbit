@@ -1,5 +1,6 @@
 ///|
-/// Tests for the H.261 intra-frame encoder against the in-repo H.261 decoder.
+/// Tests for the H.261 I/P encoder against the in-repo H.261 decoder and
+/// FFmpeg 9.0.2 golden outputs.
 
 ///|
 fn h261e_test_md5(data : Bytes) -> String {
@@ -78,6 +79,31 @@ fn h261e_test_mse(a : Bytes, b : Bytes) -> Double {
     sse += (d * d).to_double()
   }
   sse / a.length().to_double()
+}
+
+///|
+fn h261e_test_concat(packets : Array[Bytes]) -> Bytes {
+  let all : Array[Byte] = []
+  for packet in packets {
+    for b in packet {
+      all.push(b)
+    }
+  }
+  Bytes::from_array(all)
+}
+
+///|
+fn h261e_test_split_planes(
+  data : Bytes,
+  width : Int,
+  height : Int,
+) -> (Bytes, Bytes, Bytes) {
+  let ylen = width * height
+  let clen = (width / 2) * (height / 2)
+  let y = data[0:ylen].to_owned()
+  let u = data[ylen:ylen + clen].to_owned()
+  let v = data[ylen + clen:ylen + clen * 2].to_owned()
+  (y, u, v)
 }
 
 ///|
@@ -188,7 +214,7 @@ test "h261 CIF multi-frame uses incrementing temporal references" {
 }
 
 ///|
-test "h261 encoder validates dimensions, quantiser and planes" {
+test "h261 encoder validates dimensions, quantiser, GOP and planes" {
   try {
     ignore(H261Encoder::new(160, 120))
     fail("expected bad dimensions to raise")
@@ -209,9 +235,136 @@ test "h261 encoder validates dimensions, quantiser and planes" {
     _ => ()
   }
   try {
+    enc.set_gop_size(0)
+    fail("expected bad GOP size to raise")
+  } catch {
+    _ => ()
+  }
+  try {
+    enc.set_gop_size(1025)
+    fail("expected bad GOP size to raise")
+  } catch {
+    _ => ()
+  }
+  try {
     ignore(enc.encode_frame(b"", b"", b""))
     fail("expected bad plane size to raise")
   } catch {
     _ => ()
   }
+}
+
+///|
+test "h261 QCIF GOP=3 zero-motion P frames golden matches FFmpeg 9.0.2" {
+  let enc = H261Encoder::new(176, 144)
+  enc.set_gop_size(3)
+  let packets : Array[Bytes] = []
+  let dec = @h261.H261Decoder::new()
+  let expected_md5 = [
+    "522cda28503b26e2852c6559d78d8ea0",
+    "557f18200ff99d0cdb943caf8918576d",
+    "9e4315fea570d868c290ca6c48629ed4",
+  ]
+  for f in 0..<3 {
+    let (y, u, v) = h261e_test_gen(176, 144, f)
+    let packet = enc.encode_frame(y, u, v)
+    packets.push(packet)
+    let frames = dec.decode(packet)
+    assert_eq(frames.length(), 1)
+    assert_eq(frames[0].pict_type, if f == 0 { 1 } else { 2 })
+    assert_eq(frames[0].keyframe, f == 0)
+    assert_eq(h261e_test_md5(frames[0].data), expected_md5[f])
+    let (dy, du, dv) = h261e_test_split_planes(frames[0].data, 176, 144)
+    assert_true(h261e_test_mse(y, dy) < 30.0)
+    assert_true(h261e_test_mse(u, du) < 15.0)
+    assert_true(h261e_test_mse(v, dv) < 15.0)
+  }
+  assert_eq(dec.error_count(), 0)
+  assert_eq(
+    h261e_test_md5(h261e_test_concat(packets)),
+    "612d066bc7c25f509e8ce093732078aa",
+  )
+}
+
+///|
+test "h261 P frame zero residual uses motion-only macroblocks" {
+  let enc = H261Encoder::new(176, 144)
+  enc.set_gop_size(2)
+  let (y, u, v) = h261e_test_gen(176, 144, 0)
+  let p0 = enc.encode_frame(y, u, v)
+  let dec = @h261.H261Decoder::new()
+  let f0 = dec.decode(p0)
+  assert_eq(f0.length(), 1)
+  let (dy, du, dv) = h261e_test_split_planes(f0[0].data, 176, 144)
+  let p1 = enc.encode_frame(dy, du, dv)
+  // QCIF motion-only P picture: 4-byte picture header, three 26-bit GOB
+  // headers and 99 macroblocks of 12 bits each (MBA 1 bit, MTYPE 9 bits,
+  // two zero 1-bit MVDs), padded to a whole byte.
+  assert_eq(p1.length(), 163)
+  let f1 = dec.decode(p1)
+  assert_eq(f1.length(), 1)
+  assert_eq(dec.error_count(), 0)
+  assert_eq(f1[0].pict_type, 2)
+  assert_false(f1[0].keyframe)
+  assert_eq(h261e_test_md5(f1[0].data), h261e_test_md5(f0[0].data))
+  assert_eq(
+    h261e_test_md5(h261e_test_concat([p0, p1])),
+    "a88432304132badf93c688dffb53e96c",
+  )
+}
+
+///|
+test "h261 QCIF noise P frame golden matches FFmpeg 9.0.2" {
+  let enc = H261Encoder::new(176, 144)
+  enc.set_gop_size(2)
+  let (y0, u0, v0) = h261e_test_gen(176, 144, 0)
+  let p0 = enc.encode_frame(y0, u0, v0)
+  let (y1, u1, v1) = h261e_test_gen_noise(176, 144)
+  let p1 = enc.encode_frame(y1, u1, v1)
+  assert_eq(
+    h261e_test_md5(h261e_test_concat([p0, p1])),
+    "eae6a8beaa51a44d82be21245c2cc880",
+  )
+  let dec = @h261.H261Decoder::new()
+  let f0 = dec.decode(p0)
+  let f1 = dec.decode(p1)
+  assert_eq(f0.length(), 1)
+  assert_eq(f1.length(), 1)
+  assert_eq(dec.error_count(), 0)
+  assert_eq(f1[0].pict_type, 2)
+  assert_eq(
+    h261e_test_md5(f1[0].data),
+    "8b33c3c53b893fdbea0ab22b30e6aeb1",
+  )
+}
+
+///|
+test "h261 CIF GOP=2 zero-motion P frame golden matches FFmpeg 9.0.2" {
+  let enc = H261Encoder::new(352, 288)
+  enc.set_quantiser_scale(6)
+  enc.set_gop_size(2)
+  let (y0, u0, v0) = h261e_test_gen(352, 288, 0)
+  let (y1, u1, v1) = h261e_test_gen(352, 288, 1)
+  let p0 = enc.encode_frame(y0, u0, v0)
+  let p1 = enc.encode_frame(y1, u1, v1)
+  assert_eq(
+    h261e_test_md5(h261e_test_concat([p0, p1])),
+    "408e5f736ccb9d1a40cb6b02ee97d91c",
+  )
+  let dec = @h261.H261Decoder::new()
+  let f0 = dec.decode(p0)
+  let f1 = dec.decode(p1)
+  assert_eq(f0.length(), 1)
+  assert_eq(f1.length(), 1)
+  assert_eq(dec.error_count(), 0)
+  assert_eq(f0[0].pict_type, 1)
+  assert_eq(f1[0].pict_type, 2)
+  assert_eq(
+    h261e_test_md5(f0[0].data),
+    "dc48326b23cd3bc1ade3a823d439c695",
+  )
+  assert_eq(
+    h261e_test_md5(f1[0].data),
+    "4ae4c26875960ca06d4660c436d337bc",
+  )
 }

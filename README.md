@@ -89,7 +89,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | H.264、HEVC（H.265） | 已实现 I/P/B 帧；H.264 支持裸 Annex B（`.h264`/`.264`/`.avc`）探测、按访问单元分包和抽帧 | 已实现，可输出 MP4 |
 | AV1 | 已实现关键帧、帧间帧及 film grain 等工具 | 已实现关键帧、帧间帧、多参考帧、per-SB 64x64/32x32 分割与 NEARMV 栈复用，目标码率控制待实现 |
 | MPEG-1/2 视频 | 已实现 8 位 4:2:0/4:2:2/4:4:4、帧/场图像、I/P/B。裸流（`.m1v`、`.m2v`）、MPEG-PS/VOB、MPEG-TS、AVI 和逐帧封装的 MPEG-2 MXF OP1a 可直接播放和抽帧 | 已实现 MPEG-2 8-bit 4:2:0 逐行 I/P 编码（`cmd/encode-mpeg2 --gop N`，P 帧为零运动矢量、跳宏块和帧内刷新，无 B 帧与运动估计，输出裸 `.m2v`）；封装器可原样写入已有码流 |
-| H.261 | 已实现 QCIF/CIF、I/P 帧、半像素运动补偿与环路滤波 | 已实现 QCIF/CIF 8-bit 4:2:0 帧内 I 编码（`restricted h261-encode`，GQUANT 1..=31，支持 DC 8-bit 编码、run-level AC 与 escape；无 P/B 帧、运动估计与环路滤波控制） |
+| H.261 | 已实现 QCIF/CIF、I/P 帧、半像素运动补偿与环路滤波 | 已实现 QCIF/CIF 8-bit 4:2:0 I/P 编码（`restricted h261-encode`，GQUANT 1..=31，支持 DC 8-bit 编码、run-level AC 与 escape；P 帧为零运动残差编码/运动补偿跳过宏块，支持 `GOP` 指定 I 帧间隔；无运动估计、B 帧与环路滤波控制） |
 | H.263 / FLV1（Sorenson Spark） | 已实现基线 H.263 与 FLV1 8-bit 4:2:0（I/P 帧、半像素运动补偿、UMV、modified quant、loop filter；不含 OBMC/4MV、AIC、PB/B 帧） | 未实现 |
 | Cinepak / QTRLE / RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 已实现 Cinepak（v1/v4）、QuickTime Animation（1/2/4/8/16/24/32 bpp）、RPZA、SMC、Microsoft RLE、Microsoft Video 1、TechSmith TSCC/Camtasia（zlib）、QuickTime 8BPS，输出 rgb24；MOV `ctab` 与 AVI BITMAPINFOHEADER 的调色板/位深传入解码器 | 未实现 |
 | MPEG-4 Part 2 Visual（DivX/Xvid） | 支持常用 SP/ASP I/P/B 帧、MPEG/H.263 量化、帧内 DC/AC 预测、半像素和四分之一像素运动补偿、B 帧 direct、1/3 点 GMC，以及 8/10 位 Studio DPCM/IDCT 子集。数据分区、RVLC、形状编码、可伸缩编码和错误隐藏待补。 | 未实现 |

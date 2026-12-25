@@ -92,6 +92,19 @@ test "video codecs: H.261 facade encodes and decodes QCIF frames" {
   assert_true(dec_info is { "frame_count": Number(m, ..), .. } && m == 1)
   assert_eq(frames.length(), 1)
   assert_eq(frames[0].length(), ysize + csize * 2)
+  let fsize = ysize + csize * 2
+  let raw2 = Bytes::makei(fsize * 2, i => ((i * 7 + i / 176) & 255).to_byte())
+  let (enc_info2, packet2) = h261_encode_frames(176, 144, 4, raw2, gop=2)
+  assert_true(enc_info2 is {
+    "picture_type": String(pt),
+    "gop": Number(g, ..),
+    "frame_count": Number(n2, ..),
+    ..
+  } && pt == "I/P" && g == 2 && n2 == 2)
+  let (_, frames2) = h261_decode_frames(packet2)
+  assert_eq(frames2.length(), 2)
+  assert_eq(frames2[0].length(), fsize)
+  assert_eq(frames2[1].length(), fsize)
   try {
     ignore(h261_encode_frames(176, 144, 4, Bytes::make(10, b'\x00')))
     fail("expected a partial frame to be rejected")
