@@ -6,6 +6,7 @@
 /// external dependency. The decoding strategy follows Mark Adler's `puff`
 /// reference: canonical Huffman tables decoded bit by bit, LZ77 with
 /// overlapping copies, stored/fixed/dynamic blocks.
+/// Copyright (c) 2003 Fabrice Bellard
 ///
 /// Out of scope: preset dictionaries (FDICT is rejected), inflate back-references
 /// beyond 32 KiB, and streaming/incremental output (the caller supplies an
@@ -283,11 +284,11 @@ fn inflate_block(
 }
 
 ///|
-fn inflate_deflate(
+fn inflate_deflate_into(
   bits : InflateBits,
+  out : Array[Byte],
   max_output : Int32,
-) -> Result[Array[Byte], String] {
-  let out : Array[Byte] = []
+) -> Result[Unit, String] {
   let mut last_block = false
   while !last_block {
     last_block = ib_read(bits, 1) == 1
@@ -321,7 +322,43 @@ fn inflate_deflate(
       return Err("inflate: reserved block type")
     }
   }
-  Ok(out)
+  Ok(())
+}
+
+///|
+fn inflate_deflate(
+  bits : InflateBits,
+  max_output : Int32,
+) -> Result[Array[Byte], String] {
+  let out : Array[Byte] = []
+  match inflate_deflate_into(bits, out, max_output) {
+    Ok(_) => Ok(out)
+    Err(e) => Err(e)
+  }
+}
+
+///|
+/// Decompress a raw DEFLATE stream whose back-references may also reach into
+/// `history` (the previous 32 KiB window). Used by Flash Screen Video v2 blocks
+/// primed against the keyframe block. Returns only newly produced bytes.
+pub fn inflate_deflate_raw_history(
+  data : Bytes,
+  max_output : Int32,
+  history : Bytes,
+) -> Result[Bytes, String] {
+  if max_output < 0 || history.length() > 32768 {
+    return Err("inflate: invalid history window")
+  }
+  let out : Array[Byte] = []
+  for b in history {
+    out.push(b)
+  }
+  let history_len = out.length()
+  let bits : InflateBits = { data, bitpos: 0, }
+  match inflate_deflate_into(bits, out, history_len + max_output) {
+    Ok(_) => Ok(Bytes::from_array(out[history_len:]))
+    Err(e) => Err(e)
+  }
 }
 
 ///|

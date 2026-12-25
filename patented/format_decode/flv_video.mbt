@@ -5,7 +5,7 @@
 ///|
 /// Header of a video tag that carries coded data.
 pub struct FlvVideoHead {
-  /// "h264", "hevc", "av1" or "vp9".
+  /// "h264", "hevc", "av1", "vp9", "flv1", "flashsv" or "flashsv2".
   codec : String
   /// 0 sequence start, 1 coded frames, 2 sequence end, 3 coded frames without
   /// composition time.
@@ -56,11 +56,15 @@ pub fn flv_video_head(
     "vp9"
   } else if !enhanced && legacy_id == 2 {
     "flv1"
+  } else if !enhanced && legacy_id == 3 {
+    "flashsv"
+  } else if !enhanced && legacy_id == 6 {
+    "flashsv2"
   } else {
     return Err("flv: unsupported video codec")
   }
   let keyframe = (flags & 0x70) == 0x10
-  if codec == "flv1" {
+  if codec == "flv1" || codec == "flashsv" || codec == "flashsv2" {
     return Ok(Some({ codec, pkt_type: 1, pos: body + 1, keyframe, has_cts: false }))
   }
   let h26x_like = codec == "h264" || codec == "hevc"

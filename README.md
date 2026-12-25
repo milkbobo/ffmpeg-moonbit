@@ -97,6 +97,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | Ut Video | 支持经典 8-bit（`ULY0`/`ULH0`/`ULY2`/`ULH2`/`ULY4`/`ULH4`/`ULRG`/`ULRA`）、Pro 10-bit（`UQY0`/`UQY2`/`UQRG`/`UQRA`）与打包 8-bit（`UMY2`/`UMH2`/`UMY4`/`UMH4`/`UMRG`/`UMRA`）解码，覆盖 none/left/gradient/median 预测、逐行/隔行恢复与 RGB 平面去相关；AVI 经统一 `MediaFile::open` 与受限 `decodeAviFrames` 播放。 | 未实现 |
 | HuffYUV / FFVH | 支持 `HFYU`（HuffYUV）与 `FFVH`（FFmpeg HuffYUV）v0–v3 解码：经典 12/16/24/32 bpp，8–16 bit 平面 YUV/Gray/RGB/Alpha（按 FFmpeg 9.0.3 像素格式映射），LEFT/PLANE/MEDIAN 预测、逐行/隔行恢复与 context 动态 Huffman 表。AVI 经统一 `MediaFile::open` 与受限 `decodeAviFrames` 播放。 | 未实现 |
 | Apple ProRes | 支持标准 ProRes（`apco`/`apcs`/`apcn`/`apch`/`ap4h`/`ap4x`）解码：10/12-bit 4:2:2/4:4:4、8/16-bit alpha、逐行与隔行，MOV 经完整版 `MediaFile::open` 播放。位于 `patented/prores_decode`，不进入受限快照；不含 ProRes RAW 与编码器。 | 未实现 |
+| Flash Screen Video（FlashSV v1/v2） | 支持 FLV 视频轨 FlashSV v1（codec id 3）与 FlashSV v2（codec id 6）解码，输出 `bgr24`：v1 块 zlib、v2 块差分、默认调色板/15-bit hybrid 以及 keyframe 块历史字典 `zlibprime_prev`，经统一 `MediaFile::open` 播放。不含 `zlibprime_curr`、自定义调色板与编码器。 | 未实现 |
 | DV / DVCPRO（DV25/DV50/DV100） | 已实现 FFmpeg 全部 9 个 DV profile：8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与跨块/跨宏块 DV 位流池；错误隐藏重试未实现 | 未实现 |
 | Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，支持 Ogg/Theora 视频解复用、播放、Ogg 封装写入（`OggTheoraMuxer`）与 `MediaFile::seek` 关键帧定位；同一 Ogg 文件内的 Theora 视频与 Vorbis/Opus/FLAC/Speex 音频可多流播放（`Source::OggAv`，按时间戳合并音视频包、分别定位视频关键帧与音频包）；未实现 VP4 与 10-bit Theora | 未实现 |
 | MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 已实现 8-bit 4:2:0 I/P、DC/AC 预测、半像素与 WMV2 mspel 运动补偿、WMV2 8x4/4x8 ABT 与可选环路滤波；支持 AVI/MOV/Matroska 标签与 Matroska VfW extradata，未实现 WMV2 IntraX8 | 未实现 |
@@ -134,7 +135,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | ATRAC1 | 支持原生 `.aea`（MD STUDIO）解复用与 1–8 声道解码（32/128/256 点逆 MDCT 与 QMF 合成）；FATE `test_tones_small.aea` 与 `chirp_tone_10-16000.aea` 的 s16 输出与 FFmpeg 9.0.3 参考最大相差 1 LSB | 未实现 |
 | ATRAC3 | 支持 WAV/AT3、未加密 OMA 和 RealMedia 解码，含独立声道与联合立体声。每帧每声道输出 1024 个样本 | 未实现 |
 | FLV 音轨 | 支持传统 FLV 的 AAC-LC、MP3、Nellymoser、8/16 位 PCM、G.711 和 Flash ADPCM，以及单音轨 Enhanced FLV 的 AAC-LC、MP3、Opus、FLAC、AC-3 和 E-AC-3 | 支持纯音频 Flash ADPCM、AAC-LC、Nellymoser 和 Enhanced FLV FLAC |
-| FLV 视频轨 | 支持音视频 FLV 解复用：传统 H.264 与 Enhanced FLV 的 `avc1` / `hvc1` / `av01` / `vp09`，含 AAC 等音轨，经统一 `MediaFile::open` 播放；包边界、时间戳与 FFmpeg 9.0.3 的 `ffprobe` 逐包一致 | 支持 H.264 或 HEVC 视频轨加 AAC-LC 音轨的 FLV 封装（`FlvAvMuxer`），把 FFmpeg 生成的文件解复用后重写，输出逐字节一致；也支持 H.264/HEVC + AAC/MP3 的 FLV 换封装为 MP4（`av_flv_to_mp4`） |
+| FLV 视频轨 | 支持音视频 FLV 解复用：传统 FLV 的 FlashSV v1/v2 与 H.264，以及 Enhanced FLV 的 `avc1` / `hvc1` / `av01` / `vp09`，含 AAC 等音轨，经统一 `MediaFile::open` 播放；包边界、时间戳与 FFmpeg 9.0.3 的 `ffprobe` 逐包一致 | 支持 H.264 或 HEVC 视频轨加 AAC-LC 音轨的 FLV 封装（`FlvAvMuxer`），把 FFmpeg 生成的文件解复用后重写，输出逐字节一致；也支持 H.264/HEVC + AAC/MP3 的 FLV 换封装为 MP4（`av_flv_to_mp4`） |
 | Flash ADPCM | 支持 FLV 和 WAV（标签 `0x5346`）中的 2/3/4/5 位单声道及立体声音轨 | 支持写入单声道和立体声 4 位 Flash ADPCM FLV |
 | WAV ADPCM | 支持 IMA WAV、Microsoft、Yamaha、Dialogic OKI 及单声道和立体声 Creative ADPCM（标签 `0x0200`） | 支持单声道和立体声 IMA WAV、Microsoft 和 Yamaha ADPCM |
 | Duck IMA ADPCM | 支持 WAV 中的立体声 DK3（`0x0062`）及单声道和立体声 DK4（`0x0061`） | 未实现 |

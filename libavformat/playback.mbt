@@ -7677,6 +7677,7 @@ pub(all) enum VideoDec {
   Ffv1(@ffv1.Ffv1Decoder)
   Utvideo(@utvideo.UtVideoDecoder)
   Huffyuv(@huffyuv.HuffyuvDecoder)
+  Flashsv(@flashsv.FlashSVDecoder)
   Prores(@prores.ProresDecoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
@@ -7824,6 +7825,15 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
         height: info.height,
         pending: [],
       }
+    "flashsv" | "flashsv2" => {
+      let ver = if info.codec_id == "flashsv2" { 2 } else { 1 }
+      {
+        dec: Flashsv(@flashsv.FlashSVDecoder::new(ver~)),
+        width: info.width,
+        height: info.height,
+        pending: [],
+      }
+    }
     "cinepak" => {
       let dec = if info.bits_per_coded_sample == 8 {
         @legacy.CinepakDecoder::new_palette(
@@ -8703,6 +8713,11 @@ pub fn VideoDecoder::decode(
      }
      frames
    }
+   Flashsv(dec) =>
+     match dec.decode(pkt.data, keyframe=pkt.keyframe) {
+       Ok(f) => [{ data: Raw(playback_flashsv_frame(f)) }]
+       Err(e) => raise DecodeError(e)
+     }
    Prores(dec) =>
       match dec.decode(pkt.data) {
         Ok(frames) => {
@@ -8787,6 +8802,20 @@ fn playback_huffyuv_frame(f : @huffyuv.HuffyuvFrame) -> RawVideoFrame {
     log2_chroma_w: f.log2_chroma_w,
     log2_chroma_h: f.log2_chroma_h,
     has_chroma: f.has_chroma,
+    data: f.data,
+  }
+}
+
+///|
+fn playback_flashsv_frame(f : @flashsv.FlashSVFrame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: "bgr24",
+    bit_depth: 8,
+    log2_chroma_w: 0,
+    log2_chroma_h: 0,
+    has_chroma: false,
     data: f.data,
   }
 }

@@ -28,6 +28,7 @@
 | FFV1 | 解码 + 编码 | [RFC 9043](https://www.rfc-editor.org/rfc/rfc9043) 定义的无损视频编码，另支持实验性 v4 的浮点重映射、RGGB Bayer 和两遍范围编码。 |
 | Ut Video | 解码 | Ut Video 无损视频格式（FFmpeg 上游实现为 LGPL-2.1-or-later，Copyright (c) 2011 Konstantin Shishkov）；本仓库从 FFmpeg 9.0.3 移植其解码器（`utvideodec.c`/`utvideodsp.c`/`lossless_videodsp.c`）并沿用同一许可，覆盖经典 8-bit、Pro 10-bit、打包 8-bit 与 AVI 封装读取；无编码器。 |
 | HuffYUV / FFVH | 解码 | HuffYUV（`HFYU`）与 FFmpeg HuffYUV（`FFVH`）无损视频格式（FFmpeg 上游实现为 LGPL-2.1-or-later，Copyright (c) 2002-2014 Michael Niedermayer）；本仓库从 FFmpeg 9.0.3 移植其解码器（`huffyuvdec.c`/`huffyuv.c`/`huffyuvdsp.c`/`lossless_videodsp.c`）并沿用同一许可，覆盖 v0–v3 经典 12/16/24/32 bpp、8–16 bit 平面 YUV/Gray/RGB/Alpha、LEFT/PLANE/MEDIAN 预测、逐行/隔行与 context 动态表及 AVI 封装读取；无编码器。 |
+| Flash Screen Video v1/v2 | 解码 | 2004–2006 年 Macromedia Flash Video 屏幕录制视频编码（FLV codec id 3/6）；FFmpeg 上游 `flashsv.c` 为 LGPL-2.1-or-later（Copyright (C) 2004 Alex Beregszaszi, Copyright (C) 2006 Benjamin Larsson），本仓库移植其解码器（含默认 128 色调色板与 hybrid 模式）并沿用同一许可；基于 zlib/deflate 与块差分，无活跃专利池或授权计划。 |
 | JPEG / MJPEG（baseline） | 解码 + 编码 | 基础 JPEG 专利在 1990 年代到期；编码器为原创实现。 |
 | JPEG-LS | 解码 | HP 的核心专利已到期。 |
 | GIF | 解码 + 编码 | LZW 专利 2003–2004 年到期。 |
@@ -189,6 +190,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `restricted/video_decode/ffv1` | 仅视频解码 | FFV1 版本 0/1/2/3/4，整数 YUV/RGB、v4 浮点重映射和 RGGB Bayer，逐切片 CRC 与损伤区域复制。 |
 | `restricted/video_decode/utvideo` | 仅视频解码 | Ut Video 解码器（FFmpeg 9.0.3 `utvideodec.c`/`utvideodsp.c`/`lossless_videodsp.c` 移植，LGPL-2.1-or-later）：经典 8-bit（`ULY*`/`ULH*`/`ULRG`/`ULRA`）、Pro 10-bit（`UQ*`）、打包 8-bit（`UM*`），none/left/gradient/median 预测、逐行/隔行恢复与 RGB 平面去相关；输出 yuv420p/yuv422p/yuv444p/gbrp/gbrap 及 10-bit 对应格式。 |
 | `restricted/video_decode/huffyuv` | 仅视频解码 | HuffYUV/FFVH 解码器（FFmpeg 9.0.3 `huffyuvdec.c`/`huffyuv.c`/`huffyuvdsp.c`/`lossless_videodsp.c` 移植，LGPL-2.1-or-later）：v0–v3 经典 12/16/24/32 bpp、8–16 bit 平面 YUV/Gray/RGB/Alpha（`yuv420p`/`yuv422p`/`yuv444p`/`yuv411p`/`yuv440p`/`yuv410p`、`gray`/`gray16le`、`gbrp*`/`gbrap`、`yuva*`、`bgr0`/`bgra` 等），LEFT/PLANE/MEDIAN 预测、逐行/隔行恢复与 context 动态 Huffman 表。 |
+| `restricted/video_decode/flashsv` | 仅视频解码 | Flash Screen Video v1/v2 解码器（FFmpeg 9.0.3 `flashsv.c` 移植，LGPL-2.1-or-later），输出 `bgr24`：v1 块 zlib，v2 块差分、默认 128 色调色板/15-bit hybrid、keyframe 块历史字典 `zlibprime_prev`；拒绝 `zlibprime_curr`、自定义调色板与 iframe 标志；由完整树接入 FLV 播放。 |
 | `restricted/audio_encode/` | 仅编码 | FLAC、PCM 家族（S302M/Blu-ray LPCM/DAUD）、MP2/MP3、Vorbis、G.711/G.722/G.726、GSM 06.10、通用 ADPCM/RoQ DPCM、ALAC、WavPack、TTA、QOA、DFPWM、WMA v1/v2、SBC/mSBC、**经典 aptX 编码**（**零依赖 `audio_decode`**） |
 | `restricted/video_encode/ffv1/` | 仅编码 | FFV1 版本 1/3/4，整数 YUV/RGB、v4 浮点重映射和 RGGB Bayer、两遍范围编码与逐切片 CRC。 |
 | `restricted/wav_decode/`、`wav_encode/` | 读 / 写分离 | RIFF/WAVE 整数 PCM（8/16/24/32 位） |
@@ -223,7 +225,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、**H.264 SPS/PPS 与 HEVC VPS/SPS/PPS 参数集解析及 avcC/hvcC extradata 入口**、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用；容器读取包可直接依赖而不拉入编解码器 |
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
 | `patented/format_shared/` | 容器双向公共件 | HLS ByteRange / AES-128 / IV 公共件 | 供流媒体读/写共用 |
-| `patented/format_decode/` | 仅解复用 / 读取 | **HLS**、**MPEG-DASH**（MPD/XML/分片）、**DTS-HD**、**MPEG-PS/VOB 与 MPEG-TS**、**AAC ADTS 与 LOAS/LATM**、FLV 的 H.264/HEVC/AV1/VP9 视频标签、H.264/HEVC 裸流探测、H.264/HEVC 容器参数桥接（首个 SPS 的 profile/尺寸/帧率/SAR）、CENC 读取侧样本解密（`cenc`/`cbc1`/`cens`/`cbcs`） | MPEG-PS 与 TS 归入项目的 MPEG-2 Systems 保守分发范围。FLV 视频标签随所载编码归类 |
+| `patented/format_decode/` | 仅解复用 / 读取 | **HLS**、**MPEG-DASH**（MPD/XML/分片）、**DTS-HD**、**MPEG-PS/VOB 与 MPEG-TS**、**AAC ADTS 与 LOAS/LATM**、FLV 的 H.264/HEVC/AV1/VP9 与 FlashSV v1/v2 视频标签、H.264/HEVC 裸流探测、H.264/HEVC 容器参数桥接（首个 SPS 的 profile/尺寸/帧率/SAR）、CENC 读取侧样本解密（`cenc`/`cbc1`/`cens`/`cbcs`） | MPEG-PS 与 TS 归入项目的 MPEG-2 Systems 保守分发范围。FLV 视频标签随所载编码归类 |
 | `patented/format_encode/` | 仅复用 / 写入 | **HLS**、**MPEG-DASH**、**MPEG-PS/VOB 与 MPEG-TS**、**AAC ADTS、LOAS/LATM 与 CAF**、AAC 专用 MP4 sample entry、**H.264/HEVC/AV1/VP9 MP4/MKV/WebM 专属复用**、H.264/HEVC/AAC 专用 FLV、Matroska A/V 组合轨的默认 AAC CodecPrivate（**零依赖 `format_decode`**） | 与 `format_decode` 互不依赖 |
 | `patented/*_v128/`、`av1_mc_core/` | SIMD / 核心子包 | AAC/HE-AAC、VP9、AV1、HEVC、H.264 的 21 个 SIMD/核心子包 | 分别跟随各自编解码包 |
 | `libavcodec/`（根包） | 纯兼容门面 | 仅保留 `still_image/`、`pending_exports.mbt`、`patented_exports.mbt`、`aptx.mbt` 分发与黑盒回归测试（及已下线的 `x264/` 桩） | 无未归类编解码本体 |

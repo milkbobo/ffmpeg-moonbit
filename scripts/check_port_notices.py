@@ -1312,6 +1312,13 @@ CHECKS = {
         "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
         "LGPL-2.1-or-later",
     ],
+    "restricted/video_decode/flashsv/flashsv_decode.mbt": [
+        "libavcodec/flashsv.c",
+        "Copyright (C) 2004 Alex Beregszaszi",
+        "Copyright (C) 2006 Benjamin Larsson",
+        "LGPL-2.1-or-later",
+        "Distributed without warranty",
+    ],
     "patented/prores_decode/prores_decode.mbt": [
         "libavcodec/proresdec.c",
         "libavcodec/proresdec.h",

@@ -665,6 +665,10 @@ restricted/video_decode/ffv1/ffv1_frame.mbt
 restricted/video_decode/ffv1/ffv1_rac.mbt
 restricted/video_decode/ffv1/ffv1_remap.mbt
 restricted/video_decode/ffv1/moon.pkg
+restricted/video_decode/flashsv/flashsv_decode.mbt
+restricted/video_decode/flashsv/flashsv_fixtures_wbtest.mbt
+restricted/video_decode/flashsv/flashsv_wbtest.mbt
+restricted/video_decode/flashsv/moon.pkg
 restricted/video_decode/h261/h261.mbt
 restricted/video_decode/h261/h261_wbtest.mbt
 restricted/video_decode/h261/moon.pkg

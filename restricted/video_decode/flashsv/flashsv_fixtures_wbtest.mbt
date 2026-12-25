@@ -1,0 +1,155 @@
+///|
+/// Real Flash Screen Video samples generated with FFmpeg 9.0.2:
+/// `-f lavfi -i "testsrc2=size=48x32:rate=5:duration=0.8" -pix_fmt bgr24
+/// -c:v flashsv|flashsv2`. Each packet is the FLV video payload (header after
+/// the one-byte FLV video flags), and the MD5s are FFmpeg's decoded rawvideo
+/// bgr24 output for the four frames.
+
+///|
+let test1_packets : Array[(Bool, String)] = [
+  (true, "MDAwIAHFeJztlz1LQlEYx/8foFoapAQd0kCHg8EtWrpDg7hEEOVWEjQogfkB7HaTuOILtaRO4uDYGELQ7qZDo+KSIE4Xv4AW12Ny7tugRRkc+A2H5z734cd5zjn3XGAIDdGIKTBhb88S23SbF0QRloxluA+fH75++P7i5w8/D/n3gn9Pf+2+cQAcuOWBWx44c21nro2tjSk04lB6DqWHnRMNWns8XsL6EtZpFToWUl0h1SWSSiR1BYdTaMSfafkzrVXBsyp4qAkdG3wubt/c8gC4xFrMmWuHqwUqE64WNL21GDYVh9ILFmusT7BYK2efWJ9y9klIdYEjIEEkNZ9sUJl8skEkFUjAdeXPtKTKA+sjVR50PjcjDfZ+SCMU9n5IIzY+9CnbL7YO269J5k/7GPo1t4+xXxOf0335fbf0Am9Q5+MN7pZeyH0TJK7zMa3nrzrb0XT97LoDRHR1EDm77hw/PsMXYn0s1vOC+szYLxIn981oug5sf6df8IU0yQXzoUkiXCJcyxAe714Dch84n2G/m/o1336nGHyWIQTkfkDuz3AeWvnMcR6afVj+6v+U+/zH+TGDEawZDi2xTcfIko8PWLJoPp8Ed7QR"),
+  (true, "MDAwIAHOeJztl79LAmEYx79/QLY0SAo6lIEOh8EVLt7QIC4SRLmlBA1KUP4Bel0Shj/QJXUSB0fHEIT2thwalZYEcRL/AS2uV+W9u1cSizJ44TM8PPfew4f3ed/33gNGUJH0GBITvF4mc4fPeUGSwORThvvw+eHrh+8vfv7w85B/L/j39NfuGwEgYFeGdmVozXas2Q52t2aQjDnVM6d62D9RIbU/4zVY1mAhVUgsJrtisivIA0EerONwBsm40m1Xur0hbm+I28SExDqf85sXuzIELrAZtWY7wVqRyARrRVVvM4qdlDnV85UatI+v1Khk6rRPJVMXk13gCIgJ8iAXfyYyufizIA+AGGxXrnRbrhZoH7la0Phcj1Xo+yHJEOj7IcnM8SFP6X7Rdeh+TUb+tI+uX0v76Ps18Tk9UN485SYcPo2Pw+cpN4V8C8Klxsewnqd19iJ3T6HEKxDW1EE4lHg9vn+A00/7MNbzyvhIsEmwTedZjenMF/0SLoV8K3L3BOx9p19w+lXJFfYxQby/fXQrfeAMOHMr/YX2u6Ffy+13Y79MEE0Q3Up/xkLnIctnifPQ6GPkr/5Puc//mh8GY7AZjZjMHY4xk/d3MFk1nw8uDKiN"),
+  (true, "MDAwIAHReJztlz9Lw0AYh38fwLg4FC3YwT/QDkeFU1zMWAQpgqijpcVBEdQPoDGGEqmVurR1Kg6OjiII7t106NjiVCidSr9Aq8Sr4ZJcqFTRDAfPcLy9vjzkd3e5AD1YqG48hQErK0J8p/v8QVUh5FNG+sjnI9eP3F/y/JHnoXxfyPfpn903kkAyoncjejecb4TzDSzM2LBKyGyFzBaWtixY78/xGKbGMMW6sDE1mtRoEq1DtM441m1YJZarx3L1CTo7QWeZCRu7fHbPaxG9Cxxgcj+cb2zflZjM9l3J0pvcx7wZMluJ8iPvkyg/Vi7veZ/K5T01msAGcEy0ztXJC5O5OnkhWgc4xvRRLFfXbq95H+322uFz1rfg74eswuDvh6zi48N+5fPi+/B5DWb+to8rr5F93HkNfNYyRi1j1IA1h89cYvnmiRReQQ4dPp71/NVnce+iunP6BqQcfZDaOX3bLD4gusr7CNZzIH1UTNt8Ky9ySAqvexdVYPEneSG6akkG2EcBLWaf43obSAPpuN4uZp8V0CH73ZPXaPvdm5cCqoDG9bYNqww5D0U+I5yHXh8+KUdq//R9GjQf+f3u/3w89CGm1xPiOx19Ie/vEBI0nw8gVaXn"),
+  (true, "MDAwIAHFeJztl71qAkEURr8HMGksRAUtYgJaLAbWkEZLEUQCIbFUlBRKwPgAum4WUfxBGzWVWFhaBiFgb6eFpWIliNXiC6hBR82qu0WMBIuBUwyXmcth78ydWWCGJY59DgJr7HZZFKcrLHA4IMtKhvrQ70P3Dz1ftP/QfkjvC3qf/tt7wwN4jPzUyE/1uYE+N8Dt1RYS0aTGmtQYd89LSO7VWAWdCjqShYxZYcQKI4YTGU68xMMWErFk+pZMX82a1KyJmJDxns/Le8/IT4FXaMP63MBbLxMZb7281NOGcZPSpMbOSlPq46w0q9mG1KeabbDCCHgEogwn5mMdIpOPdRhOBKIwvFkyfa5WlPpwteKOT2KOxNwBwxYSWSN9H5KIgs8mz0+9pHmk9VrPPLXPXr2O9tmvF1kCd1DoBYUe4N7xuXbef3wxhS6YyI7PwX7e5LGF0m1ffAj4d/LA74sPn0qfMLukPjL7+Sx9fl0vJsIUuqF0G7D9pV4wu5aS5+yzOu9WfgIEgICVn5SSrQuwF2BLyZbieT+o13HnXakfWvnJFiJDUOyHcj5H9EP6P0j/l093vx8whzyzmSyK0zGXZbGALOfm8w3knaUL"),
+]
+let test1_hashes : Array[String] = [
+  "59352c537ac356bf30d3cc77362b38d6",
+  "536d6fc9311db4e14a10a21ef7827fb5",
+  "a862b27c72b29f2f2e9f83e30eea8490",
+  "9d974a562b3f4322af25606c351a3c4e",
+]
+
+///|
+let test2_packets : Array[(Bool, String)] = [
+  (true, "MDAwIAABThB42u2TP27CMBTG80eyq7SoUdWlSxksn4CZGcQpWDJzhRwgQw7AkCFDD8DAwIAYOAJDhihCMpWKsISlMERCKg/blAy0KW2n5vuk+Dmyf9YnPzsOOupWaZiV7SoNcdn+a9lOzak5NafmXMGJjdgo7MLmhJNwKg21sITleUDzvMAMTNeFr0AC5SxnsSkNNaechrNwBkQYJfXtrrDxqM9JG4htTkb9qS+spCuZSXfRktBFS6AXY2zkjG0BybY5GxuHnXQ+0ND5AKD7bJ9BaBjBMjhUJST8kNn1Qp0d6m8AVe4qPJka5ljcpJ3I10sjP+2sqKeZ+naOJy8bm/WJiTfrpBdHGqmv54+Qn6Re0WUDVUkdR0nvt3mT5qQZ4ACj9GGHLrePzlyle8AnLNodfLnVP7hft/o5V/unD/I/8s59r/Sk9KhElJ6Vrt33DopWW5I="),
+  (false, "MDAwIAAAOhUWCuPiArkalOBgPqBOJqCdqZCMwP6NjSr5AGomOBeAIHVyAcRUzHRBfrU00syDAOJTMWnqAYzYq4s="),
+  (false, "MDAwIAAASxUUDIMlV1Dx9IpnCQM1sxQtzISFMzWzKrXNhGRV9m9Amo3ynAqp2r5BIRsb5XkUZCJymoWlW0oqTWqbN7gaBRBAfJ4iTT0AhaQKtw=="),
+  (false, "MDAwIAAAUBUSDoMlV5j7qVqSEDCUrNIEVI6+4lnCQM28TwszCfidrDKF2maC/A0sVNi/AQsXNiCmsEyBVZ7f2CAQBCgrTUabK4TMgQDicztp6gFLFWhE"),
+]
+let test2_hashes : Array[String] = [
+  "e22b3e3fb77793dad50d59ee6eaa76a5",
+  "df47f3f53e902d5ab4e2028a572f050e",
+  "f981dc044419b707ba060fb908e62dee",
+  "811f13692941e0e522e9eea91a880c7a",
+]
+
+///|
+fn fsv_test_md5(data : Bytes) -> String {
+  let ctx = @shared.av_md5_alloc()
+  @shared.av_md5_init(ctx)
+  @shared.av_md5_update(ctx, data, data.length())
+  let digest = FixedArray::make(16, b'\x00')
+  @shared.av_md5_final(ctx, digest)
+  let hex = "0123456789abcdef"
+  let sb = StringBuilder()
+  for i in 0..<16 {
+    let b = digest[i].to_int() & 0xFF
+    match hex.get_char((b >> 4) & 15) {
+      Some(c) => sb.write_char(c)
+      None => ()
+    }
+    match hex.get_char(b & 15) {
+      Some(c) => sb.write_char(c)
+      None => ()
+    }
+  }
+  sb.to_string()
+}
+
+///|
+test "flashsv v1 real FLV packets match FFmpeg" {
+  let dec = FlashSVDecoder::new(ver=1)
+  for i in 0..<test1_packets.length() {
+    let (_key, b64) = test1_packets[i]
+    let pkt : Bytes = @base64.decode(b64) catch { _ => b"" }
+    let frame = match dec.decode(pkt, keyframe=true) {
+      Ok(f) => f
+      Err(e) => fail(e)
+    }
+    assert_eq(frame.width, 48)
+    assert_eq(frame.height, 32)
+    assert_eq(fsv_test_md5(frame.data), test1_hashes[i])
+  }
+}
+
+///|
+test "flashsv v2 real FLV packets match FFmpeg" {
+  let dec = FlashSVDecoder::new(ver=2)
+  for i in 0..<test2_packets.length() {
+    let (key, b64) = test2_packets[i]
+    let pkt : Bytes = @base64.decode(b64) catch { _ => b"" }
+    let frame = match dec.decode(pkt, keyframe=key) {
+      Ok(f) => f
+      Err(e) => fail(e)
+    }
+    assert_eq(frame.width, 48)
+    assert_eq(frame.height, 32)
+    assert_eq(fsv_test_md5(frame.data), test2_hashes[i])
+  }
+}
+///|
+let multi_flashsv_packets : Array[(Bool, String)] = [
+  (true, "MGQwRgL4eJztmNFrUlEYwD/GCGYzX1Y2L2pzm7HFTN3dJsN7fAnpYQgZRcQgCoKtlm9Bb8ltu4KXhLGaEI2CRS97jMEgeinwJfChp0j2NBBB9idsxHeO2blubiqYXTnye9Bz5PN3v/ud75wrwAG0wCE0x8FBUzQeuBV54S/yL+pHrF/Rf0T/NPP+lTzxJfxF/kX9iPUr+o/on2L/EvuvOD+I85s4f3bT+Vn8/ybyL+rHvM/v/9P6Jc3R5NdBUZrilHgXkIgNEf5tz/8ExYsoLsRk+TeV/4wCMwoQgkSmEeHfvvy7CbgJjFGuhhFz5d9c/n0E+gjYKBcVRPi3Mf/KWYT0AuntIdBDk2+m/JvSX6IMIMK/3flXAkh4DFGGEHPl31z+MmU2jCghSof8Oa2u9XdGkBGCTFA65X9iWrvE/wxBrApyntIh/4aef7vV3xIDS8yp7jvVfUktS2oZ3DeRy4h9pYRoRbtWhKkbCPOfvEZREOY/KcOkLKV3q0BwiOKBoMetF9x6wZNGYPoWwo7T7D2FufWDox8csrpXhY3w4zX+86nvTnUfLE/B9kxSy/HMV+YfW/1iXynBpRcwsmzXitezn3j/uTdbc28/8v7xd+9RW0rA4JKU3r3zYY35z2+uufUCOB6B47EnXYiub/P+0fVtNlL130hvUck4QFxW9zbSW0yeG+f8nx8ifP2wEQZfP2yknn9l9m/9GOLwjzD8yBF/NmuoFi7OMfXTqn9t/bTqX1M/LfqfezCr/QqlfsLAQ8Pvep8E9R/+l3m4smTwP7p+2exoNJTdCWV3YDRqiONL+DJ5XyYPvsQxV8St38osTC2kcgupHMCUIQ4d70L/Zutn/F5wNRdc+wbjdyu3mc3yN76R+uGu65/Wf0f92QcCLgIuK8ivlj/7kyWA+w31z3qbSmD49uZrSS/A4CIMLkr6nz5JOwxuH14NvJpdKxr655H6aaR/1vhbQfYnS/5kqaH9q74/BIYlvVCF7y0sQiUOv38d53/q/vUbF35HCAIVeJztljFIG2EUx3+FCEJDKCaTDRkkSBLIDeE6SPjuViej4uSga6fGSRD0hAwpKWIWoS5F9+IkODt1qptTQAhkFDK53nfF71oJTb5rUhObKwe/6R28H/zz3vsiQf7CRY6E5zEST6LIFWUYzUa0X9HdiO5h9KZEb+VY/m9s4m3ilZFlZFoRRtcV8gr5WbGHu4cbRpfHvcf9A/IBeasIo8uj6dGUXEguPL4rwugquZQka5I1l6pLNbwud1ZBUvE/uKxZHnmlIKZ4rZizmLN5q1iwWRDkBXmLkmLJYqmMXcY2sUysoiKLyCIy2BnsFCKFiGPFsWYQM4jINc0ZWha/E0JXb8+kmU2a2UKj9YRfmZDLOWsWGi0yVTLVQqPlnDX/2iUQAjEgJQWHkkM5oDJlLr9zP8Eu8ssbJ5cbJ5fkl6fBpes8qmuYDCfu4pHhLcGuP8z8uF2Dd1lZ+l3F4puBDOPS8k9dOkt4XcGWcLnMWsesdWKLRmzR8LuRXlk9vl49via94lf8r7l6O1dvG07XcLoJKgkqutnW1WHdrHV2T8+DXbun57l6m9QH2DGc7tH+je8auLPaXVbp+TdEl5v/tTe9n9dVc4u0N+oFXe8/foN3w7hge+vgbuvgDrZ7e/a/Hbr6S7qCM+xNbNK/13hdqJn/8ulrnHnd25GgcrR/Yzhd2HnOzPu7HGc+2JWg4m/xc3b5B8V0u98AS3ic+8dQ/4+h3o5BDg0xyNqDkIodCOmCEQMSQuURRra2JCHiDf43XN2PX9+o+6ka/piIgeEvPvSPgTT09y9J6B8JZg9t9wMAOQUB8AAseJyzY2CwgyFbBluSkJ0dA2lo1C6Kw/AfAwL9ZfhHEvr/n4EkRE+7AK57yHE="),
+  (false, "MGQwRgLgeJztmL9LG2EYx79DhxYSrBAq8WgzpJHStCGB80el91o6ZFBTQrDSpYPSQREyly69RhtbLVKKxqV2ySK4dBEE6Vakk5SsbhWCwSX/QNLyvK+e75m0mgs2XnjDZ3rueO6TJ8/7vO8FqMABVTRGpdIQ50/sRF75q/qr/lHrV80fNT/dtn+Zjj7KX9Vf9Y9av2r+qPmp9i+1/6rzgzq/qfOnG8/Pl+j/q3uE8v9P9X9HVKaI6jDHXfV3lX9lH8R34vc60e7+rDEavB2GcSb9BvoNMEYYfQSLEkN3CBbg+AnjOsGuEcrfWf0DDAGGkEHc57ir/u7yv2oQHYy4wVH+F1j/hx6CXeG4sP7u8jeCBNM4PkL5X1z9jUGC6Zww0ar6c6E29w8bRIwRg5xW+f9FsQ39bw4RQUa0yP/8o9D1/v4K4WGEj9Mif/l0p/wvuv7/fhe7/PV3l/953n+VPzqT6ExqmUNitqTNlhBKEeExhMe6skUL6AlC1F9/xHlAiPrHgogFtcU9C/Q9tbDlEUFRfOke8aN50O1Bt57ZtxAROW7rn87ks/c/tMwhOl7C90qbLSU/fhP+o5+26XG35xB625UtDq9+lf1HP68/+ZKX/cfzK6Ttn4Z/Wlvci+c2hVg8t0l5erLoyXZli0fxY/94blNELP+1hQ2SRApI6Zn9tYUNIX8Sl/1fVwm5/0VEIPe/iAh/bjueX6GyiwcfXZWWmZxHbnU5UuMvrtpWq5Snzvp16n9Cc/6n+sehP0YmM4XJTAEYsT33bjr64edj8xfwvI5hrW0oPrC6NbC6hVDclieSjiztRpZ2EUnX+UbS/Dz26Z2a35ma3wF6bXl4vP38GW5Z2O+XFGV/2bOZ/pG+VzP9415/L/Tlue2oeQBMABNR82B5btsLHUi8eFMImGVgBpgJmGXbtKnF2fw0TvdPo/PTC90LPWoeWIgIkAASAbNsYZs29fyd7F/1/M/cv/4A9KuhXQIeeJztlr9LI1EQx79HUh1Rg7GSEFCCxoO8NCtYuKtgY2MUsU7ag4OLlZVZIYXiD7SxsFC8UrjSUg6szso/QCEgBNv0Fjt7+IaLT+Kuu0qiTxc+1cDOZ9/szLwlgP7jgELhughFSxS5ohpGvRHNV7Q3Psw+HII7BDcGioH0ddkgG1SWTMOZhqOv6wzuGdxDib4uwi3h9g50B7qS6OgibEtOCCcOLhxc6OgiCIJwMedijvBDoq0rgXvQJ4lcn72Gj+7KLrqsLxLEJF8l/Rb6pzAoGZ7CsIWchdwkCpMomJiQmCZMA5YBKy8ZlVgW/NDK9Ux+bVxmixCWd+ZSM7fjlTNlZO3jvW+b1y3s472Uke2QK2VkkamwCJkKR1SXf+bgLgZjs0v7p0v7pxibba9hx114IHIF741O11Dt+e58r266gtewkBSFpMjnk0/ywh31pi5/i46uIBZdXEatYdQa8Z6ZeM8Mu5AuLuyeL+yeI13kzFgjrBEHc+s3ufWbUrUOlHk/qPcUR7ziwKJRa9gbf551IV28Z+Cn6uL9gEyFp4nvRK84V4+zedWQzxIfEfERoc4FP/VofvmtPOJBXHyWlYNfr3R93/gLjPu7GGE3hd3sxXwv5lWXeieqrvZ4cBewLOzmzurli11Baqj2uXq6Tnwv1aWeLqwLsuePtn4nvP/Q+CxAWfLgCtvzPMsJDPq4OH+pWi9V62oNw87yP7GUYMgAP3icY2D4ywBCdgwMdnYMclgRRBYFYQgQQLa2JCHiDWYYRu4nAY26n8rhTyL6x0Aa+vuXJPSPaIOHuvsBQ6bzNQAA"),
+  (false, "MGQwRgLLeJztmLFLG3EUxx8dHEpcUlTioaENCi0YYoklLf2d4JBFAlWoFIqD4qAI+Qcceh4SIVInjS5OjpkDFvcsBYcMXdwUJCVLJre7lvd+l+vvctFeTtPk0l/4DOF7ye8+9+7d+5EAGOADE9rDMNrC+8J+5KW/rL/sH/n8yvkj52dv719ax17SX9Zf9o98fuX8kfNT7l9B3H+NZ0hwn99g+RtZ4gPxmpD+Hav/r++AFBHjK/Ff+v/L/69uTbg1wfyJSP9O1//YhGMTvhE/iGDVP1j+KvGZ2CKkv7P+anvcf5wNIPR+gCGDxLCKjBExhkwRMyrynlBTRAJhL4kXyKyCqGGEPSWeINIf1DGEDRMhIlj1D5S/mkTYFBFDuuTPhfrcP8GQtwR7h3TJ/66C9qH/c+LVLNItf88NHXj/aQMJMySiIl3yB8ZspH+n6y9W203v1z9Y/vfbSv9Hrr/7Nger/gHz93Aa6f9Y9eff836De63+vew/tABDC4peU/RaQqsmtOogJG14EtXqUa0O0zGEL8HfuxJl79IG3ny0Gcnd2Fgh1xY+w5cJwWgIRpP6tQ1PxLzJ/1O+rOg1CG8BrCS06sHOOZc/2DlPaFWAFYDNqFZfOj0UbZdOD90Jakc2ILKh7F2mCyUuli6UUHsyB5O5kdyNlTf804UST2z/k3wRJWERYDGpX5/ki1z+Ty76fzERklBhXIVxKyGshCvy8C5/8aiYcMRWEROXf+O8Qrc4fFz949e/uX/8+jf1jyd/8feL5b88p12t6hWAecd5YX5Vr8xpVwDLLQzdthPp1NFZ6ugMJtKOdeLZ+P5FfP8C4tkWVyQ8v43zzqzvltd3ywAzTh/M+9G/zf4RPR/SP8J1Pax/AusPmbXtCo532ORzcm27ApBx545p48bf/GTN/eNpfjr9ATJ8h7L2KUpa5OK0aeXvZ/9q5f/X/es39nu8nAISeJztlrFLw0AUxj9QkIrUQB1ERBepVTAucWxwEHWyIlm6uFWcdHMShSiKIgrSwUUUcXPsH6Aubk5uTpX+HXcnycN4xSYm6FVPA98QLuF+vO++dy8c4G9i4IkkBBIpAKWs1MM0G9/SX11gXWDICeSEvqwKeAV8BmwGbNSXvqwrsCswF9z1QVqz6r5uwW59kHYsgWuBa457jnuBF4EXPVmzDLMcKxwrDDsMO/qyBDICGYaCr5T13z1supy1ZX0yOrViJfil//Ws+P82P8WaRsc0OorI+Or11V9Ev41hG8NFFCNk20ikn2NF7awXy8a7Ula0h9jm2OZOteZUa+MHz+MHz061hrF5dSyMzXsaWlfKolpy1kjOGlGdDapl6+KkDazQ6pSxWlSnuL+aqlPMaqpOWQ7lzKtjBT0V9HK0h5OGOWmYExNGS8X3ME7m28Miyl9iGaZpmObfYFluw3IbyM8hP0f7o7vs7D45u0/oLsv7d+bNjbNLmhdHm49ZlCjJlGo522HrwJLlNpZPa3FYnXmTWFmUiLV1ceK17dC63LNh6+Qe7SC7F+YhfUke0nOLKRmy3k7W6v4DMBXNoreLx3eLx3fyeQWznq4j7/aTWB/X47MwuOBJOq+krDgeUgILe3X0rak+L0pgYa/u4b7Agp/588ObHgxET5AsSkebjzIraeapl3swEIcVnFHAStTLr7xtRlcANXicY2D4ywBCdqQhEpUz2NqShIg3GOz4UfePhj+F6YdE9I+BNPT3L0noH9EGD3X3AwCtXvFVAAA="),
+  (false, "MGQwRgK8eJztmLFLG1Ecx3/DDR0SCqU0aoqWhghFGtL2UtI271IcshQXabNJERwUwaXQsT1FIigIpSZOThmdKgQEd0dRVzcFyVLIH+C7lt978foud6fJhTN56Quf6XuXu89973fvSAAoBMCCzqC0I9o/cBB55a/6V/Ojnl+1/qj1s7/fX2ZoH+Wv+lfzo55fKdefRwgFjYKm/EPv/wvjIyPDkKt/qfzpMdBjsH4xfjCUf2j9n1A4odBgXP1G5OpfXv89C/YslFf+If1/NcR4wygyvlLkJ+Nu+v/v/GkCsTSwNOUfev/0G2J9Rq7eI3L130f+xu0YOkKeI7kkQkYRI8a4j5B7CNtdY0QJ8tBAHueQBEEmGK8M5B1ByFsk/xIxJhDylBFHjAdIPoKIWgPrnyZINo/kckiP/G+udUD8hwjyhPHMQHrkD4QAIW1M86D4f/iD9Mif27pR/mH079e2LP3L5e+gbXPl31X/frdZlv7l8m//NMq/i/4NGPVElv6l9Bf2Uv6h93/jXhL0L6+/4/fjFMDUmNmw4UkU9CjoabNuw5Pml14k/iEk8Y0zG3j9ySZWurRphlxb2IcfJgIjERjRVy5seCLmLf5zy6dMexFgccxszC2fcv+t1YO0WQeYBZhNm/Wt1QPRv1gtF6tl0b9YLaP28AIML8Q3zgqVGhcrVGqoPV6C8VKsdNnMr/0LlRpPbP+d9V0mOQ0wra9c7KzvcnkhF/y/W4h4f3jil/v5i1vFhCOOipi4/PlWx7QIx/GYn6D+rfMT1L9lfoL6z0ya55PmOcCM09+V+z1UfGuykN3ez27vQ7LgOE5qKbV5lNo8gtSSxxUJz+/1eTPza4fza4cAGacP5oPo3+H8iJ7dzI9wXXc6//3j77N+unPHauMm2PpJWuen4/XT5/3lkYurjZd/kPeXl/+t76+/w6zDnwH7eJztlzFIAlEcxr+gScqEmiJaElGx13KNCU05iEq4uIRjNFRTU1wgoRhREA0tZVtDo7PgEG1ObjcJ4uru8N6Le8/q4jJ8pZcnB9/0Hbwf77vvf+8dA9i7KJiSOIeSPkAeawIznAefB59ZMIUYQ4y5kXUAegCaBE+Cx8BiYG5kvQg9CZVASwLkQpZBYTD0GHod8A64G1kMZwxnFA8UDxw1jpp7WRTbFNsceY78tLDWGNY8lpfhd2el+1jD3QEmnfXbu82ksUZ17/1P1qjubJPAcurfwTlWHJ/awpaS4nGoyWN5GTrYDaweRctG9raava1Gy0a0bCxqwUUtOA6WXB+RhCnB1SvXY2J92WMkITeISGI6WE5m6Ew3pvV9Odl51VneCJAPra8HvtWozi9nWAFCAoRME8tOcS9LK7S1QhuhHYR25Mrw5bLnzex5E75c31k6DBdbmat65qoeLrbCxdZsiMyGiGyybLW124N8YFcrtPduqj+w5PpYSZkS3JO7R8nSK9fm2K4eWWd2kC/TE78LzJ5eny6eytywkpIbNLnC/zLFwhnkO8naL70Cm8Ow7Bn2fcvX1cqy+8Oz7N1QZalmaNW439dfWBCdv794nsPyoLPDj/TlaYPoXeDYj7Qfaemrdl7O8hyWf2b5kSZ6l+jdy9OGlaU0y29Z0UnoAAAAAA=="),
+  (false, "MGQwRgKreJztlz9IHEEUh9+BRSRCmgPjGe4IwUvSbAinxmZWsNjO5iAWATsFRRDbVFkNOUFBK+8qi8RSsDtil1Q2AQtJZ5GgYGElqTNz4c2sy+w/sjuX83bCHF9xvL2d/fZ3b2YYAAoKMMgGpZlIP7CKvPE3+Zv+MfPXrD9m/dRt/3KVPr3w70C5A2Xj3+v86RuEEYQ+QvTKXy9/+hmQFuctx/j3LP9rBtcM2C/Od0Sv/PXy32Wwy+Cog3xjiPG/m/zXGKzx8DXN3/ib/E3/9Hn+sq/I748I/cBZRDoOQp9yBoEOFhkUGdRYocYKdQZ1vvj88/Un8/lFL/+fDPE2+h9In/wVz496+b9nyCfOF06f/BXP7/r6LzKkMo1UCWJxXtkIIYg9yXmBkGeIXUHIQ8R+gJB7nAKQwoANAzbc5xQ5JYI8tpHnnBrHGz+CDZAS458+/6S0dclfL//AY1KbG/+u8k/6m3XJXy//9I8x/t3nL9+XPvn85K+Xf8IdNpRjMf5d5Z+6FXKav77+3oHR+Jv8Tf+knjfpJ1jO5m++/WcBZivujY+oxNRfPkHETeJ7pDK6fe4Dk699hhtXPl5RaEu/EcMMQWkISuMblz6iItdD/gvrZ1x7BWCl4t4srJ8J+VB97mBPtp072ItWUHtkGUaWR7fPnWZbiDnNNmpXG1BtDDeuvPqtv9Nsi4rvv791yCXrAPXxjcv9rUMhL9Ul/3cMkf8fUUmqJ/nLV+WKQG4VuRLxF1cD3SKNE9M/qv7h/lH1D/WPqv/8jHsx414AzAf9I/WkSSWujjlTreOp1jGMOYFxrFVr59TaOQVrNeaNpPl7+9yJpc2Tpc0TgImgD9b/R/+M/SN7dtM/0nvdaf/nx19t/Yyitn6ScP9kXj/V9q84f5X9K87/r/vXH3gy3ikCPHic7ZYxSONQGMf/g3BQRApxkuJUSi9gBIljux3epEW6CEdvdWqdxMGmtEiPHqfC4dDl0N2xw61ONwg3CQ4FodApSydH8yLvfW19pSYkV5NLJfAbwpfwfuR73/e+xwA2wgLzhW1jTAGsALYBawOWAluBjQRDYuIbFnnXteAU1imsssDJhazgEydqLhuPNh5NWCasWzzd4mk+XW0LbYbfgnuG+3l2fREcMRy9F1dOELviHL6H2pBnh8x8uaZnpRei5vJyB5gH17/cbaLqmvXOFj3X29xFY1ecw1lqI48Xcsj5Ip+HP2JXnMPQa0PR08blOWoMNWZcnit6OlCXoqfJRc9B1zy5wumvoF20fvGiU7zoBL1ftD4+fuYEvF9UgWqri9VK0Dmkv1BbXa4LpTbk/grBNe4vd1dS05Katp7krK0lX+Wt5lc4Ltni7vJt/E+uaYsXlw9jiC690dcbfWS2kNkiFxJ7xZO74skdEnvkwnI52+wVzm4KZzfZZi/b7C1ktDEUoc6lOpd7WY4Du3qjX/rZcXHRakhtc4T3sH1FosP2FX+1XMZqRW116YydOKOkOGWPOs4ph/SWcoXUNv0g90rxiVNX7l8pHqZr/9sfYNPdpdZNtW4CXzlSDofLCjsfVaMJMp4pwxE2intx4UNFrZul6kOp+iDXhl+X9xxSp4ezX7O7IGr+1/frRaw4zQ7NGGjGYLhfONCMwY/jv0vYcaptpzj18iJWXFy0Pu0XeZewQ65Xe9Yp/gzo4VP7AAAAAA=="),
+  (false, "MGQwRgKdeJztmLFP20AUh3/QrTJDJ5ogFVWIqEOJhBSiSMVRxeCpWZDKhrowNEXiP6hqGAICiY0whYUFiTkSQp3bTgxsLRsUZsZ2uEv17hLrHNuV7Zg6Ti/6hug5dj7/9PzONsAQA45oMBaJ8AeOI6/9df6j0D9ljrL2/zf5d2YI/kiAnCBL+WfM/yOId4LXhPZ/6PzZOdg5Oi0ii/lny/+W4ZaB/RL8EGj/EMnbsT47HDscJ4JvjEgrf+2v89f9o6/fJOYPLSwj7s9+Cr4S/ESwLagT7A3BXxLMADMmOCY45hhRE3wQDO4ftLCPoP93wW9OpOUf+sYq8/6fOHHUIT5zIiX/mO/ftH+s/BN7/5lS/tnyf8D3z6PhXzCJuUWiVCVemYRZEcwLXgieC54KnhCLjwlzDObYeBXjVcCLaUbC9xi+aP9QMQ1z/tnyl/uF/wPtP0j+Qfu5vj7zZSjyz6J/mP20f1L5dx9bIg6U4clf++v8U+2fUAxx/2t/nb/uH3396vkD1IDatH3vICs+9fkZQg5P+d1Tmdq7ckD5rcNk486hW5RjX/mNPIyBvIF8aevGQVYM5Fu7p7Linv+1tc1Lob0OrE/b92ubl1K+r75yfKDarhwfeCuknasjV5/au7KabSlmNdukXWig0Jhs3HXrPX+r2ZYVx196AsvAcmnrprV76pyCrLj85bOAeinKSlA9yF/dqlYk6lKrVjz+cqtrtVUqwML77S+J+Pf3T1z/vv6J67+6ZF8v2dfAqtvfUw+6eZBbZ63K4Vnl8Ayzlus4xY3i/kVx/wLFDZ8zUu5/ev9LnkJ14f/wj9g/qucg/aOc19/7J+HrNw3/JOenl3jz0+zvn6D5Kbf6+sdZv/z846xffv6+61ev/+mM/gAPIbfWAgd4nO2WMUsCYRjH/4NTkAg2NEhDiKjgtZxjDjXolBEauNjaVC452QUSihAJ5dBWH6FwDprahMJNCAR3qQ9wzxt3b+lb111d5aV28Jueg/fH/e95nvcIoFdU0DsIT4SnR9Aj6E7nUoc/ZQy2oD9yERqEhoorFVeEe52PXadgp2B7oD3QJtgm2Li5VGRVZBmKDMWfuOKgOGheBx6NaXVhkWmsqBpbGq7LzdDtjf8wX8ZbhjNZLrOTzRD36ri5rP8Bvu4yMq0uu/9RrsvN0O2NSZmvBIYsY9kWiQTs4brcDB3sDSzsRmudTKOZaTSjtU601vHLQb8cHIWLn49ISkP3Kuf1EbnevGMkxV8QkdSku17ScyRD/iLO9AYOCAfkUM877hK/2qgzFL+adW/4JMknSUu+IbGY70N+fn854zJarF02jH/k4pbvub5kdNAll3tyuZc/aSKU5BbM5DKH7cxhGzM5bvHMrnpmV8OV7gBPSBpgrPNp4ttJ3FFyuQdsIJS0dinV63Cli7kdzO2EK93i2QU/tnh2Yaz75aByXteusIVdcfduV2+BuHV6fDbFJF82g46YoVg3Tvd4uni2+f0HYEs8E4G19eOb9eMbBNbe1IVbcpxd4gYbdYa/5UpY3ilepI9KLUnpAwWgICn9o1LLi7RZb1v3/KcuL9KS0h/AK2Yza1Z/BqwKTxEAAAAA"),
+]
+let multi_flashsv_hashes : Array[String] = [
+  "23d83671fb14c4c86ebc16befb67d82a",
+  "15b7995b4901c362f50fc7f5c1e56fc7",
+  "e3a5fd4f8382b2f50a339f9b47e2eb18",
+  "2d726de686d246f463f14586102ccc86",
+  "c3e6b22c5b07f445cf80cbace95e6ac7",
+  "bb5af11280483d8a6adaebea6e1a614c",
+]
+///|
+let multi_flashsv2_packets : Array[(Bool, String)] = [
+  (true, "MGQwRgAB9RB42u1VMU/CQBSWkhwJxEiMHWSBBJDE1dnESfRfdGkM/oobGEzswA9g6MDQwcGBwYGhcXR0YGAgZ00gcejQoRuJ7/E4qtWiQdEb+n0JvFfuvi/5eHfN5+PYiWE/hr13yKf70/2/vP+++JGpUqqUKqVKKiil9/tf7mcxFGLoitUsLsGbwAZvqKtZAvALoMKqoDXl01JJVdXSAirp8acFn/mzSnpt0Rb4raKeJSxxBVRXUwd0REeorarrcpLXV8ZbZLOqXaNr6HOsrxvdyptT7VaAJ8AfKL9/g2xeuVfpVcIs0TGA3OGhFmoB0HEdV9dt14ZP1Nd1v0rsuMR5V/NrponqJqBYtDJWJmBErGVPbpNCmL2rDMDTO0S38XmoudzlgTY6J7dh67FFdo+XfrVv9A2/+nCNbseLtjY6I7/RGVToODwKmLPlbAVseIR+1KPjTMyETA5rJKVH1Rs/fEDxyYUyZFlLQ+wxQLmOovzaSgb5Dad5lMk+OR94eyJ/MF8OJgcm2UTzgL3Nx81x0+bLlZP6pG6+taS5wCfM2/a2mVwJ3f+4rcrQ9E690xubgsM5Twxw7rzuX/ULNoPyoGzlrBwb74YslzTw8uUTDXcVJgzmLJCLaNSj6JKGfenHQmTCcY78FocXiLMWaETzg9vnh/kVNZfd0gF/EHja7ZO/agJBEMbdyN0WIeQIdym2yBYigm1eILVPcU+gr2BhYWFxpcUVFlv4AFdYi/gAElJYyZEjhSi4eN0JmY25cLeciXp/AuL8mhmY72OWmdV1Xa9I8SSFfu259lxET3ALYKAclNN3Bo/AA3APZNq/pVtaqQQEyEkzoRP6CrwD+Sv7tE+HgAMUr+/SLv1Ph3atXdMgOriDu0APsAAKYeM99CvsMnADIBup6mXq2h8RclaG3dbYGq+re0R+qnraWlcd0zHX1Wnrb3VsTmC32C1ieQ56WyLJgw3mjXmDDbL2sPFhjn1Leo/fHJJckrd6ukv8sqJvId9xSCuThZaQYpWEFKfjKlcNgxBmunW3zkxCDIMrXPE932OIIXkXcj0scXXWjBvMmlxxXkYl3/M2wiF+E3KtaeLewrlFHs4ucvku5Tqd2r1TZTleLVfLH3H0a8p1KnF07nDac999jl7s7e25h+S/yJC38b1R6djtifvpoSQfhsQNHXtHn749FKYAOxB42tsjv0e+hx0B5yTMSRAFAjYg4EYDcx7ghwIoYA/dTGaDg8FrLjLkggN+NCCJBkRQALXMAQA4ypTJACIQeNoTEBAQmMOOHzY8xw8FhpEZIkCgjAbk0AAxagBwEIxB"),
+  (false, "MGQwRgABWBUKNu2ZMQ6CMBiFSUjERO+Au2cguOIpPAriBbyBDB04hAmchIHBwdGBgTj4l6aVFChFKkVD3sBA8r2k6cD74D/cmwYUn35jYCbOxJk4E/+D2E9t+LEf6yMEbuAeY4h7dPVyTheIfbKDGPJl2qeCojpcVEkPVcz6tNJLY6Mk87Pp0GqTaTI84bCbDFVqhnZweYWgntprNDdyeYGgnvnBvOeo9YGvnvo8PA8DhARj14X5L9DFyn/aHfK/LsbuiHbRjmko2KxRGIV0k6IEMQ2Fm8TbVSyh3n23bW5eN1doTfe4L/XY5PbQW0SRQvE47/JQtLSUBuVBNukEOM7Ecc6JhHRo1VDyTSQSXS0iqtqEjPv6vkZGxQ89lhYlU/ogN6SxDksVHPZ6QfzRakUrhmii8ZuIkLJyeC7wURamZRVmefFUuShWRVwUBNSvgYzCJCFXT42JegHNNnR2AQ4VDjLtlzEOwjAMRZdKRV0YUMXA4B6Fo/RIDD1AhxyBE3AQxBF6gA7YpCZpURU3iSUk0F865NlNMvgl5KFjMRZVlbrqbRE7TKa14xFzwGRfP8BAFnTCKDHsXA+MPtlBBwbj296f/3aeX4DxtMxG16aaFhmapnq0ZJbn5OXmZmOnckyNy43mAs2HpbdJ3Y/Cc3Lpb79Yg880rYa929S95KixthcA31y3WH0c6Sh9zmc0KXKxvukbACfjL1HFb3J6VFOJzt/3nyVMa9rreSoh8Xn+e+pb176Zhq2WWWqIbwspPPm4Ozd2T4YFMu9gFmAJPP9te1ncfNuWLcu9YyWeepdlqsITT+8ZqcI/AQ58cZkAIBHj4mJjQ/Ynwq+U+ZOW5qKCwWYeOiA1PijTDwA1Vw1QAAA="),
+  (false, "MGQwRgABZxUKNu2ZQQqCQBSGhYF00Rm6QGcQu4lXmZpFl2jpokMEepMggsAWQYHB0KL3HB6GpTPUaCPYv1AJvh/EoP+z+sv+aTqZRj8MRvpIH+nu0nnM42HylykkXsZ8Dxlsi4hEtEoh0Spyo8tE5cxmIoU4yBM3yB0ihXSXKk6QM+QCcYit0xPlIDlAYJTwIz/SkKLpx9eQl7FaH5ZdMusDym1y0+xzl62frGb8+ozvirzhG24ytNvZ74O7G/Ije2Q0aH7jv2vsYfDbVbzbHeavFMYO+x3fvdz5L/2X11J9sbeQUiyCj8APHiWTDN2DMhDVWbOLaJeKVddhXrDdwi/At0yUc/ElCxU/pGOrY9HpROoqddUEXQvZHuVdlCuiNq05anSJpj10/7RNOpd4DfJp4tEXiZdPr4FPVCLbEYn9VTXfOcLbkIjdt+A9kgwfZrxz1VX5kNmSh6oo8fDnicHz12v1oNlRh0/9JTinAUAVCDjtmDEOgjAUhmPCQIiDg8TF5HEUdi/BUTgEB2BgZPAIHoHZyZnJA3TwPUqhIkJ5pcTB/Jvp/4dHS/p/zvXQIBCxiG1XiT3KR3nCW2utOKIOKAfrxRl1QjnyVFDBA/VEuXfmkMMVdUNt788gg3+CTYJkwW39OoW6dg6p14VrjK6XOlI/9aljkqhj9v16qlV9aNWUpR3PVc5c7/3lDLqXqSHQnUg9gZtR5EVO9zM3oyM6i1k6ArB8p/qzcDP0Z7HZ2zEeWZrRt17evqi95WbIcyHP2HAWAJ0elpxwnpPYfCtfGG7jkjwFUEZ1UAdlRD4EIvosZZ2ex6n7ZegPm696Z8pS8t+ddyIy4wmOs8UgZW1+QhJUExtSlG4vkiJRE5txlHK36MkbWoKvqfcbQCmIUjlcgFIQ1edMn5wXShMftgAYEePiYkMDlPlv5JmHDkgNf8r0AwABrwSAAAA="),
+  (false, "MGQwRgABYhUKNu2ZPQ6CMBzFSRhw4BBexLP0KsUOHsDVTXePwFEgamLC4MDgQKLxFawFrRYUkL+RN0AZ3ktK+Xg/9Ce7qTrVlb0Y/N3/7nZ3zjij6R9EEAsYjyCyKYIJNo0gNmW/kSUy6AyF0E8miiNEJNOEh8QW2kMJdIBSiIj/PJ7HdBPCOIzX0BKil1MtqnIrV6dKfdpAqE98x3eq8qmSymdQqVabSnAX3tXi977/Yx3uwll+Xi/4gt8X1ubupvLapftpfBp/6v8cDA89oR7eHm5GE0g/tITmvxm+7//uD5L+nWVDLouOv3xG03LX70IazjmgdFZO5haSx1eaAkn8rrCnjZ/UAKFO4meu52Vu4iMlZ0TeEfs8ZTIpMl4zobr4U87TDbNdj3WKlXBZmeczfzVX1gQb60xH6chT5/VIXeX2MGdfQeYZU9ZtwM1uE6qrV4/yBdUW0DTdjuVxsbjawZkXBPvuqAElFQQ87ZgxDoIwFIYnBklMHGziYPI4iruX4EgeoUNHBgdHjuAJjCcgTM4dfC+loUSFV1rAAf7J5P1/aCnx/+hvjileWmoZNqW3qA0q0UmcWX1A7VE7VHRHDTW1oCNqQlcJJdxRT9RcXgkSrqhl/Be4wJoQkmDet3n9LpFO6fzk35ieX4wdMt9P736Tw18DeFND/dO3u60Zy2XQfz01l299nJtBXiWVbFvf+LXYHrVkRoy1hO7pv+xHjGfbd8aI4W3L9jnfY3xCzOMyjmk9hu0AiqxKq7TIAG6nV0KYRoQnBIftHudOABlVrnIKQuzjsR00lyEWC4o8whnnbdDMNTt3zQQ7191uGg/surdt8dB3uRzfEMgRfNHvUJAjGDQ5/YfmDb94McEAAAAA"),
+  (false, "MGQwRgABaRUKNu2YMW7CMBiFI2UIAxITAwuchLPkKHFwRzaOUG7AETgCB6gFqEMGUJE6ECnQZ8JPaAiJC3ZkqugbsDO8JzlE8v/lL+5FA1Sessv8eDAe2JwZBmHAjiBggf3Jow/gj/zwCF4qnyc86fe5z/1X7eBf4Bvswb9o4hvQdDVdxrpWYiUWYA5m4B1MQKfDl+ATROCBrrxkqqNJPur1tmIrdLbdajPzPQcHMCAOQl/brcarpydhCet2s/GJ1vLy+nbmMjotAUYntmZrGp6KJd/p1mdVspqctCf9b1K1SVZNflRb15f5nF43n0lCS85V19iZ/FsW2p+cF5xNrtncZ78LE3lTZ+rEbopcX++lo0hNRba67ywU5KMTtWPX82I3asse2g3T8CH9looYVecoj+fits7rrKVSK1WKxnv5dFiVDVWCcdfatTx6nu3oVetzi3UVFZ8YReswimYbSv++uiyi2jepxyH+AKwQyP0BUBHtmD0KAjEQhUVYAwELixQWMh7F3kt4JA9gYWG5paWVtQcQTyCWFltFcMbZ8X+zm0RdFHnFIjvvkYQsvM/CfqdRLVTTNrV2tdEqk9agOqg26mbeTu300Dg04j22h+qi3uxbwQrWqC3qk+4UUlig6kuYwAT+Gd+ecabCD7kfufa1nufsHDPvpnK/yXLKrzb1q/9xlPVl3675z6g3g3oK9RxumKEZ4yVl3DOI716ke9WVQV5qnjHnwf2Vu2voeUh3jNmL9MbYM5X7EZfB9+M+wxgAoQKf+x3iI8/F5faFenj+2lHs8Z1n/jQm7e/0Tqd9gPlgnxBKEoXSG3q66HMzvLHT+Gw0G1EMgmkOo274lAUzUgnJ8i83gIU4c24Ua5ZkiVL5ck+fGaaUMKd4VZYQcfJRlXkfV3wCtcDdVvcWoSahoVKxoEl+OoOqoHkEnWFnQAAAAAA="),
+  (false, "MGQwRgABcxUEPO2YMW7CMBSGU2UIA4MHFhZ8Eu6Smxjwmh02FqQeoQfgEKyRUIcidSioQyNEeE/BTSA2CTGJjWT9Q+wh3y/ZseR8elf3BV1Qc4TJcrIcDCIaUZOUaQphEDqltrBmKYTNmH08fuTH0YgzzuxgyoTBbfgP5BfyB3FdruuFuspypoumQ3yIt5ANZA35gLxD5hA8t/wT8gX5htTuKuumLnrSMA2Hw+c1ydRZux14jzmFkPgUP6upLPFerUUlI21vuK9S22bX+2l9VLCKG7dJejM1bIatI7O7oha1HP7PFGMn+1Ym2kyW60/HbZfb/Gw4nuM9ylt5Ky/xs+C4OEfvk9mffKT2QCqhi8bpInS9XT/xgyDxd33sEbNxBh+L5125pfa40RuOhbHD5fn3hZdx3lKp6iTylpCCd1ThxVpVFpSc7RU+2Pf2vUC8nM/ERjf3pyZq5IslwM3Eab391u2o+fHqellC8pqq86jnZAnBzjOEc+WrATUR7Zg/DoIwFMZZZOigU1fLUdy9BEfhKAwMDowOHoEjGAdnw8jEUBLf0zYlpUgLVRyat0Dyvo/+gfD9qtJQy1rG91Di7/8pj9r1VqxiV6gHlK54ZYstFOHEhw7TzAXKVstjKMgzhKyt5xnPuggq7dLgElz+w0US0q/URsb0pJig4y90hrMLXz1Tedo1iwaP9Twwu2ASM/GFrQdqi7zIVYqdPxeZC9fywHksnQs+fema9jPq3L315SHXZMlc5Jroa0opnkpIbrB9u91Vb4XSjKvmKSgd9psVbt3IFLcjtJdJTWpSJozlSZ4glmKhkbrWQaKJTxHVtPcdAun50GwAVQWeijudZwDq1EBxE3G4EqAk5hkw0oMIR9ynRwHUI+jpT6tjo/WAHYTDD8gVNEdM3CjzCbIeXRYAAAAA"),
+]
+let multi_flashsv2_hashes : Array[String] = [
+  "b7ee7da5db258388236cd9cac3531724",
+  "cdbd0cd74be745fe56ae7da926d8ac54",
+  "d6230a082eb6eca8be08ca26f83061f8",
+  "84eb997692cf50066fcb324e6d64e274",
+  "b81786fd4fa92b893d2eca9fd0331777",
+  "c3e57f6a44a3ef5ba4597ba1d0a242c5",
+]
+
+///|
+fn fsv_test_check(
+  ver : Int32,
+  packets : Array[(Bool, String)],
+  hashes : Array[String],
+  width : Int32,
+  height : Int32,
+) -> Unit raise {
+  let dec = FlashSVDecoder::new(ver~)
+  for i in 0..<packets.length() {
+    let (key, b64) = packets[i]
+    let pkt : Bytes = @base64.decode(b64) catch { _ => b"" }
+    let frame = match dec.decode(pkt, keyframe=key) {
+      Ok(f) => f
+      Err(e) => fail(e)
+    }
+    assert_eq(frame.width, width)
+    assert_eq(frame.height, height)
+    assert_eq(fsv_test_md5(frame.data), hashes[i])
+  }
+}
+
+///|
+test "flashsv v1 multi-block partial edge frame matches FFmpeg" {
+  fsv_test_check(1, multi_flashsv_packets, multi_flashsv_hashes, 100, 70)
+}
+
+///|
+test "flashsv v2 multi-block diff and primed blocks match FFmpeg" {
+  fsv_test_check(2, multi_flashsv2_packets, multi_flashsv2_hashes, 100, 70)
+}

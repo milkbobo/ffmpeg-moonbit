@@ -1,7 +1,7 @@
 ///|
 /// Video track of an FLV file.
 pub struct FlvVideoStream {
-  /// "h264", "hevc", "av1" or "vp9".
+  /// "h264", "hevc", "av1", "vp9", "flashsv" or "flashsv2".
   codec : String
   /// Width and height from `onMetaData`; 0 when the file does not declare them.
   width : Int32
@@ -426,6 +426,21 @@ pub fn av_flv_open(data : Bytes) -> Result[FlvFile, String] {
     }
     if payload >= end {
       continue
+    }
+    if video is None {
+      // Self-contained codecs (FLV1, FlashSV v1/v2) carry no sequence header,
+      // so the first coded packet creates the video track.
+      video = Some(
+        {
+          codec: head.codec,
+          width: 0,
+          height: 0,
+          extradata: b"",
+          frame_rate_num: 0,
+          frame_rate_den: 1,
+          bit_rate: 0L,
+        },
+      )
     }
     packets.push({
       stream: 0,
