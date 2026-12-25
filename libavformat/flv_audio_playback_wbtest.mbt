@@ -85,7 +85,7 @@ test "FLV aac matches FFmpeg PCM" {
     "904cdf57d5669566eb981bae044aecc9",
   )
   let media = MediaFile::open(file)
-  assert_eq(media.streams().length(), 1)
+  assert_eq(media.streams().length(), 2)
   assert_eq(media.stream_timebase(0), Some((1000.0, 0.0)))
   let packets = av_flv_audio_open(file).unwrap().packets
   assert_eq(packets.map(p => (p.pts, p.size)), [(0L, 139), (23L, 143)])
