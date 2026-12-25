@@ -128,6 +128,7 @@ pub fn mov_codec_name(codec : String, codec_id : String) -> String {
     "jpeg" | "mjpa" | "mjpg" => "mjpeg"
     "mjpb" => "mjpegb"
     "png " => "png"
+    "apco" | "apcs" | "apcn" | "apch" | "ap4h" | "ap4x" => "prores"
     "mp4a" => if codec_id != "" { codec_id } else { "aac" }
     ".mp3" | "mp3 " | "0x6D730055" => "mp3"
     "ac-3" => "ac3"

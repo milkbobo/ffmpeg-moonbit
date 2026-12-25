@@ -243,6 +243,7 @@ fn playback_mov_video_codec(fourcc : String) -> String {
     "mp4v" => "mpeg4"
     "jpeg" => "mjpeg"
     "png " => "png"
+    "apco" | "apcs" | "apcn" | "apch" | "ap4h" | "ap4x" => "prores"
     "h263" | "s263" | "H263" | "S263" => "h263"
     "h261" | "H261" => "h261"
     "flv1" | "FLV1" => "flv1"
@@ -334,26 +335,33 @@ pub fn MediaFile::open(
           Mp4MediaType::Video => (MediaType::Video, 0, 0, t.width, t.height)
           _ => (MediaType::Subtitle, 0, 0, 0, 0)
         }
+        // Video tracks carry the raw stsd fourcc ("avc1", ...); the
+        // facade's decoder dispatch speaks FFmpeg codec names.
+        let raw = if t.codec_id != "" { t.codec_id } else { t.codec }
+        let codec_id = match t.media_type {
+          Mp4MediaType::Video => playback_mov_video_codec(raw)
+          Mp4MediaType::Audio => mov_codec_name(t.codec, t.codec_id)
+          _ => raw
+        }
         streams.push({
           index: i,
           media_type: mt,
-          codec_id: {
-            // Video tracks carry the raw stsd fourcc ("avc1", ...); the
-            // facade's decoder dispatch speaks FFmpeg codec names.
-            let raw = if t.codec_id != "" { t.codec_id } else { t.codec }
-            match t.media_type {
-              Mp4MediaType::Video => playback_mov_video_codec(raw)
-              Mp4MediaType::Audio => mov_codec_name(t.codec, t.codec_id)
-              _ => raw
-            }
-          },
+          codec_id,
           sample_rate: rate,
           channels: ch,
           width: w,
           height: h,
           extradata: t.extradata,
           bits_per_coded_sample: match mt {
-            MediaType::Video => t.bits_per_sample.reinterpret_as_int()
+            MediaType::Video =>
+              if codec_id == "prores" {
+                match raw {
+                  "ap4h" | "ap4x" => 12
+                  _ => 10
+                }
+              } else {
+                t.bits_per_sample.reinterpret_as_int()
+              }
             _ => 0
           },
           palette: t.palette,
@@ -7669,6 +7677,7 @@ pub(all) enum VideoDec {
   Ffv1(@ffv1.Ffv1Decoder)
   Utvideo(@utvideo.UtVideoDecoder)
   Huffyuv(@huffyuv.HuffyuvDecoder)
+  Prores(@prores.ProresDecoder)
   Mjpeg(@libavcodec.MjpegDecoder)
   Png
   Raw(RawPixFmt)
@@ -8166,6 +8175,15 @@ pub fn VideoDecoder::open(info : StreamInfo) -> VideoDecoder raise MediaError {
     }
     {
       dec: Huffyuv(dec),
+      width: info.width,
+      height: info.height,
+      pending: [],
+    }
+  }
+   "prores" => {
+    let bit_depth = if info.bits_per_coded_sample == 12 { 12 } else { 10 }
+    {
+      dec: Prores(@prores.ProresDecoder::new(bit_depth~)),
       width: info.width,
       height: info.height,
       pending: [],
@@ -8685,6 +8703,17 @@ pub fn VideoDecoder::decode(
      }
      frames
    }
+   Prores(dec) =>
+      match dec.decode(pkt.data) {
+        Ok(frames) => {
+          let out : Array[VideoFrame] = []
+          for f in frames {
+            out.push({ data: Raw(playback_prores_frame(f)) })
+          }
+          out
+        }
+        Err(e) => raise DecodeError(e)
+      }
    Av1(dec) =>
       match dec.decode_packet(pkt.data) {
         Ok(Some(out)) => [{ data: Av1(out), }]
@@ -8750,6 +8779,20 @@ fn playback_utvideo_frame(f : @utvideo.UtVideoFrame) -> RawVideoFrame {
 
 ///|
 fn playback_huffyuv_frame(f : @huffyuv.HuffyuvFrame) -> RawVideoFrame {
+  {
+    width: f.width,
+    height: f.height,
+    pix_fmt: f.pix_fmt,
+    bit_depth: f.bit_depth,
+    log2_chroma_w: f.log2_chroma_w,
+    log2_chroma_h: f.log2_chroma_h,
+    has_chroma: f.has_chroma,
+    data: f.data,
+  }
+}
+
+///|
+fn playback_prores_frame(f : @prores.ProresFrame) -> RawVideoFrame {
   {
     width: f.width,
     height: f.height,

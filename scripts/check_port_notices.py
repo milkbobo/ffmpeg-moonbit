@@ -1312,6 +1312,29 @@ CHECKS = {
         "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
         "LGPL-2.1-or-later",
     ],
+    "patented/prores_decode/prores_decode.mbt": [
+        "libavcodec/proresdec.c",
+        "libavcodec/proresdec.h",
+        "libavcodec/proresdsp.c",
+        "libavcodec/proresdsp.h",
+        "libavcodec/proresdata.c",
+        "libavcodec/proresdata.h",
+        "libavcodec/simple_idct_template.c",
+        "Copyright (c) 2010-2011 Maxim Poliakovski, Elvis Presley, Michael Niedermayer",
+        "LGPL-2.1-or-later",
+        "Distributed without warranty",
+        "See LICENSE.md",
+    ],
+    "patented/prores_decode/prores_idct.mbt": [
+        "libavcodec/proresdsp.c",
+        "libavcodec/proresdsp.h",
+        "libavcodec/simple_idct_template.c",
+        "libavcodec/proresdata.c",
+        "Copyright (c) 2010-2011 Maxim Poliakovski, Elvis Presley, Michael Niedermayer",
+        "LGPL-2.1-or-later",
+        "Distributed without warranty",
+        "See LICENSE.md",
+    ],
 }
 
 

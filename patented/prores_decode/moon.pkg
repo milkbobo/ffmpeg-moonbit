@@ -1,0 +1,7 @@
+import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared",
+} for "wbtest"
+
+import {
+  "moonbitlang/core/encoding/base64",
+} for "wbtest"

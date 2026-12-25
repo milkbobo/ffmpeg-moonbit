@@ -102,6 +102,7 @@
 | --- | --- | --- | --- | --- |
 | AVC/H.264 | 有专利问题 | 有专利问题 | 双向均已实现 | Via LA 的 2026 年 11 月清单列有中美专利记录，包括第 18 页的 CN 116320403、CN 116320404 和 US 12,341,961。项目所用 profile 和具体实现的权项覆盖需逐件确认。 [Via LA AVC 计划](https://www.via-la.com/licensing-programs/avc-h-264/) · [专利清单第 18 页](https://www.via-la.com/wp-content/uploads/2026/11/Final-November-1-2026-AVC-Attachment-1.pdf#page=18) |
 | HEVC/H.265 | 有专利问题 | 有专利问题 | 双向均已实现 | 原 Via LA HEVC/VVC 计划于 2025-12-15 宣布转让，现由 Access Advance 旗下 VCL Advance 运营，与 HEVC Advance 池并存。 [转让公告](https://accessadvance.com/2025/12/15/access-advance-and-via-licensing-alliance-announce-hevc-vvc-program-acquisition/) · [VCL Advance 计划](https://accessadvance.com/licensing-programs/vcl-advance/) |
+| Apple ProRes | 有许可与认证计划 | 有许可与认证计划 | 仅完整树提供标准 ProRes 解码（`patented/prores_decode/`，不含 ProRes RAW，无编码器） | Apple 对 ProRes / ProRes RAW 设有授权与认证计划，并公开提示未授权实现（点名 FFmpeg 及衍生实现）可能带来解码错误、性能下降、不兼容和不稳定。本实现按保守原则不进入受限快照。 [Apple 授权产品](https://support.apple.com/zh-cn/118584) · [Apple ProRes White Paper](https://www.apple.com/final-cut-pro/docs/Apple_ProRes.pdf) |
 | VVC / H.266 | 有公开许可计划 | 有公开许可计划 | 部分容器能识别流类型，编解码均未移植 | 许可方公开方案分别覆盖 VVC 解码器与编码器。 [Access Advance VVC 许可范围](https://accessadvance.com/vvc-advance-patent-pool-what-and-whom-do-we-license/) |
 | MPEG-2 Video 与 MPEG-2 Systems | 中美到期条件待确认 | 中美到期条件待确认 | Video 解码已实现，编码未移植；PS/TS 支持读取和写入 | Via LA 公布池内最后一件美国专利于 2018-02-13 到期。现有实现的源码版权及其他相关权项见第 4.1 节。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) |
 | HE-AAC v1/v2（SBR、PS） | 有公开许可计划 | 有公开许可计划 | 解码已实现，编码未移植 | Via LA 分别列出两个 profile。具体市场和有效期按权项逐件核对。 [Via LA AAC 计划](https://www.via-la.com/licensing-programs/aac/) |
@@ -218,6 +219,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `patented/audio_encode/` | 仅编码 | **AAC-LC 编码**（**零依赖 `audio_decode`**） | VIA LA 计划页仍名义列入 LC，与解码物理分离 |
 | `patented/video_decode/` | 仅解码 | **VP9 解码**（无编码器） | Sisvel 第三方 VP9 专利池活跃 |
 | `patented/mpeg12_decode/` | 仅解码 | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 与 MPEG-2 共用现有包，迁移条件见第 4.1 节。 |
+| `patented/prores_decode/` | 仅解码 | **Apple ProRes 标准码流解码**（Proxy/LT/Standard/HQ/4444/4444 XQ；10/12-bit 4:2:2/4:4:4、8/16-bit alpha、逐行/隔行；不含 ProRes RAW） | Apple 活跃授权/认证计划；默认不进入受限快照，仅在完整树接入 MOV 播放。 |
 | `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、**H.264 SPS/PPS 与 HEVC VPS/SPS/PPS 参数集解析及 avcC/hvcC extradata 入口**、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用；容器读取包可直接依赖而不拉入编解码器 |
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
 | `patented/format_shared/` | 容器双向公共件 | HLS ByteRange / AES-128 / IV 公共件 | 供流媒体读/写共用 |
