@@ -524,117 +524,6 @@ pub fn lxf_audio_to_wav(data : Bytes) -> Bytes raise {
     other => fail("restricted: unsupported LXF audio codec \{other}")
   }
 }///|
-fn lxf_put_u32(out : Array[Byte], value : UInt32) -> Unit {
-  out.push(value.to_byte())
-  out.push((value >> 8).to_byte())
-  out.push((value >> 16).to_byte())
-  out.push((value >> 24).to_byte())
-}
-
-///|
-fn lxf_packet_header(out : Array[Byte], packet_type : UInt32) -> Int {
-  let start = out.length()
-  for char in "LEITCH" {
-    out.push(char.to_int().to_byte())
-  }
-  out.push(0)
-  out.push(0)
-  lxf_put_u32(out, 0U)
-  lxf_put_u32(out, 60U)
-  lxf_put_u32(out, packet_type)
-  while out.length() - start < 32 {
-    out.push(0)
-  }
-  start
-}
-
-///|
-fn lxf_finish_packet_header(out : Array[Byte], start : Int) -> Unit {
-  let words = (out.length() - start) / 4
-  let mut sum = 0U
-  for i in 0..<words {
-    let at = start + i * 4
-    let word = out[at].to_uint() |
-      (out[at + 1].to_uint() << 8) |
-      (out[at + 2].to_uint() << 16) |
-      (out[at + 3].to_uint() << 24)
-    sum = sum + word
-  }
-  lxf_put_u32(out, 0U - sum)
-}
-
-///|
-fn lxf_store_u32(out : Array[Byte], offset : Int, value : UInt32) -> Unit {
-  out[offset] = value.to_byte()
-  out[offset + 1] = (value >> 8).to_byte()
-  out[offset + 2] = (value >> 16).to_byte()
-  out[offset + 3] = (value >> 24).to_byte()
-}
-
-///|
-fn lxf_write_metadata(
-  out : Array[Byte],
-  duration_frames : Int32,
-  channels : Int32,
-  video_tag~ : UInt32 = 2U,
-  bit_rate_mbps~ : UInt32 = 0U,
-) -> Unit raise {
-  let start = lxf_packet_header(out, 2U)
-  lxf_put_u32(out, 0U)
-  lxf_put_u32(out, 120U)
-  while out.length() - start < 56 {
-    out.push(0)
-  }
-  lxf_finish_packet_header(out, start)
-  let data = out.length()
-  while out.length() - data < 120 {
-    out.push(0)
-  }
-  lxf_store_u32(out, data + 32, duration_frames.reinterpret_as_uint())
-  // The default video codec tag 2 keeps FFmpeg's LXF header layout for an audio-only file.
-  lxf_store_u32(out, data + 40, video_tag | (bit_rate_mbps << 14))
-  let channels_code = match channels {
-    2 => 0
-    4 => 1
-    8 => 2
-    16 => 3
-    _ => fail("restricted: LXF audio supports 2, 4, 8 or 16 channels")
-  }
-  lxf_store_u32(out, data + 116, (channels_code << 4).reinterpret_as_uint())
-}
-
-///|
-fn lxf_write_audio_packet(
-  out : Array[Byte],
-  channels : Int32,
-  bits : Int32,
-  samples : Array[Int32],
-  first_frame : Int32,
-  frames : Int32,
-) -> Unit {
-  let start = lxf_packet_header(out, 1U)
-  lxf_put_u32(out, 0U)
-  lxf_put_u32(out, 0U)
-  let format = bits.reinterpret_as_uint() | (bits.reinterpret_as_uint() << 6)
-  lxf_put_u32(out, format)
-  lxf_put_u32(out, (1U << channels) - 1U)
-  let width = bits / 8
-  lxf_put_u32(out, (frames * width).reinterpret_as_uint())
-  while out.length() - start < 56 {
-    out.push(0)
-  }
-  lxf_finish_packet_header(out, start)
-  for ch in 0..<channels {
-    for i in 0..<frames {
-      let value = samples[(first_frame + i) * channels + ch].reinterpret_as_uint()
-      for byte in 0..<width {
-        out.push((value >> (8 * byte)).to_byte())
-      }
-    }
-  }
-}
-
-///|
 /// Write an audio-only Leitch/Harris LXF file from 48 kHz integer PCM WAV.
 /// Supported layouts mirror the restricted LXF decoder: 2, 4, 8 or 16
 /// channels at 16, 24 or 32 bits per sample, stored as little-endian planar
@@ -657,33 +546,14 @@ pub fn wav_to_lxf(data : Bytes) -> Bytes raise {
   guard frames > 0 else { fail("restricted: LXF audio has no samples") }
   let packets = (frames + 1919) / 1920
   let out : Array[Byte] = []
-  lxf_write_metadata(out, packets, channels)
+  @format_encode.lxf_write_metadata(out, packets, channels)
   let mut first = 0
   while first < frames {
     let count = if frames - first < 1920 { frames - first } else { 1920 }
-    lxf_write_audio_packet(out, channels, bits, samples, first, count)
+    @format_encode.lxf_write_audio_packet(out, channels, bits, samples, first, count)
     first += count
   }
   Bytes::from_array(out)
-}
-
-///|
-fn lxf_write_video_packet(
-  out : Array[Byte],
-  frame : Bytes,
-  video_tag : UInt32,
-) -> Unit {
-  let start = lxf_packet_header(out, 0U)
-  lxf_put_u32(out, video_tag)
-  lxf_put_u32(out, frame.length().reinterpret_as_uint())
-  lxf_put_u32(out, 0U)
-  lxf_put_u32(out, 0U)
-  lxf_put_u32(out, 0U)
-  lxf_put_u32(out, 0U)
-  lxf_finish_packet_header(out, start)
-  for byte in frame {
-    out.push(byte)
-  }
 }
 
 ///|
@@ -886,7 +756,7 @@ pub fn mjpeg_to_lxf(data : Bytes) -> Bytes raise {
     fail("restricted: MJPEG stream has an invalid picture header")
   }
   let out : Array[Byte] = []
-  lxf_write_metadata(
+  @format_encode.lxf_write_metadata(
     out,
     packets.length(),
     2,
@@ -894,7 +764,7 @@ pub fn mjpeg_to_lxf(data : Bytes) -> Bytes raise {
     bit_rate_mbps=bit_rate,
   )
   for packet in packets {
-    lxf_write_video_packet(out, packet, video_tag)
+    @format_encode.lxf_write_video_packet(out, packet, video_tag)
   }
   Bytes::from_array(out)
 }
@@ -910,7 +780,7 @@ pub fn mpeg_to_lxf(data : Bytes) -> Bytes raise {
     fail("restricted: MPEG stream has an unsupported video tag")
   }
   let out : Array[Byte] = []
-  lxf_write_metadata(
+  @format_encode.lxf_write_metadata(
     out,
     packets.length(),
     2,
@@ -918,7 +788,7 @@ pub fn mpeg_to_lxf(data : Bytes) -> Bytes raise {
     bit_rate_mbps=0U,
   )
   for packet in packets {
-    lxf_write_video_packet(out, packet, video_tag)
+    @format_encode.lxf_write_video_packet(out, packet, video_tag)
   }
   Bytes::from_array(out)
 }
@@ -1054,7 +924,7 @@ pub fn dv_to_lxf(data : Bytes) -> Bytes raise {
   let (frames, video_tag, bit_rate, _) = lxf_video_source(data)
   guard video_tag != 0U else { fail("restricted: invalid DV frame header") }
   let out : Array[Byte] = []
-  lxf_write_metadata(
+  @format_encode.lxf_write_metadata(
     out,
     frames.length(),
     2,
@@ -1062,7 +932,7 @@ pub fn dv_to_lxf(data : Bytes) -> Bytes raise {
     bit_rate_mbps=bit_rate,
   )
   for frame in frames {
-    lxf_write_video_packet(out, frame, video_tag)
+    @format_encode.lxf_write_video_packet(out, frame, video_tag)
   }
   Bytes::from_array(out)
 }
@@ -1101,7 +971,7 @@ pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
     audio_duration_frames
   }
   let out : Array[Byte] = []
-  lxf_write_metadata(
+  @format_encode.lxf_write_metadata(
     out,
     duration_frames,
     channels,
@@ -1113,7 +983,7 @@ pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
   while video_index < video_count || audio_packet < audio_packets {
     let mut k = 0
     while k < video_per_audio && video_index < video_count {
-      lxf_write_video_packet(out, video_frames[video_index], video_tag)
+      @format_encode.lxf_write_video_packet(out, video_frames[video_index], video_tag)
       video_index += 1
       k += 1
     }
@@ -1124,7 +994,7 @@ pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
       } else {
         audio_per_packet
       }
-      lxf_write_audio_packet(out, channels, bits, samples, first, count)
+      @format_encode.lxf_write_audio_packet(out, channels, bits, samples, first, count)
       audio_packet += 1
     }
   }

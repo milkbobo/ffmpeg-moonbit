@@ -230,6 +230,7 @@ restricted/format_encode/dfpwm_wave.mbt
 restricted/format_encode/flv_audio_write.mbt
 restricted/format_encode/imports.mbt
 restricted/format_encode/ivf_mux.mbt
+restricted/format_encode/lxf_mux.mbt
 restricted/format_encode/matroska_index_mux.mbt
 restricted/format_encode/mkv_audio_write.mbt
 restricted/format_encode/mkv_still_mux.mbt

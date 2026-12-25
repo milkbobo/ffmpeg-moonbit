@@ -684,10 +684,16 @@ pub fn ogg_vorbis_to_wav(data : Bytes) -> Bytes raise {
       stream.setup_header,
     ),
   )
+  let first_page_granule = if stream.packets.is_empty() {
+    1L
+  } else {
+    stream.packets[0].granule
+  }
   let planes = require(
     decoder.decode_stream_trimmed(
       stream.packets.map(packet => packet.data),
       stream.total_samples,
+      first_page_granule=first_page_granule,
     ),
   )
   vorbis_planes_to_wav(planes, stream.channels, stream.sample_rate)

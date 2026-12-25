@@ -1471,12 +1471,14 @@ fn VorbisDecoder::decode_stream_impl(
   self : VorbisDecoder,
   packets : Array[Bytes],
   total_samples : Int64,
+  subtract_first : Bool,
 ) -> Result[Array[Array[Double]], String] {
   let decoded : Array[Array[Double]] = []
   for _i in 0..<self.channels {
     decoded.push([])
   }
   let mut first = true
+  let mut first_len = 0
   for packet in packets {
     let frames = match self.decode_packet(packet) {
       Ok(v) => v
@@ -1484,6 +1486,7 @@ fn VorbisDecoder::decode_stream_impl(
     }
     if first {
       first = false
+      first_len = frames[0].length()
       continue
     }
     for ch = 0; ch < self.channels; ch = ch + 1 {
@@ -1492,10 +1495,18 @@ fn VorbisDecoder::decode_stream_impl(
       }
     }
   }
-  // The Ogg granule gives the total sample count; the final packet is trimmed
-  // to it (FFmpeg's oggparsevorbis end_trimming).
+  // FFmpeg's Vorbis decoder discards the first frame's output via
+  // skip_samples = len.  Streams whose first audio page carries a non-zero
+  // granule (libvorbis) count that skipped frame in the final granule, so the
+  // end-trimming target is granule - first_len.  FFmpeg's native encoder
+  // instead writes granule 0 on the priming page and an EOS granule equal to
+  // the presentation sample count, where no first-frame subtraction applies.
   if total_samples > 0L {
-    let target = total_samples
+    let target = if subtract_first {
+      total_samples - first_len.to_int64()
+    } else {
+      total_samples
+    }
     for ch = 0; ch < self.channels; ch = ch + 1 {
       let n = decoded[ch].length()
       if target >= 0L && target < n.to_int64() {
@@ -1534,17 +1545,26 @@ pub fn VorbisDecoder::decode_stream(
   self : VorbisDecoder,
   packets : Array[Bytes],
 ) -> Result[Array[Array[Double]], String] {
-  self.decode_stream_impl(packets, -1L)
+  self.decode_stream_impl(packets, -1L, false)
 }
 
 ///|
-/// Like `decode_stream`, but trims the output to the stream's granule
-/// (`OggVorbisDemux::total_samples`), as FFmpeg's Ogg demuxer does through
-/// `end_trimming`.
+/// Like `decode_stream`, but trims the output to the stream's final granule,
+/// mirroring FFmpeg's Ogg demuxer `end_trimming` plus the decoder's first-frame
+/// skip.  `first_page_granule` tells which granule convention the stream uses:
+/// a zero priming-page granule (FFmpeg/MoonBit native encoder) already equals
+/// the presentation count, while a non-zero one (libvorbis) includes the
+/// decoder's skipped first frame, so that frame's length is subtracted from
+/// the target.
 pub fn VorbisDecoder::decode_stream_trimmed(
   self : VorbisDecoder,
   packets : Array[Bytes],
   total_samples : Int64,
+  first_page_granule~ : Int64 = 1L,
 ) -> Result[Array[Array[Double]], String] {
-  self.decode_stream_impl(packets, total_samples)
+  self.decode_stream_impl(
+    packets,
+    total_samples,
+    first_page_granule != 0L,
+  )
 }

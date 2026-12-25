@@ -86,7 +86,7 @@ test "Blu-ray LPCM rejects a truncated body and an unsupported depth" {
     is Err("pcm_bluray: incorrect payload length"),
   )
   assert_true(
-    @libavcodec.parse_bluray_lpcm_header(b"\x00\x06\x11\x80")
+    @libavcodec.parse_bluray_lpcm_header(b"\x00\x06\x11\x00")
     is Err("pcm_bluray: unsupported sample depth"),
   )
 }

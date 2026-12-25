@@ -325,3 +325,24 @@ pub fn RmAudioMuxer::finish(self : RmAudioMuxer) -> Bytes {
   rm_mux_put_be32(out, 0)
   Bytes::from_array(out)
 }
+
+///|
+/// Map an FFmpeg RealMedia audio codec name to its four-character codec tag
+/// and frame size (`rmenc.c`), used by the codec-name entry point. Packets
+/// for `ac3`/`dnet` still need the `dnet` bitstream reordering adapter from
+/// the AC-3 module; the plain container writer stays codec-agnostic.
+pub fn rm_mux_codec_tag_and_frame(
+  codec : String,
+  frame_size : Int32,
+) -> Result[(Bytes, Int32), String] {
+  match codec {
+    "ac3" | "dnet" =>
+      Ok((b"dnet", if frame_size > 0 { frame_size } else { 1536 }))
+    "ra_144" => Ok((b"14_4", if frame_size > 0 { frame_size } else { 160 }))
+    "ra_288" => Ok((b"28_8", if frame_size > 0 { frame_size } else { 320 }))
+    "cook" => Ok((b"cook", if frame_size > 0 { frame_size } else { 1024 }))
+    "sipr" => Ok((b"sipr", if frame_size > 0 { frame_size } else { 160 }))
+    "atrac3" => Ok((b"atrc", if frame_size > 0 { frame_size } else { 1024 }))
+    _ => Err("rm_mux: unsupported audio codec: " + codec)
+  }
+}

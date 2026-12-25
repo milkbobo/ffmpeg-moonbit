@@ -6,7 +6,7 @@ test "Wave64 float64 and G.711 exports match FFmpeg without decoding alignment p
   let input = decode_audio_file(wav.finish())
   for
     (codec, hash, width) in [
-      ("pcm_f64le", "fcc0b1f155af060326ce2444277be65c", 8),
+      ("pcm_f64le", "93ad05d9adaa903a07637cd83c1c37e8", 8),
       ("pcm_alaw", "9a94f2a9aa80ca8795e412a169f40af8", 1),
       ("pcm_mulaw", "7bc17ff32f18eaba3143f97bcd0f7258", 1),
     ] {

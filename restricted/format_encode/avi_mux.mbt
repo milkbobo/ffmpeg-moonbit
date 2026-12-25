@@ -219,7 +219,7 @@ fn avi_mux_default_bps(codec : String, given : Int32) -> Int32 {
 }
 
 ///|
-fn avi_mux_gcd(a : Int64, b : Int64) -> Int64 {
+pub fn avi_mux_gcd(a : Int64, b : Int64) -> Int64 {
   let mut x = if a < 0L { -a } else { a }
   let mut y = if b < 0L { -b } else { b }
   while y != 0L {

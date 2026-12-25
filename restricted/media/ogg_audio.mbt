@@ -348,13 +348,20 @@ pub fn wav_to_ogg_vorbis(data : Bytes, quality~ : Int32 = 8) -> Bytes raise {
   let mux = require(
     @format_encode.ogg_vorbis_muxer_new(h0, h1, h2, preserve_comment=true),
   )
-  // Real-sample presentation granules: the decoder drops the first packet's
-  // block (pre-skip) and trims the remainder to the final granule.
+  // Real-sample presentation granules matching FFmpeg's native Vorbis
+  // encoder: the first packet primes the overlap on a zero-granule page (the
+  // decoder drops its output), and the remaining packets advance the granule
+  // up to the real input frame count, capped on the final packet.
   let mut written = 0
-  for pkt in packets {
-    let samples_in_packet = (total_frames - written).clamp(min=0, max=block)
+  for i, pkt in packets {
+    let samples_in_packet = if i == 0 {
+      0
+    } else {
+      let n = (total_frames - written).clamp(min=0, max=block)
+      written += n
+      n
+    }
     mux.write_packet(pkt, samples_in_packet)
-    written += samples_in_packet
   }
   mux.finish()
 }
