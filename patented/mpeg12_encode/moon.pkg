@@ -1,4 +1,5 @@
 import {
+  "milkbobo/ffmpeg-moonbit/restricted/shared" @shared,
 }
 
 import {

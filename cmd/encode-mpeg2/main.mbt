@@ -1,7 +1,7 @@
 /// `encode-mpeg2`: planar 8-bit yuv420p raw frames in, an MPEG-2 elementary
-/// stream out, using the pure-MoonBit intra-only `Mpeg2Encoder`.
-/// Every picture is an I picture (closed GOP), suitable for MPEG-TS/PS
-/// carriage and random access.
+/// stream out, using the pure-MoonBit `Mpeg2Encoder`. With `--gop 1` (the
+/// default) every picture is an I picture; `--gop N` emits an I picture every
+/// N frames and zero-motion P pictures in between.
 
 ///|
 fn parse_int(s : String, what : String) -> Int raise {
@@ -21,6 +21,7 @@ fn main raise {
     println("  [--q 1..=31]         quantiser_scale_code (default 4)")
     println("  [--fps-code 1..=8]   MPEG frame_rate_code (default 3 = 25 fps)")
     println("  [--aspect 1..=14]    aspect_ratio_information (default 1 = square)")
+    println("  [--gop 1..=1024]     I-frame interval (default 1 = all intra)")
     return
   }
   let mut input = ""
@@ -30,6 +31,7 @@ fn main raise {
   let mut q = 4
   let mut fps_code = 3
   let mut aspect = 1
+  let mut gop = 1
   let mut i = 1
   while i < args.length() {
     let a = args[i]
@@ -51,6 +53,9 @@ fn main raise {
     } else if a == "--aspect" {
       i += 1
       aspect = parse_int(args[i], "--aspect")
+    } else if a == "--gop" {
+      i += 1
+      gop = parse_int(args[i], "--gop")
     } else if a == "--help" || a == "-h" {
       println("encode-mpeg2 input.yuv --width W --height H --output out.m2v")
       return
@@ -63,6 +68,9 @@ fn main raise {
   }
   if input == "" || output == "" || width <= 0 || height <= 0 {
     fail("encode-mpeg2: input, --output, --width and --height are required")
+  }
+  if gop < 1 || gop > 1024 {
+    fail("encode-mpeg2: --gop must be 1..=1024")
   }
   let enc = @mpeg12_encode.Mpeg2Encoder::new(width, height)
   enc.set_quantiser_scale_code(q)
@@ -84,11 +92,18 @@ fn main raise {
     out.push(b)
   }
   let mut count = 0
+  let mut p_frames = 0
   for off = 0; off < raw.length(); off = off + frame_size {
     let y = raw[off:off + ysize].to_owned()
     let u = raw[off + ysize:off + ysize + csize].to_owned()
     let v = raw[off + ysize + csize:off + frame_size].to_owned()
-    for b in enc.encode_frame(y, u, v) {
+    let picture = if count % gop == 0 {
+      enc.encode_frame(y, u, v)
+    } else {
+      p_frames += 1
+      enc.encode_p_frame(y, u, v)
+    }
+    for b in picture {
       out.push(b)
     }
     count += 1
@@ -98,8 +113,13 @@ fn main raise {
   }
   let stream = Bytes::from_array(out)
   @fs.write_bytes_to_file(output, stream)
+  let profile = if p_frames == 0 {
+    "intra"
+  } else {
+    "main-zero-motion"
+  }
   println(
-    "{\"codec\":\"mpeg2video\",\"profile\":\"intra\",\"format\":\"mpeg2video\",\"pix_fmt\":\"yuv420p\",\"width\":\{width},\"height\":\{height},\"frames\":\{count},\"q\":\{q},\"bytes\":\{stream.length()}}",
+    "{\"codec\":\"mpeg2video\",\"profile\":\"\{profile}\",\"format\":\"mpeg2video\",\"pix_fmt\":\"yuv420p\",\"width\":\{width},\"height\":\{height},\"frames\":\{count},\"i_frames\":\{count - p_frames},\"p_frames\":\{p_frames},\"gop\":\{gop},\"q\":\{q},\"bytes\":\{stream.length()}}",
   )
 }
 

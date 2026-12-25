@@ -179,3 +179,78 @@ test "mpeg2 encoder parameter range checks" {
 }
 
 
+
+///|
+fn m2e_encode_p_fixture(
+  w : Int,
+  h : Int,
+  frame_indices : Array[Int],
+  q : Int,
+  gop : Int,
+) -> Bytes raise {
+  let enc = Mpeg2Encoder::new(w, h)
+  enc.set_quantiser_scale_code(q)
+  let out : Array[Byte] = []
+  for b in enc.sequence_header() {
+    out.push(b)
+  }
+  for idx, f in frame_indices {
+    let (y, u, v) = m2e_gen_planes(w, h, f)
+    let picture = if idx % gop == 0 {
+      enc.encode_frame(y, u, v)
+    } else {
+      enc.encode_p_frame(y, u, v)
+    }
+    for b in picture {
+      out.push(b)
+    }
+  }
+  for b in mpeg2_sequence_end() {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "mpeg2 encoder P pictures match FFmpeg golden and decode cleanly" {
+  let es = m2e_encode_p_fixture(48, 32, [0, 0, 0, 4], 4, 10)
+  assert_eq(m2e_md5(es), "a338e081a2eadc7b5bb78ca2ce82af27")
+  let (got, errors) = m2e_decode_all(es)
+  assert_eq(errors, 0)
+  assert_eq(got.length(), 4)
+  let want = [
+    "1c144594a21b6cf1a7fd5a9320bc6a06",
+    "73c4f9bc0027625f22617cb0d92de90c",
+    "cf38d3a20d3b6f7044e0ac65f2788190",
+    "50689193296ea77d0cb5d4db0e87d5c7",
+  ]
+  let types = [1, 2, 2, 2]
+  for i, f in got {
+    assert_eq(f.width, 48)
+    assert_eq(f.height, 32)
+    assert_eq(f.pix_fmt, "yuv420p")
+    assert_eq(f.pict_type, types[i])
+    assert_eq(m2e_md5(f.data), want[i])
+  }
+}
+
+///|
+test "mpeg2 P pictures handle partial macroblocks at frame edges" {
+  let es = m2e_encode_p_fixture(40, 24, [0, 0, 1], 6, 10)
+  assert_eq(m2e_md5(es), "c7c0fa3cd591a5b6cd6157cbdabc62ef")
+  let (got, errors) = m2e_decode_all(es)
+  assert_eq(errors, 0)
+  assert_eq(got.length(), 3)
+  let want = [
+    "f7e3a2a3360846fe64fd44dd17f1c19c",
+    "80b26c2de41d4cf43da5298fcac0475c",
+    "0a3963d176e0d9e52f9da9033e0ab509",
+  ]
+  let types = [1, 2, 2]
+  for i, f in got {
+    assert_eq(f.width, 40)
+    assert_eq(f.height, 24)
+    assert_eq(f.pict_type, types[i])
+    assert_eq(m2e_md5(f.data), want[i])
+  }
+}

@@ -105,7 +105,7 @@
 | HEVC/H.265 | 有专利问题 | 有专利问题 | 双向均已实现 | 原 Via LA HEVC/VVC 计划于 2025-12-15 宣布转让，现由 Access Advance 旗下 VCL Advance 运营，与 HEVC Advance 池并存。 [转让公告](https://accessadvance.com/2025/12/15/access-advance-and-via-licensing-alliance-announce-hevc-vvc-program-acquisition/) · [VCL Advance 计划](https://accessadvance.com/licensing-programs/vcl-advance/) |
 | Apple ProRes | 有许可与认证计划 | 有许可与认证计划 | 仅完整树提供标准 ProRes 解码（`patented/prores_decode/`，不含 ProRes RAW，无编码器） | Apple 对 ProRes / ProRes RAW 设有授权与认证计划，并公开提示未授权实现（点名 FFmpeg 及衍生实现）可能带来解码错误、性能下降、不兼容和不稳定。本实现按保守原则不进入受限快照。 [Apple 授权产品](https://support.apple.com/zh-cn/118584) · [Apple ProRes White Paper](https://www.apple.com/final-cut-pro/docs/Apple_ProRes.pdf) |
 | VVC / H.266 | 有公开许可计划 | 有公开许可计划 | 部分容器能识别流类型，编解码均未移植 | 许可方公开方案分别覆盖 VVC 解码器与编码器。 [Access Advance VVC 许可范围](https://accessadvance.com/vvc-advance-patent-pool-what-and-whom-do-we-license/) |
-| MPEG-2 Video 与 MPEG-2 Systems | 中美到期条件待确认 | 中美到期条件待确认 | Video 解码已实现，编码已移植 MPEG-2 8-bit 4:2:0 逐行仅 I 帧子集（`patented/mpeg12_encode/`，无 P/B）；PS/TS 支持读取和写入 | Via LA 公布池内最后一件美国专利于 2018-02-13 到期。现有实现的源码版权及其他相关权项见第 4.1 节。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) |
+| MPEG-2 Video 与 MPEG-2 Systems | 中美到期条件待确认 | 中美到期条件待确认 | Video 解码已实现，编码已移植 MPEG-2 8-bit 4:2:0 逐行 I/P 子集（`patented/mpeg12_encode/`，P 帧零运动矢量、无 B 帧）；PS/TS 支持读取和写入 | Via LA 公布池内最后一件美国专利于 2018-02-13 到期。现有实现的源码版权及其他相关权项见第 4.1 节。 [MPEG-2 Video](https://www.via-la.com/licensing-programs/mpeg-2/) · [MPEG-2 Systems](https://www.via-la.com/licensing-programs/mpeg-2-systems/) |
 | HE-AAC v1/v2（SBR、PS） | 有公开许可计划 | 有公开许可计划 | 解码已实现，编码未移植 | Via LA 分别列出两个 profile。具体市场和有效期按权项逐件核对。 [Via LA AAC 计划](https://www.via-la.com/licensing-programs/aac/) |
 | xHE-AAC / USAC | 有公开许可计划 | 有公开许可计划 | 编解码均未移植 | Via LA 在 AAC 计划中单列 xHE-AAC。 [Via LA AAC 计划](https://www.via-la.com/aac/) |
 | AMR-WB（G.722.2） | 保守排除 | 保守排除 | 解码和重封装已实现，编码未移植 | VoiceAge 的 AMR-WB 组合公开了专利编号，按标准的表另列预计到期年，目标市场的权项与有效状态仍须核查。2025 年 OnePlus 案诉状所列六件专利针对 EVS，已从本条 AMR-WB 依据中移除。 [AMR-WB 组合](https://voiceage.com/Patent-Portfolio-Essential.html) · [按标准列示](https://voiceage.com/Patent-Portfolio.html) · [起诉状](https://ai-lab.exparte.com/documents/dct/4569357/2-25-cv-00460_txed_complaint_exparte.pdf#page=1) |
@@ -161,7 +161,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 
 编码方向用完整 CLI 从同一 48 kHz 双声道 WAV 分别生成 ADTS/AAC-LC、AC-3、E-AC-3、Ogg/Opus 和 ASF/WMA v1。FFmpeg 9.0.3 均可在 `-xerror` 下解码到文件结尾。
 
-与 FFmpeg n9.0.3 的注册表对照，AMR-NB/WB 编码仍是已知缺口；MPEG-2 Video 编码已覆盖 8-bit 4:2:0 逐行仅 I 帧，P/B 帧与其余像素格式仍待补。音频滤镜中除 7 个外部库/模型滤镜（`asr`、`bs2b`、`ladspa`、`lv2`、`rubberband`、`sofalizer`、`whisper`）及框架/多输入输出/时间元数据类外，信号处理滤镜均已接入本仓库的音频滤镜入口；视频滤镜已支持 crop/hflip/vflip/transpose 及 `negate`、`limiter`、`lumakey`、`hue`、`vignette`、`colorbalance`、`colorchannelmixer`、`colorkey`、`drawbox`、`drawgrid`、`edgedetect`、`unsharp`、`swapuv`、`colorlevels`、`chromakey`、`convolution` 像素滤镜（共 20 个视频滤镜）。现有浮点 FFT/RDFT 是音频滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
+与 FFmpeg n9.0.3 的注册表对照，AMR-NB/WB 编码仍是已知缺口；MPEG-2 Video 编码已覆盖 8-bit 4:2:0 逐行 I/P 帧（P 帧为零运动矢量、跳宏块、帧内刷新），B 帧、运动估计与其余像素格式仍待补。音频滤镜中除 7 个外部库/模型滤镜（`asr`、`bs2b`、`ladspa`、`lv2`、`rubberband`、`sofalizer`、`whisper`）及框架/多输入输出/时间元数据类外，信号处理滤镜均已接入本仓库的音频滤镜入口；视频滤镜已支持 crop/hflip/vflip/transpose 及 `negate`、`limiter`、`lumakey`、`hue`、`vignette`、`colorbalance`、`colorchannelmixer`、`colorkey`、`drawbox`、`drawgrid`、`edgedetect`、`unsharp`、`swapuv`、`colorlevels`、`chromakey`、`convolution` 像素滤镜（共 20 个视频滤镜）。现有浮点 FFT/RDFT 是音频滤镜的基础组件。 [编解码器注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavcodec/allcodecs.c) · [滤镜注册表](https://github.com/FFmpeg/FFmpeg/blob/n9.0.3/libavfilter/allfilters.c) · [本仓库滤镜入口](../cmd/decode-audio/audio_sample_edits.mbt)
 
 ## 5 物理目录分类映射（专利归类 × 解码 / 编码）
 
@@ -221,7 +221,7 @@ MPEG-1/2 裸流和 PS/TS 的 20 个向量测试通过，重新运行 FFmpeg 9.0.
 | `patented/audio_encode/` | 仅编码 | **AAC-LC 编码**（**零依赖 `audio_decode`**） | VIA LA 计划页仍名义列入 LC，与解码物理分离 |
 | `patented/video_decode/` | 仅解码 | **VP9 解码**（无编码器） | Sisvel 第三方 VP9 专利池活跃 |
 | `patented/mpeg12_decode/` | 仅解码 | **MPEG-1 / MPEG-2 视频解码** | MPEG-1 与 MPEG-2 共用现有包，迁移条件见第 4.1 节。 |
-| `patented/mpeg12_encode/` | 仅编码 | **MPEG-2 视频仅 I 帧编码**（8-bit 4:2:0、逐行、默认矩阵、MPEG-1 帧内 VLC） | 仅完整树提供，不含 P/B 帧、隔行与自定义量化矩阵。 |
+| `patented/mpeg12_encode/` | 编码 | **MPEG-2 视频 I/P 帧编码**（8-bit 4:2:0、逐行、默认矩阵、MPEG-1 帧内 VLC；P 帧零运动矢量、跳宏块、帧内刷新） | 仅完整树提供，不含 B 帧、运动估计、隔行与自定义量化矩阵。 |
 | `patented/prores_decode/` | 仅解码 | **Apple ProRes 标准码流解码**（Proxy/LT/Standard/HQ/4444/4444 XQ；10/12-bit 4:2:2/4:4:4、8/16-bit alpha、逐行/隔行；不含 ProRes RAW） | Apple 活跃授权/认证计划；默认不进入受限快照，仅在完整树接入 MOV 播放。 |
 | `patented/video_shared/` | 视频双向公共件 | CABAC、H.264/HEVC NAL 解析与 VUI、**H.264 SPS/PPS 与 HEVC VPS/SPS/PPS 参数集解析及 avcC/hvcC extradata 入口**、ITU-T T.35、H264Rbsp、码控 QP 步长 | H.264 / HEVC / AV1 共用；容器读取包可直接依赖而不拉入编解码器 |
 | `patented/h264/`、`hevc/`、`av1/` | 双向闭环视频 | **H.264/AVC**（含 `video_encoder`）、**HEVC/H.265**、**AV1** | 活跃池（VIA LA/Access Advance）或第三方池（Sisvel）覆盖双向，且编码器内部闭环复用重构核 |
