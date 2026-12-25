@@ -174,26 +174,34 @@ fn Ffv1Encoder::encode_rgb_frame(
 
 ///|
 /// Worst-case packet buffer size (`ff_ffv1_encode_buffer_size`).
-fn Ffv1Encoder::packet_buffer_size(self : Ffv1Encoder) -> Int {
-  let w = self.width + self.num_h_slices
-  let h = self.height + self.num_v_slices
-  let mut maxsize = w * h * (1 + (if self.transparency { 1 } else { 0 }))
-  if self.chroma_planes {
-    maxsize = maxsize +
-      @dec.ceil_rshift(w, self.chroma_h_shift) *
-      @dec.ceil_rshift(h, self.chroma_v_shift) * 2
+fn Ffv1Encoder::packet_buffer_size(self : Ffv1Encoder) -> Int raise {
+  let w = self.width.to_int64() + self.num_h_slices.to_int64()
+  let h = self.height.to_int64() + self.num_v_slices.to_int64()
+  guard w * h <= 0x7fffffffL else {
+    raise Ffv1EncInvalid("ffv1: packet buffer is too large")
   }
-  maxsize = maxsize + self.slice_count * 800
+  let mut maxsize = w * h * (if self.transparency { 2L } else { 1L })
+  if self.chroma_planes {
+    let cw = (w + (1L << self.chroma_h_shift) - 1L) >> self.chroma_h_shift
+    let ch = (h + (1L << self.chroma_v_shift) - 1L) >> self.chroma_v_shift
+    maxsize += cw * ch * 2L
+  }
+  maxsize += self.slice_count.to_int64() * 800L
   if self.version > 3 {
-    maxsize = maxsize * (self.bits_per_raw_sample + 1)
+    maxsize *= (self.bits_per_raw_sample + 1).to_int64()
     if self.float_samples {
-      maxsize += w * h * (if self.transparency { 4 } else { 3 }) * 64
+      maxsize += w * h * (if self.transparency { 4L } else { 3L }) * 64L
     }
   } else {
-    maxsize = maxsize + self.slice_count * 2 * (self.width + self.height)
-    maxsize = maxsize * 8 * (2 * self.bits_per_raw_sample + 5)
+    maxsize += self.slice_count.to_int64() * 2L *
+      (self.width.to_int64() + self.height.to_int64())
+    maxsize *= 8L * (2 * self.bits_per_raw_sample + 5).to_int64()
   }
-  (maxsize >> 3) + 64
+  let bytes = (maxsize >> 3) + 64L
+  guard bytes <= 0x7fffffffL else {
+    raise Ffv1EncInvalid("ffv1: packet buffer is too large")
+  }
+  bytes.to_int()
 }
 
 ///|
@@ -454,6 +462,9 @@ pub fn Ffv1Encoder::encode_frame(
     let slice_start = out.length()
     let start = if self.slice_count == 1 { 0 } else { i * (maxsize / self.slice_count) }
     if i > 0 || self.version > 2 {
+      guard bytes <= 0xffffff else {
+        raise Ffv1EncInvalid("ffv1: encoded slice exceeds its 24-bit size field")
+      }
       for j = 0; j < bytes; j = j + 1 {
         out.push(buf[start + j])
       }

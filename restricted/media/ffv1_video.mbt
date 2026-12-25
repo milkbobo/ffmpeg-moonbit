@@ -1,4 +1,4 @@
-/// FFV1 encode route: Y4M planar pictures in, a Matroska `V_FFV1` track out.
+/// FFV1 encoding from Y4M or raw pictures into a Matroska `V_FFV1` track.
 /// The FFV1 encoder and decoder live in `restricted/video_{de,en}code/ffv1`;
 /// the container writer is the shared minimal Matroska video writer.
 
@@ -18,7 +18,7 @@ fn ffv1_planes_from_picture(
   pix_fmt : String,
   width : Int,
   height : Int,
-  picture : Bytes,
+  picture : BytesView,
 ) -> Array[FixedArray[Int]] raise {
   let fmt = match @format_shared.av_raw_pix_fmt(pix_fmt) {
     Some(fmt) => fmt
@@ -82,19 +82,6 @@ pub fn ffv1_y4m_to_mkv(
   options? : Ffv1MkvOptions,
   two_pass? : Bool = false,
 ) -> Bytes raise {
-  let version = match options {
-    Some(o) => o.version
-    None => 3
-  }
-  let ac = match options {
-    Some(o) => o.ac
-    None => 0
-  }
-  let gop_size = match options {
-    Some(o) => o.gop_size
-    None => 12
-  }
-  guard gop_size >= 0 else { fail("restricted: FFV1 GOP size must be nonnegative") }
   let stream = match @format_decode.av_y4m_open(y4m_data) {
     Ok(s) => s
     Err(_) => fail("restricted: Y4M parse failed")
@@ -102,62 +89,149 @@ pub fn ffv1_y4m_to_mkv(
   let w = stream.width.to_int()
   let h = stream.height.to_int()
   guard !stream.frames.is_empty() else { fail("restricted: Y4M stream has no frames") }
-  guard stream.frame_rate_num > 0 && stream.frame_rate_den > 0 else {
-    fail("restricted: invalid Y4M frame rate")
+  ffv1_frames_to_mkv(
+    stream.pix_fmt, w, h, stream.frame_rate_num, stream.frame_rate_den,
+    stream.frames.map(frame => frame[:]),
+    options.unwrap_or({ version: 3, ac: 0, gop_size: 12 }),
+    two_pass,
+  )
+}
+
+///|
+fn ffv1_frames_to_mkv(
+  pix_fmt : String,
+  width : Int,
+  height : Int,
+  frame_rate_num : Int,
+  frame_rate_den : Int,
+  frames : Array[BytesView],
+  options : Ffv1MkvOptions,
+  two_pass : Bool,
+) -> Bytes raise {
+  let { version, ac, gop_size } = options
+  guard gop_size >= 0 else { fail("restricted: FFV1 GOP size must be nonnegative") }
+  guard frame_rate_num > 0 && frame_rate_den > 0 else {
+    fail("restricted: invalid FFV1 frame rate")
   }
-  let frame_duration_ns = 1000000000L * stream.frame_rate_den.to_int64() /
-    stream.frame_rate_num.to_int64()
+  let frame_duration_ns = 1000000000L * frame_rate_den.to_int64() /
+    frame_rate_num.to_int64()
   let first = @ffv1enc.Ffv1Encoder::new(
-    stream.pix_fmt,
-    w,
-    h,
+    pix_fmt,
+    width,
+    height,
     version=version,
     ac=ac,
     gop_size=gop_size,
     pass1=two_pass,
   )
   let enc = if two_pass {
-    for frame in stream.frames {
-      ignore(first.encode_frame(ffv1_y4m_picture(stream.pix_fmt, w, h, frame)))
+    for frame in frames {
+      ignore(first.encode_frame(ffv1_input_picture(pix_fmt, width, height, frame)))
     }
     @ffv1enc.Ffv1Encoder::new(
-      stream.pix_fmt, w, h, version~, ac~, gop_size~,
+      pix_fmt, width, height, version~, ac~, gop_size~,
       stats_in=first.pass_stats().unwrap(),
     )
   } else {
     first
   }
   let events : Array[@format_encode.MkvVideoEvent] = []
-  let mut frame_index = 0
-  for picture in stream.frames {
-    let pkt = enc.encode_frame(ffv1_y4m_picture(stream.pix_fmt, w, h, picture))
+  for frame_index, picture in frames {
+    let pkt = enc.encode_frame(ffv1_input_picture(pix_fmt, width, height, picture))
     events.push({
-      pts_ms: (frame_index.to_int64() * 1000L * stream.frame_rate_den.to_int64()) /
-        stream.frame_rate_num.to_int64(),
+      pts_ms: (frame_index.to_int64() * 1000L * frame_rate_den.to_int64()) /
+        frame_rate_num.to_int64(),
       data: pkt,
       keyframe: gop_size == 0 || frame_index % gop_size == 0,
     })
-    frame_index += 1
   }
   let codec_private = if version > 1 { enc.extradata() } else { Bytes::from_array([]) }
   @format_encode.mkv_video_document(
     "V_FFV1",
     codec_private,
-    w,
-    h,
+    width,
+    height,
     events,
     default_duration_ns=frame_duration_ns.reinterpret_as_uint64(),
   )
 }
 
 ///|
-fn ffv1_y4m_picture(
+fn ffv1_input_picture(
   pix_fmt : String,
   width : Int,
   height : Int,
-  frame : Bytes,
+  frame : BytesView,
 ) -> @ffv1enc.Ffv1Picture raise {
-  { pix_fmt, width, height, planes: ffv1_planes_from_picture(pix_fmt, width, height, frame) }
+  let planes = match ffv1_raw_v4_layout(pix_fmt) {
+    Some((step, channels)) => {
+      let pixels = width * height
+      let interleaved = pix_fmt == "yaf16le"
+      let stride = if interleaved { step * channels } else { step }
+      Array::makei(channels, fn(plane) {
+        let base = if interleaved { step * plane } else { step * pixels * plane }
+        FixedArray::makei(pixels, fn(index) {
+          let offset = base + stride * index
+          let mut value = 0
+          for byte in 0..<step {
+            value = value | (frame[offset + byte].to_int() << (8 * byte))
+          }
+          value
+        })
+      })
+    }
+    None => ffv1_planes_from_picture(pix_fmt, width, height, frame)
+  }
+  { pix_fmt, width, height, planes }
+}
+
+///|
+fn ffv1_raw_v4_layout(pix_fmt : String) -> (Int, Int)? {
+  match pix_fmt {
+    "grayf16le" | "bayer_rggb16le" => Some((2, 1))
+    "yaf16le" => Some((2, 2))
+    "gbrpf16le" => Some((2, 3))
+    "gbrapf16le" => Some((2, 4))
+    "gbrpf32le" => Some((4, 3))
+    "gbrapf32le" => Some((4, 4))
+    _ => None
+  }
+}
+
+///|
+/// Encode complete little-endian floating-point or RGGB Bayer raw frames.
+/// A raw frame uses the same byte layout as `ffv1_mkv_decode_frames`.
+pub fn ffv1_raw_to_mkv(
+  data : Bytes,
+  pix_fmt : String,
+  width : Int,
+  height : Int,
+  frame_rate_num : Int,
+  frame_rate_den : Int,
+  coder? : Int = 0,
+  gop_size? : Int = 12,
+  two_pass? : Bool = false,
+) -> Bytes raise {
+  guard ffv1_raw_v4_layout(pix_fmt) is Some((step, planes)) else {
+    fail("restricted: unsupported FFV1 raw pixel format \{pix_fmt}")
+  }
+  let pixel_bytes = step * planes
+  let pixels = width.to_int64() * height.to_int64()
+  guard width > 0 && height > 0 && pixels <= 0x7fffffffL / pixel_bytes.to_int64() else {
+    fail("restricted: invalid FFV1 raw dimensions")
+  }
+  let frame_size = pixels.to_int() * pixel_bytes
+  guard data.length() > 0 && data.length() % frame_size == 0 else {
+    fail("restricted: FFV1 raw input must contain complete frames")
+  }
+  let count = data.length() / frame_size
+  guard count <= 1_000_000 else { fail("restricted: too many FFV1 frames") }
+  let frames = Array::makei(count, fn(i) { data[i * frame_size:(i + 1) * frame_size] })
+  ffv1_frames_to_mkv(
+    pix_fmt, width, height, frame_rate_num, frame_rate_den, frames,
+    { version: 4, ac: coder, gop_size },
+    two_pass,
+  )
 }
 
 ///|

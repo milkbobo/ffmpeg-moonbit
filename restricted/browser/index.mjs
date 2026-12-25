@@ -6,6 +6,13 @@ function bytes(input) {
   throw new TypeError("Expected a Uint8Array or ArrayBuffer");
 }
 
+function checkLxfArgbDimensions(width, height) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width <= 0 || height <= 0 || width * height > 0x1fffffff) {
+    throw new RangeError("LXF ARGB dimensions must describe a positive 32-bit frame size");
+  }
+}
+
 function concatFrames(frames) {
   if (!Array.isArray(frames) || frames.length === 0) {
     throw new TypeError("Expected a non-empty array of frames");
@@ -42,6 +49,18 @@ function packFrames(frames) {
 function positiveDimensions(width, height) {
   if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
     throw new RangeError("Image dimensions must be positive 32-bit integers");
+  }
+}
+
+function checkFfv1CodingOptions(coder, gopSize, twoPass) {
+  if (coder !== 0 && coder !== 1 && coder !== 2) {
+    throw new RangeError("coder must be 0, 1, or 2");
+  }
+  if (!Number.isInteger(gopSize) || gopSize < 0 || gopSize > 0x7fffffff) {
+    throw new RangeError("gopSize must be a nonnegative 32-bit integer");
+  }
+  if (typeof twoPass !== "boolean") {
+    throw new TypeError("twoPass must be a boolean");
   }
 }
 
@@ -481,6 +500,15 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
     mjpegToLxf(input) {
       return decodeMediaBytes(media.call("mjpeg_to_lxf", bytes(input)).data);
     },
+    argbToLxf(input, { width, height, wav }) {
+      checkLxfArgbDimensions(width, height);
+      return decodeMediaBytes(media.call("argb_to_lxf", bytes(input), width, height, wav === undefined ? "" : bytes(wav)).data);
+    },
+    decodeLxfArgbFrames(input, { width, height }) {
+      checkLxfArgbDimensions(width, height);
+      const { info, frames } = media.call("lxf_decode_argb_frames", bytes(input), width, height);
+      return { info, frames: frames.map(decodeMediaBytes) };
+    },
     dvToLxf(input) {
       return decodeMediaBytes(media.call("dv_to_lxf", bytes(input)).data);
     },
@@ -729,16 +757,25 @@ export async function createFFmpeg(source = new URL("./browser.wasm", import.met
       if (version !== 1 && version !== 3 && version !== 4) {
         throw new RangeError("version must be 1, 3, or 4");
       }
-      if (coder !== 0 && coder !== 1 && coder !== 2) {
-        throw new RangeError("coder must be 0, 1, or 2");
-      }
-      if (!Number.isInteger(gopSize) || gopSize < 0 || gopSize > 0x7fffffff) {
-        throw new RangeError("gopSize must be a nonnegative 32-bit integer");
-      }
-      if (typeof twoPass !== "boolean") {
-        throw new TypeError("twoPass must be a boolean");
-      }
+      checkFfv1CodingOptions(coder, gopSize, twoPass);
       return decodeMediaBytes(media.call("ffv1_y4m_to_mkv", bytes(input), version, coder, gopSize, Number(twoPass)).data);
+    },
+    ffv1RawToMkv(input, {
+      width, height, pixelFormat, frameRateNum = 25, frameRateDen = 1,
+      coder = 0, gopSize = 12, twoPass = false,
+    }) {
+      positiveDimensions(width, height);
+      if (typeof pixelFormat !== "string") {
+        throw new TypeError("pixelFormat must be a string");
+      }
+      if (![frameRateNum, frameRateDen].every(value => Number.isInteger(value) && value > 0 && value <= 0x7fffffff)) {
+        throw new RangeError("Frame rate must be a ratio of positive 32-bit integers");
+      }
+      checkFfv1CodingOptions(coder, gopSize, twoPass);
+      return decodeMediaBytes(media.call(
+        "ffv1_raw_to_mkv", bytes(input), pixelFormat, width, height, frameRateNum, frameRateDen,
+        coder, gopSize, Number(twoPass),
+      ).data);
     },
     decodeMkvFrames(input) {
       const { info, frames } = media.call("mkv_decode_frames", bytes(input));

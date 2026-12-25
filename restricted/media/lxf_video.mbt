@@ -10,8 +10,7 @@
 /// (`format`, `codec`, `width`, `height`, `pixel_format`, `frame_count`) and
 /// packed planes: yuv411p/yuv420p/yuv422p for DV, and the MJPEG decoder's
 /// native planes (`yuvj420p`/`yuvj422p`/`yuvj444p`/`yuvj440p`/`gray`) for
-/// MJPEG. Other LXF video codecs (MPEG-1/2, rawvideo) and files without
-/// video packets are rejected.
+/// MJPEG. Use `lxf_decode_argb_frames` for raw ARGB packets.
 pub fn lxf_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let demux = require(@format_decode.av_lxf_open(data))
   let codec = demux.video_codec
@@ -103,4 +102,83 @@ pub fn lxf_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   } else {
     fail("restricted: unsupported LXF video codec \{codec}")
   }
+}
+
+///|
+fn lxf_argb_frame_size(width : Int, height : Int) -> Int raise {
+  guard width > 0 && height > 0 else {
+    fail("restricted: LXF ARGB dimensions must be positive")
+  }
+  let pixels = width.to_int64() * height.to_int64()
+  guard pixels <= 0x7fffffffL / 4L else {
+    fail("restricted: LXF ARGB frame is too large")
+  }
+  pixels.to_int() * 4
+}
+
+///|
+/// Store tightly packed ARGB8888 pictures as LXF tag 7 at 25 fps.
+pub fn argb_to_lxf(data : Bytes, width : Int, height : Int, wav? : Bytes) -> Bytes raise {
+  let frame_size = lxf_argb_frame_size(width, height)
+  guard data.length() > 0 && data.length() % frame_size == 0 else {
+    fail("restricted: LXF ARGB input must contain complete frames")
+  }
+  let frames = data.length() / frame_size
+  guard data.length().to_int64() + frames.to_int64() * 60L + 180L <= 0x7fffffffL else {
+    fail("restricted: LXF output is too large")
+  }
+  if wav is Some(audio) {
+    let pcm = lxf_video_pcm(audio)
+    let pictures = Array::makei(frames, fn(index) {
+      let start = index * frame_size
+      data[start:start + frame_size].to_owned()
+    })
+    return lxf_interleave_video_pcm(pictures, 7U, 0U, false, pcm)
+  }
+  let out : Array[Byte] = []
+  @format_encode.lxf_write_metadata(out, frames, 2, video_tag=7U)
+  for index in 0..<frames {
+    let start = index * frame_size
+    @format_encode.lxf_write_video_packet(
+      out, data[start:start + frame_size].to_owned(), 7U,
+    )
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// Return tag 7 ARGB packets unchanged. Supply the dimensions from the source.
+pub fn lxf_decode_argb_frames(
+  data : Bytes,
+  width : Int,
+  height : Int,
+) -> (Json, Array[Bytes]) raise {
+  let frame_size = lxf_argb_frame_size(width, height)
+  let demux = require(@format_decode.av_lxf_open(data, strict_video=true))
+  guard demux.video_tag == 7U else {
+    fail("restricted: LXF file has no tag 7 ARGB track")
+  }
+  let frames : Array[Bytes] = []
+  for packet in demux.packets {
+    if packet.stream_index == 0 {
+      guard packet.data.length() == frame_size else {
+        fail("restricted: LXF ARGB packet size does not match dimensions")
+      }
+      frames.push(packet.data)
+    }
+  }
+  guard !frames.is_empty() else {
+    fail("restricted: LXF ARGB track has no frames")
+  }
+  let info : Json = {
+    "format": "lxf",
+    "codec": "rawvideo",
+    "width": width,
+    "height": height,
+    "pixel_format": "argb",
+    "frame_count": frames.length(),
+    "frame_rate_num": demux.video_tb_den,
+    "frame_rate_den": demux.video_tb_num,
+  }
+  (info, frames)
 }

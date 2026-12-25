@@ -153,6 +153,7 @@ Each row shows the JavaScript signature. The linked format contract explains par
 | `decodeMkvFrames(input)` | See format contract |
 | `decodeFfv1Frames(input)` | Decode the first Matroska FFV1 track into native frames and metadata |
 | `ffv1Y4mToMkv(input, { version, coder, gopSize, twoPass }?)` | Encode planar Y4M to FFV1 in Matroska |
+| `ffv1RawToMkv(input, { pixelFormat, width, height, frameRateNum, frameRateDen, coder, gopSize, twoPass })` | Encode little-endian float or RGGB Bayer frames to FFV1 v4 in Matroska |
 | `decodeMpeg4Frames(input)` | See format contract |
 | `mjpegToMkv(input, { frameDurationMs = 40 } = {})` | `Uint8Array` |
 | `mkvToM4v(input)` | `Uint8Array` |
@@ -177,6 +178,8 @@ Each row shows the JavaScript signature. The linked format contract explains par
 | Method | Result |
 | --- | --- |
 | `decodeLxfFrames(input)` | See format contract |
+| `argbToLxf(input, { width, height, wav })` | LXF tag 7 with tightly packed ARGB8888 pictures and optional PCM |
+| `decodeLxfArgbFrames(input, { width, height })` | `{ info, frames }` with intact ARGB bytes |
 | `dvToLxf(input)` | `Uint8Array` |
 | `mjpegToLxf(input)` | `Uint8Array` |
 | `mpegToLxf(input)` | `Uint8Array` |

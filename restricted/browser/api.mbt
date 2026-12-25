@@ -2164,6 +2164,26 @@ pub fn ff_ffv1_y4m_to_mkv(
   }
 }
 ///|
+#export_name("ff_ffv1_raw_to_mkv")
+pub fn ff_ffv1_raw_to_mkv(
+  data : String,
+  pix_fmt : String,
+  width : Int,
+  height : Int,
+  fps_num : Int,
+  fps_den : Int,
+  coder : Int,
+  gop_size : Int,
+  two_pass : Int,
+) -> String {
+  tool_output(@media.ffv1_raw_to_mkv(
+    media_bytes(data), pix_fmt, width, height, fps_num, fps_den,
+    coder~, gop_size~, two_pass=two_pass != 0,
+  )) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
 #export_name("ff_siff_decode_frames")
 pub fn ff_siff_decode_frames(data : String) -> String {
   let (info, frames) = @media.siff_decode_frames(media_bytes(data)) catch {
@@ -2183,6 +2203,22 @@ pub fn ff_lxf_decode_frames(data : String) -> String {
 #export_name("ff_wsvqa_decode_frames")
 pub fn ff_wsvqa_decode_frames(data : String) -> String {
   let (info, frames) = @media.wsvqa_decode_frames(media_bytes(data)) catch {
+    error => return media_error("DECODE_ERROR", error.to_string())
+  }
+  frames_output(info, frames)
+}
+///|
+#export_name("ff_argb_to_lxf")
+pub fn ff_argb_to_lxf(data : String, width : Int, height : Int, wav : String) -> String {
+  let wav = if wav == "" { None } else { Some(media_bytes(wav)) }
+  tool_output(@media.argb_to_lxf(media_bytes(data), width, height, wav?)) catch {
+    error => media_error("ENCODE_ERROR", error.to_string())
+  }
+}
+///|
+#export_name("ff_lxf_decode_argb_frames")
+pub fn ff_lxf_decode_argb_frames(data : String, width : Int, height : Int) -> String {
+  let (info, frames) = @media.lxf_decode_argb_frames(media_bytes(data), width, height) catch {
     error => return media_error("DECODE_ERROR", error.to_string())
   }
   frames_output(info, frames)

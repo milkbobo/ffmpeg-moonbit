@@ -640,3 +640,57 @@ test "mpeg_to_mkv wraps MPEG-1/2 streams with track metadata and probe" {
     }
   }
 }
+///|
+test "LXF ARGB tag 7 preserves complete frames and their alpha bytes" {
+  let raw = Bytes::makei(48, i => (i * 13).to_byte())
+  let lxf = argb_to_lxf(raw, 3, 2)
+  let demux = require(@format_decode.av_lxf_open(lxf))
+  assert_eq(demux.video_tag, 7U)
+  assert_eq(demux.duration, 2L)
+  assert_eq(demux.packets.length(), 2)
+  assert_eq(demux.packets[1].pts, 1L)
+  let (info, frames) = lxf_decode_argb_frames(lxf, 3, 2)
+  assert_eq(info, {
+    "format": "lxf",
+    "codec": "rawvideo",
+    "width": 3,
+    "height": 2,
+    "pixel_format": "argb",
+    "frame_count": 2,
+    "frame_rate_num": 25,
+    "frame_rate_den": 1,
+  })
+  assert_eq(frames, [raw[:24].to_owned(), raw[24:].to_owned()])
+}
+
+///|
+test "LXF ARGB rejects partial input, wrong dimensions and tag 8" {
+  let raw = Bytes::make(24, 0)
+  assert_true((try Ok(argb_to_lxf(raw[:23].to_owned(), 3, 2)) catch { e => Err(e) }) is Err(_))
+  assert_true((try Ok(argb_to_lxf(raw, 0x7fffffff, 0x7fffffff)) catch { e => Err(e) }) is Err(_))
+  let lxf = argb_to_lxf(raw, 3, 2)
+  assert_true((try Ok(lxf_decode_argb_frames(lxf, 3, 3)) catch { e => Err(e) }) is Err(_))
+  let truncated = lxf[:lxf.length() - 1].to_owned()
+  assert_true((try Ok(lxf_decode_argb_frames(truncated, 3, 2)) catch { e => Err(e) }) is Err(_))
+  let other = lxf.to_array()
+  other[100] = 8
+  assert_true((try Ok(lxf_decode_argb_frames(Bytes::from_array(other), 3, 2)) catch { e => Err(e) }) is Err(_))
+}
+
+///|
+test "LXF ARGB interleaves 48 kHz PCM without modifying either payload" {
+  let raw = Bytes::makei(48, i => (i * 13).to_byte())
+  let pcm = Bytes::make(3840 * 4, 0)
+  let wav = require(@wav_encoder.pcm_wav_write({
+    channels: 2,
+    sample_rate: 48000,
+    bits_per_sample: 16,
+    samples: pcm[:],
+  }))
+  let lxf = argb_to_lxf(raw, 3, 2, wav~)
+  let demux = require(@format_decode.av_lxf_open(lxf))
+  assert_eq(demux.packets.map(packet => packet.stream_index), [0, 1, 0, 1])
+  let (_, frames) = lxf_decode_argb_frames(lxf, 3, 2)
+  assert_eq(frames, [raw[:24].to_owned(), raw[24:].to_owned()])
+  assert_eq(lxf_audio_to_wav(lxf), wav)
+}

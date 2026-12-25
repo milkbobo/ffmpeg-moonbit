@@ -1,6 +1,10 @@
 # CLI 与 npm 接入复查清单
 
-本轮重新获取了远端，当前 `master` 和 `origin/master` 均为 `24bac982`，包含这一批功能补齐。重新从当前源码构建 CLI 和浏览器 Wasm，两份二进制与本地候选安装包逐字节一致，候选包中的 JavaScript 入口和 README 也与源码一致。从 npm registry 重新安装 `@milkbobo/ffmpeg.wasm@9.0.7`，并与本地候选 `9.0.8-audit.53` 的实际安装内容比较。registry 的 `latest` 仍指向 `9.0.7`。
+下表保留 `9.0.7` 与 `9.0.8-audit.53` 的历史对照。正式版 `9.0.8` 已发布，CLI 和浏览器 Wasm 的 SHA-256 与 `audit.53` 一致。后续源码补上的接口见剩余事项。
+
+LXF tag 7 ARGB8888 已在 CLI、Node.js、Chromium 对拍。三端生成的 ARGB + PCM 文件字节一致，FFmpeg 9.0.3 的 LXF 解复用器也逐字节读回了仅含 ARGB 的三帧样本。
+
+FFV1 的 `ffv1-raw-to-mkv` 和 `ffv1RawToMkv` 已接入受限源码。支持小端浮点灰度、灰度加 alpha、平面 RGB/RGBA 以及 RGGB Bayer，复用 Y4M 路线的 GOP、两遍编码和 Matroska 写入逻辑。CLI 和 Node.js 的半精度灰度带 alpha、32 位浮点 RGB 和 Bayer 样本输出一致，FFmpeg 9.0.3 解码后逐字节匹配原始帧。Chromium 对拍通过两遍浮点 RGB 和 Bayer 样本。
 
 | 检查项 | registry 9.0.7 | 本地候选 9.0.8-audit.53 |
 | --- | ---: | ---: |
@@ -27,13 +31,12 @@
 
 | 优先级 | 漏项 | 当前行为 | 怎么补和验收 |
 | --- | --- | --- | --- |
-| 高 | npm 正式版内容 | 相对候选，`9.0.7` 少 327 个 CLI 命令和 310 个 JavaScript 方法。受影响的包括大量音视频编解码、容器、滤镜、封面、重封装和分包工具。 | 从白名单源码构建最终 tarball，核对导出与文件，安装候选逐项验证。发布后按精确版本新装，再核对 registry tarball 完整性和三端测试结果。 |
-| 高 | npm 发布元数据 | 包内有 `restricted.wasm`，已可通过 `moonrun` 使用。候选的 `homepage` 仍指向旧标签。 | 正式包绑定对应版本的源码标签和手册，并复验安装后的 CLI 命令。 |
+| 高 | npm 正式版内容 | 源码已有 FFV1、Ogg Speex 编码、DV/MPEG‑2 写 MXF、LXF ARGB 和后续解码覆盖。正式版 `9.0.8` 对应 `lite-9.0.8`，早于这批变更。 | 从白名单源码构建下一候选包，比较导出和文件，做 CLI、Node.js、Chromium 安装包验收。 |
 | 中 | AVI 其他视频编解码器封装 | 双端已提供 MJPEG、DV、MPEG-1/2 与 MPEG-4 Part 2 的仅视频 AVI（`mjpeg-to-avi`/`mjpegToAvi`、`mpeg4-to-avi`/`mpeg4ToAvi`、`mpeg-to-avi`/`mpegToAvi`、`dv-to-avi`/`dvToAvi`）与 WAV+视频 AVI（`wav-video-to-avi`/`wavVideoToAvi`），支持 `MJPG`/`FMP4`/`mpg1`/`mpg2`/`dvsd`、`00dc`/`01wb` 块与 `idx1`；完整树 `AviMuxer` 可写其他视频轨（如 H.264），但受限包不纳入 H.264/AAC 等专有编解码器，其他视频 AVI 组合未接入。 | 按分发清单核对允许写入的其它视频编解码器与比特流格式，补样本后再双端接线并验证独立工具读取、帧和音频同步。 |
 | 中 | MXF OP1a 画面格式 | 受限源码的 CLI 和 JS 已支持 DV/DVCPRO、MPEG-2 流复制及可选 48 kHz PCM。FFmpeg 9.0.3 读取了两种输出，视频码流与输入逐字节一致，MPEG-2 含 B 帧的解码结果一致。 | MJPEG 仍需确认可互操作的 OP1a 映射和参考样本。现有 BMX 的 Avid MJPEG 采用 clip wrapping。 |
-| 中 | Ogg Speex 编码 | 可读、解码、重封装及与 Matroska 互转。仓库缺 PCM→Speex 编码器。 | 实现编码器并复用现有 Ogg 路径；以真实语音验收码率、采样率、末尾长度和独立解码。 |
-| 中 | LXF、RealMedia 的更多组合 | LXF 已接 PCM、MJPEG、DV、MPEG-1/2 流复制写入及对应的同步封装入口；仍缺 rawvideo 封装，MPEG-1/2 写入与同容器解码的覆盖需单独列。RealMedia 已接 RA144 写入，其余组合涉及缺少编码器或待审的依赖。 | 逐个登记格式与读写方向，先补有受限实现的组合。测试多轨、NTSC 音画同步和 EOF 刷新。 |
-| 中 | MPEG-4 Part 2 高级解码 | 常用 SP/ASP 双端已接，GMC 和 studio 等缺底层实现或样本。 | 先准备覆盖目标工具的独立样本，再移植并用 FFmpeg 逐帧比对。 |
+| 中 | Ogg Speex 编码选项 | CLI 和 JS 已支持 8/16/32 kHz、单声道与立体声的 CBR 编码。 | VBR 和 ABR 待补。 |
+| 中 | LXF、RealMedia 的更多组合 | LXF 已接 PCM、MJPEG、DV、MPEG-1/2 流复制写入及同步封装。Tag 7 的 ARGB8888 可单独写入或与 PCM WAV 交错封装，并按给定尺寸提取。RealMedia 已接 RA144 写入。 | LXF MPEG‑1/2 的受限解码与 tag 8 待补。RealMedia 其余写入组合需逐一核对编码器和依赖。 |
+| 中 | MPEG-4 Part 2 高级解码 | 常用 SP/ASP、1/3 点 GMC 和 8/10 位 Studio 子集已实现。 | 二值/灰度形状、数据分区、RVLC、可伸缩编码、newpred 和错误隐藏待补。 |
 | 中 | OMA/FLV 未覆盖组合与分发边界 | OMA 目前支持 ATRAC3、MP3、LPCM、ATRAC3AL 基础层；拒绝 ATRAC3+、ATRAC3PAL、AAC 及加密内容。其它 FLV 视频组合、VP8/VP9 解码、HLS/DASH、MPEG-TS/PS 应结合分发清单核对；IVF/WebM/Matroska 分包与流复制是单独能力。 | 待审组合先登记具体编解码器、容器操作和依赖。对已批准组合加正例，对明确排除的组合保留拒绝测试。 |
 | 中 | 全量真实样本验收与防漏 | 本地候选已验证 52 条新增 remux 路由中的 47 个真实输入案例以及 Ogg/MXF/Matroska 分包样本，其他轮次也有样本记录。现有资料还没有覆盖 338 个命令、322 个方法及其 profile 的统一验收表。 | 建立操作×格式/profile×方向的清单，记录输入来源、参数、期望结果及 CLI、Node.js、Chromium 三端结果。加入发布时的入口回归、包内文件差异和精确版本重装检查。 |
 

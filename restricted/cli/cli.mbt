@@ -26,6 +26,7 @@ pub fn run() -> Unit raise {
       println("restricted mpeg4-decode-frames INPUT.m4v OUTPUT_PREFIX")
       println("restricted ffv1-decode-frames INPUT.mkv OUTPUT_PREFIX")
       println("restricted ffv1-y4m-to-mkv INPUT.y4m OUTPUT.mkv [VERSION CODER GOP_SIZE [--two-pass]]")
+      println("restricted ffv1-raw-to-mkv PIX_FMT WIDTH HEIGHT FPS_NUM FPS_DEN INPUT.raw OUTPUT.mkv [CODER GOP_SIZE [--two-pass]]")
       println("restricted mpeg4-to-mkv INPUT.m4v OUTPUT.mkv")
       println("restricted mkv-to-m4v INPUT.mkv OUTPUT.m4v")
       println("restricted mkv-decode-frames INPUT.mkv OUTPUT_PREFIX")
@@ -34,6 +35,8 @@ pub fn run() -> Unit raise {
       println("restricted mjpeg-to-avi FRAME_MS INPUT.mjpeg OUTPUT.avi")
       println("restricted mpeg4-to-avi INPUT.m4v OUTPUT.avi")
       println("restricted mjpeg-to-lxf INPUT.mjpeg OUTPUT.lxf")
+      println("restricted argb-to-lxf WIDTH HEIGHT INPUT.argb OUTPUT.lxf [AUDIO.wav]")
+      println("restricted lxf-decode-argb-frames WIDTH HEIGHT INPUT.lxf OUTPUT_PREFIX")
       println("restricted dv-to-lxf INPUT.dv OUTPUT.lxf")
       println("restricted dv-to-avi INPUT.dv OUTPUT.avi")
       println("restricted mpeg-to-avi INPUT.m1v|m2v OUTPUT.avi")
@@ -490,6 +493,19 @@ pub fn run() -> Unit raise {
         ),
       )
     }
+    [_, "ffv1-raw-to-mkv", pix_fmt, width, height, fps_num, fps_den, input, output, ..args] => {
+      let (coder, gop_size, two_pass) = match args {
+        [] => (0, 12, false)
+        [coder, gop] => (@string.parse_int(coder), @string.parse_int(gop), false)
+        [coder, gop, "--two-pass"] => (@string.parse_int(coder), @string.parse_int(gop), true)
+        _ => fail("restricted: expected FFV1 coder and GOP size, optionally followed by --two-pass")
+      }
+      @fs.write_bytes_to_file(output, @media.ffv1_raw_to_mkv(
+        @fs.read_file_to_bytes(input), pix_fmt, @string.parse_int(width),
+        @string.parse_int(height), @string.parse_int(fps_num), @string.parse_int(fps_den),
+        coder~, gop_size~, two_pass~,
+      ))
+    }
     [_, "mpeg4-to-mkv", input, output] =>
       @fs.write_bytes_to_file(
         output,
@@ -606,6 +622,23 @@ pub fn run() -> Unit raise {
     }
     [_, "lxf-decode-frames", input, output] => {
       let (info, frames) = @media.lxf_decode_frames(@fs.read_file_to_bytes(input))
+      write_frames(output, frames, ".raw")
+      println(info.stringify())
+    }
+    [_, "argb-to-lxf", width, height, input, output, ..args] => {
+      let wav = match args {
+        [] => None
+        [path] => Some(@fs.read_file_to_bytes(path))
+        _ => fail("restricted: expected at most one PCM WAV input")
+      }
+      @fs.write_bytes_to_file(output, @media.argb_to_lxf(
+        @fs.read_file_to_bytes(input), @string.parse_int(width), @string.parse_int(height), wav?,
+      ))
+    }
+    [_, "lxf-decode-argb-frames", width, height, input, output] => {
+      let (info, frames) = @media.lxf_decode_argb_frames(
+        @fs.read_file_to_bytes(input), @string.parse_int(width), @string.parse_int(height),
+      )
       write_frames(output, frames, ".raw")
       println(info.stringify())
     }

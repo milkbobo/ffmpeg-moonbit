@@ -944,6 +944,13 @@ pub fn dv_to_lxf(data : Bytes) -> Bytes raise {
 /// DV PAL uses 1920 samples and DV NTSC uses 8008-sample packets per five
 /// video frames, matching FFmpeg's LXF demuxer rule.
 pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
+  let pcm = lxf_video_pcm(wav)
+  let (video_frames, video_tag, bit_rate, ntsc) = lxf_video_source(video)
+  lxf_interleave_video_pcm(video_frames, video_tag, bit_rate, ntsc, pcm)
+}
+
+///|
+fn lxf_video_pcm(wav : Bytes) -> (Int, Int, Array[Int]) raise {
   let (channels, rate, bits, samples) = telem_wav_samples(wav)
   guard rate == 48000 else {
     fail("restricted: LXF audio requires 48000 Hz")
@@ -957,13 +964,30 @@ pub fn wav_video_to_lxf(wav : Bytes, video : Bytes) -> Bytes raise {
   guard samples.length() % channels == 0 else {
     fail("restricted: WAV has an incomplete sample frame")
   }
+  guard !samples.is_empty() else { fail("restricted: LXF audio has no samples") }
+  (channels, bits, samples)
+}
+
+///|
+fn lxf_interleave_video_pcm(
+  video_frames : Array[Bytes],
+  video_tag : UInt32,
+  bit_rate : UInt32,
+  ntsc : Bool,
+  pcm : (Int, Int, Array[Int]),
+) -> Bytes raise {
+  let (channels, bits, samples) = pcm
   let audio_frames = samples.length() / channels
-  guard audio_frames > 0 else { fail("restricted: LXF audio has no samples") }
-  let (video_frames, video_tag, bit_rate, ntsc) = lxf_video_source(video)
   let audio_per_packet = if ntsc { 8008 } else { 1920 }
   let video_per_audio = if ntsc { 5 } else { 1 }
-  let audio_packets = (audio_frames + audio_per_packet - 1) / audio_per_packet
+  let audio_packets = (audio_frames - 1) / audio_per_packet + 1
   let video_count = video_frames.length()
+  let video_bytes = video_frames.fold(init=0L, (total, frame) => total + frame.length().to_int64())
+  let audio_bytes = samples.length().to_int64() * (bits / 8).to_int64()
+  let overhead = 180L + (video_count.to_int64() + audio_packets.to_int64()) * 60L
+  guard video_bytes + audio_bytes + overhead <= 0x7fffffffL else {
+    fail("restricted: LXF output is too large")
+  }
   let audio_duration_frames = audio_packets * video_per_audio
   let duration_frames = if video_count > audio_duration_frames {
     video_count

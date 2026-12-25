@@ -25,7 +25,18 @@
 | 精简版 | 从 `restricted/` 源码编译的 WASM，发布到 npm | 不含 H.264、HEVC、AV1、VP9、AAC、Opus、AC-3 等 |
 | 完整版 | 仅源码，不提供编译产物 | 含本仓库移植的全部编解码器 |
 
-npm 包的对应源代码是本仓库与包版本相同的 git tag。完整源码在本仓库，构建命令见[本地构建](#本地构建)。专利说明见文末。
+npm 正式版 [`@milkbobo/ffmpeg.wasm@9.0.8`](https://www.npmjs.com/package/@milkbobo/ffmpeg.wasm/v/9.0.8) 对应 [`lite-9.0.8`](https://github.com/milkbobo/ffmpeg-moonbit/tree/lite-9.0.8)。下表列出的近期功能已接入精简版源码，使用时请从当前源码构建。 [本地构建](#本地构建)
+
+## 近期进度
+
+| 功能 | 当前源码 |
+| --- | --- |
+| FFV1 无损视频 | 支持 Matroska FFV1 解码、整数 Y4M 编码，以及 v4 浮点和 RGGB Bayer 裸帧编码。CLI 提供 `ffv1-y4m-to-mkv`、`ffv1-raw-to-mkv` 和 `ffv1-decode-frames`，JavaScript 提供对应方法。范围编码可启用两遍模式。 |
+| LXF 原始视频 | Tag 7 ARGB8888 可在 25 fps 下封装，可选交错写入 48 kHz PCM WAV。提取时提供原始宽高，像素和 alpha 字节原样返回。CLI 提供 `argb-to-lxf` 和 `lxf-decode-argb-frames`。 |
+| MXF OP1a | 精简版支持 DV/DVCPRO、MPEG-2 码流写入和可选的 48 kHz 16/24 位 PCM。MPEG-2 索引保留 B 帧的呈现顺序。 |
+| Ogg Speex 与 MPEG-4 Part 2 | Ogg Speex 支持 8/16/32 kHz 单声道和立体声 CBR 编码。MPEG-4 Part 2 解码新增 1/3 点 GMC 和 8/10 位 Studio 子集。 |
+
+FFV1 浮点和 Bayer 样本、LXF ARGB 样本均已做 CLI、Node.js、Chromium 对拍，并用 FFmpeg 9.0.3 核对解码或解复用输出。 [CLI 与 JavaScript 用法](restricted/browser/README.md) · [剩余缺口](doc/NPM_CLI_GAP_REVIEW.md)
 
 ## 五分钟上手
 
@@ -71,7 +82,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 
 ## 编解码支持范围
 
-截至 2026-12-03，主要格式的实现情况如下。
+当前源码中主要格式的支持范围如下。
 
 | 格式 | 解码 | 编码 |
 | --- | --- | --- |
@@ -81,7 +92,8 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | H.261 | 已实现 QCIF/CIF、I/P 帧、半像素运动补偿与环路滤波 | 未实现 |
 | H.263 / FLV1（Sorenson Spark） | 已实现基线 H.263 与 FLV1 8-bit 4:2:0（I/P 帧、半像素运动补偿、UMV、modified quant、loop filter；不含 OBMC/4MV、AIC、PB/B 帧） | 未实现 |
 | Cinepak / QTRLE / RPZA / SMC / MSRLE / MSVideo1 / TSCC / 8BPS | 已实现 Cinepak（v1/v4）、QuickTime Animation（1/2/4/8/16/24/32 bpp）、RPZA、SMC、Microsoft RLE、Microsoft Video 1、TechSmith TSCC/Camtasia（zlib）、QuickTime 8BPS，输出 rgb24；MOV `ctab` 与 AVI BITMAPINFOHEADER 的调色板/位深传入解码器 | 未实现 |
-| MPEG-4 Part 2 Visual（DivX/Xvid） | 已实现 Simple/Advanced Simple Profile 常用子集：VOL/VOP、I/P/B 帧、MPEG/H.263 量化、帧内 DC/AC 预测、16x16/8x8 运动补偿、B 帧 direct 模式，输出 yuv420p；未实现 GMC/静态雪碧图、四分之一像素、数据分区、RVLC、可分级与错误隐藏 | 未实现 |
+| MPEG-4 Part 2 Visual（DivX/Xvid） | 支持常用 SP/ASP I/P/B 帧、MPEG/H.263 量化、帧内 DC/AC 预测、半像素和四分之一像素运动补偿、B 帧 direct、1/3 点 GMC，以及 8/10 位 Studio DPCM/IDCT 子集。数据分区、RVLC、形状编码、可伸缩编码和错误隐藏待补。 | 未实现 |
+| FFV1 | 支持版本 0/1/2/3/4、整数 YUV/RGB 和 v4 浮点、RGGB Bayer。 | 支持版本 1/3/4、两遍范围编码和 Matroska 写入。Y4M 用于整数输入，浮点和 Bayer 用裸帧输入。 |
 | DV / DVCPRO（DV25/DV50/DV100） | 已实现 FFmpeg 全部 9 个 DV profile：8-bit yuv411p/yuv420p/yuv422p，含 2x4x8 IDCT 与跨块/跨宏块 DV 位流池；错误隐藏重试未实现 | 未实现 |
 | Theora / On2 VP3 | 已实现 8-bit Theora（yuv420p/yuv422p/yuv444p）与 VP3（版本 0/1，yuv420p）：识别/Setup 头、Huffman/量化/环路滤波表、Hilbert 块映射、DC 预测、半像素 MC 与 golden/last 参考帧；支持 Matroska `V_THEORA`/`V_VP3` 与 AVI VP3，支持 Ogg/Theora 视频解复用、播放、Ogg 封装写入（`OggTheoraMuxer`）与 `MediaFile::seek` 关键帧定位；同一 Ogg 文件内的 Theora 视频与 Vorbis/Opus/FLAC/Speex 音频可多流播放（`Source::OggAv`，按时间戳合并音视频包、分别定位视频关键帧与音频包）；未实现 VP4 与 10-bit Theora | 未实现 |
 | MSMPEG4 v1/v2/v3、WMV7（WMV1）、WMV8（WMV2） | 已实现 8-bit 4:2:0 I/P、DC/AC 预测、半像素与 WMV2 mspel 运动补偿、WMV2 8x4/4x8 ABT 与可选环路滤波；支持 AVI/MOV/Matroska 标签与 Matroska VfW extradata，未实现 WMV2 IntraX8 | 未实现 |
@@ -113,7 +125,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | ASF / WMV 视频轨 | 支持带视频的 ASF（`.wmv`/`.asf`）经统一 `MediaFile::open` 播放：视频流属性（BITMAPINFOHEADER，extradata 为 Annex B 参数集）与负载扩展系统（跳过其数据，识别 PTS 扩展）；H.264、MJPEG 可解码，其余标签（如 WMV2）只解复用；视频包与音频包的流号、DTS、大小、关键帧标记与 FFmpeg 9.0.3 的 `ffprobe` 一致 | `AsfMuxer` 支持音频-only、视频-only（H.264/MJPEG）和音视频封装，写 BITMAPINFOHEADER、关键帧标记与 simple index；输出经 FFmpeg 9.0.3 反向解码对拍 |
 | MPEG-PS / VOB 音视频 | 支持 H.264/HEVC 视频轨（重组裸流并按访问单元切分后接入 `MediaFile::open`）、MPEG-1/2 视频轨（重组裸流后按图片切分，经 `Mpeg12Decoder` 解码）与 MPEG-1/2 Program Stream（`.mpg`、`.mpeg`、`.vob`）解复用，含 Pack/System/PSM/PES 解析、`0xC0–0xDF`（MP1/MP2/MP3/AAC）与 Private Stream 1（AC-3、DTS、MLP/TrueHD 及 16/20/24 位 DVD LPCM `pcm_dvd`） | 支持写入 MPEG-2 Program Stream / VOB 视频（H.264/HEVC/MPEG-1/2，PTS+DTS）与音频（Pack/System/PES + 90 kHz PTS + `PROGRAM_END_CODE`），覆盖 MP1/MP2/MP3、AC-3、DTS 及 16/24 位 DVD LPCM（`DecodedAudio::to_mpegps_lpcm`），输出经 FFmpeg 9.0.3 反向解码逐字节一致 |
 | NUT 音视频 | 支持 FFmpeg 原生 `.nut` 解复用（视频 H.264/HEVC/MJPEG/VP9 经 `MediaFile::open` 播放），含 main/stream/info/index/syncpoint 解析、CRC-32 校验、frame_code 表与 header elision 还原，覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus、AAC、WavPack 等音频流 | 支持视频（H.264/HEVC/MJPEG/VP9，`NutVideoStreamConfig`）+ 单/多音轨 NUT v3 封装写入（MAIN/STREAM/INFO/SYNCPOINT/INDEX + CRC-32 + `DecodedAudio::to_nut_pcm`），覆盖 PCM、FLAC、MP2/MP3、AC-3、Opus 等，输出经 FFmpeg 9.0.3 反向解码零报错且逐字节一致 |
-| MXF（OP1a） | 支持 KLV 遍历、Preface→素材包→源包→描述符元数据链、通用容器本质元素与索引表解复用，H.264 视频与 PCM 音频接入统一 `MediaFile::open`；索引表给出画面类型、按时间偏移重排的 PTS 和寻址起点（`MxfDemux::seek_offset`）；不支持加密、OPAtom、时间码与数据轨 | `MxfMuxer` 可写 OP1a 单文件：一条 H.264 视频 + 可选 48 kHz 16/24 位 PCM，每个 GOP 一个体分区并带索引表，输出与 FFmpeg 9.0.3 `-bitexact` 的结果逐字节一致 |
+| MXF（OP1a） | 支持结构元数据、按轨分包、PCM 提取和索引表。完整版的 `MediaFile::open` 还支持播放已接入的 MXF 视频轨。 | 精简版支持 `dv-to-mxf` 和 `mpeg2-to-mxf`，可选 48 kHz 16/24 位 PCM。完整版 `MxfMuxer` 还支持 H.264 和 PCM。 |
 | Microsoft xWMA | 支持 RIFF `XWMA`（`.xwm`）解复用，含 `fmt `、`dpds` 累计解码字节索引表、WMAv2 假码率规范化与 WMAv2/WMAPro 缺省 extradata 合成，接入 `MediaFile::open` 端到端解码 | 未实现 |
 | Sony OMA（OpenMG Audio） | 支持未加密 `.oma`/`.omg`/`.aa3` 解复用，含 `ea3`（ID3v2 变体）标签解析与 96 字节 `EA3` 头。ATRAC3、ATRAC3AL 基础层、AAC、MP3 与 LPCM 可经门面解码，ATRAC3+ 和 ATRAC3PAL 可解复用 | 支持写入 `ea3`（ID3v2.3）+ 96 字节 `EA3` 头与音频负载，覆盖 ATRAC3/ATRAC3+、AAC、MP3 与 LPCM（`DecodedAudio::to_oma_lpcm`），重封装及 LPCM 导出经 FFmpeg 9.0.3 校验逐字节一致 |
 | ATRAC1 | 支持原生 `.aea`（MD STUDIO）解复用与 1–8 声道解码（32/128/256 点逆 MDCT 与 QMF 合成）；FATE `test_tones_small.aea` 与 `chirp_tone_10-16000.aea` 的 s16 输出与 FFmpeg 9.0.3 参考最大相差 1 LSB | 未实现 |
@@ -165,7 +177,8 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | DTS-HD（`.dtshd`） | 支持 `DTSHDHDR`、`AUPR-HDR`（采样率/帧数/声道掩码/padding）、`FILEINFO` 元数据与 `STRMDATA` 解复用，复用 `DcaCoreDecoder` 端到端出 PCM，裸流提取与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
 | Flash SWF（`.swf`） | 支持非压缩 `FWS` 与 zlib 压缩 `CWS` 音频解复用（`SoundStreamHead/Block` 与 `DefineSound`），覆盖 `mp3`、`adpcm_swf`、`nellymoser`、`pcm_s16le`、`pcm_u8` | 支持纯音频非压缩 `FWS` v4 / `AVM2` v9 MP3 写入（`av_swf_mux`），v4 输出与 FFmpeg 9.0.3 `swfenc.c` 逐字节一致 |
 | EPAF / PVF / SDS | 支持 Ensoniq Paris Audio（`.paf`/`.fap`，大小端 `pcm_s16` 与 `pcm_s8`）、Portable Voice Format（`.pvf`，`pcm_s8`/`pcm_s16be`/`pcm_s32be`）与 MIDI Sample Dump Standard（`.sds`，8–28 位 `pcm_u32le`），输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
-| GXF / LXF（广电音频） | 支持 SMPTE 360M GXF（多轨 `pcm_s16le`/`pcm_s24le`/`ac3`、样本窗口裁剪与时间码元数据）与 Leitch/Harris LXF（v0/v1 包头、多声道 `pcm_s16le_planar`/`pcm_s24le_planar`/`pcm_s32le_planar`），端到端输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
+| GXF | 支持 SMPTE 360M GXF（多轨 `pcm_s16le`/`pcm_s24le`/`ac3`、样本窗口裁剪与时间码元数据）。 | 未实现 |
+| LXF | 支持 v0/v1 包头、多声道 PCM、DV 和 MJPEG 解码，以及按给定尺寸提取 tag 7 ARGB。 | 支持 PCM、DV、MJPEG、MPEG-1/2 码流和 tag 7 ARGB 封装，支持与 48 kHz PCM WAV 交错写入。 |
 | GENH / CRI AIX | 支持 Generic Header（`.genh`，覆盖 `adpcm_psx`/`adpcm_thp` 含系数表与双字节交织重排/`adpcm_ima_wav`/`adpcm_ima_qt`/`adpcm_ima_ws`/交织与平面 PCM）与 CRI AIX（`.aix`，多流 `adpcm_adx` 含 `AIXE` 分段跳过），输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
 | PlayStation ADS / VPK / SVAG / XVAG | 支持 PS2 ADS/SS2（`adpcm_psx`/`pcm_s16le_planar`）、PS2 VPK（含末块多声道去填充）、Konami PS2 SVAG 与 PS3 XVAG（自动识别大小端，支持 `adpcm_psx` 与 MP3 帧切分），输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
 | CRI AAX / Square Enix SCD | 支持 CRI AAX（`@UTF` 表解析与多段无缝 `adpcm_adx`）与 Square Enix SCD（`SEDBSSCF` v3 多轨轮询，`pcm_s16be`/`mp3` 及循环元数据），输出与 FFmpeg 9.0.3 逐字节一致 | 未实现 |
@@ -181,7 +194,7 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 | MACE 3:1 / 6:1 | 支持 MOV、AIFF-C 和 CAF 中的单声道及立体声 `MAC3`、`MAC6` 音轨 | 未实现 |
 | SBC / mSBC | 支持裸 `.sbc`、`.msbc`，含 4/8 子带、单声道、双声道和联合立体声 | 支持导出裸 `.sbc`（16/32/44.1/48 kHz 单声道或立体声）和 16 kHz 单声道 `.msbc`，码流与 FFmpeg 逐字节一致 |
 | Nellymoser | 支持 FLV 中的 8/11.025/16/22.05/44.1 kHz 单声道音轨 | 支持导出纯音频 FLV（8/11.025/16/22.05/44.1 kHz 单声道），码流和时间戳与 FFmpeg 一致 |
-| Speex | 支持 Ogg Speex 8/16/32 kHz NB/WB/UWB、单声道和立体声，覆盖 CBR/VBR/ABR、多帧包和 Vorbis 评论 | 未实现 |
+| Speex | 支持 Ogg Speex 8/16/32 kHz NB/WB/UWB、单声道和立体声，覆盖 CBR/VBR/ABR、多帧包和 Vorbis 评论 | 支持单声道和立体声 Ogg Speex CBR，采样率 8/16/32 kHz，质量 0–10。 |
 | DSD | 支持 `.dsf`、未压缩 `.dff`（DSDIFF）与 `.wsd`（Wideband Single-bit Data，含版本 1.0/1.1+、SMPTE `playback_time`、声道掩码与 10 项文本元数据，输出与 FFmpeg 9.0.3 逐字节一致），输出采样率为 DSD 位率的 1/8 | 未实现 |
 | DST | 支持 `.dff` 中采用共享分段的算术编码 DST，复用 DSD 滤波器输出 PCM | 未实现 |
 | MLP、TrueHD | 支持独立 `.mlp`/`.thd` 探测与按访问单元解复用（接入统一 `MediaFile::open`），以及 Matroska、MPEG-PS 和蓝光 M2TS 解码；读取裸 `.spdif`、WAV、Wave64 和 RIFX 中的 Dolby MAT TrueHD | 可将从主同步单元开始的 TrueHD 裸流封装为 Dolby MAT `.spdif` |

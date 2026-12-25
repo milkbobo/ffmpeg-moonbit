@@ -120,3 +120,29 @@ test "ffv1 y4m to mkv: 10-bit chroma starts at byte offsets" {
   let (_, decoded) = ffv1_mkv_decode_frames(ffv1_y4m_to_mkv(y4m))
   assert_eq(decoded, [frame])
 }
+
+///|
+test "ffv1 raw to mkv preserves float sample bits and Bayer mosaics" {
+  let w = 16
+  let h = 8
+  for (pix_fmt, pixel_bytes) in [
+    ("grayf16le", 2), ("yaf16le", 4), ("gbrpf16le", 6),
+    ("gbrapf16le", 8), ("gbrpf32le", 12), ("gbrapf32le", 16),
+    ("bayer_rggb16le", 2),
+  ] {
+    let frame_size = w * h * pixel_bytes
+    let raw = Bytes::makei(frame_size * 2, i => (i * 11 + i / 256).to_byte())
+    let mkv = ffv1_raw_to_mkv(raw, pix_fmt, w, h, 25, 1)
+    let (info, frames) = ffv1_mkv_decode_frames(mkv)
+    assert_true(info is { "pixel_format": String(actual), .. } && actual == pix_fmt)
+    assert_eq(frames, [raw[:frame_size].to_owned(), raw[frame_size:].to_owned()])
+  }
+}
+
+///|
+test "ffv1 raw to mkv rejects partial pictures and invalid Bayer dimensions" {
+  let partial = Bytes::make(255, 0)
+  assert_true((try Ok(ffv1_raw_to_mkv(partial, "grayf16le", 16, 8, 25, 1)) catch { e => Err(e) }) is Err(_))
+  let odd = Bytes::make(240, 0)
+  assert_true((try Ok(ffv1_raw_to_mkv(odd, "bayer_rggb16le", 15, 8, 25, 1)) catch { e => Err(e) }) is Err(_))
+}

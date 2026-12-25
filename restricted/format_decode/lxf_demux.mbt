@@ -16,6 +16,7 @@ pub(all) struct LxfPacket {
 ///|
 pub(all) struct LxfDemux {
   video_codec : String
+  video_tag : UInt32
   audio_codec : String
   sample_rate : Int32
   channels : Int32
@@ -102,7 +103,10 @@ pub fn av_lxf_probe(data : Bytes) -> Int32 {
 
 ///|
 /// Open and demux an LXF container (`lxfdec.c`).
-pub fn av_lxf_open(data : Bytes) -> Result[LxfDemux, String] {
+pub fn av_lxf_open(
+  data : Bytes,
+  strict_video? : Bool = false,
+) -> Result[LxfDemux, String] {
   let n = data.length()
   let first_sync = match lxf_find_sync(data, 0) {
     Some(p) => p
@@ -149,7 +153,8 @@ pub fn av_lxf_open(data : Bytes) -> Result[LxfDemux, String] {
   let video_params = lxf_le32(data, hdata_off + 40)
   let _ = lxf_le16(data, hdata_off + 56)
   let disk_params = lxf_le32(data, hdata_off + 116)
-  let video_codec = lxf_video_codec(video_params & 0xfU)
+  let video_tag = video_params & 0xfU
+  let video_codec = lxf_video_codec(video_tag)
   let channels = 1 << (((disk_params >> 4) & 3U).reinterpret_as_int() + 1)
 
   let mut pos = hdata_off + 120 + extended_size
@@ -171,6 +176,9 @@ pub fn av_lxf_open(data : Bytes) -> Result[LxfDemux, String] {
       None => break
     }
     if sync + 16 > n {
+      if strict_video {
+        return Err("lxf: truncated packet header")
+      }
       break
     }
     let ver = lxf_le32(data, sync + 8)
@@ -181,6 +189,9 @@ pub fn av_lxf_open(data : Bytes) -> Result[LxfDemux, String] {
     }
     let hsize = hsize_u.reinterpret_as_int()
     if sync + hsize > n {
+      if strict_video {
+        return Err("lxf: truncated packet header")
+      }
       break
     }
     let ptype = lxf_le32(data, sync + 16)
@@ -197,12 +208,17 @@ pub fn av_lxf_open(data : Bytes) -> Result[LxfDemux, String] {
       if pay_len < 0 || vbi_skip > 0x7fffffffUL {
         return Err("lxf: invalid video packet size")
       }
-      payload_pos += vbi_skip.to_int()
-      if payload_pos + pay_len > n {
+      let payload_end = payload_pos.to_int64() + vbi_skip.to_int64() +
+        pay_len.to_int64()
+      if payload_end > n.to_int64() {
+        if strict_video {
+          return Err("lxf: truncated video packet")
+        }
         break
       }
+      payload_pos += vbi_skip.to_int()
       let keyframe = ((video_format >> 22) & 3U) < 2U
-      let payload = Bytes::makei(pay_len, i => data[payload_pos + i])
+      let payload = data[payload_pos:payload_end.to_int()].to_owned()
       packets.push({
         stream_index: 0,
         data: payload,
@@ -278,6 +294,7 @@ pub fn av_lxf_open(data : Bytes) -> Result[LxfDemux, String] {
 
   Ok({
     video_codec,
+    video_tag,
     audio_codec,
     sample_rate: 48000,
     channels,
