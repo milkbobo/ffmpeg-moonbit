@@ -5,6 +5,9 @@
 /// stream's coded depth.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct WmlState {
   raw : Array[Int32]
   mut bits : Int32

@@ -5,6 +5,7 @@
 /// `put_h264_qpel*` in `libavcodec/h264_mc_template.h` plus the border
 /// replication of `ff_emulated_edge_mc`) and the 1/8-pel chroma filter
 /// (`put_h264_chroma_mc8` semantics, `h264_mb.c: mc_dir_part`).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

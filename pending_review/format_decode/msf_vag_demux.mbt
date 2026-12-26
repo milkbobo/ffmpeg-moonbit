@@ -2,6 +2,7 @@
 ///|
 /// Sony PlayStation MSF and VAG audio container demuxers ported from
 /// FFmpeg 9.0.3 `libavformat/msf.c` and `libavformat/vag.c`.
+/// Copyright (c) 2015 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

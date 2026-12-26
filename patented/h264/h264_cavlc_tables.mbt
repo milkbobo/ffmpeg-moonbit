@@ -3,6 +3,8 @@
 /// H.264 CAVLC / dequantisation tables, extracted from FFmpeg 9.0.3
 /// `libavcodec/h264_cavlc.c`, `libavcodec/h264data.c` and
 /// `libavcodec/mathtables.c`.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// The arrays are batch-extracted from the C source (no manual transcription).

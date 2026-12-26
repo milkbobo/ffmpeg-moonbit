@@ -5,6 +5,9 @@
 /// `libavcodec/mpegvideo_motion.c`, with the rounding half-pel pixel
 /// operations of `libavcodec/hpeldsp.c`. See `mpeg12_dec.mbt` for the scope
 /// and the license notice.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2000,2001 Fabrice Bellard
 
 ///|
 /// One half-pel block: `dxy` bit 0 interpolates horizontally, bit 1

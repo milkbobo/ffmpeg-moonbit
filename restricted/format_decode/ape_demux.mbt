@@ -2,6 +2,7 @@
 ///|
 /// Monkey's Audio packet framing, ported from FFmpeg libavformat/ape.c
 /// (LGPL-2.1-or-later).
+/// Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>
 priv struct ApeFileHeader {
   header_end : Int64
   seek_offset : Int64

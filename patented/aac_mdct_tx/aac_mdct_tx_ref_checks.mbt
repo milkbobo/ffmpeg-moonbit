@@ -9,6 +9,9 @@
 
 ///|
 /// 14 entries where glibc's sinf differs from f32(sin(double)).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 let aac_mdct_tx_sine1024_fix : Array[UInt32] = [
   57, 0x3DB4684EU, 223, 0x3EAC1E29U, 289, 0x3EDBF8FDU, 309, 0x3EEA0D1CU, 311, 0x3EEB727AU,
   322, 0x3EF315C2U, 356, 0x3F051F75U, 375, 0x3F0B7046U, 441, 0x3F206C6BU, 446, 0x3F21F2ECU,

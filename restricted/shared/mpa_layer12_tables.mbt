@@ -2,6 +2,7 @@
 ///|
 /// MPEG-1/2/2.5 Audio Layer I and Layer II tables, ported from FFmpeg 9.0.3
 /// `libavcodec/mpegaudiodata.c` and `libavcodec/mpegaudiodec_common.c`.
+/// copyright (c) 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later. This port keeps the same license.
 ///

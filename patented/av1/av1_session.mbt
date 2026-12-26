@@ -2,6 +2,9 @@
 ///|
 /// Completed reference picture and entropy/segmentation state. The motion
 /// maps live in the matching slot of the refmvs reference store.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 struct Av1ReferenceSlot {
   state : Av1RefSlotState
   picture : Av1FrameOutput

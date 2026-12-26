@@ -11,6 +11,9 @@
 /// `mdat` are rejected.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mp4_fs_u32(buf : Array[Byte], off : Int32) -> UInt32 {
   (buf[off].to_uint() << 24) |
   (buf[off + 1].to_uint() << 16) |

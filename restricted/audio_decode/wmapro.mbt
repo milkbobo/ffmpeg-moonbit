@@ -4,6 +4,10 @@
 /// `libavcodec/wmaprodec.c`, `wmaprodata.h`, the shared helpers of `wma.c`
 /// / `wma_common.c`, and the float DSP kernels it calls
 /// (`vector_fmul_scalar`, `vector_fmul_window`).
+/// Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion
+/// Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson
+/// Copyright (c) 2002-2007 The FFmpeg Project
+/// Copyright (c) 2008 - 2009 Sascha Sommer
 ///
 /// Scope: the WMAPRO variant only. XMA1 / XMA2 (the other users of the C
 /// file) and WMA Lossless are not ported.

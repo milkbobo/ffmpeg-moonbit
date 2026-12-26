@@ -2,6 +2,10 @@
 /// SIMD (`@v128`) versions of HEVC SAO band and edge filters
 /// (`libavcodec/h26x/h2656_sao_template.c`), against
 /// `libavcodec/x86/hevc/sao.asm` / `sao_10bit.asm` (SSE2 / AVX2).
+/// Copyright (C) 2024 Nuo Mi
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (c) 2013 Pierre-Edouard LEPERE
+/// Copyright (c) 2014 James Almer
 ///
 /// The scalar port is `hevc_sao_apply` in `libavcodec/hevc_sao.mbt`.
 /// Works identically across 8-, 10-, and 12-bit planes (`Array[Int32]`)

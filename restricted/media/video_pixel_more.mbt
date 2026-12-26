@@ -1,6 +1,11 @@
 // Additional pixel-domain video filters ported from FFmpeg libavfilter
 // (N-78313): vf_drawbox.c (drawbox/drawgrid), vf_edgedetect.c and
 // vf_unsharp.c. Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Copyright (c) 2008 Affine Systems, Inc (Michael Sullivan, Bobby Impollonia)
+// Copyright (c) 2013 Andrey Utkin <andrey.krieger.utkin gmail com>
+// Copyright (c) 2012-2014 Clément Bœsch <u pkh me>
+// Copyright Original copyright (c) 2002 Remi Guyomarch <rguyom@pobox.com>
+// Copyright Port copyright (c) 2010 Daniel G. Taylor <dan@programmer-art.org>
 // Distributed WITHOUT ANY WARRANTY, including the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 

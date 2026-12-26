@@ -1,4 +1,5 @@
 // Adapted from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_volumedetect.c.
+// Copyright (c) 2012 Nicolas George
 // MoonBit port by the project contributors, 2026-12-12.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of

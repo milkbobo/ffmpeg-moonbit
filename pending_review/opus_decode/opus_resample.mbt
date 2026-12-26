@@ -13,6 +13,11 @@
 /// completeness. Reference outputs must come from an assembly-free FFmpeg
 /// build: the x86 resample kernels use FMA and produce different low float
 /// bits than this scalar port. LGPL-2.1-or-later.
+/// Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright bessel function: Copyright (c) 2006 Xiaogang Zhang
+/// Copyright (c) 2012 Andrew D'Addesio
+/// Copyright (c) 2013-2014 Mozilla Corporation
+/// Copyright (C) 2011-2013 Michael Niedermayer (michaelni@gmx.at)
 
 ///|
 /// sin(M_PI * ph / phase_count) for the `build_filter` sin_lut, one entry per

@@ -3,6 +3,8 @@
 /// Audio container demuxers for Ensoniq Paris Audio File (EPAF),
 /// Portable Voice Format (PVF), and MIDI Sample Dump Standard (SDS),
 /// ported from FFmpeg 9.0.3 `libavformat/epafdec.c`, `pvfdec.c`, and `sdsdec.c`.
+/// Copyright (c) 2012 Paul B Mahol
+/// Copyright (c) 2017 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

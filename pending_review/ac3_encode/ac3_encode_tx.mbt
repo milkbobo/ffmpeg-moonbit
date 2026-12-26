@@ -12,6 +12,10 @@
 ///   BF and FOLD rely on 32-bit wrap-around adds (identical bit patterns
 ///     in MoonBit's Int32 arithmetic);
 ///   the split-radix tables are RESCALE(cos(i * 2*PI/len)).
+/// Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license.

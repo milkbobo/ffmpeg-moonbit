@@ -8,6 +8,7 @@
 ///
 /// Deviation from FFmpeg: the Enhanced FLV `colorInfo` tag is written with an
 /// empty `colorConfig`, so HDR and colour description metadata is not carried.
+/// Copyright (c) 2003 The FFmpeg Project
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

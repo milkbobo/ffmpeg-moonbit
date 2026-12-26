@@ -3,6 +3,7 @@
 /// streams. Parses the optional `ea3` ID3v2 prefix, the 96-byte `EA3`
 /// header, the ATRAC3 codec parameters and the raw `block_align` frames,
 /// then decodes them through the restricted ATRAC3 decoder.
+/// Copyright (c) 2008, 2013 Maxim Poliakovski
 
 ///|
 fn oma_be16(data : Bytes, off : Int) -> Int {

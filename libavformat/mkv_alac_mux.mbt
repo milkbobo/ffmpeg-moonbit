@@ -3,6 +3,7 @@
 /// extracted from the magic cookie and stored in CodecPrivate.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2007 David Conrad
 
 ///|
 pub struct MkvAlacMuxer {

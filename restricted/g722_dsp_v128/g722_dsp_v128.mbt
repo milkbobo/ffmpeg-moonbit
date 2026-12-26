@@ -2,6 +2,8 @@
 /// SIMD (`@v128`) version of the G.722 QMF synthesis tap
 /// (`libavcodec/g722dsp.c`: `g722_apply_qmf`), against
 /// `libavcodec/x86/g722dsp.asm` (`g722_apply_qmf`, SSE2).
+/// Copyright (c) 2015 Peter Meerwald <pmeerw@pmeerw.net>
+/// Copyright (c) 2014 James Almer
 ///
 /// The scalar port is `g722_apply_qmf` in `libavcodec/g722.mbt`:
 ///

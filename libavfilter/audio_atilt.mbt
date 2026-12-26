@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_atilt.c.
+// Upstream libavfilter/af_atilt.c carries no copyright line (LGPL-2.1-or-later only).
 // MoonBit port by the project contributors, 2026-12-12: apply a spectral
 // tilt through a cascade of first-order sections, in the single precision
 // of the upstream float path or in double precision on request. The

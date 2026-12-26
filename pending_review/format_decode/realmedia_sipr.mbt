@@ -1,4 +1,5 @@
 // SIPR packet deinterleaving from FFmpeg libavformat/rmsipr.c.
+// Upstream libavformat/rmsipr.c carries no copyright line (LGPL-2.1-or-later only).
 // LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
 
 ///|

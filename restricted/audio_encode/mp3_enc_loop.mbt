@@ -3,6 +3,8 @@
 /// iteration loops, Huffman table selection and the bit counters. shine has
 /// no psychoacoustic model, so `calc_xmin` is a no-op (all `xmin` zero) and
 /// the scalefactor bands always stay at zero scale factors.
+/// Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors
+/// Shine 3.1.1 is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// `subdivide`'s region split table (`region0_count`, `region1_count` by

@@ -3,6 +3,7 @@
 /// Decode a Radical Games IMA ADPCM block to interleaved s16 PCM.
 /// Each channel starts with a little-endian step index and predictor.
 /// FFmpeg 9.0.3 adpcm.c, LGPL-2.1-or-later.
+/// Copyright (c) 2001-2003 The FFmpeg project
 pub fn decode_ima_rad(
   data : Bytes,
   channels : Int32,

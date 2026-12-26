@@ -1,6 +1,9 @@
 ///|
 /// SIMD (`@v128`) versions of the `yuv2planeX` output rows
 /// (`sws_yuv2planeX_row_8` / `sws_yuv2planeX_row_16`, `libswscale/vscale.c`).
+/// Copyright (C) 2015 Pedro Arthur <bygrandao@gmail.com>
+/// Copyright (c) 2011 Ronald S. Bultje <rsbultje@gmail.com>
+/// Copyright (c) 2020 Nelson Gomez <nelson.gomez@microsoft.com>
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libswscale/x86/output.asm`: `ff_yuv2planeX_{8,9,10,16}_sse2/sse4`):

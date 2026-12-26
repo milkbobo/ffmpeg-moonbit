@@ -3,6 +3,7 @@
 /// Conceal absent macroblocks after the ordinary H.264 slice reconstruction
 /// and loop filter. FFmpeg's `ff_er_frame_end` likewise runs after the slice
 /// loop filter and uses the first L0 picture for temporal concealment.
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later.
 let zz_er_deblock : Ref[Bool] = { val: true, }
 

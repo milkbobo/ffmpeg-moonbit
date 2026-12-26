@@ -4,6 +4,7 @@
 /// `libavcodec/h264_mb_template.c` (`hl_decode_mb_predict_luma` /
 /// `hl_decode_mb_idct_luma` and the chroma paths of `hl_decode_mb` /
 /// `hl_decode_mb_444`).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 /// The parse halves live in `h264_decode.mbt` (CAVLC) and `h264_cabac_mb.mbt`
 /// (CABAC); both feed this function so the pixel path is shared.
 ///

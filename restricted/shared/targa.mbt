@@ -3,6 +3,8 @@
 /// FFmpeg libavcodec `targa.c`, `targaenc.c`, `rle.c` are
 /// LGPL-2.1-or-later; this port keeps the same license, distributed
 /// without warranty. See LICENSE.md.
+/// Copyright (c) 2007 Bobby Bingham
+/// Copyright (c) 2006 Konstantin Shishkov
 /// Moved to the restricted common package on 2026-12-08.
 
 ///|

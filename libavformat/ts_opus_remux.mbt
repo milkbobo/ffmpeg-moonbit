@@ -5,6 +5,9 @@
 /// trailing `end_trim` samples become the trailing discard.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct TsOpusRemuxPlan {
   channels : Int32
   /// OpusHead with the accumulated pre-skip patched into bytes 10..11.

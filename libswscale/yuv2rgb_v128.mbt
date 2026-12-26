@@ -1,6 +1,9 @@
 ///|
 /// SIMD (`@v128`) version of the YUV→RGB24 converter
 /// (`yuv_rows_to_rgb24`, `libswscale/yuv2rgb.c`).
+/// Copyright (C) 2001-2007 Michael Niedermayer
+/// Copyright (c) 2010 Konstantin Shishkov
+/// Copyright (C) 2009 Konstantin Shishkov
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libswscale/x86/yuv_2_rgb.asm`: `ff_yuv_420_rgb24_ssse3` & family):

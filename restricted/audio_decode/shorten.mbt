@@ -2,6 +2,7 @@
 ///|
 /// Shorten lossless PCM decoder, ported from FFmpeg libavcodec/shorten.c
 /// (LGPL-2.1-or-later). Input is a whole raw .shn stream.
+/// Copyright (c) 2005 Jeff Muizelaar
 priv suberror ShortenError {
   ShortenEof
   ShortenInvalid(String)

@@ -1,4 +1,10 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_mcompand.c.
+// COpyright (c) 2002 Daniel Pouzzner
+// Copyright (c) 1999 Chris Bagwell
+// Copyright (c) 1999 Nick Bailey
+// Copyright (c) 2007 Rob Sykes <robs@users.sourceforge.net>
+// Copyright (c) 2013 Paul B Mahol
+// Copyright (c) 2014 Andrew Kelley
 // MoonBit port by the project contributors, 2026-12-12: split the input
 // into bands with fourth-order Linkwitz-Riley crossovers and run a compand
 // on each band, in double precision.

@@ -3,6 +3,11 @@
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/mpeg4audio.c`
 /// (`ff_mpeg4audio_get_config_gb` / `avpriv_mpeg4audio_get_config2`), the
 /// parser of the MPEG-4 AudioSpecificConfig found inside an `esds` box.
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2002 Francois Revol <revol@free.fr>
+/// Copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>
+/// Copyright (c) 2008 Baptiste Coudurier <baptiste.coudurier@free.fr>
+/// Copyright (c) 2009 Alex Converse <alex.converse@gmail.com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

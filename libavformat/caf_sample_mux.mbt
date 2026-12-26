@@ -1,5 +1,8 @@
 ///|
 /// Write CAF with 32-/64-bit floating-point PCM or G.711 A-law/μ-law.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_caf_samples(
   self : DecodedAudio,
   codec : String,

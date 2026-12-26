@@ -14,6 +14,9 @@
 ///|
 /// Write the minimal single-SB tile for a 64x64 frame at `base_q_idx`.
 /// Returns the entropy payload (the frame OBU's tile data).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_write_minimal_tile(
   base_q_idx~ : Int32 = 100,
 ) -> Result[Bytes, String] {

@@ -2,6 +2,8 @@
 /// SIMD (`@v128`) kernels for HEVC intra prediction
 /// (`libavcodec/hevc/pred_template.c`: `pred_planar`, `pred_dc`,
 /// `pred_angular`), against `libavcodec/aarch64/hevcpred_neon.S`.
+/// Copyright (c) 2026 Jun Zhao <barryjzhao@tencent.com>
+/// Copyright (C) 2012 - 2013 Guillaume Martres
 ///
 /// Covers all block sizes (4, 8, 16, 32), all 35 modes (0..34), luma/chroma
 /// boundary smoothing, and 8/10/12-bit sample depths. Bit-exact against

@@ -7,6 +7,8 @@
 /// `shift = 14 - bd`; the scalar ports are `hevc_qpel_h/v`,
 /// `hevc_epel_h/v` and `hevc_luma_mc_uni` / `hevc_chroma_mc_uni` in
 /// `libavcodec/hevc_mc.mbt`).
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (c) 2013 Pierre-Edouard LEPERE
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/hevc/mc.asm`: `QPEL_TABLE`/`EPEL_TABLE` coefficient

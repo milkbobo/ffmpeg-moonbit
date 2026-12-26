@@ -1,4 +1,6 @@
 // Moved to the restricted image_decode package on 2026-12-08.
+// Copyright (c) 2012 Andrew D'Addesio
+// Copyright (c) 2013-2014 Mozilla Corporation
 ///|
 /// Stateful 48 kHz CELT-only synthesis, one instance per logical Opus stream.
 /// Frame input excludes the Opus TOC. Channel count remains fixed per instance.

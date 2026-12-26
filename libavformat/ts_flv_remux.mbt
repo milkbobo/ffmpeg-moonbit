@@ -9,6 +9,9 @@
 /// removed.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ts_flv_be32_at(data : Bytes, pos : Int32) -> UInt32 {
   if pos + 4 > data.length() {
     return 0U

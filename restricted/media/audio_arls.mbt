@@ -1,5 +1,6 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_arls.c and
 // arls_template.c.
+// Copyright (c) 2023 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12: a recursive least
 // squares adaptive filter that learns to predict a desired signal from the
 // input, in the single precision of the upstream float path or in double

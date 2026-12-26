@@ -14,6 +14,9 @@
 /// the same deblocking setting.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_enc_concat(parts : Array[Bytes]) -> Bytes {
   let out : Array[Byte] = []
   for part in parts {

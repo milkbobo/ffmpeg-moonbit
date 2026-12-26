@@ -1,6 +1,9 @@
 ///|
 /// Preserve the `libavcodec` public surface for pending-review audio codecs
 /// (`pending_review/audio_decode` and `pending_review/audio_encode`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @pending_audio_decode {
   type AdxDecoder,
   type AdxHeader,

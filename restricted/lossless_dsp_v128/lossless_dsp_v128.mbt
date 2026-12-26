@@ -9,6 +9,10 @@
 ///     `flac_lpc_32_q12/15`), against `x86/flacdsp.asm` (`flac_lpc_%2`);
 ///   - AC-3 `float_to_fixed24` (`libavcodec/ac3dsp.c`), against
 ///     `libavcodec/x86/ac3dsp.asm`.
+/// Copyright (c) 2011 Justin Ruggles
+/// Copyright (c) 2012 Mans Rullgard <mans@mansr.com>
+/// Copyright (C) 2014 Loren Merritt
+/// Copyright (C) 2014 James Almer
 ///
 /// The scalar ports are `flac_lpc_predict` in `libavcodec/flac_decode.mbt`
 /// and the decorrelation inline in the same file.

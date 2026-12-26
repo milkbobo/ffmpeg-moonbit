@@ -1,5 +1,8 @@
 ///|
 /// An FLV audio tag's codec payload and millisecond timestamp.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct FlvAudioPacket {
   pos : Int32
   size : Int32

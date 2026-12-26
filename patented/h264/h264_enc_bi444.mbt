@@ -2,6 +2,9 @@
 ///|
 /// Three-plane I4 replay for B pictures; every plane shares signalled modes
 /// and uses its own QP and intra dequantisation matrix.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn H264PEncoder::code_bi444_residuals(
   self : H264PEncoder,
   mx : Int32,

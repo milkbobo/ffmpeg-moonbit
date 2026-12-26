@@ -1,4 +1,5 @@
 // Moved to the restricted audio_decode package on 2026-12-08.
+// Copyright (c) 2003 The FFmpeg project
 ///|
 fn ra288_dot(
   a : Array[Double],

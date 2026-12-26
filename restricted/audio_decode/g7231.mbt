@@ -6,6 +6,12 @@
 /// (`ff_acelp_weighted_vector_sum`) and `celp_filters.c`
 /// (`ff_celp_lp_synthesis_filter`). Original FFmpeg code is LGPL-2.1-or-later;
 /// this transcription keeps the same license.
+/// Copyright (c) 2008 Vladimir Voroshilov
+/// Copyright (c) 2006 Benjamin Larsson
+/// Copyright (c) 2010 Mohamed Naufal Basheer
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at> et al
+/// copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Bit-exactness notes:
 ///   * every `int` expression is evaluated in wrapping 32-bit arithmetic and

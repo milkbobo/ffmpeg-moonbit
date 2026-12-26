@@ -1,5 +1,6 @@
 ///|
 /// D-Cinema PCM packing from FFmpeg 9.0.3 pcm.c (LGPL-2.1-or-later).
+/// Copyright (c) 2001 Fabrice Bellard
 /// Each signed 16-bit sample occupies a 24-bit word with room for sync bits.
 /// Moved to the restricted encoder package on 2026-12-08; the bit-reversal
 /// table is copied from `dsd.mbt`, which stays in the full build.

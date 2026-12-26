@@ -2,6 +2,7 @@
 ///|
 /// Monkey's Audio (APE) lossless decoder — MoonBit port of FFmpeg 9.0.3
 /// `libavcodec/apedec.c` (the `ff_ape_decoder` pure-algorithm core).
+/// Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

@@ -1,5 +1,7 @@
 // Moved to the restricted image_encode package on 2026-12-08.
 /// MoonBit tables for the shine 3.1.1 Layer III (MP3) encoder port.
+/// Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors
+/// Shine 3.1.1 is LGPL-2.1-or-later; this port keeps the same license.
 ///
 /// GENERATED FILE - do not edit. Regenerate with:
 ///   scripts/gen_mp3_enc_tables.sh

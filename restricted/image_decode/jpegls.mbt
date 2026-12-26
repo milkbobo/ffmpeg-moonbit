@@ -2,6 +2,8 @@
 /// JPEG-LS coding state: `JLSState` of `libavcodec/jpegls.h`, with
 /// `ff_jpegls_init_state` and `ff_jpegls_reset_coding_parameters` of
 /// `jpegls.c`.
+/// Copyright (c) 2003 Michael Niedermayer
+/// Copyright (c) 2006 Konstantin Shishkov
 priv struct JlsState {
   mut t1 : Int
   mut t2 : Int

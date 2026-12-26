@@ -13,6 +13,9 @@
 
 ///|
 /// Motion state mirror of one macroblock (`info.mv` / `info.ref_idx`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct H264PMbState {
   /// Quarter-pel MVs per 4x4 raster block (x = 2*i, y = 2*i+1).
   mv : Array[Int32]

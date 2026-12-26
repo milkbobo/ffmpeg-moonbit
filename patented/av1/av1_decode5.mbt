@@ -2,6 +2,9 @@
 ///|
 /// `dav1d_recon_b_intra` (8-bit, single thread): prediction + coefficient
 /// decode + inverse transform for one intra block.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 fn Av1TileCtx::recon_b_intra(
   self : Av1TileCtx,
   bs : Int32,

@@ -4,6 +4,9 @@
 /// `weight_h264_pixels*` / `biweight_h264_pixels*`; the scalar ports are
 /// `h264_weight_rect` in `libavcodec/h264_inter.mbt` and the explicit /
 /// implicit B weighting in `libavcodec/h264_b_mc.mbt`).
+/// Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2004-2005 Michael Niedermayer, Loren Merritt
+/// Copyright (C) 2010 Eli Friedman <eli.friedman@gmail.com>
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/h264_weight.asm`: `ff_h264_weight_16_sse2`,

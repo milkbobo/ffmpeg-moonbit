@@ -8,6 +8,8 @@
 /// The encoder runs deterministic by construction: `thread_count = 1` and
 /// (by default) `AV_CODEC_FLAG_BITEXACT`, which also drops the x264 version
 /// SEI so the bitstream stays stable across x264 builds.
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 // pub struct X264Encoder {
 //   h : X264EncHandle
 // }

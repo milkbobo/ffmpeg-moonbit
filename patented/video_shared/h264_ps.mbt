@@ -4,6 +4,8 @@
 /// extradata walker of `libavcodec/h264_parse.c`
 /// (`ff_h264_decode_seq_parameter_set`, `ff_h264_decode_picture_parameter_set`,
 /// `decode_vui_parameters`, scaling matrices, and `ff_h264_decode_extradata`).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

@@ -4,6 +4,7 @@
 /// `libavformat/mpegts.c` (`handle_packet`, `mpegts_push_data` PES assembly,
 /// `parse_pcr`, PAT/PMT section parsing and `ff_mpegts_stream_type`), with the
 /// 188/192/204-byte packet layouts from `mpegts_probe`/`mpegts_read_header`.
+/// Copyright (c) 2002-2003 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

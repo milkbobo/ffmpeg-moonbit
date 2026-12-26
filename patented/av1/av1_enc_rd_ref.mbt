@@ -21,6 +21,9 @@
 /// search plus sub-pel refinement — and return the per-SB 1/8-pel MVs.
 /// ME is independent of the qindex and of the skip threshold, so callers
 /// sweeping those dimensions run this once per reference.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn av1_enc_me_for_ref(
   seq : Av1SequenceParameters,
   src_y : FixedArray[Int32],

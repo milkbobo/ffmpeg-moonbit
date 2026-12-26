@@ -1,3 +1,9 @@
+// Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavformat/westwood_aud.c.
+// Copyright (c) 2003 The FFmpeg project
+// Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Distributed WITHOUT ANY WARRANTY, including the implied warranties of
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
+
 ///|
 fn wsaud_u16(data : Bytes, offset : Int32) -> Int32 {
   data[offset].to_int() | (data[offset + 1].to_int() << 8)

@@ -11,6 +11,9 @@
 
 ///|
 /// Codec parameters as far as the demuxing slices need them. */
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct CodecParameters {
   /// FFmpeg codec name ("h264", "hevc", "aac", "mp3", ...).
   codec : String

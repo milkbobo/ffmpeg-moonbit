@@ -2,6 +2,9 @@
 /// SIMD (`@v128`) versions of the H.264 inverse-transform add kernels
 /// (`libavcodec/h264idct_template.c`: `ff_h264_idct_add`,
 /// `ff_h264_idct_dc_add`, `ff_h264_idct8_dc_add`).
+/// Copyright (c) 2004-2011 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2004-2005 Michael Niedermayer, Loren Merritt
+/// Copyright (C) 2003-2008 x264 project
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/h264_idct.asm`: `ff_h264_idct_add_8_sse2`,

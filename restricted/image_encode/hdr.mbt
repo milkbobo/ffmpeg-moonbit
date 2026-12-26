@@ -1,5 +1,6 @@
 ///|
 /// Radiance HDR (RGBE) image encoder: `hdrenc.c` of libavcodec.
+/// Upstream libavcodec/hdrenc.c carries no copyright line (LGPL-2.1-or-later only).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

@@ -1,0 +1,156 @@
+///|
+let vf_extra_input_special8 : String = "ff0000ffff0000ff0000ffff0000ffff00ffffffff000000808080c864323cb4dc1e1e5a"
+
+///|
+let vf_extra_input_special16 : String = "ffff00000000ffffffff00000000ffff00000000ffffffff00000000ffffffff0000ffffffffffffffff00000000000000800080008050c3a861e02e983ac8afd8d6401f401fd859"
+
+///|
+test "huesaturation, colortemperature and selectivecolor match FFmpeg 9.0.2 references" {
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "huesaturation=hue=30:saturation=0.5:intensity=0.2:colors=r+g:strength=1.5:rw=0.3:gw=0.3:bw=0.4:lightness=1",
+    vf_extra_input_rgb_8x6,
+    "0b5299286fb6458cd362a9f062fa0d81ff2cff1d16ff3e374087ce5da4eb5df5087cff279bff47ff3831ff59520b529957f00277ff2296ff41ff332cff544d064d94236ab14087ce91ff3cff2d26ff4e4701488f1e65ac3b82c9589fe657f002ff4841ff69621960a7367dc4539ae170b7fe71ff1c91ff3c145ba23178bf4e95dc6bb2f96cff178bff36ff2720ff4841",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "huesaturation=hue=120:saturation=-0.4:intensity=0.1:strength=0.75:rw=0.25:gw=0.5:bw=0.25:lightness=0",
+    vf_extra_input_rgb_8x6,
+    "254a8c4368aa6085c77ea3e56bb34889d166943239b250575b80c2799ee066ae4384cc61a2ea7ead4b51cb696f254a8c61a93d7fc75b9de579a8464cc6646a2045873e62a45b80c297e074a34047c15e651b4082385d9f567bbd7499da61a93dbb5960d9777e33589a5176b86f93d58cb1f379c25697e0742e53954c71b3698ed087acee74bd5192db6f9d3b42bb5960",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "huesaturation=hue=-45:saturation=0.3:intensity=-0.2:strength=100",
+    vf_extra_input_rgb_8x6,
+    "007d5706956e1dac8634c39db36800ca7f096f008886009f19a88230bf99af6400c67b05dd921d82009b9900b2007d57ab6000c27701d98e197e00979500ae00795302916a19a882d58a157a00939100aa00754f008d6615a47e2cbb95ab60008d00a6a50abd00896211a07a28b79140cea8be7300d58a1500855e0d9c7624b38d3ccaa4ba6f00d1861176008f8d00a6",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_rgb48,
+    "rgb48le",
+    "huesaturation=hue=75:saturation=0.25:intensity=-0.1:colors=r+b:strength=1.2:rw=0.4:gw=0.4:bw=0.2:lightness=1",
+    vf_extra_input_rgb48,
+    "97027f112427ae3c974b3b61c676ae85539bddb0c6bf6ad5e9ea74feff1164274d36f24b7c6165700986939b7caa21c0",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "colortemperature=temperature=5000:mix=0.75:pl=0.5",
+    vf_extra_input_rgb_8x6,
+    "0b518d2a6da64988bf67a4d984be0ba3db25b9003cd71a554383bb629fd47fb9079ed621bdf23bd11651ef316a0b518d7ab40299d11cb7ed36cc114dea2c66064c882568a14383bbb2e932c70c48e5276201478420639d3e7fb65d9ad07ab402e0235dfe3e771a5e99397ab25796cb76b1e593cc18b2e9321559943475ae5291c771ade18ec713ade42dc20844e0235d",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_rgb48,
+    "rgb48le",
+    "colortemperature=temperature=9000:mix=1:pl=0",
+    vf_extra_input_rgb48,
+    "53006c117b278230a9441c62b260e777bd9ce29024ab5ed712c161deff11da1ee331a04c0a4f206541873a7f5d98e2c1",
+  )
+  vf_extra_check(
+    6,
+    4,
+    vf_extra_gbrp,
+    "gbrp",
+    "colortemperature=temperature=1200:mix=0.8:pl=0.25",
+    vf_extra_input_gbrp_6x4,
+    "0312223242661a2a3a626d7f324267768b00626d809707160d141b22293c171e263b3e0322293c42070c3b3e030c0f1681a4c8ecff25b6dbff123961edff274e787a133a638e8cae",
+  )
+  vf_extra_check(
+    12,
+    1,
+    vf_extra_rgb24,
+    "rgb24",
+    "selectivecolor=reds=0.2 0 -0.1 0.05:yellows=0 -0.2 0.1 0:greens=-0.1 0.2 0 -0.05:cyans=0.1 0 0.2 0.1:blues=-0.2 0.1 0 0.15:magentas=0.15 0 0.2 -0.1:whites=0.1 0.1 0.1 0:neutrals=-0.1 0.05 0.1 0.05:blacks=0.05 -0.05 0.1 0.2",
+    vf_extra_input_special8,
+    "bd000effff0025db0d00e5ad1400d9f61aebe5e5e50000008e6659b45e232b93a1210226",
+  )
+  vf_extra_check(
+    12,
+    1,
+    vf_extra_rgb48,
+    "rgb48le",
+    "selectivecolor=correction_method=relative:reds=0.3 0.1 -0.2 0.1:yellows=0.1 0.2 0 0:greens=-0.2 0.1 0.15 -0.1:cyans=0.2 0 0.1 0.2:blues=-0.1 0.2 0 0.1:magentas=0.1 -0.1 0.2 0:whites=0.05 0.1 0 0.1:neutrals=0.1 -0.05 0.05 0:blacks=0 -0.1 0.05 0.2",
+    vf_extra_input_special16,
+    "ffff0000b81effffffff0000ae47ffff00000000ffffffff8f020000ffffffff9a19ffffffffffffffff000000000000337366869a799bb505520e34611815a663cfd10b0e183b45",
+  )
+}
+
+///|
+test "huesaturation, colortemperature and selectivecolor reject invalid options and formats" {
+  assert_true(vf_extra_parse_fails("huesaturation=hue=181"))
+  assert_true(vf_extra_parse_fails("huesaturation=saturation=1.5"))
+  assert_true(vf_extra_parse_fails("huesaturation=intensity=-1.5"))
+  assert_true(vf_extra_parse_fails("huesaturation=colors=unknown"))
+  assert_true(vf_extra_parse_fails("huesaturation=colors=64"))
+  assert_true(vf_extra_parse_fails("huesaturation=colors=r+"))
+  assert_true(vf_extra_parse_fails("huesaturation=strength=101"))
+  assert_true(vf_extra_parse_fails("huesaturation=rw=-0.1"))
+  assert_true(vf_extra_parse_fails("huesaturation=lightness=2"))
+  assert_true(vf_extra_parse_fails("huesaturation=unknown=1"))
+  assert_true(vf_extra_parse_fails("colortemperature=temperature=999"))
+  assert_true(vf_extra_parse_fails("colortemperature=temperature=40001"))
+  assert_true(vf_extra_parse_fails("colortemperature=mix=1.5"))
+  assert_true(vf_extra_parse_fails("colortemperature=pl=-0.1"))
+  assert_true(vf_extra_parse_fails("colortemperature=unknown=1"))
+  assert_true(vf_extra_parse_fails("selectivecolor=correction_method=foo"))
+  assert_true(vf_extra_parse_fails("selectivecolor=reds=1.5 0 0 0"))
+  assert_true(vf_extra_parse_fails("selectivecolor=reds=0 0 0 -1.1"))
+  assert_true(vf_extra_parse_fails("selectivecolor=psfile=foo.selectivecolor"))
+  assert_true(vf_extra_parse_fails("selectivecolor=unknown=1"))
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_yuv420,
+      "yuv420p",
+      "huesaturation=hue=30",
+      vf_extra_input_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_yuv420,
+      "yuv420p",
+      "colortemperature=temperature=5000",
+      vf_extra_input_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      6,
+      4,
+      vf_extra_gbrp,
+      "gbrp",
+      "selectivecolor=reds=0.2 0 0 0",
+      vf_extra_input_gbrp_6x4,
+    ),
+  )
+  let unchanged = video_filter(
+    vf_extra_hex(vf_extra_input_special8),
+    12,
+    1,
+    vf_extra_rgb24,
+    "rgb24",
+    extract_parse_filters("selectivecolor"),
+  ).unwrap()
+  assert_eq(
+    vf_extra_values(unchanged.data),
+    vf_extra_values(vf_extra_hex(vf_extra_input_special8)),
+  )
+}

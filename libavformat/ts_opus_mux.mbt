@@ -4,6 +4,7 @@
 // `pending_format_exports.mbt`.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2003 Fabrice Bellard
 
 ///|
 /// Encode mono or stereo PCM as 48 kHz Opus in audio-only MPEG-TS.

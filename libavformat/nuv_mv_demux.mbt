@@ -2,6 +2,8 @@
 /// MoonBit port of FFmpeg 9.0.3 multimedia/audio container demuxers:
 /// - `libavformat/nuv.c`   (MythTV / NuppelVideo: `pcm_s16le` & `mp3`)
 /// - `libavformat/mvdec.c` (Silicon Graphics Movie v2/v3: `pcm_s16be` & `pcm_s8`)
+/// Copyright (c) 2012 Peter Ross
+/// Copyright (c) 2006 Reimar Doeffinger
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

@@ -12,6 +12,9 @@
 /// Full-pel SAD search over every 64x64 superblock of a
 /// 64-multiple-geometry frame. Returns per-SB `(mvs_y, mvs_x)` arrays
 /// in raster order; `range` bounds the search to ±range pixels.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_me_fullpel_sad(
   src : FixedArray[Int32],
   src_stride : Int32,

@@ -2,6 +2,7 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavformat/aixdec.c`:
 /// CRI AIX multi-stream ADX audio container demuxer.
+/// Copyright (c) 2016 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

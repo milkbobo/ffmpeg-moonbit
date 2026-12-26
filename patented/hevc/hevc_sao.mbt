@@ -3,6 +3,11 @@
 /// HEVC sample adaptive offset (SAO) parsing and filtering, ported from
 /// FFmpeg 9.0.3 `libavcodec/hevc/hevcdec.c` (`hls_sao_param`) and
 /// `libavcodec/h26x/h2656_sao_template.c`.
+/// Copyright (C) 2024 Nuo Mi
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2012 - 2013 Wassim Hamidouche
 ///
 /// Filtering reads neighbouring samples from a pre-SAO copy of the deblocked
 /// picture, which is equivalent to FFmpeg's CTB edge buffers. Slice and tile

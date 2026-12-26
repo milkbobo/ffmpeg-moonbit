@@ -1,6 +1,8 @@
 ///|
 /// The strip coders of the TIFF encoder: the LZW encoder of `lzwenc.c`, the
 /// RLE of `rle.c` as PackBits, and the YCbCr line layout of `tiffenc.c`.
+/// Copyright (c) 2007 Bartlomiej Wolowiec
+/// Copyright (c) 2007 Bobby Bingham
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// Moved to the restricted encoder package on 2026-12-08.

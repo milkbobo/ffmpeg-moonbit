@@ -2,6 +2,8 @@
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 WavPack demuxer (`libavformat/wv.c`,
 /// `libavformat/wvdec.c`) and APEv2 tag reader (`libavformat/apetag.c`).
+/// Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>
+/// Copyright (c) 2006,2011 Konstantin Shishkov
 /// The block-header parser lives in `restricted/format_shared`
 /// (wv_header.mbt, moved 2026-12-09) so the container writer shares it.
 ///

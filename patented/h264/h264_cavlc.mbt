@@ -4,6 +4,7 @@
 /// `libavcodec/h264_cavlc.c` (`decode_residual`) together with the
 /// PPS-derived dequantisation tables (`ff_h264_dequant4_coeff_init`,
 /// `ff_h264_chroma_qp`) consumed by it.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

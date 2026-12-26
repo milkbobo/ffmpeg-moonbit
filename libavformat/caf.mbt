@@ -1,6 +1,8 @@
 ///|
 /// CAF (Core Audio Format) demuxer, ported from FFmpeg 9.0.3
 /// `libavformat/cafdec.c`: `desc`/`kuki`/`pakt`/`data` chunks.
+/// Copyright (c) 2007 Justin Ruggles
+/// Copyright (c) 2009 Peter Ross
 ///
 /// Supports ALAC, AAC-LC, FLAC, Opus, MPEG audio, AC-3, AMR-NB, LPCM,
 /// G.711, MACE, GSM, and Apple IMA4. The pakt chunk conveys padding

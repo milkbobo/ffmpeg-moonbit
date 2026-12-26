@@ -3,6 +3,7 @@
 /// AMR-WB decoder, second part: the algebraic codebook, the gains, the
 /// excitation post-processing, the synthesis (12.8 kHz core, 5/4 upsampling
 /// and the 6.4-7.0 kHz high band) and the frame entry - `amrwbdec.c`.
+/// Copyright (c) 2010 Marcelo Galvao Povoa
 
 // ---------------------------------------------------------------------------
 // algebraic (fixed) codebook: TS 26.190 5.8.2 pulse indexing

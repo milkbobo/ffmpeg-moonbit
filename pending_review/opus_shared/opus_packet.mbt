@@ -4,6 +4,8 @@
 /// MoonBit port of the FFmpeg 9.0.3 Opus packet layer:
 /// `libavcodec/opus/parse.c` (`ff_opus_parse_packet`), `frame_duration_tab.c`
 /// and the TOC handling used by `libavcodec/opus/parser.c`.
+/// Copyright (c) 2012 Andrew D'Addesio
+/// Copyright (c) 2013-2014 Mozilla Corporation
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

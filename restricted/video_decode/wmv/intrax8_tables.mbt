@@ -1,4 +1,5 @@
 // Generated from FFmpeg libavcodec/intrax8huf.h, intrax8.c and intrax8dsp.c.
+// Upstream libavcodec/intrax8.c, libavcodec/intrax8dsp.c, libavcodec/intrax8huf.h carry no copyright line (LGPL-2.1-or-later only).
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 let x8_orient_low_list : Array[Array[Int]] = [

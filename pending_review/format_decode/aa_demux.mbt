@@ -4,7 +4,32 @@
 /// container with 16-round TEA key derivation and stream decryption, chapter
 /// table, metadata dictionary, MP3 `mp332` and SIPR `acelp85`/`acelp16`).
 ///
-/// Original FFmpeg code is LGPL-2.1-or-later / BSD; this port keeps LGPL-2.1-or-later.
+/// Copyright (c) 2015 Vesselin Bontchev
+/// Copyright (c) 2001-2014, Jim Teeuwen
+/// Copyright (c) 2015 Vesselin Bontchev (libavutil/tea.c, LGPL-2.1-or-later)
+///
+/// Header parsing is borrowed from the jteeuwen/audible project and keeps its
+/// BSD-style terms:
+///
+/// Redistribution and use in source and binary forms, with or without modification,
+/// are permitted provided that the following conditions are met:
+///
+/// 1. Redistributions of source code must retain the above copyright notice, this
+///    list of conditions and the following disclaimer.
+///
+/// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+/// ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+/// WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+/// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+/// ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+/// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+/// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+/// ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+/// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+/// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+///
+/// The rest of the FFmpeg code (including the TEA usage) is LGPL-2.1-or-later;
+/// this port keeps that license. Distributed WITHOUT ANY WARRANTY.
 
 ///|
 pub struct AaChapter {

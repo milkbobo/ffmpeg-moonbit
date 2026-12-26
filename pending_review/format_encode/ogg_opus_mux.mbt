@@ -7,8 +7,13 @@
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.
+// Ported from FFmpeg n9.0.3: libavformat/oggenc.c.
+// Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 using @restricted_format_encode {ogg_write_page, ogg_write_u16, ogg_write_u32}
 
 ///|

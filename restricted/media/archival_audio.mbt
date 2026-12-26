@@ -7,6 +7,9 @@
 ///|
 /// WavPack samples wider than 16 bits are stored left-aligned in 32 bits
 /// (FFmpeg's s32 output), so 24-bit streams become 32-bit WAV files.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn wavpack_to_wav(data : Bytes) -> Bytes raise {
   let audio = require(@audio_decode.ff_wavpack_decode(data))
   let bits = if audio.bits > 16 { 32 } else { 16 }

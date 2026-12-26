@@ -1,5 +1,8 @@
 ///|
 /// Write a mono 8 kHz Psion 3 WVE file with G.711 A-law samples.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_wve(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels == 1 && self.sample_rate == 8000 else {
     raise UnsupportedCodec("WVE export requires mono audio at 8000 Hz")

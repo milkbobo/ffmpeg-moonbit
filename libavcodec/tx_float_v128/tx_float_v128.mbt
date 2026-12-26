@@ -3,6 +3,9 @@
 /// FFmpeg's `libavutil/tx_template.c` (`BF`, `BUTTERFLIES`, `TRANSFORM`,
 /// `ff_tx_fft_sr_combine`), against `libavutil/x86/tx_float.asm`
 /// (`FFT4`, `SPLIT_RADIX_COMBINE`, `SPLIT_RADIX_COMBINE_64`).
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 ///
 /// The scalar port is `patented/aac_mdct_tx/aac_mdct_tx.mbt`
 /// (`aac_mtx_bf`, `aac_mtx_butterflies`, `aac_mtx_transform`,

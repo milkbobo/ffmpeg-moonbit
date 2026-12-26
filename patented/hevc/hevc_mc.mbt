@@ -5,6 +5,9 @@
 /// `ff_emulated_edge_mc` boundary replication. Ported from FFmpeg 9.0.3
 /// `libavcodec/h26x/h2656_inter_template.c` (uni/weighted paths) and
 /// `libavcodec/hevc/dsp_template.c` (bi paths).
+/// Copyright (C) 2022 Nuo Mi
+/// Copyright (C) 2024 Wu Jianhua
+/// Copyright (C) 2012 - 2013 Guillaume Martres
 ///
 /// Bit depth: the C normalizes every filter sum to an 8-bit-equivalent scale
 /// (`>> (BIT_DEPTH - 8)`, truncating) and shifts back by `14 - BIT_DEPTH`

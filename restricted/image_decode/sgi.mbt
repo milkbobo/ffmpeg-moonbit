@@ -2,6 +2,7 @@
 /// Silicon Graphics SGI image decoder: `sgidec.c` of libavcodec. Gray, RGB
 /// and RGBA pictures with one or two bytes per channel, uncompressed or
 /// run-length coded, one scanline or one channel per packet.
+/// Upstream author credit: Todd Kirby <doubleshot@pacbell.net>; libavcodec/sgidec.c carry no copyright line (LGPL-2.1-or-later).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

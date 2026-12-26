@@ -8,6 +8,9 @@
 /// FCC (SWS_CS_FCC)
 
 ///|
+///
+/// Copyright (C) 2009 Konstantin Shishkov
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub let official_fcc_y_table : FixedArray[Int32] = FixedArray::from_array([
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

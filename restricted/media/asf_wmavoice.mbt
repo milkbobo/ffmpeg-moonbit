@@ -10,6 +10,9 @@
 /// Decode an ASF file containing a mono WMA Voice stream to signed 16-bit
 /// WAV at the stream sample rate. Missing/unsupported streams, invalid
 /// extradata or malformed files raise `DECODE_ERROR`.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn wmavoice_to_wav(data : Bytes) -> Bytes raise {
   let file = asf_parse_file(data)
   let tracks : Array[AsfWmaTrack] = []

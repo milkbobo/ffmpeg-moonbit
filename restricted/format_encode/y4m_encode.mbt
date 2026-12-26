@@ -8,6 +8,9 @@
 /// `chroma_location` picks the chroma position of `yuv420p` (`""` is center,
 /// `"left"`, `"topleft"`); the stream is progressive. `color_range` is
 /// `"full"`, `"limited"` or unknown.
+///
+/// Copyright (c) 2001, 2002, 2003 Fabrice Bellard
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn av_y4m_write(
   width : Int32,
   height : Int32,

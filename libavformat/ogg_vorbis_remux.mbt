@@ -6,6 +6,9 @@
 ///|
 /// Split Xiph-laced three-header Vorbis CodecPrivate into
 /// (identification, comment, setup).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ogg_vorbis_split_codec_private(
   private : Bytes,
 ) -> Result[(Bytes, Bytes, Bytes), String] {

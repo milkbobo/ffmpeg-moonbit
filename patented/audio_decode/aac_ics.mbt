@@ -5,6 +5,12 @@
 /// `decode_ics_info`, `decode_band_types` (section data),
 /// `ff_aac_decode_tns` and the pulse / gain-control syntax of
 /// ISO/IEC 14496-3 §4.6.2.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>
+/// Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>
+/// Copyright (c) 2013
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

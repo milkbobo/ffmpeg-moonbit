@@ -2,6 +2,12 @@
 ///|
 /// CELT half inverse MDCT, overlap/add, pitch postfilter and deemphasis.
 /// Ported from FFmpeg 9.0.3 opus/dec_celt.c, opus/dsp.c and tx_template.c.
+/// Copyright (c) 2012 Andrew D'Addesio
+/// Copyright (c) 2013-2014 Mozilla Corporation
+/// Copyright (c) 2016 Rostislav Pehlivanov <atomnuker@gmail.com>
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 /// LGPL-2.1-or-later. The direct inverse transform is O(N^2).
 priv struct CeltSynthesisChannel {
   buffer : Array[Float]

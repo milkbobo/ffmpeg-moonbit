@@ -5,6 +5,8 @@
 /// entries and (optionally) EXT-X-ENDLIST.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2012, Luca Barbato
+/// Copyright (c) 2017 Akamai Technologies, Inc.
 
 ///|
 /// One media-playlist entry for `hls_write_media_playlist_byterange`: a URI,

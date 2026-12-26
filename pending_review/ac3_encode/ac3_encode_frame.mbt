@@ -3,6 +3,10 @@
 /// coupling strategy, rematrixing, exponent processing, bit allocation
 /// search, mantissa quantization and frame packing. Mirrors
 /// `ac3enc_template.c` + the encoding half of `ac3enc.c`.
+// Copyright (c) 2000 Fabrice Bellard
+// Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>
+// Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>
+// Copyright (c) 2006-2011 Justin Ruggles <justin.ruggles@gmail.com>
 
 ///|
 /// `apply_mdct`: window the input (with the previous frame's tail), run the

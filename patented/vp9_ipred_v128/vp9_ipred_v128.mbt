@@ -4,6 +4,14 @@
 /// `dc_*`/`v_*`/`h_*`/`tm_*`/`dl_*`/`dr_*`/`vl_*`/`vr_*`/`hd_*`/`hu_*`
 /// plus the `dc_left`/`dc_top`/`dc_128` variants; the scalar ports are the
 /// `vp9_pred_*` family in `libavcodec/vp9_dsp.mbt`).
+/// Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (C) 2013 Clément Bœsch <u pkh me>
+/// Copyright (c) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (c) 2025 Two Orioles, LLC
+/// Copyright (c) 2010 Fiona Glaser
+/// Copyright (c) 2010 Holger Lubitz
+/// Copyright (c) 2010 Loren Merritt
+/// Copyright (c) 2010 Ronald S. Bultje
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/vp9intrapred.asm`: `vp9_ipred_dc_{4,8,16,32}x*`,

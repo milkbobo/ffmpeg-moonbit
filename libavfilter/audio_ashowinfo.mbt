@@ -1,5 +1,8 @@
 // Adapted from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_ashowinfo.c,
 // libavutil/adler32.c and libavutil/channel_layout.c.
+// Copyright (c) 2011 Stefano Sabatini
+// Copyright (C) 1995 Mark Adler
+// Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>
 // MoonBit port by the project contributors, 2026-12-13.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of

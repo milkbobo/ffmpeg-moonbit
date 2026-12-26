@@ -2,6 +2,7 @@
 /// Common Silicon Graphics SGI pieces of the MoonBit port.
 /// FFmpeg libavcodec `sgidec.c` and `sgienc.c` are LGPL-2.1-or-later;
 /// this port keeps the same license, distributed without warranty.
+/// Upstream author credit: Todd Kirby <doubleshot@pacbell.net>; libavcodec/sgidec.c, libavcodec/sgienc.c carry no copyright line (LGPL-2.1-or-later).
 /// See LICENSE.md.
 /// Moved to the restricted common package on 2026-12-08.
 

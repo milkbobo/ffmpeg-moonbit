@@ -3,6 +3,17 @@
 /// `mov_probe` (mov.c), `matroska_probe` (matroskadec.c), `mpegts_probe` +
 /// `analyze` (mpegts.c), `wav_probe` / `w64_probe` (wavdec.c), `hls_probe`
 /// (hls.c) and `dash_probe` (dashdec.c).
+/// Copyright (c) 2017 samsamsam@o2.pl based on HLS demux
+/// Copyright (c) 2017 Steven Liu
+/// Copyright (c) 2010 Martin Storsjo
+/// Copyright (c) 2013 Anssi Hannula
+/// Copyright (c) 2021 Nachiket Tarate
+/// Copyright (c) 2003-2008 The FFmpeg Project
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
+/// Copyright (c) 2002-2003 Fabrice Bellard
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2009 Daniel Verkamp
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

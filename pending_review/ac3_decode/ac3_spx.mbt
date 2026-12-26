@@ -1,6 +1,11 @@
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// E-AC-3 spectral extension, from FFmpeg ac3dec.c and eac3dec.c.
+/// Copyright (c) 2006 Kartikey Mahendra BHATT (bhattkm at gmail dot com)
+/// Copyright (c) 2007-2008 Bartlomiej Wolowiec <bartek.wolowiec@gmail.com>
+/// Copyright (c) 2007 Justin Ruggles <justin.ruggles@gmail.com>
+/// Copyright (c) 2007 Bartlomiej Wolowiec <bartek.wolowiec@gmail.com>
+/// Copyright (c) 2008 Justin Ruggles
 priv struct Ac3SpxState {
   mut in_use : Bool
   mut copy_start : Int32

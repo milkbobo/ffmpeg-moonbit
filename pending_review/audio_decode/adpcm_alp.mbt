@@ -1,5 +1,6 @@
 ///|
 /// IMA ALP from FFmpeg 9.0.3 `adpcm.c` and `adpcmenc.c` (LGPL-2.1-or-later).
+/// Copyright (c) 2001-2003 The FFmpeg project
 pub struct AlpDecoder {
   priv states : Array[@shared.AdpcmChannel]
 }

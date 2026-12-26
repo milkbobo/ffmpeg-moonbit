@@ -5,6 +5,9 @@
 /// `uvtx` loops with luma-txtp inheritance. Coefficient decoding itself is
 /// injected so the walk can be compared against C independently of the
 /// already-validated `decode_coefs`.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 
 ///|
 /// Per-leaf coefficient reader. Arguments are the above/left coefficient

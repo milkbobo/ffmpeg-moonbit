@@ -8,6 +8,9 @@
 
 ///|
 /// MPEG-TS audio stream type for an AVI audio track.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn avi_ts_audio_stream_type(audio : AviMp4Audio) -> Int32 {
   if audio.codec == "aac" {
     0x0F

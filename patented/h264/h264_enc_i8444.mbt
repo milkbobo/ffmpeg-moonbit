@@ -2,6 +2,9 @@
 ///|
 /// Three-plane I8x8 replay: luma chooses the four shared prediction modes,
 /// Cb/Cr replay those modes using their own intra dequantisation matrices.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_enc_i8444_pass(
   src : Array[Array[Int32]],
   rec : Array[Array[Int32]],

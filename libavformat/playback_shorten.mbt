@@ -1,6 +1,9 @@
 ///|
 /// Shorten commands are bit-aligned and carry predictor history throughout
 /// the file. Decode the raw stream without inventing packet boundaries.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn playback_decode_shorten(
   data : Bytes,
   budget : Int64?,

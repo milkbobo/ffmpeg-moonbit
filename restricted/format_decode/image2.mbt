@@ -5,6 +5,8 @@
 /// concatenated PNG or JPEG images into one packet per picture.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2000, 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2004 Michael Niedermayer
 
 ///|
 let img2_tags : Array[(String, String)] = [

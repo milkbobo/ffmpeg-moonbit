@@ -1,6 +1,7 @@
 // Moved to patented/av1 on 2026-12-08.
 ///|
 /// Inter-frame syntax primitives ported from dav1d 1.5.1 `src/decode.c`.
+/// Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).
 
 ///|
 /// `read_mv_component_diff`: one MV component's NEWMV residual.

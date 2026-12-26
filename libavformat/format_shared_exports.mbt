@@ -1,5 +1,8 @@
 ///|
 /// Preserve libavformat API & shared container helpers from `restricted/format_shared`.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @format_shared {
   type MediaType,
   aiff_mux_tag,

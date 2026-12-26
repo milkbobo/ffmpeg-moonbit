@@ -2,6 +2,8 @@
 /// SIMD (`@v128`) version of MLP / TrueHD channel rematrixing
 /// (`libavcodec/mlpdsp.c`: `ff_mlp_rematrix_channel`), against
 /// `libavcodec/x86/mlpdsp.asm`.
+/// Copyright (c) 2007-2008 Ian Caulfield
+/// Copyright (c) 2014 James Almer <jamrial@gmail.com>
 ///
 /// The scalar port is the matrix loop in `MlpDecoder::output_data`
 /// (`libavcodec/mlp_decode.mbt`). Each sample's inner channel sum is a

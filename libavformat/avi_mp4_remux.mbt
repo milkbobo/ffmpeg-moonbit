@@ -9,6 +9,9 @@
 
 ///|
 /// Validated video track payload for the AVI-to-MP4 writer.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct AviMp4Video {
   width : Int32
   height : Int32

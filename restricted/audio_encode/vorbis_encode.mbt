@@ -2,6 +2,7 @@
 ///|
 /// Native Vorbis encoder — MoonBit port of FFmpeg 9.0.3
 /// `libavcodec/vorbisenc.c` (`ff_vorbis_encoder`).
+/// copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

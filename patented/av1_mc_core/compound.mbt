@@ -1,6 +1,9 @@
 ///|
 /// Unscaled compound-prediction intermediates and blend modes from dav1d
 /// 1.5.1 `src/mc_tmpl.c`: `prep_8tap_c`, `prep_bilin_c`, `avg_c`, `w_avg_c`.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 /// `prep` returns signed, biased intermediate samples rather than pixels.
 
 ///|

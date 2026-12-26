@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_axcorrelate.c.
+// Copyright (c) 2019 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12: cross-correlates
 // two streams with a sliding Pearson window. Three algorithms: `slow`
 // recomputes the centered sums per window from sliding window sums,

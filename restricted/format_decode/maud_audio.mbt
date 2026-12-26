@@ -6,6 +6,9 @@
 
 ///|
 /// Amiga MAUD layout from FFmpeg 9.0.3 iff.c and the SoX MAUD handler.
+/// Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>
+/// Copyright (c) 2010 Peter Ross <pross@xvid.org>
+/// Copyright (c) 2010 Sebastian Vater <cdgs.basty@googlemail.com>
 pub fn probe_maud(pd : ProbeData) -> Int32 {
   let data = pd.buf
   if data.length() >= 12 && data[:4] == b"FORM" && data[8:12] == b"MAUD" {

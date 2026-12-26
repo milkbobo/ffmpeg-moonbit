@@ -3,6 +3,9 @@
 ///|
 /// An opened Y4M stream: the header and all of its pictures. Each picture is
 /// the planar data of one frame, in the order of the `C` color space.
+///
+/// Copyright (c) 2001, 2002, 2003 Fabrice Bellard
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub(all) struct Y4m {
   width : Int32
   height : Int32

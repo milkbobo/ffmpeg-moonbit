@@ -1,0 +1,4188 @@
+{
+ "libavcodec/aac_sbr_extra_vectors/vectors.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/aptx.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/bitstream.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/patented_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/pending_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/pngdsp_v128/pngdsp_v128.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/still_image/adpcm_dispatch.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/still_image/exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/still_image_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/tx_float_v128/tx_float_v128.mbt": [
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "libavcodec/x264/ffi.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavcodec/x264/x264.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_aap.mbt": [
+  "Copyright (c) 2023 Paul B Mahol"
+ ],
+ "libavfilter/audio_adenorm.mbt": [
+  "Upstream libavfilter/af_adenorm.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_aderivative.mbt": [
+  "Upstream libavfilter/af_aderivative.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_adynamicequalizer.mbt": [
+  "Upstream libavfilter/adynamicequalizer_template.c, libavfilter/af_adynamicequalizer.c carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_adynamicsmooth.mbt": [
+  "Upstream libavfilter/af_adynamicsmooth.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_afreqshift.mbt": [
+  "Copyright (c) Paul B Mahol",
+  "Copyright (c) Laurent de Soras, 2005"
+ ],
+ "libavfilter/audio_aiir.mbt": [
+  "Copyright (c) 2018 Paul B Mahol"
+ ],
+ "libavfilter/audio_anlms.mbt": [
+  "Copyright (c) 2019 Paul B Mahol"
+ ],
+ "libavfilter/audio_arls.mbt": [
+  "Copyright (c) 2023 Paul B Mahol"
+ ],
+ "libavfilter/audio_asdr.mbt": [
+  "Copyright (c) 2021 Paul B Mahol"
+ ],
+ "libavfilter/audio_ashowinfo.mbt": [
+  "Copyright (c) 2011 Stefano Sabatini",
+  "Copyright (C) 1995 Mark Adler",
+  "Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "libavfilter/audio_astats.mbt": [
+  "Copyright (c) 2009 Rob Sykes <robs@users.sourceforge.net>",
+  "Copyright (c) 2013 Paul B Mahol"
+ ],
+ "libavfilter/audio_asubboost.mbt": [
+  "Upstream libavfilter/af_asubboost.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_atilt.mbt": [
+  "Upstream libavfilter/af_atilt.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_axcorrelate.mbt": [
+  "Copyright (c) 2019 Paul B Mahol"
+ ],
+ "libavfilter/audio_drmeter.mbt": [
+  "Copyright (c) 2018 Paul B Mahol"
+ ],
+ "libavfilter/audio_filters.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavfilter/audio_filters_v128.mbt": [
+  "Copyright (c) 2012 Justin Ruggles <justin.ruggles@gmail.com>",
+  "Copyright (C) 2025 Niklas Haas"
+ ],
+ "libavfilter/audio_hdcd.mbt": [
+  "Copyright (C) 2010, Chris Moeller, All rights reserved.",
+  "Redistribution and use in source and binary forms",
+  "1. Redistributions of source code must retain the above copyright",
+  "2. Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR"
+ ],
+ "libavfilter/audio_hdcd_tables.mbt": [
+  "Copyright (C) 2010, Chris Moeller, All rights reserved.",
+  "Redistribution and use in source and binary forms",
+  "1. Redistributions of source code must retain the above copyright",
+  "2. Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR"
+ ],
+ "libavfilter/audio_loudness.mbt": [
+  "Copyright (c) 2011 Jan Kokemüller",
+  "LGPL-2.1-or-later",
+  "MIT licensed",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+ ],
+ "libavfilter/audio_mcompand.mbt": [
+  "COpyright (c) 2002 Daniel Pouzzner",
+  "Copyright (c) 1999 Chris Bagwell",
+  "Copyright (c) 1999 Nick Bailey",
+  "Copyright (c) 2007 Rob Sykes <robs@users.sourceforge.net>",
+  "Copyright (c) 2013 Paul B Mahol",
+  "Copyright (c) 2014 Andrew Kelley"
+ ],
+ "libavfilter/audio_multiply.mbt": [
+  "Copyright (c) 2018 Paul B Mahol"
+ ],
+ "libavfilter/audio_replaygain.mbt": [
+  "Copyright (c) 1998 - 2009 Conifer Software"
+ ],
+ "libavfilter/audio_volumedetect.mbt": [
+  "Copyright (c) 2012 Nicolas George"
+ ],
+ "libavformat/adts_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/adx_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/aiff_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/alp.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/amr_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/aptx_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/argo_asf.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/asf_mux.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
+ ],
+ "libavformat/asf_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ast_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/au_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/avi_flv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/avi_mkv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/avi_mp4_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/avi_mux.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard"
+ ],
+ "libavformat/avi_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/avi_ts_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/aviobuf.mbt": [
+  "Copyright (c) 2000,2001 Fabrice Bellard"
+ ],
+ "libavformat/avr_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/bluray_lpcm_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/caf.mbt": [
+  "Copyright (c) 2007 Justin Ruggles",
+  "Copyright (c) 2009 Peter Ross"
+ ],
+ "libavformat/caf_aac_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/caf_ac3_mux.mbt": [
+  "Copyright (c) 2011 Carl Eugen Hoyos"
+ ],
+ "libavformat/caf_cookies.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/caf_flac_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/caf_gsm_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/caf_mpeg_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/caf_mux.mbt": [
+  "Copyright (c) 2011 Carl Eugen Hoyos"
+ ],
+ "libavformat/caf_opus_mux.mbt": [
+  "Copyright (c) 2011 Carl Eugen Hoyos"
+ ],
+ "libavformat/caf_sample_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/codec_parameters.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/concat.mbt": [
+  "Copyright (c) 2012 Nicolas George"
+ ],
+ "libavformat/dash_write.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/dfpwm.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ebml.mbt": [
+  "Copyright (c) 2003-2008 The FFmpeg Project",
+  "Copyright (c) 2003-2004 The FFmpeg project"
+ ],
+ "libavformat/extradata.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2002 Francois Revol <revol@free.fr>",
+  "Copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "libavformat/flac_mux.mbt": [
+  "Copyright (c) 2006-2009 Justin Ruggles"
+ ],
+ "libavformat/flv_adpcm_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_audio_config.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_audio_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_av.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_avi_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_mkv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_mp4_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_mux_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_self_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_ts_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/flv_webm_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/format_shared_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/frag.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "libavformat/gif_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/gsm_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/gxf_demux.mbt": [
+  "copyright (c) 2006 Reimar Doeffinger",
+  "Copyright (c) 2006 Reimar Doeffinger"
+ ],
+ "libavformat/hls_write.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ima_game.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ircam_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ivf_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/loas_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/matroska_webm_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/maud_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mkv_alac_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "libavformat/mkv_audio_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mkv_audio_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mkv_av_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "libavformat/mkv_mp4_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mkv_tags_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "libavformat/mkv_ts_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mkv_vorbis_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "libavformat/mmf_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mov.mbt": [
+  "copyright (c) 2001 Fabrice Bellard",
+  "copyright (c) 2002 Francois Revol <revol@free.fr>",
+  "copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>",
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "libavformat/mov_gsm_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mp3_mux.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "libavformat/mp4_audio_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "libavformat/mp4_av_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "libavformat/mp4_mkv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mp4_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mp4_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mp4_ts_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mp4_webm_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mpegps_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mpegps_mux.mbt": [
+  "Copyright (c) 2013 Christian Schmidt"
+ ],
+ "libavformat/mpegvideo.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/mxf_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/nut_demux.mbt": [
+  "Copyright (c) 2004-2007 Michael Niedermayer",
+  "Copyright (c) 2004-2006 Michael Niedermayer",
+  "Copyright (c) 2003 Alex Beregszaszi"
+ ],
+ "libavformat/nut_mux.mbt": [
+  "Copyright (c) 2004-2007 Michael Niedermayer"
+ ],
+ "libavformat/nuv_mv_demux.mbt": [
+  "Copyright (c) 2012 Peter Ross",
+  "Copyright (c) 2006 Reimar Doeffinger"
+ ],
+ "libavformat/ogg_flac.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>"
+ ],
+ "libavformat/ogg_flac_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ogg_mkv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ogg_mux.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>"
+ ],
+ "libavformat/ogg_opus_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ogg_vorbis_mux.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>"
+ ],
+ "libavformat/ogg_vorbis_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/oma.mbt": [
+  "Copyright (c) 2008, 2013 Maxim Poliakovski",
+  "Copyright (c) 2011 Michael Karcher"
+ ],
+ "libavformat/patented_format_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/pcm_wav/pcm_wav.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/pending_format_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_adts.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_cover.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_dump.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_fetch.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_images.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_loas.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_mpeg_audio.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_ogg.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_resample.mbt": [
+  "Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "bessel function: Copyright (c) 2006 Xiaogang Zhang",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_shorten.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_streaming.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_ts.mbt": [
+  "Copyright (c) 2002-2003 Fabrice Bellard"
+ ],
+ "libavformat/playback_ts_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_ts_opus.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_ts_truehd.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/playback_wavpack.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/probe_container.mbt": [
+  "Copyright (c) 2017 samsamsam@o2.pl based on HLS demux",
+  "Copyright (c) 2017 Steven Liu",
+  "Copyright (c) 2010 Martin Storsjo",
+  "Copyright (c) 2013 Anssi Hannula",
+  "Copyright (c) 2021 Nachiket Tarate",
+  "Copyright (c) 2003-2008 The FFmpeg Project",
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "Copyright (c) 2002-2003 Fabrice Bellard",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2009 Daniel Verkamp"
+ ],
+ "libavformat/probe_elementary.mbt": [
+  "Copyright (c) 2006 Patrick Guimond",
+  "Copyright (c) 2001 FFmpeg project",
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2007 Justin Ruggles",
+  "Copyright (c) 2009 Peter Ross",
+  "Copyright (c) 2000, 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2004 Michael Niedermayer",
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (C) 2005 Michael Ahlberg, Måns Rullgård",
+  "Copyright (c) 2005 Alex Beregszaszi",
+  "LGPL-2.1-or-later",
+  "MIT licensed",
+  "Copyright (C) 2005  Michael Ahlberg, Måns Rullgård",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+ ],
+ "libavformat/qoa_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/rawaudio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/realmedia.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2009 Aurelien Jacobs <aurel@gnuage.org>"
+ ],
+ "libavformat/realmedia_header.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
+ ],
+ "libavformat/realmedia_packets.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
+ ],
+ "libavformat/remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/restricted_format_exports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/rm_mux.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
+ ],
+ "libavformat/roq_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/s302m_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/sbc_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/seek.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "Copyright (c) 2000, 2001, 2002 Fabrice Bellard"
+ ],
+ "libavformat/smjpeg_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/sox_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/sphere_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/svx_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/telephony_demux.mbt": [
+  "Copyright (c) 2010 Martin Storsjo",
+  "Copyright 2017 Carl Eugen Hoyos"
+ ],
+ "libavformat/ts_aac_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ts_ac3_mux.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "libavformat/ts_audio_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ts_flv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ts_mkv_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ts_mp4_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/ts_opus_mux.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "libavformat/ts_opus_remux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/tta_demux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/w64.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wav.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2009 Daniel Verkamp"
+ ],
+ "libavformat/wav_adpcm_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wav_flac.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wav_surround.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wav_telephony_mux.mbt": [
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>",
+  "Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/webm_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wsaud_demux.mbt": [
+  "Copyright (c) 2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wv_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavformat/wve_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "libavutil/adler32_v128.mbt": [
+  "Copyright (C) 1995 Mark Adler"
+ ],
+ "libavutil/aes.mbt": [
+  "copyright (c) 2007 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "libavutil/avstring_v128.mbt": [
+  "Copyright (c) 2000, 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2007 Mans Rullgard"
+ ],
+ "libavutil/base64_v128.mbt": [
+  "Copyright (c) 2006 Ryan Martell. (rdm4@martellventures.com)"
+ ],
+ "libavutil/display.mbt": [
+  "Copyright (c) 2014 Vittorio Giovara <vittorio.giovara@gmail.com>"
+ ],
+ "libavutil/md5_v128.mbt": [
+  "Copyright (C) 2006 Michael Niedermayer (michaelni@gmx.at)",
+  "Copyright (C) 2003-2005 by Christopher R. Hertel (crh@ubiqx.mn.org)"
+ ],
+ "libswresample/audio_convert_v128.mbt": [
+  "Copyright (c) 2012 Michael Niedermayer",
+  "Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "libswresample/resample_v128.mbt": [
+  "Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2012 Michael Niedermayer",
+  "Copyright (c) 2014 James Almer <jamrial <at> gmail.com>",
+  "Copyright (c) 2014 Ronald S. Bultje <rsbultje@gmail.com>"
+ ],
+ "libswresample/swresample_convert.mbt": [
+  "Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "libswresample/swresample_resample.mbt": [
+  "Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright bessel function: Copyright (c) 2006 Xiaogang Zhang",
+  "Copyright (C) 2011-2013 Michael Niedermayer (michaelni@gmx.at)"
+ ],
+ "libswscale/hscale_v128.mbt": [
+  "Copyright (C) 2015 Pedro Arthur <bygrandao@gmail.com>",
+  "Copyright (c) 2011 Ronald S. Bultje <rsbultje@gmail.com>"
+ ],
+ "libswscale/swscale_709_tables.mbt": [
+  "Copyright (C) 2009 Konstantin Shishkov",
+  "LGPL-2.1-or-later"
+ ],
+ "libswscale/swscale_cs_tables.mbt": [
+  "Copyright (C) 2009 Konstantin Shishkov",
+  "LGPL-2.1-or-later"
+ ],
+ "libswscale/swscale_official_data.mbt": [
+  "Copyright (C) 2009 Konstantin Shishkov",
+  "Copyright (C) 2001-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "LGPL-2.1-or-later"
+ ],
+ "libswscale/swscale_scale.mbt": [
+  "Copyright (C) 2001-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2001-2011 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2024 Niklas Haas",
+  "Copyright (C) 2001-2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "libswscale/swscale_yuv2rgb.mbt": [
+  "Copyright (C) 2009 Konstantin Shishkov",
+  "Copyright (C) 2001-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2001-2011 Michael Niedermayer <michaelni@gmx.at>",
+  "LGPL-2.1-or-later"
+ ],
+ "libswscale/yuv2plane_v128.mbt": [
+  "Copyright (C) 2015 Pedro Arthur <bygrandao@gmail.com>",
+  "Copyright (c) 2011 Ronald S. Bultje <rsbultje@gmail.com>",
+  "Copyright (c) 2020 Nelson Gomez <nelson.gomez@microsoft.com>"
+ ],
+ "libswscale/yuv2rgb_v128.mbt": [
+  "Copyright (C) 2001-2007 Michael Niedermayer",
+  "Copyright (c) 2010 Konstantin Shishkov",
+  "Copyright (C) 2009 Konstantin Shishkov"
+ ],
+ "patented/aac_mdct_tx/aac_mdct_tx.mbt": [
+  "Copyright (C) 2008 Konstantin Shishkov",
+  "Copyright (c) 2009 Reimar Döffinger <Reimar.Doeffinger@gmx.de>"
+ ],
+ "patented/aac_mdct_tx/aac_mdct_tx_ref_checks.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/aacenc_dsp_v128/aacenc_dsp_v128.mbt": [
+  "Copyright (c) 2011 Justin Ruggles",
+  "Copyright (C) 2016 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright 2016 James Almer"
+ ],
+ "patented/audio_decode/aac_adts_presentation.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/audio_decode/aac_config.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/audio_decode/aac_ics.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>",
+  "Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>",
+  "Copyright (c) 2013"
+ ],
+ "patented/audio_decode/aac_layout.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/audio_decode/aac_mdct.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>",
+  "Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>",
+  "Copyright (c) 2013"
+ ],
+ "patented/audio_decode/aac_ps.mbt": [
+  "Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>"
+ ],
+ "patented/audio_decode/aac_ps_dsp.mbt": [
+  "Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>"
+ ],
+ "patented/audio_decode/aac_ps_tables.mbt": [
+  "Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>"
+ ],
+ "patented/audio_decode/aac_raw.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>",
+  "Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>",
+  "Copyright (c) 2013 MIPS Technologies, Inc., California."
+ ],
+ "patented/audio_decode/aac_sbr.mbt": [
+  "Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )",
+  "Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2013"
+ ],
+ "patented/audio_decode/aac_sbr_dsp.mbt": [
+  "Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )",
+  "Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2013",
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "patented/audio_decode/aac_sbr_entry.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>",
+  "Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>",
+  "Copyright (c) 2013"
+ ],
+ "patented/audio_decode/aac_sbr_tables.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )",
+  "Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>"
+ ],
+ "patented/audio_decode/aac_spectrum.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>",
+  "Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>",
+  "Copyright (c) 2013"
+ ],
+ "patented/audio_decode/amrwb.mbt": [
+  "Copyright (c) 2010 Marcelo Galvao Povoa"
+ ],
+ "patented/audio_decode/amrwb_celp.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov"
+ ],
+ "patented/audio_decode/amrwb_frame.mbt": [
+  "Copyright (c) 2010 Marcelo Galvao Povoa"
+ ],
+ "patented/audio_decode/amrwb_tables.mbt": [
+  "Copyright (c) 2010 Marcelo Galvao Povoa"
+ ],
+ "patented/audio_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/audio_encode/aac_enc_trellis.mbt": [
+  "Copyright (C) 2008-2009 Konstantin Shishkov",
+  "Copyright (C) 2008 Konstantin Shishkov",
+  "Copyright (c) 2015 Rostislav Pehlivanov ( atomnuker gmail com )"
+ ],
+ "patented/audio_encode/aac_enc_window.mbt": [
+  "Copyright (C) 2008 Konstantin Shishkov"
+ ],
+ "patented/audio_encode/aac_encode.mbt": [
+  "Copyright (C) 2008 Konstantin Shishkov",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/audio_encode/aac_is.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (C) 2008 Konstantin Shishkov",
+  "Copyright (C) 2015 Rostislav Pehlivanov"
+ ],
+ "patented/audio_encode/aac_ms.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (C) 2008-2009 Konstantin Shishkov",
+  "Copyright (C) 2008 Konstantin Shishkov",
+  "Copyright (C) 2015 Rostislav Pehlivanov"
+ ],
+ "patented/audio_encode/aac_pcm_packets.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/audio_encode/aac_pns.mbt": [
+  "Copyright (C) 2008-2009 Konstantin Shishkov"
+ ],
+ "patented/audio_encode/aac_pns_search.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (C) 2008-2009 Konstantin Shishkov"
+ ],
+ "patented/audio_encode/aac_psy.mbt": [
+  "Copyright (C) 2008 Konstantin Shishkov"
+ ],
+ "patented/audio_encode/aac_twoloop.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (C) 2008-2009 Konstantin Shishkov",
+  "Copyright (C) 2015 Rostislav Pehlivanov"
+ ],
+ "patented/audio_encode/aac_twoloop_tables.mbt": [
+  "Copyright (C) 2008-2009 Konstantin Shishkov",
+  "Copyright (c) 2015 Rostislav Pehlivanov ( atomnuker gmail com )",
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )"
+ ],
+ "patented/audio_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1.mbt": [
+  "Copyright (c) 2018 James Almer <jamrial@gmail.com>"
+ ],
+ "patented/av1/av1_cdf.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_cdf_copy.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_cdf_reference.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_cdf_tables.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_decode.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_decode2.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_decode3.mbt": [
+  "Copyright © 2018-2023, VideoLAN and dav1d authors",
+  "Copyright © 2018-2023, Two Orioles, LLC",
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_decode4.mbt": [
+  "Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_decode5.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_decode6.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_decode_inter.mbt": [
+  "Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_decode_intrabc.mbt": [
+  "Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_deblock.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_deblock_inter.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_fdct.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_frame.mbt": [
+  "Copyright (c) 2018 James Almer <jamrial@gmail.com>"
+ ],
+ "patented/av1/av1_enc_inter_tile.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_key_tile.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_me.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_me420.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_me_skip.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_msac.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_rd.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_rd_ref.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_rd_skip.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_res_tile.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_seq.mbt": [
+  "Copyright (c) 2018 James Almer <jamrial@gmail.com>"
+ ],
+ "patented/av1/av1_enc_split.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_enc_tile.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_encoder.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_inter.mbt": [
+  "Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_inter_block.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_inter_ctx.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_inter_motion.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_inter_residual.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_inter_syntax.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_inter_warp.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_ipred.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_itx64.mbt": [
+  "BSD-2-Clause",
+  "Copyright © 2018-2019, VideoLAN and dav1d authors",
+  "Copyright © 2018-2019, Two Orioles, LLC",
+  "Redistribution and use in source and binary forms",
+  "1. Redistributions of source code must retain the above copyright notice, this",
+  "2. Redistributions in binary form must reproduce the above copyright notice,",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND",
+  "DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_lr_apply.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_qm.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_recon_inter.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_ref_header.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_refmvs.mbt": [
+  "Copyright © 2020, VideoLAN and dav1d authors",
+  "Copyright © 2020, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_refmvs_refs.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_refmvs_state.mbt": [
+  "Copyright © 2020, VideoLAN and dav1d authors",
+  "Copyright © 2020, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_session.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_tables.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/av1_tiles.mbt": [
+  "Upstream libavcodec/av1dec.c, libavcodec/cbs_av1_syntax_template.c carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_tx_tree.mbt": [
+  "Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1/av1_warpmv.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/av1_dsp_v128/av1_dsp_v128.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_dsp_v128/av1_itx_wide_v128.mbt": [
+  "Copyright © 2018-2019, VideoLAN and dav1d authors",
+  "Copyright © 2018-2019, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_dsp_v128/av1_lf_itx_v128.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "Copyright © 2018-2019, VideoLAN and dav1d authors",
+  "Copyright © 2018-2019, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/compound.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/mask.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/mc.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/mc_v128.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/obmc.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/predict.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/scaled.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/tables.mbt": [
+  "Copyright © 2018-2021, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/warp.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/av1_mc_core/wedge.mbt": [
+  "Copyright © 2018, VideoLAN and dav1d authors",
+  "Copyright © 2018, Two Orioles, LLC",
+  "LGPL-2.1-or-later",
+  "BSD-2-Clause"
+ ],
+ "patented/format_decode/adts_payload.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/amr_probe.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/avi_video.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "patented/format_decode/container_aac_read.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2007 Justin Ruggles",
+  "Copyright (c) 2009 Peter Ross",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2009 Daniel Verkamp"
+ ],
+ "patented/format_decode/dash.mbt": [
+  "Copyright (c) 2017 samsamsam@o2.pl based on HLS demux",
+  "Copyright (c) 2017 Steven Liu"
+ ],
+ "patented/format_decode/dtshd_demux.mbt": [
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (C) 2004 Gildas Bazin",
+  "Copyright (C) 2004 Benjamin Zores",
+  "Copyright (C) 2006 Benjamin Larsson",
+  "Copyright (C) 2007 Konstantin Shishkov",
+  "Copyright (C) 2016 foo86"
+ ],
+ "patented/format_decode/h264_hevc_probe.mbt": [
+  "Copyright (c) 2000-2026 the FFmpeg developers",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/hls.mbt": [
+  "Copyright (c) 2010 Martin Storsjo",
+  "Copyright (c) 2013 Anssi Hannula",
+  "Copyright (c) 2021 Nachiket Tarate"
+ ],
+ "patented/format_decode/hls_crypto.mbt": [
+  "Copyright (c) 2010 Martin Storsjo",
+  "Copyright (c) 2013 Anssi Hannula",
+  "Copyright (c) 2021 Nachiket Tarate",
+  "Copyright (c) 2012, Luca Barbato",
+  "Copyright (c) 2017 Akamai Technologies, Inc."
+ ],
+ "patented/format_decode/hls_subtitles.mbt": [
+  "Copyright (c) 2013 Matthew Heaney"
+ ],
+ "patented/format_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/mpegts.mbt": [
+  "Copyright (c) 2002-2003 Fabrice Bellard"
+ ],
+ "patented/format_decode/rendition.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/segment_io.mbt": [
+  "Copyright (c) 2017 samsamsam@o2.pl based on HLS demux",
+  "Copyright (c) 2017 Steven Liu",
+  "Copyright (c) 2010 Martin Storsjo",
+  "Copyright (c) 2013 Anssi Hannula",
+  "Copyright (c) 2021 Nachiket Tarate"
+ ],
+ "patented/format_decode/video_packet/mpegps_hevc.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/video_packet/mpegvideo_reframe.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/video_packet/ts_video_parameters.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/video_packet/video_keyframe.mbt": [
+  "Copyright (c) 2000-2026 the FFmpeg developers",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_decode/xml.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_encode/dash_mux.mbt": [
+  "Copyright (c) 2014 Martin Storsjo",
+  "Copyright (c) 2018 Akamai Technologies, Inc."
+ ],
+ "patented/format_encode/dash_timeline_mux.mbt": [
+  "Copyright (c) 2014 Martin Storsjo",
+  "Copyright (c) 2018 Akamai Technologies, Inc."
+ ],
+ "patented/format_encode/flv_amf_mux.mbt": [
+  "Copyright (c) 2003 The FFmpeg Project"
+ ],
+ "patented/format_encode/flv_av_mux.mbt": [
+  "Copyright (c) 2003 The FFmpeg Project"
+ ],
+ "patented/format_encode/hls_mux.mbt": [
+  "Copyright (c) 2012, Luca Barbato",
+  "Copyright (c) 2017 Akamai Technologies, Inc."
+ ],
+ "patented/format_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/format_encode/mkv_h264_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "patented/format_encode/mkv_hevc_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "patented/format_encode/mp4_audio_track.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "patented/format_encode/mp4_av1_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "patented/format_encode/mp4_hevc_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "patented/format_encode/mp4_video_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "patented/format_encode/mp4_vp9_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "patented/format_encode/webm_av1_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "patented/format_encode/webm_av_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "patented/format_encode/webm_video_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "patented/format_shared/hls_common.mbt": [
+  "Copyright (c) 2012, Luca Barbato",
+  "Copyright (c) 2017 Akamai Technologies, Inc."
+ ],
+ "patented/h264/h264_b_mc.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_cavlc.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_cavlc8.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_cavlc_tables.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_depth.mbt": [
+  "Copyright (c) 2004-2011 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_dpb.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_enc_b444.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_bi16444.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_bi444.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_cabac.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_enc_cavlc.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_crf.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_dct.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_deblock.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_depth.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_distortion.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_hint.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_i8444.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_pict_type.mbt": [
+  "Copyright (C) 2005 Mans Rullgard <mans@mansr.com>"
+ ],
+ "patented/h264/h264_enc_ps.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_roi.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_scenecut.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_stream.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_stream_vbv.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_enc_weight.mbt": [
+  "Upstream libavcodec/h264_parse.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_encode.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_encode_b.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_encode_p.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_er_deblock.mbt": [
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_er_mv.mbt": [
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_er_status.mbt": [
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_error_resilience.mbt": [
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_inter.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_mb.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_mc.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_mvpred.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_output.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_picture_slice.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_poc.mbt": [
+  "Upstream libavcodec/h264_parse.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/h264_pred8x8l.mbt": [
+  "Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/h264_side_data.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2013 Vittorio Giovara"
+ ],
+ "patented/h264/h264_slice_neighbors.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/h264/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/video_encoder.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264/video_encoder_periodic.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/h264_chromamc_v128/h264_chromamc_v128.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2005 Zoltan Hidvegi <hzoli -a- hzoli -d- com>,"
+ ],
+ "patented/h264_deblock_v128/h264_deblock_v128.mbt": [
+  "Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2005-2011 x264 project"
+ ],
+ "patented/h264_idct_v128/h264_idct_v128.mbt": [
+  "Copyright (c) 2004-2011 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2004-2005 Michael Niedermayer, Loren Merritt",
+  "Copyright (C) 2003-2008 x264 project"
+ ],
+ "patented/h264_pred_v128/h264_pred_v128.mbt": [
+  "Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2010 Fiona Glaser",
+  "Copyright (c) 2010 Holger Lubitz",
+  "Copyright (c) 2010 Loren Merritt",
+  "Copyright (c) 2010 Ronald S. Bultje"
+ ],
+ "patented/h264_qpel_v128/h264_qpel_v128.mbt": [
+  "Copyright (c) 2003-2010 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2004-2005 Michael Niedermayer, Loren Merritt",
+  "Copyright (C) 2012 Daniel Kang"
+ ],
+ "patented/h264_weight_v128/h264_weight_v128.mbt": [
+  "Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2004-2005 Michael Niedermayer, Loren Merritt",
+  "Copyright (C) 2010 Eli Friedman <eli.friedman@gmail.com>"
+ ],
+ "patented/hevc/hevc_cabac.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel"
+ ],
+ "patented/hevc/hevc_cabac_syntax.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel"
+ ],
+ "patented/hevc/hevc_deblock.mbt": [
+  "Copyright (C) 2024 Nuo Mi",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2013 Seppo Tomperi",
+  "Copyright (C) 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_enc_cabac.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_enc_crf.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_enc_ctu.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_enc_dct.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_enc_inter.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_enc_sao.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_enc_stream.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_encode.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc/hevc_inter.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche",
+  "Copyright (C) 2013 Anand Meher Kotra"
+ ],
+ "patented/hevc/hevc_inter_decode.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2013 Seppo Tomperi",
+  "Copyright (C) 2013 Wassim Hamidouche",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_intra.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/hevc/hevc_intra_decode.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_intra_ref.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/hevc/hevc_mc.mbt": [
+  "Copyright (C) 2022 Nuo Mi",
+  "Copyright (C) 2024 Wu Jianhua",
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/hevc/hevc_pcm.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_picture.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_rdpcm.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/hevc/hevc_refs.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2013 Anand Meher Kotra",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel"
+ ],
+ "patented/hevc/hevc_residual.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel"
+ ],
+ "patented/hevc/hevc_sao.mbt": [
+  "Copyright (C) 2024 Nuo Mi",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_scan.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel"
+ ],
+ "patented/hevc/hevc_sei.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2013 Vittorio Giovara"
+ ],
+ "patented/hevc/hevc_slice.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2012 - 2013 Wassim Hamidouche"
+ ],
+ "patented/hevc/hevc_transform.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/hevc/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc_deblock_v128/hevc_deblock_v128.mbt": [
+  "Copyright (C) 2024 Nuo Mi",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2013 VTT"
+ ],
+ "patented/hevc_itx_v128/hevc_itx_matrix.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/hevc_itx_v128/hevc_itx_v128.mbt": [
+  "Copyright (c) 2014 Pierre-Edouard LEPERE",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (c) 2014 James Almer",
+  "Copyright (c) 2016 Alexandra Hájková"
+ ],
+ "patented/hevc_mc_v128/hevc_mc_v128.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (c) 2013 Pierre-Edouard LEPERE"
+ ],
+ "patented/hevc_pred_v128/hevc_pred_v128.mbt": [
+  "Copyright (c) 2026 Jun Zhao <barryjzhao@tencent.com>",
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/hevc_sao_v128/hevc_sao_v128.mbt": [
+  "Copyright (C) 2024 Nuo Mi",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (c) 2013 Pierre-Edouard LEPERE",
+  "Copyright (c) 2014 James Almer"
+ ],
+ "patented/me_cmp_v128/me_cmp_v128.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/mpeg12_decode/mpeg12_dec_head.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2000,2001 Fabrice Bellard",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/mpeg12_decode/mpeg12_dec_mb.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/mpeg12_decode/mpeg12_dec_mc.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2000,2001 Fabrice Bellard"
+ ],
+ "patented/mpeg12_decode/mpeg12_stream.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/ps_dsp_v128/ps_dsp_v128.mbt": [
+  "Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (C) 2015 James Almer"
+ ],
+ "patented/sbr_dsp_v128/sbr_dsp_v128.mbt": [
+  "Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )",
+  "Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>",
+  "Copyright (c) 2013",
+  "Copyright (C) 2012 Christophe Gisquet <christophe.gisquet@gmail.com>",
+  "Copyright 2006 Loren Merritt"
+ ],
+ "patented/shared/aac_shared_core.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )"
+ ],
+ "patented/shared/aac_tables.mbt": [
+  "Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )",
+  "Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )",
+  "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>"
+ ],
+ "patented/shared/audio_headers.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2003 Michael Niedermayer",
+  "Copyright (c) 2009 Alex Converse"
+ ],
+ "patented/shared/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/shared/mpeg4audio.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2002 Francois Revol <revol@free.fr>",
+  "Copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>",
+  "Copyright (c) 2008 Baptiste Coudurier <baptiste.coudurier@free.fr>",
+  "Copyright (c) 2009 Alex Converse <alex.converse@gmail.com>"
+ ],
+ "patented/video_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/video_decode/vp9.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>"
+ ],
+ "patented/video_decode/vp9_packet_decode.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>"
+ ],
+ "patented/video_decode/vp9_rac.mbt": [
+  "Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>",
+  "Copyright (c) 2010 Fiona Glaser <fiona@x264.com>"
+ ],
+ "patented/video_decode/vp9_recon.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/video_shared/av1_seq.mbt": [
+  "Copyright (c) 2018 James Almer <jamrial@gmail.com>",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/video_shared/h2645_parse.mbt": [
+  "Upstream libavcodec/h2645_parse.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/video_shared/h2645_vui.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2013 Vittorio Giovara"
+ ],
+ "patented/video_shared/h264_enc_bitstream.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/video_shared/h264_hevc_config.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2013 Vittorio Giovara"
+ ],
+ "patented/video_shared/h264_ps.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/video_shared/h264_slice.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/video_shared/hevc_au.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres"
+ ],
+ "patented/video_shared/hevc_ps.mbt": [
+  "Copyright (C) 2012 - 2013 Guillaume Martres",
+  "Copyright (C) 2012 - 2013 Mickael Raulet",
+  "Copyright (C) 2012 - 2013 Gildas Cocherel",
+  "Copyright (C) 2013 Vittorio Giovara"
+ ],
+ "patented/video_shared/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/video_shared/video_helpers.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "patented/vp9_ipred_v128/vp9_ipred_v128.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>",
+  "Copyright (c) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (c) 2025 Two Orioles, LLC",
+  "Copyright (c) 2010 Fiona Glaser",
+  "Copyright (c) 2010 Holger Lubitz",
+  "Copyright (c) 2010 Loren Merritt",
+  "Copyright (c) 2010 Ronald S. Bultje"
+ ],
+ "patented/vp9_itxfm_v128/vp9_itxfm_v128.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>",
+  "Copyright (C) 2015 Ronald S. Bultje <rsbultje gmail com>"
+ ],
+ "patented/vp9_lpf_v128/vp9_lpf_v128.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>",
+  "Copyright (C) 2013-2014 Clément Bœsch <u pkh me>",
+  "Copyright (C) 2014 Ronald S. Bultje <rsbultje@gmail.com>"
+ ],
+ "patented/vp9_mc_v128/vp9_mc_v128.mbt": [
+  "Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (C) 2013 Clément Bœsch <u pkh me>",
+  "Copyright (c) 2013 Ronald S. Bultje <rsbultje gmail com>",
+  "Copyright (c) 2025 Two Orioles, LLC"
+ ],
+ "pending_review/ac3_decode/ac3_spx.mbt": [
+  "Copyright (c) 2006 Kartikey Mahendra BHATT (bhattkm at gmail dot com)",
+  "Copyright (c) 2007-2008 Bartlomiej Wolowiec <bartek.wolowiec@gmail.com>",
+  "Copyright (c) 2007 Justin Ruggles <justin.ruggles@gmail.com>",
+  "Copyright (c) 2007 Bartlomiej Wolowiec <bartek.wolowiec@gmail.com>",
+  "Copyright (c) 2008 Justin Ruggles"
+ ],
+ "pending_review/ac3_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/ac3_encode/ac3_encode.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>",
+  "Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>",
+  "Copyright (c) 2006-2011 Justin Ruggles <justin.ruggles@gmail.com>"
+ ],
+ "pending_review/ac3_encode/ac3_encode_frame.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>",
+  "Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>",
+  "Copyright (c) 2006-2011 Justin Ruggles <justin.ruggles@gmail.com>"
+ ],
+ "pending_review/ac3_encode/ac3_encode_frame2.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>",
+  "Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/ac3_encode/ac3_encode_tables.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>",
+  "Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>",
+  "copyright (c) 2001 Fabrice Bellard",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/ac3_encode/ac3_encode_tx.mbt": [
+  "Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "pending_review/ac3_encode/ac3_pcm_packets.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/ac3_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/ac3_shared/ac3_core.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard"
+ ],
+ "pending_review/ac3_shared/ac3_stream.mbt": [
+  "Copyright (c) 2007 Justin Ruggles <justin.ruggles@gmail.com>"
+ ],
+ "pending_review/ac3_shared/ac3_tables.mbt": [
+  "Copyright (c) 2007 Bartlomiej Wolowiec <bartek.wolowiec@gmail.com>",
+  "copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2000 Fabrice Bellard"
+ ],
+ "pending_review/ac3_shared/realmedia_dnet.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/ac3dsp_v128/ac3dsp_v128.mbt": [
+  "Copyright (c) 2011 Justin Ruggles",
+  "Copyright 2016 James Almer"
+ ],
+ "pending_review/audio_decode/adpcm_afc.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_alp.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_argo.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_game.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_ima_cunning.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_ima_iss.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_ima_rad.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_ima_smjpeg.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_psx.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/adpcm_thp.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/amr.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2006-2007 Robert Swain",
+  "Copyright (c) 2009 Colin McQuillan",
+  "Copyright (c) 2007 Reynaldo H. Verdejo Pinochet (QCELP decoder)"
+ ],
+ "pending_review/audio_decode/amr_tables.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2006-2007 Robert Swain",
+  "Copyright (c) 2009 Colin McQuillan"
+ ],
+ "pending_review/audio_decode/aptx_hd.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>"
+ ],
+ "pending_review/audio_decode/cook.mbt": [
+  "Copyright (c) 2003 Sascha Sommer",
+  "Copyright (c) 2005 Benjamin Larsson"
+ ],
+ "pending_review/audio_decode/dca_tables.mbt": [
+  "Copyright (C) 2004 Gildas Bazin",
+  "Copyright (C) 2004 Benjamin Zores",
+  "Copyright (C) 2006 Benjamin Larsson",
+  "Copyright (C) 2007 Konstantin Shishkov",
+  "Copyright (C) 2006 Benjamin Larssonb",
+  "Copyright (c) 2006 Benjamin Larsson"
+ ],
+ "pending_review/audio_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_decode/nellymoser.mbt": [
+  "MIT licensed",
+  "Copyright (c) 2007 a840bda5870ba11f19698ff6eb9581dfb0f95fa5,",
+  "Copyright (c) 2007 Loic Minier <lool at dooz.org>",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+ ],
+ "pending_review/audio_decode/rsd_dsp.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "pending_review/audio_decode/sipr.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2009 Vitor Sessak",
+  "Copyright (c) 2007 Reynaldo H. Verdejo Pinochet (QCELP decoder)"
+ ],
+ "pending_review/audio_decode/sipr16k.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2009 Vitor Sessak",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_decode/sipr_frame.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2009 Vitor Sessak",
+  "Copyright (c) 2007 Reynaldo H. Verdejo Pinochet (QCELP decoder)"
+ ],
+ "pending_review/audio_decode/sipr_tables.mbt": [
+  "Copyright (c) 2003 The FFmpeg project",
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2009 Vitor Sessak"
+ ],
+ "pending_review/audio_decode/tak.mbt": [
+  "Copyright (c) 2012 Paul B Mahol",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_decode/tak_decode.mbt": [
+  "Copyright (c) 2012 Paul B Mahol",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_decode/tak_dsp.mbt": [
+  "Copyright (c) 2015 Paul B Mahol",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (C) 2015 Paul B Mahol"
+ ],
+ "pending_review/audio_decode/tak_tables.mbt": [
+  "Copyright (c) 2012 Paul B Mahol"
+ ],
+ "pending_review/audio_encode/adpcm_alp_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_encode/adpcm_argo_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_encode/adpcm_ima_game_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/audio_encode/nellymoser_encode.mbt": [
+  "Copyright (c) 2008 Bartlomiej Wolowiec"
+ ],
+ "pending_review/dcadsp_v128/dcadsp_v128.mbt": [
+  "Copyright (C) 2016 foo86",
+  "copyright (c) 2008 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (C) 2016 James Almer",
+  "Copyright (C) 2012-2014 Christophe Gisquet <christophe.gisquet@gmail.com>"
+ ],
+ "pending_review/format_decode/aa_demux.mbt": [
+  "Copyright (c) 2015 Vesselin Bontchev",
+  "Copyright (c) 2001-2014, Jim Teeuwen",
+  "Copyright (c) 2015 Vesselin Bontchev (libavutil/tea.c, LGPL-2.1-or-later)",
+  "LGPL-2.1-or-later",
+  "Redistribution and use in source and binary forms",
+  "1. Redistributions of source code must retain the above copyright notice, this",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND",
+  "DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR"
+ ],
+ "pending_review/format_decode/aax_demux.mbt": [
+  "Copyright (c) 2020 Paul B Mahol"
+ ],
+ "pending_review/format_decode/ac3_probe.mbt": [
+  "Copyright (c) 2007 Justin Ruggles <justin.ruggles@gmail.com>"
+ ],
+ "pending_review/format_decode/aix_demux.mbt": [
+  "Copyright (c) 2016 Paul B Mahol"
+ ],
+ "pending_review/format_decode/aptx_hd_raw.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/brstm_demux.mbt": [
+  "Copyright (c) 2012 Paul B Mahol"
+ ],
+ "pending_review/format_decode/caf_packet_checks.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/dcstr_musx_cvg_demux.mbt": [
+  "Copyright (c) 2015 Paul B Mahol",
+  "Copyright (C) 2021 Zane van Iperen (zane@zanevaniperen.com)",
+  "Copyright (c) 2016 Paul B Mahol"
+ ],
+ "pending_review/format_decode/dts_cd.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/film_audio.mbt": [
+  "Copyright (c) 2003 The FFmpeg project"
+ ],
+ "pending_review/format_decode/flv_audio_read.mbt": [
+  "Copyright (c) 2003 The FFmpeg Project"
+ ],
+ "pending_review/format_decode/fsb_demux.mbt": [
+  "Copyright (c) 2015 Paul B Mahol"
+ ],
+ "pending_review/format_decode/game_audio_extra_demux.mbt": [
+  "Copyright (c) 2013 Michael Niedermayer",
+  "Copyright (c) 2017 Paul B Mahol",
+  "Copyright (c) 2020 Paul B Mahol"
+ ],
+ "pending_review/format_decode/genh_demux.mbt": [
+  "Copyright (c) 2015 Paul B Mahol"
+ ],
+ "pending_review/format_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/mov_opus.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/msf_vag_demux.mbt": [
+  "Copyright (c) 2015 Paul B Mahol"
+ ],
+ "pending_review/format_decode/ogg_opus.mbt": [
+  "Copyright (c) 2012 Nicolas George"
+ ],
+ "pending_review/format_decode/psx_containers_demux.mbt": [
+  "Copyright (c) 2015 Paul B Mahol"
+ ],
+ "pending_review/format_decode/realmedia_genr.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
+ ],
+ "pending_review/format_decode/realmedia_sipr.mbt": [
+  "Upstream libavformat/rmsipr.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/rsd.mbt": [
+  "Copyright (c) 2013 James Almer"
+ ],
+ "pending_review/format_decode/scd_demux.mbt": [
+  "Copyright (C) 2021 Zane van Iperen (zane@zanevaniperen.com)"
+ ],
+ "pending_review/format_decode/smjpeg_audio.mbt": [
+  "Copyright (c) 2011 Paul B Mahol",
+  "Copyright (c) 2012 Paul B Mahol"
+ ],
+ "pending_review/format_decode/swf_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/tak_demux.mbt": [
+  "Copyright (c) 2012 Paul B Mahol",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_decode/thp_mca_demux.mbt": [
+  "Copyright (c) 2020 Zixing Liu",
+  "Copyright (c) 2013 James Almer",
+  "Copyright (c) 2007 Marco Gerards"
+ ],
+ "pending_review/format_decode/ts_opus.mbt": [
+  "Copyright (c) 2002-2003 Fabrice Bellard"
+ ],
+ "pending_review/format_encode/ac3_container_mux.mbt": [
+  "Copyright (c) 2011 Carl Eugen Hoyos",
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/caf_opus_mux.mbt": [
+  "Copyright (c) 2011 Carl Eugen Hoyos",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/flv_nellymoser_write.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/game_container_write.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2005 Alex Beregszaszi",
+  "Copyright (c) 2012 James Almer",
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (C) 2021 Zane van Iperen (zane@zanevaniperen.com)",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/ima_game_write.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/mkv_ac3_mux.mbt": [
+  "Copyright (c) 2007 David Conrad",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/mov_opus_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/mp4_dolby_track.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/ogg_opus_mux.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/format_encode/ts_opus.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "pending_review/format_encode/webm_opus_write.mbt": [
+  "Copyright (c) 2007 David Conrad",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_decode/opus_celt_decode.mbt": [
+  "Copyright (c) 2012 Andrew D'Addesio",
+  "Copyright (c) 2013-2014 Mozilla Corporation"
+ ],
+ "pending_review/opus_decode/opus_celt_synthesis.mbt": [
+  "Copyright (c) 2012 Andrew D'Addesio",
+  "Copyright (c) 2013-2014 Mozilla Corporation",
+  "Copyright (c) 2016 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "pending_review/opus_decode/opus_celt_windows.mbt": [
+  "Copyright (c) 2012 Andrew D'Addesio",
+  "Copyright (c) 2013-2014 Mozilla Corporation",
+  "Copyright (c) 2016 Rostislav Pehlivanov <atomnuker@gmail.com>"
+ ],
+ "pending_review/opus_decode/opus_resample.mbt": [
+  "Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright bessel function: Copyright (c) 2006 Xiaogang Zhang",
+  "Copyright (c) 2012 Andrew D'Addesio",
+  "Copyright (c) 2013-2014 Mozilla Corporation",
+  "Copyright (C) 2011-2013 Michael Niedermayer (michaelni@gmx.at)"
+ ],
+ "pending_review/opus_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_encode/opus_enc_celt.mbt": [
+  "Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "pending_review/opus_encode/opus_enc_math.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_encode/opus_enc_psy.mbt": [
+  "Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_encode/opus_enc_psy2.mbt": [
+  "Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_encode/opus_enc_rc.mbt": [
+  "Copyright (c) 2012 Andrew D'Addesio",
+  "Copyright (c) 2013-2014 Mozilla Corporation",
+  "Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>"
+ ],
+ "pending_review/opus_encode/opus_enc_tables.mbt": [
+  "Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_encode/opus_encode.mbt": [
+  "Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_encode/opus_pcm_packets.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_mp4_write/mp4_opus_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/opus_shared/opus_packet.mbt": [
+  "Copyright (c) 2012 Andrew D'Addesio",
+  "Copyright (c) 2013-2014 Mozilla Corporation"
+ ],
+ "pending_review/opus_shared/ts_pmt.mbt": [
+  "Copyright (c) 2002-2003 Fabrice Bellard",
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "pending_review/opusdsp_v128/opusdsp_v128.mbt": [
+  "Copyright 2006 Loren Merritt"
+ ],
+ "pending_review/shared/adpcm_alp.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/shared/adpcm_argo.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/shared/adx_core.mbt": [
+  "Copyright (c) 2011 Justin Ruggles"
+ ],
+ "pending_review/shared/aptx_hd_core.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/shared/aptx_hd_tables.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "LGPL-2.1-or-later"
+ ],
+ "pending_review/shared/nellymoser_core.mbt": [
+  "Copyright (c) 2007 a840bda5870ba11f19698ff6eb9581dfb0f95fa5,",
+  "Copyright (c) 2007 Loic Minier <lool at dooz.org>",
+  "MIT licensed",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+ ],
+ "pending_review/shared/smjpeg_shared.mbt": [
+  "Copyright (c) 2011 Paul B Mahol"
+ ],
+ "pending_review/takdsp_v128/takdsp_v128.mbt": [
+  "Copyright (c) 2015 Paul B Mahol",
+  "Copyright (C) 2015 Paul B Mahol",
+  "Copyright (c) 2008 Loren Merritt"
+ ],
+ "restricted/alacdsp_v128/alacdsp_v128.mbt": [
+  "Copyright (c) 2005 David Hammerton",
+  "Copyright (C) 2015 James Almer"
+ ],
+ "restricted/audio_decode/adpcm.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/adpcm_duck.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/adpcm_swf.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/aiff_dpcm.mbt": [
+  "Copyright (c) 2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/alac.mbt": [
+  "Copyright (c) 2005 David Hammerton"
+ ],
+ "restricted/audio_decode/ape.mbt": [
+  "Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>"
+ ],
+ "restricted/audio_decode/aptx_classic.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>"
+ ],
+ "restricted/audio_decode/derf_wady_dpcm.mbt": [
+  "Copyright (c) 2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/flac_decode.mbt": [
+  "Copyright (c) 2012 Mans Rullgard <mans@mansr.com>",
+  "Copyright (c) 2009 Justin Ruggles",
+  "Copyright (c) 2003 Alex Beregszaszi"
+ ],
+ "restricted/audio_decode/flac_frame_extent.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/g711.mbt": [
+  "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>"
+ ],
+ "restricted/audio_decode/g722_decode.mbt": [
+  "Copyright (c) CMU 1993 Computer Science, Speech Group",
+  "Copyright (c) 2005 Steve Underwood <steveu at coppice.org>",
+  "Copyright (c) 2009 Kenan Gillet",
+  "Copyright (c) 2010 Martin Storsjo",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/g7231.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2006 Benjamin Larsson",
+  "Copyright (c) 2010 Mohamed Naufal Basheer",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at> et al",
+  "copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/audio_decode/g7231_tables.mbt": [
+  "Copyright (c) 2006 Benjamin Larsson",
+  "Copyright (c) 2010 Mohamed Naufal Basheer"
+ ],
+ "restricted/audio_decode/g726.mbt": [
+  "Copyright (c) 2004 Roman Shaposhnik"
+ ],
+ "restricted/audio_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/mace.mbt": [
+  "Copyright (c) 2002 Laszlo Torok <torokl@alpha.dfmk.hu>"
+ ],
+ "restricted/audio_decode/mace_tables.mbt": [
+  "Copyright (c) 2002 Laszlo Torok <torokl@alpha.dfmk.hu>"
+ ],
+ "restricted/audio_decode/mp3_decode.mbt": [
+  "copyright (c) 2002 Fabrice Bellard",
+  "Copyright (c) 2001, 2002 Fabrice Bellard"
+ ],
+ "restricted/audio_decode/mpa_layer12.mbt": [
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "copyright (c) 2002 Fabrice Bellard"
+ ],
+ "restricted/audio_decode/pcm_daud.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "restricted/audio_decode/qoa.mbt": [
+  "Upstream libavcodec/qoadec.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/ra144.mbt": [
+  "Copyright (c) 2003 The FFmpeg project",
+  "Copyright (c) 2008 Vitor Sessak",
+  "Copyright (c) 2003 Nick Kurshev"
+ ],
+ "restricted/audio_decode/ra288.mbt": [
+  "Copyright (c) 2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/realaudio_tables.mbt": [
+  "Copyright (c) 2003 The FFmpeg project",
+  "Copyright (c) 2008 Vladimir Voroshilov",
+  "Copyright (c) 2009 Vitor Sessak"
+ ],
+ "restricted/audio_decode/sbc_tables.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (C) 2008-2010 Nokia Corporation",
+  "Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>",
+  "Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>",
+  "Copyright (C) 2005-2006 Brad Midgley <bmidgley@xmission.com>"
+ ],
+ "restricted/audio_decode/shorten.mbt": [
+  "Copyright (c) 2005 Jeff Muizelaar"
+ ],
+ "restricted/audio_decode/siren.mbt": [
+  "Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>",
+  "Copyright (c) 2018 Paul B Mahol",
+  "Copyright (c) 2019 Lynne <dev@lynne.ee>"
+ ],
+ "restricted/audio_decode/siren_decode.mbt": [
+  "Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>",
+  "Copyright (c) 2018 Paul B Mahol",
+  "Copyright (c) 2019 Lynne <dev@lynne.ee>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/siren_dsp.mbt": [
+  "Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>",
+  "Copyright (c) 2018 Paul B Mahol",
+  "Copyright (c) 2019 Lynne <dev@lynne.ee>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/siren_init_tables.mbt": [
+  "Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>",
+  "Copyright (c) 2018 Paul B Mahol",
+  "Copyright (c) 2019 Lynne <dev@lynne.ee>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/siren_tables.mbt": [
+  "Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>",
+  "Copyright (c) 2018 Paul B Mahol",
+  "Copyright (c) 2019 Lynne <dev@lynne.ee>"
+ ],
+ "restricted/audio_decode/sol_dpcm.mbt": [
+  "Copyright (c) 2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/speex.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/speex_decode.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/speex_frame.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/speex_libm.mbt": [
+  "LGPL-2.1-or-later",
+  "Copyright (C) 2018-2026 Free Software Foundation, Inc.",
+  "See LICENSE.md for upstream copyrights and license terms."
+ ],
+ "restricted/audio_decode/speex_sb.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/speex_tables.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_decode/tta.mbt": [
+  "Copyright (c) 2006 Alex Beregszaszi"
+ ],
+ "restricted/audio_decode/vorbis.mbt": [
+  "copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )"
+ ],
+ "restricted/audio_decode/wavpack.mbt": [
+  "Copyright (c) 2006,2011 Konstantin Shishkov",
+  "Copyright (c) 2020 David Bryant"
+ ],
+ "restricted/audio_decode/wma_decode.mbt": [
+  "Copyright (c) 2002 The FFmpeg Project"
+ ],
+ "restricted/audio_decode/wmalossless.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson",
+  "Copyright (c) 2011 Andreas Öman",
+  "Copyright (c) 2011 - 2012 Mashiat Sarker Shakkhar",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmalossless_packet.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson",
+  "Copyright (c) 2011 Andreas Öman",
+  "Copyright (c) 2011 - 2012 Mashiat Sarker Shakkhar",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmalossless_tile.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson",
+  "Copyright (c) 2011 Andreas Öman",
+  "Copyright (c) 2011 - 2012 Mashiat Sarker Shakkhar",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmapro.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson",
+  "Copyright (c) 2002-2007 The FFmpeg Project",
+  "Copyright (c) 2008 - 2009 Sascha Sommer"
+ ],
+ "restricted/audio_decode/wmapro_decode.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson"
+ ],
+ "restricted/audio_decode/wmapro_init.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmapro_packet.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson"
+ ],
+ "restricted/audio_decode/wmapro_subframe.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson"
+ ],
+ "restricted/audio_decode/wmapro_tables.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion",
+  "Copyright (c) 2008 - 2009 Sascha Sommer"
+ ],
+ "restricted/audio_decode/wmavoice.mbt": [
+  "Copyright (c) 2009 Ronald S. Bultje"
+ ],
+ "restricted/audio_decode/wmavoice_dsp.mbt": [
+  "Copyright (c) 2008 Vladimir Voroshilov"
+ ],
+ "restricted/audio_decode/wmavoice_frame.mbt": [
+  "Copyright (c) 2009 Ronald S. Bultje",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmavoice_libm.mbt": [
+  "Copyright (C) 2017-2026, 2018-2026 Free Software Foundation, Inc. (glibc parts, LGPL-2.1-or-later).",
+  "LGPL-2.1-or-later",
+  "log10f is CORE-MATH: Copyright (c) 2022-2023 Alexei Sibidanov (MIT).",
+  "See LICENSE.md for upstream copyrights and license terms."
+ ],
+ "restricted/audio_decode/wmavoice_lsp.mbt": [
+  "Copyright (c) 2009 Ronald S. Bultje",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmavoice_postfilter.mbt": [
+  "Copyright (c) 2009 Ronald S. Bultje"
+ ],
+ "restricted/audio_decode/wmavoice_superframe.mbt": [
+  "Copyright (c) 2009 Ronald S. Bultje",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_decode/wmavoice_tables.mbt": [
+  "Copyright (c) 2009 Ronald S. Bultje"
+ ],
+ "restricted/audio_decode/wmavoice_tx.mbt": [
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "restricted/audio_decode/wmavoice_tx_rdft.mbt": [
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ],
+ "restricted/audio_decode/ws_snd1.mbt": [
+  "Copyright (c) 2005 Konstantin Shishkov"
+ ],
+ "restricted/audio_encode/adpcm_ima_qt_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/audio_encode/adpcm_ima_ws_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/audio_encode/adpcm_swf_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/audio_encode/adpcm_wav_encode.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/audio_encode/alac_encode.mbt": [
+  "Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>"
+ ],
+ "restricted/audio_encode/flac_encode.mbt": [
+  "Copyright (c) 2006 Justin Ruggles <justin.ruggles@gmail.com>"
+ ],
+ "restricted/audio_encode/g711_encode.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/g722_encode.mbt": [
+  "Copyright (c) CMU 1993 Computer Science, Speech Group",
+  "Copyright (c) 2005 Steve Underwood <steveu at coppice.org>",
+  "Copyright (c) 2009 Kenan Gillet",
+  "Copyright (c) 2010 Martin Storsjo"
+ ],
+ "restricted/audio_encode/g726_encode.mbt": [
+  "Copyright (c) 2004 Roman Shaposhnik",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/mp3_enc_bitstream.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2010 Loren Merritt"
+ ],
+ "restricted/audio_encode/mp3_enc_loop.mbt": [
+  "Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/mp3_enc_mdct.mbt": [
+  "Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/mp3_enc_subband.mbt": [
+  "Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/mp3_enc_tables.mbt": [
+  "Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/pcm_daud.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "restricted/audio_encode/roq_dpcm_encode.mbt": [
+  "Copyright (c) 2005 Eric Lasota",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/s302m_encode.mbt": [
+  "Copyright (c) 2010 Google, Inc.",
+  "Copyright (c) 2013 Darryl Wallace <wallacdj@gmail.com>"
+ ],
+ "restricted/audio_encode/sbc_enc_tables.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (C) 2008-2010 Nokia Corporation",
+  "Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>",
+  "Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>",
+  "Copyright (C) 2005-2006 Brad Midgley <bmidgley@xmission.com>"
+ ],
+ "restricted/audio_encode/sbc_encode.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (C) 2012-2013 Intel Corporation",
+  "Copyright (C) 2008-2010 Nokia Corporation",
+  "Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>",
+  "Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>",
+  "Copyright (C) 2005-2008 Brad Midgley <bmidgley@xmission.com>",
+  "Copyright (C) 2005-2006 Brad Midgley <bmidgley@xmission.com>"
+ ],
+ "restricted/audio_encode/speex_encode.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_bits.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_cb.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_dsp.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_lsp.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_ltp.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_modes.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_nb.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_sb.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_tables.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/speex_encode_vq.mbt": [
+  "Copyright 2002-2008  Xiph.org Foundation",
+  "Copyright 2002-2008  Jean-Marc Valin",
+  "Copyright 2005-2007  Analog Devices Inc.",
+  "Copyright 2005-2008  Commonwealth Scientific and Industrial Research Organisation (CSIRO)",
+  "Copyright 1993, 2002, 2006 David Rowe",
+  "Copyright 2003       EpicGames",
+  "Copyright 1992-1994  Jutta Degener, Carsten Bormann",
+  "Redistribution and use in source and binary forms",
+  "- Redistributions of source code must retain the above copyright",
+  "- Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS"
+ ],
+ "restricted/audio_encode/tta_encode.mbt": [
+  "Upstream libavcodec/ttaenc.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/vorbis_enc_tables.mbt": [
+  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
+ ],
+ "restricted/audio_encode/vorbis_encode.mbt": [
+  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
+ ],
+ "restricted/audio_encode/vorbis_encode2.mbt": [
+  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/vorbis_encode3.mbt": [
+  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/wavpack_encode.mbt": [
+  "Upstream libavcodec/wavpackenc.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/wma_encode.mbt": [
+  "Copyright (c) 2007 Michael Niedermayer"
+ ],
+ "restricted/browser/api.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/cli/cli.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/cmd/restricted/main.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/float_dsp_v128/float_dsp_v128.mbt": [
+  "Copyright 2005 Balatoni Denes",
+  "Copyright 2006 Loren Merritt"
+ ],
+ "restricted/format_decode/aiff.mbt": [
+  "Copyright (c) 2006 Patrick Guimond"
+ ],
+ "restricted/format_decode/ape_demux.mbt": [
+  "Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>"
+ ],
+ "restricted/format_decode/au.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "restricted/format_decode/avr_audio.mbt": [
+  "Copyright (c) 2012 Paul B Mahol"
+ ],
+ "restricted/format_decode/flac.mbt": [
+  "Copyright (c) 2010 Michael Chinen",
+  "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "restricted/format_decode/g7231_demux.mbt": [
+  "Copyright (c) 2010 Mohamed Naufal Basheer"
+ ],
+ "restricted/format_decode/image2.mbt": [
+  "Copyright (c) 2000, 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2004 Michael Niedermayer"
+ ],
+ "restricted/format_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/ivf_demux.mbt": [
+  "Copyright (c) 2010 David Conrad"
+ ],
+ "restricted/format_decode/lxf_demux.mbt": [
+  "Copyright (c) 2010 Tomas Härdin"
+ ],
+ "restricted/format_decode/maud_audio.mbt": [
+  "Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>",
+  "Copyright (c) 2010 Peter Ross <pross@xvid.org>",
+  "Copyright (c) 2010 Sebastian Vater <cdgs.basty@googlemail.com>"
+ ],
+ "restricted/format_decode/mlp_shn_demux.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2005 Alex Beregszaszi",
+  "Copyright (c) 2015 Carl Eugen Hoyos"
+ ],
+ "restricted/format_decode/musepack.mbt": [
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/format_decode/musepack8.mbt": [
+  "Copyright (c) 2007 Konstantin Shishkov"
+ ],
+ "restricted/format_decode/ogg.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/ogg_flac.mbt": [
+  "Copyright (C) 2005 Matthieu CASTET",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/ogg_speex.mbt": [
+  "Copyright (C) 2008 Reimar Döffinger",
+  "MIT licensed",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+ ],
+ "restricted/format_decode/ogg_vorbis.mbt": [
+  "Copyright (C) 2005 Michael Ahlberg, Måns Rullgård",
+  "MIT licensed",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER",
+  "Copyright (c) 2012 Justin Ruggles",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/pcm_containers_demux.mbt": [
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (c) 2017 Paul B Mahol"
+ ],
+ "restricted/format_decode/qoa_demux.mbt": [
+  "Upstream libavformat/qoadec.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/roq_audio.mbt": [
+  "Copyright (c) 2003 The FFmpeg project",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/sbc_demux.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/spdif_mat_demux.mbt": [
+  "Copyright (c) 2010 Anssi Hannula <anssi.hannula at iki.fi>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/subtitle_decode.mbt": [
+  "Copyright (c) 2010 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (c) 2015 Clément Bœsch <u pkh me>",
+  "Copyright (c) 2012 Clément Bœsch",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_decode/svx_demux.mbt": [
+  "Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>",
+  "Copyright (c) 2010 Peter Ross <pross@xvid.org>",
+  "Copyright (c) 2010 Sebastian Vater <cdgs.basty@googlemail.com>"
+ ],
+ "restricted/format_decode/swf_demux.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2003 Tinic Uro"
+ ],
+ "restricted/format_decode/wsvqa_siff_demux.mbt": [
+  "Copyright (c) 2007 Konstantin Shishkov",
+  "Copyright (c) 2003 Mike Melanson <melanson@pcisys.net>",
+  "Copyright (c) 2021 Pekka Väänänen <pekka.vaananen@iki.fi>"
+ ],
+ "restricted/format_decode/wv_demux.mbt": [
+  "Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>",
+  "Copyright (c) 2006,2011 Konstantin Shishkov"
+ ],
+ "restricted/format_decode/xwma_demux.mbt": [
+  "Copyright (c) 2011 Max Horn"
+ ],
+ "restricted/format_decode/y4m_decode.mbt": [
+  "Copyright (c) 2001, 2002, 2003 Fabrice Bellard",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/au_mux.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "restricted/format_encode/avi_mux.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard"
+ ],
+ "restricted/format_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/ivf_mux.mbt": [
+  "Copyright (c) 2010 Reimar Döffinger"
+ ],
+ "restricted/format_encode/lxf_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/matroska_index_mux.mbt": [
+  "Copyright (c) 2007 David Conrad",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/mkv_still_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "restricted/format_encode/mkv_subtitle_mux.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "restricted/format_encode/mkv_tags_write.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "restricted/format_encode/mkv_video_write.mbt": [
+  "Copyright (c) 2007 David Conrad"
+ ],
+ "restricted/format_encode/mp4_audio_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "restricted/format_encode/mp4_box_core.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/mp4_faststart.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/mp4_still_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "restricted/format_encode/mp4_subtitle_mux.mbt": [
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "restricted/format_encode/mxf_mux_tags.mbt": [
+  "Copyright (c) 2008 GUCAS, Zhentan Feng <spyfeng at gmail dot com>",
+  "Copyright (c) 2008 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "restricted/format_encode/ogg_flac_write.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/ogg_vorbis_mux.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/ogg_write.mbt": [
+  "Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/pcm_container_write.mbt": [
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (c) 2009 Daniel Verkamp <daniel@drv.nu>",
+  "Copyright (c) 2008 robs@users.sourceforge.net"
+ ],
+ "restricted/format_encode/subtitle_encode.mbt": [
+  "Copyright (c) 2013 Matthew Heaney",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/swf_mux.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2003 Tinic Uro"
+ ],
+ "restricted/format_encode/webm_ebml_core.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/wv_mux.mbt": [
+  "Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>",
+  "Copyright (c) 2013 Konstantin Shishkov <kostya.shishkov@gmail.com>",
+  "Copyright (c) 2012 Paul B Mahol"
+ ],
+ "restricted/format_encode/wve_write.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/y4m_encode.mbt": [
+  "Copyright (c) 2001, 2002, 2003 Fabrice Bellard",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_shared/aptx_raw_index.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_shared/byte_io.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_shared/codec_tags.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2002 Francois Revol <revol@free.fr>",
+  "Copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>",
+  "Copyright (c) 2003-2004 The FFmpeg project"
+ ],
+ "restricted/format_shared/flac_tags.mbt": [
+  "Copyright (c) 2006-2009 Justin Ruggles",
+  "Copyright (c) 2009 James Darnley"
+ ],
+ "restricted/format_shared/format_helpers.mbt": [
+  "Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2003 Fabrice Bellard",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_shared/id3v1_tags.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "restricted/format_shared/id3v2_tags.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "restricted/format_shared/media_type.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_shared/ogg_page_read.mbt": [
+  "Copyright (C) 2005  Michael Ahlberg, Måns Rullgård",
+  "Permission is hereby granted",
+  "The above copyright notice and this permission notice shall be included in",
+  "THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+ ],
+ "restricted/format_shared/raw_audio_types.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2003 Michael Niedermayer",
+  "Copyright (c) 2009 Alex Converse",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2008 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2009 Robert Swain ( rob opendot cl )"
+ ],
+ "restricted/format_shared/rawvideo_core.mbt": [
+  "Copyright (c) 2001, 2002, 2003 Fabrice Bellard",
+  "Copyright (c) 2009 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/format_shared/spdif_burst.mbt": [
+  "Copyright (c) 2009 Bartlomiej Wolowiec",
+  "Copyright (c) 2010, 2020 Anssi Hannula",
+  "Copyright (c) 2010 Carl Eugen Hoyos",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/format_shared/subtitle_core.mbt": [
+  "Copyright (c) 2010 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (c) 2015 Clément Bœsch <u pkh me>",
+  "Copyright (c) 2012 Nicolas George <nicolas.george@normalesup.org>",
+  "Copyright (c) 2012 Clément Bœsch",
+  "Copyright (c) 2013 Matthew Heaney"
+ ],
+ "restricted/format_shared/vorbis_comment.mbt": [
+  "Copyright (c) 2006-2009 Justin Ruggles",
+  "Copyright (c) 2009 James Darnley"
+ ],
+ "restricted/format_shared/wav_bext.mbt": [
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2009 Daniel Verkamp",
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>",
+  "Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>"
+ ],
+ "restricted/format_shared/wv_header.mbt": [
+  "Upstream libavformat/wv.c, libavformat/wv.h carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/g722_dsp_v128/g722_dsp_v128.mbt": [
+  "Copyright (c) 2015 Peter Meerwald <pmeerw@pmeerw.net>",
+  "Copyright (c) 2014 James Almer"
+ ],
+ "restricted/image_decode/bmp.mbt": [
+  "Copyright (c) 2005 Mans Rullgard",
+  "Copyright (C) 2008 Konstantin Shishkov"
+ ],
+ "restricted/image_decode/gif.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2006 Baptiste Coudurier",
+  "Copyright (c) 2012 Vitaliy E Sugrobov"
+ ],
+ "restricted/image_decode/hdr.mbt": [
+  "Upstream libavcodec/hdrdec.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_decode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_decode/jpegls.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer",
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/image_decode/jpegls_scan.mbt": [
+  "Copyright (c) 2003 Michael Niedermayer",
+  "Copyright (c) 2006 Konstantin Shishkov",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_decode/mjpeg.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2003 Alex Beregszaszi",
+  "Copyright (c) 2003-2004 Michael Niedermayer"
+ ],
+ "restricted/image_decode/mjpeg_decoder.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2003 Alex Beregszaszi",
+  "Copyright (c) 2003-2004 Michael Niedermayer",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_decode/mjpeg_scan.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2003 Alex Beregszaszi",
+  "Copyright (c) 2003-2004 Michael Niedermayer"
+ ],
+ "restricted/image_decode/qoi.mbt": [
+  "Upstream libavcodec/qoidec.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_decode/sgi.mbt": [
+  "Upstream author credit: Todd Kirby <doubleshot@pacbell.net>; libavcodec/sgidec.c carry no copyright line (LGPL-2.1-or-later).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_decode/sunrast.mbt": [
+  "Copyright (c) 2007, 2008 Ivo van Poorten"
+ ],
+ "restricted/image_decode/targa.mbt": [
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/image_decode/tiff.mbt": [
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/image_decode/tiff_frame.mbt": [
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/image_decode/tiff_strip.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/image_encode/bmp.mbt": [
+  "Copyright (c) 2006, 2007 Michel Bardiaux",
+  "Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>"
+ ],
+ "restricted/image_encode/deflate.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/gif.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard",
+  "Copyright (c) 2002 Francois Revol",
+  "Copyright (c) 2006 Baptiste Coudurier",
+  "Copyright (c) 2018 Bjorn Roche",
+  "Copyright (c) 2018 Paul B Mahol",
+  "Copyright (c) 2007 Bartlomiej Wolowiec"
+ ],
+ "restricted/image_encode/hdr.mbt": [
+  "Upstream libavcodec/hdrenc.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/imports.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/mjpeg_encode.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2003 Alex Beregszaszi",
+  "Copyright (c) 2003-2004 Michael Niedermayer",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/qoi.mbt": [
+  "Upstream libavcodec/qoienc.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/sgi.mbt": [
+  "Upstream author credit: Todd Kirby <doubleshot@pacbell.net>; libavcodec/sgienc.c carry no copyright line (LGPL-2.1-or-later).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/sunrast.mbt": [
+  "Copyright (c) 2012 Aneesh Dogra (lionaneesh) <lionaneesh@gmail.com>"
+ ],
+ "restricted/image_encode/targa.mbt": [
+  "Copyright (c) 2007 Bobby Bingham"
+ ],
+ "restricted/image_encode/tiff.mbt": [
+  "Copyright (c) 2007 Bartlomiej Wolowiec"
+ ],
+ "restricted/image_encode/tiff_lzw.mbt": [
+  "Copyright (c) 2007 Bartlomiej Wolowiec",
+  "Copyright (c) 2007 Bobby Bingham"
+ ],
+ "restricted/lossless_audiodsp_v128/lossless_audiodsp_v128.mbt": [
+  "Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>",
+  "Copyright (c) 2008 Loren Merritt"
+ ],
+ "restricted/lossless_dsp_v128/lossless_dsp_v128.mbt": [
+  "Copyright (c) 2011 Justin Ruggles",
+  "Copyright (c) 2012 Mans Rullgard <mans@mansr.com>",
+  "Copyright (C) 2014 Loren Merritt",
+  "Copyright (C) 2014 James Almer"
+ ],
+ "restricted/media/animation.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/animation_concat.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/archival_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/archival_audio2.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/asf_wma.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/asf_wmalossless.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/asf_wmapro.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/asf_wmavoice.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/asf_wmv.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/atrac_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_aap.mbt": [
+  "Copyright (c) 2023 Paul B Mahol"
+ ],
+ "restricted/media/audio_adenorm.mbt": [
+  "Upstream libavfilter/af_adenorm.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_aderivative.mbt": [
+  "Upstream libavfilter/af_aderivative.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_adynamicequalizer.mbt": [
+  "Upstream libavfilter/adynamicequalizer_template.c, libavfilter/af_adynamicequalizer.c carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_adynamicsmooth.mbt": [
+  "Upstream libavfilter/af_adynamicsmooth.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_afreqshift.mbt": [
+  "Copyright (c) Paul B Mahol",
+  "Copyright (c) Laurent de Soras, 2005"
+ ],
+ "restricted/media/audio_aiir.mbt": [
+  "Copyright (c) 2018 Paul B Mahol"
+ ],
+ "restricted/media/audio_anlms.mbt": [
+  "Copyright (c) 2019 Paul B Mahol"
+ ],
+ "restricted/media/audio_arls.mbt": [
+  "Copyright (c) 2023 Paul B Mahol"
+ ],
+ "restricted/media/audio_asdr.mbt": [
+  "Copyright (c) 2021 Paul B Mahol"
+ ],
+ "restricted/media/audio_ashowinfo.mbt": [
+  "Copyright (c) 2011 Stefano Sabatini",
+  "Copyright (C) 1995 Mark Adler",
+  "Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/media/audio_astats.mbt": [
+  "Copyright (c) 2009 Rob Sykes <robs@users.sourceforge.net>",
+  "Copyright (c) 2013 Paul B Mahol"
+ ],
+ "restricted/media/audio_asubboost.mbt": [
+  "Upstream libavfilter/af_asubboost.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_atilt.mbt": [
+  "Upstream libavfilter/af_atilt.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_axcorrelate.mbt": [
+  "Copyright (c) 2019 Paul B Mahol"
+ ],
+ "restricted/media/audio_containers.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_drmeter.mbt": [
+  "Copyright (c) 2018 Paul B Mahol"
+ ],
+ "restricted/media/audio_encoders.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_filter_math.mbt": [
+  "Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/media/audio_filters.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_hdcd.mbt": [
+  "Copyright (C) 2010, Chris Moeller, All rights reserved.",
+  "Redistribution and use in source and binary forms",
+  "1. Redistributions of source code must retain the above copyright",
+  "2. Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR"
+ ],
+ "restricted/media/audio_hdcd_tables.mbt": [
+  "Copyright (C) 2010, Chris Moeller, All rights reserved.",
+  "Redistribution and use in source and binary forms",
+  "1. Redistributions of source code must retain the above copyright",
+  "2. Redistributions in binary form must reproduce the above copyright",
+  "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+  "A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR"
+ ],
+ "restricted/media/audio_loudness.mbt": [
+  "Copyright (c) 2011 Jan Kokemüller",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/audio_mcompand.mbt": [
+  "COpyright (c) 2002 Daniel Pouzzner",
+  "Copyright (c) 1999 Chris Bagwell",
+  "Copyright (c) 1999 Nick Bailey",
+  "Copyright (c) 2007 Rob Sykes <robs@users.sourceforge.net>",
+  "Copyright (c) 2013 Paul B Mahol",
+  "Copyright (c) 2014 Andrew Kelley"
+ ],
+ "restricted/media/audio_multiply.mbt": [
+  "Copyright (c) 2018 Paul B Mahol"
+ ],
+ "restricted/media/audio_mux_extra.mbt": [
+  "Copyright (c) 2006 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>",
+  "Copyright (c) 2010 Peter Ross <pross@xvid.org>",
+  "Copyright (c) 2010 Sebastian Vater <cdgs.basty@googlemail.com>",
+  "Copyright (c) 2012 Paul B Mahol",
+  "Copyright (c) 2005 Vidar Madsen",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>",
+  "Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>",
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2011 Carl Eugen Hoyos",
+  "Copyright (c) 2003 Thomas Raivio",
+  "Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "Copyright (c) 2006-2009 Justin Ruggles",
+  "Copyright (c) 2009 Daniel Verkamp",
+  "LGPL-2.1-or-later",
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors"
+ ],
+ "restricted/media/audio_replaygain.mbt": [
+  "Copyright (c) 1998 - 2009 Conifer Software"
+ ],
+ "restricted/media/audio_swresample.mbt": [
+  "Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright bessel function: Copyright (c) 2006 Xiaogang Zhang",
+  "Copyright (C) 2011-2013 Michael Niedermayer (michaelni@gmx.at)"
+ ],
+ "restricted/media/audio_swresample_convert.mbt": [
+  "Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/media/audio_volumedetect.mbt": [
+  "Copyright (c) 2012 Nicolas George"
+ ],
+ "restricted/media/avi_mux_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/avi_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/block_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/caf_alac.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/checksums.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/cover.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/dv_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/ffv1_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/flv_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/lxf_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/media.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mjpeg_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mkv_alac.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mkv_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mkv_audio_mux.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mov_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mov_video.mbt": [
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>",
+  "Copyright (c) 2015 Mats Peterson"
+ ],
+ "restricted/media/mpeg4_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mxf_media.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/mxf_video.mbt": [
+  "Copyright (c) 2008 GUCAS, Zhentan Feng <spyfeng at gmail dot com>",
+  "Copyright (c) 2008 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>"
+ ],
+ "restricted/media/ogg_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/oma_atrac3.mbt": [
+  "Copyright (c) 2008, 2013 Maxim Poliakovski"
+ ],
+ "restricted/media/oma_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/pcm_containers.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/pcm_containers_more.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/pcm_containers_vqa.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/probe_media.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/realmedia_atrac3.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/realmedia_video.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
+ ],
+ "restricted/media/siff_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/subtitle_still_muxers.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/telephony_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/tiff_pages.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/video_codecs.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/video_color.mbt": [
+  "Upstream libavutil/parseutils.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/video_containers.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/video_expr_math.mbt": [
+  "Copyright (c) 2002-2006 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
+ ],
+ "restricted/media/video_filter_parse.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/video_filters.mbt": [
+  "Copyright (c) 2013 Paul B Mahol",
+  "Copyright (c) 2015 Timo Rothenpieler <timo@rothenpieler.org>",
+  "Copyright (c) 2007 Bobby Bingham",
+  "Copyright (c) 2007 Benoit Fouet",
+  "Copyright (c) 2010 Stefano Sabatini",
+  "Copyright (c) 2003 Michael Niedermayer",
+  "Copyright (c) 2012 Jeremy Tran",
+  "Copyright (c) 2017 Paul B Mahol",
+  "Copyright (c) 2008 Vitor Sessak",
+  "Copyright (c) 2013 Clément Bœsch"
+ ],
+ "restricted/media/video_pixel_more.mbt": [
+  "Copyright (c) 2008 Affine Systems, Inc (Michael Sullivan, Bobby Impollonia)",
+  "Copyright (c) 2013 Andrey Utkin <andrey.krieger.utkin gmail com>",
+  "Copyright (c) 2012-2014 Clément Bœsch <u pkh me>",
+  "Copyright Original copyright (c) 2002 Remi Guyomarch <rguyom@pobox.com>",
+  "Copyright Port copyright (c) 2010 Daniel G. Taylor <dan@programmer-art.org>"
+ ],
+ "restricted/media/video_pixel_more2.mbt": [
+  "Copyright (c) 2015 Timo Rothenpieler <timo@rothenpieler.org>",
+  "Copyright (c) 2013 Paul B Mahol",
+  "Copyright (c) 2012-2013 Oka Motofumi (chikuzen.mo at gmail dot com)",
+  "Copyright (c) 2015 Paul B Mahol",
+  "Copyright (c) 2002 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/media/wav_filter.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/wav_wma.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/wma_enc_container.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/wsvqa_video.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/media/xwma_audio.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/mlpdsp_v128/mlpdsp_v128.mbt": [
+  "Copyright (c) 2007-2008 Ian Caulfield",
+  "Copyright (c) 2014 James Almer <jamrial@gmail.com>"
+ ],
+ "restricted/mpegaudiodsp_v128/mpegaudiodsp_v128.mbt": [
+  "Copyright (c) 2010 Vitor Sessak",
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2011 Vitor Sessak"
+ ],
+ "restricted/sbcdsp_v128/sbcdsp_v128.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (C) 2012-2013 Intel Corporation",
+  "Copyright (C) 2008-2010 Nokia Corporation",
+  "Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>",
+  "Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>",
+  "Copyright (C) 2005-2006 Brad Midgley <bmidgley@xmission.com>"
+ ],
+ "restricted/shared/adpcm_core.mbt": [
+  "Copyright (c) 2001-2003 The FFmpeg project"
+ ],
+ "restricted/shared/alac_core.mbt": [
+  "Copyright (c) 2005 David Hammerton"
+ ],
+ "restricted/shared/aptx_classic_core.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>"
+ ],
+ "restricted/shared/aptx_classic_tables.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>"
+ ],
+ "restricted/shared/bessel.mbt": [
+  "Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/shared/bit_reader.mbt": [
+  "Copyright (c) 2004 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2004 Alex Beregszaszi"
+ ],
+ "restricted/shared/bit_writer.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/bluray_lpcm.mbt": [
+  "Copyright (c) 2009, 2013 Christian Schmidt"
+ ],
+ "restricted/shared/bmp.mbt": [
+  "Copyright (c) 2005 Mans Rullgard",
+  "Copyright (c) 2006, 2007 Michel Bardiaux",
+  "Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>",
+  "Copyright (C) 2008 Konstantin Shishkov"
+ ],
+ "restricted/shared/deflate.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/g711_core.mbt": [
+  "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>"
+ ],
+ "restricted/shared/g722_core.mbt": [
+  "Copyright (c) CMU 1993 Computer Science, Speech Group",
+  "Copyright (c) 2005 Steve Underwood <steveu at coppice.org>",
+  "Copyright (c) 2009 Kenan Gillet",
+  "Copyright (c) 2010 Martin Storsjo",
+  "Copyright (c) 2015 Peter Meerwald <pmeerw@pmeerw.net>"
+ ],
+ "restricted/shared/g726_core.mbt": [
+  "Copyright (c) 2004 Roman Shaposhnik"
+ ],
+ "restricted/shared/gif_lzw.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2006 Konstantin Shishkov",
+  "Copyright (c) 2007 Bartlomiej Wolowiec"
+ ],
+ "restricted/shared/gsm_core.mbt": [
+  "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/hdr.mbt": [
+  "Upstream libavcodec/hdrdec.c, libavcodec/hdrenc.c carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/idct_v128.mbt": [
+  "Copyright (C) 2009 Dylan Yudaken",
+  "Copyright (c) 2001 Fabrice Bellard",
+  "Copyright DCT test (c) 2001 Fabrice Bellard",
+  "Copyright (c) 2001, 2002 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/shared/integer_math.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/jpeg_common.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2003 Alex Beregszaszi",
+  "Copyright (c) 2003-2004 Michael Niedermayer",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/kbd_window.mbt": [
+  "Upstream libavcodec/kbdwin.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/lfg.mbt": [
+  "Copyright (c) 2008 Michael Niedermayer"
+ ],
+ "restricted/shared/mdct_naive.mbt": [
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/mp3_dsp.mbt": [
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "Copyright (c) 2011 Mans Rullgard"
+ ],
+ "restricted/shared/mp3_tables.mbt": [
+  "copyright (c) 2002 Fabrice Bellard"
+ ],
+ "restricted/shared/mpa_headers.mbt": [
+  "Copyright (c) 2001, 2002 Fabrice Bellard",
+  "copyright (c) 2002 Fabrice Bellard"
+ ],
+ "restricted/shared/mpa_layer12_tables.mbt": [
+  "copyright (c) 2002 Fabrice Bellard"
+ ],
+ "restricted/shared/pcm.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/pngdsp_v128.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/qoa_core.mbt": [
+  "Upstream libavcodec/qoadec.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/qoi.mbt": [
+  "Upstream libavcodec/qoidec.c, libavcodec/qoienc.c carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/sbc_core.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
+  "Copyright (C) 2012-2013 Intel Corporation",
+  "Copyright (C) 2008-2010 Nokia Corporation",
+  "Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>",
+  "Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>",
+  "Copyright (C) 2005-2008 Brad Midgley <bmidgley@xmission.com>"
+ ],
+ "restricted/shared/sgi.mbt": [
+  "Upstream author credit: Todd Kirby <doubleshot@pacbell.net>; libavcodec/sgidec.c, libavcodec/sgienc.c carry no copyright line (LGPL-2.1-or-later).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/sunrast.mbt": [
+  "Copyright (c) 2007, 2008 Ivo van Poorten",
+  "Copyright (c) 2012 Aneesh Dogra (lionaneesh) <lionaneesh@gmail.com>"
+ ],
+ "restricted/shared/targa.mbt": [
+  "Copyright (c) 2007 Bobby Bingham",
+  "Copyright (c) 2006 Konstantin Shishkov"
+ ],
+ "restricted/shared/tiff.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2006 Konstantin Shishkov",
+  "Copyright (c) 2007 Bartlomiej Wolowiec"
+ ],
+ "restricted/shared/tta_core.mbt": [
+  "Copyright (c) 2006 Alex Beregszaszi"
+ ],
+ "restricted/shared/vlc_book.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2010 Loren Merritt"
+ ],
+ "restricted/shared/vorbis_core.mbt": [
+  "Upstream libavcodec/vorbis.c carries no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/vorbis_tables.mbt": [
+  "copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )"
+ ],
+ "restricted/shared/wavpack_core.mbt": [
+  "Copyright (c) 2006,2011 Konstantin Shishkov",
+  "Copyright (c) 2020 David Bryant"
+ ],
+ "restricted/shared/wma_core.mbt": [
+  "Copyright (c) 2002-2007 The FFmpeg Project",
+  "Copyright (c) 2002 The FFmpeg Project"
+ ],
+ "restricted/shared/wma_tables.mbt": [
+  "copyright (c) 2002 The FFmpeg Project"
+ ],
+ "restricted/ttadsp_v128/ttadsp_v128.mbt": [
+  "Copyright (C) 2014 James Almer",
+  "Copyright (C) 2014-2016 James Almer"
+ ],
+ "restricted/video_decode/ffv1/ffv1_frame.mbt": [
+  "Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/video_decode/legacy/inflate.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "restricted/video_decode/mpeg4/mpeg4_adv_tables.mbt": [
+  "copyright (c) 2000,2001 Fabrice Bellard",
+  "copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2000,2001 Fabrice Bellard",
+  "Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/video_decode/mpeg4/mpeg4_gmc.mbt": [
+  "Copyright (c) 2000,2001 Fabrice Bellard",
+  "Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/video_decode/mpeg4/mpeg4_studio.mbt": [
+  "Copyright (c) 2000,2001 Fabrice Bellard",
+  "Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>",
+  "Copyright (c) 2001 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/video_decode/wmv/intrax8_tables.mbt": [
+  "Upstream libavcodec/intrax8.c, libavcodec/intrax8dsp.c, libavcodec/intrax8huf.h carry no copyright line (LGPL-2.1-or-later only).",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/video_encode/ffv1/ffv1_quant_tables.mbt": [
+  "Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/video_encode/ffv1/ffv1_slice.mbt": [
+  "Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/video_encode/ffv1/ffv1_ver2_state.mbt": [
+  "Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "restricted/vorbisdsp_v128/vorbisdsp_v128.mbt": [
+  "Copyright (C) 2006 Loren Merritt <lorenm@u.washington.edu>"
+ ],
+ "restricted/wav_decode/pcm_wav.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/wav_encode/pcm_wav.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "LGPL-2.1-or-later"
+ ],
+ "restricted/wmavoice_tx_simd/wmavoice_tx_simd.mbt": [
+  "Copyright (c) Lynne",
+  "Copyright (c) 2008 Loren Merritt",
+  "Copyright (c) 2002 Fabrice Bellard"
+ ]
+}

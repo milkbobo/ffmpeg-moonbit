@@ -2,6 +2,11 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/h2645_vui.c` and
 /// `libavcodec/h2645data.c`: the VUI fields shared by H.264 and HEVC.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2013 Vittorio Giovara
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

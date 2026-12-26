@@ -1,5 +1,6 @@
 ///|
 /// The four built-in quant table bases of `ffv1enc.c`.
+/// Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>
 fn quant_base(kind : Int) -> FixedArray[Int] {
   let data : Array[FixedArray[Int]] = [
     FixedArray::makei(256, fn(i : Int) -> Int {

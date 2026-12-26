@@ -1,6 +1,9 @@
 // Connect DVB Opus packet indexes to the complete playback facade.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn playback_ts_index_opus(
   demux : TsDemux,
   stream_index : Int32,

@@ -2,6 +2,9 @@
 /// Decode one WavPack packet (a single block or multi-block packet) into an
 /// `AudioFrame` by normalizing the block's `total_samples` header field to its
 /// own `block_samples` before calling `ff_wavpack_decode`.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn playback_decode_wavpack_packet(
   data : Bytes,
   pts : Int64,

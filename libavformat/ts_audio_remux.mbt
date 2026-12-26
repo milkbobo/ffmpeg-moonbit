@@ -5,6 +5,9 @@
 
 ///|
 /// Stream-copy an audio-only MPEG-TS file into MPEG-TS.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mpegts_audio_only_remux(source : TsDemux) -> Result[Bytes, String] {
   if source.streams.length() != 1 ||
     source.streams[0].codec_type != "audio" {

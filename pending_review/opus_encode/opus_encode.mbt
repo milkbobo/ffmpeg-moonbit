@@ -2,6 +2,8 @@
 /// MoonBit port of FFmpeg 9.0.3 `opus/enc.c` (`ff_opus_encoder`): the CELT-only
 /// native Opus encoder orchestration — input queueing, packet decisions,
 /// `celt_encode_frame`, the TOC/frame assembler and the `OpusHead` extradata.
+// Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///
 /// The public API takes interleaved int16 samples (as `Int32`, like the other
 /// encoders in this package) and converts them to the encoder's float

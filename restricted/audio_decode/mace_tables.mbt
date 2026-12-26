@@ -1,6 +1,7 @@
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// Predictor tables from FFmpeg libavcodec/mace.c. LGPL-2.1-or-later.
+/// Copyright (c) 2002 Laszlo Torok <torokl@alpha.dfmk.hu>
 let mace_index3 : FixedArray[Int32] = [-13, 8, 76, 222, 222, 76, 8, -13]
 
 ///|

@@ -5,6 +5,7 @@
 
 ///|
 /// Sega FILM/CPK audio indexing based on FFmpeg 9.0.3 segafilm.c.
+/// Copyright (c) 2003 The FFmpeg project
 /// LGPL-2.1-or-later.
 pub fn probe_film(pd : ProbeData) -> Int32 {
   let data = pd.buf

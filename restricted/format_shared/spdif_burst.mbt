@@ -1,6 +1,10 @@
 // IEC 61937 burst description shared by the read-side burst parser, the
 // MPEG-audio burst check and the TrueHD MAT demuxer, moved from libavformat
 // (spdif_demux.mbt, spdif_mat.mbt and spdif_mat_demux.mbt) on 2026-12-09.
+/// Copyright (c) 2009 Bartlomiej Wolowiec
+/// Copyright (c) 2010, 2020 Anssi Hannula
+/// Copyright (c) 2010 Carl Eugen Hoyos
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

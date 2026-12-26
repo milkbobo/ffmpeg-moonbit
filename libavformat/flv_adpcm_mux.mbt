@@ -1,6 +1,9 @@
 ///|
 /// Write an audio-only FLV with 4-bit Flash ADPCM. This mirrors FFmpeg's
 /// FLV audio tags with the optional metadata tag disabled.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_flv_adpcm(
   self : DecodedAudio,
 ) -> Bytes raise MediaError {

@@ -1,4 +1,6 @@
 // Adapted from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_astats.c.
+// Copyright (c) 2009 Rob Sykes <robs@users.sourceforge.net>
+// Copyright (c) 2013 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-13.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of

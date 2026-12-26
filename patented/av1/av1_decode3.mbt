@@ -2,6 +2,11 @@
 ///|
 /// Edge node tree from dav1d intra_edge.c: per-partition EdgeFlags for
 /// intra edge availability decisions in decode_sb.
+/// Copyright © 2018-2023, VideoLAN and dav1d authors
+/// Copyright © 2018-2023, Two Orioles, LLC
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 priv struct Av1EdgeNode {
   o : Int32
   h : (Int32, Int32)

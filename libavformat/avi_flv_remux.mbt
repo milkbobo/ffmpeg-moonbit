@@ -8,6 +8,9 @@
 
 ///|
 /// Stream-copy an audio-only AVI AAC/MP3 track into FLV.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn avi_flv_write_audio_only(audio : AviMp4Audio) -> Result[Bytes, String] {
   if audio.sample_rate <= 0 || audio.channels < 1 || audio.channels > 2 {
     return Err("remux: FLV audio supports only mono or stereo audio")

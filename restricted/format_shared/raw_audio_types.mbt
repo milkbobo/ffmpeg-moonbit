@@ -3,6 +3,12 @@
 /// Raw AAC (ADTS) and MPEG-audio (MP1/MP2/MP3) stream framing, following the
 /// frame walk of FFmpeg 9.0.3 `libavformat/aacdec.c` / `libavformat/mp3dec.c`
 /// and `libavcodec/adts_header.c` + `libavcodec/mpegaudiodecheader.c`.
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2003 Michael Niedermayer
+/// Copyright (c) 2009 Alex Converse
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2008 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2009 Robert Swain ( rob opendot cl )
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

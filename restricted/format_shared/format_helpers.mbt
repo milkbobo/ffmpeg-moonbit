@@ -4,6 +4,10 @@
 
 ///|
 /// `av_rescale(a, b, c)` (round to nearest, half away from zero) for positive b, c.
+///
+/// Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2003 Fabrice Bellard
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn fmt_rescale(a : Int64, b : Int64, c : Int64) -> Int64 {
   if c <= 0L { return 0L }
   let r = c / 2L

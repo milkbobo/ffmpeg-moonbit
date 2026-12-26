@@ -2,6 +2,9 @@
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 raw MLP / TrueHD demuxer
 /// (`libavformat/mlpdec.c`) and Shorten demuxer (`libavformat/shortendec.c`).
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2005 Alex Beregszaszi
+/// Copyright (c) 2015 Carl Eugen Hoyos
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

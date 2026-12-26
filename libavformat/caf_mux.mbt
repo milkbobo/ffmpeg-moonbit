@@ -1,6 +1,7 @@
 ///|
 /// Minimal CAF writers following FFmpeg 9.0.3 `libavformat/cafenc.c`:
 /// ALAC (VBR packet table), LPCM and Apple IMA4 (constant packets).
+/// Copyright (c) 2011 Carl Eugen Hoyos
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

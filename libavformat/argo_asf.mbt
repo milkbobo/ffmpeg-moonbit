@@ -1,6 +1,9 @@
 ///|
 /// Write Argonaut ASF v2.1 at the decoded track rate. The optional embedded
 /// name is stored as up to eight bytes and is zero-padded.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_argo_asf(
   self : DecodedAudio,
   name~ : Bytes = b"audio",

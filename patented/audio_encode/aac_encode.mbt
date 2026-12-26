@@ -4,6 +4,8 @@
 /// emits two packets once at least one frame is buffered - the pending
 /// window (its type decided with `la == NULL`) and the zero-padded tail
 /// `[hist | zeros]` (the type machine steps once more, also `la == NULL`).
+/// Copyright (C) 2008 Konstantin Shishkov
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// Both LAME steps run `uselongblock = !(prev == EIGHT_SHORT)` and the
 /// all-zero-attacks tail (`next_grouping` becomes `window_grouping[0]`,
 /// `prev_attack` clears). Returns an empty array before the first frame or

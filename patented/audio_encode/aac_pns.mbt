@@ -3,6 +3,7 @@
 /// Perceptual noise substitution, encoder side: `mark_pns` from FFmpeg 9.0.3
 /// `libavcodec/aaccoder.c:631`, both window shapes - one long window or the
 /// eight short windows walked in their `w += group_len[w]` groups.
+/// Copyright (C) 2008-2009 Konstantin Shishkov
 ///
 /// `mark_pns` decides, band by band, whether the spectrum may be replaced by
 /// noise (`can_pns`) and records the band energy the later `search_for_pns`

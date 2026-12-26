@@ -1,6 +1,12 @@
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// G.722 decoder with persistent sub-band and QMF state.
+///
+/// Copyright (c) CMU 1993 Computer Science, Speech Group
+/// Copyright (c) 2005 Steve Underwood <steveu at coppice.org>
+/// Copyright (c) 2009 Kenan Gillet
+/// Copyright (c) 2010 Martin Storsjo
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub struct G722Decoder {
   band0 : @shared.G722Band
   band1 : @shared.G722Band

@@ -4,6 +4,9 @@
 /// 9.0.2 `movenc.c`'s subtitle track: timescale 1,000,000, one chunk of
 /// samples (`u16` length + UTF-8 text), gaps and a trailing flush encoded as
 /// empty samples.
+/// Copyright (c) 2003 Thomas Raivio
+/// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

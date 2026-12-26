@@ -5,10 +5,15 @@
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.
+// Ported from FFmpeg n9.0.3: libavformat/matroskaenc.c.
+// Copyright (c) 2007 David Conrad
 
 ///|
 /// One AC-3, E-AC-3 or MP3 track in Matroska (`A_AC3` / `A_EAC3` /
 /// `A_MPEG/L3`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct MkvAc3Muxer {
   codec_id : String
   sample_rate : Int32

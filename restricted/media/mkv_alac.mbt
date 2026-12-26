@@ -4,6 +4,9 @@
 /// Cluster SimpleBlock/BlockGroup frames (including Xiph/fixed/EBML lacing).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct MkvAlacTrack {
   mut track_number : Int
   mut codec_id : String

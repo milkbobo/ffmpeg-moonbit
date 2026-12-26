@@ -9,6 +9,9 @@
 ///|
 /// 32 kHz output (16 kHz core), stereo, SBR-only
 /// `ffmpeg -f lavfi -i sine=frequency=660:sample_rate=32000:duration=0.1 + -ac 2 -c:a libfdk_aac -profile:a aac_he -b:a 48k -f adts he_st32.aac`
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub let he_st32_adts_b64 : String = "//FggDACQCEhRQAUUAFG3ftAIQAAAAADhgADAA3/4hS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0" +
   "tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0" +
   "tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0" +

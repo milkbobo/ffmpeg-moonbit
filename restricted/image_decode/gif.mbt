@@ -4,6 +4,9 @@
 /// blocks in front of it; the decoder keeps the canvas from picture to
 /// picture and gives each one as BGRA (a byte quadruple B, G, R, A per
 /// pixel, the layout of FFmpeg's `rgb32` frames on a little-endian machine).
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2006 Baptiste Coudurier
+/// Copyright (c) 2012 Vitaliy E Sugrobov
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

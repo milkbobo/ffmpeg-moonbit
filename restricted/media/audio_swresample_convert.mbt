@@ -1,6 +1,7 @@
 // Basic sample conversions from FFmpeg libswresample/audioconvert.c's
 // scalar path: lrintf under the default round-half-to-even mode and
 // av_clip_int16.
+// Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>
 
 ///|
 /// `lrintf` under the default rounding mode: round half to even. `x` is

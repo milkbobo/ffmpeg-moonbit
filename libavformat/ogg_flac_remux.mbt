@@ -6,6 +6,9 @@
 ///|
 /// Parse Matroska FLAC CodecPrivate (`fLaC` + STREAMINFO + optional
 /// metadata blocks) into the 34-byte STREAMINFO payload and metadata blocks.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ogg_flac_matroska_headers(
   private : Bytes,
 ) -> Result[(Bytes, Array[Bytes]), String] {

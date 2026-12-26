@@ -1,5 +1,8 @@
 ///|
 /// Write an audio-only HDMV MPEG-TS containing 16- or 24-bit Blu-ray LPCM.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_ts_bluray_lpcm(
   self : DecodedAudio,
   bits~ : Int32 = 24,

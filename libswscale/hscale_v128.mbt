@@ -1,6 +1,8 @@
 ///|
 /// SIMD (`@v128`) version of the horizontal scaler `sws_hscale8to15`
 /// (`libswscale/hscale.c`: `hScale8To15_c` / `hScale16To15_c`).
+/// Copyright (C) 2015 Pedro Arthur <bygrandao@gmail.com>
+/// Copyright (c) 2011 Ronald S. Bultje <rsbultje@gmail.com>
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libswscale/x86/scale.asm`: `ff_hscale8to15_{4,8,X4,X8}_sse2` and the

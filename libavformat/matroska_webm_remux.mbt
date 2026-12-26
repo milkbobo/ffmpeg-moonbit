@@ -7,6 +7,9 @@
 /// Clusters as needed.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn matroska_webm_ms(pts : Int64, time_scale : UInt64) -> Int64 {
   @libavutil.av_rescale(pts, time_scale.reinterpret_as_int64(), 1000000L)
 }

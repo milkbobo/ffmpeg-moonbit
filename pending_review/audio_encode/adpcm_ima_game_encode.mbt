@@ -1,6 +1,9 @@
 ///|
 /// Encode mono or stereo PCM as continuous SSI IMA ADPCM (`apm=false`)
 /// or APM IMA ADPCM. A missing low nibble in the final pair is zero-filled.
+///
+/// Copyright (c) 2001-2003 The FFmpeg project
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn encode_ima_game(
   samples : ArrayView[Int32],
   channels : Int32,

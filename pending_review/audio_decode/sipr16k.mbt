@@ -1,6 +1,10 @@
 // Moved to pending_review/audio_decode on 2026-12-08.
 ///|
 // `lsf_decode_fp_16k`（含 `dequant`：四个 3 维码书 + 一个 4 维码书）
+///
+/// Copyright (c) 2008 Vladimir Voroshilov
+/// Copyright (c) 2009 Vitor Sessak
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn sipr_lsf_decode_fp_16k(
   lsf_history : Array[Double],
   vq_indexes : FixedArray[Int32],

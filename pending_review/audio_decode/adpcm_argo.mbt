@@ -1,5 +1,6 @@
 ///|
 /// Argonaut Games ADPCM from FFmpeg 9.0.3 adpcm.c and adpcmenc.c.
+/// Copyright (c) 2001-2003 The FFmpeg project
 /// LGPL-2.1-or-later.
 pub struct ArgoAdpcmDecoder {
   priv states : Array[@shared.AdpcmChannel]

@@ -5,6 +5,7 @@
 // regression on top of the same routine.
 //
 // FFmpeg n9.0.3 libavformat/rmdec.c (`ff_rm_parse_packet`). LGPL-2.1-or-later.
+// Copyright (c) 2000, 2001 Fabrice Bellard
 // Distributed WITHOUT ANY WARRANTY.
 
 ///|

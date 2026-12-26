@@ -2,6 +2,7 @@
 /// Sun Rasterfile decoder: `sunrast.c` of libavcodec. 1, 4 and 8 bits per
 /// pixel (with or without a colormap), 24 and 32 bits, uncompressed or
 /// run-length coded.
+/// Copyright (c) 2007, 2008 Ivo van Poorten
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

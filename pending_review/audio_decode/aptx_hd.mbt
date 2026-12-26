@@ -5,6 +5,7 @@
 /// conflict; see `doc/FORMAT_DISTRIBUTION.md` §2 & §4).
 ///
 /// Original FFmpeg code (`libavcodec/aptx.c`, `aptxdec.c`) is LGPL-2.1-or-later.
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
 
 ///|
 fn aptx_hd_qmf_polyphase_synthesis(

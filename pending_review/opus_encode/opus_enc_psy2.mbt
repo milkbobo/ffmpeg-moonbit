@@ -2,6 +2,8 @@
 /// MoonBit port of FFmpeg 9.0.3 `opus/enc_psy.c` part two: per-frame setup,
 /// the lambda/boost gauge, the intensity-stereo / dual-stereo / tf searches
 /// (`pvq_band_cost` / `bands_dist`) and the post-encode update.
+// Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// `celt_gauge_psy_weight`.

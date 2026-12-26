@@ -4,6 +4,9 @@
 /// - `libavformat/dcstr.c`    (Sega Dreamcast STR: `pcm_s16le_planar`, `adpcm_aica`)
 /// - `libavformat/musx.c`     (Eurocom MUSX v4/5/6/10/201: `adpcm_psx`, `adpcm_ima_dat4`)
 /// - `libavformat/argo_cvg.c` (Argonaut Games CVG demuxer & muxer: `adpcm_psx`)
+/// Copyright (c) 2015 Paul B Mahol
+/// Copyright (C) 2021 Zane van Iperen (zane@zanevaniperen.com)
+/// Copyright (c) 2016 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

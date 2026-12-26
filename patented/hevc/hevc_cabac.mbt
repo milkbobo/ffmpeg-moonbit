@@ -3,6 +3,8 @@
 /// MoonBit port of the HEVC CABAC context initialization from FFmpeg 9.0.3
 /// `libavcodec/hevc/cabac.c` (`init_values`, `cabac_init_state`), using the
 /// shared arithmetic decoder in `cabac.mbt`.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

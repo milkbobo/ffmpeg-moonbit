@@ -2,6 +2,8 @@
 /// The strips of a TIFF picture (`tiff_unpack_strip` of `tiff.c` and the LZW
 /// decoder of `lzw.c`): unpack, PackBits, LZW and Deflate, the YCbCr and
 /// 12-bit gray line layouts, and predictor 2.
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2006 Konstantin Shishkov
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// Moved to the restricted decoder package on 2026-12-08.

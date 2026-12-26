@@ -4,6 +4,8 @@
 /// passes `scale = 32768.0f`), replacing the direct f64 O(N^2) MDCT so the
 /// encoder's analysis coefficients carry the same f32 rounding as the stock
 /// FFmpeg 9.0.3 build (§370).
+/// Copyright (C) 2008 Konstantin Shishkov
+/// Copyright (c) 2009 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
 ///
 /// The reference path: `ff_tx_mdct_init` folds the window with the
 /// `ff_tx_mdct_gen_exp` twiddles (sqrt(scale) folded into both rotations),

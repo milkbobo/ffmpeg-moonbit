@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ts_uses_audio_index(codec : String) -> Bool {
   codec == "aac" ||
   codec == "aac_latm" ||

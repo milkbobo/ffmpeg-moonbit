@@ -3,6 +3,9 @@
 /// Inputs available after skip-mode and segmentation syntax in decode_b.
 /// References use dav1d's 0..6 indices. Segment REF/GLOBALMV/SKIP features
 /// (when `seg_present`) force the reference and inter mode.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 pub(all) struct Av1InterMotionParams {
   bs : Int32
   bx4 : Int32

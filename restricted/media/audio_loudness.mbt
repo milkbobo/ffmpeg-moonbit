@@ -1,3 +1,9 @@
+// Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/ebur128.c.
+// Copyright (c) 2011 Jan Kokemüller
+// Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Distributed WITHOUT ANY WARRANTY, including the implied warranties of
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
+
 ///|
 priv struct LoudnessFilter {
   b0 : Double

@@ -3,6 +3,9 @@
 /// (AAC, AC-3, E-AC-3, MP3, Opus, Vorbis or FLAC). Coded packets, Opus
 /// pre-skip/discard, AAC CodecDelay/DiscardPadding, Vorbis Xiph headers,
 /// FLAC STREAMINFO and track language are preserved.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn matroska_audio_only_remux(
   source : MatroskaHeader,
 ) -> Result[Bytes, String] {

@@ -3,6 +3,9 @@
 // restricted_format_exports.mbt.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mmf_write_gate(out : Array[Byte], ticks : Int32) -> Unit {
   if ticks < 128 {
     out.push(ticks.to_byte())

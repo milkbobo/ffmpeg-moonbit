@@ -3,6 +3,10 @@
 /// MoonBit port of the HEVC slice segment header from FFmpeg 9.0.3
 /// `libavcodec/hevc/hevcdec.c` (`hls_slice_header`) for the first slice segment
 /// of a picture, using the parameter sets from `hevc_ps.mbt`.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2012 - 2013 Wassim Hamidouche
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

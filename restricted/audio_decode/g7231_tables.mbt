@@ -5,6 +5,8 @@
 /// `scripts/gen_g7231_tables.py`, which parses the C initializers and checks
 /// every count against the declared dimensions. Original FFmpeg code is
 /// LGPL-2.1-or-later; this transcription keeps the same license.
+/// Copyright (c) 2006 Benjamin Larsson
+/// Copyright (c) 2010 Mohamed Naufal Basheer
 ///
 /// Integer tables travel as base64 of the little-endian C integer type and
 /// are decoded once at startup. Two-dimensional tables are flattened in file

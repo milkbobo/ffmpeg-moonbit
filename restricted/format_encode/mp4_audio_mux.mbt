@@ -4,6 +4,9 @@
 //
 // Original FFmpeg mp4/mov muxing behavior is LGPL-2.1-or-later; this port
 // keeps the same license. Distributed WITHOUT ANY WARRANTY.
+/// Copyright (c) 2003 Thomas Raivio
+/// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 
 ///|
 /// Internal builder for a single non-fragmented MP4/MOV document carrying one

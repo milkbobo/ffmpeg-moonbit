@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 using @format_shared {
   raw_pcm_track,
   wav_fourcc,

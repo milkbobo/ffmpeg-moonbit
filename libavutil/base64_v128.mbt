@@ -1,5 +1,6 @@
 ///|
 /// SIMD (`@v128`) version of `av_base64_encode` from `libavutil/base64.c`.
+/// Copyright (c) 2006 Ryan Martell. (rdm4@martellventures.com)
 ///
 /// Port of the vectorised encoding used by FFmpeg's `libavcodec/x86/base64.asm`
 /// (and by MoonBit core's `encoding/base64/encode_v128.mbt`): 12 input bytes

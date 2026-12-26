@@ -3,6 +3,9 @@
 /// Retain the reference header fields consumed by dav1d's obu.c. Segment
 /// feature arrays, filter deltas and GM matrices are copied so parsing a
 /// later frame cannot mutate the saved reference state.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_ref_slot_state_from_header(hdr : Av1FrameHeader) -> Av1RefSlotState {
   let saved : Av1FrameHeader = {
     ..hdr,

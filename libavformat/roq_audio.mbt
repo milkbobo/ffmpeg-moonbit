@@ -4,6 +4,9 @@
 
 ///|
 /// Convert the track to 22.05 kHz and write an audio-only RoQ file.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_roq(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels == 1 || self.channels == 2 else {
     raise UnsupportedCodec("RoQ export requires mono or stereo")

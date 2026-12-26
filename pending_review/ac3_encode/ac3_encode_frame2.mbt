@@ -2,6 +2,11 @@
 
 ///|
 /// sym_quant: symmetric quantization on 'levels' levels. */
+///
+/// Copyright (c) 2000 Fabrice Bellard
+/// Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>
+/// Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn ac3e_sym_quant(c : Int32, e : Int32, levels : Int32) -> Int32 {
   let v = (((levels * c) >> (24 - e)) + levels) >> 1
   v

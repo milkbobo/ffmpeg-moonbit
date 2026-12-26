@@ -5,6 +5,9 @@
 
 ///|
 /// Interleave planar PCM rows into a single sample buffer.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn block_interleave(planar : Array[Array[Int32]], channels : Int32) -> Array[Int32] raise {
   guard planar.length() == channels && channels >= 1 else {
     fail("restricted: inconsistent channel data")

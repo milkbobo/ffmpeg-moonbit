@@ -1,5 +1,6 @@
 ///|
 /// Silicon Graphics SGI image encoder: `sgienc.c` of libavcodec.
+/// Upstream author credit: Todd Kirby <doubleshot@pacbell.net>; libavcodec/sgienc.c carry no copyright line (LGPL-2.1-or-later).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

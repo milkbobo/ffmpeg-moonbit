@@ -6,6 +6,9 @@
 ///|
 /// Locate the Segment, parse its Tracks and Clusters, and return the first
 /// audio track together with the block payloads that belong to it.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mkv_audio_track_and_frames(
   data : Bytes,
 ) -> (MkvAlacTrack, Array[Bytes]) raise {

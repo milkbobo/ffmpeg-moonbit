@@ -2,6 +2,7 @@
 ///|
 /// Lagged Fibonacci PRNG (`AVLFG`), ported from FFmpeg `libavutil/lfg.c`
 /// (LGPL-2.1-or-later). Generic arithmetic reused by AC-3, AMR-WB and Cook.
+/// Copyright (c) 2008 Michael Niedermayer
 pub struct Ac3Lfg {
   state : FixedArray[UInt32]
   mut index : Int32

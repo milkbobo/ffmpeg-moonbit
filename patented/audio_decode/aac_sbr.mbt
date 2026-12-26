@@ -5,6 +5,9 @@
 /// sbr_make_f_master / f_derived / hf_calc_npatches / f_tablelim,
 /// read_sbr_grid/dtdf/invf/envelope/noise/data/extension,
 /// ff_aac_sbr_decode_extension) for the float (USE_FIXED 0) instance.
+/// Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )
+/// Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2013
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

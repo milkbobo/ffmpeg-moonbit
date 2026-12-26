@@ -3,6 +3,7 @@
 /// AMR-WB (Adaptive Multi-Rate WideBand) decoder, ported from FFmpeg
 /// `libavcodec/amrwbdec.c` (LGPL-2.1-or-later) with the tables of
 /// `amrwbdata.h` in `amrwb_tables.mbt`.
+/// Copyright (c) 2010 Marcelo Galvao Povoa
 ///
 /// The C keeps most of its state in `float` and the ISP vectors in `double`;
 /// this port evaluates the same pipeline in doubles throughout (the shared

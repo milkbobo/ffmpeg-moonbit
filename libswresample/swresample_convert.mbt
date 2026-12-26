@@ -5,6 +5,7 @@
 /// `av_clip_int16(lrintf(x * 32768))` exactly, including lrintf's
 /// round-half-to-even (the default FP rounding mode), which is where
 /// naive truncation loses a LSB.
+/// Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>
 
 ///|
 /// `lrintf` under the default rounding mode: round half to even. `x` is

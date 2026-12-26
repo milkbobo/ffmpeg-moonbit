@@ -3,6 +3,9 @@
 /// header parsing and licensing note.
 
 ///|
+///
+/// Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn ceil_rshift(v : Int, shift : Int) -> Int {
   (v + (1 << shift) - 1) >> shift
 }

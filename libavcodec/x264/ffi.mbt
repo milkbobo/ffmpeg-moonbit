@@ -9,6 +9,8 @@
 /// allocation failures. The stub copies plane bytes in during send_frame
 /// and packet payloads out during receive_packet, so every Bytes parameter
 /// is call-scoped (`#borrow`).
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 // type X264EncHandle
 
 ///|

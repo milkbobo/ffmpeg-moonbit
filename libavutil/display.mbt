@@ -1,5 +1,6 @@
 ///|
 /// Ported from `libavutil/display.c`: display transformation matrices.
+/// Copyright (c) 2014 Vittorio Giovara <vittorio.giovara@gmail.com>
 
 ///|
 /// `av_display_rotation_set`: a clockwise-rotation display matrix from an

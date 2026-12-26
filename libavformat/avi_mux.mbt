@@ -3,6 +3,7 @@
 /// `restricted/format_encode/avi_mux.mbt` (moved out of libavformat on
 /// 2026-12-25); this file re-exports its public API and keeps the
 /// `DecodedAudio` export helper.
+/// Copyright (c) 2000 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

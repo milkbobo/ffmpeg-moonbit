@@ -3,6 +3,10 @@
 /// FFmpeg libavcodec `bmp.c`, `bmpenc.c` and the run-length part
 /// `msrledec.c` are LGPL-2.1-or-later; this port keeps the same license,
 /// distributed without warranty. See LICENSE.md.
+/// Copyright (c) 2005 Mans Rullgard
+/// Copyright (c) 2006, 2007 Michel Bardiaux
+/// Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>
+/// Copyright (C) 2008 Konstantin Shishkov
 /// Moved to the restricted common package on 2026-12-08.
 
 ///|

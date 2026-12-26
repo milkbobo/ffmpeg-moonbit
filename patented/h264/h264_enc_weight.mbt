@@ -16,6 +16,7 @@
 /// degenerate reference (`nΣs² - (Σs)² <= 0`) yields the neutral weight.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Upstream libavcodec/h264_parse.c carries no copyright line (LGPL-2.1-or-later only).
 /// Returns `(weight, offset)`, already clamped to the syntax ranges.
 fn h264_enc_plane_weight(
   dst : Array[Int32],

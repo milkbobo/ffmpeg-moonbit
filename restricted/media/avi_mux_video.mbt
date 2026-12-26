@@ -1,6 +1,9 @@
 ///|
 /// Configuration and packet list of one AVI video stream produced from a
 /// raw MJPEG, MPEG-4 Part 2 or DV elementary stream.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct AviMuxVideoTrack {
   config : @format_encode.AviVideoStreamConfig
   frames : Array[(Bytes, Bool)]

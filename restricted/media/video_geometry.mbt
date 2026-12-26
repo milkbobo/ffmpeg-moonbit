@@ -51,6 +51,82 @@ pub(all) enum VideoTransform {
   ColorLevels(VideoColorLevelsOptions)
   Chromakey(VideoChromakeyOptions)
   Convolution(VideoConvolutionOptions)
+  Pad(VideoPadOptions)
+  Rotate(VideoRotateOptions)
+  Median(VideoMedianOptions)
+  Fade(VideoFadeOptions)
+  GBlur(VideoGBlurOptions)
+  Lut(VideoLutOptions)
+  LutRgb(VideoLutOptions)
+  LutYuv(VideoLutOptions)
+  Curves(VideoCurvesOptions)
+  ColorContrast(VideoColorContrastOptions)
+  Vibrance(VideoVibranceOptions)
+  Colorize(VideoColorizeOptions)
+  HueSaturation(VideoHueSaturationOptions)
+  ColorTemperature(VideoColorTemperatureOptions)
+  SelectiveColor(VideoSelectiveColorOptions)
+  ColorCorrect(VideoColorCorrectOptions)
+  GradFun(VideoGradFunOptions)
+  Deband(VideoDebandOptions)
+  ChromaShift(VideoChromaShiftOptions)
+  RgbaShift(VideoRgbaShiftOptions)
+  Monochrome(VideoMonochromeOptions)
+  Pixelize(VideoPixelizeOptions)
+  Exposure(VideoExposureOptions)
+  Geq(VideoGeqOptions)
+  AvgBlur(VideoAvgBlurOptions)
+  Cas(VideoCasOptions)
+  DBlur(VideoDBlurOptions)
+  Scroll(VideoScrollOptions)
+  RemoveGrain(VideoRemoveGrainOptions)
+  Noise(VideoNoiseOptions)
+  Bilateral(VideoBilateralOptions)
+  FillBorders(VideoFillBordersOptions)
+  LensCorrection(VideoLensCorrectionOptions)
+  SwapRect(VideoSwapRectOptions)
+  ShufflePlanes(VideoShufflePlanesOptions)
+  Guided(VideoGuidedOptions)
+  Despill(VideoDespillOptions)
+  YaepBlur(VideoYaepBlurOptions)
+  HsvKey(VideoHsvKeyOptions)
+  HsvHold(VideoHsvKeyOptions)
+  ChromaNR(VideoChromaNROptions)
+  GrayWorld
+  Il(VideoIlOptions)
+  Shear(VideoShearOptions)
+  MaskFun(VideoMaskFunOptions)
+  Epx(VideoEpxOptions)
+  BackgroundKey(VideoBackgroundKeyOptions)
+  LagFun(VideoLagFunOptions)
+  Erosion(VideoNeighborOptions)
+  Dilation(VideoNeighborOptions)
+  Deflate(VideoNeighborOptions)
+  Inflate(VideoNeighborOptions)
+  ShufflePixels(VideoShufflePixelsOptions)
+  Floodfill(VideoFloodfillOptions)
+  Deblock(VideoDeblockOptions)
+  Tonemap(VideoToneMapOptions)
+  Normalize(VideoNormalizeOptions)
+  Nlmeans(VideoNlmeansOptions)
+  Xbr(VideoXbrOptions)
+  Premultiply(VideoPremultiplyOptions)
+  Unpremultiply(VideoPremultiplyOptions)
+  PremultiplyDynamic(VideoPremultiplyOptions)
+  Prewitt(VideoEdgeOperatorOptions)
+  Sobel(VideoEdgeOperatorOptions)
+  Roberts(VideoEdgeOperatorOptions)
+  Kirsch(VideoEdgeOperatorOptions)
+  Scharr(VideoEdgeOperatorOptions)
+  Hqx(VideoHqxOptions)
+  Field(VideoFieldOptions)
+  Tmix(VideoTmixOptions)
+  GreyEdge(VideoGreyEdgeOptions)
+  CopyFrame
+  NullFrame
+  DctDnoiz(VideoDctDnoizOptions)
+  PseudoColor(VideoPseudoColorOptions)
+  FftFilt(VideoFftFiltOptions)
 }
 
 ///|
@@ -148,7 +224,12 @@ pub fn video_transform(
 ///|
 fn video_transform_is_geometry(operation : VideoTransform) -> Bool {
   match operation {
-    HorizontalFlip | VerticalFlip | Transpose(_) | Crop(..) => true
+    HorizontalFlip |
+    VerticalFlip |
+    Transpose(_) |
+    Crop(..) |
+    CopyFrame |
+    NullFrame => true
     _ => false
   }
 }
@@ -211,6 +292,10 @@ fn video_transform_one(
   palette_size : Int32,
   operation : VideoTransform,
 ) -> TransformedVideoFrame raise VideoGeometryError {
+  match operation {
+    CopyFrame | NullFrame => return frame
+    _ => ()
+  }
   let (width, height, x, y) = match operation {
     Crop(width~, height~, x~, y~) => {
       let mut hshift = 0

@@ -19,6 +19,9 @@
 /// so the kernels sit in their linear regime (unit probes collapse
 /// into the output rounding and lose the basis shape); the scale
 /// cancels in c_p = dot*S/g.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct Av1EncItxBasis {
   tx : Int32
   n : Int32

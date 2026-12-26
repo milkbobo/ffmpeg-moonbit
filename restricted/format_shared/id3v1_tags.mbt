@@ -1,6 +1,7 @@
 // New for the audit.18 restricted package: ID3v1 tag reader and writer
 // following FFmpeg 9.0.3 `id3v1.c` (`get_string`/`parse_tag`) and
 // `mp3enc.c` (`id3v1_create_tag`).
+// Copyright (c) 2003 Fabrice Bellard
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

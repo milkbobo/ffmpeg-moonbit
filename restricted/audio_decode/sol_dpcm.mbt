@@ -1,6 +1,7 @@
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// Sierra SOL DPCM from FFmpeg 9.0.3 dpcm.c, LGPL-2.1-or-later.
+/// Copyright (c) 2003 The FFmpeg project
 let sol_dpcm_nibble_deltas : FixedArray[Int32] = [0, 1, 2, 3, 6, 10, 15, 21]
 
 ///|

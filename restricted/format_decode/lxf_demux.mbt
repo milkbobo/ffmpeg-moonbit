@@ -2,6 +2,7 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavformat/lxfdec.c`:
 /// Leitch / Harris VR native stream (LXF) broadcast container demuxer.
+/// Copyright (c) 2010 Tomas Härdin
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

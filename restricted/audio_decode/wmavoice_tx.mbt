@@ -5,6 +5,9 @@
 /// (the C codelets the reference picks with SIMD disabled): the power-of-two
 /// split-radix codelets `fft4/8/16/32/64_ns`, and the odd factors `fft5`,
 /// `fft7`, `fft9` plus the naive 13-point DFT.
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later. Every step is a float
 /// operation in the same order as the C. Complex values are kept as separate

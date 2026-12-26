@@ -3,6 +3,7 @@
 /// ADPCM block decoders ported from FFmpeg 9.0.3 `libavcodec/adpcm.c` and
 /// `adpcm_data.c`: IMA WAV, Microsoft ADPCM, Yamaha ADPCM, Dialogic OKI IMA,
 /// Creative Technology and IMA QuickTime.
+/// Copyright (c) 2001-2003 The FFmpeg project
 ///
 /// `AdpcmDecoder` keeps the per-channel predictor/step state across blocks
 /// (Yamaha, OKI and Creative carry it between blocks; IMA/MS re-initialize it from

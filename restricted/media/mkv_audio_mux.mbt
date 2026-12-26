@@ -3,6 +3,9 @@
 /// EBML helper in restricted/format_encode.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mkv_flac_codec_private(streaminfo : Bytes) -> Bytes {
   let out : Array[Byte] = []
   for b in b"fLaC" {

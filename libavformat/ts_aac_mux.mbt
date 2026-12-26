@@ -11,6 +11,9 @@
 ///   assert_eq(stream.streams()[0].codec_id, "aac_latm")
 /// }
 /// ```
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_ts_aac(
   self : DecodedAudio,
   latm~ : Bool = false,

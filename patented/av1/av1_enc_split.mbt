@@ -20,6 +20,9 @@
 /// SADs beat the whole-SB SAD by more than `margin` (strictly; ties keep
 /// NONE). Exposed standalone so the decision rule is testable without a
 /// full encode.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_split_decide(
   sad64 : Int64,
   sad32 : Array[Int64],

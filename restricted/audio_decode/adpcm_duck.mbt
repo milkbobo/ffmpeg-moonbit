@@ -2,6 +2,7 @@
 ///|
 /// Duck IMA DK3/DK4 framing and expansion from FFmpeg's LGPL-2.1-or-later
 /// libavcodec/adpcm.c.
+/// Copyright (c) 2001-2003 The FFmpeg project
 ///
 /// Count the PCM samples per channel in one Duck IMA DK3 or DK4 block.
 ///

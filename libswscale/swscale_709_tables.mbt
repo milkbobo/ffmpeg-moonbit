@@ -6,6 +6,9 @@
 /// derivation (224/255 scaling), everything else matches.
 
 ///|
+///
+/// Copyright (C) 2009 Konstantin Shishkov
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub let official_709_y_table : FixedArray[Int32] = FixedArray::from_array([
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

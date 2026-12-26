@@ -2,6 +2,9 @@
 ///|
 /// `2^(k/6) * 1024` for k = 0..5: shared rate-control QP jump helper used by
 /// both H.264 and HEVC encoders.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub let h264_rc_pow2_sixth : FixedArray[Int32] = [
   1024, 1149, 1290, 1448, 1625, 1825,
 ]

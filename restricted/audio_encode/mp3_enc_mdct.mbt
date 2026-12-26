@@ -1,6 +1,8 @@
 // Moved to the restricted image_encode package on 2026-12-08.
 /// MoonBit port of shine 3.1.1 `l3mdct.c`: the 36-point MDCT of the
 /// polyphase subband samples plus the aliasing-reduction butterfly.
+/// Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors
+/// Shine 3.1.1 is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// Table B.9 aliasing-reduction coefficients, computed exactly like the C

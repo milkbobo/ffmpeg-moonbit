@@ -7,6 +7,9 @@
 /// not retained.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mp4_remux_tracks(movie : Mp4Movie) -> Result[(Int32, Int32), String] {
   if movie.tracks.length() != 2 {
     return Err(

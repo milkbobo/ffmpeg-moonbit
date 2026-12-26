@@ -5,6 +5,7 @@
 /// the same sync scanner as the ATRAC3 path and reassembles video frames
 /// using FFmpeg's `rm_assemble_video_frame` slice layout. Frames are decoded
 /// with the restricted RV10/RV20 decoder.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
 
 ///|
 priv struct RmVideoInfo {

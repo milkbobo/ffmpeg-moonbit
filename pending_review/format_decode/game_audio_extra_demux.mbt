@@ -4,6 +4,9 @@
 /// - `libavformat/svs.c`    (Square Enix SVS: `SVS\0`, `adpcm_psx`)
 /// - `libavformat/boadec.c` (Black Ops Audio: `adpcm_ms`)
 /// - `libavformat/sdxdec.c` (Sample Dump eXchange: `SDX:`, unsigned LE PCM)
+/// Copyright (c) 2013 Michael Niedermayer
+/// Copyright (c) 2017 Paul B Mahol
+/// Copyright (c) 2020 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

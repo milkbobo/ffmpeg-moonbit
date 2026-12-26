@@ -7,6 +7,9 @@
 ///|
 /// A complete DASH package. `files` contains the MPD, initialization segments
 /// and numbered media segments, all relative to one output directory.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct DashPackage {
   mpd_uri : String
   files : Array[(String, Bytes)]

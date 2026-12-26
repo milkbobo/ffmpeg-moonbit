@@ -2,6 +2,7 @@
 ///|
 /// TTA (The Lossless True Audio) decoder, ported from FFmpeg 9.0.3
 /// `libavcodec/tta.c`, `ttadata.c` and `ttadsp.c`.
+/// Copyright (c) 2006 Alex Beregszaszi
 ///
 /// `ff_tta_decode` takes a complete native TTA file (`TTA1` header, seek
 /// table and frames) and returns interleaved PCM in FFmpeg's output form:

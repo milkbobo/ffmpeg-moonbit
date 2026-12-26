@@ -3,6 +3,9 @@
 // decoder and the encoder alike.
 
 ///|
+///
+/// Copyright (c) 2018 James Almer <jamrial@gmail.com>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub struct Av1SequenceParameters {
   mut profile : Int32
   /// `seq_level_idx[0]`.

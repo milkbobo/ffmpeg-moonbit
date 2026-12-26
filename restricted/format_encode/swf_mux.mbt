@@ -1,6 +1,8 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 ///|
 /// Flash SWF audio-only muxer ported from FFmpeg 9.0.3 `libavformat/swfenc.c`.
+/// Copyright (c) 2000 Fabrice Bellard
+/// Copyright (c) 2003 Tinic Uro
 ///
 /// Writes uncompressed `FWS` (v4 for `swf`, v9 with `FileAttributes` for
 /// `avm2`) containing `SoundStreamHead2` + per-packet `SoundStreamBlock` +

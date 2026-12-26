@@ -1,6 +1,7 @@
 ///|
 /// QOI (Quite OK Image format) encoder: `qoienc.c`
 /// of libavcodec. RGB and RGBA pictures.
+/// Upstream libavcodec/qoienc.c carries no copyright line (LGPL-2.1-or-later only).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

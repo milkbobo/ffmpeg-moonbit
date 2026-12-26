@@ -1,6 +1,10 @@
 // Moved to patented/video_decode on 2026-12-08.
 ///|
 /// `mode_conv[mode][have_left][have_top]` from `check_intra_mode`. */
+///
+/// Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (C) 2013 Clément Bœsch <u pkh me>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn vp9_mode_conv(mode : Int32, have_left : Bool, have_top : Int32) -> Int32 {
   let t = have_top != 0
   match mode {

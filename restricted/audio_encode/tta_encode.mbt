@@ -1,6 +1,7 @@
 // Moved to the restricted audio_encode package on 2026-12-08.
 ///|
 /// Adaptive Rice encoder from FFmpeg 9.0.3 `ttaenc.c` (LGPL-2.1-or-later).
+/// Upstream libavcodec/ttaenc.c carries no copyright line (LGPL-2.1-or-later only).
 fn tta_write_residual(
   writer : VorbisBitWriter,
   rice : TtaRice,

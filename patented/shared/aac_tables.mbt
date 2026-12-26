@@ -6,6 +6,9 @@
 /// value/index tables) plus faithful re-implementations of the
 /// runtime table generators `ff_aac_pow2sf_tab` (aactab.c) and
 /// `ff_cbrt_tab` (cbrt_tablegen.h, float32(n^(4/3))). Do not edit.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
 /// Original FFmpeg code is LGPL-2.1-or-later.
 pub let aac_scalefactor_code : Array[UInt32] = [
   262120, 262118, 262119, 262117, 524277, 524273, 524269, 524278, 524270, 524271,

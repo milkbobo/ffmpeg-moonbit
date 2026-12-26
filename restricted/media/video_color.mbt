@@ -1,5 +1,6 @@
 // Color parsing from FFmpeg libavutil/parseutils.c (av_parse_color and
 // color_table) at N-78313. Licensed under LGPL-2.1-or-later.
+// Upstream libavutil/parseutils.c carries no copyright line (LGPL-2.1-or-later only).
 // See COPYING.LGPLv2.1. Distributed WITHOUT ANY WARRANTY, including the
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 

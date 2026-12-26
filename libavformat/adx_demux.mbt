@@ -6,6 +6,9 @@
 ///|
 /// Encode mono or stereo as unencrypted CRI ADX v3. The last audio block
 /// is padded with silence, followed by the standard terminal block.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_adx(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels == 1 || self.channels == 2 else {
     raise UnsupportedCodec("ADX export requires mono or stereo")

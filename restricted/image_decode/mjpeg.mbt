@@ -6,6 +6,9 @@
 /// `decode_block_refinement`, `mjpeg_decode_scan`,
 /// `mjpeg_decode_scan_progressive_ac`, `mjpeg_idct_scan_progressive_ac`),
 /// using the existing Simple-C IDCT (`@shared.ff_simple_idct_put_int16_8bit`).
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2003 Alex Beregszaszi
+/// Copyright (c) 2003-2004 Michael Niedermayer
 ///
 /// Original FFmpeg code is LGPL
 // Moved to the restricted decoder package on 2026-12-08.-2.1-or-later; this port keeps the same license.

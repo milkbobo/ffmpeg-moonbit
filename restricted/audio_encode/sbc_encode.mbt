@@ -4,6 +4,13 @@
 /// `sbc.c` (LGPL-2.1-or-later). Only the portable C analysis filter is
 /// ported; FFmpeg's checkasm requires its SSE2 variant to match this code
 /// bit for bit, so encoded frames equal the x86 build's.
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
+/// Copyright (C) 2012-2013 Intel Corporation
+/// Copyright (C) 2008-2010 Nokia Corporation
+/// Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>
+/// Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>
+/// Copyright (C) 2005-2008 Brad Midgley <bmidgley@xmission.com>
+/// Copyright (C) 2005-2006 Brad Midgley <bmidgley@xmission.com>
 pub struct SbcEncoder {
   msbc : Bool
   frequency : Int32

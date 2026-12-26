@@ -8,6 +8,9 @@
 /// Decode every video frame of a Beam Software SIFF VBV1 file. Returns the
 /// summary (`format`, `codec`, `width`, `height`, `pixel_format`,
 /// `frame_count`) and packed RGB24 frames. Sound-only SIFF files are rejected.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn siff_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let demux = require(@format_decode.av_siff_open(data))
   guard !demux.is_sound_only else {

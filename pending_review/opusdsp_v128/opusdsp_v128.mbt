@@ -4,6 +4,7 @@
 /// (`libavcodec/opus/dsp.c`: `opus_postfilter`, plus the 60-sample CELT
 /// `vector_fmul_window` overlap), against `libavcodec/x86/opusdsp.asm`
 /// (SSE / FMA3) and `libavutil/x86/float_dsp.asm`.
+/// Copyright 2006 Loren Merritt
 ///
 /// The scalar port is `opus_celt_filter_stationary` and `opus_celt_overlap`
 /// in `libavcodec/opus_celt_synthesis.mbt`. Both preserve the exact unfused

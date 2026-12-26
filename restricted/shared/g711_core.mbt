@@ -2,6 +2,7 @@
 ///|
 /// G.711 A-law / µ-law conversion primitives, ported from `alaw2linear` /
 /// `ulaw2linear` in FFmpeg's `libavcodec/pcm_tablegen.h`.
+/// Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
 /// Shared by both `audio_decode` and `audio_encode` so the two directions
 /// remain mutually independent.
 ///

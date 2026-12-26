@@ -3,6 +3,11 @@
 /// Siren envelope, rate-control and vector entropy decoding.
 
 ///|
+///
+/// Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>
+/// Copyright (c) 2018 Paul B Mahol
+/// Copyright (c) 2019 Lynne <dev@lynne.ee>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn SirenDecoder::decode_envelope(self : SirenDecoder) -> Result[Unit, String] {
   let mut power = self.gb.read(5).reinterpret_as_int() - self.esf_adjustment
   power = power.clamp(min=-24, max=39)

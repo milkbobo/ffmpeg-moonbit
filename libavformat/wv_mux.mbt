@@ -5,6 +5,9 @@
 ///|
 /// Encode `DecodedAudio` as a lossless `.wv` file (16- or 24-bit integer PCM)
 /// with optional APEv2 metadata.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_wv(
   self : DecodedAudio,
   bits~ : Int32 = 16,

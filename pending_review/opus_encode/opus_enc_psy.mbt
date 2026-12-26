@@ -5,6 +5,8 @@
 /// frame-size grouping. The Bessel filter coefficients are the dumped
 /// outputs of `bessel_init` (they involve `tanf`); every runtime operation is
 /// plain float math.
+// Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// One analysis step (`OpusPsyStep`).

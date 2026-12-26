@@ -10,6 +10,10 @@
 /// normalization differs by +/-1 on a handful of pixels; that dual
 /// official path is documented, and this port follows the C scalar
 /// semantics (§323 precedent).
+/// Copyright (C) 2001-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2001-2011 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2024 Niklas Haas
+/// Copyright (C) 2001-2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later (GNU GPL-2.0-or-later for
 /// the scale kernels); this port keeps the same license.

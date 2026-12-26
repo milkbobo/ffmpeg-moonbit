@@ -28,6 +28,9 @@
 /// The causal CRF controller: the baseline QP plus the running mean of the
 /// temporal-complexity samples (display positions 1..i; position 0
 /// contributes no sample and codes at `base`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct HevcCrf {
   base : Int32
   mut sum : Int64

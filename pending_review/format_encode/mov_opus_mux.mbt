@@ -5,10 +5,17 @@
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 // Distributed WITHOUT ANY WARRANTY.
+// Ported from FFmpeg n9.0.3: libavformat/movenc.c.
+// Copyright (c) 2003 Thomas Raivio
+// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 
 ///|
 /// Initialization segment for an Opus track (`Opus`/`dOps`).  The media
 /// timescale is normally 48000, the Opus decoder rate.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn fmp4_opus_init_segment(
   channels : Int32,
   pre_skip : Int32,

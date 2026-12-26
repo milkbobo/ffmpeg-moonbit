@@ -19,6 +19,9 @@
 /// (the Ogg demuxer folds granule walk-back and pre-skip in), so the offset
 /// is zero everywhere today - it stays in the signature for containers
 /// that need a shift (e.g. MP4 edit lists applied at the demux layer).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn MediaFile::stream_timebase(
   self : MediaFile,
   index : Int32,

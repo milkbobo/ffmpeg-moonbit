@@ -4,6 +4,9 @@
 /// `aacenctab.h:104-131`: bits to code one codebook run value (the section
 /// length), with the long-window 5-bit escape ladder 5 -> 10 -> 15 and the
 /// short-window 3 -> 6 -> 9.
+/// Copyright (C) 2008-2009 Konstantin Shishkov
+/// Copyright (C) 2008 Konstantin Shishkov
+/// Copyright (c) 2015 Rostislav Pehlivanov ( atomnuker gmail com )
 let aac_trellis_run_bits_long : Array[Int32] = [
   5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
   5, 5, 5, 5, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,

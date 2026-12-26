@@ -13,6 +13,9 @@
 /// Encode a per-superblock ME + full-residual 4:2:0 inter frame OBU:
 /// returns the OBU plus the expected Y/U/V planes (raster, plane
 /// strides = w/cw) the decoder must realize pixel-for-pixel.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_write_me_res420_inter_frame_obu(
   seq : Av1SequenceParameters,
   refs : Av1RefmvsReferenceStore,

@@ -9,6 +9,9 @@
 /// unused one stays empty (`uri == ""`) or `-1`. The track actually playing
 /// (`StreamingMedia`'s audio sub-session, `SubtitleTrack`'s cues) is a separate
 /// type for the same reason.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct Rendition {
   language : String
   name : String

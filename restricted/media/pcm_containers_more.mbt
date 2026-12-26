@@ -5,6 +5,9 @@
 /// bridge; encoding uses the reviewed format_encode headers.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn pm_track_payload(
   data : Bytes,
   track : @format_shared.RawAudioTrack,

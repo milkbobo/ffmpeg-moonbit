@@ -2,6 +2,10 @@
 ///|
 /// PCM sample reconstruction and filter protection, ported from FFmpeg
 /// 9.0.2 hevcdec.c hls_pcm_sample/set_deblocking_bypass and dsp_template.c.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2012 - 2013 Wassim Hamidouche
 /// Original FFmpeg code is LGPL-2.1-or-later.
 fn HevcIntraDecoder::pcm_sample(
   self : HevcIntraDecoder,

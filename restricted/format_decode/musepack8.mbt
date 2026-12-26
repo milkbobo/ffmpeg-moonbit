@@ -3,6 +3,7 @@
 
 ///|
 /// SV8 chunk framing follows FFmpeg libavformat/mpc8.c (LGPL-2.1-or-later).
+/// Copyright (c) 2007 Konstantin Shishkov
 pub struct Mpc8Demux {
   priv data : Bytes
   priv spans : Array[(Int32, Int32)]

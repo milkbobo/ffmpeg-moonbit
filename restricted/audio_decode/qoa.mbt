@@ -1,6 +1,7 @@
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// Frame parameters and LMS synthesis for QOA, following FFmpeg qoadec.c.
+/// Upstream libavcodec/qoadec.c carries no copyright line (LGPL-2.1-or-later only).
 /// LGPL-2.1-or-later.
 pub struct QoaHeader {
   channels : Int32

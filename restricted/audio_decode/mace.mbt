@@ -2,6 +2,7 @@
 ///|
 /// Macintosh Audio Compression/Expansion decoder, ported from FFmpeg
 /// libavcodec/mace.c by Laszlo Torok, adapted by Francois Revol.
+/// Copyright (c) 2002 Laszlo Torok <torokl@alpha.dfmk.hu>
 /// LGPL-2.1-or-later.
 priv struct MaceChannel {
   mut index : Int32

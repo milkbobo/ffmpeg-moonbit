@@ -5,6 +5,8 @@
 
 ///|
 /// Loki SMJPEG audio framing from FFmpeg 9.0.3 smjpegdec.c and smjpegenc.c.
+/// Copyright (c) 2011 Paul B Mahol
+/// Copyright (c) 2012 Paul B Mahol
 /// LGPL-2.1-or-later. The file signature lives in `pending_review/shared`
 /// because the muxer is in the write package.
 

@@ -1,5 +1,6 @@
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 NUT container muxer (`libavformat/nutenc.c`).
+/// Copyright (c) 2004-2007 Michael Niedermayer
 ///
 /// Supports single- and multi-stream audio muxing with standard NUT v3 framing:
 /// ID string, MAIN / STREAM / INFO headers, periodic SYNCPOINT packets,

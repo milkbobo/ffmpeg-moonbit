@@ -5,6 +5,9 @@
 ///|
 /// Write Simon & Schuster KVAG, or Rayman 2 APM with apm=true.
 /// Both formats preserve the decoded mono or stereo track's sample rate.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_ima_game(
   self : DecodedAudio,
   apm~ : Bool = false,

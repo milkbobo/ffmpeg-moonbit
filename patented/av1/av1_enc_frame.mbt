@@ -8,6 +8,7 @@
 /// and integer-MV selectors (2/2). The frame OBU is OBU_FRAME (type 6):
 /// uncompressed header, byte-aligned, then the tile group (one tile —
 /// no tg bits, no size prefix for the last tile).
+/// Copyright (c) 2018 James Almer <jamrial@gmail.com>
 
 ///|
 /// The writer-facing key-frame configuration.

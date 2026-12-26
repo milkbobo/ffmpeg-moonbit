@@ -7,6 +7,9 @@
 /// the input rate, which must be 16, 32, 44.1 or 48 kHz; mSBC resamples to
 /// 16 kHz. Only whole frames are written, as FFmpeg does, so an incomplete
 /// final frame is dropped.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_sbc(
   self : DecodedAudio,
   msbc~ : Bool = false,

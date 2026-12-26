@@ -21,6 +21,9 @@
 /// `quant4_scale` value-for-value) - NOT round(2^17/dequant_init): the
 /// mixed/odd classes carry the odd-row norm corrections (MF*init is
 /// 2^17 x {1, 0.8, 0.64} by class), which that round-trip misses.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 let h264_enc_mf : FixedArray[FixedArray[Int32]] = [
   [13107, 8066, 5243],
   [11916, 7496, 4664],

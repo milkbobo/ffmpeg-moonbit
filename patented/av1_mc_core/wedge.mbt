@@ -4,6 +4,9 @@
 /// package load exactly as dav1d's one-time initializer does. Layout index is
 /// 0 = 4:4:4, 1 = 4:2:2, 2 = 4:2:0; `bs` is the dav1d `enum BlockSize` value
 /// (only BS_32x32..BS_8x8 wedge sizes carry masks).
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 
 ///|
 /// dav1d `enum WedgeDirectionType`.

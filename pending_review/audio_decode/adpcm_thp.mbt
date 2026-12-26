@@ -3,6 +3,7 @@
 /// Nintendo THP / DSP ADPCM decoder and planar s16le PCM helper ported from
 /// FFmpeg 9.0.3 `libavcodec/adpcm.c` (`AV_CODEC_ID_ADPCM_THP` and
 /// `AV_CODEC_ID_ADPCM_THP_LE`).
+/// Copyright (c) 2001-2003 The FFmpeg project
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

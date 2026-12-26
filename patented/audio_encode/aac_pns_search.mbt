@@ -5,6 +5,9 @@
 /// `w += group_len[w]` groups. Runs *after* the twoloop search: it decides
 /// which bands are cheaper to send as noise (`NOISE_BT = 13`) than as
 /// quantised spectrum.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (C) 2008-2009 Konstantin Shishkov
 ///
 /// Six gates, all from the psy band records plus the twoloop result:
 ///   1. above `NOISE_LOW_LIMIT` (4 kHz) and below the bandwidth cutoff;

@@ -5,6 +5,7 @@
 /// - `libavformat/vpk.c`  (Sony PS2 VPK: `VPK `)
 /// - `libavformat/svag.c` (Konami PS2 SVAG: `Svag`)
 /// - `libavformat/xvag.c` (Sony PS3 XVAG: `XVAG`/`fmat`, PSX ADPCM & MP3)
+/// Copyright (c) 2015 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

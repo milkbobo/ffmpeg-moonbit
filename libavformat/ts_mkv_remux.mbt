@@ -10,6 +10,9 @@
 /// removed so the Matroska timeline starts at zero.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct TsMkvAudio {
   codec_id : String
   sample_rate : Int32

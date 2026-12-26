@@ -5,6 +5,8 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/mpegaudiodecheader.c` and the
 /// tables of `libavcodec/mpegaudiotabs.h`.
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// copyright (c) 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

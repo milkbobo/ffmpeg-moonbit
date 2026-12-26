@@ -6,6 +6,10 @@
 /// bypass). Tile and
 /// slice boundaries are unfiltered unless their respective across-edge flags
 /// are set.
+/// Copyright (C) 2024 Nuo Mi
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2013 Seppo Tomperi
+/// Copyright (C) 2013 Wassim Hamidouche
 /// `beta`/`tc` are scaled by `bit_depth - 8` like the bit-depth-specific C
 /// DSP templates, and are looked up per CTB so slices may carry different
 /// deblocking offsets.

@@ -3,6 +3,11 @@
 /// dav1d `src/x86/loopfilter.asm`) and AV1 inverse transforms (DC-only,
 /// row shift/clip, residual add, 4x4 WHT_WHT, and 4-column-parallel 1D
 /// DCT4 / DCT8 / ADST4 / Identity, against dav1d `src/x86/itx.asm`).
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// Copyright © 2018-2019, VideoLAN and dav1d authors
+/// Copyright © 2018-2019, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 ///
 /// Bit-exact against `libavcodec/av1_lf.mbt` and `libavcodec/av1_itx.mbt`.
 /// Gated to `native`/`wasm`.

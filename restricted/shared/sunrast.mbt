@@ -3,6 +3,8 @@
 /// FFmpeg libavcodec `sunrast.c` and `sunrastenc.c` are
 /// LGPL-2.1-or-later; this port keeps the same license, distributed
 /// without warranty. See LICENSE.md.
+/// Copyright (c) 2007, 2008 Ivo van Poorten
+/// Copyright (c) 2012 Aneesh Dogra (lionaneesh) <lionaneesh@gmail.com>
 /// Moved to the restricted common package on 2026-12-08.
 
 ///|

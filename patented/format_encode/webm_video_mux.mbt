@@ -6,6 +6,7 @@
 /// the same level-boundary Void padding.  The EBML DocType defaults to
 /// "webm" and can be switched to "matroska" for standalone .mkv output
 /// (same CodecID, as written by FFmpeg `matroskaenc.c`).
+/// Copyright (c) 2007 David Conrad
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

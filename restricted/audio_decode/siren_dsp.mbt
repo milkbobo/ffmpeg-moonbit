@@ -3,6 +3,10 @@
 /// Siren MLT synthesis. The inverse MDCT is evaluated directly with double
 /// accumulation and f32 storage; the overlap window follows the C operation
 /// order. The FATE sample differs from FFmpeg by at most 1 s16 LSB.
+/// Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>
+/// Copyright (c) 2018 Paul B Mahol
+/// Copyright (c) 2019 Lynne <dev@lynne.ee>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 fn SirenDecoder::synthesize(self : SirenDecoder) -> Array[Double] {

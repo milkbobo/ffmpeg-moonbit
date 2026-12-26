@@ -1,6 +1,7 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// Slice-local neighbour availability (FFmpeg h264_mvpred.h fill_decode_caches).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later. Reconstruction shares planes, syntax never crosses slices.
 fn h264_same_slice(ctx : H264DecCtx, index : Int32) -> Bool {
   index >= 0 &&

@@ -4,6 +4,10 @@
 /// `libavcodec/hevc/hevcdec.c` (`hls_coding_quadtree`, `hls_coding_unit`,
 /// `hls_transform_tree`, `hls_transform_unit`) and
 /// `libavcodec/hevc/pred_template.c`.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2012 - 2013 Wassim Hamidouche
 ///
 /// Supported: 8/10/12-bit monochrome/4:2:0/4:2:2/4:4:4, one slice per picture,
 /// all-intra deblocking and SAO, PCM, transquant bypass, transform skip and

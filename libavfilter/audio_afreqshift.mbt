@@ -1,5 +1,7 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_afreqshift.c,
 // which also registers aphaseshift.
+// Copyright (c) Paul B Mahol
+// Copyright (c) Laurent de Soras, 2005
 // MoonBit port by the project contributors, 2026-12-12: shift the spectrum
 // through a Hilbert pair of all-pass cascades, in the single precision of
 // the upstream float path or in double precision on request. The all-pass

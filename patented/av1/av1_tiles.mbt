@@ -2,6 +2,7 @@
 ///|
 /// Tile payload extraction following FFmpeg 9.0.3 av1dec.c get_tiles_info
 /// and cbs_av1_syntax_template.c tile_group_obu. LGPL-2.1-or-later.
+/// Upstream libavcodec/av1dec.c, libavcodec/cbs_av1_syntax_template.c carry no copyright line (LGPL-2.1-or-later only).
 /// This prepares bounded entropy payloads; AV1 pixel decoding is not included.
 pub struct Av1Tile {
   index : Int32

@@ -2,6 +2,10 @@
 // forward MDCT from the root libavcodec wma_encode.mbt; the restricted
 // Vorbis encoder uses it today, WMA encode will switch to it when it moves
 // in a later batch).
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// `ff_tx_mdct_naive_fwd` (scale 1): `X[i] = sum_{j<2N} x[j] *

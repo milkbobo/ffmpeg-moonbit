@@ -1,3 +1,9 @@
+// Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavformat/mp3dec.c.
+// Copyright (c) 2003 Fabrice Bellard
+// Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Distributed WITHOUT ANY WARRANTY, including the implied warranties of
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
+
 ///|
 fn playback_open_mpeg_audio(
   data : Bytes,

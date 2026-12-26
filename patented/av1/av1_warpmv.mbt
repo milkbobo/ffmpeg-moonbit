@@ -3,6 +3,9 @@
 /// Warp affine motion derivation: port of dav1d 1.5.1 `src/warpmv.c`
 /// (`dav1d_find_affine_int`, `dav1d_get_shear_params`,
 /// `dav1d_set_affine_mv2d`) plus `derive_warpmv` from `src/decode.c`.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 /// Matrices use dav1d's 16.16 fixed point; shear parameters are the
 /// `u.p.alpha/beta/gamma/delta` projection values.
 

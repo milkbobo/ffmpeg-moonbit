@@ -3,6 +3,9 @@
 /// FFmpeg libavcodec `tiff.c`, `tiffenc.c` and `lzw.c` are
 /// LGPL-2.1-or-later; this port keeps the same license, distributed
 /// without warranty. See LICENSE.md.
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2006 Konstantin Shishkov
+/// Copyright (c) 2007 Bartlomiej Wolowiec
 /// Moved to the restricted common package on 2026-12-08.
 
 ///|

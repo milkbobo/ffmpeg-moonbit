@@ -4,6 +4,8 @@
 /// `libavcodec/mpeg4videodec.c` (`gmc1_motion`, `gmc_motion`, `get_amv`,
 /// `mpeg4_decode_sprite_trajectory`) and `libavcodec/mpeg4videodsp.c`
 /// (`ff_gmc_c`, `ff_gmc1_c`).
+/// Copyright (c) 2000,2001 Fabrice Bellard
+/// Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later. Ported on 2026-12-24.
 

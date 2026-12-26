@@ -1,6 +1,9 @@
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// Microsoft Siren14/16 decoder, ported from FFmpeg 9.0.3 `siren.c`.
+/// Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>
+/// Copyright (c) 2018 Paul B Mahol
+/// Copyright (c) 2019 Lynne <dev@lynne.ee>
 /// Original FFmpeg code is LGPL-2.1-or-later.
 
 ///|

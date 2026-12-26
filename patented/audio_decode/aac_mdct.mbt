@@ -3,6 +3,12 @@
 /// MoonBit port of the AAC IMDCT and windowing half of FFmpeg 9.0.3
 /// `libavcodec/aac/aacdec_dsp_template.c` (`imdct_and_windowing`) plus the
 /// raw_data_block / SCE/CPE/LFE element framing of `aacdec.c`.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>
+/// Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>
+/// Copyright (c) 2013
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

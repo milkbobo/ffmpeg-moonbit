@@ -4,6 +4,9 @@
 /// ported bit for bit from FFmpeg 9.0.3 `libavutil/tx_template.c` and the
 /// codelet selection of `tx.c` with SIMD disabled (the reference `ffmpeg`
 /// run with `-cpuflags 0` picks exactly these C codelets):
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 ///
 /// - RDFT 128 forward/inverse: `rdft_r2c` / `rdft_c2r` around `fft` (a
 ///   gather map and `fft64_ns`, see `wmavoice_tx.mbt`);

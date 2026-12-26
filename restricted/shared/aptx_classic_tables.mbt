@@ -2,6 +2,7 @@
 ///|
 /// aptX / aptX HD quantization tables and QMF coefficients, extracted
 /// verbatim from FFmpeg 9.0.3 `libavcodec/aptx.c` and `aptx.h`.
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
 
 ///|
 pub let aptx_quantize_intervals_LF : FixedArray[Int32] = [

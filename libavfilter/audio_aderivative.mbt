@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_aderivative.c.
+// Upstream libavfilter/af_aderivative.c carries no copyright line (LGPL-2.1-or-later only).
 // MoonBit port by the project contributors, 2026-12-12: differentiate or
 // integrate a complete planar PCM buffer, carrying the one previous sample
 // per channel the upstream keeps across frames.

@@ -4,6 +4,9 @@
 /// float samples per channel and the rate is fixed at 44100 Hz.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn aea_planes_to_wav(
   planes : Array[Array[Double]],
   frames_out : Int,

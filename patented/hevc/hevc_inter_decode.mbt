@@ -5,6 +5,12 @@
 /// FFmpeg 9.0.3 `libavcodec/hevc/hevcdec.c` (`hls_prediction_unit` MC calls,
 /// `hevc_frame_start`, `ff_hevc_deblocking_boundary_strengths` from
 /// `filter.c`, `boundary_strength`) and `libavcodec/hevc/refs.c`.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2013 Seppo Tomperi
+/// Copyright (C) 2013 Wassim Hamidouche
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2012 - 2013 Wassim Hamidouche
 ///
 /// Supported: 8/10/12-bit monochrome/4:2:0/4:2:2/4:4:4, single- and multi-slice pictures with WPP
 /// and/or uniform/non-uniform tiles, closed-GOP streams whose reference

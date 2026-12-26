@@ -1,5 +1,8 @@
 ///|
 /// Split ADTS-framed AAC bytes from a TS PES payload into access units.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn remux_ts_aac_units(payload : Bytes) -> Result[Array[Bytes], String] {
   let units : Array[Bytes] = []
   let mut pos = 0

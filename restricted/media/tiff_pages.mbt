@@ -7,6 +7,9 @@
 /// `page_count` and a `pages` array of `{ width, height, pixel_format }`
 /// records, plus one raw pixel buffer per page using the same layout as the
 /// single-image `decode` (indexed formats append their palette).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn tiff_decode_pages(data : Bytes) -> (Json, Array[Bytes]) raise {
   let images = require(@image.av_tiff_decode_pages(data))
   guard !images.is_empty() else {

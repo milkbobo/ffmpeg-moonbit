@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ts_truehd_major_sync(data : Bytes, pos : Int32) -> Bool {
   data.length() - pos >= 8 && data[pos + 4:pos + 8] == b"\xf8\x72\x6f\xba"[:]
 }

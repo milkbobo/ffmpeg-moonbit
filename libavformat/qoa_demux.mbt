@@ -4,6 +4,9 @@
 
 ///|
 /// Encode a QOA file at the decoded track's sample rate and channel count.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_qoa(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels >= 1 && self.channels <= 8 else {
     raise UnsupportedCodec("QOA export supports up to eight channels")

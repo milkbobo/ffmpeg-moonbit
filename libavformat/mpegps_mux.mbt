@@ -1,6 +1,7 @@
 ///|
 /// Export `DecodedAudio` as a DVD VOB / MPEG-2 Program Stream containing
 /// 16-bit or 24-bit DVD LPCM (`pcm_dvd`, 48/96/44.1/32 kHz, 1–8 channels).
+/// Copyright (c) 2013 Christian Schmidt
 pub fn DecodedAudio::to_mpegps_lpcm(
   self : DecodedAudio,
   bits~ : Int32 = 16,

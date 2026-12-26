@@ -1,6 +1,9 @@
 ///|
 /// Preserve the `libavcodec` public surface for patented audio and decode-only
 /// video packages (`patented/{shared,audio_decode,audio_encode,video_decode}`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @patented_shared {
   type AacAdtsHeaderInfo,
   type AacAudioSpecificConfig,

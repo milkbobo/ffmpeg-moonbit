@@ -7,10 +7,17 @@
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.
+// Ported from FFmpeg n9.0.3: libavformat/cafenc.c, libavformat/mpegtsenc.c, libavformat/rmenc.c.
+// Copyright (c) 2011 Carl Eugen Hoyos
+// Copyright (c) 2003 Fabrice Bellard
+// Copyright (c) 2000, 2001 Fabrice Bellard
 
 ///|
 /// Wrap contiguous AC-3 syncframes in CAF. Optional priming and valid frame
 /// counts describe the PCM samples to skip before and after presentation.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av_caf_mux_ac3(
   data : Bytes,
   priming~ : Int32 = 0,

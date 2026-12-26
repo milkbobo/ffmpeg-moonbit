@@ -1,5 +1,7 @@
 ///|
 /// SIMD (`@v128`) accelerated `av_strnstr` from `libavutil/avstring.c`.
+/// Copyright (c) 2000, 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2007 Mans Rullgard
 ///
 /// FFmpeg's `av_strnstr` is a byte (here: character) scan; the vectorised form
 /// is the usual "memchr the first needle character, then verify" strategy:

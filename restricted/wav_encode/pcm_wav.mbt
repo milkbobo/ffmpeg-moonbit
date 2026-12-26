@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn pcm_write_le(out : Array[Byte], value : Int64, bytes : Int32) -> Unit {
   for i in 0..<bytes {
     out.push((value >> (i * 8)).to_byte())

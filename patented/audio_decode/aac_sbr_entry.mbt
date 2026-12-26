@@ -4,6 +4,12 @@
 /// `aacdec.c` `decode_extension_payload` gating (EXT_SBR_DATA /
 /// EXT_SBR_DATA_CRC) and the `ff_aac_sbr_apply` per-element pass of
 /// `spectral_to_sample`. LGPL-2.1-or-later.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>
+/// Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>
+/// Copyright (c) 2013
 
 ///|
 /// Extension payload ids inside TYPE_FIL (`extension_type`).

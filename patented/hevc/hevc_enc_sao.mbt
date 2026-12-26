@@ -29,6 +29,9 @@
 ///|
 /// Band-offset magnitude cap for the active bit depth: `(1 << (bd - 5)) - 1`
 /// (7 for 8-bit), the same cap the CABAC syntax enforces.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn hevc_enc_sao_offset_cap(bd : Int32) -> Int32 {
   (1 << ((if bd < 10 { bd } else { 10 }) - 5)) - 1
 }

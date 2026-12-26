@@ -1,5 +1,6 @@
 ///|
 /// TIFF image decoder: the strip-organized part of `tiff.c` of libavcodec.
+/// Copyright (c) 2006 Konstantin Shishkov
 /// Uncompressed, PackBits, LZW and Deflate strips, horizontal differencing
 /// (predictor 2), palettes, gray, RGB, CMYK, YA, planar GBR and the subsampled
 /// YCbCr layouts. Tiled images, fax, LZMA, embedded JPEG, Bayer patterns,

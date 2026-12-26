@@ -1,6 +1,9 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// Sum squared sample errors without truncating high-depth macroblock costs.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 #cfg(any(target="native", target="wasm"))
 fn h264_enc_plane_ssd(
   src : Array[Int32],

@@ -1,5 +1,8 @@
 ///|
 /// Select the game-specific or general ADPCM implementation.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn adpcm_decoder_new(
   codec : String,
   channels : Int32,

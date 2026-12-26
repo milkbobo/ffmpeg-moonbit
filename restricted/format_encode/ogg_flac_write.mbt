@@ -3,6 +3,8 @@
 // size, read by the shared FLAC header parser, with
 // continuation pages for large frames. The demuxer lives in
 // `restricted/format_decode`; page writing is shared from `ogg_write.mbt`.
+/// Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

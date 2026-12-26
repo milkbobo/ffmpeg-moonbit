@@ -8,6 +8,7 @@
 /// (same CodecID and av1C private data).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2007 David Conrad
 
 ///|
 pub(all) struct WebmAv1Muxer {

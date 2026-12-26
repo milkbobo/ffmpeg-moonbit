@@ -1,3 +1,40 @@
+// Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavformat/aiffdec.c, libavformat/amr.c, libavformat/asfdec_f.c, libavformat/au.c, libavformat/cafdec.c, libavformat/flacdec.c, libavformat/img2dec.c, libavformat/mp3dec.c, libavformat/oggdec.c, libavformat/rawdec.c.
+// Copyright (c) 2006 Patrick Guimond
+// Copyright (c) 2001 FFmpeg project
+// Copyright (c) 2000, 2001 Fabrice Bellard
+// Copyright (c) 2001 Fabrice Bellard
+// Copyright (c) 2007 Justin Ruggles
+// Copyright (c) 2009 Peter Ross
+// Copyright (c) 2000, 2001, 2002 Fabrice Bellard
+// Copyright (c) 2004 Michael Niedermayer
+// Copyright (c) 2003 Fabrice Bellard
+// Copyright (C) 2005 Michael Ahlberg, Måns Rullgård
+// Copyright (c) 2005 Alex Beregszaszi
+// Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Distributed WITHOUT ANY WARRANTY, including the implied warranties of
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
+//
+// The Ogg demuxer code (`ogg_probe` from libavformat/oggdec.c) is MIT licensed:
+// Copyright (C) 2005  Michael Ahlberg, Måns Rullgård
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+// THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
 ///|
 using @patented_format_decode { probe_amr }
 
@@ -10,6 +47,8 @@ using @patented_format_decode { probe_amr }
 /// The AC-3 / E-AC-3 probes live in `pending_review/format_decode`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// The `ogg_probe` portion from `oggdec.c` is MIT licensed (see the notice at
+/// the top of this file).
 
 // ---------------------------------------------------------------------------
 // AIFF / AU / CAF / ASF / AMR

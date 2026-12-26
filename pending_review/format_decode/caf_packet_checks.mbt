@@ -1,5 +1,8 @@
 ///|
 /// Check one CAF AC-3 packet and return its consistent channel mask.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn caf_ac3_packet_mask(
   prefix : Bytes,
   size : Int32,

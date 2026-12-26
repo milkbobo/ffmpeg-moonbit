@@ -5,6 +5,9 @@
 /// `ff_hevc_slice_rpl`, `find_ref_idx`, `add_candidate_ref`,
 /// `generate_missing_ref`) and `libavcodec/hevc/mvs.c` (`mv_scale`,
 /// `check_mvset`).
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2013 Anand Meher Kotra
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
 ///
 /// Multi-layer (`inter_layer_pred`), `pps_curr_pic_ref` and ref-list
 /// modification are out of scope (rejected upstream).

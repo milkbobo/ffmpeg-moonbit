@@ -7,6 +7,9 @@
 /// tags and chapters).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct MkvMp4AudioInfo {
   codec : String
   sample_rate : Int32

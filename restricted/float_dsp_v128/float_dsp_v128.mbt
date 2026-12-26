@@ -6,6 +6,8 @@
 /// `vector_dmac_scalar`, `vector_dmul_scalar`, `vector_fmul_window`,
 /// `vector_fmul_add`, `vector_fmul_reverse`, `butterflies_float`,
 /// `scalarproduct_float`, `scalarproduct_double`).
+/// Copyright 2005 Balatoni Denes
+/// Copyright 2006 Loren Merritt
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavutil/x86/float_dsp.asm`: `vector_fmul`, `vector_dmul`,

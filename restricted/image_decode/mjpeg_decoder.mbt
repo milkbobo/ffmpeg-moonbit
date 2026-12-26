@@ -3,6 +3,10 @@
 /// successful frames, as in FFmpeg's MJpegDecodeContext. Frame geometry and
 /// prediction state are recreated for each image. Use a new session for an
 /// unrelated stream; av_mjpeg_decode remains the independent-image entry point.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2003 Alex Beregszaszi
+/// Copyright (c) 2003-2004 Michael Niedermayer
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub struct MjpegDecoder {
   priv mut quant : Array[Array[Int32]]
   priv mut dc_tables : Array[@shared.JpegHuffman?]

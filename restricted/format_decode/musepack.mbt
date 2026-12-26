@@ -4,6 +4,7 @@
 ///|
 /// Musepack SV7 demuxing, ported from FFmpeg libavformat/mpc.c
 /// (LGPL-2.1-or-later).
+/// Copyright (c) 2006 Konstantin Shishkov
 priv struct Mpc7Span {
   start : Int32
   size : Int32

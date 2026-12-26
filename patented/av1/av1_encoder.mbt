@@ -11,6 +11,9 @@
 
 ///|
 /// The source/reference plane set for one frame.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct Av1EncPlanes {
   y : FixedArray[Int32]
   y_stride : Int32

@@ -1,5 +1,9 @@
 ///|
 /// dav1d 1.5.1 `src/tables.c` `dav1d_mc_subpel_filters[6][15][8]`.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 /// Extracted mechanically; order: regular, smooth, sharp, regular-4tap,
 /// smooth-4tap, scaled-bilinear. Each phase sums to 64.
 let av1_mc_subpel_filters : FixedArray[Int32] = [

@@ -2,6 +2,10 @@
 /// SIMD (`@v128`) kernels for DCA / DTS Core DSP
 /// (`libavcodec/dcadsp.c`, `libavcodec/synth_filter.c`), against
 /// `libavcodec/x86/dcadsp.asm` and `libavcodec/x86/synth_filter.asm`.
+/// Copyright (C) 2016 foo86
+/// copyright (c) 2008 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2016 James Almer
+/// Copyright (C) 2012-2014 Christophe Gisquet <christophe.gisquet@gmail.com>
 ///
 /// Covers:
 ///   - `dca_synth_filter_window_v128`: 32-band QMF synthesis filter windowing

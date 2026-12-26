@@ -1,5 +1,6 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_aap.c and
 // aap_template.c.
+// Copyright (c) 2023 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12: an affine
 // projection adaptive filter that learns to predict a desired signal from
 // the input, in the single precision of the upstream float path or in

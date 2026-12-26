@@ -3,6 +3,9 @@
 /// AV1 loop-restoration application: port of dav1d 1.5.1
 /// `src/lr_apply_tmpl.c` plus the `lr_lpf_line` backup from
 /// `src/lf_apply_tmpl.c` (`backup_lpf`), single-threaded.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 ///
 /// Our decoder runs the whole-frame deblocking filter first and CDEF second,
 /// so the "loop filtered, pre-CDEF" picture needed by the restoration stripe

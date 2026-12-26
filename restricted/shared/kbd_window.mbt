@@ -2,6 +2,7 @@
 ///|
 /// `ff_kbd_window_init` (`libavcodec/kbdwin.c`): the Kaiser-Bessel-derived
 /// window of `n` points with sharpness `alpha`, through `av_bessel_i0`.
+/// Upstream libavcodec/kbdwin.c carries no copyright line (LGPL-2.1-or-later only).
 /// Original FFmpeg code is LGPL-2.1-or-later.
 pub fn kbd_window(alpha : Double, n : Int32) -> Array[Double] {
   let half = n / 2

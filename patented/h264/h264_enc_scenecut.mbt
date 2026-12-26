@@ -33,6 +33,9 @@
 /// every backend takes the same decision, and it is display-causal —
 /// the streaming encoder is its only consumer (the batch entries take
 /// explicit `pict_types`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_enc_scenecut_intra(y : Bytes, height : Int32) -> Int64 {
   let row = y.length() / height
   let mut sum : Int64 = 0L

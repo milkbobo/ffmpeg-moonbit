@@ -5,6 +5,9 @@
 /// long timelines (multiple Clusters) are preserved.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn flv_mkv_be32(data : Bytes) -> UInt32 {
   if data.length() < 4 {
     return 0U

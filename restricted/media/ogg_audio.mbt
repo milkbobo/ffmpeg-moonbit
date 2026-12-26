@@ -16,6 +16,9 @@
 /// depth, with the same sample alignment as `flac_to_wav`: 8-bit samples are
 /// stored unsigned (biased by 128), wider samples are sign-extended
 /// little-endian in `(bits + 7) / 8` bytes.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ogg_flac_stream_to_wav(input : Bytes) -> Bytes raise {
   let audio = require(@audio_decode.ff_flac_decode(input))
   let width = (audio.bits + 7) / 8

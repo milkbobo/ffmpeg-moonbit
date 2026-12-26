@@ -1,6 +1,9 @@
 // Moved to the restricted image_encode package on 2026-12-08.
 /// MoonBit port of the encoder side of FFmpeg 9.0.3 `libavcodec/opus/rc.c`
 /// (range coder with end-bit raw bits, `ff_opus_rc_enc_*`).
+// Copyright (c) 2012 Andrew D'Addesio
+// Copyright (c) 2013-2014 Mozilla Corporation
+// Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>
 ///
 /// The C range coder keeps two regions of one buffer: range-coded bytes grow
 /// forward from `buf[0]` while the raw bits (`ff_opus_rc_put_raw`) grow

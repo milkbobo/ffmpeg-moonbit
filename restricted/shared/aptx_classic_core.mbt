@@ -3,6 +3,7 @@
 /// Classic aptX (16-bit codeword, 4-byte block) shared math, QMF state,
 /// inverse quantization and ADPCM prediction core, ported from FFmpeg 9.0.3
 /// `libavcodec/aptx.c` and `aptx.h` (LGPL-2.1-or-later).
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
 ///
 /// aptX HD (24-bit codeword, 6-byte block) tables and codecs are excluded from
 /// `restricted/` due to patent review status (see `doc/FORMAT_DISTRIBUTION.md`).

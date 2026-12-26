@@ -1,6 +1,7 @@
 // WavPack block header parsing (`wv.h` / `wv.c`), moved from
 // restricted/format_decode on 2026-12-09 so the container writer and the
 // demuxer share one definition without a read-side dependency.
+// Upstream libavformat/wv.c, libavformat/wv.h carry no copyright line (LGPL-2.1-or-later only).
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

@@ -16,6 +16,10 @@
 ///   4. transpose back -> row-major, then the column pass is lane-wise over
 ///      rows with lanes = columns (no third transpose needed);
 ///   5. narrow `i32x4 -> i16x8` and store.
+/// Copyright (C) 2009 Dylan Yudaken
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright DCT test (c) 2001 Fabrice Bellard
+/// Copyright (c) 2001, 2002 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// The 8x8 `int16` transpose is the classic three-stage unpack (16 -> 32 -> 64
 /// bit granularity) expressed with `i8x16_shuffle`; only six distinct index

@@ -3,6 +3,7 @@
 /// Tables of the AMR-WB decoder (`libavcodec/amrwbdata.h`), extracted from
 /// FFmpeg 9.0.3 by `scripts/gen_amrwb_tables.py`, which parses the C
 /// initializers and checks every count against the declared dimensions.
+/// Copyright (c) 2010 Marcelo Galvao Povoa
 /// Original FFmpeg code is LGPL-2.1-or-later; this transcription keeps the
 /// same license.
 ///

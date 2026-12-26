@@ -20,6 +20,9 @@
 /// `sb_cols` x `sb_rows` grid); a skipped superblock has no residual so the
 /// mask builder omits the inner transform edges. Returns `true` when any
 /// filtering ran.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_deblock_frame_inter(
   y : FixedArray[Int32],
   y_stride : Int32,

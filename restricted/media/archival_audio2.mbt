@@ -8,6 +8,9 @@
 /// Decode a raw MLP (Meridian Lossless Packing) stream to WAV at the native
 /// 16- or 24-bit depth. 16-bit streams produce 16-bit WAV; 20/24-bit streams
 /// carry left-justified 32-bit samples and are written as 24-bit WAV.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn mlp_to_wav(data : Bytes) -> Bytes raise {
   let audio = require(@audio_decode.ff_mlp_decode_stream(data))
   if audio.bits <= 16 {

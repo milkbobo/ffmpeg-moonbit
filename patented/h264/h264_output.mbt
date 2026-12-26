@@ -2,6 +2,9 @@
 ///|
 /// Order a finite decoded sequence without mixing POC resets at IDR/MMCO5.
 /// The decode-order APIs remain useful for callers doing their own timing.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_display_order_impl(frames : Array[H264Frame]) -> Array[H264Frame] {
   let out : Array[H264Frame] = []
   let pending : Array[H264Frame] = []

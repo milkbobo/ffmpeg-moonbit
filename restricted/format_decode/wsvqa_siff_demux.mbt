@@ -9,6 +9,9 @@
 /// MoonBit port of FFmpeg 9.0.3 classic game multimedia/audio demuxers:
 /// - `libavformat/westwood_vqa.c` (Westwood Studios VQA: `SND0`/`SND1`/`SND2` + `VQFR`)
 /// - `libavformat/siff.c`         (Beam Software SIFF: `SOUN` & `VBV1`, `pcm_u8`)
+/// Copyright (c) 2007 Konstantin Shishkov
+/// Copyright (c) 2003 Mike Melanson <melanson@pcisys.net>
+/// Copyright (c) 2021 Pekka Väänänen <pekka.vaananen@iki.fi>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

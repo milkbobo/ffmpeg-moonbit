@@ -4,6 +4,9 @@
 /// (`dav1d_refmvs_find` and helpers) plus `get_gmv_2d`/`fix_mv_precision`
 /// from `src/env.h`. MVs are (y, x) in 1/8-pel units; the invalid marker
 /// is dav1d's `INVALID_MV`.
+/// Copyright © 2020, VideoLAN and dav1d authors
+/// Copyright © 2020, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 
 ///|
 /// dav1d `INVALID_MV` as a (y, x) pair.

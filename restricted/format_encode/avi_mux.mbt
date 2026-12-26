@@ -3,6 +3,7 @@
 /// `libavformat/riffenc.c`): writes RIFF AVI with `hdrl` (`avih` + `strl`
 /// `strh`/`strf` WAVEFORMATEX + optional `strn`), `LIST INFO` metadata,
 /// `LIST movi` audio chunks (`00wb`, `01wb`, ...), and `idx1` index.
+/// Copyright (c) 2000 Fabrice Bellard
 ///
 /// With `AviMuxer::new(.., video=..)` one video stream is written first
 /// (`vids` + BITMAPINFOHEADER, chunks `00dc`). Unlike `avienc.c`, the

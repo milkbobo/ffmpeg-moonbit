@@ -3,6 +3,9 @@
 /// `libavcodec/flac.c` (frame header) and `libavcodec/flacdsp.c` /
 /// `flacdsp_template.c` (fixed/LPC prediction, wasted bits and channel
 /// decorrelation).
+/// Copyright (c) 2012 Mans Rullgard <mans@mansr.com>
+/// Copyright (c) 2009 Justin Ruggles
+/// Copyright (c) 2003 Alex Beregszaszi
 ///
 /// Decodes a complete native FLAC file (`fLaC` + metadata blocks + frames)
 /// into interleaved samples in FFmpeg's default output format: S16 for

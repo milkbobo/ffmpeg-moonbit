@@ -2,6 +2,9 @@
 /// Resampling facade over the libswresample polyphase port: FFmpeg's
 /// `aresample` semantics (32 taps, kaiser 9, mirrored start-up history
 /// and flush tail) applied to a fully decoded stream.
+/// Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>
+/// bessel function: Copyright (c) 2006 Xiaogang Zhang
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// Convert normalized PCM to signed samples with round-to-nearest-even.

@@ -2,6 +2,9 @@
 /// Scaled-reference motion compensation and superres resize, port of dav1d
 /// 1.5.1 `src/mc_tmpl.c`: `put_8tap_scaled_c`, `prep_8tap_scaled_c`,
 /// `put_bilin_scaled_c`, `prep_bilin_scaled_c` and `resize_c`.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 ///
 /// dav1d's ring-buffer implementations are re-expressed as direct 2D
 /// evaluation: for output pixel (x, y) the source position is

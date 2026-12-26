@@ -1,5 +1,8 @@
 ///|
 /// Re-mux a raw `.amr` or `.awb` file into a 3GPP `.3gp` container.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av_3gp_mux_amr_file(amr_data : Bytes) -> Result[Bytes, String] {
   let track = match av_amr_open(amr_data) {
     Ok(t) => t

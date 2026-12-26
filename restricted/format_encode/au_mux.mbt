@@ -7,6 +7,7 @@
 ///|
 /// Minimal Sun AU writer for signed big-endian PCM (8/16/24/32-bit),
 /// following the encoding tags of FFmpeg's `libavformat/au.c`.
+/// Copyright (c) 2001 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

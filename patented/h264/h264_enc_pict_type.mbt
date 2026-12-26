@@ -8,6 +8,7 @@
 /// open-GOP keyframe: a new prediction chain without resetting POC, the
 /// reference chain or the parameter sets); `Idr` starts an independent GOP
 /// exactly like `force_idr = true`; `P` / `B` pin the slice type.
+/// Copyright (C) 2005 Mans Rullgard <mans@mansr.com>
 pub let h264_pict_type_auto : Int32 = 0
 
 ///|

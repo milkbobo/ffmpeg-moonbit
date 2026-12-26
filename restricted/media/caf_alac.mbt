@@ -4,6 +4,9 @@
 /// table (`pakt` chunk); the decoder itself is the pinned restricted port.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn caf_be32(data : Bytes, off : Int) -> Int32 {
   (data[off].to_int() << 24) |
     (data[off + 1].to_int() << 16) |

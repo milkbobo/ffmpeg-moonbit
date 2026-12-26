@@ -1,6 +1,9 @@
 // Moved to the restricted format_encode package on 2026-12-08.
 
 ///|
+///
+/// Copyright (c) 2013 Matthew Heaney
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn st_pad(out : StringBuilder, value : Int64, width : Int) -> Unit {
   let text = value.to_string()
   for _i in text.length()..<width {

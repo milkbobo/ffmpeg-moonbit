@@ -11,6 +11,10 @@
 ///     `libavutil/x86/fixed_dsp.asm`;
 ///   - AC-3 `extract_exponents` (`libavcodec/ac3dsp.c`), against
 ///     `libavcodec/x86/ac3dsp.asm`.
+/// Copyright (c) 2011 Justin Ruggles
+/// Copyright (C) 2016 Rostislav Pehlivanov <atomnuker@gmail.com>
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright 2016 James Almer
 ///
 /// **Domain note (AAC encoder)**: the C is `float` throughout (`sqrtf`,
 /// `fabsf`, a `float` multiply-add), and the scalar port models that by

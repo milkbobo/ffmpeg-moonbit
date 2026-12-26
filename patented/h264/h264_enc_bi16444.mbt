@@ -1,6 +1,9 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// I16 prediction and Hadamard DC/AC coding for three full-resolution planes.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn H264PEncoder::code_bi16444_residuals(
   self : H264PEncoder,
   mx : Int32,

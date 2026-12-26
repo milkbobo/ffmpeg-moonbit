@@ -1,6 +1,10 @@
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// Exact f32 initialization tables dumped from the FFmpeg Siren decoder.
+/// Copyright (c) 2012 Youness Alaoui <kakaroto@kakaroto.homelinux.net>
+/// Copyright (c) 2018 Paul B Mahol
+/// Copyright (c) 2019 Lynne <dev@lynne.ee>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 let siren_standard_deviation : Array[Double] = [

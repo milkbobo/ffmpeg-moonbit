@@ -2,6 +2,7 @@
 ///|
 /// G.726 ADPCM adaptive predictor/quantizer state shared by both decoder and
 /// encoder, ported from FFmpeg 9.0.3 `libavcodec/g726.c`.
+/// Copyright (c) 2004 Roman Shaposhnik
 /// Kept in `restricted/shared` so `audio_decode` and `audio_encode` do not
 /// depend on each other.
 ///

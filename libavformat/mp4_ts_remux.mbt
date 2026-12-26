@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mp4_ts_time(timestamp : Int64, timescale : UInt32) -> Int64 {
   @libavutil.av_rescale(timestamp, 90000L, timescale.to_int64())
 }

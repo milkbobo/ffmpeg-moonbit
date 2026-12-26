@@ -5,6 +5,10 @@
 /// swscale_official_data.mbt) - FFmpeg 9 builds them through the
 /// double-precision color-management pass, so byte-exactness comes from
 /// consuming the probed data rather than re-deriving it.
+/// Copyright (C) 2009 Konstantin Shishkov
+/// Copyright (C) 2001-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2001-2011 Michael Niedermayer <michaelni@gmx.at>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// A reusable YUV420P -> packed 24-bit RGB converter (BT.601 limited

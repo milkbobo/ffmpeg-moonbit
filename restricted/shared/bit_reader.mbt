@@ -4,6 +4,9 @@
 /// root `bitstream.mbt` for the restricted packages (FLAC, Blu-ray LPCM,
 /// SMPTE 302M and D-Cinema PCM); the root original stays with the H.264 /
 /// HEVC / AAC header parsers on 2026-12-08.
+/// Copyright (c) 2004 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2004 Alex Beregszaszi
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

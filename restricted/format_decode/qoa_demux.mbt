@@ -7,6 +7,7 @@
 
 ///|
 /// Index a native, fixed-format QOA file, following FFmpeg qoadec.c.
+/// Upstream libavformat/qoadec.c carries no copyright line (LGPL-2.1-or-later only).
 /// PTS and duration are in PCM samples per channel.
 ///
 /// ```mbt check

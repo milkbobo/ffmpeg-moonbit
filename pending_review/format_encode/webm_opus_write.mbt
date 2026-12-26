@@ -1,4 +1,10 @@
+// Ported from FFmpeg n9.0.3: libavformat/matroskaenc.c.
+// Copyright (c) 2007 David Conrad
+
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 using @restricted_format_encode {
   mkv_audio_clusters,
   mkv_seekhead_cues,

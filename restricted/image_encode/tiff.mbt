@@ -3,6 +3,7 @@
 /// the pixel formats FFmpeg's encoder knows, uncompressed, PackBits, LZW or
 /// Deflate (the last one through `av_zlib_compress`, so not byte for byte
 /// what zlib writes).
+/// Copyright (c) 2007 Bartlomiej Wolowiec
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// Moved to the restricted encoder package on 2026-12-08.

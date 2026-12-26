@@ -17,6 +17,9 @@
 ///|
 /// User-space QP -> the extended QP the quantiser and the shared dequant
 /// tables are indexed by (`qp + QpBdOffsetY`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_enc_qp_ext(qp : Int32, bit_depth : Int32) -> Int32 {
   qp + 6 * (bit_depth - 8)
 }

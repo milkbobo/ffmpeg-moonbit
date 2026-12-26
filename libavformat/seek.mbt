@@ -2,6 +2,9 @@
 /// Seeking for the MP4/MOV demuxer slice, ported from FFmpeg 9.0.3
 /// `libavformat/mov.c` (`mov_seek_stream`, `can_seek_to_key_sample`) and
 /// `libavformat/seek.c` (`ff_index_search_timestamp`).
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
+/// Copyright (c) 2000, 2001, 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

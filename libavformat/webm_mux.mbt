@@ -1,6 +1,9 @@
 ///|
 /// Encode mono or stereo PCM as 48 kHz Opus in WebM or Matroska.
 /// Set `doctype="matroska"` for an audio-only Matroska file.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_webm_opus(
   self : DecodedAudio,
   doctype~ : String = "webm",

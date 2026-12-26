@@ -1,6 +1,9 @@
 ///|
 /// Full-build compatibility dispatch for aptX (patent-free Classic aptX in
 /// `restricted/` vs aptX HD in `pending_review/`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct AptxDecoder {
   hd : Bool
   priv classic : AptxClassicDecoder

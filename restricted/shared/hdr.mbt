@@ -2,6 +2,7 @@
 /// Common Radiance HDR (RGBE) pieces of the MoonBit port.
 /// FFmpeg libavcodec `hdrdec.c` and `hdrenc.c` are LGPL-2.1-or-later;
 /// this port keeps the same license, distributed without warranty.
+/// Upstream libavcodec/hdrdec.c, libavcodec/hdrenc.c carry no copyright line (LGPL-2.1-or-later only).
 /// See LICENSE.md.
 /// Moved to the restricted common package on 2026-12-08.
 

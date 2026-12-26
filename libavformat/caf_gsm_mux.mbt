@@ -1,6 +1,9 @@
 ///|
 /// Encode mono PCM into CAF GSM, resampling to 8 kHz and retaining the exact
 /// presentation length. WAV49 stores two GSM frames per packet.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_caf_gsm(
   self : DecodedAudio,
   wav49~ : Bool = false,

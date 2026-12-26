@@ -2,6 +2,9 @@
 ///|
 /// Search once over the complete sequence, accounting for repeated headers
 /// and all IDR pictures. Probes never touch caller-owned stats/recon.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn video_encode_periodic_abr(
   frames : Array[(Bytes, Bytes, Bytes)],
   codec~ : VideoCodec,

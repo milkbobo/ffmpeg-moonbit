@@ -1,0 +1,271 @@
+///|
+let vf_extra_gbrp10 : VideoLayout = PlanarRgb(sample_bytes=2, alpha=false)
+
+///|
+let vf_extra_yuva420 : VideoLayout = PlanarYuv(
+  sample_bytes=1,
+  chroma_w_shift=1,
+  chroma_h_shift=1,
+  alpha=true,
+)
+
+///|
+let vf_extra_input_gbrp10 : String = "1d00ca0077012402d1027e032b00d80085013202df028c033900e60093014002ed029a034700f400a1014e02fb02a803"
+
+///|
+let vf_extra_input_yuva420 : String = "3e6388ad4f7499bebfd6cdda113c6792bde8133e"
+
+///|
+test "curves matches FFmpeg 9.0.2 references" {
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "curves=preset=vintage",
+    vf_extra_input_rgb_8x6,
+    "264d82436a955f87ab7aa5c193c33daae148c00054d51b625a82a7759fbd8ebe3ba6dc46bcfb52d11660e63270264d828ab839a2d744b8f550ce115de22d6c22487e3e65925a82a7b5f04eca0d5bdf286a1d447b39608e557da3719ab98ab839db2367f03f78345b8b51779f6c95b586b3cb9ed242b5f04e2f56884c729c6790b182aec89acc40b1eb4cc60859db2367",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "curves=r=0/0 0.5/0.25 1/1:g=0/0.2 1/0.8:b=0/1 1/0",
+    vf_extra_input_rgb_8x6,
+    "0264660a754916872c26980f3fa9f261bbd58a33b8b9449b1484302395143aa6f75ab8da82c9bdb041a0e2528302646635a3fc54b5df7bc6c2a83ea4d94f8801616a09724e14843074c3c7a03baad04c8d005e70076f5211813620921835a3fcc84992fa5b75066c580f7e3a1d8f1e31a0004eb2e474c3c705695d0e7b401a8c222d9d0649afe96dc0cc9838afc84992",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "curves=r=0/0 0.25/0.5 0.75/0.5 1/1:interp=pchip",
+    vf_extra_input_rgb_8x6,
+    "1e5299666fb67f8cd37fa9f07fc60d7fe32a7f0047961d647f87ce7fa4eb7fc1087fde257ffb428e185fd0357c1e52997fbc037fd9207ff63d87135ac23077104d945c6ab17f87ce7ff138820e55b52b7202488f5065ac7e82c97f9fe67fbc03a9266df6438a4460a77a7dc47f9ae17fb7fe7fd41b7ff138365ba27578bf7f95dc7fb2f97fcf167fec337f0950a9266d",
+  )
+  vf_extra_check(
+    6,
+    4,
+    vf_extra_gbrp,
+    "gbrp",
+    "curves=master=0/0 0.5/0.4 1/1:r=0/1 0.5/0.5 1/0",
+    vf_extra_input_gbrp_6x4,
+    "041a324c6a8b263f5a7a9ec44d6b8cb1d8007b9fc5ed0b21314b698aafd659799dc3ea098bb0d7ff152cc4ec0a20385363462d1600db39210beec69f1500dab28c6bedc59f7a5a3f",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_rgb48,
+    "rgb48le",
+    "curves=all=0/1 1/0",
+    vf_extra_input_rgb48,
+    "9aff0fec84d8f8c46eb1e39d588acd764163b74f2c3ca12816158a0100ee75daeac65fb3d49f498cbe783365a8511d3e",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_gbrp10,
+    "gbrp10le",
+    "curves=blue=0/0.22 0.49/0.44 1/0.8:interp=pchip",
+    vf_extra_input_gbrp10,
+    "1d00ca0077012402d1027e032b00d8008601e4015402d402f4003a018d01ed01ed029a034700f400a1014e02fb02a803",
+  )
+}
+
+///|
+test "colorcontrast, vibrance and colorize match FFmpeg 9.0.2 references" {
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "colorcontrast=rc=0.5:gm=-0.3:by=0.2:rcw=0.5:gmw=0.3:byw=0.2",
+    vf_extra_input_rgb_8x6,
+    "005da8187ac53597e252b4ff8ac00da7dd2ac6002ee3104b3092dd4daffa85bb08a2d825bff542de0b46fb2863005da880b6039dd320baf03dd90641f6235e0058a31375c03092ddb5eb38d4013cf11e5900539e0e70bb2b8dd848aaf580b603ec1954ff3671096bb62688d343a5f060c2ff98ce1bb5eb380466b12183ce3ea0eb5bbdff93c916b0e633cf0037ec1954",
+  )
+  vf_extra_check(
+    6,
+    4,
+    vf_extra_gbrp,
+    "gbrp",
+    "colorcontrast=rc=-0.7:gm=0.4:by=-0.2:rcw=0.2:gmw=0.5:byw=0.3:pl=0.75",
+    vf_extra_input_gbrp_6x4,
+    "0423426180a133527192b1de6281a2c1ee0093b2dffe0d2c537291b0cfd082a1c0c1e000b1d1d1f00f4bc2e1001f5c7b83a2c1e0ff28b2d1f019383ae1ff29484a7a1a393b5a8cab",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_gbrp10,
+    "gbrp10le",
+    "colorcontrast=rc=0.8:gm=0.6:by=-0.4:rcw=0.1:gmw=0.6:byw=0.3:pl=0.5",
+    vf_extra_input_gbrp10,
+    "00005300a1014e020903b60300006200b8018202d40281030000ac00ca0194023603ff03560003012c01d9014b03ff03",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    "vibrance=intensity=0.8:gbal=1.2:rbal=0.7:bbal=1.5:alternate=1",
+    vf_extra_input_rgb_8x6,
+    "0056c41873e13590fe52adff78cd0095ea00ce004feb116c308bf94da8ff73c80090e500adff0ee60c67ff29840056c46ec3008be000a8fd09e10762fe247f0051bf136edc308bf9a3f804dc025df91f7a004cba0e69d72b86f448a3ff6ec300f41a75ff37920964d22681ef439eff60bbff86db00a3f804045fcd217cea3e99ff5bb6ff81d6009ef300d70058f41a75",
+  )
+  vf_extra_check(
+    6,
+    4,
+    vf_extra_gbrp,
+    "gbrp",
+    "vibrance=intensity=-0.6:rlum=0.3:glum=0.5:blum=0.2:alternate=0",
+    vf_extra_input_gbrp_6x4,
+    "16355473929e4564838faec574939fbed50f90afc6e51f3e405f7e9dbcd26f8eadc3e21e9ebdd3f22e39c4e31f3e49686a89a8c7e62a99b8d71b3a52c8e72b4a62631c3b53727392",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_rgb48,
+    "rgb48le",
+    "vibrance=intensity=1.2:rbal=0.5:gbal=1.5:bbal=-0.5:alternate=1",
+    vf_extra_input_rgb48,
+    "00001f1810187b32c052b1521c6d618d528dbda702c8f3c7fceaffffffffff1c443d353da057e577d677419286b277b2",
+  )
+  vf_extra_check(
+    8,
+    6,
+    vf_extra_yuv420,
+    "yuv420p",
+    "colorize=hue=120:saturation=0.7:lightness=0.4:mix=0.5",
+    vf_extra_input_8x6,
+    "384b5d708295a73a415366788b9db042495c6e8193a6384b526477899cae41535a6d7f92a4b7495c6375889aad3f52644f4f4f4f4f4f4f4f4f4f4f4f464646464646464646464646",
+  )
+  vf_extra_check(
+    4,
+    3,
+    vf_extra_yuv444p10,
+    "yuv444p10le",
+    "colorize=hue=300:saturation=1:lightness=0.5:mix=0.75",
+    vf_extra_input_444p10,
+    "480064007f009b00b700d300ee000a01260142015d017901590359035903590359035903590359035903590359035903970397039703970397039703970397039703970397039703",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_yuv420,
+    "yuvj420p",
+    "colorize=hue=30:saturation=0.5:lightness=0.5:mix=0.25",
+    vf_extra_input_yuvj420,
+    "5a636c755e67707a5d5d9e9e",
+  )
+  vf_extra_check(
+    4,
+    2,
+    vf_extra_yuva420,
+    "yuva420p",
+    "colorize=hue=200:saturation=0.8:lightness=0.3:mix=1",
+    vf_extra_input_yuva420,
+    "3e6388ad4f7499be99995a5a113c6792bde8133e",
+  )
+}
+
+///|
+test "curves, colorcontrast, vibrance and colorize reject invalid options and formats" {
+  assert_true(vf_extra_parse_fails("colorcontrast=rc=1.5"))
+  assert_true(vf_extra_parse_fails("colorcontrast=rcw=-0.1"))
+  assert_true(vf_extra_parse_fails("colorcontrast=unknown=1"))
+  assert_true(vf_extra_parse_fails("vibrance=intensity=3"))
+  assert_true(vf_extra_parse_fails("vibrance=rbal=11"))
+  assert_true(vf_extra_parse_fails("vibrance=rlum=1.5"))
+  assert_true(vf_extra_parse_fails("vibrance=alternate=2"))
+  assert_true(vf_extra_parse_fails("colorize=hue=361"))
+  assert_true(vf_extra_parse_fails("colorize=saturation=1.1"))
+  assert_true(vf_extra_parse_fails("colorize=mix=-0.1"))
+  assert_true(vf_extra_parse_fails("curves=preset=11"))
+  assert_true(vf_extra_parse_fails("curves=interp=foo"))
+  assert_true(vf_extra_parse_fails("curves=psfile=foo.curves"))
+  assert_true(vf_extra_parse_fails("curves=plot=foo.gp"))
+  assert_true(vf_extra_parse_fails("curves=unknown=1"))
+  assert_true(vf_extra_parse_fails("curves=r=0/0:1"))
+  assert_true(vf_extra_parse_fails("curves=1:2:3:4:5:6:7:8:9:10"))
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_yuv420,
+      "yuv420p",
+      "curves=preset=vintage",
+      vf_extra_input_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_yuv420,
+      "yuv420p",
+      "colorcontrast=rc=0.5:rcw=1",
+      vf_extra_input_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_yuv420,
+      "yuv420p",
+      "vibrance=intensity=0.5",
+      vf_extra_input_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_rgb24,
+      "rgb24",
+      "colorize=hue=120",
+      vf_extra_input_rgb_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_rgb24,
+      "rgb24",
+      "curves=r=0/0 1.5/1",
+      vf_extra_input_rgb_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      8,
+      6,
+      vf_extra_rgb24,
+      "rgb24",
+      "curves=r=0/0 0.5/0.5 0.5/0.2 1/1",
+      vf_extra_input_rgb_8x6,
+    ),
+  )
+  assert_true(
+    vf_extra_filter_rejects(
+      1,
+      1,
+      PlanarRgb(sample_bytes=2, alpha=true),
+      "gbrap14le",
+      "colorcontrast=rc=0.5:rcw=1",
+      "0000000000000000",
+    ),
+  )
+  let unchanged = video_filter(
+    vf_extra_hex(vf_extra_input_rgb_8x6),
+    8,
+    6,
+    vf_extra_rgb24,
+    "rgb24",
+    extract_parse_filters("colorcontrast"),
+  ).unwrap()
+  assert_eq(
+    vf_extra_values(unchanged.data),
+    vf_extra_values(vf_extra_hex(vf_extra_input_rgb_8x6)),
+  )
+}

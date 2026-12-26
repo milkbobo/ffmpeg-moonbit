@@ -6,6 +6,9 @@
 ///|
 /// Stream-copy an Enhanced FLV file (VP9/AV1 + optional Opus, or audio-only
 /// Opus) into WebM.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av_flv_to_webm(data : Bytes) -> Result[Bytes, String] {
   let file = match av_flv_open(data) {
     Ok(v) => v

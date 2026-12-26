@@ -4,6 +4,9 @@
 
 ///|
 /// Write mono or stereo Amiga MAUD with integer PCM or G.711.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_maud(
   self : DecodedAudio,
   codec~ : String = "pcm_s16be",

@@ -5,6 +5,11 @@
 /// five fixed strings, a 64-bit little-endian time reference, version 1,
 /// a 64-byte UMID, 190 reserved bytes and an optional NUL-terminated coding
 /// history.
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2009 Daniel Verkamp
+/// Copyright (c) 2012 Paul B Mahol
+/// Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>
+/// Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

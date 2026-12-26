@@ -4,6 +4,7 @@
 /// 17) and Clusters of BlockGroups carrying each cue's text and duration.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2007 David Conrad
 
 ///|
 /// One subtitle cue: start/end milliseconds and the UTF-8 text payload (no

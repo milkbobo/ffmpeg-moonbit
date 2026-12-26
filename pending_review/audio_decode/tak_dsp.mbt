@@ -4,6 +4,9 @@
 /// the dispatch to the SIMD port (`takdsp_v128`, upstream `x86/takdsp.asm`
 /// and `x86/audiodsp.asm`) on native/wasm. All arithmetic wraps to 32 bits
 /// and filter/residue storage truncates to signed 16-bit, as in the C DSP.
+/// Copyright (c) 2015 Paul B Mahol
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (C) 2015 Paul B Mahol
 
 ///|
 fn tak_i16(value : Int32) -> Int32 {

@@ -2,6 +2,7 @@
 ///|
 /// Single-threaded frame wiring for the previously validated inter syntax,
 /// prediction, residual and LF primitives (dav1d 1.5.1 decode.c).
+/// Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).
 priv struct Av1InterFrameCtx {
   prepared : Av1RefmvsPreparedFrame
   y : FixedArray[Av1ReconRefPlane]

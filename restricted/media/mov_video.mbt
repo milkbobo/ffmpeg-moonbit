@@ -10,6 +10,9 @@
 ///|
 /// Default Macintosh palettes from FFmpeg `libavformat/qtpalette.c`, used
 /// when a QuickTime sample description selects a non-zero color table id.
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
+/// Copyright (c) 2015 Mats Peterson
 let mov_default_palette_2 : Array[Byte] = [
   b'\xff', b'\xff', b'\xff', b'\x00', b'\x00', b'\x00',
 ]

@@ -2,6 +2,8 @@
 ///|
 /// TAK (Tom's lossless Audio Kompressor) common bitstream parsing.
 /// Ported from FFmpeg 9.0.3 `tak.c` / `tak.h`.
+/// Copyright (c) 2012 Paul B Mahol
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 priv struct TakBits {

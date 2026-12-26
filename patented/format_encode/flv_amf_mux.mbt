@@ -3,6 +3,7 @@
 /// AMF0 and tag helpers for the FLV writers.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2003 The FFmpeg Project
 
 ///|
 fn flv_mux_u24(out : Array[Byte], v : Int) -> Unit {

@@ -5,6 +5,8 @@
 /// Encode mono signed 16-bit PCM as a continuous G.726 stream.
 /// The default is MSB-first. Select LSB-first for G.726LE.
 /// Up to seven zero bits pad the final byte, as in FFmpeg.
+/// Copyright (c) 2004 Roman Shaposhnik
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn encode_g726(
   samples : ArrayView[Int32],
   code_size : Int32,

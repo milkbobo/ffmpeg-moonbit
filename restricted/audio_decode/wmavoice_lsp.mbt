@@ -4,6 +4,9 @@
 
 ///|
 /// `dequant_lsps`: double precision.
+///
+/// Copyright (c) 2009 Ronald S. Bultje
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn wmavoice_dequant_lsps(
   out : Array[Double],
   out_off : Int32,

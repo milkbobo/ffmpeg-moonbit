@@ -1,5 +1,8 @@
 ///|
 /// Encode planar PCM and supply each complete ADTS packet to the sink.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn aac_encode_pcm_adts(
   samples : Array[Array[Double]],
   sample_rate : Int32,

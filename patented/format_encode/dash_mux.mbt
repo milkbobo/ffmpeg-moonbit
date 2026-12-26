@@ -6,6 +6,8 @@
 /// template exactly like the C demuxer.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2014 Martin Storsjo
+/// Copyright (c) 2018 Akamai Technologies, Inc.
 
 ///|
 /// One AdaptationSet/Representation pair. `width`/`height` are emitted for

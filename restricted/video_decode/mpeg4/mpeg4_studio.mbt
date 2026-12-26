@@ -6,6 +6,9 @@
 /// `decode_studio_vol_header`, `decode_studio_vop_header`,
 /// `decode_studiovisualobject`, `read_quant_matrix_ext`) and
 /// `libavcodec/simple_idct_template.c` (`ff_simple_idct_put_int32_10bit`).
+/// Copyright (c) 2000,2001 Fabrice Bellard
+/// Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2001 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later. Ported on 2026-12-24.
 

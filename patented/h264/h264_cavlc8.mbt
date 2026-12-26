@@ -1,6 +1,7 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// FFmpeg 9.0.3 h264_cavlc.c decode_luma_residual, 8x8 transform path.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later. Each 8x8 is four interleaved CAVLC 16-coefficient lists.
 /// `matrix` is the dequant8 table (0..2 intra planes, 3..5 inter), `nz_base`
 /// the plane's raster section of `nz` and `mb_off` its section of `mb`.

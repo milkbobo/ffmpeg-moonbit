@@ -5,6 +5,11 @@
 // handling lives here.
 //
 // FFmpeg n9.0.3 libavformat/wavdec.c, avidec.c and cafdec.c.
+// Copyright (c) 2001 Fabrice Bellard
+// Copyright (c) 2007 Justin Ruggles
+// Copyright (c) 2009 Peter Ross
+// Copyright (c) 2001, 2002 Fabrice Bellard
+// Copyright (c) 2009 Daniel Verkamp
 // LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
 
 ///|

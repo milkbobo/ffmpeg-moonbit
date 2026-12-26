@@ -2,6 +2,7 @@
 ///|
 /// WavPack lossless integer writer. The word coder and metadata layout
 /// follow FFmpeg's libavcodec/wavpackenc.c (LGPL-2.1-or-later).
+/// Upstream libavcodec/wavpackenc.c carries no copyright line (LGPL-2.1-or-later only).
 priv struct WavpackBitWriter {
   data : Array[Byte]
   mut pending : UInt32

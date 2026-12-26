@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_adenorm.c.
+// Upstream libavfilter/af_adenorm.c carries no copyright line (LGPL-2.1-or-later only).
 // MoonBit port by the project contributors, 2026-12-12: add a very low level
 // noise pattern to a complete planar PCM buffer, in the single precision of
 // the upstream float path or in double precision on request. The sample

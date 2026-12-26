@@ -1,3 +1,7 @@
+// Adapted from GNU C Library 2.43 `sysdeps/ieee754/flt-32/s_cosf.c` (LGPL-2.1-or-later).
+// Copyright (C) 2018-2026 Free Software Foundation, Inc.
+// See LICENSE.md for upstream copyrights and license terms.
+
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// glibc 2.43's `cosf` (the ARM optimized-routines version in

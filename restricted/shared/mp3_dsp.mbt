@@ -4,6 +4,8 @@
 /// `libavcodec/mpegaudiodsp_template.c` (fixed path, `USE_FLOATS = 0`),
 /// `libavcodec/mpegaudiodsp.c` (MDCT/synthesis window tables) and
 /// `libavcodec/dct32_template.c`.
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2011 Mans Rullgard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

@@ -1,6 +1,7 @@
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// Flash ADPCM step-index adjustments from FFmpeg libavcodec/adpcm.c.
+/// Copyright (c) 2001-2003 The FFmpeg project
 /// LGPL-2.1-or-later.
 let swf_adpcm_index : FixedArray[FixedArray[Int32]] = [
   [-1, 2],

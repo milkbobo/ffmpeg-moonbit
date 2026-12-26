@@ -6,6 +6,7 @@
 /// tables of `aac_ps_tables.mbt`. Products are computed in Double from the
 /// float32 table values; the staged kernel vectors tolerate the resulting
 /// last-ulp differences the same way the SBR port does.
+/// Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license.

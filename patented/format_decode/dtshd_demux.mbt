@@ -2,6 +2,12 @@
 ///|
 /// Raw DTS-HD Master Audio container demuxer ported from FFmpeg 9.0.3
 /// `libavformat/dtshddec.c`.
+/// Copyright (c) 2012 Paul B Mahol
+/// Copyright (C) 2004 Gildas Bazin
+/// Copyright (C) 2004 Benjamin Zores
+/// Copyright (C) 2006 Benjamin Larsson
+/// Copyright (C) 2007 Konstantin Shishkov
+/// Copyright (C) 2016 foo86
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

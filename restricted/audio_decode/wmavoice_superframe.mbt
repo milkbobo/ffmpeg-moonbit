@@ -5,6 +5,9 @@
 ///|
 /// `synth_superframe`: three frames of 160 samples. Returns the `n_samples`
 /// (at most 480) samples the superframe encodes.
+///
+/// Copyright (c) 2009 Ronald S. Bultje
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn WmaVoiceDecoder::synth_superframe(
   self : WmaVoiceDecoder,
   gb : BitReader,

@@ -7,6 +7,9 @@
 /// Creative ADPCM) raise `DECODE_ERROR` with the codec name.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn racc_interleave(planar : Array[Array[Int32]]) -> Array[Int32] raise {
   guard planar.length() >= 1 else { fail("restricted: empty channel data") }
   let frames = planar[0].length()

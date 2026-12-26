@@ -3,6 +3,9 @@
 /// count. Implicit SBR/PS is left to the decoder (`sbr`/`ps` = -1), matching
 /// the `ffmpeg` native decoder's auto-detection; `output_channels` selects the
 /// post-PS channel count (use 2 for HE-AACv2 mono-core streams).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn new_aac_decoder_from_adts(
   data : Bytes,
   output_channels : Int32,

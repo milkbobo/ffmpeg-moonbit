@@ -2,6 +2,8 @@
 /// `transform[32][32]`: the HEVC integer inverse-transform basis, copied
 /// verbatim from `libavcodec/hevc_transform.mbt` (a subpackage cannot see
 /// the parent package's privates).
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// `transform[32][32]`: the HEVC integer inverse-transform basis. */
 let hevc_transform_matrix : Array[Array[Int32]] = [
   [

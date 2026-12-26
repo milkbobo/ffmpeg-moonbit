@@ -1,4 +1,5 @@
 // Moved to patented/av1 on 2026-12-08.
+// Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).
 ///|
 /// `sm_flag`: smooth-mode bit for the angle parameter.
 fn av1_sm_flag(bctx : Av1BlockContext, idx : Int32) -> Int32 {

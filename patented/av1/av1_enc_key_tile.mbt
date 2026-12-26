@@ -20,6 +20,9 @@
 /// the 32x32 chroma slices. Returns the tile bytes; `expected_*` are
 /// filled with this tile's reconstruction (the caller owns the plane
 /// state across tiles — each tile restarts prediction at its border).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn av1_enc_write_intra_dc_tile(
   src_y : FixedArray[Int32],
   src_y_off : Int32,

@@ -4,6 +4,7 @@
 /// (`libavcodec/aacpsy.c`), the callback registered as
 /// `ff_aac_psy_model.window` (FFmpeg 9.0.3 does not use `psy_3gpp_window` -
 /// that one is `av_unused` dead code with a mismatching signature).
+/// Copyright (C) 2008 Konstantin Shishkov
 ///
 /// One instance carries one channel's cross-frame grouping state
 /// (`AacPsyChannel`'s LAME members): the previous frame's 16 sub-shortblock

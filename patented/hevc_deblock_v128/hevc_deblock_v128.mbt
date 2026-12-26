@@ -2,6 +2,9 @@
 /// SIMD (`@v128`) versions of HEVC deblocking luma and chroma edge filters
 /// (`libavcodec/h26x/h2656_deblock_template.c`), against
 /// `libavcodec/x86/hevc/deblock.asm` (SSE2 / AVX2).
+/// Copyright (C) 2024 Nuo Mi
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2013 VTT
 ///
 /// The scalar port is `hevc_luma_group` and `hevc_deblock_chroma` in
 /// `libavcodec/hevc_deblock.mbt`. Each 4-line edge group packs its 4

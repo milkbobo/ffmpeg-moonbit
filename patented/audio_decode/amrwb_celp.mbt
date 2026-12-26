@@ -1,5 +1,6 @@
 // Moved to patented/audio_decode on 2026-12-08.
 // Local CELP/ACELP DSP helpers for AMR-WB (copied from FFmpeg acelp_filters.c / celp_filters.c / acelp_vectors.c, LGPL-2.1-or-later).
+// Copyright (c) 2008 Vladimir Voroshilov
 ///|
 /// `ff_scalarproduct_float_c` / `dot_productf` (a and b may alias).
 fn amr_dot(

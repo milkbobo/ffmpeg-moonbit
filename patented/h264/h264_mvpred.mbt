@@ -4,6 +4,7 @@
 /// `libavcodec/h264_mvpred.h` (`pred_motion`, `pred_16x8_motion`,
 /// `pred_8x16_motion`, `pred_pskip_motion`), for progressive frame pictures
 /// and a single L0 reference list.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

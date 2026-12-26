@@ -1,5 +1,8 @@
 ///|
 /// Video track of an FLV file.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct FlvVideoStream {
   /// "h264", "hevc", "av1", "vp9", "flashsv" or "flashsv2".
   codec : String

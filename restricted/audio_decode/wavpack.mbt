@@ -2,6 +2,8 @@
 ///|
 /// WavPack lossless decoder, ported from FFmpeg 9.0.3 `libavcodec/wavpack.c`,
 /// `wavpackdata.c` and the `wavpack.h` helpers.
+/// Copyright (c) 2006,2011 Konstantin Shishkov
+/// Copyright (c) 2020 David Bryant
 ///
 /// `ff_wavpack_decode` parses a complete `.wv` file (concatenated `wvpk`
 /// blocks) and returns interleaved PCM in FFmpeg's output form: S16 for

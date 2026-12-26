@@ -8,6 +8,16 @@
 /// `vf_colorchannelmixer.c`, `vf_colorkey.c`), with color name parsing in
 /// `video_color.mbt`. Frames are tightly packed raw pictures; the Y4M entry
 /// point reuses the restricted Y4M demuxer and muxer.
+/// Copyright (c) 2013 Paul B Mahol
+/// Copyright (c) 2015 Timo Rothenpieler <timo@rothenpieler.org>
+/// Copyright (c) 2007 Bobby Bingham
+/// Copyright (c) 2007 Benoit Fouet
+/// Copyright (c) 2010 Stefano Sabatini
+/// Copyright (c) 2003 Michael Niedermayer
+/// Copyright (c) 2012 Jeremy Tran
+/// Copyright (c) 2017 Paul B Mahol
+/// Copyright (c) 2008 Vitor Sessak
+/// Copyright (c) 2013 Clément Bœsch
 
 ///|
 /// Layout of a tightly packed picture for an FFmpeg pixel format name.
@@ -23,6 +33,7 @@ fn video_pixel_format_layout_checked(
       Packed(2)
     "gray9" | "gray9le" | "gray10" | "gray10le" | "gray12" | "gray12le" |
     "gray14" | "gray14le" | "gray16le" | "gray16be" => Packed(2)
+   "grayf32le" | "grayf32be" => Packed(4)
     "rgb24" | "bgr24" => Packed(3)
     "rgba" | "bgra" | "argb" | "abgr" | "rgb0" | "bgr0" | "0rgb" | "0bgr" =>
       Packed(4)
@@ -39,6 +50,7 @@ fn video_pixel_format_layout_checked(
     "gbrap14" | "gbrap14le" | "gbrap16" | "gbrap16le" | "gbrap16be" =>
       PlanarRgb(sample_bytes=2, alpha=true)
     "gbrpf32le" | "gbrpf32be" => PlanarRgb(sample_bytes=4, alpha=false)
+   "gbrapf32le" | "gbrapf32be" => PlanarRgb(sample_bytes=4, alpha=true)
     _ => {
       let (alpha, rest) = if pixel_format.has_prefix("yuva") {
         (true, pixel_format[4:].to_owned())
@@ -102,7 +114,81 @@ fn video_chain_has_pixel_filter(filters : Array[VideoTransform]) -> Bool {
       SwapUv |
       ColorLevels(_) |
       Chromakey(_) |
-      Convolution(_) => return true
+      Convolution(_) |
+      Pad(_) |
+      Rotate(_) |
+      Median(_) |
+      Fade(_) |
+     GBlur(_) |
+     Lut(_) |
+     LutRgb(_) |
+     LutYuv(_) |
+     Curves(_) |
+     ColorContrast(_) |
+     Vibrance(_) |
+     Colorize(_) |
+     HueSaturation(_) |
+     ColorTemperature(_) |
+     SelectiveColor(_) |
+     ColorCorrect(_) |
+     GradFun(_) |
+     Deband(_) |
+     ChromaShift(_) |
+     RgbaShift(_) |
+     Monochrome(_) |
+     Pixelize(_) |
+     Exposure(_) |
+     Geq(_) |
+     AvgBlur(_) |
+     Cas(_) |
+     DBlur(_) |
+     Scroll(_) |
+     RemoveGrain(_) |
+     Noise(_) |
+     Bilateral(_) |
+     FillBorders(_) |
+     LensCorrection(_) |
+     SwapRect(_) |
+     ShufflePlanes(_) |
+     Guided(_) |
+     Despill(_) |
+     YaepBlur(_) |
+     HsvKey(_) |
+     HsvHold(_) |
+     ChromaNR(_) |
+     GrayWorld |
+     Il(_) |
+     Shear(_) |
+     MaskFun(_) |
+     Epx(_) |
+     BackgroundKey(_) |
+     LagFun(_) |
+     Erosion(_) |
+     Dilation(_) |
+     Deflate(_) |
+     Inflate(_) |
+     ShufflePixels(_) |
+     Floodfill(_) |
+     Deblock(_) |
+      Tonemap(_) |
+      Normalize(_) |
+      Nlmeans(_) |
+      Xbr(_) |
+      Premultiply(_) |
+      Unpremultiply(_) |
+      PremultiplyDynamic(_) |
+      Prewitt(_) |
+      Sobel(_) |
+      Roberts(_) |
+      Kirsch(_) |
+      Scharr(_) |
+      Hqx(_) |
+      Field(_) |
+      Tmix(_) |
+      GreyEdge(_) |
+      DctDnoiz(_) |
+      PseudoColor(_) |
+      FftFilt(_) => return true
       _ => ()
     }
   }
@@ -208,11 +294,34 @@ pub fn filter_y4m(data : Bytes, filters : String) -> (Json, Bytes) raise {
   let has_pixel = video_chain_has_pixel_filter(operations)
   let state : VideoFrameFilterState = {
     dither: Array::makei(operations.length(), _ => 0UL),
+    fade_state: Array::make(operations.length(), 0),
+    fade_factor: Array::make(operations.length(), 0),
+    fade_start_frame: Array::make(operations.length(), -1),
+    fade_start_time: Array::make(operations.length(), -1L),
+    noise_states: Array::makei(operations.length(), _ => video_noise_runtime_new()),
+    scroll_h_pos: Array::make(operations.length(), 0.0F),
+    scroll_v_pos: Array::make(operations.length(), 0.0F),
+    scroll_init: Array::make(operations.length(), false),
+    backgrounds: Array::make(operations.length(), (None : Bytes?)),
+    lag_old: Array::make(operations.length(), ([] : Array[FixedArray[Float]])),
+    shuffle_maps: Array::make(operations.length(), (None : Option[FixedArray[Int32]])),
+    normalize_states: Array::make(operations.length(), (None : Option[VideoNormalizeRuntime])),
+    tmix_states: Array::make(operations.length(), (None : Option[VideoTmixRuntime])),
+    frame_index: 0,
+    frame_time: 0.0,
+    fps_num,
+    fps_den,
   }
   let out_frames : Array[Bytes] = []
   let mut out_width = 0
   let mut out_height = 0
   for index, input_frame in frames {
+    state.frame_index = index
+    state.frame_time = if fps_num > 0 && fps_den > 0 {
+      index.to_double() * fps_den.to_double() / fps_num.to_double()
+    } else {
+      0.0
+    }
     let frame = if has_pixel {
       match video_filter_stateful(input_frame, width, height, layout, pixel_format, operations, state) {
         Ok(value) => value

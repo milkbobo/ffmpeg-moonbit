@@ -9,6 +9,9 @@
 /// (ULY*/ULH*/UQY*/UQR*/UM*/ULRG/ULRA), and HuffYUV/FFVH (`HFYU`/`FFVH`).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct AviStreamInfo {
   is_video : Bool
   codec : String

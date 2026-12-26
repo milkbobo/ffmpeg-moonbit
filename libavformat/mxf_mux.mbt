@@ -2,6 +2,9 @@
 
 ///|
 /// The H.264 stream: Annex B frames, one access unit per packet.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct MxfVideoConfig {
   width : Int32
   height : Int32

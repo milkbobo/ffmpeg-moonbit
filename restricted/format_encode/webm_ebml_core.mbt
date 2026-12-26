@@ -3,6 +3,9 @@
 /// Pure EBML / Matroska / WebM element-writing primitives.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn webm_id(dst : Array[Byte], id : UInt32, len : Int32) -> Unit {
   for i in 0..<len {
     dst.push(((id >> (8 * (len - 1 - i))) & 0xFFU).to_byte())

@@ -8,6 +8,10 @@
 /// right band and the intensity sum with the real rate-distortion cost
 /// function, and switches the band to `INTENSITY_BT`/`INTENSITY_BT2` when the
 /// intensity sum is the cheaper of the two candidate phases.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (C) 2008 Konstantin Shishkov
+/// Copyright (C) 2015 Rostislav Pehlivanov
 ///
 /// On a short frame the energies and the cost sums are group-wide: `ener0`
 /// and `ener1` accumulate over every window of the band's group, and

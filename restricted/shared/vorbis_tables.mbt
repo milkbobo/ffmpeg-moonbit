@@ -2,6 +2,7 @@
 ///|
 /// Vorbis window slopes and floor1 curve table, extracted from
 /// FFmpeg 9.0.3 `libavcodec/vorbis_data.c` by `scripts/_gen_vorbis_tables.py`.
+/// copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

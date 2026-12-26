@@ -1,6 +1,7 @@
 ///|
 /// Port of `libavformat/aviobuf.c` (FFmpeg 9.0.3): the buffered `AVIOContext`
 /// layer every demuxer/muxer reads and writes through.
+/// Copyright (c) 2000,2001 Fabrice Bellard
 ///
 /// The C context is callback driven — `read_packet`/`write_packet`/`seek` come
 /// from the caller (file protocol, network protocol, dyn buf, …) — and keeps a

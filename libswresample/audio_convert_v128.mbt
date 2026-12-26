@@ -4,6 +4,8 @@
 /// `pack_6ch_*` family), against
 /// `libswresample/x86/audio_convert.asm` (`PACK_2CH`, `CONV`,
 /// `FLOAT_TO_INT16_N`, with the `flt2p15 = 32768.0` constant).
+/// Copyright (c) 2012 Michael Niedermayer
+/// Copyright (c) 2006 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// The scalar port is `Swr::flt_planar_to_s16_packed` and `swr_flt_to_s16`
 /// in `libswresample/swresample_convert.mbt`.

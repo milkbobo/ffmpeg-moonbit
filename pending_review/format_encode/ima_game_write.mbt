@@ -1,5 +1,8 @@
 ///|
 /// Wrap an existing SSI or APM payload in its game container.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn ima_game_wrap(
   payload : Bytes,
   rate : Int32,

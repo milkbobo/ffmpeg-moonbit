@@ -1,5 +1,6 @@
 ///|
 /// Read a little-endian APM predictor field.
+/// Copyright (c) 2001-2003 The FFmpeg project
 fn adpcm_predictor_le32(data : Bytes, offset : Int32) -> Int32 {
   data[offset].to_int() |
   (data[offset + 1].to_int() << 8) |

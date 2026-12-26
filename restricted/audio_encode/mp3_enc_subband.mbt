@@ -3,6 +3,8 @@
 /// filter bank. Multiplications are the shine `mul` family (see
 /// `mp3_encode.mbt`); the per-call state is the per-channel 512-entry window
 /// buffer `subband_x` with the 480-sample wrap-around offset.
+/// Copyright (c) 2002-2009 Gabriel Bouvigne and the shine contributors
+/// Shine 3.1.1 is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 /// `mul(a, b)`: the shine noarch 64-bit product shifted right by 32.

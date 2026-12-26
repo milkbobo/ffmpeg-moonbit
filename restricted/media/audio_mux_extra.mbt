@@ -1,3 +1,22 @@
+// Ported from FFmpeg n9.0.3: libavformat/vocenc.c, libavformat/iff.c, libavformat/avr.c, libavformat/mmf.c, libavformat/wavenc.c, libavformat/au.c, libavformat/cafenc.c, libavformat/movenc.c, libavformat/flacenc.c, libavformat/w64.c.
+// Copyright (c) 2006 Aurelien Jacobs <aurel@gnuage.org>
+// Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>
+// Copyright (c) 2010 Peter Ross <pross@xvid.org>
+// Copyright (c) 2010 Sebastian Vater <cdgs.basty@googlemail.com>
+// Copyright (c) 2012 Paul B Mahol
+// Copyright (c) 2005 Vidar Madsen
+// Copyright (c) 2001, 2002 Fabrice Bellard
+// Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>
+// Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>
+// Copyright (c) 2001 Fabrice Bellard
+// Copyright (c) 2011 Carl Eugen Hoyos
+// Copyright (c) 2003 Thomas Raivio
+// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
+// Copyright (c) 2006-2009 Justin Ruggles
+// Copyright (c) 2009 Daniel Verkamp
+// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+
 ///|
 /// Additional audio container writers: Creative VOC, Amiga 8SVX/16SV, AVR,
 /// MAUD, Yamaha SMAF (MMF), telephony WAV/W64, Sun AU G.722/G.726, CAF GSM/
@@ -10,6 +29,9 @@
 
 ///|
 /// Shift right-aligned signed integer samples from `bits` to `target` bits.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn muxx_shift_samples(
   samples : Array[Int32],
   bits : Int32,

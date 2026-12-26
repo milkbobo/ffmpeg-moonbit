@@ -25,6 +25,9 @@
 ///|
 /// The decided B macroblock plan (kinds 0..3 of Table 7-11, plus the
 /// sub-partitioned kinds 4..22 under the `b_parts` opt-in).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv enum H264BPlan {
   /// B_Skip: direct macroblock, no residual, extends `mb_skip_run`.
   BSkip

@@ -1,5 +1,8 @@
 ///|
 /// Determine the presentation scale and channel count of the first AAC block.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn aac_adts_presentation(
   asc : Bytes,
   packet : Bytes,

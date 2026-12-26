@@ -3,6 +3,7 @@
 /// Vorbis encoder tables extracted from FFmpeg 9.0.3
 /// `libavcodec/vorbis_enc_data.h` by `scripts/gen_vorbis_enc_tables.py`
 /// (rerun to regenerate).  Original FFmpeg code is LGPL-2.1-or-later.
+/// copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>
 
 ///|
 /// `cvectors` entries.

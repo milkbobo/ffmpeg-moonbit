@@ -4,6 +4,10 @@
 /// `wav_probe`, `set_max_size`), `libavformat/riffdec.c`
 /// (`ff_get_wav_header`, `ff_wav_codec_get_id`, `parse_waveformatex`) and
 /// `libavformat/pcm.c` (`ff_pcm_default_packet_size`).
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2000 Fabrice Bellard
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2009 Daniel Verkamp
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

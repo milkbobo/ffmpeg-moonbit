@@ -7,6 +7,7 @@
 /// from the canonical (length, code) tables of `aac_ps_tables.mbt` with the
 /// `huff_offset` baked into the symbols, matching
 /// `ff_vlc_init_tables_from_lengths`.
+/// Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license.

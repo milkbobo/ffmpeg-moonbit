@@ -3,6 +3,7 @@
 /// Float DSP helpers of the WMA Voice decoder: the CELP filters of FFmpeg's
 /// `celp_filters.c` / `acelp_filters.c` / `acelp_vectors.c` and the scalar
 /// product of `float_scalarproduct.c`, with the C operation order.
+/// Copyright (c) 2008 Vladimir Voroshilov
 
 ///|
 /// `ff_scalarproduct_float_c`.

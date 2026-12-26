@@ -1,5 +1,7 @@
 // Moved to the restricted image_encode package on 2026-12-08.
 /// MoonBit tables for the FFmpeg 9.0.3 native Opus encoder port.
+/// Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///
 /// GENERATED FILE - do not edit. Regenerate with:
 ///   scripts/gen_opus_enc_tables.sh

@@ -11,6 +11,9 @@
 /// stream and the (index, frac) phase state, never on chunk
 /// boundaries, so the simplified pull driver here is value-exact
 /// against the C one.
+/// Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright bessel function: Copyright (c) 2006 Xiaogang Zhang
+/// Copyright (C) 2011-2013 Michael Niedermayer (michaelni@gmx.at)
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the
 /// same license.

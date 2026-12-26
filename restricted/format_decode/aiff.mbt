@@ -3,6 +3,7 @@
 /// AIFF/AIFC demuxer, ported from FFmpeg 9.0.3 `libavformat/aiffdec.c` and
 /// `aiff.c`: `FORM`/`COMM`/`SSND`, 80-bit extended sample rates, and
 /// block-aligned PCM, Apple IMA4, and MACE packets.
+/// Copyright (c) 2006 Patrick Guimond
 ///
 /// Scope: AIFF PCM (8/16/24/32-bit big-endian), AIFC `NONE`/`twos` (big-endian
 /// PCM), `sowt` (little-endian PCM), `raw `, `in24`, `in32`, big-endian

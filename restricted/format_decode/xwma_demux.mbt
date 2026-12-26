@@ -1,6 +1,7 @@
 // Moved to the restricted format_decode package on 2026-12-08.
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 Microsoft xWMA demuxer (`libavformat/xwma.c`).
+/// Copyright (c) 2011 Max Horn
 ///
 /// Parses RIFF `XWMA` containers carrying WMAv2 (`0x0161`) or WMA Pro (`0x0162`)
 /// streams with `fmt `, `dpds` (cumulative decoded byte offsets), and `data`

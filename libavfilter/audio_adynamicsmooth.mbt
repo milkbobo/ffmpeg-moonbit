@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_adynamicsmooth.c.
+// Upstream libavfilter/af_adynamicsmooth.c carries no copyright line (LGPL-2.1-or-later only).
 // MoonBit port by the project contributors, 2026-12-12: smooth the input
 // with two cascaded one-pole lowpasses whose cutoff rises with the size
 // of the band between them.

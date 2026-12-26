@@ -3,6 +3,9 @@
 /// `AVVideoHintType` selector: the rectangles delimit the UNCHANGED areas
 /// (the rest of the frame is assumed changed). Matches the `§424e` binding's
 /// `X264VideoHintKind::Constant` selector.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub let h264_video_hint_constant : Int32 = 1
 
 ///|

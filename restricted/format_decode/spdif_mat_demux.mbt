@@ -3,6 +3,8 @@
 // each IEC 61937 type-0x16 burst and reassembles TrueHD access units; the
 // MLP decoder is used only to locate access-unit boundaries. Shared MAT
 // geometry lives in `restricted/format_shared/spdif_burst.mbt`.
+/// Copyright (c) 2010 Anssi Hannula <anssi.hannula at iki.fi>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

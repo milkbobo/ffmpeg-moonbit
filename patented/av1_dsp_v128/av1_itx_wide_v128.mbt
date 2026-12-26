@@ -1,6 +1,9 @@
 ///|
 /// 4-column parallel `i32x4` AV1 wide inverse transforms (DCT16, DCT32, DCT64,
 /// ADST8, ADST16 + internal `tx64` DCT4/8 helpers), against dav1d `src/x86/itx.asm`.
+/// Copyright © 2018-2019, VideoLAN and dav1d authors
+/// Copyright © 2018-2019, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 /// Bit-exact against `libavcodec/av1_itx.mbt` & `libavcodec/av1_itx64.mbt`.
 
 ///|

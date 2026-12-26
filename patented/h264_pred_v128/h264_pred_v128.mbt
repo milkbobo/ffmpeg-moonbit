@@ -4,6 +4,11 @@
 /// (`libavcodec/h264pred_template.c`: `pred16x16_*` / `pred8x8_*`; the
 /// scalar ports are `h264_pred16x16` and `h264_pred8x8` in
 /// `libavcodec/h264_pred.mbt`).
+/// Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2010 Fiona Glaser
+/// Copyright (c) 2010 Holger Lubitz
+/// Copyright (c) 2010 Loren Merritt
+/// Copyright (c) 2010 Ronald S. Bultje
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/h264_intrapred.asm`: `pred16x16_vertical_8`,

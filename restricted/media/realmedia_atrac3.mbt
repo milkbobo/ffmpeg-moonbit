@@ -5,6 +5,9 @@
 /// decodes them through the restricted ATRAC3 RealMedia path.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct RmAtrac3Info {
   stream_number : Int
   sample_rate : Int

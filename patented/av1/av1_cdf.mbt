@@ -6,6 +6,10 @@
 /// `dav1d_cdf_thread_init_static` + `dav1d_cdf_thread_copy`: mode CDFs come
 /// from `default_cdf`, coefficient CDFs from `default_coef_cdf[qcat]` with
 /// qcat = (qidx > 20) + (qidx > 60) + (qidx > 120).
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 
 ///|
 pub struct Av1CdfCtx {

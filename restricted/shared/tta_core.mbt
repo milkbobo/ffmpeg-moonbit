@@ -3,6 +3,7 @@
 /// TTA (The Lossless True Audio) hybrid filter, Rice state, and CRC helpers
 /// shared by both decoder and encoder, ported from FFmpeg 9.0.3
 /// `libavcodec/tta.c`, `ttadata.c` and `ttadsp.c` (LGPL-2.1-or-later).
+/// Copyright (c) 2006 Alex Beregszaszi
 
 ///|
 /// `ff_tta_shift_1`.

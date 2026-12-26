@@ -2,6 +2,8 @@
 /// SIMD (`@v128`) versions of the ALAC decoder DSP kernels
 /// (`libavcodec/alacdsp.c`: `decorrelate_stereo`, `append_extra_bits`),
 /// against `libavcodec/x86/alacdsp.asm` (SSE2 / SSE4).
+/// Copyright (c) 2005 David Hammerton
+/// Copyright (C) 2015 James Almer
 ///
 /// The scalar port is inline in `alac_decode_element` (`libavcodec/alac.mbt`).
 /// Every operation is wrapping `i32` lane arithmetic (`i32x4`), so the SIMD

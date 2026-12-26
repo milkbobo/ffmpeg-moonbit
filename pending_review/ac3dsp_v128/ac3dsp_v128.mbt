@@ -2,6 +2,8 @@
 ///|
 /// AC-3 fixed-point SIMD (`@v128`) kernels, split from
 /// `libavcodec/aacenc_dsp_v128/aacenc_dsp_v128.mbt`.
+/// Copyright (c) 2011 Justin Ruggles
+/// Copyright 2016 James Almer
 /// Ported from FFmpeg 9.0.3 `libavcodec/x86/ac3dsp.asm` and
 /// `libavutil/x86/fixed_dsp.asm` (LGPL-2.1-or-later).
 

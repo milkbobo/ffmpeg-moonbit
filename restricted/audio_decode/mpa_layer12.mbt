@@ -4,6 +4,8 @@
 /// FFmpeg 9.0.3 `libavcodec/mpegaudiodec_template.c` (`mp_decode_layer1`,
 /// `mp_decode_layer2`) and the requisites in `mpegaudiodec_common.c` /
 /// `mpegaudio.c`.
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// copyright (c) 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later. This port keeps the same license.
 ///

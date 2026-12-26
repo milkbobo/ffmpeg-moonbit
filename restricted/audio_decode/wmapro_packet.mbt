@@ -4,6 +4,8 @@
 /// state machine of `decode_packet`.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion
+/// Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson
 
 // ---------------------------------------------------------------------------
 // the bit reservoir

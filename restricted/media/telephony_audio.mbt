@@ -6,6 +6,9 @@
 ///|
 /// WAV reader for integer PCM (plain PCM or WAVE_FORMAT_EXTENSIBLE with the
 /// PCM subformat). Returns the stream parameters and raw PCM payload.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn telem_wav_payload(
   data : Bytes,
 ) -> (Int32, Int32, Int32, Bytes) raise {

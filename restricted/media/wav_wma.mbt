@@ -4,6 +4,9 @@
 /// extension, and splits the data chunk into `block_align` packets.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct WavWmaStream {
   format_tag : Int
   channels : Int

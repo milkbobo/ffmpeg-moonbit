@@ -1,6 +1,7 @@
 // Moved to pending_review/format_decode on 2026-12-08.
 ///|
 /// GameCube RSD audio demuxing based on FFmpeg 9.0.3 rsd.c.
+/// Copyright (c) 2013 James Almer
 /// LGPL-2.1-or-later.
 pub fn probe_rsd(pd : ProbeData) -> Int32 {
   let data = pd.buf

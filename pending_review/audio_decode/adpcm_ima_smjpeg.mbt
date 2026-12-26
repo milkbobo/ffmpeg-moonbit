@@ -2,6 +2,7 @@
 ///|
 /// Decode a Loki SMJPEG APCM packet, with a fresh predictor per channel.
 /// FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.
+/// Copyright (c) 2001-2003 The FFmpeg project
 pub fn decode_ima_smjpeg(
   data : BytesView,
   channels : Int32,

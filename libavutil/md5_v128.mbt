@@ -1,5 +1,7 @@
 ///|
 /// SIMD (`@v128`) multi-buffer MD5 from `libavutil/md5.c`.
+/// Copyright (C) 2006 Michael Niedermayer (michaelni@gmx.at)
+/// Copyright (C) 2003-2005 by Christopher R. Hertel (crh@ubiqx.mn.org)
 ///
 /// MD5 is a serial construction: a single message's 64 rounds are strictly
 /// dependent, so a lone stream gets no SIMD benefit (FFmpeg's own MD5 is scalar

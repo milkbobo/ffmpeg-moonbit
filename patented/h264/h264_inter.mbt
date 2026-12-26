@@ -6,6 +6,7 @@
 /// `decode_cabac_mb_mvd`, the inter `cbp`/residual path of
 /// `ff_h264_decode_mb_cabac` and `ff_h264_decode_mb_cavlc`, and the inter
 /// reconstruction (`mc_part_std` in `h264_mb.c`).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

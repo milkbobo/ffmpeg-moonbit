@@ -21,6 +21,9 @@
 /// there while a carry out of `low` can still change them; `done()`
 /// flushes with the shortest unambiguous tail and emits the inverted
 /// bytes the decoder refills from.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct Av1MsacEnc {
   /// Selected bytes not yet safe to emit (carry may still bump them).
   precarry : Array[Int32]

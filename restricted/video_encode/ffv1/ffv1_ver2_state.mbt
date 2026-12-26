@@ -2,6 +2,7 @@
 /// `ver2_state`: the custom state transition table of `ffv1enc.c`, used for
 /// range coding with a custom table (which the C also forces for sample
 /// depths above 8 bits).
+/// Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>
 pub let ver2_state : FixedArray[Int] = FixedArray::makei(256, fn(i : Int) -> Int {
   [
     0, 10, 10, 10, 10, 16, 16, 16, 28, 16, 16, 29, 42, 49, 20, 49,

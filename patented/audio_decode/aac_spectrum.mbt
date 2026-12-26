@@ -6,6 +6,12 @@
 /// `decode_scalefactors` and `aacdec_dsp_template.c`'s
 /// `dequant_scalefactors` / `apply_tns`, over the tables of
 /// `aac_tables.mbt` (extracted from `aactab.c`).
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (c) 2008-2013 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2008-2010 Paul Kendall <paul@kcbbs.gen.nz>
+/// Copyright (c) 2010 Janne Grunau <janne-libav@jannau.net>
+/// Copyright (c) 2013
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

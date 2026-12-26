@@ -1,6 +1,9 @@
 ///|
 /// LOAS carries the decoder configuration in-band, including in WAV 0x1602.
 /// Expose byte-aligned AAC access units with timestamps in PCM samples.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn playback_open_loas(
   data : Bytes,
   format_name : String,

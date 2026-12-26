@@ -4,6 +4,7 @@
 // `restricted_format_exports.mbt`.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>
 
 ///|
 /// Encode normalized stereo PCM as Ogg Vorbis at the given sample rate.

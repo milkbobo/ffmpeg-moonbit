@@ -1,6 +1,12 @@
 // Moved to the restricted audio_encode package on 2026-12-08.
 ///|
 /// Encoder bandwidth table `ac3_bandwidth_tab[fbw-1][sr_code][br_code]`.
+///
+/// Copyright (c) 2000 Fabrice Bellard
+/// Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>
+/// Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>
+/// copyright (c) 2001 Fabrice Bellard
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 let ac3_enc_bandwidth_tab : FixedArray[Int32] = [
   0, 0, 0, 12, 16, 32, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 0, 0,
   0, 16, 20, 36, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 0, 0, 0, 32,

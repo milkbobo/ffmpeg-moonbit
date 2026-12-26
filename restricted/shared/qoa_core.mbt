@@ -2,6 +2,7 @@
 ///|
 /// QOA LMS predictor & dequantization primitives shared by both decoder and
 /// encoder, ported from FFmpeg 9.0.3 `libavcodec/qoadec.c` (LGPL-2.1-or-later).
+/// Upstream libavcodec/qoadec.c carries no copyright line (LGPL-2.1-or-later only).
 
 ///|
 /// Magnitudes from FFmpeg `qoa_dequant_tab`. The low code bit selects sign.

@@ -2,6 +2,7 @@
 ///|
 /// WMA v1/v2 encoder — MoonBit port of FFmpeg 9.0.3 `libavcodec/wmaenc.c`
 /// (the `ff_wmav1_encoder` / `ff_wmav2_encoder` pure-algorithm core).
+/// Copyright (c) 2007 Michael Niedermayer
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

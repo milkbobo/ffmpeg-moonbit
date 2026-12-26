@@ -2,6 +2,7 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavformat/scd.c` (Square Enix SCD container:
 /// `SEDBSSCF` v3 multi-track audio with `pcm_s16be` and `mp3` payloads).
+/// Copyright (C) 2021 Zane van Iperen (zane@zanevaniperen.com)
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

@@ -5,6 +5,7 @@
 /// `h264_slice.c` (`ff_h264_execute_ref_pic_marking`'s sliding window and
 /// the default `ff_h264_build_ref_list0` ordering) plus the POC type 0/2
 /// tracking from `h264_slice.c: h264_field_start` / `ff_h264_init_poc`.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

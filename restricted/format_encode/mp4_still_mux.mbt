@@ -4,6 +4,9 @@
 /// PNG images; the writer emits one video track with a `jpeg`/`png ` visual
 /// sample entry (the fourccs FFmpeg's MOV muxer uses) and the non-fragmented
 /// sample tables consumed by the MOV demuxer.
+/// Copyright (c) 2003 Thomas Raivio
+/// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

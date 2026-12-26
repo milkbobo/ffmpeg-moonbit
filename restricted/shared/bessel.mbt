@@ -7,6 +7,7 @@
 /// function of the first kind, Blair/Edwards minimax rational
 /// approximations (via the Boost project). Coefficients batch-extracted
 /// from the C source.
+/// Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>
 let bessel_p1 : Array[Double] = [
   -2.2335582639474375249e+15, -5.5050369673018427753e+14, -3.2940087627407749166e+13,
   -8.4925101247114157499e+11, -1.1912746104985237192e+10, -1.0313066708737980747e+08,

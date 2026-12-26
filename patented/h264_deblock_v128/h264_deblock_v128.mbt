@@ -5,6 +5,8 @@
 /// `h264_loop_filter_chroma_intra`; the scalar ports are `h264_lf_luma`,
 /// `h264_lf_luma_intra`, `h264_lf_chroma`, `h264_lf_chroma_intra` in
 /// `libavcodec/h264_deblock.mbt`).
+/// Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2005-2011 x264 project
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/h264_deblock.asm`: `ff_deblock_v_luma_8`,

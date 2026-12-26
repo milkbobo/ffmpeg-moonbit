@@ -1,4 +1,5 @@
 // AVI H.264 seed detection, moved from libavformat on 2026-12-09.
+// Copyright (c) 2001 Fabrice Bellard
 // FFmpeg n9.0.3 libavformat/avidec.c. LGPL-2.1-or-later.
 // Distributed WITHOUT ANY WARRANTY.
 

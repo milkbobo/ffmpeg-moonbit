@@ -5,6 +5,12 @@
 /// sbr_hf_assemble, make_bands is in aac_sbr.mbt), `sbrdsp.c` kernels and the
 /// `aacsbr_template.c` QMF banks / lf_gen / hf_gen / x_gen / mapping /
 /// env_estimate / ff_aac_sbr_apply.
+/// Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )
+/// Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2013
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

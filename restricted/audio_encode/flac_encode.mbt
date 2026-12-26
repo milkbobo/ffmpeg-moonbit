@@ -8,6 +8,7 @@
 /// `set_sr_golomb_flac`, CRC-8/CRC-16 and STREAMINFO) and `lpc.c` (Welch
 /// window, Levinson-Durbin recursion, 15-bit error-feedback coefficient
 /// quantization), but the predictor choice uses a single Rice partition.
+/// Copyright (c) 2006 Justin Ruggles <justin.ruggles@gmail.com>
 ///
 /// Original FFmpeg code is LGPL
 // Moved to the restricted encoder package on 2026-12-08.-2.1-or-later; this port keeps the same license.

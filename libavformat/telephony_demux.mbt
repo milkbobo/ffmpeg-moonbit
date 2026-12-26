@@ -1,5 +1,7 @@
 ///|
 /// Use an extension for headerless audio when there is no stronger match.
+/// Copyright (c) 2010 Martin Storsjo
+/// Copyright 2017 Carl Eugen Hoyos
 fn probe_telephony(pd : ProbeData, format : FormatId) -> Int32 {
   if probe_match_ext(pd.filename, format.extensions()) {
     probe_score_extension

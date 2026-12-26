@@ -1,5 +1,8 @@
 ///|
 /// Preserve libavformat API for pending-review demuxers (`pending_review/format_decode`).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @pending_format_decode {
   ast_open,
   av_aa_open,

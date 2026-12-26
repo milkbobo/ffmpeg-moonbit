@@ -7,6 +7,9 @@
 /// and 4:4:4 DCT and DPCM profiles).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mpeg4_is_vop_start(data : Bytes, i : Int) -> Bool {
   i + 4 <= data.length() &&
   data[i].to_int() == 0 &&

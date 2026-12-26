@@ -1,6 +1,10 @@
 // Moved to the restricted image_encode package on 2026-12-08.
 ///|
 /// G.722 quantizer thresholds from FFmpeg 9.0.3 `g722enc.c` (LGPL-2.1-or-later).
+/// Copyright (c) CMU 1993 Computer Science, Speech Group
+/// Copyright (c) 2005 Steve Underwood <steveu at coppice.org>
+/// Copyright (c) 2009 Kenan Gillet
+/// Copyright (c) 2010 Martin Storsjo
 let g722_low_quant : FixedArray[Int32] = [
   35, 72, 110, 150, 190, 233, 276, 323, 370, 422, 473, 530, 587, 650, 714, 786, 858,
   940, 1023, 1121, 1219, 1339, 1458, 1612, 1765, 1980, 2195, 2557, 2919,

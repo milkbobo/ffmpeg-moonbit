@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 using @ac3_shared {
   ac3_critical_bands,
   ac3_bit_alloc_calc_psd,

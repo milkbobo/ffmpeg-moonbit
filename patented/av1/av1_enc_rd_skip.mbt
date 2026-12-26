@@ -19,6 +19,9 @@
 /// The winning (qindex, skip percentage) pair. `skip_pct = 0` means the
 /// plain §449b residual path won; a positive value means a skip-mixed
 /// frame won at that threshold.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct Av1EncRdSkipChoice {
   q : Int32
   skip_pct : Int32

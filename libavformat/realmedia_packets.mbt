@@ -5,6 +5,7 @@
 /// bookkeeping of the generic `compute_pkt_fields`. Original FFmpeg code is
 /// LGPL-2.1-or-later; this port keeps the same license. See `realmedia.mbt`
 /// for the module notes.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
 
 ///|
 /// Hand one packet to the caller the way `av_read_frame` does after

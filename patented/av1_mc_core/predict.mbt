@@ -2,6 +2,9 @@
 /// Coordinates and filter phases for one AV1 reference plane. Motion vectors
 /// are in luma 1/8-pixel units; the scale and step fields use dav1d's
 /// `ScalableMotionParams` 1/16384 and 1/1024 units respectively.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 pub(all) struct Av1McPlanePosition {
   w : Int32
   h : Int32

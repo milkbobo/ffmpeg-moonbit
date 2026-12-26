@@ -8,6 +8,9 @@
 /// - `libavformat/thp.c`      (Nintendo GameCube/Wii THP movie: `THP\0`)
 /// - `libavformat/mca.c`      (Capcom MCA audio: `MADP`, `adpcm_thp_le`)
 /// - `libavformat/redspark.c` (RedSpark encrypted-header audio: `RedSpark`)
+/// Copyright (c) 2020 Zixing Liu
+/// Copyright (c) 2013 James Almer
+/// Copyright (c) 2007 Marco Gerards
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

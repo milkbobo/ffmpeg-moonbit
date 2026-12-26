@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn mpegvideo_is_codec(codec : String) -> Bool {
   codec == "mpeg1video" || codec == "mpeg2video"
 }

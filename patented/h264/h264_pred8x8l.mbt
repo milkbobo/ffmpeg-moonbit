@@ -4,6 +4,7 @@
 /// used when High-profile `transform_8x8_mode` replaces four 4x4 transforms
 /// by one 8x8 transform. The reference row/column is 3-tap filtered, then one
 /// of the nine 4x4-style modes predicts the whole block.
+/// Copyright (c) 2003-2011 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

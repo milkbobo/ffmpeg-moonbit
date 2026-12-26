@@ -8,6 +8,11 @@
 /// quantiser uses - `M = (L + R) * 0.5`, `S = M - R` - and on a win it
 /// *rewrites* both channels' scalefactor and band type, because the mid/side
 /// pair is quantised together at `min(sf_L, sf_R)`.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (C) 2008-2009 Konstantin Shishkov
+/// Copyright (C) 2008 Konstantin Shishkov
+/// Copyright (C) 2015 Rostislav Pehlivanov
 ///
 /// On a short frame the mid/side scalefactors and codebooks are fixed for
 /// the whole window group from the companded peak of `M` and `S` over all

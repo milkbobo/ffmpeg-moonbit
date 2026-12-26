@@ -3,6 +3,10 @@
 /// H.264 frame side data: the `AVFrameSideData` entries the C decoder
 /// attaches when a picture starts (`h264_slice.c: h264_export_frame_props` →
 /// `h2645_sei.c: ff_h2645_sei_to_frame`, with `h2645_sei_to_side_data`).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2013 Vittorio Giovara
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

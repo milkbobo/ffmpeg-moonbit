@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2001-2003 The FFmpeg project
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn alp_quantize(state : @shared.AdpcmChannel, sample : Int32) -> Int32 {
   let diff = @shared.adpcm_clip_int16(sample) - state.predictor
   let step = @shared.adpcm_step_table[state.step_index]

@@ -2,6 +2,8 @@
 ///|
 /// Cook / Cooker / Gecko (RealAudio G2) decoder — a port of
 /// `libavcodec/cook.c` (FFmpeg n9.0.3).
+/// Copyright (c) 2003 Sascha Sommer
+/// Copyright (c) 2005 Benjamin Larsson
 ///
 /// Scope: mono, stereo and joint-stereo subpacket streams as described by
 /// the codec extradata (MONO / STEREO / JOINT_STEREO cook versions; the

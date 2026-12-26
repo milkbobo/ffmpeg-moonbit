@@ -2,6 +2,7 @@
 ///|
 /// Westwood SND1 signed delta table from FFmpeg's LGPL-2.1-or-later
 /// libavcodec/ws-snd1.c by Konstantin Shishkov.
+/// Copyright (c) 2005 Konstantin Shishkov
 let ws_snd1_deltas : FixedArray[Int32] = [
   -9, -8, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 8,
 ]

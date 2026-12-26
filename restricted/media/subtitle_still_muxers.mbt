@@ -4,6 +4,9 @@
 /// subtitles as a text track (`tx3g` in MP4, WebVTT-style cues in MKV).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn still_mp4_codec_name(codec : String) -> String raise {
   match codec {
     "png" | "apng" => "png"

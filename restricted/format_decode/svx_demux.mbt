@@ -4,6 +4,9 @@
 ///|
 /// Parse Amiga 8SVX/16SV audio IFF. Layout follows FFmpeg iff.c; BODY is
 /// passed whole because stereo samples (including compressed ones) are planar.
+/// Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>
+/// Copyright (c) 2010 Peter Ross <pross@xvid.org>
+/// Copyright (c) 2010 Sebastian Vater <cdgs.basty@googlemail.com>
 ///
 /// ```mbt check
 /// test {

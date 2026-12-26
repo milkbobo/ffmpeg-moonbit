@@ -3,6 +3,10 @@
 /// MPEG-1/2 decoder: `decode_chunks` of `libavcodec/mpeg12dec.c` and its
 /// header functions, plus the picture bookkeeping of
 /// `libavcodec/mpegvideo_dec.c` (`ff_mpv_frame_start`, `ff_mpv_frame_end`).
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2000,2001 Fabrice Bellard
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 /// See `mpeg12_dec.mbt` for the scope and the license notice.
 
 ///|

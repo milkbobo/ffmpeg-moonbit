@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn m12_next_start_code(data : Bytes, start : Int32) -> Int32? {
   for i = start; i + 3 < data.length(); i = i + 1 {
     if data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 {

@@ -3,6 +3,9 @@
 /// Single-threaded refmvs row and temporal-motion state. The 37 slots mirror
 /// dav1d's rt->r pointer table; the row arrays are shared between slots when
 /// tile_sbrow_init exchanges the three boundary rows.
+/// Copyright © 2020, VideoLAN and dav1d authors
+/// Copyright © 2020, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 pub(all) struct Av1RefmvsTileState {
   rows : FixedArray[FixedArray[Av1Rb]]
   physical : FixedArray[FixedArray[Av1Rb]]

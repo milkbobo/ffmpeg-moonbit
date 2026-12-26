@@ -1,6 +1,10 @@
 // Moved to the restricted image_encode package on 2026-12-08.
 
 ///|
+///
+/// Copyright (c) 2005 Eric Lasota
+/// Based on RoQ specs (c)2001 Tim Ferguson
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn roq_dpcm_quantize(previous : Int32, current : Int32) -> (Byte, Int32) {
   let diff = current - previous
   let sign = if diff < 0 { -1 } else { 1 }

@@ -3,6 +3,7 @@
 /// palettized, 15/16-bit (RGB555), 24-bit and 32-bit pictures, uncompressed
 /// or run-length coded, every orientation and the two- and four-way
 /// interleavings.
+/// Copyright (c) 2006 Konstantin Shishkov
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

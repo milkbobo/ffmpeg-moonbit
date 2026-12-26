@@ -2,6 +2,9 @@
 ///|
 /// Bit writer, MSB-first (the `put_bits` order used by FFmpeg): shared across
 /// `image_encode` and `audio_encode`.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct BitWriter {
   buf : Array[Byte]
   mut acc : UInt32

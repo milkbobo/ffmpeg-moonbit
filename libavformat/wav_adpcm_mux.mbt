@@ -2,6 +2,9 @@
 /// Write mono or stereo ADPCM in RIFF/WAV or Wave64 from signed 16-bit PCM.
 /// The codec is `adpcm_ima_wav`, `adpcm_ms` or `adpcm_yamaha`. The final
 /// block is zero-padded and the fact chunk records the original sample count.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av_wav_mux_adpcm(
   samples : ArrayView[Int32],
   sample_rate : Int32,

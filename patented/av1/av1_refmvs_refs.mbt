@@ -4,6 +4,9 @@
 /// order hints used while decoding this picture, as in dav1d `refs[i].refpoc`.
 /// `coded_width` is the ref's coded grid (dav1d `frame_hdr->width[0]`): the
 /// temporal-MV same-size gate compares 8-aligned coded widths.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct Av1RefmvsReference {
   poc : Int32
   coded_width : Int32

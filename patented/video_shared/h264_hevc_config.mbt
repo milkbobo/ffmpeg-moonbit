@@ -3,6 +3,11 @@
 // `mov_read_trak` / `matroska_parse_tracks` obtain through libavcodec's
 // parameter-set parsers (`h264_ps.c` / `hevc/ps.c`); this port walks the
 // shared `patented/video_shared` parsers directly.
+// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+// Copyright (C) 2012 - 2013 Guillaume Martres
+// Copyright (C) 2012 - 2013 Mickael Raulet
+// Copyright (C) 2012 - 2013 Gildas Cocherel
+// Copyright (C) 2013 Vittorio Giovara
 
 ///|
 /// Video parameters lifted from the first SPS of the extradata.

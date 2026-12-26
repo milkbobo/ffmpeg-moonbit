@@ -10,6 +10,9 @@
 
 ///|
 /// Encoder parameter-set configuration. */
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct H264EncParams {
   /// Visible geometry; must be even for 4:2:0 chroma.
   width : Int32

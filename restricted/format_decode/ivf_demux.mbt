@@ -5,6 +5,7 @@
 /// (little-endian size and PTS) followed by the packet.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2010 David Conrad
 
 ///|
 pub(all) struct IvfPacket {

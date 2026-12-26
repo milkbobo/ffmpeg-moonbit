@@ -1,6 +1,9 @@
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// One decoded ADPCM block: interleaved S16 values.
+///
+/// Copyright (c) 2001-2003 The FFmpeg project
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub struct AdpcmAudio {
   channels : Int32
   samples : Array[Int32]

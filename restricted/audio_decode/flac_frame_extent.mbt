@@ -2,6 +2,9 @@
 /// Return the byte length and samples per channel of a FLAC frame at offset.
 /// The frame is walked without reconstructing PCM. CRC checking is left to
 /// the container.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn flac_frame_extent(
   data : Bytes,
   offset : Int32,

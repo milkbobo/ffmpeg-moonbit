@@ -3,6 +3,7 @@
 // 2026-12-09; the generic MPEG-TS writer lives in `patented/format_encode`.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2003 Fabrice Bellard
 
 ///|
 /// Encode PCM as AC-3 in audio-only MPEG-TS at the source sample rate.

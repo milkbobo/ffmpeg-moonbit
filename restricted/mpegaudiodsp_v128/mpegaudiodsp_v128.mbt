@@ -3,6 +3,9 @@
 /// SIMD (`@v128`) kernels for MPEG Audio Layer I/II/III DSP
 /// (`libavcodec/mpegaudiodsp_template.c`, `dct32_template.c`),
 /// against `libavcodec/x86/mpegaudiodsp.c`, `imdct36.asm`, `dct32.asm`.
+/// Copyright (c) 2010 Vitor Sessak
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2011 Vitor Sessak
 ///
 /// Covers the three hot synthesis kernels shared by MP1/MP2/MP3 decoding:
 ///   - `mpa_apply_window_v128`: 32-sample polyphase synthesis filter windowing

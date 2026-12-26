@@ -2,6 +2,9 @@
 /// SIMD (`@v128`) versions of VP9 inverse transforms and residual-add
 /// (`libavcodec/vp9dsp_template.c`: `idct4/8`, `iadst4/8`, `iwht4`, DC-only
 /// add), against `libavcodec/x86/vp9itxfm.asm` / `vp9itxfm_16bpp.asm`.
+/// Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (C) 2013 Clément Bœsch <u pkh me>
+/// Copyright (C) 2015 Ronald S. Bultje <rsbultje gmail com>
 ///
 /// The scalar port is `vp9_itxfm_add` and `vp9_{idct,iadst,iwht}*_1d` in
 /// `libavcodec/vp9_dsp.mbt`. Running two columns/rows in `i64x2` (four for

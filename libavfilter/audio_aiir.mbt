@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_aiir.c.
+// Copyright (c) 2018 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12: an infinite
 // impulse response filter with user supplied coefficients. The
 // coefficients arrive as strings, in the coefficient formats upstream

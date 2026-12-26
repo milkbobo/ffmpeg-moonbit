@@ -6,6 +6,7 @@
 
 ///|
 /// Audio Visual Research PCM layout from FFmpeg 9.0.3 and SoX avr.c.
+/// Copyright (c) 2012 Paul B Mahol
 pub let avr_header_size = 128
 
 ///|

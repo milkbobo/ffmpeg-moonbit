@@ -5,6 +5,9 @@
 
 ///|
 /// GSM 06.10 fixed-point multiply: `(a * b + 0x4000) >> 15` with rounding.
+///
+/// Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn gsm_mult(a : Int32, b : Int32) -> Int32 {
   (a * b + 16384) >> 15
 }

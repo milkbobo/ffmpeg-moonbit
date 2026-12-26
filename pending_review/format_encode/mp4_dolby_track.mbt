@@ -4,6 +4,9 @@
 /// this one) with a 1536-sample duration. The `ac-3`/`dac3` entry lives in
 /// `pending_review/format_encode`; this slice only wires the shared audio
 /// muxer.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn mp4_ac3_muxer_new(
   first_frame : Bytes,
   language~ : String = "und",

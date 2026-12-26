@@ -1,3 +1,8 @@
+// Adapted from GNU C Library 2.43 `sysdeps/ieee754/flt-32/` (`s_sinf.c`, `e_log10f.c`, `e_expf.c`, `e_powf.c`).
+// Copyright (C) 2017-2026, 2018-2026 Free Software Foundation, Inc. (glibc parts, LGPL-2.1-or-later).
+// log10f is CORE-MATH: Copyright (c) 2022-2023 Alexei Sibidanov (MIT).
+// See LICENSE.md for upstream copyrights and license terms.
+
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// glibc 2.43 float libm functions (`sinf`, `log10f`, `expf`, `powf`) used by the

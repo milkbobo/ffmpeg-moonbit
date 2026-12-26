@@ -8,6 +8,7 @@
 /// assigned in table order, the `huff_offset` baked into the symbols,
 /// as `ff_vlc_init_from_lengths`). The byte-string form keeps the wasm
 /// init function's local count flat; `ps_unpack_*` decode at startup.
+/// Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>
 /// LGPL-2.1-or-later.
 
 ///|

@@ -13,6 +13,9 @@
 ///|
 /// `lrintf`: round to nearest, ties to even. Deterministic via the f64
 /// magic-number addition (forces integer precision, nearest-even).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn opus_enc_rintf(x : Float) -> Int32 {
   let d = x.to_double()
   let r = d + 6755399441055744.0 - 6755399441055744.0

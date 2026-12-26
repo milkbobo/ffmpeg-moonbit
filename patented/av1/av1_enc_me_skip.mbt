@@ -26,6 +26,9 @@
 /// the integer percentage (0..=100) of full-range SAD per SB below which
 /// a zero-MV SB is coded as GLOBALMV skip. `skip_sad_pct=0` disables
 /// skipping entirely (identical to §449b apart from the flag wiring).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_write_me_skip420_inter_frame_obu(
   seq : Av1SequenceParameters,
   refs : Av1RefmvsReferenceStore,

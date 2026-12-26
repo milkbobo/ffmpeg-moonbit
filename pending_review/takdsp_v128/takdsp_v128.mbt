@@ -2,6 +2,9 @@
 /// SIMD (`@v128`) versions of the TAK decorrelation kernels
 /// (`libavcodec/takdsp.c`: `tak_decorrelate_ls/sr/sm/sf`), against
 /// `libavcodec/x86/takdsp.asm` (SSE2 / SSE4 / AVX2).
+/// Copyright (c) 2015 Paul B Mahol
+/// Copyright (C) 2015 Paul B Mahol
+/// Copyright (c) 2008 Loren Merritt
 ///
 /// The scalar port is `tak_dsp.mbt` in the parent package. Every kernel is
 /// plain wrapping `i32` arithmetic, so the vector body is bit-identical to

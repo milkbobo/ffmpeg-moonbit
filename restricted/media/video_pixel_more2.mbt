@@ -1,6 +1,11 @@
 // Additional pixel-domain video filters ported from FFmpeg libavfilter
 // (N-78313): vf_colorlevels.c, vf_chromakey.c, vf_convolution.c and
 // vf_swapuv.c. Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Copyright (c) 2015 Timo Rothenpieler <timo@rothenpieler.org>
+// Copyright (c) 2013 Paul B Mahol
+// Copyright (c) 2012-2013 Oka Motofumi (chikuzen.mo at gmail dot com)
+// Copyright (c) 2015 Paul B Mahol
+// Copyright (c) 2002 Michael Niedermayer <michaelni@gmx.at>
 // Distributed WITHOUT ANY WARRANTY, including the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 

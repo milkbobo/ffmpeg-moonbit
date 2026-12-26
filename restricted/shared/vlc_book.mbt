@@ -2,6 +2,9 @@
 ///|
 /// Canonical MSB bit-tree VLC table builder (`ff_vlc_init_from_lengths`
 /// semantics), ported from FFmpeg 9.0.3 (LGPL-2.1-or-later).
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2010 Loren Merritt
 /// Shared by patent-free audio decoders (Musepack SV7/SV8).
 pub struct VlcBook {
   nodes : FixedArray[Int32]

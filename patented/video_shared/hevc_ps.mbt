@@ -3,6 +3,10 @@
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/hevc/ps.c` (+ `ps.h`), the HEVC
 /// VPS/SPS/PPS parameter set parser, and the extradata walker of
 /// `libavcodec/hevc/parse.c` (`ff_hevc_decode_extradata`).
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2013 Vittorio Giovara
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

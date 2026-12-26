@@ -8,6 +8,10 @@
 /// `find_form_factor`, `ff_init_nextband_map`, `ff_sfdelta_can_remove_band`),
 /// `aacencdsp.c` (`abs_pow34_v`, `quantize_bands`) and the cost function
 /// `quantize_and_encode_band_cost_template` in `aaccoder.c`.
+/// Copyright (c) 2005-2006 Oded Shimon ( ods15 ods15 dyndns org )
+/// Copyright (c) 2006-2007 Maxim Gavrilov ( maxim.gavrilov gmail com )
+/// Copyright (C) 2008-2009 Konstantin Shishkov
+/// Copyright (C) 2015 Rostislav Pehlivanov
 ///
 /// Scope (identical to `_ref/aacenc/` so the vectors are directly
 /// comparable): ABR (`lambda = 120`, no QSCALE), intensity / M-S / TNS

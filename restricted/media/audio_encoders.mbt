@@ -5,6 +5,9 @@
 /// by each function.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn aenc_u16(out : Array[Byte], v : Int32) -> Unit {
   out.push((v & 0xff).to_byte())
   out.push(((v >> 8) & 0xff).to_byte())

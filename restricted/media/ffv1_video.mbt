@@ -3,6 +3,9 @@
 /// the container writer is the shared minimal Matroska video writer.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct Ffv1MkvOptions {
   /// FFV1 version 1, 3 (default), or 4.
   version : Int

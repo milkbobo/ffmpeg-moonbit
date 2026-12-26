@@ -4,5 +4,6 @@
 
 ///|
 /// Loki SMJPEG file signature from FFmpeg 9.0.3 smjpegdec.c.
+/// Copyright (c) 2011 Paul B Mahol
 /// LGPL-2.1-or-later.
 pub let smjpeg_magic : Bytes = b"\x00\x0aSMJPEG"

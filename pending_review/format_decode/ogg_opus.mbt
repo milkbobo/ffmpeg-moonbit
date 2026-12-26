@@ -1,6 +1,8 @@
 // Opus-specific Ogg reader, using the shared Ogg page utilities.
 
 ///|
+///
+/// Copyright (c) 2012 Nicolas George
 using @format_shared {ogg_u32, ogg_u64, ogg_crc_ok, vorbis_comment_read}
 
 ///|

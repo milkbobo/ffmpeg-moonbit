@@ -3,6 +3,9 @@
 /// Native TAK demuxer: metadata, frame synchronization and indexing.
 
 ///|
+///
+/// Copyright (c) 2012 Paul B Mahol
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub struct TakTrack {
   info : @pending_audio_decode.TakStreamInfo
   extradata : Bytes

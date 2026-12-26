@@ -6,6 +6,9 @@
 /// declared MIME type.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn cover_be32(data : Bytes, off : Int) -> Int {
   ((data[off].to_int() & 0xFF) << 24) |
   ((data[off + 1].to_int() & 0xFF) << 16) |

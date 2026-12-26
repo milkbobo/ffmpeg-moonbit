@@ -2,6 +2,7 @@
 ///|
 /// `h_block_filter` and `v_block_filter` of FFmpeg error_resilience.c for
 /// H.264 picture planes. The ordinary in-loop filter has already completed.
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later.
 
 ///|

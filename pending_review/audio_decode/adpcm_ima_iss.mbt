@@ -1,6 +1,7 @@
 ///|
 /// Decode one Funcom ISS IMA ADPCM packet to interleaved s16 PCM.
 /// FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.
+/// Copyright (c) 2001-2003 The FFmpeg project
 pub fn decode_ima_iss(
   data : Bytes,
   channels : Int32,

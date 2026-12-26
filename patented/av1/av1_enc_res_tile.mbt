@@ -25,6 +25,9 @@
 /// sub-block) and decode_b's inter branch at bl=2, with the sub-blocks'
 /// `top_has_right` from the intra edge tree (quadrants 0..2 carry it, the
 /// bottom-right one does not).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn av1_enc_inter_split_sb(
   enc : Av1MsacEnc,
   cdf : Av1CdfCtx,

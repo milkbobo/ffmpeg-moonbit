@@ -4,6 +4,9 @@
 /// same stream, with the previous duration reused for the final packet.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn asf_remux_duration(packets : Array[AsfPacket], index : Int32) -> Int64 {
   let packet = packets[index]
   let mut i = index + 1

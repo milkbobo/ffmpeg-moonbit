@@ -2,6 +2,9 @@
 /// SIMD (`@v128`) version of the H.264 chroma motion-compensation
 /// kernel (`libavcodec/h264chroma_template.c`: `put_h264_chroma_mc8`;
 /// the scalar port is `h264_mc_chroma` in `libavcodec/h264_mc.mbt`).
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2005 Zoltan Hidvegi <hzoli -a- hzoli -d- com>,
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/h264_chromamc.asm`: `ff_put_h264_chroma_mc8_ssse3`

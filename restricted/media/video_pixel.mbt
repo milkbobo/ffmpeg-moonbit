@@ -125,6 +125,7 @@ priv struct VideoPixelInfo {
   blue : Int32
   alpha_slot : Int32
   alpha : Bool
+  full_range : Bool
 }
 
 ///|
@@ -277,21 +278,23 @@ fn video_pixel_gray_info(
   layout : VideoLayout,
   depth : Int32,
   big_endian : Bool,
+  is_float : Bool,
 ) -> VideoPixelInfo raise VideoGeometryError {
-  let bytes = if depth <= 8 { 1 } else { 2 }
+  let bytes = if is_float { 4 } else if depth <= 8 { 1 } else { 2 }
   video_pixel_require_packed(layout, bytes)
   {
     model: GrayModel,
     depth,
     component_bytes: bytes,
     big_endian,
-    is_float: false,
+    is_float,
     packed: true,
     red: -1,
     green: -1,
     blue: -1,
     alpha_slot: -1,
     alpha: false,
+    full_range: false,
   }
 }
 
@@ -321,6 +324,7 @@ fn video_pixel_packed_rgb_info(
     blue,
     alpha_slot,
     alpha,
+    full_range: false,
   }
 }
 
@@ -330,6 +334,7 @@ fn video_pixel_yuv_info(
   depth : Int32,
   big_endian : Bool,
   alpha : Bool,
+  full_range : Bool,
 ) -> VideoPixelInfo raise VideoGeometryError {
   let bytes = if depth <= 8 { 1 } else { 2 }
   let (layout_bytes, layout_alpha) = video_pixel_require_yuv(layout)
@@ -348,6 +353,7 @@ fn video_pixel_yuv_info(
     blue: -1,
     alpha_slot: -1,
     alpha,
+    full_range,
   }
 }
 
@@ -382,6 +388,7 @@ fn video_pixel_planar_rgb_info(
     blue: 1,
     alpha_slot: 3,
     alpha,
+    full_range: false,
   }
 }
 
@@ -391,13 +398,15 @@ fn video_pixel_info(
   format : String,
 ) -> VideoPixelInfo raise VideoGeometryError {
   match format {
-    "gray" | "gray8" => video_pixel_gray_info(layout, 8, false)
-    "gray16be" => video_pixel_gray_info(layout, 16, true)
-    "gray16le" => video_pixel_gray_info(layout, 16, false)
-    "gray9le" | "gray9" => video_pixel_gray_info(layout, 9, false)
-    "gray10le" | "gray10" => video_pixel_gray_info(layout, 10, false)
-    "gray12le" | "gray12" => video_pixel_gray_info(layout, 12, false)
-    "gray14le" | "gray14" => video_pixel_gray_info(layout, 14, false)
+    "gray" | "gray8" => video_pixel_gray_info(layout, 8, false, false)
+    "gray16be" => video_pixel_gray_info(layout, 16, true, false)
+    "gray16le" => video_pixel_gray_info(layout, 16, false, false)
+    "gray9le" | "gray9" => video_pixel_gray_info(layout, 9, false, false)
+    "gray10le" | "gray10" => video_pixel_gray_info(layout, 10, false, false)
+    "gray12le" | "gray12" => video_pixel_gray_info(layout, 12, false, false)
+    "gray14le" | "gray14" => video_pixel_gray_info(layout, 14, false, false)
+    "grayf32le" => video_pixel_gray_info(layout, 32, false, true)
+    "grayf32be" => video_pixel_gray_info(layout, 32, true, true)
     "rgb24" => video_pixel_packed_rgb_info(layout, 8, false, 0, 1, 2, 3, -1, false)
     "bgr24" => video_pixel_packed_rgb_info(layout, 8, false, 2, 1, 0, 3, -1, false)
     "rgba" => video_pixel_packed_rgb_info(layout, 8, false, 0, 1, 2, 4, 3, true)
@@ -446,6 +455,8 @@ fn video_pixel_info(
     "gbrap16be" => video_pixel_planar_rgb_info(layout, 16, true, true, false)
     "gbrpf32le" => video_pixel_planar_rgb_info(layout, 32, false, false, true)
     "gbrpf32be" => video_pixel_planar_rgb_info(layout, 32, true, false, true)
+    "gbrapf32le" => video_pixel_planar_rgb_info(layout, 32, false, true, true)
+    "gbrapf32be" => video_pixel_planar_rgb_info(layout, 32, true, true, true)
     _ =>
       if format.has_prefix("yuva") || format.has_prefix("yuvj") ||
         format.has_prefix("yuv") {
@@ -462,7 +473,13 @@ fn video_pixel_info(
         }
         let tail = rest[p + 1:].to_owned()
         let (depth, big_endian) = video_pixel_parse_depth_tail(tail, 8)
-        video_pixel_yuv_info(layout, depth, big_endian, alpha)
+        video_pixel_yuv_info(
+          layout,
+          depth,
+          big_endian,
+          alpha,
+          format.has_prefix("yuvj"),
+        )
       } else {
         raise VideoGeometryError("Unsupported video pixel format")
       }
@@ -1049,6 +1066,112 @@ fn video_pixel_one(
      video_pixel_chromakey(frame, layout, info, options)
    Convolution(options) =>
      video_pixel_convolution(frame, layout, info, options)
+    Pad(options) => video_pixel_pad(frame, layout, info, options)
+    Rotate(options) =>
+      video_pixel_rotate(frame, layout, info, options, state)
+    Median(options) => video_pixel_median(frame, layout, info, options)
+    Fade(options) =>
+      video_pixel_fade(frame, layout, info, options, state, index)
+    GBlur(options) => video_pixel_gblur(frame, layout, info, options)
+    Lut(options) => video_pixel_lut(frame, layout, info, options)
+    LutRgb(options) => video_pixel_lut(frame, layout, info, options)
+    LutYuv(options) => video_pixel_lut(frame, layout, info, options)
+   Curves(options) => video_pixel_curves(frame, layout, info, options)
+   ColorContrast(options) =>
+     video_pixel_colorcontrast(frame, layout, info, options)
+   Vibrance(options) => video_pixel_vibrance(frame, layout, info, options)
+   Colorize(options) => video_pixel_colorize(frame, layout, info, options)
+   HueSaturation(options) =>
+     video_pixel_huesaturation(frame, layout, info, options)
+   ColorTemperature(options) =>
+     video_pixel_colortemperature(frame, layout, info, options)
+   SelectiveColor(options) =>
+     video_pixel_selectivecolor(frame, layout, info, options)
+  ColorCorrect(options) =>
+    video_pixel_colorcorrect(frame, layout, info, options)
+  GradFun(options) => video_pixel_gradfun(frame, layout, info, options)
+  Deband(options) => video_pixel_deband(frame, layout, info, options)
+  ChromaShift(options) =>
+    video_pixel_chromashift(frame, layout, info, options)
+  RgbaShift(options) => video_pixel_rgbashift(frame, layout, info, options)
+  Monochrome(options) =>
+    video_pixel_monochrome(frame, layout, info, options)
+  Pixelize(options) => video_pixel_pixelize(frame, layout, info, options)
+  Exposure(options) => video_pixel_exposure(frame, layout, info, options)
+  Geq(options) => video_pixel_geq(frame, layout, info, options, state)
+  AvgBlur(options) => video_pixel_avgblur(frame, layout, info, options)
+  Cas(options) => video_pixel_cas(frame, layout, info, options)
+  DBlur(options) => video_pixel_dblur(frame, layout, info, options)
+  Scroll(options) =>
+    video_pixel_scroll(frame, layout, info, options, state, index)
+  RemoveGrain(options) =>
+    video_pixel_removegrain(frame, layout, info, options)
+  Noise(options) =>
+    video_pixel_noise(frame, layout, info, options, state, index)
+  Bilateral(options) =>
+    video_pixel_bilateral(frame, layout, info, options)
+  FillBorders(options) =>
+    video_pixel_fillborders(frame, layout, info, options)
+  LensCorrection(options) =>
+    video_pixel_lenscorrection(frame, layout, info, options)
+  SwapRect(options) =>
+    video_pixel_swaprect(frame, layout, info, options, state)
+  ShufflePlanes(options) =>
+    video_pixel_shuffleplanes(frame, layout, info, options)
+  Guided(options) => video_pixel_guided(frame, layout, info, options)
+  Despill(options) => video_pixel_despill(frame, layout, info, options)
+  YaepBlur(options) => video_pixel_yaepblur(frame, layout, info, options)
+  HsvKey(options) => video_pixel_hsvkey(frame, layout, info, options)
+  HsvHold(options) => video_pixel_hsvhold(frame, layout, info, options)
+  ChromaNR(options) => video_pixel_chromanr(frame, layout, info, options)
+  GrayWorld => video_pixel_grayworld(frame, layout, info)
+  Il(options) => video_pixel_il(frame, layout, info, options)
+  Shear(options) => video_pixel_shear(frame, layout, info, options)
+  MaskFun(options) => video_pixel_maskfun(frame, layout, info, options)
+  Epx(options) => video_pixel_epx(frame, layout, info, options)
+  BackgroundKey(options) =>
+    video_pixel_backgroundkey(frame, layout, info, options, state, index)
+  LagFun(options) =>
+    video_pixel_lagfun(frame, layout, info, options, state, index)
+  Erosion(options) => video_pixel_neighbor(frame, layout, info, options, 0)
+  Dilation(options) => video_pixel_neighbor(frame, layout, info, options, 1)
+  Deflate(options) => video_pixel_neighbor(frame, layout, info, options, 2)
+  Inflate(options) => video_pixel_neighbor(frame, layout, info, options, 3)
+  ShufflePixels(options) =>
+    video_pixel_shufflepixels(frame, layout, info, options, state, index)
+  Floodfill(options) => video_pixel_floodfill(frame, layout, info, options)
+  Deblock(options) => video_pixel_deblock(frame, layout, info, options)
+  Tonemap(options) => video_pixel_tonemap(frame, layout, info, options)
+  Normalize(options) =>
+    video_pixel_normalize(frame, layout, info, options, state, index)
+  Nlmeans(options) => video_pixel_nlmeans(frame, layout, info, options)
+  Xbr(options) => video_pixel_xbr(frame, layout, info, options)
+  Premultiply(options) =>
+    video_pixel_premultiply(frame, layout, info, options, false)
+  Unpremultiply(options) =>
+    video_pixel_premultiply(frame, layout, info, options, true)
+  PremultiplyDynamic(_) =>
+    video_pixel_premultiply_dynamic(frame, layout, info)
+  Prewitt(options) =>
+    video_pixel_edge_operator(frame, layout, info, options, 0)
+  Sobel(options) =>
+    video_pixel_edge_operator(frame, layout, info, options, 1)
+  Roberts(options) =>
+    video_pixel_edge_operator(frame, layout, info, options, 2)
+  Kirsch(options) =>
+    video_pixel_edge_operator(frame, layout, info, options, 3)
+  Scharr(options) =>
+    video_pixel_edge_operator(frame, layout, info, options, 4)
+  Hqx(options) => video_pixel_hqx(frame, layout, info, options)
+  Field(options) => video_pixel_field(frame, layout, info, options)
+  Tmix(options) =>
+    video_pixel_tmix(frame, layout, info, options, state, index)
+  GreyEdge(options) => video_pixel_greyedge(frame, layout, info, options)
+  DctDnoiz(options) => video_pixel_dctdnoiz(frame, layout, info, options)
+  PseudoColor(options) =>
+    video_pixel_pseudocolor(frame, layout, info, options)
+  FftFilt(options) =>
+    video_pixel_fftfilt(frame, layout, info, options, state)
     _ => raise VideoGeometryError("Unsupported video transform")
   }
 }
@@ -1067,6 +1190,23 @@ pub fn video_filter(
 ) -> Result[TransformedVideoFrame, String] {
   let state : VideoFrameFilterState = {
     dither: Array::makei(transforms.length(), _ => 0UL),
+    fade_state: Array::make(transforms.length(), 0),
+    fade_factor: Array::make(transforms.length(), 0),
+    fade_start_frame: Array::make(transforms.length(), -1),
+    fade_start_time: Array::make(transforms.length(), -1L),
+    noise_states: Array::makei(transforms.length(), _ => video_noise_runtime_new()),
+    scroll_h_pos: Array::make(transforms.length(), 0.0F),
+    scroll_v_pos: Array::make(transforms.length(), 0.0F),
+    scroll_init: Array::make(transforms.length(), false),
+    backgrounds: Array::make(transforms.length(), (None : Bytes?)),
+    lag_old: Array::make(transforms.length(), ([] : Array[FixedArray[Float]])),
+    shuffle_maps: Array::make(transforms.length(), (None : Option[FixedArray[Int32]])),
+    normalize_states: Array::make(transforms.length(), (None : Option[VideoNormalizeRuntime])),
+    tmix_states: Array::make(transforms.length(), (None : Option[VideoTmixRuntime])),
+    frame_index: 0,
+    frame_time: 0.0,
+    fps_num: 25,
+    fps_den: 1,
   }
   Ok(video_filter_checked(data, width, height, layout, pixel_format, transforms, state)) catch {
     VideoGeometryError(message) => Err(message)
@@ -1148,6 +1288,23 @@ fn video_filter_llrint(value : Double) -> Int64 {
 ///|
 priv struct VideoFrameFilterState {
   dither : Array[UInt64]
+  fade_state : Array[Int32]
+  fade_factor : Array[Int32]
+  fade_start_frame : Array[Int32]
+  fade_start_time : Array[Int64]
+  noise_states : Array[VideoNoiseRuntime]
+  scroll_h_pos : Array[Float]
+  scroll_v_pos : Array[Float]
+  scroll_init : Array[Bool]
+  backgrounds : Array[Bytes?]
+  lag_old : Array[Array[FixedArray[Float]]]
+  shuffle_maps : Array[Option[FixedArray[Int32]]]
+  normalize_states : Array[Option[VideoNormalizeRuntime]]
+  tmix_states : Array[Option[VideoTmixRuntime]]
+  mut frame_index : Int32
+  mut frame_time : Double
+  fps_num : Int32
+  fps_den : Int32
 }
 
 ///|

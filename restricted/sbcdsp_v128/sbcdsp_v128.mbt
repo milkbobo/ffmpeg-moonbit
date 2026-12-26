@@ -2,6 +2,12 @@
 /// SIMD (`@v128`) versions of the SBC encoder DSP kernels
 /// (`libavcodec/sbcdsp.c`: `sbc_analyze_4/8`, `sbc_calc_scalefactors`),
 /// against `libavcodec/x86/sbcdsp.asm` (SSE2 / SSE4).
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
+/// Copyright (C) 2012-2013 Intel Corporation
+/// Copyright (C) 2008-2010 Nokia Corporation
+/// Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>
+/// Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>
+/// Copyright (C) 2005-2006 Brad Midgley <bmidgley@xmission.com>
 ///
 /// The scalar port is `sbc_enc_analyze` and `SbcEncoder::scale_factors`
 /// in `libavcodec/sbc_encode.mbt`. Buffers are `Array[Int32]` holding

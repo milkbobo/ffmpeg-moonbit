@@ -11,6 +11,9 @@
 /// packed planes: yuv411p/yuv420p/yuv422p for DV, and the MJPEG decoder's
 /// native planes (`yuvj420p`/`yuvj422p`/`yuvj444p`/`yuvj440p`/`gray`) for
 /// MJPEG. Use `lxf_decode_argb_frames` for raw ARGB packets.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn lxf_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let demux = require(@format_decode.av_lxf_open(data))
   let codec = demux.video_codec

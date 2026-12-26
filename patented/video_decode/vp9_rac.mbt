@@ -4,6 +4,10 @@
 /// `libavcodec/vpx_rac.h`, `libavcodec/vpx_rac.c`,
 /// `libavcodec/vp89_rac.h` and the probability-update helpers in
 /// `libavcodec/vp9.c`.
+/// Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>
+/// Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (C) 2013 Clément Bœsch <u pkh me>
+/// Copyright (c) 2010 Fiona Glaser <fiona@x264.com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

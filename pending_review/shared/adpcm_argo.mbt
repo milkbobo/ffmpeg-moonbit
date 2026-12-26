@@ -1,5 +1,8 @@
 ///|
 /// Argonaut Games ADPCM predictor shared by decoder and encoder.
+///
+/// Copyright (c) 2001-2003 The FFmpeg project
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn argo_predict(
   state : @restricted_shared.AdpcmChannel,
   second_order : Bool,

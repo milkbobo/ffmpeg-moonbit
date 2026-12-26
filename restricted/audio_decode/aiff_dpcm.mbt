@@ -1,4 +1,5 @@
 // Moved to the restricted image_decode package on 2026-12-08.
+// Copyright (c) 2003 The FFmpeg project
 ///|
 /// Persistent predictor state for AIFF-C SDX2 and CBD2.
 struct AiffDpcmDecoder {

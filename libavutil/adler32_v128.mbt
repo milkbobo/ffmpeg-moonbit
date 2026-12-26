@@ -1,5 +1,6 @@
 ///|
 /// SIMD (`@v128`) version of the Adler-32 checksum from `libavutil/adler32.c`.
+/// Copyright (C) 1995 Mark Adler
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavutil/x86/`, SSE2/AVX2 alike): over a 16-byte block the two running

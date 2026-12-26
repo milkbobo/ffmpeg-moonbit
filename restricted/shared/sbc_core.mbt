@@ -3,6 +3,12 @@
 /// SBC / mSBC header, CRC-8 and bit-allocation primitives shared by both
 /// decoder and encoder, ported from FFmpeg 9.0.3 `libavcodec/sbc.c`
 /// (LGPL-2.1-or-later).
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
+/// Copyright (C) 2012-2013 Intel Corporation
+/// Copyright (C) 2008-2010 Nokia Corporation
+/// Copyright (C) 2004-2010 Marcel Holtmann <marcel@holtmann.org>
+/// Copyright (C) 2004-2005 Henryk Ploetz <henryk@ploetzli.ch>
+/// Copyright (C) 2005-2008 Brad Midgley <bmidgley@xmission.com>
 pub(all) struct SbcHeader {
   sample_rate : Int32
   channels : Int32

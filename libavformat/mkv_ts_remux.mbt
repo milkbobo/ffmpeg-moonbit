@@ -8,6 +8,9 @@
 /// represented in ADTS and stay in the copied frames.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct MkvTsEvent {
   /// DTS for video, PTS for audio (90 kHz, including the lead-in offset).
   time : Int64

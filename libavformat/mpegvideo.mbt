@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn probe_mpegvideo(pd : ProbeData) -> Int32 {
   @patented_format_decode.mpegvideo_probe_with_ts(pd, probe_mpegts)
 }

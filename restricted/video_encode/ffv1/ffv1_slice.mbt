@@ -3,6 +3,9 @@
 
 ///|
 /// `encode_plane`: one YUV/gray/alpha plane of one slice.
+///
+/// Copyright (c) 2003-2013 Michael Niedermayer <michaelni@gmx.at>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn Ffv1Encoder::encode_plane(
   self : Ffv1Encoder,
   sc : EncSlice,

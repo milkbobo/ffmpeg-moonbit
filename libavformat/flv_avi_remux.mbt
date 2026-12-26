@@ -8,6 +8,9 @@
 
 ///|
 /// Stream-copy an audio-only FLV AAC/MP3 file into AVI.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn flv_avi_audio_only(data : Bytes) -> Result[Bytes, String] {
   let track = match av_flv_audio_open(data) {
     Ok(v) => v

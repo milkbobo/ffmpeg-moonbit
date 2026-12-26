@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn playback_open_adts(data : Bytes) -> MediaFile raise MediaError {
   let track = match adts_open(data, for_playback=true) {
     Ok(v) => v

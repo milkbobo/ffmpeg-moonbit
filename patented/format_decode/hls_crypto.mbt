@@ -3,6 +3,11 @@
 /// HLS AES-128 segment decryption, following FFmpeg 9.0.3
 /// `libavformat/hls.c` (`hls_encryption`/`do_encrypt`) and
 /// `libavformat/hlsenc.c`'s key/IV handling.
+/// Copyright (c) 2010 Martin Storsjo
+/// Copyright (c) 2013 Anssi Hannula
+/// Copyright (c) 2021 Nachiket Tarate
+/// Copyright (c) 2012, Luca Barbato
+/// Copyright (c) 2017 Akamai Technologies, Inc.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

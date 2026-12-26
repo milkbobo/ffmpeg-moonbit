@@ -1,6 +1,7 @@
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// Windows Media Audio Voice decoder, ported from FFmpeg 9.0.3 `wmavoice.c`.
+/// Copyright (c) 2009 Ronald S. Bultje
 /// Original FFmpeg code is LGPL-2.1-or-later. All signal state is `Float`
 /// (binary32) and every operation keeps the C evaluation order, so the
 /// output matches the reference decoder bit for bit.

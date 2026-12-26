@@ -3,6 +3,9 @@
 ///   - `av1_cdef_filter_core_v128`: CDEF directional constrained filter
 ///     (4 pixels/step in `i32x4`, 8/10/12-bit, all 3 strength combinations),
 ///     against dav1d `src/x86/cdef.asm`.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 ///   - `av1_lr_wiener_h_v128`, `av1_lr_wiener_v_v128`,
 ///     `av1_lr_wiener_hv_combine_v128`: 7-tap separable Wiener loop
 ///     restoration (4 pixels/step in `i32x4`, 8/10/12-bit), against dav1d

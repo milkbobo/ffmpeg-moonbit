@@ -3,6 +3,9 @@
 /// kernels (`libavcodec/h264qpel_template.c`: `put_h264_qpel{4,8}_{h,v,hv}_
 /// lowpass` with `op_put`/`op2_put`, plus the `put_pixels*_l2_shift5`
 /// merge; the scalar port is `h264_mc_luma` in `libavcodec/h264_mc.mbt`).
+/// Copyright (c) 2003-2010 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2004-2005 Michael Niedermayer, Loren Merritt
+/// Copyright (C) 2012 Daniel Kang
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/h264_qpel_8bit.asm`: `QPEL4_H_LOWPASS_OP`,

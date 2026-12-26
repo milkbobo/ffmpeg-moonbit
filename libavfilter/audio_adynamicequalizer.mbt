@@ -1,6 +1,7 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg),
 // libavfilter/af_adynamicequalizer.c and
 // libavfilter/adynamicequalizer_template.c.
+// Upstream libavfilter/adynamicequalizer_template.c, libavfilter/af_adynamicequalizer.c carry no copyright line (LGPL-2.1-or-later only).
 // MoonBit port by the project contributors, 2026-12-12: a state-variable
 // equalizer whose gain follows the loudness of a detection band, in the
 // single precision of the upstream float path or in double precision on

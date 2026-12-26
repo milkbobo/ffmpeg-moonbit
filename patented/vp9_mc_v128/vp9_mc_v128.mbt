@@ -4,6 +4,10 @@
 /// `(Σ F·src + 64) >> 7`, the bilinear family `(a·d + 8) >> 4`, and the
 /// whole-pixel copy/avg; the scalar port is `Vp9Decoder::mc_kernel` in
 /// `libavcodec/vp9_inter_recon.mbt`).
+/// Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (C) 2013 Clément Bœsch <u pkh me>
+/// Copyright (c) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (c) 2025 Two Orioles, LLC
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/vp9mc.asm`: `FILTER`/`F8_SSE2_TAPS` coefficient banks,

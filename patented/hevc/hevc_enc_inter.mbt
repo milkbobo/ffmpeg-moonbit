@@ -20,6 +20,9 @@
 
 ///|
 /// Integer-pel search range in luma samples around the co-located position. */
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 let hevc_enc_me_range : Int32 = 16
 
 ///|

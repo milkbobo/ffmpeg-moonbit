@@ -6,6 +6,10 @@
 /// (dump_av1_tables.c compiled against the dav1d source),
 /// so every value matches upstream bit-for-bit. dav1d is
 /// BSD-2-Clause; FFmpeg integrates it as libdav1d.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 
 ///|
 /// dav1d_al_part_ctx (100 values).

@@ -1,5 +1,9 @@
 // Moved to patented/av1 on 2026-12-08.
 ///|
+///
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 fn av1_cdf_reset_counts(
   table : FixedArray[UInt16],
   stride : Int32,

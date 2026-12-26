@@ -3,6 +3,10 @@
 /// AMR-NB decoder, ported from FFmpeg 9.0.3 `libavcodec/amrnbdec.c` plus the
 /// ACELP/CELP/LSP helpers it calls (`acelp_filters.c`, `acelp_vectors.c`,
 /// `acelp_pitch_delay.c`, `celp_filters.c`, `lsp.c`).
+/// Copyright (c) 2008 Vladimir Voroshilov
+/// Copyright (c) 2006-2007 Robert Swain
+/// Copyright (c) 2009 Colin McQuillan
+/// Copyright (c) 2007 Reynaldo H. Verdejo Pinochet (QCELP decoder)
 ///
 /// Scope: the eight speech modes (4.75-12.2 kbit/s), 8 kHz mono, the float
 /// decoder path (FFmpeg itself notes it is not bit-exact against the 3GPP

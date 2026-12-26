@@ -2,6 +2,9 @@
 /// Read video dimensions from the first PES. TS has no codec configuration
 /// box, so H.264/HEVC parameter sets and VP9/AV1 uncompressed headers are the
 /// source of truth, just as FFmpeg's parser sees them.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn ts_video_parameters(
   codec : String,
   payload : Bytes,

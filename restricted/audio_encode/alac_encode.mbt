@@ -3,6 +3,7 @@
 /// Minimal ALAC encoder: SCE/CPE elements with adaptive FIR prediction
 /// (`alacenc.c`'s `alac_linear_predictor`), Rice entropy coding, the four
 /// stereo decorrelation modes and the 36-byte ALACSpecificConfig cookie.
+/// Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

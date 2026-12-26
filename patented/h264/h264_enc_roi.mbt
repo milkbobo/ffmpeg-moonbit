@@ -11,6 +11,9 @@
 /// ROI requires adaptive quantisation to be enabled (`aq=true`); with AQ off
 /// upstream warns once and silently skips the ROI (this port skips it
 /// silently) and no region is validated.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct H264Roi {
   top : Int32
   bottom : Int32

@@ -2,6 +2,9 @@
 /// AV1 unscaled single-reference motion compensation. Port of dav1d 1.5.1
 /// `src/mc_tmpl.c` `put_8tap_c` and `put_bilin_c`. Source coordinates refer
 /// to the integer-pixel MV position; fractional phases are in sixteenths.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 /// Out-of-frame taps repeat the nearest edge pixel, as dav1d's edge emulation
 /// buffer does before calling these filters.
 

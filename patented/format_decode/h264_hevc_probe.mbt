@@ -2,6 +2,8 @@
 // (playback.mbt) on 2026-12-09: hvcC parameter-set extraction and the Annex B
 // private-data check. NAL splitting follows the shared `patented/video_shared`
 // parsers; no codec `.core` is pulled in.
+/// Copyright (c) 2000-2026 the FFmpeg developers
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // The TS keyframe checks (H.264 IDR slice, HEVC IRAP NAL types) moved on to
 // `patented/format_decode/video_packet/video_keyframe.mbt`, where they share a

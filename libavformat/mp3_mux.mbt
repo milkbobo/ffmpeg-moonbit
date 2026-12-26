@@ -2,6 +2,7 @@
 /// MP3 file muxer from FFmpeg 9.0.3 `mp3enc.c`, `id3v2enc.c` and `id3v1.c`
 /// (LGPL-2.1-or-later): an optional ID3v2 tag, a Xing/Info frame carrying the
 /// LAME gapless extension, the audio frames and an optional ID3v1 tag.
+/// Copyright (c) 2003 Fabrice Bellard
 pub struct Mp3Muxer {
   priv output : Array[Byte]
   priv version : Int32

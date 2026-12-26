@@ -2,6 +2,7 @@
 ///|
 /// ALAC bit helpers shared by both decoder and encoder, ported from FFmpeg
 /// 9.0.3 `libavcodec/alac.c` (LGPL-2.1-or-later).
+/// Copyright (c) 2005 David Hammerton
 
 ///|
 /// `sign_extend(x, bits)` for `1 <= bits <= 32`.

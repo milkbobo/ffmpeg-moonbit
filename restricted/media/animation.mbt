@@ -6,6 +6,9 @@
 /// RGBA frames.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn anim_png_u32(data : Bytes, at : Int) -> Int {
   ((data[at].to_int() << 24) |
   (data[at + 1].to_int() << 16) |

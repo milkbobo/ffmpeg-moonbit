@@ -2,6 +2,7 @@
 // (probe_elementary.mbt) on 2026-12-09. Behavior follows the
 // `ac3_eac3_probe` of FFmpeg 9.0.3 `libavformat/ac3dec.c`; the frame header
 // parser is shared with the decoder via `pending_review/ac3_shared`.
+// Copyright (c) 2007 Justin Ruggles <justin.ruggles@gmail.com>
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

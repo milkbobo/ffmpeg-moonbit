@@ -1,6 +1,7 @@
 ///|
 /// Video stream parameters for the ASF muxer. Video is stream 1; when audio is
 /// present it is stream 2, matching the common FFmpeg WMV layout.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
 pub struct AsfVideoStreamConfig {
   codec_tag : UInt32
   codec_name : String

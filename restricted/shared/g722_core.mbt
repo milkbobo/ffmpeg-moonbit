@@ -2,6 +2,11 @@
 ///|
 /// G.722 ADPCM decoder, ported from FFmpeg 9.0.3 `libavcodec/g722dec.c`,
 /// `g722.c` and `g722dsp.c` (ITU-T G.722, 48/56/64 kbit/s).
+/// Copyright (c) CMU 1993 Computer Science, Speech Group
+/// Copyright (c) 2005 Steve Underwood <steveu at coppice.org>
+/// Copyright (c) 2009 Kenan Gillet
+/// Copyright (c) 2010 Martin Storsjo
+/// Copyright (c) 2015 Peter Meerwald <pmeerw@pmeerw.net>
 ///
 /// `G722Decoder` keeps the sub-band predictor state and the QMF history
 /// across packets. Each input byte yields two 16 kHz output samples.

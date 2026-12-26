@@ -4,6 +4,9 @@
 /// composition offsets and onMetaData tags are preserved.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn flv_self_audio_duration(
   codec : String,
   payload : Bytes,

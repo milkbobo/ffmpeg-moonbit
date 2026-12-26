@@ -5,6 +5,9 @@
 /// RealAudio 14.4 (`ra144.c`) and RealAudio 28.8 (`ra288.h`) - extracted
 /// from FFmpeg 9.0.3 by `scripts/gen_realaudio_tables.py`, which parses the
 /// C initializers and checks every count against the declared dimensions.
+/// Copyright (c) 2003 The FFmpeg project
+/// Copyright (c) 2008 Vladimir Voroshilov
+/// Copyright (c) 2009 Vitor Sessak
 /// Original FFmpeg code is LGPL-2.1-or-later; this transcription keeps the
 /// same license.
 ///

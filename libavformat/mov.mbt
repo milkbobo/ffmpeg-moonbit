@@ -2,6 +2,11 @@
 /// MoonBit port of the MP4/MOV demuxer core of FFmpeg 9.0.3
 /// (`libavformat/mov.c`), scoped to container parsing and sample-table
 /// extraction.
+/// copyright (c) 2001 Fabrice Bellard
+/// copyright (c) 2002 Francois Revol <revol@free.fr>
+/// copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

@@ -1,4 +1,5 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_amultiply.c.
+// Copyright (c) 2018 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12: multiplies two
 // streams sample by sample. The float path stores float products; the
 // double path multiplies as-is.

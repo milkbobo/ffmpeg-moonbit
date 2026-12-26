@@ -1,6 +1,8 @@
 ///|
 /// Fragment-index boxes of the MP4/MOV demuxer, ported from FFmpeg 9.0.3
 /// `libavformat/mov.c` (`mov_read_sidx`, `mov_read_mfra`, `read_tfra`).
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

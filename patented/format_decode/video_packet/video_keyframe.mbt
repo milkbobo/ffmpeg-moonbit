@@ -5,6 +5,8 @@
 // moved here from `patented/format_decode` so both container rules share one
 // home; the codec-level parsing itself stays in the shared and decode
 // packages.
+/// Copyright (c) 2000-2026 the FFmpeg developers
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

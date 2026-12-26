@@ -1,5 +1,8 @@
 ///|
 /// Encode already-resampled PCM and return packets, priming and valid frames.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn opus_encode_pcm_packets(
   samples : Array[Array[Double]],
   separate_trims~ : Bool = false,

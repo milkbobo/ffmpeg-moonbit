@@ -29,6 +29,9 @@
 /// The block layout is the encoder's fixed one: `sb_cols` x `sb_rows`
 /// 64x64 superblocks, each four 32x32 PARTITION_NONE blocks, coded intra
 /// at `ytx` / `uvtx` with skip=0.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_deblock_frame(
   y : FixedArray[Int32],
   y_stride : Int32,

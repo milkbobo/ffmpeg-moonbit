@@ -17,6 +17,9 @@
 /// One encoded frame: Annex B NALs plus the encoder's local reconstruction
 /// (padded to the CTB-aligned picture size; the conformance window crops the
 /// visible area). */
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct HevcEncodedFrame {
   /// VPS/SPS/PPS + slice NALs when `with_ps`, otherwise the slice NAL alone;
   /// Annex B start codes.

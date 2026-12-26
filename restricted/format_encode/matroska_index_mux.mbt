@@ -6,6 +6,9 @@
 ///|
 /// Fixed-width (8-byte) EBML unsigned integer: keeps the SeekHead size
 /// independent of the position values.
+///
+/// Copyright (c) 2007 David Conrad
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn mkv_fixed_uint_elem(
   dst : Array[Byte],
   id : UInt32,

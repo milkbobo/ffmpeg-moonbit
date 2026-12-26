@@ -4,6 +4,7 @@
 // and the OpusHead synthesis for DVB channel configurations 0-8, following
 // FFmpeg 9.0.3 `libavformat/mpegts.c`. The TS packet handling and the audio
 // track indexing stay in the facade.
+// Copyright (c) 2002-2003 Fabrice Bellard
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

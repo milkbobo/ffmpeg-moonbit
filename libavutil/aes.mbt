@@ -1,5 +1,6 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavutil/aes.c` / `aes.h`.
+/// copyright (c) 2007 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later, based on the reference AES code
 /// by Paulo Barreto and Vincent Rijmen. This port keeps the same license.

@@ -1,6 +1,7 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// One slice within a shared progressive picture (FFmpeg h264_slice.c).
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later. Each slice owns its entropy/QP/MV prediction state.
 fn h264_decode_picture_slice(
   ctx : H264DecCtx,

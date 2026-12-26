@@ -1,5 +1,11 @@
 ///|
 /// Write a mono WAVEFORMATEX stream with a fact chunk for its input length.
+///
+/// Copyright (c) 2001, 2002 Fabrice Bellard
+/// Copyright (c) 2012 Paul B Mahol
+/// Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>
+/// Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn wav_mux_telephony(
   payload : Bytes,
   tag : Int32,

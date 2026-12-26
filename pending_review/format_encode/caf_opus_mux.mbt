@@ -6,8 +6,13 @@
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.
+// Ported from FFmpeg n9.0.3: libavformat/cafenc.c.
+// Copyright (c) 2011 Carl Eugen Hoyos
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @opus_shared { caf_opus_head }
 
 ///|

@@ -2,6 +2,8 @@
 /// SIMD (`@v128`) versions of the WMA Lossless LMS dot-product kernels
 /// (`libavcodec/lossless_audiodsp.c`: `scalarproduct_and_madd_int16` /
 /// `_int32`), against `libavcodec/x86/lossless_audiodsp.asm` (SSSE3 / SSE4).
+/// Copyright (c) 2007 Benjamin Zores <ben@geexbox.org>
+/// Copyright (c) 2008 Loren Merritt
 ///
 /// The scalar port is `revert_cdlms` in `libavcodec/wmalossless_tile.mbt`.
 /// All codec buffers are `Array[Int32]` holding `int16`- or `int32`-valued

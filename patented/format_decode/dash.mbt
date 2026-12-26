@@ -4,6 +4,8 @@
 /// `libavformat/dashdec.c` (`parse_manifest`, `parse_manifest_adaptationset`,
 /// `parse_manifest_representation`, `get_*_segment_list`, template expansion)
 /// on top of the package's minimal XML parser.
+/// Copyright (c) 2017 samsamsam@o2.pl based on HLS demux
+/// Copyright (c) 2017 Steven Liu
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

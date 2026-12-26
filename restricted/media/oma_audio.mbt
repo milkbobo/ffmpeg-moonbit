@@ -4,6 +4,9 @@
 /// (ATRAC3, MP3, LPCM and ATRAC3 Advanced Lossless) are decoded.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct OmaAudioHeader {
   codec_tag : Int
   codec_params : Int

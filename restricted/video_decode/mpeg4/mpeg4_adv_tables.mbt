@@ -1,6 +1,10 @@
 ///|
 /// Studio-profile and sprite-trajectory VLC tables from FFmpeg 9.0.3
 /// `libavcodec/mpeg4data.h` and `mpeg4videodec.c:mpeg4_init_static`.
+/// copyright (c) 2000,2001 Fabrice Bellard
+/// copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2000,2001 Fabrice Bellard
+/// Copyright (c) 2002-2010 Michael Niedermayer <michaelni@gmx.at>
 /// Original FFmpeg code is LGPL-2.1-or-later. Ported on 2026-12-24.
 
 fn m4_vlc_build_syms_w(syms : Array[Int], codes : Array[Int], lens : Array[Int]) -> M4Vlc {

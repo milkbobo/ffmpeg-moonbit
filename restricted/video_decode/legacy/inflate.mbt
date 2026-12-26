@@ -8,6 +8,7 @@
 /// external dependency. The decoding strategy follows Mark Adler's `puff`
 /// reference: canonical Huffman tables decoded bit by bit, LZ77 with
 /// overlapping copies, stored/fixed/dynamic blocks.
+/// Copyright (c) 2003 Fabrice Bellard
 ///
 /// Out of scope: preset dictionaries (FDICT is rejected), inflate back-references
 /// beyond 32 KiB, and streaming/incremental output (the caller supplies an

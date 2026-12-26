@@ -1,6 +1,7 @@
 // Moved to pending_review/audio_decode on 2026-12-08.
 ///|
 /// PlayStation ADPCM filters from FFmpeg 9.0.3 adpcm.c. LGPL-2.1-or-later.
+/// Copyright (c) 2001-2003 The FFmpeg project
 let psx_adpcm_coeffs : FixedArray[(Int32, Int32)] = [
   (0, 0),
   (60, 0),

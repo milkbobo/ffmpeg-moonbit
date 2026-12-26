@@ -24,6 +24,9 @@
 /// write-back). `motion` returns the (mode, mv) pair it coded, feeding
 /// splat_single exactly like av1_inter_read_block's return drives the
 /// decoder's publish.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn av1_enc_inter_skip_block(
   enc : Av1MsacEnc,
   cdf : Av1CdfCtx,

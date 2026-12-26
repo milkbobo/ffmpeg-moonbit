@@ -7,6 +7,9 @@
 /// and intra prediction never sees filtered neighbours). The filtered planes
 /// are what the decoder will output and must be what the encoder keeps as the
 /// reference for following pictures.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_enc_deblock_picture(
   rec_y : Array[Int32],
   rec_u : Array[Int32],

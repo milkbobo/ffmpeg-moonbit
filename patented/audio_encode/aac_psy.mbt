@@ -7,6 +7,7 @@
 /// `calc_pe_3gpp`, `calc_reduction_3gpp`, `calc_reduced_thr_3gpp`) plus the
 /// band/context plumbing of `psymodel.c`.  It replaces the simplified
 /// "band energy + upward spreading + SNR aim" model in `aac_encode.mbt`.
+/// Copyright (C) 2008 Konstantin Shishkov
 ///
 /// Scope: ABR (no QSCALE), PNS / TNS / IS / M-S off. Both window shapes of
 /// `psy_3gpp_analyze_channel` are transcribed — one long window

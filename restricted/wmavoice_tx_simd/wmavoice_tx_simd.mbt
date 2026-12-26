@@ -14,6 +14,9 @@
 /// `f32` operations in the same order, and every helper keeps the C's exact
 /// lane semantics (two independent 128-bit lanes for `V_SH`, `V_P2`, `V_PERM`,
 /// `V_LP`, `V_HP`, `V_MD`, `V_MH`).
+/// Copyright (c) Lynne
+/// Copyright (c) 2008 Loren Merritt
+/// Copyright (c) 2002 Fabrice Bellard
 ///
 /// Choices worth knowing when reading this against the C model:
 ///

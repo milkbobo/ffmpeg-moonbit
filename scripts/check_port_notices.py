@@ -36,6 +36,287 @@ CHECKS = {
         "LGPL-2.1-or-later",
         "Distributed WITHOUT ANY WARRANTY",
     ],
+    "restricted/media/video_filters_extra.mbt": [
+        "libavfilter/vf_pad.c",
+        "libavfilter/vf_rotate.c",
+        "libavfilter/drawutils.c",
+        "libavfilter/colorspace.c",
+        "Copyright (c) 2008 vmrsss",
+        "Copyright (c) 2009 Stefano Sabatini",
+        "Copyright (c) 2013 Stefano Sabatini",
+        "Copyright (c) 2008 Vitor Sessak",
+        "Copyright (c) 2016 Ronald S. Bultje <rsbultje@gmail.com>",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra2.mbt": [
+        "libavfilter/vf_median.c",
+        "libavfilter/median_template.c",
+        "libavfilter/vf_fade.c",
+        "Copyright (c) 2019 Paul B Mahol",
+        "Copyright (c) 2010 Brandon Mintern",
+        "Copyright (c) 2007 Bobby Bingham",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra3.mbt": [
+        "libavfilter/vf_gblur.c",
+        "libavfilter/gblur.h",
+        "libavfilter/vf_gblur_init.h",
+        "libavfilter/vf_lut.c",
+        "Copyright (c) 2011 Pascal Getreuer",
+        "Copyright (c) 2016 Paul B Mahol",
+        "Copyright (c) 2011 Stefano Sabatini",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "Redistribution and use in source and binary forms",
+        "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra4.mbt": [
+        "libavfilter/vf_curves.c",
+        "libavfilter/vf_colorcontrast.c",
+        "libavfilter/vf_vibrance.c",
+        "libavfilter/vf_colorize.c",
+        "Copyright (c) 2013 Clément Bœsch",
+        "Copyright (c) 2021 Paul B Mahol",
+        "Copyright (c) 2018 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra5.mbt": [
+        "libavfilter/vf_huesaturation.c",
+        "libavfilter/vf_colortemperature.c",
+        "libavfilter/vf_selectivecolor.c",
+        "Copyright (c) 2021 Paul B Mahol",
+        "Copyright (c) 2015-2016 Clément Bœsch <u pkh me>",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra6.mbt": [
+        "libavfilter/vf_colorcorrect.c",
+        "libavfilter/vf_gradfun.c",
+        "libavfilter/gradfun.h",
+        "Copyright (c) 2021 Paul B Mahol",
+        "Copyright (c) 2010 Nolan Lum <nol888@gmail.com>",
+        "Copyright (c) 2009 Loren Merritt <lorenm@u.washington.edu>",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra7.mbt": [
+        "libavfilter/vf_deband.c",
+        "libavfilter/vf_chromashift.c",
+        "libavfilter/vf_monochrome.c",
+        "Copyright (c) 2015 Niklas Haas",
+        "Copyright (c) 2015 Paul B Mahol",
+        "Copyright (c) 2018 Paul B Mahol",
+        "Copyright (c) 2021 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "Permission is hereby granted, free of charge",
+        'THE SOFTWARE IS PROVIDED "AS IS"',
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra8.mbt": [
+        "libavfilter/vf_pixelize.c",
+        "libavfilter/vf_exposure.c",
+        "libavfilter/vf_geq.c",
+        "Copyright (c) 2022 Paul B Mahol",
+        "Copyright (c) 2021 Paul B Mahol",
+        "Copyright (C) 2006 Michael Niedermayer <michaelni@gmx.at>",
+        "Copyright (C) 2012 Clément Bœsch <u pkh me>",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra9.mbt": [
+        "libavfilter/vf_avgblur.c",
+        "libavfilter/vf_cas.c",
+        "libavfilter/vf_dblur.c",
+        "Copyright (c) 2016 Paul B Mahol",
+        "Copyright (c) 2020 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "Permission is hereby granted, free of charge",
+        'THE SOFTWARE IS PROVIDED "AS IS"',
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra10.mbt": [
+        "libavfilter/vf_scroll.c",
+        "libavfilter/vf_removegrain.c",
+        "libavfilter/vf_noise.c",
+        "libavfilter/vf_noise.h",
+        "Copyright (c) 2019 Paul B Mahol",
+        "Copyright (c) 2012 Laurent de Soras",
+        "Copyright (c) 2013 Fredrik Mellbin",
+        "Copyright (c) 2015 Paul B Mahol",
+        "Copyright (c) 2015 James Darnley",
+        "Copyright (c) 2002 Michael Niedermayer <michaelni@gmx.at>",
+        "Copyright (c) 2013 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra11.mbt": [
+        "libavfilter/vf_bilateral.c",
+        "libavfilter/vf_fillborders.c",
+        "libavfilter/vf_lenscorrection.c",
+        "Copyright (c) 2017 Ming Yang",
+        "Copyright (c) 2019 Paul B Mahol",
+        "Copyright (c) 2017 Paul B Mahol",
+        "Copyright (C) 2007 Richard Spindler (author of frei0r plugin from which this was derived)",
+        "Copyright (C) 2014 Daniel Oberhoff",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "Permission is hereby granted, free of charge",
+        'THE SOFTWARE IS PROVIDED "AS IS"',
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra12.mbt": [
+        "libavfilter/vf_swaprect.c",
+        "libavfilter/vf_shuffleplanes.c",
+        "libavfilter/vf_guided.c",
+        "Copyright (c) 2015 Paul B. Mahol",
+        "Copyright (c) 2021 Xuewei Meng",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra13.mbt": [
+        "libavfilter/vf_despill.c",
+        "libavfilter/vf_yaepblur.c",
+        "libavfilter/vf_hsvkey.c",
+        "Copyright (c) 2017 Paul B Mahol",
+        "Copyright (C) 2019 Leo Zhang <leozhang@qiyi.com>",
+        "Copyright (c) 2021 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra14.mbt": [
+        "libavfilter/vf_chromanr.c",
+        "libavfilter/vf_grayworld.c",
+        "libavfilter/vf_il.c",
+        "Copyright (c) 2020 Paul B Mahol",
+        "Copyright (c) 2021 Paul Buxton",
+        "Copyright (c) 2002 Michael Niedermayer <michaelni@gmx.at>",
+        "Copyright (c) 2013 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+   "restricted/media/video_filters_extra15.mbt": [
+       "libavfilter/vf_shear.c",
+       "libavfilter/vf_maskfun.c",
+       "libavfilter/vf_epx.c",
+       "Copyright (c) 2021 Paul B Mahol",
+       "Copyright (c) 2018 Paul B Mahol",
+       "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+       "LGPL-2.1-or-later",
+       "Distributed WITHOUT ANY WARRANTY",
+   ],
+   "restricted/media/video_filters_extra16.mbt": [
+       "libavfilter/vf_backgroundkey.c",
+       "libavfilter/vf_lagfun.c",
+       "libavfilter/vf_neighbor.c",
+       "Copyright (c) 2019 Paul B Mahol",
+       "Copyright (c) 2012-2013 Oka Motofumi (chikuzen.mo at gmail dot com)",
+       "Copyright (c) 2015 Paul B Mahol",
+       "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+       "LGPL-2.1-or-later",
+       "Distributed WITHOUT ANY WARRANTY",
+   ],
+   "restricted/media/video_filters_extra17.mbt": [
+       "libavfilter/vf_shufflepixels.c",
+       "libavfilter/vf_floodfill.c",
+       "libavfilter/vf_deblock.c",
+       "Copyright (c) 2020 Paul B Mahol",
+       "Copyright (c) 2017 Paul B Mahol",
+       "Copyright (c) 2018 Paul B Mahol",
+       "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+       "LGPL-2.1-or-later",
+       "Distributed WITHOUT ANY WARRANTY",
+   ],
+   "restricted/media/video_filters_extra18.mbt": [
+       "libavfilter/vf_tonemap.c",
+       "libavfilter/vf_normalize.c",
+       "libavfilter/vf_nlmeans.c",
+       "libavfilter/vf_nlmeans_init.h",
+       "Copyright (c) 2017 Vittorio Giovara <vittorio.giovara@gmail.com>",
+       "Copyright (c) 2017 Richard Ling",
+       "Copyright (c) 2016 Clément Bœsch <u pkh me>",
+       "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+       "LGPL-2.1-or-later",
+       "Distributed WITHOUT ANY WARRANTY",
+   ],
+   "restricted/media/video_filters_extra19.mbt": [
+       "libavfilter/vf_xbr.c",
+       "libavfilter/vf_premultiply.c",
+       "Copyright (c) 2011, 2012 Hyllian/Jararaca <sergiogdb@gmail.com>",
+       "Copyright (c) 2014 Arwa Arif <arwaarif1994@gmail.com>",
+       "Copyright (c) 2016 Paul B Mahol",
+       "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+       "LGPL-2.1-or-later",
+       "Distributed WITHOUT ANY WARRANTY",
+   ],
+   "restricted/media/video_filters_extra20.mbt": [
+       "libavfilter/vf_convolution.c",
+       "libavfilter/convolution.h",
+       "Copyright (c) 2012-2013 Oka Motofumi (chikuzen.mo at gmail dot com)",
+       "Copyright (c) 2015 Paul B Mahol",
+       "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+       "LGPL-2.1-or-later",
+       "Distributed WITHOUT ANY WARRANTY",
+   ],
+    "restricted/media/video_filters_extra21.mbt": [
+        "libavfilter/vf_hqx.c",
+        "libavfilter/vf_field.c",
+        "libavfilter/vf_mix.c",
+        "Copyright (c) 2014 Clément Bœsch",
+        "Copyright (c) 2003 Rich Felker",
+        "Copyright (c) 2012 Stefano Sabatini",
+        "Copyright (c) 2017 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "Permission to use, copy, modify, and/or distribute this software for any",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra22.mbt": [
+        "libavfilter/vf_colorconstancy.c",
+        "libavfilter/vf_copy.c",
+        "libavfilter/vf_null.c",
+        "Copyright (c) 2018 Mina Sami",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra23.mbt": [
+        "libavfilter/vf_dctdnoiz.c",
+        "Copyright (c) 2013-2014 Clément Bœsch",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra24.mbt": [
+        "libavfilter/vf_pseudocolor.c",
+        "Copyright (c) 2017 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
+    "restricted/media/video_filters_extra25.mbt": [
+        "libavfilter/vf_fftfilt.c",
+        "Copyright (c) 2015 Arwa Arif <arwaarif1994@gmail.com>",
+        "Copyright (c) 2017 Paul B Mahol",
+        "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+        "LGPL-2.1-or-later",
+        "Distributed WITHOUT ANY WARRANTY",
+    ],
     "libavfilter/audio_afwtdn.mbt": [
         "libavfilter/af_afwtdn.c",
         "Copyright (c) 2020 Paul B Mahol",
@@ -1370,9 +1651,37 @@ CHECKS = {
 }
 
 
+ADDED_CHECKS_PATH = ROOT / "scripts" / "port_notices_added.json"
+
+
+def load_added_checks() -> dict[str, list[str]]:
+    """Load notice expectations generated for files touched in the port-notice sweep."""
+    import json
+
+    if not ADDED_CHECKS_PATH.is_file():
+        return {}
+    try:
+        loaded = json.loads(ADDED_CHECKS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"cannot read {ADDED_CHECKS_PATH.name}: {exc}", file=sys.stderr)
+        return {}
+    return {
+        str(relative): [str(item) for item in required]
+        for relative, required in loaded.items()
+        if isinstance(required, list)
+    }
+
+
 def main() -> int:
+    checks = {relative: list(required) for relative, required in CHECKS.items()}
+    for relative, required in load_added_checks().items():
+        merged = checks.setdefault(relative, [])
+        for notice in required:
+            if notice not in merged:
+                merged.append(notice)
+
     failures = []
-    for relative, required in CHECKS.items():
+    for relative, required in checks.items():
         path = ROOT / relative
         if not path.is_file():
             failures.append(f"{relative}: file missing")
@@ -1386,7 +1695,7 @@ def main() -> int:
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
-    print(f"Port notice check passed ({len(CHECKS)} files).")
+    print(f"Port notice check passed ({len(checks)} files).")
     return 0
 
 

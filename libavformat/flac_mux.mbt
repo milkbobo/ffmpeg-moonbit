@@ -1,6 +1,7 @@
 ///|
 /// Native FLAC container muxer (FFmpeg 9.0.3 `libavformat/flacenc.c`) and
 /// `PICTURE` metadata block reader.
+/// Copyright (c) 2006-2009 Justin Ruggles
 ///
 /// Writes `fLaC` marker, `STREAMINFO` (with finalization update), optional
 /// `SEEKTABLE`, attached `PICTURE` blocks, `VORBIS_COMMENT` metadata (with

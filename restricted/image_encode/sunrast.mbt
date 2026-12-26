@@ -1,5 +1,6 @@
 ///|
 /// Sun Rasterfile encoder: `sunrastenc.c` of libavcodec.
+/// Copyright (c) 2012 Aneesh Dogra (lionaneesh) <lionaneesh@gmail.com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

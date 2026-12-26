@@ -1,5 +1,6 @@
 // Ported from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_anlms.c and
 // anlms_template.c. af_anlms.c also registers anlmf.
+// Copyright (c) 2019 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12: a normalized
 // least-mean-squares (or least-mean-fourth) adaptive filter that learns
 // to predict a desired signal from the input, in the single precision of

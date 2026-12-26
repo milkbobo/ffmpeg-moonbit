@@ -4,6 +4,7 @@
 // here through the export files.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>
 
 ///|
 /// Encode mono or stereo PCM as Ogg Opus at 48 kHz.

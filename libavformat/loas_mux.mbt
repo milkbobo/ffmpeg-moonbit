@@ -1,6 +1,9 @@
 ///|
 /// Encode mono or stereo PCM as AAC-LC in LOAS, including AAC priming and
 /// the final zero padding required to complete a 1024-sample block.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_loas(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels == 1 || self.channels == 2 else {
     raise UnsupportedCodec("LOAS AAC-LC export requires mono or stereo")

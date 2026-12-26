@@ -1,6 +1,7 @@
 // Minimal Matroska video-track writer for stream copy (one video track,
 // SimpleBlocks in decode order). Based on FFmpeg n9.0.3
 // libavformat/matroskaenc.c; LGPL-2.1-or-later.
+// Copyright (c) 2007 David Conrad
 
 ///|
 pub(all) struct MkvVideoEvent {

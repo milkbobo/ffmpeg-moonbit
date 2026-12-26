@@ -3,6 +3,8 @@
 // The primer pack's local tag batch: `mxf_local_tag_batch` from FFmpeg 9.0.3
 // `libavformat/mxfenc.c`, extracted by `scratch/mxf_mux_ref/gen_tags.py`
 // (SMPTE RP210 item -> UL), in the order the primer pack lists them.
+// Copyright (c) 2008 GUCAS, Zhentan Feng <spyfeng at gmail dot com>
+// Copyright (c) 2008 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 pub let mxf_mux_tag_batch : Array[(Int32, Bytes)] = [
   (0x3C0A, b"\x06\x0E\x2B\x34\x01\x01\x01\x01\x01\x01\x15\x02\x00\x00\x00\x00"),
   (0x3B02, b"\x06\x0E\x2B\x34\x01\x01\x01\x02\x07\x02\x01\x10\x02\x04\x00\x00"),

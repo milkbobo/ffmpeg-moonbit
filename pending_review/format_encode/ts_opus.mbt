@@ -2,6 +2,7 @@
 // (ts_opus_mux.mbt) on 2026-12-09, following FFmpeg 9.0.3
 // `libavformat/mpegtsenc.c`. The generic MPEG-TS writer lives in
 // `patented/format_encode`; the facade keeps the `DecodedAudio` entry.
+// Copyright (c) 2003 Fabrice Bellard
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

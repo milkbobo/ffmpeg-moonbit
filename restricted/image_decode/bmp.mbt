@@ -1,6 +1,8 @@
 ///|
 /// BMP (Windows and OS/2 bitmap) decoder: `bmp.c` and the run-length part
 /// `msrledec.c` of libavcodec.
+/// Copyright (c) 2005 Mans Rullgard
+/// Copyright (C) 2008 Konstantin Shishkov
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

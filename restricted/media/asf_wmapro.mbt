@@ -5,6 +5,9 @@
 /// to signed 16-bit WAV.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn wmapro_decode_packets(
   extra : Bytes,
   rate : Int,

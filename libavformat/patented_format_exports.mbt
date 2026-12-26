@@ -1,5 +1,8 @@
 ///|
 /// Preserve libavformat API for patented / third-party-pool / regional-caveat containers.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @patented_format_shared {
   type HlsByteRange,
   hls_encrypt_aes128,

@@ -3,6 +3,7 @@
 /// SIMD (`@v128`) version of Vorbis polar channel inverse coupling
 /// (`libavcodec/vorbisdsp.c`: `vorbis_inverse_coupling`), against
 /// `libavcodec/x86/vorbisdsp.asm` (SSE).
+/// Copyright (C) 2006 Loren Merritt <lorenm@u.washington.edu>
 ///
 /// The scalar port is `vorbis_inverse_coupling` in `libavcodec/vorbis.mbt`
 /// on `Array[Double]`. Using `f64x2` sign-flip + `v128_bitselect` matches

@@ -3,6 +3,9 @@
 /// structural metadata JSON, probe envelope pieces, and PCM audio extraction.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mxf_streams_json(demux : @format_decode.MxfDemux) -> Array[Json] {
   let streams : Array[Json] = []
   for s in demux.streams {

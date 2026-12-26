@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn wav_probe_dts_cd(payload : BytesView, wave64~ : Bool) -> DtsTrack? {
   // A complete sequence starting at the data chunk boundary distinguishes
   // a PCM carrier from audio that happens to contain a valid DTS sync word.

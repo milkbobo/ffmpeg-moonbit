@@ -2,6 +2,7 @@
 ///|
 /// FFmpeg 9.0.3 hevc/dsp_template.c transform_rdpcm: cumulative spatial
 /// residuals, with int16 storage wrapping after every addition.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
 /// Original FFmpeg code is LGPL-2.1-or-later.
 fn hevc_transform_rdpcm(
   coeffs : Array[Int32],

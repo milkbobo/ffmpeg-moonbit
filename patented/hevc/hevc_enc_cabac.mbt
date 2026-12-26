@@ -16,6 +16,9 @@
 /// to the H.264 encoder's verified engine. */
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv struct HevcCabacEnc {
   mut low : Int32
   mut range : Int32

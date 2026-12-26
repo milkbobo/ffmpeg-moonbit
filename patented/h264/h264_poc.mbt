@@ -1,6 +1,7 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// FFmpeg 9.0.3 h264_parse.c ff_h264_init_poc, frame-picture path.
+/// Upstream libavcodec/h264_parse.c carries no copyright line (LGPL-2.1-or-later only).
 /// LGPL-2.1-or-later. Int64 intermediates retain C's overflow validation.
 fn H264Decoder::picture_order(
   self : H264Decoder,

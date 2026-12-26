@@ -1,6 +1,8 @@
 /// OP1a stream-copy entry points for DV and MPEG-2 picture essence.
 /// Essence labels follow FFmpeg 9.0.3 libavformat/mxfenc.c
 /// (LGPL-2.1-or-later). See LICENSE.md.
+/// Copyright (c) 2008 GUCAS, Zhentan Feng <spyfeng at gmail dot com>
+/// Copyright (c) 2008 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 
 ///|
 fn mxf_write_video(

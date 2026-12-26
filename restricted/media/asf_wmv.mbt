@@ -7,6 +7,9 @@
 /// Decode every video frame of an ASF (WMV1/WMV2) file in one pass. Returns
 /// the summary (`format`, `codec`, `width`, `height`, `pixel_format`,
 /// `frame_count`) and packed planar yuv420p frames.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn wmv_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let file = asf_parse_file(data)
   let video_tracks : Array[AsfWmaTrack] = []

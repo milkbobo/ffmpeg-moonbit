@@ -1,5 +1,8 @@
 ///|
 /// Write a single-octave Amiga voice with signed 8-bit or 16-bit planar PCM.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_svx(
   self : DecodedAudio,
   bits~ : Int32 = 8,

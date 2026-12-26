@@ -1,5 +1,8 @@
 // Header serialization for PCM containers split on 2026-12-09.
 // IRCAM follows FFmpeg n9.0.3 libavformat/ircamenc.c (2012 Paul B Mahol).
+// Copyright (c) 2012 Paul B Mahol
+// Copyright (c) 2009 Daniel Verkamp <daniel@drv.nu>
+// Copyright (c) 2008 robs@users.sourceforge.net
 // SoX follows libavformat/soxenc.c (2009 Daniel Verkamp), based on libSoX
 // sox-fmt.c (2008 robs@users.sourceforge.net).
 // SPHERE uses the fields in libavformat/nistspheredec.c (2012 Paul B Mahol).

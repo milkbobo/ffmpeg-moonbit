@@ -15,6 +15,7 @@
 /// `h264_cabac_left_cbp`, `h264_pred_motion`, `h264_pred_pskip_motion`,
 /// `h264_mvd_fetch`, `h264_write_back_part` — price every bin with the same
 /// context the decoder reads it back with.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// Scope: I slices code I_NxN (mb_type 0) and I16x16 (mb_type 1..24 — the
 /// `decode_cabac_intra_mb_type` I-slice continuation, whose terminate bin

@@ -2,6 +2,7 @@
 ///|
 /// ALAC (Apple Lossless Audio Codec) decoder, ported from FFmpeg 9.0.3
 /// `libavcodec/alac.c`, `alac_data.c` and `alacdsp.c`.
+/// Copyright (c) 2005 David Hammerton
 ///
 /// `extradata` is the 36-byte QuickTime `alac` atom (size, tag, version and
 /// the 24-byte ALACSpecificConfig) exactly as FFmpeg's MOV demuxer rebuilds

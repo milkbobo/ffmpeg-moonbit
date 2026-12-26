@@ -5,6 +5,11 @@
 /// `ff_hevc_luma_mv_merge_mode`, `ff_hevc_luma_mv_mvp_mode`,
 /// `temporal_luma_motion_vector`, `derive_temporal_colocated_mvs`) and
 /// `libavcodec/hevc/hevcdec.c` (`hls_prediction_unit`).
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Mickael Raulet
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2012 - 2013 Wassim Hamidouche
+/// Copyright (C) 2013 Anand Meher Kotra
 ///
 /// Single-slice pictures only, so the per-CTB `rpl_tab` of the C collapses to
 /// one reference picture list per frame.

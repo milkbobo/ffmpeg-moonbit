@@ -7,6 +7,9 @@
 /// Determine the frame size of a raw DV frame from its header bytes, using
 /// the same DSF / video_stype fields as FFmpeg's `ff_dv_frame_profile`.
 /// Returns 0 when the header does not identify a supported profile.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn dv_raw_frame_size(data : Bytes, off : Int) -> Int {
   if off + 80 * 6 > data.length() {
     return 0

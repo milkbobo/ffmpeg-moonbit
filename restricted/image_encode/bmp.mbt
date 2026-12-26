@@ -1,5 +1,7 @@
 ///|
 /// BMP (Windows and OS/2 bitmap) encoder: `bmpenc.c` of libavcodec.
+/// Copyright (c) 2006, 2007 Michel Bardiaux
+/// Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

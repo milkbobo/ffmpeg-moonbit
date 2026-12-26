@@ -10,6 +10,9 @@
 ///|
 /// Reduce a period fraction to the `(scale, rate)` pair AVI stores in
 /// `strh`; a frame lasts `scale / rate` seconds.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn avi_remux_reduce(num : Int64, den : Int64) -> (Int32, Int32) {
   if num <= 0L || den <= 0L {
     return (1, 25)

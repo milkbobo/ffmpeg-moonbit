@@ -1,6 +1,9 @@
 ///|
 /// SIMD (`@v128`) kernels for AV1 unscaled motion compensation and compound
 /// blending (against dav1d `src/x86/mc.asm`).
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 ///
 /// For interior blocks (no edge clamping), replaces the 2D 8-tap nested filter
 /// with a two-pass separable `i32x4` pipeline (4 pixels/step horizontal into a

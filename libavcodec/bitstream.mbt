@@ -2,6 +2,9 @@
 /// Re-export the canonical `BitReader` from `restricted/shared` so all codec
 /// packages (`restricted/`, `pending_review/`, `patented/`, `libavcodec/`)
 /// share one type identity.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub using @shared {type BitReader}
 
 ///|

@@ -4,6 +4,8 @@
 // that the FLAC decoder consumes directly. The matching writer lives in
 // `restricted/format_encode`; scope is a single FLAC logical stream
 // (chained/multiplexed streams are rejected).
+/// Copyright (C) 2005 Matthieu CASTET
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

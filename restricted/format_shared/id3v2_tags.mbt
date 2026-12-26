@@ -3,6 +3,7 @@
 /// ID3v2 tag reader and writer for MP3/ADTS payloads, following FFmpeg
 /// 9.0.2 `id3v2.c` / `id3v2enc.c`: text frames (`T***`), user-defined
 /// `TXXX` and `COMM`, versions 2.3 and 2.4.
+/// Copyright (c) 2003 Fabrice Bellard
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

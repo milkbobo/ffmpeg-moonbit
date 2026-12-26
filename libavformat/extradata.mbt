@@ -3,6 +3,10 @@
 /// 9.0.2 `libavformat/mov.c` (`mov_read_glbl`) and `libavformat/isom.c` +
 /// `libavformat/mov_esds.c` (`ff_mov_read_esds`, `ff_mp4_read_descr*`,
 /// `ff_mp4_read_dec_config_descr`).
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2002 Francois Revol <revol@free.fr>
+/// Copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

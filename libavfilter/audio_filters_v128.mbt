@@ -2,6 +2,8 @@
 /// SIMD (`@v128`) audio filter kernels for `libavfilter`, against
 /// `libavfilter/x86/af_volume.asm` (gain / peak / mix) and
 /// `libavfilter/x86/f_ebur128.asm` (BS.1770 K-weighted stereo energy).
+/// Copyright (c) 2012 Justin Ruggles <justin.ruggles@gmail.com>
+/// Copyright (C) 2025 Niklas Haas
 ///
 /// Gated to `native`/`wasm`; other targets keep the scalar loops.
 

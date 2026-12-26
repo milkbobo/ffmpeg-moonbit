@@ -1,6 +1,9 @@
 // Moved to pending_review/shared on 2026-12-08 (aptX HD tables only).
 // aptX HD tables only (Classic aptX tables moved to restricted/shared/aptx_classic_tables.mbt on 2026-12-08).
 ///|
+///
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub let aptx_hd_quantize_intervals_LF : FixedArray[Int32] = [
   -2436, 2436, 7308, 12180, 17054, 21930, 26806, 31686, 36566, 41450, 46338, 51230,
   56124, 61024, 65928, 70836, 75750, 80670, 85598, 90530, 95470, 100418, 105372,

@@ -5,6 +5,8 @@
 /// are indexed across PES boundaries.
 
 ///|
+///
+/// Copyright (c) 2002-2003 Fabrice Bellard
 pub struct TsAudioPes {
   packets : Array[MediaPacket]
   mut end_pts : Int64

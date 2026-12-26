@@ -1,4 +1,6 @@
 // Moved to patented/format_shared on 2026-12-08.
+// Copyright (c) 2012, Luca Barbato
+// Copyright (c) 2017 Akamai Technologies, Inc.
 ///|
 /// A byte range on a segment/map (`EXT-X-BYTERANGE`); `offset` is -1 when the
 /// tag omitted it (meaning "follow the previous range"). */

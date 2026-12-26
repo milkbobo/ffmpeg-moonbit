@@ -4,6 +4,9 @@
 /// DPCM and `SND2` IMA ADPCM (Westwood flavour).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn racc_media_type_audio(media_type : @format_shared.MediaType) -> Bool {
   media_type.equal(@format_shared.MediaType::Audio)
 }

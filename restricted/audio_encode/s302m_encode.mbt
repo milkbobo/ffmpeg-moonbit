@@ -1,5 +1,7 @@
 ///|
 /// SMPTE 302M encoder derived from FFmpeg 9.0.3 s302menc.c.
+/// Copyright (c) 2010 Google, Inc.
+/// Copyright (c) 2013 Darryl Wallace <wallacdj@gmail.com>
 /// LGPL
 // Moved to the restricted encoder package on 2026-12-08.-2.1-or-later.
 pub struct S302mEncoder {

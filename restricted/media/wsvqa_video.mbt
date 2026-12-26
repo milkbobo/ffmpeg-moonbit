@@ -10,6 +10,9 @@
 /// Returns the summary (`format`, `codec`, `width`, `height`,
 /// `pixel_format`, `frame_count`) and packed RGB24 frames. VQA3 with a
 /// color palette is rejected explicitly.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn wsvqa_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let demux = require(@format_decode.av_wsvqa_open(data))
   guard demux.streams.length() > 0 else {

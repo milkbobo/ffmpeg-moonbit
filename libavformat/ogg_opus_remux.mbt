@@ -7,6 +7,9 @@
 
 ///|
 /// Sum the decoded sample counts of raw Opus packets.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ogg_opus_total_samples(packets : Array[Bytes]) -> Result[Int64, String] {
   let mut total = 0L
   for packet in packets {

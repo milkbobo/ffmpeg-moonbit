@@ -1,6 +1,9 @@
 ///|
 /// A RIFF/WAVE stream with tightly packed, interleaved integer PCM samples.
 /// Eight-bit samples are unsigned. Wider samples are little-endian signed.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub(all) struct PcmWave {
   channels : Int32
   sample_rate : Int32

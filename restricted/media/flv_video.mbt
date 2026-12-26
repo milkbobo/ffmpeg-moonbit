@@ -7,6 +7,9 @@
 /// (VP6, AVC/HEVC) are rejected explicitly.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn flv_be24(data : Bytes, off : Int) -> Int {
   (data[off].to_int() << 16) |
   (data[off + 1].to_int() << 8) |

@@ -2,6 +2,8 @@
 ///|
 /// WMA v1/v2 decoder wrapping `@shared.WmaState` so decoder and encoder remain
 /// mutually independent.
+///
+/// Copyright (c) 2002 The FFmpeg Project
 pub struct WmaDecoder {
   version : Int32
   sample_rate : Int32

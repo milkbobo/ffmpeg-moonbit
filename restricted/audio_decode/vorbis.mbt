@@ -4,6 +4,7 @@
 /// `libavcodec/vorbisdec.c`, the shared helpers in `vorbis.c`
 /// (`ff_vorbis_len2vlc`, floor1 rendering) and the two data tables from
 /// `vorbis_data.c` (generated into `vorbis_tables.mbt`).
+/// copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

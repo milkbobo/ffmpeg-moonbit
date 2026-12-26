@@ -3,6 +3,8 @@
 /// FFmpeg `libavcodec/me_cmp.c`/`x86/me_cmp.asm` (`ff_sad16_sse2`,
 /// `ff_sse16_sse2`) and `libavcodec/pixblockdsp.c`/`x86/pixblockdsp.asm`
 /// (`ff_get_pixels_sse2`, `ff_diff_pixels_sse2`).
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 ///
 /// The scalar port keeps these as per-encoder helpers
 /// (`h264_enc_sad4`/`h264_enc_sad8` and the SSD/SAD loops of

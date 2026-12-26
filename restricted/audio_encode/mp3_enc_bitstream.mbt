@@ -4,6 +4,9 @@
 /// data, Huffman coding). The cache persists across frames — only
 /// `bs_position` rewinds — which is what keeps the per-frame outputs
 /// byte-continuous like the C encoder.
+// Copyright (c) 2000, 2001 Fabrice Bellard
+// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+// Copyright (c) 2010 Loren Merritt
 
 ///|
 /// `shine_putbits`: write `n` bits of `val` (MSB-first) into the stream.

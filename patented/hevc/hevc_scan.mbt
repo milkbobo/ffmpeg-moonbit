@@ -3,6 +3,8 @@
 /// HEVC coefficient scan tables from FFmpeg 9.0.3 `libavcodec/hevc/cabac.c`,
 /// converted to flat MoonBit arrays. The 4x4/8x8 diagonal coordinate tables
 /// already live in `hevc_ps.mbt`.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

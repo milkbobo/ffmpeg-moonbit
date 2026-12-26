@@ -4,6 +4,9 @@
 /// table (stsd/stsc/stsz/stco/co64) into file byte ranges.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mov_be16(data : Bytes, off : Int) -> Int {
   (data[off].to_int() << 8) | data[off + 1].to_int()
 }

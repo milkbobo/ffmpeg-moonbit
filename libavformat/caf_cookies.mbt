@@ -1,5 +1,8 @@
 ///|
 /// FLAC's CAF cookie wraps a dfLa FullBox body containing STREAMINFO.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn caf_flac_cookie(cookie : Bytes) -> Bytes? {
   guard cookie.length() >= 50 &&
     cookie[0] == 0 &&

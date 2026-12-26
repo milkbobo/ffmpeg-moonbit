@@ -2,6 +2,12 @@
 /// The GIF encoder (`gif.c` of libavcodec, `lzwenc.c`, and the `gif` muxer):
 /// a stream of palette (`pal8`) pictures, each with a 256-entry palette of
 /// 0xAARRGGBB values.
+/// Copyright (c) 2000 Fabrice Bellard
+/// Copyright (c) 2002 Francois Revol
+/// Copyright (c) 2006 Baptiste Coudurier
+/// Copyright (c) 2018 Bjorn Roche
+/// Copyright (c) 2018 Paul B Mahol
+/// Copyright (c) 2007 Bartlomiej Wolowiec
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

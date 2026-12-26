@@ -2,6 +2,7 @@
 ///|
 /// G.711 A-law / µ-law decoders, ported from the `alaw2linear` /
 /// `ulaw2linear` helpers in FFmpeg's `libavcodec/pcm_tablegen.h`.
+/// Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

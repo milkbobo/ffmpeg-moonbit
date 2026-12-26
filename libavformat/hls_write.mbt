@@ -7,6 +7,9 @@
 ///|
 /// A complete HLS package. `files` contains the playlist, media segments and
 /// (for fMP4) the initialization segment, all relative to one output directory.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct HlsPackage {
   playlist_uri : String
   files : Array[(String, Bytes)]

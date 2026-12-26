@@ -1,4 +1,7 @@
 ///|
+///
+/// Copyright (c) 2001-2003 The FFmpeg project
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn argo_quantize(
   state : @shared.AdpcmChannel,
   sample : Int32,

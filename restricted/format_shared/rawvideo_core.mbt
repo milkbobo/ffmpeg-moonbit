@@ -4,6 +4,8 @@
 /// Y4M, and the `yuv4mpegpipe` (Y4M) demuxer and muxer.
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2001, 2002, 2003 Fabrice Bellard
+/// Copyright (c) 2009 Michael Niedermayer <michaelni@gmx.at>
 
 ///|
 /// A raw pixel format: `step` bytes per sample, the chroma shifts of the

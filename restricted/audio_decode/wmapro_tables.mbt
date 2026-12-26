@@ -3,6 +3,8 @@
 /// Tables of the WMA Pro decoder (`libavcodec/wmaprodata.h`), extracted
 /// from FFmpeg 9.0.3 by `scripts/gen_wmapro_tables.py`, which parses the C
 /// initializers and checks every count against the declared dimensions.
+/// Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion
+/// Copyright (c) 2008 - 2009 Sascha Sommer
 /// Original FFmpeg code is LGPL-2.1-or-later; this transcription keeps the
 /// same license.
 ///

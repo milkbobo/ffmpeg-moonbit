@@ -6,6 +6,9 @@
 /// the output length matches the coded presentation duration.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn xwma_rows_to_wav(
   rows : Array[Array[Double]],
   frames : Int,

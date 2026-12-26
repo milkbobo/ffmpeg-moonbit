@@ -18,6 +18,9 @@
 /// the last path component is taken. A trailing slash, an empty component,
 /// `.` or `..` are rejected rather than passed to the filesystem, so a
 /// malicious playlist cannot escape the bundle directory.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn media_fetch_path_key(uri : String) -> Result[String, String] {
   if uri == "" {
     return Err("fetch: empty resource URI")

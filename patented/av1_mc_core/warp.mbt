@@ -1,6 +1,9 @@
 ///|
 /// Warp-affine 8x8 kernels, port of dav1d 1.5.1 `src/mc_tmpl.c`
 /// `warp_affine_8x8_c` (pixels) and `warp_affine_8x8t_c` (`prep` samples).
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 /// `abcd` holds the affine model a/b/c/d; `mx`/`my` give the warp phase of
 /// the block's top-left corner in 1/1024 units; the block anchors at
 /// `(ox, oy)` in the source plane.

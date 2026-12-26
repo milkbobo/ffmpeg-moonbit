@@ -4,6 +4,9 @@
 /// block decoders and `ff_mpeg1_decode_block_intra` of
 /// `libavcodec/mpeg12dec.c` / `mpeg12.c`. See `mpeg12_dec.mbt` for the scope
 /// and the license notice.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 
 ///|
 /// `mpeg_get_qscale`.

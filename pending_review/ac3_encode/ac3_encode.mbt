@@ -1,6 +1,10 @@
 // Moved to the restricted audio_encode package on 2026-12-08.
 /// MoonBit port of FFmpeg 9.0.3's fixed-point AC-3 encoder
 /// (`ac3enc.c` + `ac3enc_fixed.c` + `ac3enc_template.c`, ~3.0k lines C).
+// Copyright (c) 2000 Fabrice Bellard
+// Copyright (c) 2006-2010 Justin Ruggles <justin.ruggles@gmail.com>
+// Copyright (c) 2006-2010 Prakash Punnoor <prakash@punnoor.de>
+// Copyright (c) 2006-2011 Justin Ruggles <justin.ruggles@gmail.com>
 ///
 /// The encoder targets the `ac3_fixed` codec: a fully integer pipeline
 /// (KBD-windowed int32 MDCT, exponent extraction, masking-curve bit

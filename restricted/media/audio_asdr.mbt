@@ -1,4 +1,5 @@
 // Adapted from FFmpeg n9.0.3 (D:/project/FFmpeg), libavfilter/af_asdr.c.
+// Copyright (c) 2021 Paul B Mahol
 // MoonBit port by the project contributors, 2026-12-12.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 // Distributed WITHOUT ANY WARRANTY, including the implied warranties of

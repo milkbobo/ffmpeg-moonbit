@@ -6,6 +6,9 @@
 /// like `decode_block` in `mjpegdec.c`. Progressive scans implement the DC
 /// first/refinement and AC first/refinement passes (`decode_dc_progressive`,
 /// `decode_block_progressive`, `decode_block_refinement`) with shared EOB runs.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2003 Alex Beregszaszi
+/// Copyright (c) 2003-2004 Michael Niedermayer
 /// All components are IDCT-transformed once, at the end of the image, which is
 /// what FFmpeg does for progressive JPEG and produces identical samples for
 /// sequential JPEG.

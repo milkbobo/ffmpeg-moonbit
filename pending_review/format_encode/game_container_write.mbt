@@ -4,11 +4,20 @@
 // package. The facade keeps the `DecodedAudio::to_*` methods and calls in.
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 // Distributed WITHOUT ANY WARRANTY.
+// Ported from FFmpeg n9.0.3: libavformat/rawenc.c, libavformat/astenc.c, libavformat/smjpegenc.c, libavformat/argo_cvg.c.
+// Copyright (c) 2001 Fabrice Bellard
+// Copyright (c) 2005 Alex Beregszaszi
+// Copyright (c) 2012 James Almer
+// Copyright (c) 2012 Paul B Mahol
+// Copyright (C) 2021 Zane van Iperen (zane@zanevaniperen.com)
 
 ///|
 /// Assemble a CRI ADX v3 file around an already encoded payload: the 54-byte
 /// header (the block count is derived from the file size the way FFmpeg's raw
 /// muxer does, including the terminal block) and the terminal block itself.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn adx_write_container(
   payload : Bytes,
   sample_rate : Int32,

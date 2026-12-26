@@ -2,6 +2,8 @@
 ///|
 /// WavPack adaptive median & rate primitives shared by both decoder and
 /// encoder, ported from FFmpeg 9.0.3 `libavcodec/wavpack.c` (LGPL-2.1-or-later).
+/// Copyright (c) 2006,2011 Konstantin Shishkov
+/// Copyright (c) 2020 David Bryant
 
 ///|
 /// `wv_rates`.

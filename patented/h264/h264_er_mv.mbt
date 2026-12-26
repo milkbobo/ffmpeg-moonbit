@@ -2,6 +2,7 @@
 ///|
 /// H.264 `guess_mv` pass of FFmpeg error_resilience.c. Damaged macroblocks
 /// are revisited from known neighbours toward the interior of each gap.
+/// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later.
 
 ///|

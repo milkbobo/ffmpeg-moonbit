@@ -4,6 +4,7 @@
 /// and `rm_read_index` of FFmpeg 9.0.3 `libavformat/rmdec.c`, plus the
 /// `av_realmedia_open` entry point. Original FFmpeg code is LGPL-2.1-or-later;
 /// this port keeps the same license. See `realmedia.mbt` for the module notes.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
 
 ///|
 fn RealMediaState::new(data : Bytes) -> RealMediaState {

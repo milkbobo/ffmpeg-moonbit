@@ -2,6 +2,11 @@
 
 ///|
 ///|
+///
+/// Copyright (c) 2010 Aurelien Jacobs <aurel@gnuage.org>
+/// Copyright (c) 2015 Clément Bœsch <u pkh me>
+/// Copyright (c) 2012 Clément Bœsch
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn st_eol(c : Int) -> Bool {
   c == 13 || c == 10
 }

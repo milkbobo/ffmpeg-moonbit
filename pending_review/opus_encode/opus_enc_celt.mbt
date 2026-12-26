@@ -2,6 +2,10 @@
 /// MoonBit port of the CELT encoding path of FFmpeg 9.0.3 `libavcodec/opus/`
 /// (`enc.c`: input staging, pre-emphasis, forward MDCT, band energies;
 /// coarse/fine/final energy quantisation and the tf change encoder).
+// Copyright (c) 2017 Rostislav Pehlivanov <atomnuker@gmail.com>
+// Copyright (c) Lynne
+// Copyright (c) 2008 Loren Merritt
+// Copyright (c) 2002 Fabrice Bellard
 ///
 /// All arithmetic is single precision like the C (`Float`), except the
 /// forward MDCT and the deterministic libm replacements (`opus_enc_*`); the

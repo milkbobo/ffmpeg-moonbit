@@ -4,6 +4,10 @@
 ///
 /// * Matroska: `ff_mkv_codec_tags[]` from `libavformat/matroska.c` (WebM
 ///   restrictions are implicit in the IDs the muxer writes).
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2002 Francois Revol <revol@free.fr>
+/// Copyright (c) 2006 Baptiste Coudurier <baptiste.coudurier@free.fr>
+/// Copyright (c) 2003-2004 The FFmpeg project
 /// * MP4/MOV: the subset of `ff_codec_movvideo_tags[]` /
 ///   `ff_codec_movaudio_tags[]` (`libavformat/isom_tags.c`) covering the
 ///   codecs of this project plus the common neighbours.

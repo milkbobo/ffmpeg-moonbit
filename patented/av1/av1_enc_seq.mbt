@@ -9,6 +9,7 @@
 /// modes, warping) left OFF — tile data slices turn them on when their
 /// write sides land. The parser in `av1.mbt` is the acceptance oracle:
 /// every written stream must round-trip field-for-field.
+/// Copyright (c) 2018 James Almer <jamrial@gmail.com>
 
 ///|
 /// The writer-facing sequence configuration. `level` is `seq_level_idx`

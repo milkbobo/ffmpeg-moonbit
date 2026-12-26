@@ -3,6 +3,7 @@
 /// MoonBit port of FFmpeg 9.0.3 `libavcodec/h2645_parse.c`: the shared
 /// H.264/HEVC NAL-unit splitter (`ff_h2645_extract_rbsp` and
 /// `ff_h2645_packet_split`) plus the two NAL header layouts.
+/// Upstream libavcodec/h2645_parse.c carries no copyright line (LGPL-2.1-or-later only).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

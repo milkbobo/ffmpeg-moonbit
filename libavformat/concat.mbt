@@ -2,6 +2,7 @@
 /// FFmpeg `ffconcat` script demuxer. The parser follows `concatdec.c`'s
 /// file/duration/inpoint/outpoint directives; resources are supplied through
 /// the same IO-agnostic `MediaFetch` boundary as HLS and DASH.
+/// Copyright (c) 2012 Nicolas George
 ///
 /// Packets are materialized in script order. This keeps the in-memory facade
 /// deterministic and makes seeking a binary search over the resulting table.

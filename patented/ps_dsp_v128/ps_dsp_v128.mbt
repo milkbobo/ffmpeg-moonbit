@@ -5,6 +5,8 @@
 /// `ps_hybrid_synthesis_deint`, `ps_stereo_interpolate`,
 /// `ps_stereo_interpolate_ipdopd`; the scalar ports are the `ps_*`
 /// functions in `libavcodec/aac_ps_dsp.mbt`).
+/// Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>
+/// Copyright (C) 2015 James Almer
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/aacpsdsp.asm`: `ps_add_squares_sse3`,

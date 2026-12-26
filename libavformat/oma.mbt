@@ -1,6 +1,8 @@
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 Sony OpenMG Audio (OMA) demuxer and muxer
 /// (`libavformat/omadec.c`, `libavformat/omaenc.c`, `libavformat/oma.c`).
+/// Copyright (c) 2008, 2013 Maxim Poliakovski
+/// Copyright (c) 2011 Michael Karcher
 ///
 /// Supports `ea3` (ID3v2.3/v2.4 magic variant) metadata headers, unencrypted
 /// 96-byte `EA3` headers, and ATRAC3 / ATRAC3+ / AAC / MP3 / LPCM / ATRAC3AL /

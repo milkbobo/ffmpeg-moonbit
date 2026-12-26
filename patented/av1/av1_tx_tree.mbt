@@ -3,6 +3,7 @@
 /// `read_tx_tree`/`read_vartx_tree` from dav1d decode.c: inter transform
 /// partitioning from `max_txfm_size_for_bs` down the `txpart` tree, plus the
 /// `a->tx`/`l.tx` context updates consumed by the next block.
+/// Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).
 
 ///|
 pub(all) struct Av1VarTxTree {

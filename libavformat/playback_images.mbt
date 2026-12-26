@@ -1,6 +1,9 @@
 ///|
 /// Native JPEG/PNG pixel format, or None for other video codecs. These image
 /// decoders can emit RGB, grayscale, planar YUV or indexed pixels.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn VideoFrame::image_pixel_format(self : VideoFrame) -> String? {
   match self.data {
     Mjpeg(image) => Some(image.pix_fmt)

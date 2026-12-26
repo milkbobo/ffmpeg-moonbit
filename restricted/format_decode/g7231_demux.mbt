@@ -5,6 +5,7 @@
 /// two low bits (`frame_size[byte & 3]` = 24 / 20 / 4 / 1), every packet
 /// worth 240 samples. The C demuxer registers no `read_probe`; files are
 /// recognized by extension only (`tco`, `rco`, `g723_1`).
+/// Copyright (c) 2010 Mohamed Naufal Basheer
 
 ///|
 /// `frame_size[4]` from `g723_1.c`'s demuxer.

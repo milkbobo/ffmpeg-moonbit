@@ -3,6 +3,10 @@
 /// (`libavcodec/vp9dsp_template.c`: `loop_filter` with its `wd` 4/8/16
 /// branches — `flat8out`, `flat8in` and the `hev`/non-`hev` 4-tap form;
 /// the scalar port is `vp9_loop_filter_core` in `libavcodec/vp9_dsp.mbt`).
+/// Copyright (C) 2013 Ronald S. Bultje <rsbultje gmail com>
+/// Copyright (C) 2013 Clément Bœsch <u pkh me>
+/// Copyright (C) 2013-2014 Clément Bœsch <u pkh me>
+/// Copyright (C) 2014 Ronald S. Bultje <rsbultje@gmail.com>
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/vp9lpf.asm`: the `v`/`h`/`mix2` entry points with the

@@ -10,6 +10,9 @@
 
 ///|
 /// Write `level_prefix`: `prefix` zero bits then a terminating one. */
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn h264_enc_write_level_prefix(r : H264Rbsp, prefix : Int32) -> Unit {
   for k = 0; k < prefix; k = k + 1 {
     r.put_bit(0)

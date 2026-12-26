@@ -3,6 +3,9 @@
 /// Warp-motion neighbour search and affine derivation: port of dav1d 1.5.1
 /// `find_matching_ref` and `derive_warpmv` from `src/decode.c`, operating on
 /// the refmvs row ring (`t->rt.r[(by4 & 31) + 5]`).
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 
 ///|
 fn av1_inter_warp_max(a : Int32, b : Int32) -> Int32 {

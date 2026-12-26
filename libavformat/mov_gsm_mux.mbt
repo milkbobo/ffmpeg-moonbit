@@ -1,6 +1,9 @@
 ///|
 /// Wrap native mono 8 kHz GSM frames in QuickTime. The edit list can trim
 /// silence from the last coded frame to an exact PCM sample count.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av_mov_mux_gsm(
   data : Bytes,
   valid_samples? : Int32,

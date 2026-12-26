@@ -1,6 +1,9 @@
 ///|
 /// Encode mono or stereo PCM as AAC-LC in audio-only FLV. The coded
 /// output includes encoder delay and completion of the last AAC frame.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_flv_aac(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels == 1 || self.channels == 2 else {
     raise UnsupportedCodec("FLV AAC-LC export requires mono or stereo")

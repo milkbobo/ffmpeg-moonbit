@@ -4,6 +4,9 @@
 /// `libavcodec/adts_parser.c`: the AAC ADTS header. The MPEG audio (MP1/2/3)
 /// frame header lives in `restricted/shared/mpa_headers.mbt` and is
 /// re-exported through the still_image bridge.
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2003 Michael Niedermayer
+/// Copyright (c) 2009 Alex Converse
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

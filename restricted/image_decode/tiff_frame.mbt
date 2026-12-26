@@ -1,6 +1,7 @@
 ///|
 /// A TIFF picture put together from its strips (`decode_frame` of `tiff.c`
 /// without the DNG branches) and the public entry point.
+/// Copyright (c) 2006 Konstantin Shishkov
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// Moved to the restricted decoder package on 2026-12-08.

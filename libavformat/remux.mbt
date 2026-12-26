@@ -43,6 +43,9 @@
 /// audio-only FLAC from Matroska/WebM or Ogg).
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn remux_mkv_duration(
   packets : Array[MkvPacket],
   index : Int32,

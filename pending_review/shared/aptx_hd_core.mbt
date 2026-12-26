@@ -7,6 +7,9 @@
 /// stay mutually independent.
 
 ///|
+///
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn aptx_hd_tables(subband : Int32) -> @restricted_shared.AptxTables {
   if subband == 0 {
     {

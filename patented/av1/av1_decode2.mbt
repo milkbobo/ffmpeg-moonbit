@@ -3,6 +3,9 @@
 /// `get_uv_inter_txtp` from dav1d `env.h`: chroma inherits the luma transform
 /// type unless the chroma tx is too large or a directional type is not
 /// representable.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 fn av1_get_uv_inter_txtp(tx : Int32, ytxtp : Int32) -> Int32 {
   if av1_txfm_max(tx) == 3 {
     if ytxtp == 9 {

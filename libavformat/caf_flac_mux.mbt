@@ -1,6 +1,9 @@
 ///|
 /// Wrap native FLAC frames in CAF, retaining STREAMINFO and the coded frames.
 /// Supply a speaker bitmap when the source uses a non-default channel layout.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av_caf_mux_flac(
   data : Bytes,
   channel_mask~ : UInt32 = 0U,

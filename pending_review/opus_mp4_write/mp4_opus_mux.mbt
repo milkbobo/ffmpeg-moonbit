@@ -1,6 +1,13 @@
 // Opus-specific MP4 writer.
+// Ported from FFmpeg n9.0.3: libavformat/movenc.c.
+// Copyright (c) 2003 Thomas Raivio
+// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 using @format_encode {
   mp4_box,
   mp4_u16,

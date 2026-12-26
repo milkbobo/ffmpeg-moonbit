@@ -1,6 +1,7 @@
 // Moved to pending_review/audio_decode on 2026-12-08.
 ///|
 /// Nintendo DSP ADPCM synthesis from FFmpeg 9.0.3 adpcm.c.
+/// Copyright (c) 2001-2003 The FFmpeg project
 /// THP ADPCM decoder by Marco Gerards. LGPL-2.1-or-later.
 pub struct RsdDspDecoder {
   priv coeffs : FixedArray[Int32]

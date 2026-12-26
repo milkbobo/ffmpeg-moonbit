@@ -2,6 +2,9 @@
 
 ///|
 /// `build_xlaw_table`: FFmpeg's 16384-entry linear→A/µ-law conversion table.
+/// Copyright (c) 2001 Fabrice Bellard
+/// Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn g711_build_xlaw_table(mask : Int32, alaw : Bool) -> FixedArray[Byte] {
   let table = FixedArray::make(16384, b'\x00')
   let mut j = 1

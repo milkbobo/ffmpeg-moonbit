@@ -1,6 +1,8 @@
 // Opus DVB extension descriptor for MPEG-TS PMT entries (extension
 // descriptor tag 0x7F, ext tag 0x80 carrying the channel configuration
 // byte), following FFmpeg 9.0.3 `libavformat/mpegts.c` and `mpegtsenc.c`.
+// Copyright (c) 2002-2003 Fabrice Bellard
+// Copyright (c) 2003 Fabrice Bellard
 // Both TS container packages call into here so the read and write
 // directions share one descriptor layout; the PMT loop itself and the DVB
 // Opus access-unit payload stay in their respective direction packages.

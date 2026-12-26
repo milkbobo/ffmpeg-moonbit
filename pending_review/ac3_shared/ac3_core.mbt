@@ -2,6 +2,7 @@
 ///|
 /// AC-3 / E-AC-3 bit-allocation core shared by both decoder and encoder,
 /// ported from FFmpeg 9.0.3 `libavcodec/ac3.c` (LGPL-2.1-or-later).
+/// Copyright (c) 2000 Fabrice Bellard
 
 ///|
 pub let ac3_critical_bands : Int32 = 50

@@ -1,6 +1,8 @@
 // Ogg page writing shared by the Ogg/Opus, Ogg/Vorbis and Ogg/FLAC writers,
 // moved from libavformat (ogg_mux.mbt) on 2026-12-09. Codec-specific muxers
 // live with their codec class; this file only frames pages.
+/// Copyright (c) 2007 Baptiste Coudurier <baptiste dot coudurier at free dot fr>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

@@ -3,6 +3,12 @@
 /// WMA Lossless bit reservoir, frame decoding and packet state machine.
 
 ///|
+///
+/// Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion
+/// Copyright (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson
+/// Copyright (c) 2011 Andreas Öman
+/// Copyright (c) 2011 - 2012 Mashiat Sarker Shakkhar
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn WmaLosslessDecoder::save_bits(
   self : WmaLosslessDecoder,
   len0 : Int32,

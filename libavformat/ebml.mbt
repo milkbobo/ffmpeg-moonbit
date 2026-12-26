@@ -4,6 +4,8 @@
 /// `is_ebml_id_valid`, `matroska_ebmlnum_sint`) plus the pieces of
 /// `matroska.h` it needs. Every Matroska/WebM element — header, segment,
 /// tracks, clusters — is walked through this layer.
+/// Copyright (c) 2003-2008 The FFmpeg Project
+/// Copyright (c) 2003-2004 The FFmpeg project
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license.

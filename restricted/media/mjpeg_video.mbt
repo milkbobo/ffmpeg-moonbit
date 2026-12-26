@@ -8,6 +8,9 @@
 /// summary (`format`, `codec`, `width`, `height`, `pixel_format`,
 /// `frame_count`) and each frame's native decoded pixel bytes, matching the
 /// single-image `decode` layout (concatenated decoder planes) for JPEG.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn mjpeg_decode_frames(data : Bytes) -> (Json, Array[Bytes]) raise {
   let packets = require(@format_decode.av_image2_split(data, "mjpeg"))
   guard !packets.is_empty() else {

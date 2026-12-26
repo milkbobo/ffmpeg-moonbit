@@ -8,6 +8,9 @@
 ///|
 /// Millisecond `(pts, duration)` of video frame `index` at the AVI stream's
 /// fixed frame period (stored in 90 kHz ticks).
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn avi_mkv_video_timing(
   duration_ticks : Int32,
   index : Int32,

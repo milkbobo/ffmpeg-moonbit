@@ -1,6 +1,7 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
 /// FFmpeg 9.0.3 h264_mb.c mc_part_weighted/implicit_weight_table, progressive.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
 /// LGPL-2.1-or-later. Small local prediction buffers preserve rounding before
 /// combining the two unweighted predictors.
 fn h264_b_prediction(

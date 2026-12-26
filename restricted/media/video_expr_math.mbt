@@ -1,6 +1,8 @@
 // Math helpers used by the restricted copy of FFmpeg's expression evaluator
 // (`libavutil/eval.c`). The double precision functions come from
 // `audio_glibc_math.mbt`; only `av_gcd` remains here.
+// Copyright (c) 2002-2006 Michael Niedermayer <michaelni@gmx.at>
+// Copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
 
 ///|

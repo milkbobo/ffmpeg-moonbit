@@ -2,6 +2,7 @@
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavformat/aaxdec.c` (CRI AAX container:
 /// `@UTF` schema/row table with multi-segment seamless `adpcm_adx` playback).
+/// Copyright (c) 2020 Paul B Mahol
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

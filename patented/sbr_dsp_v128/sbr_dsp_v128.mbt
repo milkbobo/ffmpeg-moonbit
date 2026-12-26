@@ -6,6 +6,11 @@
 /// `sbr_sum_square`, `sbr_autocorrelate`, `sbr_hf_gen`, `sbr_hf_g_filt`,
 /// `sbr_hf_apply_noise`; the scalar ports are the `aac_sbr_*` functions in
 /// `libavcodec/aac_sbr_dsp.mbt`).
+/// Copyright (c) 2008-2009 Robert Swain ( rob opendot cl )
+/// Copyright (c) 2009-2010 Alex Converse <alex.converse@gmail.com>
+/// Copyright (c) 2013
+/// Copyright (C) 2012 Christophe Gisquet <christophe.gisquet@gmail.com>
+/// Copyright 2006 Loren Merritt
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavutil/x86/float_dsp.asm` for the shared float primitives, and the

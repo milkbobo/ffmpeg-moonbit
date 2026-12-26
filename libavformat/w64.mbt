@@ -2,6 +2,9 @@
 
 ///|
 /// Honor an ADPCM fact count only when it can describe partial last-block padding.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn w64_adpcm_tail(demux : WavDemux, frames : Int32) -> Int32 {
   guard demux.sample_count > 0L && demux.sample_count < frames.to_int64() else {
     return 0

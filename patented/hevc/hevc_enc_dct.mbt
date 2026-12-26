@@ -20,6 +20,9 @@
 /// Forward DCT-II normalisation: `dq = (M * r * M^T) * SCALE >> SHIFT`
 /// per transform size (derived from the uniform column norms 16377 /
 /// 32747 / 65520 / 131142 of the size-N basis submatrices). */
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 let hevc_enc_fdct_scale : FixedArray[Int32] = [524736, 131240, 32784, 8183]
 
 ///|

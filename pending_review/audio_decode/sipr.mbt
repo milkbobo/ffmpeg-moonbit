@@ -4,6 +4,9 @@
 /// port of FFmpeg 9.0.3 `libavcodec/sipr.c` and `libavcodec/sipr16k.c` with
 /// the `lsp.c` / `acelp_*` / `celp_*` helpers they call. Original FFmpeg
 /// code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2008 Vladimir Voroshilov
+/// Copyright (c) 2009 Vitor Sessak
+/// Copyright (c) 2007 Reynaldo H. Verdejo Pinochet (QCELP decoder)
 ///
 /// All four modes are ported: 16k (20-byte packets, 160 samples), 8k5
 /// (19 bytes, 144 samples), 6k5 (29 bytes, two frames, 288 samples) and 5k0

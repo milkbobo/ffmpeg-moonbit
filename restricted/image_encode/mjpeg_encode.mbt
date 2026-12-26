@@ -2,6 +2,11 @@
 // Baseline JPEG encoder. It shares the zigzag order and standard Huffman
 // Moved to the restricted encoder package on 2026-12-08.
 // tables with the decoder. Each output frame is an independent JPEG.
+///
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2003 Alex Beregszaszi
+/// Copyright (c) 2003-2004 Michael Niedermayer
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 let jpeg_enc_luma_quant : FixedArray[Int32] = [
   16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24,
   40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77,

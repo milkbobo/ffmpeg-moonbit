@@ -1,6 +1,9 @@
 ///|
 /// The GIF flavour of LZW (`lzw.c` and `lzwenc.c` of libavcodec): codes of 9
 /// to 12 bits packed least significant bit first, over one whole buffer.
+/// Copyright (c) 2003 Fabrice Bellard
+/// Copyright (c) 2006 Konstantin Shishkov
+/// Copyright (c) 2007 Bartlomiej Wolowiec
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

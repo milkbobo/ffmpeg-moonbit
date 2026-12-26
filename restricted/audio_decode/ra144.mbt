@@ -2,6 +2,9 @@
 ///|
 /// RealAudio 1.0 (14.4 kb/s), ported from FFmpeg ra144dec.c and ra144.c
 /// (LGPL-2.1-or-later). Filter products use wrapping 32-bit arithmetic.
+/// Copyright (c) 2003 The FFmpeg project
+/// Copyright (c) 2008 Vitor Sessak
+/// Copyright (c) 2003 Nick Kurshev
 pub struct Ra144Decoder {
   mut lpc : FixedArray[Int32]
   mut previous_lpc : FixedArray[Int32]

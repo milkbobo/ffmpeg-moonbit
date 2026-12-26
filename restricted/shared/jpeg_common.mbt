@@ -4,6 +4,10 @@
 /// the derived Huffman decoding table.
 /// FFmpeg's JPEG codec is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
+/// Copyright (c) 2003 Alex Beregszaszi
+/// Copyright (c) 2003-2004 Michael Niedermayer
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 /// Moved to the restricted common package on 2026-12-08.
 
 ///|

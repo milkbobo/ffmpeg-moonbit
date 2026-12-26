@@ -2,6 +2,9 @@
 ///|
 /// `dav1d_backup_ipred_edge` (8-bit): copy the bottom pixel row of the
 /// current SB row into the per-plane edge buffers.
+/// Copyright © 2018-2021, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 fn Av1TileCtx::backup_ipred_edge(self : Av1TileCtx) -> Unit {
   let f = self.f
   let sby = self.by >> f.sb_shift

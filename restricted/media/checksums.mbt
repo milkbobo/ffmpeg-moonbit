@@ -4,6 +4,9 @@
 /// imports.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 let crc32_table : FixedArray[UInt32] = FixedArray::makei(256, i => {
   let mut c = i.to_uint()
   for _j in 0..<8 {

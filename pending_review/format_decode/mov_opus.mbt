@@ -1,5 +1,8 @@
 ///|
 /// Convert the payload following the version field of an OpusSpecificBox.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn mov_opus_head(payload : Bytes) -> Bytes? {
   guard payload.length() >= 10 else { return None }
   let out = b"OpusHead\x01".to_array()

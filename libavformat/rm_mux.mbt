@@ -5,6 +5,7 @@
 /// 2026-12-09).
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2000, 2001 Fabrice Bellard
 
 ///|
 /// Encode PCM audio as AC-3 inside a RealMedia (`.rm`) container.

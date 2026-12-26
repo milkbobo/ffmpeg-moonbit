@@ -4,6 +4,9 @@
 /// `src/ipred_prepare_tmpl.c` (8-bit): intra prediction modes, edge
 /// preparation (including Z1/Z2/Z3 angle handling, edge filter and
 /// upsample), CFL AC/prediction and palette prediction.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 ///
 /// Pixel planes are `FixedArray[Byte]` accessed through (array, offset,
 /// stride) so callers keep dav1d's pointer arithmetic shape.

@@ -3,6 +3,9 @@
 // stay in restricted/media; this package owns the LXF packet bytes.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn lxf_put_u32(out : Array[Byte], value : UInt32) -> Unit {
   out.push(value.to_byte())
   out.push((value >> 8).to_byte())

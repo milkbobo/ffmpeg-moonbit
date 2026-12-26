@@ -1,6 +1,9 @@
 ///|
 /// OBMC overlap masks from dav1d 1.5.1 `src/tables.c`. The mask for an
 /// overlap of size n starts at index n; valid sizes are 2, 4, 8, 16, 32.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 let av1_mc_obmc_masks : FixedArray[Int32] = [
   0, 0, 19, 0, 25, 14, 5, 0, 28, 22, 16, 11, 7, 3, 0, 0, 30, 27, 24, 21, 18, 15,
   12, 10, 8, 6, 4, 3, 0, 0, 0, 0, 31, 29, 28, 26, 24, 23, 21, 20, 19, 17, 16, 14,

@@ -5,6 +5,7 @@
 
 ///|
 /// `av_log2` (libavutil/mathematics.c): floor of log2, 0 for 0.
+/// Copyright (c) 2005-2012 Michael Niedermayer <michaelni@gmx.at>
 fn av_log2(v : UInt32) -> Int32 {
   31 - (v | 1U).clz()
 }

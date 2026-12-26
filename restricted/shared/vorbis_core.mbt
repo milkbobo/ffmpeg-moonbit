@@ -2,6 +2,7 @@
 ///|
 /// Vorbis floor1/codebook helpers shared by both decoder and encoder, ported
 /// from FFmpeg 9.0.3 `libavcodec/vorbis.c`.
+/// Upstream libavcodec/vorbis.c carries no copyright line (LGPL-2.1-or-later only).
 /// Kept in `restricted/shared` so `audio_decode` and `audio_encode` remain
 /// mutually independent.
 ///

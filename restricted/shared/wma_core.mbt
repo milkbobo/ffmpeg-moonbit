@@ -2,6 +2,8 @@
 ///|
 /// WMA v1/v2 decoder, ported from FFmpeg 9.0.3 `wmadec.c`, `wma.c` (shared
 /// init and run-level coefficient decoding) and `wma_common.c`.
+/// Copyright (c) 2002-2007 The FFmpeg Project
+/// Copyright (c) 2002 The FFmpeg Project
 ///
 /// The C uses float DSP (a full IMDCT via `AV_TX_FULL_IMDCT`, per-bin float
 /// multiplies); this port keeps doubles and evaluates the same half-inverse

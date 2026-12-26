@@ -4,6 +4,7 @@
 /// `decode.c` (the `IS_KEY_OR_INTRA` branch) and `recon_tmpl.c`
 /// (`recon_b_inter` with the current frame as the reference and bilinear
 /// MC). Only frames with `allow_intrabc` reach this path.
+/// Upstream libavcodec/decode.c carries no copyright line (LGPL-2.1-or-later only).
 
 ///|
 fn Av1TileCtx::decode_intrabc_block(

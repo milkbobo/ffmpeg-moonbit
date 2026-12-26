@@ -2,6 +2,10 @@
 /// SIMD (`@v128`) polyphase FIR dot products for `SwrResampler`
 /// (`libswresample/resample_template.c`), against
 /// `libswresample/x86/resample.asm` (SSE `mulps`).
+/// Copyright (c) 2004-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (c) 2012 Michael Niedermayer
+/// Copyright (c) 2014 James Almer <jamrial <at> gmail.com>
+/// Copyright (c) 2014 Ronald S. Bultje <rsbultje@gmail.com>
 ///
 /// The scalar port is `SwrResampler::swr_resample_drain` in
 /// `libswresample/swresample_resample.mbt`. The linear kernel reproduces

@@ -6,6 +6,9 @@
 /// management pass (cms) in double precision, so the values are probed
 /// rather than recomputed - this is the exact data the C lookup path
 /// (`yuv2rgb_1_c_template`) and `yuv2rgb_write` consume.
+/// Copyright (C) 2009 Konstantin Shishkov
+/// Copyright (C) 2001-2012 Michael Niedermayer <michaelni@gmx.at>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 pub let official_y_table : FixedArray[Int32] = FixedArray::from_array([

@@ -6,6 +6,9 @@
 ///|
 /// `apply_window_and_mdct` (long window only; the encoder always emits
 /// mode 1 = long blocks).
+///
+/// copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn vorbis_enc_apply_window_and_mdct(enc : VorbisEncoder) -> Unit {
   let channels = enc.channels
   let win = enc.win[1]

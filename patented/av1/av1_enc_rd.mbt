@@ -26,6 +26,9 @@
 /// Default candidate ladder used by the session when RD is enabled but no
 /// explicit ladder is supplied. Fits the 8-bit dequant tables and spans a
 /// coarse-to-fine range wide enough for the bit/distortion tradeoff to move.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn av1_enc_rd_default_q_candidates() -> Array[Int32] {
   [40, 100, 160, 220]
 }

@@ -4,6 +4,10 @@
 /// `IDCT`/`IDCT_DC` instantiations, plus `add_residualNxN`; the scalar
 /// ports are `hevc_tr4`/`hevc_tr`/`hevc_idct`/`hevc_idct_dc` and
 /// `hevc_add_residual` in `libavcodec/hevc_transform.mbt`).
+/// Copyright (c) 2014 Pierre-Edouard LEPERE
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (c) 2014 James Almer
+/// Copyright (c) 2016 Alexandra Hájková
 ///
 /// Port of the vectorised formulation used by FFmpeg's x86 SIMD path
 /// (`libavcodec/x86/hevc/idct.asm` and `add_res.asm`: the `TR_4`/`TR_8`

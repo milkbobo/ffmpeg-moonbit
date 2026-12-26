@@ -2,6 +2,8 @@
 
 ///|
 /// Native FLAC metadata and frame index (FFmpeg flacdec.c / flac_parser.c).
+/// Copyright (c) 2010 Michael Chinen
+/// Copyright (c) 2001 Fabrice Bellard
 pub(all) struct FlacDemux {
   sample_rate : Int32
   channels : Int32

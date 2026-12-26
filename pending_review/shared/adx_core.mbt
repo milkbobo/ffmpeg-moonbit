@@ -2,6 +2,7 @@
 ///|
 /// CRI ADX filter coefficients shared by both decoder and encoder, ported
 /// from FFmpeg 9.0.3 `libavcodec/adx.c` (LGPL-2.1-or-later).
+/// Copyright (c) 2011 Justin Ruggles
 
 ///|
 fn adx_lrintf(x : Double) -> Int32 {

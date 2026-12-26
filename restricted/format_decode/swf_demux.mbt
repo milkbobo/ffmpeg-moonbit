@@ -2,6 +2,8 @@
 ///|
 /// Flash SWF audio container demuxer ported from FFmpeg 9.0.3
 /// `libavformat/swfdec.c`.
+/// Copyright (c) 2000 Fabrice Bellard
+/// Copyright (c) 2003 Tinic Uro
 ///
 /// Supports both uncompressed (`FWS`) and zlib-compressed (`CWS`) SWF files,
 /// extracting audio from `SoundStreamHead`/`SoundStreamHead2` + `SoundStreamBlock`

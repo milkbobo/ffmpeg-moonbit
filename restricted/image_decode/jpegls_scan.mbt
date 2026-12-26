@@ -5,6 +5,10 @@
 /// end of every scan. `decoded_rows` is the number of rows the scans before
 /// this one have decoded. The result is where the main loop goes on and the
 /// new row count.
+///
+/// Copyright (c) 2003 Michael Niedermayer
+/// Copyright (c) 2006 Konstantin Shishkov
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 fn jpegls_decode_scan(
   data : Bytes,
   from : Int32,

@@ -1,5 +1,8 @@
 ///|
 /// Convert a mono track to raw DFPWM1a with the 48 kHz playback default.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_dfpwm(self : DecodedAudio) -> Bytes raise MediaError {
   guard self.channels == 1 else {
     raise UnsupportedCodec("raw DFPWM export requires a mono track")

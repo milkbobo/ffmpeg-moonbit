@@ -21,6 +21,9 @@
 /// online VBV/CBR path commits a P picture, a P/B pair, or a tail-P/IDR
 /// group transactionally. B pictures wait for one future input picture.
 /// ABR `target_bytes` remains a batch-entry feature.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub struct H264StreamEncoder {
   width : Int32
   height : Int32

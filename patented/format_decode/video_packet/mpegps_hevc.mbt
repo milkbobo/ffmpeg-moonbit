@@ -1,5 +1,8 @@
 ///|
 /// Raw ranges (`start code + NAL`) of an Annex B stream.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn mpegps_annexb_ranges(es : Bytes) -> Array[(Int32, Int32)] {
   let ranges : Array[(Int32, Int32)] = []
   let mut start = -1

@@ -2,6 +2,7 @@
 ///|
 /// Classic aptX decoder (4-byte blocks: 2 channels × 16-bit codewords),
 /// ported from FFmpeg 9.0.3 `libavcodec/aptxdec.c` (LGPL-2.1-or-later).
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
 ///
 /// aptX HD decoding is excluded from `restricted/` (pending global patent
 /// review; see `doc/FORMAT_DISTRIBUTION.md`).

@@ -3,6 +3,10 @@
 /// MoonBit port of the HEVC SEI message layer from FFmpeg 9.0.3
 /// `libavcodec/hevc/sei.c` plus the common payload syntax shared with
 /// `libavcodec/h2645_sei.c`.
+/// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+/// Copyright (C) 2012 - 2013 Guillaume Martres
+/// Copyright (C) 2012 - 2013 Gildas Cocherel
+/// Copyright (C) 2013 Vittorio Giovara
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

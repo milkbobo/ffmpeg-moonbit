@@ -4,6 +4,7 @@
 /// `libavcodec/hevc/pred_template.c` (`intra_pred`, `ref_filter_3tap`,
 /// `ref_filter_strong`) for 8/10/12-bit 4:2:0 pictures without constrained
 /// intra prediction.
+/// Copyright (C) 2012 - 2013 Guillaume Martres
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

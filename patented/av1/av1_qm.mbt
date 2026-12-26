@@ -3,6 +3,9 @@
 /// dav1d 1.5.1 qm.c: address the compact source matrices directly rather than
 /// expanding all 19 transform sizes. Coefficients use transposed x*height+y
 /// storage. 64-point transforms reuse the corresponding 32-point matrix.
+/// Copyright © 2018, VideoLAN and dav1d authors
+/// Copyright © 2018, Two Orioles, LLC
+/// dav1d is BSD-2-Clause; this port keeps the same algorithm with LGPL-2.1-or-later packaging. See LICENSE.md.
 fn av1_qm_weight(
   level : Int32,
   chroma : Int32,

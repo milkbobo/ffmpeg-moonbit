@@ -4,6 +4,7 @@
 // visible here through `pending_format_exports.mbt`.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
+/// Copyright (c) 2011 Carl Eugen Hoyos
 
 ///|
 /// Encode mono or stereo PCM as 48 kHz CAF Opus, resampling when needed.

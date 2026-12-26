@@ -1,4 +1,5 @@
 // Matroska Tags writer, moved from libavformat/mkv_tags_mux.mbt on 2026-12-21.
+// Copyright (c) 2007 David Conrad
 // Based on FFmpeg 9.0.3 libavformat/matroskaenc.c mkv_write_tags.
 // LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.
 

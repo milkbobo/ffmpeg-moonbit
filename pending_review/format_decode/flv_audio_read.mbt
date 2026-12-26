@@ -5,6 +5,7 @@
 // stay in the facade.
 //
 // FFmpeg n9.0.3 libavformat/flvdec.c. LGPL-2.1-or-later.
+// Copyright (c) 2003 The FFmpeg Project
 // Distributed WITHOUT ANY WARRANTY.
 
 ///|

@@ -1,5 +1,8 @@
 // Moved to patented/h264 on 2026-12-08.
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 priv enum H264VbvPicture {
   Idr
   /// `§431`: a non-IDR open-GOP keyframe (the `Keyframe` request).

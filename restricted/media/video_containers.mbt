@@ -12,6 +12,9 @@
 /// reported `pixel_format` at `width` x `height`, that is
 /// `y4m_frame_bytes(width, height, pixel_format)` bytes. A trailing partial
 /// picture is dropped, as `yuv4_read_packet` does.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn y4m_decode(data : Bytes) -> (Json, Array[Bytes]) raise {
   let stream = require(@format_decode.av_y4m_open(data))
   let frames = stream.frames()

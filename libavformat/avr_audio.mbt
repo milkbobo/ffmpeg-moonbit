@@ -4,6 +4,9 @@
 
 ///|
 /// Write AVR PCM in mono or stereo, with looping disabled.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn DecodedAudio::to_avr(
   self : DecodedAudio,
   bits~ : Int32 = 16,

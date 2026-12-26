@@ -22,6 +22,9 @@
 /// - `wav_to_au`   : integer PCM 8/16/24/32-bit and IEEE float32/float64.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn acw_le_int(data : BytesView, off : Int32, width : Int32) -> Int32 {
   let mut v = 0
   for i in 0..<width {

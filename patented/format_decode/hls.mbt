@@ -4,6 +4,9 @@
 /// `libavformat/hls.c` (`parse_playlist`, `parse_playlist_line`,
 /// `parse_media_playlist`, `parse_master_playlist`, attribute and byte-range
 /// helpers) and `libavformat/hlsproto.c` URL handling.
+/// Copyright (c) 2010 Martin Storsjo
+/// Copyright (c) 2013 Anssi Hannula
+/// Copyright (c) 2021 Nachiket Tarate
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 ///

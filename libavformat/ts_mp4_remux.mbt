@@ -9,6 +9,9 @@
 /// offsets are kept and the TS lead-in is removed.
 
 ///|
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 fn ts_mp4_audio_codec(codec_id : String) -> String {
   match codec_id {
     "A_AAC" => "aac"

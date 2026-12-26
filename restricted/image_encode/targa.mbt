@@ -1,5 +1,6 @@
 ///|
 /// Truevision Targa (TGA) image encoder: `targaenc.c` of libavcodec.
+/// Copyright (c) 2007 Bobby Bingham
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 /// license, distributed without warranty. See LICENSE.md.

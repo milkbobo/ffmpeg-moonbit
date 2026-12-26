@@ -3,6 +3,11 @@
 /// Pure ISO BMFF / MP4 box-writing primitives.
 
 ///|
+///
+/// Copyright (c) 2003 Thomas Raivio
+/// Copyright (c) 2004 Gildas Bazin <gbazin at videolan dot org>
+/// Copyright (c) 2009 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 pub fn mp4_u16(dst : Array[Byte], v : Int32) -> Unit {
   dst.push(((v >> 8) & 0xFF).to_byte())
   dst.push((v & 0xFF).to_byte())

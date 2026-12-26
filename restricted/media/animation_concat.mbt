@@ -5,6 +5,9 @@
 
 ///|
 /// Bytes per pixel for the PNG/APNG encoder's pixel formats.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn apng_pixel_bytes(pixel_format : String) -> Int32 raise {
   match pixel_format {
     "gray" => 1

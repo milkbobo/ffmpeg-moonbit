@@ -1,5 +1,7 @@
 // sbc_demux demuxer, moved from libavformat on 2026-12-09. The export entry
 // (DecodedAudio facade API) stays in the facade.
+/// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 //
 // Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same
 // license. Distributed WITHOUT ANY WARRANTY.

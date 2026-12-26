@@ -2,6 +2,7 @@
 ///|
 /// ADPCM blocks and WAVEFORMATEX extension from FFmpeg 9.0.3's default
 /// (non-trellis) encoder paths in adpcmenc.c, LGPL-2.1-or-later.
+/// Copyright (c) 2001-2003 The FFmpeg project
 pub struct AdpcmWavEncoding {
   payload : Bytes
   format_tag : Int32

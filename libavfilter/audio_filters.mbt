@@ -4,6 +4,9 @@
 /// as silence. A completely silent clip returns an empty range if it meets
 /// the minimum duration. Interior silence is preserved. All planes must
 /// contain the same number of samples.
+///
+/// Copyright (c) 2026 the ffmpeg/moonbit contributors
+/// Licensed under LGPL-2.1-or-later. See LICENSE.md.
 pub fn audio_trim_range(
   samples : Array[Array[Double]],
   threshold : Double,

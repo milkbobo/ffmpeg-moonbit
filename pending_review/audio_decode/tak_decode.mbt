@@ -1,6 +1,8 @@
 // Moved to pending_review/audio_decode on 2026-12-08.
 ///|
 /// TAK 16-bit mono/stereo decoder, ported from FFmpeg 9.0.3 `takdec.c`.
+/// Copyright (c) 2012 Paul B Mahol
+/// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 
 ///|
 pub struct TakAudio {

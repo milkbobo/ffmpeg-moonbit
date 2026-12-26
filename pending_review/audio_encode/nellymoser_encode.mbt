@@ -5,6 +5,7 @@
 /// shared with the AAC encoder, and every other step narrows to single
 /// precision the way the C `float` variables do. Only the default greedy
 /// exponent search is ported; FFmpeg's trellis option is not.
+/// Copyright (c) 2008 Bartlomiej Wolowiec
 
 ///|
 let nelly_sf_lut : FixedArray[Int32] = [

@@ -3,6 +3,11 @@
 /// SRT (SubRip) and WebVTT subtitles: the demuxers of `srtdec.c` and
 /// `webvttdec.c` (one cue per event, sorted by time, duplicates dropped) and
 /// the muxers of `srtenc.c` and `webvttenc.c`. Times are milliseconds.
+/// Copyright (c) 2010 Aurelien Jacobs <aurel@gnuage.org>
+/// Copyright (c) 2015 Clément Bœsch <u pkh me>
+/// Copyright (c) 2012 Nicolas George <nicolas.george@normalesup.org>
+/// Copyright (c) 2012 Clément Bœsch
+/// Copyright (c) 2013 Matthew Heaney
 ///
 /// Original FFmpeg code is LGPL-2.1-or-later; this port keeps the same license.
 

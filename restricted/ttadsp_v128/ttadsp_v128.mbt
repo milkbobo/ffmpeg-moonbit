@@ -6,6 +6,8 @@
 /// direction: `encode=false` is the decoder (`out = in + correction`,
 /// `error = in`), `encode=true` the encoder (`out = in - correction`,
 /// `error = out`).
+/// Copyright (C) 2014 James Almer
+/// Copyright (C) 2014-2016 James Almer
 ///
 /// The scalar port is `tta_filter_process` in `libavcodec/tta.mbt`.
 ///
