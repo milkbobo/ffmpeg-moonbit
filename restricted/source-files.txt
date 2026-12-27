@@ -557,6 +557,8 @@ restricted/media/pcm_containers_more.mbt
 restricted/media/pcm_containers_vqa.mbt
 restricted/media/pcm_containers_wbtest.mbt
 restricted/media/probe_media.mbt
+restricted/media/probe_packets.mbt
+restricted/media/probe_packets_wbtest.mbt
 restricted/media/realmedia_atrac3.mbt
 restricted/media/realmedia_video.mbt
 restricted/media/realmedia_video_wbtest.mbt
@@ -677,6 +679,7 @@ restricted/shared/gsm_core.mbt
 restricted/shared/hdr.mbt
 restricted/shared/idct.mbt
 restricted/shared/idct_v128.mbt
+restricted/shared/inflate.mbt
 restricted/shared/integer_math.mbt
 restricted/shared/jpeg_common.mbt
 restricted/shared/kbd_window.mbt

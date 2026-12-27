@@ -10,15 +10,18 @@
 
 ///|
 /// `restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC]
-/// [-show_format] [-show_streams]`: the format and stream sections of
-/// INPUT in any ffprobe writer (default, compact, csv, flat, ini, json,
-/// xml). With no `-show_*` option both sections are shown.
+/// [-show_format] [-show_streams] [-show_packets] [-count_packets]`: the
+/// format, stream and packet sections of INPUT in any ffprobe writer
+/// (default, compact, csv, flat, ini, json, xml). With no `-show_*` option
+/// the format and stream sections are shown.
 fn cli_ffprobe(args : Array[String]) -> Unit raise {
   let opts = args
   let mut input = ""
   let mut output_format = "default"
   let mut show_format = false
   let mut show_streams = false
+  let mut show_packets = false
+  let mut count_packets = false
   let entries : Array[String] = []
   let mut i = 0
   while i < opts.length() {
@@ -38,6 +41,10 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       show_format = true
     } else if a is "-show_streams" {
       show_streams = true
+    } else if a is "-show_packets" {
+      show_packets = true
+    } else if a is "-count_packets" {
+      count_packets = true
     } else if a is "-show_entries" {
       entries.push(take())
     } else if a is "-v" || a is "-loglevel" {
@@ -69,12 +76,12 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
     }
   }
   if (prune && selector.check(@ffprobe.Frames)) ||
-    (prune && selector.check(@ffprobe.Packets)) ||
     (prune && selector.check(@ffprobe.Chapters)) {
     fail(
-      "ffprobe: -show_frames, -show_packets and -show_chapters are not supported by this build",
+      "ffprobe: -show_frames and -show_chapters are not supported by this build",
     )
   }
+  show_packets = show_packets || selector.check(@ffprobe.Packets)
   let bytes = @fs.read_file_to_bytes(input)
   let envelope = match @media.probe_media(bytes) {
     Some(envelope) => envelope
@@ -117,16 +124,68 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       }
     _ => 0.0
   }
-  let show_all = !(show_format || show_streams || prune)
+  // the packets, when asked for: only containers with a packet index
+  // (`probe_packets`) can report them
+  let found = @media.probe_packets(bytes)
+  if (show_packets || count_packets) && found is None {
+    fail(
+      "ffprobe: \{input}: -show_packets and -count_packets are not supported for this input by this build",
+    )
+  }
+  // the stream section also takes header-stated facts from the index
+  let index = match found {
+    Some(index) => index
+    None =>
+      @media.ProbePackets::{
+        time_bases: [],
+        packets: [],
+        bit_rates: [],
+        extradata_sizes: [],
+        codec_types: [],
+      }
+  }
+  let show_all = !(show_format || show_streams || show_packets || prune)
   let sections : Array[@ffprobe.ProbeNode] = []
+  if show_packets {
+    let list = @ffprobe.ProbeNode::new(@ffprobe.Packets)
+    for packet in index.packets {
+      ignore(
+        list.sub(
+          ffprobe_packet_node(
+            packet,
+            streams,
+            index.time_bases[packet.stream_index],
+            index~,
+            tags=ffprobe_tag_pairs(fmt),
+          ),
+        ),
+      )
+    }
+    sections.push(list)
+  }
   if show_all ||
     show_streams ||
     (prune && selector.check(@ffprobe.Streams)) {
     let section = @ffprobe.ProbeNode::new(@ffprobe.Streams)
-    for stream in streams {
+    for i, stream in streams {
       ignore(
         section.sub(
-          ffprobe_stream_node(stream, bytes, format_name, duration),
+          ffprobe_stream_node(
+            stream,
+            bytes,
+            format_name,
+            duration,
+            read_packets=if count_packets {
+              ffprobe_stream_packet_count(index.packets, i)
+            } else {
+              0L
+            },
+            fmt~,
+            index~,
+            position=i,
+            json=output_format is "json",
+            xml=output_format is "xml",
+          ),
         ),
       )
     }
@@ -149,11 +208,18 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
 /// One stream of the probe report: the envelope's fields, then what ffprobe
 /// derives for an audio stream from the codec, the sample rate, the channel
 /// count and the container (`avcodec_parameters` defaults of `ffprobe`).
+/// `read_packets` are the packets counted for this stream (`-count_packets`).
 fn ffprobe_stream_node(
   stream : Json,
   bytes : Bytes,
   format_name : String,
   duration : Double,
+  read_packets~ : Int64 = 0L,
+  fmt~ : Json,
+  index~ : @media.ProbePackets,
+  position~ : Int,
+  json~ : Bool = false,
+  xml~ : Bool = false,
 ) -> @ffprobe.ProbeNode {
   let n = @ffprobe.ProbeNode::new(@ffprobe.Stream)
   let object = match stream {
@@ -184,7 +250,10 @@ fn ffprobe_stream_node(
   if kind is "audio" && long != "" {
     n.str("codec_long_name", long)
   }
-  n.str("profile", "unknown")
+  // the JSON and XML writers print no profile line for a codec without one
+  if !(json || xml) {
+    n.str("profile", "unknown")
+  }
   n.str("codec_type", kind)
   // the RIFF format tag of a WAVE file's first stream
   // WAVE_FORMAT_EXTENSIBLE carries a PCM tag in its subformat
@@ -221,12 +290,18 @@ fn ffprobe_stream_node(
   }
   let rate = number("sample_rate")
   let channels = number("channels")
-  for key in ["sample_rate", "channels"] {
-    match object.get(key) {
-      Some(value) => ffprobe_add_value(n, key, value)
-      None => ()
-    }
+  // the JSON writer quotes the rate like upstream's ffprobe does
+  match object.get("sample_rate") {
+    Some(String(value)) => n.str("sample_rate", value)
+    Some(Number(value, ..)) => n.str("sample_rate", value.to_string())
+    _ => ()
   }
+  match object.get("channels") {
+    Some(value) => ffprobe_add_value(n, "channels", value)
+    None => ()
+  }
+  // the packets of this stream, when they were counted
+  let counted = read_packets
   if kind is "audio" {
     ffprobe_audio_fields(
       n,
@@ -237,6 +312,11 @@ fn ffprobe_stream_node(
       rate,
       channels,
       extensible,
+      counted~,
+      index_bit_rate=ffprobe_index_value(index, position, bit_rate=true),
+      index_extradata=ffprobe_index_value(index, position, bit_rate=false).to_int(),
+      json~,
+      xml~,
     )
   }
   match object.get("tags") {
@@ -249,6 +329,16 @@ fn ffprobe_stream_node(
     _ => ()
   }
   ffprobe_disposition(n)
+  // Ogg Vorbis comments are stream metadata (`ogg_read_header`); the
+  // envelope files them under the format
+  if format_name is "ogg" {
+    for tag in ffprobe_format_tags(fmt) {
+      let t = n.sub(@ffprobe.ProbeNode::new(@ffprobe.StreamTags))
+      for key, value in tag {
+        ffprobe_add_value(t, key, value)
+      }
+    }
+  }
   n
 }
 
@@ -278,6 +368,151 @@ fn ffprobe_audio_codec(codec : String) -> (String, String, String, Int) {
     "pcm_f32le" => ("PCM 32-bit floating-point little-endian", "", "flt", 32)
     "pcm_f64le" => ("PCM 64-bit floating-point little-endian", "", "dbl", 64)
     _ => ("", "", "", 0)
+  }
+}
+
+///|
+/// The stream kind the packet index read from the container's stream
+/// headers, "" when it states none.
+fn ffprobe_index_codec_type(index : @media.ProbePackets, stream : Int) -> String {
+  if stream < 0 || stream >= index.codec_types.length() {
+    ""
+  } else {
+    index.codec_types[stream]
+  }
+}
+
+///|
+/// The bit rate (or the extradata size) the packet index states for stream
+/// `index`, 0 when none.
+fn ffprobe_index_value(
+  index : @media.ProbePackets,
+  stream : Int,
+  bit_rate~ : Bool,
+) -> Int64 {
+  if stream < 0 || stream >= index.bit_rates.length() {
+    return 0L
+  }
+  if bit_rate {
+    index.bit_rates[stream]
+  } else {
+    index.extradata_sizes[stream].to_int64()
+  }
+}
+
+///|
+/// The packets of stream `index` (`-count_packets`).
+fn ffprobe_stream_packet_count(
+  packets : Array[@media.ProbePacket],
+  index : Int,
+) -> Int64 {
+  let mut counted = 0
+  for packet in packets {
+    if packet.stream_index == index {
+      counted = counted + 1
+    }
+  }
+  counted.to_int64()
+}
+
+///|
+/// `nb_read_packets`: the count, or N/A when none was read (`-count_packets`).
+fn ffprobe_read_packets(n : @ffprobe.ProbeNode, counted : Int64) -> Unit {
+  if counted > 0L {
+    n.str("nb_read_packets", counted.to_string())
+  } else {
+    n.na("nb_read_packets", "N/A")
+  }
+}
+
+///|
+/// One packet (`show_packet`), its times in the stream's time base.
+fn ffprobe_packet_node(
+  packet : @media.ProbePacket,
+  streams : Array[Json],
+  time_base : (Int64, Int64),
+  index~ : @media.ProbePackets,
+  tags~ : Array[(String, String)] = [],
+) -> @ffprobe.ProbeNode {
+  let n = @ffprobe.ProbeNode::new(@ffprobe.Packet)
+  let kind = ffprobe_index_codec_type(index, packet.stream_index)
+  if kind != "" {
+    n.str("codec_type", kind)
+  } else if packet.stream_index < streams.length() {
+    match streams[packet.stream_index] {
+      Object(object) =>
+        match object.get("codec_type") {
+          Some(String(kind)) => n.str("codec_type", kind)
+          _ => ()
+        }
+      _ => ()
+    }
+  }
+  n.int("stream_index", packet.stream_index.to_int64())
+  ffprobe_packet_time(n, "pts", packet.pts, time_base)
+  ffprobe_packet_time(n, "dts", packet.dts, time_base)
+  let (num, den) = time_base
+  if packet.duration >= 0L && den > 0L {
+    n.int("duration", packet.duration)
+    n.str(
+      "duration_time",
+      @ffprobe.probe_time(
+        packet.duration.to_double() * num.to_double() / den.to_double(),
+      ),
+    )
+  } else {
+    n.na("duration", "N/A")
+    n.na("duration_time", "N/A")
+  }
+  n.str("size", packet.size.to_string())
+  if packet.pos >= 0L {
+    n.str("pos", packet.pos.to_string())
+  } else {
+    n.na("pos", "N/A")
+  }
+  n.str("flags", "\{if packet.keyframe { 'K' } else { '_' }}__")
+  if packet.strings_metadata {
+    let t = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketTags))
+    for tag in tags {
+      let (key, value) = tag
+      t.str(key, value)
+    }
+    let list = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideDataList))
+    let side = list.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideData))
+    side.type_name = "Strings Metadata"
+    side.str("side_data_type", "Strings Metadata")
+  }
+  if packet.discard_padding > 0L {
+    let list = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideDataList))
+    let side = list.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideData))
+    side.type_name = "Skip Samples"
+    side.str("side_data_type", "Skip Samples")
+    side.int("skip_samples", 0L)
+    side.int("discard_padding", packet.discard_padding)
+    side.int("skip_reason", 0L)
+    side.int("discard_reason", 0L)
+  }
+  n
+}
+
+///|
+/// A timestamp and its seconds, or N/A for both (`-1` is unknown).
+fn ffprobe_packet_time(
+  n : @ffprobe.ProbeNode,
+  key : String,
+  stamp : Int64,
+  time_base : (Int64, Int64),
+) -> Unit {
+  let (num, den) = time_base
+  if stamp >= 0L && den > 0L {
+    n.int(key, stamp)
+    n.str(
+      "\{key}_time",
+      @ffprobe.probe_time(stamp.to_double() * num.to_double() / den.to_double()),
+    )
+  } else {
+    n.na(key, "N/A")
+    n.na("\{key}_time", "N/A")
   }
 }
 
@@ -320,6 +555,11 @@ fn ffprobe_audio_fields(
   rate : Int,
   channels : Int,
   extensible : Int,
+  counted~ : Int64,
+  index_bit_rate~ : Int64 = 0L,
+  index_extradata~ : Int = 0,
+  json~ : Bool,
+  xml~ : Bool,
 ) -> Unit {
   // the layout of the extensible mask, else the default
   let layout = if extensible >= 0 {
@@ -348,7 +588,10 @@ fn ffprobe_audio_fields(
       _ => "unknown"
     }
   }
-  n.str("channel_layout", layout)
+  // the JSON and XML writers leave an unknown layout out
+  if !((json || xml) && layout is "unknown") {
+    n.str("channel_layout", layout)
+  }
   n.int("bits_per_sample", bits.to_int64())
   n.int("initial_padding", 0L)
   n.na("id", "N/A")
@@ -370,23 +613,31 @@ fn ffprobe_audio_fields(
     n.str("duration", @ffprobe.probe_time(duration))
   }
   if codec.has_prefix("pcm_") && rate > 0 && bits > 0 {
-    n.int("bit_rate", (rate * channels * bits).to_int64())
+    n.str("bit_rate", (rate * channels * bits).to_string())
+  } else if index_bit_rate > 0L {
+    n.str("bit_rate", index_bit_rate.to_string())
   } else {
     n.na("bit_rate", "N/A")
   }
   n.na("max_bit_rate", "N/A")
   if codec is "flac" {
     // a 16-bit STREAMINFO block unless the file says otherwise
-    n.int("bits_per_raw_sample", 16L)
+    // quoted like upstream's JSON writer does
+    n.str("bits_per_raw_sample", "16")
+  } else if codec.has_prefix("pcm_") && bits > 16 {
+    // a PCM width past 16 bits is also the decoder's raw sample size
+    n.str("bits_per_raw_sample", bits.to_string())
   } else {
     n.na("bits_per_raw_sample", "N/A")
   }
   n.na("nb_frames", "N/A")
   n.na("nb_read_frames", "N/A")
-  n.na("nb_read_packets", "N/A")
+  ffprobe_read_packets(n, counted)
   if codec is "flac" {
     // the STREAMINFO block
     n.int("extradata_size", 34L)
+  } else if index_extradata > 0 {
+    n.int("extradata_size", index_extradata.to_int64())
   }
 }
 
@@ -531,16 +782,43 @@ fn ffprobe_format_node(
   }
   // the probe score of the container: RIFF WAVE scores below the maximum
   n.int("probe_score", if format_name is "wav" { 99L } else { 100L })
-  match object.get("tags") {
-    Some(Object(tags)) => {
+  if !(format_name is "ogg") {
+    for tag in ffprobe_format_tags(info) {
       let t = n.sub(@ffprobe.ProbeNode::new(@ffprobe.FormatTags))
-      for key, tag in tags {
-        ffprobe_add_value(t, key, tag)
+      for key, value in tag {
+        ffprobe_add_value(t, key, value)
       }
     }
-    _ => ()
   }
   n
+}
+
+///|
+/// The format tags of the envelope as (key, value) pairs.
+fn ffprobe_tag_pairs(info : Json) -> Array[(String, String)] {
+  let pairs : Array[(String, String)] = []
+  for tags in ffprobe_format_tags(info) {
+    for key, value in tags {
+      match value {
+        String(text) => pairs.push((key, text))
+        _ => ()
+      }
+    }
+  }
+  pairs
+}
+
+///|
+/// The format tags of the envelope, as (key, value) objects.
+fn ffprobe_format_tags(info : Json) -> Array[Map[String, Json]] {
+  match info {
+    Object(object) =>
+      match object.get("tags") {
+        Some(Object(tags)) => [tags]
+        _ => []
+      }
+    _ => []
+  }
 }
 
 ///|
