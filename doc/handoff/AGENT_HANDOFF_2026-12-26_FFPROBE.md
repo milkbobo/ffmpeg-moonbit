@@ -1,0 +1,134 @@
+# ffprobe：共享输出包 + `cmd/probe` 升级 + 精简版子命令（2026-12-26）
+
+本轮是「移植所有常用的音视频工具」的第一片（FFmpeg 三件套 CLI，先做 ffprobe）。参考实现为 FFmpeg 9.0.3 的 `fftools/ffprobe.c`、`fftools/textformat/`、`libavformat/mov.c` 与 `libavformat/codecstring.c`。
+
+## 已交付
+
+| 文件 | 内容 |
+| --- | --- |
+| `restricted/ffprobe/`（新包） | `sections.mbt`：67 个分节与 `section_info` 表；`model.mbt`：`ProbeNode`/`ProbeValue` 与 C `%f` 同款的 `probe_time`；`select.mbt`：`-show_entries` 选择与裁剪（`match_section`、按类型编号的分节）；`writer*.mbt`：default、ini、flat、compact+csv、json、xml 六个 writer（可选字段 N/A、转义、各 writer 选项）；`options.mbt`：`-of` 解析与 writer 选项（`av_dict_parse_string` 语义：没有 `=` 的对解析失败，布尔按 `set_string_bool`）。 |
+| `restricted/ffprobe/ffprobe_test.mbt` | 由 `scratch/ffprobe_ref/gen_test.py` 生成：`demo/sample.mp4` 全量报告与 `-show_entries` 子集在七种格式下与参考逐字节一致（golden），另含 `probe_time`、选择器、选项报错用例。 |
+| `libavformat/ffprobe.mbt`、`ffprobe_sources.mbt`、`ffprobe_tables.mbt` | `MediaFile::ffprobe(request~) -> Array[ProbeNode]`：packets（含计数）、streams、chapters、format 四节。MOV/MP4 取自样点表（stts 帧率与帧数、edit list 起始、`btrt`/样点字节码率、`covr` 封面作为 attached-pic 流及其封面包、`skip_samples` side data、`hdlr`/compressor/language/encoder 标签）；H.264/HEVC/AAC/MJPEG 码流参数；`ff_make_codec_str` 的 `mime_codec_string`（VP8/Vorbis/Opus/FLAC/MP2/MP3/AC3/EAC3/MPEG-4/AAC/H.264）；WAV/FLAC/AVI/MPEG-TS/ADTS 的容器字段。`ffprobe_tables.mbt` 由 `scratch/ffprobe_ref/gen_tables.py` 生成（155 个 demuxer、210 个 codec 的 long name）。 |
+| `libavformat/mov.mbt`、`playback.mbt`、`mp4_metadata_mux.mbt`、`patented/format_decode/mpegts.mbt` | 为字段对齐补的解复用器事实：`ftyp` minor version、`hdlr` 名称、视频样点描述的 compressorname（`encoder` 标签）、`mdhd` 语言码（`ff_mov_lang_to_iso639` 的 Macintosh 语言表）、封面字节的文件偏移、按媒体时长算的轨码率；`mov_find_next_sample` 的可寻址文件交错顺序（微秒 DTS 比较、1 秒内按文件位置）；PAT 的 `transport_stream_id`。 |
+| `cmd/probe/main.mbt`、`moon.pkg` | ffprobe 兼容命令行：`-show_format/-show_streams/-show_chapters/-show_packets/-count_packets/-show_entries/-select_streams/-print_filename/-of`（`-print_format`、`-output_format`）、`-i`、`-v`、`-g726-bits`、`-h`；多输入逐个输出，失败写 stderr 并以非零退出。无 `-show_*` 时不输出（同上游）；`-show_frames`/`-count_frames` 报不支持。 |
+| `restricted/cli/ffprobe.mbt`、`cli.mbt`、`moon.pkg`、`restricted/source-files.txt`、`restricted/compiled-packages.txt` | 精简版子命令 `restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]`，复用同一 writer 包；原有 `probe` 的 JSON 信封契约不变。 |
+
+## 验证记录
+
+- 对比工具：`python scratch/ffprobe_ref/cmp.py <file> [ffprobe 选项]`（docker `ffmpeg-903-ref:n9.0.3` 的 `/opt/ff903/bin/ffprobe` 对 `moon run --target wasm cmd/probe`，两边都加 `-print_filename X`，输出 `LINES ours=N reference=M IDENTICAL|DIFFERENT` 与统一 diff，`DIFF_LINES` 控制输出量）。
+- `demo/sample.mp4`（H.264 + AAC + MJPEG 封面，edit list 裁掉首尾 AAC）：`-show_format -show_streams -show_chapters`、`-show_packets -select_streams a`、以及四节全开加 `-count_packets`，在 default / compact / csv / flat / ini / json / xml 七种格式下全部 **逐行一致**（全量 2895 行 default）。
+- writer 选项报错与上游一致：`-of compact=nokey`（无法解析选项串）、`-of compact=nk=2`（布尔解析失败 + 无法设置）、`-of json=x=1`（无法设置），退出码 1。
+- 用参考 ffmpeg 生成的 18 个样本（`-show_format -show_streams -show_chapters`，按行计缺/多）：
+
+| 样本 | 结果 | 主要差异 |
+| --- | --- | --- |
+| `m4a_aac.m4a`、`demo/sample.mp4` | 全等 | — |
+| `wav_pcm.wav`（单/立体声/6 声道）、`wav_adpcm_ms.wav`、`flac.flac` | 各差 1 行 | 缺 `TAG:encoder`（LIST/INFO、Vorbis comment 的 metadata 未进 ffprobe 报告） |
+| `ogg_flac.ogg` | 差 7/6 行 | 同上，加 `duration`/`bit_rate` 取整方式 |
+| `adts.aac`、`copy.aac` | 差 5/5 行 | `time_base` 已同为 1/28224000；流 `duration_ts`/`duration`/`bit_rate` 缺（需要读完全部帧的 ADTS 时长估计）；format `duration`/`bit_rate` 取整 |
+| `mp4_mpeg4_aac.mp4` | 差 6/4 行 | MPEG-4 part 2 的 `profile`/`pix_fmt`/`level`/`chroma_location`/`quarter_sample`/`divx_packed` 需要解析 VOL 头 |
+| `mov_mpeg4_pcm.mov` | 差 9/4 行 | 同上，加 `vendor_id`、格式 `encoder` 标签 |
+| `avi_mpeg4_pcm.avi` | 差 11/7 行 | MPEG-4 VOL 头；`extradata_size`；视频 `bit_rate`；`DISPOSITION:default` |
+| `mkv_mpeg4_aac.mkv`、`copy.mkv`、`copy.flv` | 差 22/13～23/16 行 | MPEG-4 VOL 头；MKV/FLV 的 `sample_aspect_ratio`、`color_range`、`field_order`、`r_frame_rate`/`avg_frame_rate`、`start_time`、流标签（`HANDLER_NAME`/`ENCODER`/`DURATION`）、`initial_padding` |
+| `ts_mpeg4_aac.ts`、`copy.ts` | 差 22/21～28/26 行 | TS 的 `width/height`、帧率、`start_pts`/`duration_ts` 需要读包探测；`copy.ts` 的 `extradata_size`（本实现缓存了整个 PES）；MPEG-4 VOL 头 |
+| `copy.h264` | 差 8/7 行 | 裸 Annex B：`mime_codec_string`/SAR 需要从码流取 SPS；`r_frame_rate` 16/1 vs 25/1（上游 `ff_rfps_calculate`）；`extradata_size` |
+
+这些差异都来自上游 `avformat_find_stream_info` 的**读包探测**（解码器打开、解析 VOL/SPS、统计帧率）与本端口「只看容器头」的差别，不是输出格式问题。
+- `restricted/ffprobe`：`moon test --target wasm` 5/5（wasm-gc 同样通过）。
+- 精简版：`moon run --target wasm restricted/cmd/restricted -- ffprobe <file> [-of json|flat|csv] [-show_entries ...]` 在 MKV/WAV/FLAC 样本上跑通；`moon check restricted/cmd/restricted` 对新文件 0 warning。
+- 许可声明：`python scripts/check_port_notices.py` 通过（1129 文件）。
+
+## 已知边界与后续
+
+1. **探测类字段**：凡上游靠 `avformat_find_stream_info` 得到的字段（MPEG-4 part 2、TS/MKV/FLV 的尺寸与帧率、裸 H.264 的 SPS 与 `r_frame_rate`、ADTS 时长/码率）本端口报容器已知值或 N/A。补齐需要逐容器移植「首帧/首包解析」，建议按容器分别开片。
+2. **metadata**：WAV `LIST/INFO`、FLAC/Ogg Vorbis comment 的 `encoder` 等标签还没有进 ffprobe 报告。
+3. **不支持**：`-show_frames`/`-count_frames`、`-show_programs`/`-show_stream_groups`（报告里恒为空）、`-show_data`/`-show_data_hash`、`-of mermaid`等 n9 新 writer 之外的格式按未实现处理。
+4. **`mime_codec_string`**：VP9（`vp09.…`）、AV1（`av01.…`）、HEVC（`hvc1.…`）需要配置记录解析器，本端口不输出这三者。
+5. **精简版 `ffprobe`**：只输出精简版 `probe_media` 信封里已有的 format/streams 字段；无 `-show_*` 时两节都输出（与上游「不输出」不同，为的是精简版 CLI 好用）；不支持 packets/chapters。
+6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
+7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
+
+## 追加十：输出跟随源帧率 + MJPEG 视频（2026-12-27）
+
+- `cmd/ffmpeg/transcode.mbt`：`TranscodeState` 记录每个访问单元对应源画面的时间戳（`stamps`，解码器压后吐出的画面记 -1）；`transcode_durations(stamps, ticks)` 把相邻已知时间戳的间隔按源刻度换算成输出 90 kHz 时钟上的每帧时长（已知时间戳的画面保持上一个时长，未知时间戳的平分剩余时间；完全没有时间戳时按 30 帧/秒）。刻度来自新加的 `MediaFile::stream_tick_rate(index)`（`libavformat/playback_rate.mbt`，包装私有 `stream_timebase`）。H.264 路径（含 `mp4_av_muxer_new` 与 `mp4_video_document` 两条）和 MJPEG 路径都走它。
+- `-c:v mjpeg`：`transcode_mjpeg`（每画面一张基线 JPEG：Y `(y-16)*255/219`、色度 `(c-128)*255/224+128` 扩到全范围后调 `@codec.av_mjpeg_encode(..., format="yuvj420p")`），`transcode_mjpeg_file`（`mp4_mjpeg_muxer_new`，尺寸由 `transcode_jpeg_size` 解 JPEG 的 SOF 得到）。源有音频而没给 `-an` 时报 `MJPEG output is video-only; add -an to drop the audio`。`main.mbt` 的 `encode_video` 布尔改成 `video_codec`（"h264"/"mjpeg"），帮助文字同步。
+- 验证（参考 ffprobe/ffmpeg）：24 fps 与 25 fps 的源（参考 ffmpeg 生成）两种编码的输出都是 24/1、25/1，帧数 96/100，解码无错；`demo/sample.mp4` 的输出为 8/1、32 帧——参考也把该源判为 8 fps（time_base 1/16384，包间隔 2048），MJPEG 输出 yuvj420p，对源 PSNR(Y) 28.7 dB。`cmd/ffmpeg` 10/10，合计 1616/1616。
+- 注意：`scratch/tc/sample.mp4.mp4` 等不带 `r_`/`m_` 前缀的是旧的固定 30 fps 输出，核对时要重新生成。
+- 未做：`-r`/`-s`/`-vf`、B 帧、像素格式转换、FFV1 视频接入、视频输出里的音频重编码、MP4 之外的视频容器。
+
+## 追加九：`cmd/ffmpeg` 音频重编码（无专利编码器，2026-12-27）
+
+- `cmd/ffmpeg/audio.mbt`（新）：`ffmpeg_audio_formats`（容器 → 默认编码器：flac/caf→flac，ogg/oga→vorbis，mp3，mp2，wav→pcm_s16le，matroska→alac）、`ffmpeg_audio_encoder`、`ffmpeg_audio_transcode`（`decode_audio_file` 后调 `DecodedAudio::to_flac/to_ogg_vorbis/to_mp3/to_mp2/to_mkv_alac/to_wav_s16`，每个编码器写自己的容器）。这些编码器都在 `restricted/`，属于尧哥要求先做的“无专利问题”功能；AAC 重编码仍未做。
+- `main.mbt`：`-c:a <编码器>`（`-codec:a` 同；`-c X` 对全部流，此时必须 `-vn` 或源无视频）、`-vn`、`-an`（只在 `-c:v h264` 路径里丢音频）；`ffmpeg_output_format` 认识 flac/mp3/mp2/wav/mka/caf；输出是纯音频容器而没有 `-c:a` 时走音频路径并取容器默认编码器；源有视频而没给 `-vn` 时报 `The output is an audio file; add -vn to drop the video`；`-c:a` 指定的编码器不能写进该容器时报 `<codec> audio cannot be written into <format>`。
+- **MoonBit 教训**：`a is b`（右边是变量）是永远成立的变量模式，不是比较；比较字符串要用 `==`。这个错误曾让所有输出都变成 FLAC。
+- 验证（参考 ffmpeg）：mp3/wav/mka(alac)/mp2/caf(flac)/6 声道 wav 全部解码无错误，采样率和声道数与源一致；无损输出解码后的 MD5 与源逐位相同（FLAC、CAF-FLAC、WAV、Matroska-ALAC、6 声道 WAV/FLAC）。ADPCM_MS 源解出的样本数与参考相同（89840），输出 WAV 头按样本数写时长所以比源头的 2.000 秒多 0.03 秒。Vorbis 编码器只接受立体声（单声道源报错）。`cmd/ffmpeg` 9/9，合计 1615/1615。
+
+## 追加八：`-show_log`/`-hwaccels` 与精简版 `ffprobe`（2026-12-27）
+
+- `cmd/probe`：`-show_log <数字>`（照参考校验参数，非数字报 `Expected number for show_log but found: X`；本移植的解码器不记日志，输出不变）、`-hwaccels`（参考构建只打印横幅，这里不输出并退出 0）。
+- `restricted/cli/ffprobe.mbt`：精简版 `ffprobe` 原来只输出信封里的 17 行，且输入文件必须紧跟在 `ffprobe` 后面（选项在前会崩溃）。现在选项可在输入前后任意位置；流字段照 ffprobe 的完整顺序输出，音频流按 codec 名、采样率、声道数和容器推导：`codec_long_name`/`sample_fmt`/`mime_codec_string`/每采样位数（`ffprobe_audio_codec` 表）、WAV 的 `codec_tag`（读 `fmt ` 块，WAVE_FORMAT_EXTENSIBLE 取 PCM tag 1 并按 `dwChannelMask` 给声道布局）、其余容器的默认声道布局、`1/采样率` 的时间基、起始时间（WAV 为 N/A）、`duration_ts`/`duration`、PCM 的码率、FLAC 的 34 字节 STREAMINFO；19 个 disposition 标志全 0。格式节补 `nb_programs`/`nb_stream_groups`/`format_long_name`/`probe_score`（WAV 99，其余 100），WAV 的 `start_time` 为 N/A；信封把 Ogg 写成 `oggflac`，改回 `ogg`。视频流只补固定的颜色/字段默认值，没有样本核对。
+- 验证：`flac.flac`、`wav_pcm.wav`、`wav_pcm_stereo.wav`、`wav_pcm_6.wav` 的 `-show_format -show_streams` 与完整版 `cmd/probe` 逐行一致；`ogg_flac.ogg` 只差厂商标签的位置（信封放在格式层，完整版在流上）。`restricted/cli` + `restricted/ffprobe` 5/5。
+- **未做**：精简版的包/帧/章节（`probe_media` 信封没有包，需要在 `restricted/format_decode` 上另建读包层）；精简版 `probe` 打不开 ADPCM WAV（`restricted/media/media.mbt` 只认 PCM tag 1，原有问题，未动）。
+
+## 追加七：列表选项与 base64 转储（2026-12-27）
+
+- 尧哥定方向：先做没有专利问题的功能（按仓库 `restricted/` 的分类）。ffprobe 的列表选项属于这一类。
+- `libavformat/ffprobe_lists.mbt`（生成，`scratch/lists/gen.py`）：`ffprobe_format_list`，照 `print_format_list` 输出 `-formats/-demuxers/-muxers`。解复用器取自 `probe_registry`（139 个，含别名行如 `mov,mp4,m4a,3gp,3g2,mj2`），复用器取自 `av_remux_to` 的输出格式加 libavformat 里其他有封装入口的格式（adts/aiff/amr/au/caf/flac/ivf/vob/mp3/mxf/nut/wav，共 20 个）。行、标志和三份长名字（三张表各不相同）取自参考 ffprobe 的列表，只保留本移植实现的名字。参考构建没有的 `dash`、`pnm_pipe` 两个解复用器只标 D，长名字按上游源码。
+- `libavformat/ffprobe_lists2.mbt`（生成，`scratch/lists/gen2.py`）：`ffprobe_table_list`，`-pix_fmts`（仓库源码里出现过的像素格式名，114 个）、`-sample_fmts`（12 个）、`-layouts`。行取自参考的静态表；像素格式的 I/O 转换标志对列出的每个非硬件格式都置位，这是假设，不是核实过的 swscale 能力。
+- `-data_dump_format base64`：`FfprobeRequest.data_dump_format`，`ffprobe_data_dump`（Base64 每行 80 字符，首尾换行，照 `ff_data_to_base64`）；未知格式报 `Unknown data dump format with name '...'`。
+- 验证（`scratch/lists/cmp.py`）：三个格式列表与参考的同名行逐行一致；`-data_dump_format base64 -show_packets -show_streams -show_data -of flat` 在 `mp4_mpeg4_aac.mp4` 上逐行一致，`sample.mp4` 只剩已知的空 `extradata` 行差异；`libavformat` + `restricted/ffprobe` + `cmd/probe` + `cmd/ffmpeg` 1613/1613。
+- `libavformat/ffprobe_codecs.mbt`（生成，`scratch/lists/gen3.py`，`cmp3.py` 核对）：`ffprobe_codec_list`，`-codecs/-decoders/-encoders`。解码器 = `VideoDecoder::open` / `AudioDecoder::open` 接受的 codec 名（视频 32、音频 81，图像解码器按上游算视频）；编码器 = `ENCODERS` 名单（h264/hevc/av1、h261/ffv1、`restricted/image_encode` 的 17 个、flac/mp3/mp2/vorbis/alac），每项在脚本里断言实现文件存在。`-decoders/-encoders` 只标媒体类型（上游不标方向，末位是直接渲染能力位，本移植不跟踪）；`-codecs` 保留上游的 I/L/S 三个格式固有属性。与参考同名行逐行一致（codecs 112、decoders 110 中可比的 100、encoders 26 中可比的 20）；`amrnb/amrwb/ws_snd1` 参考构建没有，未列。
+- `libavformat/ffprobe_filters.mbt`（生成，`gen4.py`）：`-filters`，按 `restricted/media` 里的 `audio_<名>`/`video_<名>` 文件或 `af_/vf_/awf_parse_<名>` 函数识别，170 个；时间线/切片线程两个标志本移植不跟踪，留空。与参考同名行逐行一致。
+- `libavformat/ffprobe_lists3.mbt`：`-protocols`（只有 file）、`-devices`（空）、`-bsfs`（空），照实反映本移植。
+- `mime_codec_string`（照 `D:/project/FFmpeg/libavformat/codecstring.c`、`vpcc.c`、`av1.c`）：VP9 `vp09.PP.LL.BB`——profile/位深/色度来自首个关键帧的帧头（`ffprobe_vp9_header`，`ffprobe_params_vp9`；为此 `ffprobe_read` 对无 extradata 的 VP9 也保留首个包），level 照 `get_vp9_level` 按图像大小和帧率估算；`.scratch/av1/vp9resize.ivf` 上与参考一致（`vp09.00.10.08`），`vp90-2-05-resize.ivf` 的宽高仍是容器头的 320x240（参考取首帧的 352x288），所以 level 也不同。HEVC 照 `codecstring.c`，需要 `hvc1` tag 和 Annex B 私有数据里的 SPS，没有样本核对。AV1 照 `av1.c`（`av1C` 四字节摘要 + 序列头 OBU 解析），**未核对**：参考构建的 AV1 解码是硬件专用的，而本仓库 `cmd/encode-av1` 的输出按上游逐位解析需要 71 位、载荷只有 64 位，对不上——可能是编码器写的序列头有问题，待查。
+- **未做**：`-show_log`、`-hwaccels`、精简版同步。
+
+## 追加六：`cmd/ffmpeg` 转码第一步（2026-12-27）
+
+- `cmd/ffmpeg/transcode.mbt`（新）：`transcode_to_mp4`，照 `demux_packet` / `encode_frame` 的顺序「取包 → 解码 → 编码 → 封装」。视频走 `MediaFile::next_packet` + `VideoDecoder::decode/finish_video`，`yuv_bytes` 取 8 位 4:2:0 平面喂 `@codec.VideoEncoder`（H.264，`b_slices=false`，所以解码序即显示序、cts=0；`keyint=250`；QP 26 是编码器默认值）；编码器输出 Annex B，`transcode_nals` 拆 NAL，`transcode_avcc` 照 `ff_isom_write_avcc` 写 `avcC`，`transcode_avcc_sample` 把起始码换成 4 字节长度（MP4 样本必须是长度前缀；`mp4_video_document` 自己会转，所以纯视频路径不转）。音频只做复制，且只接受 AAC（ADTS 头去掉）。有音频用 `mp4_av_muxer_new`，纯视频用 `mp4_video_document`。
+- 尺寸取自第一帧解码结果（MPEG-TS 里的 MPEG-4 容器不给宽高）。
+- `cmd/ffmpeg/main.mbt`：`-c:v`/`-c` 为 `h264` 或 `libx264` 时置 `encode_video`，非 MP4 输出报错；`moon.pkg` 加 `libavcodec`。
+- **验证**：7 个样本（sample.mp4、mp4/mkv/ts/flv 的 mpeg4+aac、copy.mkv、copy.h264）的输出用参考 ffmpeg `-f null` 全解码无错误，ffprobe 报 h264 yuv420p、帧数与源相同（32/50）。`sample.mp4` 逐帧与源比 PSNR：亮度 I 帧 45.7 dB、帧对齐正确；色度 PSNR 低（U 17 / V 14），但把参考解出的原始帧直接喂 `cmd/encode-h264` 得到完全相同的数字，所以这是现有编码器的色度质量，不是转码链路的问题。`cmd/ffmpeg` 7/7，`libavformat` 1601/1601，stream copy 回归通过。
+- **未做**：帧率固定 30（`MediaPacket.pts` 的时基没查，暂未从源取）、编码参数（`-crf/-b:v/-r/-s/-vf`）、B 帧（需要编码器给出每帧 pts/dts）、非 4:2:0 或高位深源的转换、音频重编码（`-c:a aac`）、MP4 以外的输出、`-ss/-t/-map/-an/-vn`、精简版 `restricted ffmpeg`。
+- **注意**：非 release 的 wasm 构建编码极慢（320×240 每帧约 6 秒），跑转码要加 `--release`。`fail()` 在 wasm 上表现为 `RuntimeError: unreachable`，报错信息在它前一行。
+
+## 追加：`cmd/ffmpeg` 第一步（流复制）
+
+- `cmd/ffmpeg/main.mbt`、`moon.pkg`（新）：ffmpeg 命令行骨架。已实现 `-i`、`-c[:SPEC] copy`（`-codec:` 同）、`-f FORMAT`、`-y`、`-v/-loglevel`、`-hide_banner`、`-stats/-nostats`、`-h`；输出格式默认按扩展名推断（mp4/m4v/m4a/mov/3gp、mkv/mka、webm、flv、ts/m2ts、avi、wmv/wma/asf、ogg/oga、opus）。流复制走 `@avf.av_remux_to`，能力范围与 `cmd/remux` 完全相同。输出已存在且没有 `-y` 时按上游措辞拒绝并退出 1。
+- 明确拒绝并退出 1 的选项：`-ss`、`-t`、`-to`、`-map`、`-an/-vn/-sn/-dn`、`-vf`、`-af`、`-b:v`、`-b:a`、`-r`、`-s`，以及任何非 `copy` 的 codec（提示 `use -c copy`）。
+- 验证：`demo/sample.mp4` → mkv / ts / flv 三种输出均成功，参考 ffprobe 读出的 `codec_name,codec_type` 与本端口 `cmd/probe` 一致（ts 的差异是上面记录的 TS 探测缺口，流本身正确）；无 `-y` 覆盖、重编码、`-ss`、未知扩展名、无输出五种错误路径的退出码均为 1（无输出时打印用法、退出 0，同上游只给 `-i` 的行为）。新文件 0 warning；`check_port_notices.py` 通过。
+- **未做 / 待定**：转码。仓库里没有「编码后的包 → 容器」的通用打包层（只有 `demo/api/transcode.mbt` 里私有的 MP4 专用管线和大量两两配对的 `av_X_to_Y` 流复制函数），音频编码器也没有统一入口。转码需要先设计这一层，范围待定后再做：一种做法是第一版只支持输出 MP4/MKV（视频 H.264/HEVC/AV1，音频 AAC/FLAC/PCM），把 demo 的管线提炼进 `libavformat`；另一种是先补 `-ss/-t/-map` 的流复制再谈转码。精简版的 `restricted ffmpeg` 子命令同样没有通用调度，暂未加。
+
+## 追加二：ffprobe 功能补全（2026-12-26）
+
+- **帧小节**（`libavformat/ffprobe_frames.mbt`，新）：`-show_frames` / `-count_frames`。`MediaFile::ffprobe_read` 把文件读一遍，同时产出 packets 与 frames：视频帧（`key_frame`、`pts`、`pkt_dts`、`best_effort_timestamp`、`duration`、`pkt_pos`、`pkt_size`、宽高、`pix_fmt`、SAR、`pict_type`、`interlaced_frame`、`top_field_first`、`lossless`、`repeat_pict`、色彩描述、`alpha_mode`）与音频帧（`sample_fmt`、`nb_samples`、`channels`、`channel_layout`）。`pict_type` 与 IDR/IRAP 由 H.264/HEVC 片段头的 Exp-Golomb 码解出，用户数据未注册 SEI 作为帧 side data。读帧后 streams 多出 `coded_width`/`coded_height`（宏块对齐尺寸）、`refs`、`field_order`。packets 与 frames 同开时是一个 `packets_and_frames` 数组，包后紧跟它解出的帧；edit list 丢弃的首个 AAC 包不出帧。`-count_frames` 只解码计数、不列帧，此时 `nb_read_packets` 为 N/A。
+- **节目表**：`-show_programs`（`MediaFile::ffprobe_programs`），MPEG-TS 的每个节目带 `program_id`/`program_num`/`nb_streams`/`pmt_pid`/`pcr_pid` 与 `service_name`/`service_provider` 标签，内含完整的 stream 小节；format 的 `nb_programs` 随之为 1。无节目的文件输出空的 `programs` 节。
+- **探测**（`libavformat/ffprobe_probe.mbt`，新）：任何报告都先读一遍包。`ffprobe_extract_extradata` 为没有 `avcC`/`hvcC` 的 H.264/HEVC 流（MPEG-TS、裸 Annex B）从前 64 个包里取 SPS/PPS（HEVC 连 VPS）组成 Annex B extradata，于是 `profile`/`level`/`pix_fmt`/`width`/`height`/`mime_codec_string`/`extradata_size` 都有了；`ffprobe_apply_probe` 按 `ff_rfps_calculate` 的思路补 `r_frame_rate`（时间基除以包间隔的最大公约数）与 `avg_frame_rate`（帧数除以跨度秒数），按 `update_stream_timings` 补起始时间（MPEG-TS、Matroska 视频、MPEG-PS、ASF、Ogg），MPEG-TS 的流时长与 format 的 `start_time`/`duration`，MPEG-TS/ADTS 音频的 `bit_rate`。
+- **顺带修正**：视频流没有 SAR 时按 `av_guess_sample_aspect_ratio` 显示 1:1；MOV 轨码率按媒体时长算（`Mp4Track::stream_bit_rate`，`bit_rate` 仍是 `esds` 的值，供原有测试与打包器使用）；MPEG-TS 的语言标签只在有描述符时输出；writer 选项串里没有 `=` 的对按上游报解析失败。
+- **验证**：`demo/sample.mp4` 的全量报告（format、streams、chapters、packets、frames、两种计数、programs）在 default / compact / csv / flat / ini / json / xml 七种格式下**逐行一致**（default 7309 行）。19 个样本的 format+streams 对比：MP4/M4A 五个全等；MPEG-TS 的 `copy.ts` 差 6/6 行，裸 H.264 差 3/3 行；WAV 各差 1 行（`encoder` 标签）。`libavformat` 1601/1601，`restricted/ffprobe` wasm 与 wasm-gc 各 5/5，`check_port_notices.py` 通过。
+- **仍未实现**：
+  3. MPEG-TS/ADTS 音频的流 `duration_ts`/`bit_rate` 与裸 H.264 的 `r_frame_rate=16/1`：上游 `estimate_timings_from_pts` 只再读 64 KiB 的包就停，流时长取决于 `avformat_find_stream_info` 消耗到的位置；本实现读完整个文件，数值是全文件时长（例如 `copy.ts` 音频 363624 对上游 336457），不复刻。
+  4. 精简版 `ffprobe` 仍只有 format/streams 两节（包/帧/章节需要精简侧的读包层，见追加八）。AV1 的 `mime_codec_string` 未与参考核对（见追加七）。
+  5. 列表选项全部已做（见追加七）；只有 `-hwaccels` 没做（参考构建里该选项需要参数，本移植没有硬件加速）。
+
+### 追加三：MPEG-4 part 2 视频头（2026-12-27）
+
+- `restricted/video_decode/mpeg4`：`scan` 处理 VOS 起始码（0xB0，`mpeg4_decode_profile_level`：4 位 profile + 4 位 level，0/8 记作 level 0）和用户数据（0xB2，`DivX…Build…p`/`DivX…b…p` → `divx_packed`），VOL 的宽高比码按 `ff_h263_pixel_aspect` 存成 SAR。新增 `Mpeg4VolInfo` 与 `Mpeg4Decoder::vol_info()`（profile、level、宽高、宏块数、progressive、quarter_sample、divx_packed、SAR）。
+- `ffprobe_extract_mpeg4`（`ffprobe_probe.mbt`）照搬 `extract_extradata_mpeg4`：包里第一个 GOP/VOP 起始码之前的内容作为 extradata，于是 TS/AVI 等没有私有数据的流也有 `extradata_size` 和头信息。
+- `ffprobe_params_mpeg4`：`profile`（`ff_mpeg4_video_profiles`）、`level`、`pix_fmt=yuv420p`、`chroma_location=left`、宽高（coded 为宏块对齐）、SAR；流小节末尾按 `print_private_data` 打印解码器私有选项 `quarter_sample`/`divx_packed`（`FfprobeParams.private_options`）。
+- 对比：`mp4_mpeg4_aac.mp4` 全等；`avi_mpeg4_pcm.avi` 2/1、`ts_mpeg4_aac.ts` 6/6、`mov_mpeg4_pcm.mov` 4/1（只剩标签、码率与 TS 时长）。`restricted/video_decode/mpeg4` + `libavformat` 1613/1613。
+
+### 追加四：容器 metadata 与 Matroska（2026-12-27）
+
+- **文件标签**（`MediaFile::ffprobe_format_tags`）：WAV `LIST/INFO`（`wav_read_tags`）、FLAC Vorbis comment（`flac_read_tags`）、AVI `INFO`（`AviDemux.tags`；`ISFT` 的键按上游 `avi_metadata_key` 改为 `software`，`avi_mux_test` 的期望随之更正）、Matroska 文件级 `Tags`（`MatroskaHeader.metadata`）、FLV `onMetaData`（`FlvFile.metadata`）。MOV 的 `udta` 直接放的 QuickTime 字符串标签（`©too`：2 字节长度 + 2 字节语言码 + Macintosh 字符串，`mov_read_udta_string`）现在能读出来。
+- **流标签**：MOV 非 ISO 文件的 `vendor_id`（sample entry 的 vendor fourcc，`Mp4Track.vendor`）；Ogg FLAC/Vorbis/Opus 的 Vorbis comment 作为流 metadata；Matroska 的轨道名（`HANDLER_NAME`）和 `Targets` 指向该轨道的标签（`ENCODER`、`DURATION`）。后者由 `mkv_collect_tags` 一并收集到 `MatroskaHeader.track_tags`（TrackUID、键、值），字符串在首个 0 字节处截断。
+- **Matroska**：`FlagDefault` → `DISPOSITION:default`；`CodecDelay` → `initial_padding`（`mkv_audio_padding_samples`），带延时的音频流 `start_pts` 为 0；`FlagInterlaced` 2（progressive）→ `field_order=progressive`；`Colour` 的 `Range`（0x55B9）1 → `tv`、2 → `pc`。`Colour` 元素整体作为 Bin 读入，由 `matroska_colour_range` 从字节里取值：用嵌套表声明它会被现有的 EBML 遍历器拒绝（EINVAL）。
+- **时序/码率**：MOV 走旧式 uncompressed chunk 索引的 PCM 轨按 采样率 × 每样本位数 × 声道数 报 `bit_rate`；AVI 的 `avi_load_index`（索引项字节总和除以首末时间戳跨度，四舍五入，`avi_rate_from_index`）；Ogg FLAC 的 `duration_ts`/`bits_per_raw_sample` 来自 STREAMINFO；FLV 的 `videodatarate`/`audiodatarate` × 1024 为 `bit_rate`（`FlvFile.audio_bit_rate`），首个 tag 的时间为流起始时间（FLV 加入 `ffprobe_timed_container`）。
+- **对比**：21 个样本中 15 个逐行一致（`sample.mp4`、esds/mdhd、mp4/m4a、mov、avi、mkv、ogg、flac、四个 wav）。剩余：ADTS ×2 各 5/5（`duration_ts`/`bit_rate`）、`copy.ts` 与 `ts_mpeg4_aac.ts` 各 6/6（音频时长）、`copy.h264` 3/3（`r_frame_rate`）、`copy.mkv` 2/2。`libavformat` + `restricted/ffprobe` + `restricted/video_decode/mpeg4` 1618/1618，`sample.mp4` 七种格式全量报告仍逐行一致，`check_port_notices.py` 通过，`cmd/ffmpeg` 与精简版 CLI 构建无错。
+
+### 追加五：命令行选项（2026-12-27）
+
+- `cmd/probe` 新增 `-o <file>`（先打开输出文件，失败报 `Failed to open output '<file>' with error: ...` 并退出 1；文件按 UTF-8 写入，`probe_utf8`，因为 wasm 上 `String::to_bytes` 是 UTF-16）、`-sections`（`probe_sections_list`，与参考逐行一致）、`-show_versions`（`ffprobe_versions`：`program_version` 与 `library_versions`，内容按本移植如实写：`compiler_ident=MoonBit`，库版本号是 FFmpeg n9.0.3 的）、`-show_error`（`ffprobe_error`，文件不存在 `code=-2`，打不开 `code=-1094995529`，输出后仍以失败退出）、`-show_data`（包的 `data` 与流的 `extradata` 十六进制转储，`probe_data_dump` 照 `print_data_xxd`，值以换行开头）、`-show_data_hash <算法>`（包的 `data_hash`，`ffprobe_data_hash`：CRC32、MD5、SHA160、SHA224、SHA256；未知算法报 `Unknown hash algorithm`）、`-read_intervals START%END,...`（`probe_parse_intervals` 把 `+` 偏移和 `+#N` 解析成绝对微秒，`ffprobe_interval_step` 在读包时丢弃区间外的包；不做 seek，区间前的包直接跳过）。
+- 验证：`-sections` 逐行一致；`-show_packets -show_data -read_intervals 0%+#3 -of flat` 在 `mp4_mpeg4_aac.mp4` 上逐行一致；CRC32/MD5 哈希值与参考相同；`-show_error` 的 `[ERROR]` 节一致；区间错误信息与上游一致。
+- **MPEG-TS 的包**：`TsPacket.stream_id`（PES 头的 stream id，`MPEGTS Stream ID` side data 的 `id`），`playback_ts_next` 把最后交出的 PES 下标记在 `cursor[3]`，`ffprobe_packet` 据此填 `pos`（PES 首个 TS 包的偏移；一个 PES 切出的后续音频帧为 N/A）和 `duration`（音频按每帧样本数：AAC 1024、MPEG 音频 1152、AC-3 1536；视频取到同流下一个有时间戳的包的间隔，最后一个包沿用前一个的间隔）。`copy.ts -show_packets` 在七种格式下都逐行一致（default 3502 行）。
+- **未做**：`-show_log`、`-data_dump_format base64`、列表类选项、VP9/AV1/HEVC 的 `mime_codec_string`；精简版 `ffprobe`（npm）仍只报告 format/streams，因为报告构建器在 `libavformat`（约 105 KB，依赖 `MediaFile` 和全部解复用器），而精简包不含 `libavformat`。

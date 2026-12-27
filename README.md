@@ -43,7 +43,8 @@ FFV1 浮点和 Bayer 样本、LXF ARGB 样本均已做 CLI、Node.js、Chromium 
 在仓库根目录执行。仓库自带的 `demo/sample.mp4` 是一段 4 秒的 H.264 + AAC 样片。以下命令使用完整构建。精简版 WASM 不含 H.264、AAC，无法解这个样片的音视频轨。
 
 ```sh
-moon run --target wasm cmd/probe -- demo/sample.mp4
+moon run --target wasm cmd/probe -- -show_format -show_streams demo/sample.mp4
+moon run --target wasm cmd/probe -- -show_entries stream=codec_name,width,height,sample_rate -of json demo/sample.mp4
 moon run --target wasm cmd/extract-frame -- demo/sample.mp4 --format rgb24 --scale 96:54 --output frame.rgb
 moon run --target wasm cmd/encode-image -- png rgb24 96 54 frame.rgb frame.png
 moon run --target wasm cmd/decode-audio -- demo/sample.mp4 --output audio.wav --rate 48000
@@ -214,12 +215,18 @@ moonrun _build/restricted/wasm/release/build/restricted/cmd/restricted/restricte
 
 **容器和工具**　支持读取 MP4/MOV/3GP、MKV/WebM、MPEG-TS、MPEG-PS/VOB、AVI、NUT、MXF（OP1a，H.264）、IVF（AV1、VP9）、Y4M、GIF、SRT / WebVTT、image2pipe（PNG/JPEG 序列）、ffconcat 虚拟拼接清单、GXF、LXF、Audible AA（`.aa` TEA 解密）、MythTV/NuppelVideo NUV（`.nuv`）、SGI MV（`.mv`）、Westwood VQA（`.vqa`）、Beam SIFF（`.son`/`.vb`）、WavPack（`.wv`）、MLP/TrueHD（`.mlp`/`.thd`）、Shorten（`.shn`）、Microsoft xWMA（`.xwm`）、Sony OMA（`.oma`/`.aa3`）、MD STUDIO AEA（`.aea`）、WSD（`.wsd` 1-bit DSD）、Nintendo BRSTM/BFSTM/BCSTM/THP、Capcom MCA（`.mca`）、RedSpark（`.rsd`）、Sega Dreamcast STR（`.str`）、Eurocom MUSX（`.musx`）、Argonaut CVG（`.cvg`，支持读写）、FMOD FSB（`.fsb`）、GENH（`.genh`）、CRI AIX/AAX（`.aix`/`.aax`）、Square Enix SCD/SVS、Black Ops BOA、Sony MSF/VAG/ADS/VPK/SVAG/XVAG、DTS-HD（`.dtshd`）、Flash SWF（`.swf` `FWS`/`CWS`）、EPAF（`.paf`/`.fap`）、PVF（`.pvf`）、MIDI SDS/SDX（`.sds`/`.sdx`）、WAV、FLAC、Ogg、ASF/WMA/WMV、RealMedia（RM/RA）等容器，可写入 MP4/3GP、WebM、MPEG-TS、MPEG-PS/VOB（H.264/HEVC + 音频）、FLV（H.264/HEVC + AAC）、AVI（音视频）、NUT（视频 + 音频）、MXF（OP1a，H.264 + PCM）、FLAC（原生 `.flac` 含封面/评论/寻址表）、RealMedia（`.rm` 音频）、Flash SWF（`.swf` MP3 音频）、WavPack（`.wv`）、Sony OMA（`.oma`）、Argonaut CVG（`.cvg`）、AMR（`.amr`/`.awb`）、WAV、MP3、WMA 等格式，也支持 HLS/DASH 分片读取、图像缩放和音频重采样。
 
+### ffprobe 兼容的 `cmd/probe`
+
+`cmd/probe` 按 FFmpeg 9.0.3 的 `ffprobe` 输出：`-show_format`、`-show_streams`、`-show_chapters`、`-show_packets`、`-count_packets`、`-show_entries`、`-select_streams`、`-print_filename`，输出格式 `-of default|compact|csv|flat|ini|json|xml`（各 writer 自己的选项写法同上游，如 `-of compact=nk=1`、`-of json=c=1`）。`-show_frames`/`-count_frames` 解码每一帧并报告帧小节，同时给出 streams 的 `coded_width`/`coded_height`/`refs`；`-show_programs` 报告 MPEG-TS 的节目表；packets 与 frames 同开时合为一个 `packets_and_frames` 数组，与上游一致。不带 `-show_*` 选项时不输出，与上游一致。对 `demo/sample.mp4` 的全量报告（含 packets、封面封包包、`skip_samples` side data）在七种格式下与参考 ffprobe 逐行一致。对任何输入都会先读一遍包来补探测信息（无 codec private data 的 H.264/HEVC 流从首个访问单元提取 SPS/PPS，无索引容器的帧率、起始时间，MPEG-TS/ADTS 音频的码率）。另支持 `-show_versions`、`-show_error`、`-show_data`、`-show_data_hash <算法>`、`-read_intervals`、`-sections`、`-o <文件>`；MPEG-4 part 2 视频头和 WAV/FLAC/Ogg/AVI/MP4/MKV/FLV 的 metadata 标签也已对齐上游。其他容器的已知差异见 `doc/handoff/AGENT_HANDOFF_2026-12-26_FFPROBE.md`。精简版 CLI 为 `restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]`，只输出精简版 `probe_media` 能给出的 format/streams 字段，不带 `-show_*` 时两节都输出；完整版 `cmd/probe` 另有 `-formats/-demuxers/-muxers/-codecs/-decoders/-encoders/-filters/-pix_fmts/-sample_fmts/-layouts/-protocols/-devices/-bsfs` 列表（只列本移植实现的内容）和 `-data_dump_format base64`。
+
+`cmd/ffmpeg` 是 ffmpeg 命令行的第一步，只做不重编码的容器转换：`moon run --target wasm cmd/ffmpeg -- -i input.mp4 -c copy output.mkv`（`-f FORMAT` 指定容器，`-y` 覆盖已存在的输出，输出格式默认按扩展名推断）。加 `-c:v h264`（也写作 `libx264`）可把视频重编码为 H.264 并输出 MP4，音频流原样复制（只接受 AAC，其他音频会报错）：`moon run --release --target wasm cmd/ffmpeg -- -c:v h264 -i input.mkv output.mp4`。加 `-c:v mjpeg -an` 可把视频编成 MJPEG 并输出 MP4（只有视频，画面从有限范围扩到全范围）。两种视频编码都要求源视频是 8 位 4:2:0，输出跟随源的时间戳（每帧时长按源包的时间戳间隔换算）；H.264 固定 QP 26、无 B 帧，编码器的参数还不能指定；不加 `--release` 的 wasm 构建每帧要数秒。音频可单独重编码（`-c:a flac|mp3|mp2|vorbis|alac|pcm_s16le`，或只给音频容器让编码器随扩展名）：`moon run --release --target wasm cmd/ffmpeg -- -i input.mp4 -vn output.mp3`，输出扩展名决定格式（flac、ogg、mp3、mp2、wav、mka/caf）。Vorbis 编码器只接受立体声。`-an` 在视频转码时丢掉音频。`-ss`、`-t`、`-map` 和其他编码器暂不支持，会报错退出。
+
 ### concat 虚拟拼接
 
 `MediaFile::open` 支持 `ffconcat version 1.0` 清单，通过 `fetch` 回调读取 `file` 指定的资源；支持 `duration`、`inpoint`、`outpoint` 和安全路径检查。拼接后的 packet 时间轴、流参数校验与 seek 由 `ConcatDemux` 提供。`probe`、`dump-packets`、`decode-audio`、`extract-frame` 和 `extract-cover` 会自动从清单所在目录读取引用的本地文件。
 
 ```sh
-moon run --target wasm cmd/probe -- list.ffconcat
+moon run --target wasm cmd/probe -- -show_format -show_streams list.ffconcat
 moon run --target wasm cmd/dump-packets -- list.ffconcat --limit 10
 moon run --target wasm cmd/decode-audio -- list.ffconcat --output joined.wav
 ```
@@ -280,7 +287,7 @@ IEC 61937 支持读写大端与小端裸 `.spdif`。也可读取 WAV、Wave64 �
 `probe`、`dump-packets` 和 `extract-frame` 可直接读取 `.h264`、`.264`、`.avc` 等裸 Annex B 流。分包以访问单元为单位，时间戳沿用 FFmpeg 裸视频解复用器的默认 25 fps；码流自带 SPS/PPS 时无需额外 extradata 文件。
 
 ```sh
-moon run --target wasm cmd/probe -- input.h264
+moon run --target wasm cmd/probe -- -show_format -show_streams input.h264
 moon run --target wasm cmd/dump-packets -- input.h264 --limit 10
 moon run --target wasm cmd/extract-frame -- input.h264 --index 0 --output frame.yuv
 ```

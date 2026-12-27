@@ -184,6 +184,9 @@ fn media_is_audio(t : Mp4MediaType) -> Bool {
 pub struct Mp4Track {
   mut track_id : UInt32
   mut handler : String
+  /// `hdlr` component name, the stream's `handler_name` metadata
+  /// (`""` when the box carries none).
+  mut handler_name : String
   mut media_type : Mp4MediaType
   mut codec : String
   /// FFmpeg codec-id name resolved from `esds` (`""` when not set). */
@@ -213,9 +216,16 @@ pub struct Mp4Track {
   mut frame_length : Int32
   /// `st->codecpar->bit_rate` from the `esds` DecoderConfigDescriptor. */
   mut bit_rate : UInt32
+  /// `mov_build_index`: the sample bytes over the media duration (`st->codecpar->bit_rate`
+  /// upstream ends with), 0 when the duration is unknown.
+  mut stream_bit_rate : UInt32
   mut encoder : String
+  /// The sample entry's vendor fourcc (0 for ISO files)
+  mut vendor : UInt32
   /// ISO 639-2/T language from `mdhd` (default "und").
   mut language : String
+  /// The raw `mdhd` language code.
+  mut language_code : UInt32
   /// Audio sample entry v1/v2 packing (`sc->samples_per_frame`). */
   mut samples_per_frame : UInt32
   /// Audio sample entry v1/v2 packing (`sc->bytes_per_frame`). */
@@ -318,6 +328,8 @@ pub struct Mp4Movie {
   mut duration : UInt64
   mut isom : Bool
   mut major_brand : String
+  /// `ftyp` minor version.
+  mut minor_version : UInt32
   /// All compatible brands of `ftyp`, concatenated (used by the QuickTime audio-entry check). */
   mut compatible_brands : String
   /// `sidx` references, in file order. */
@@ -329,6 +341,8 @@ pub struct Mp4Movie {
   /// `ilst/covr` artwork: raw image bytes plus its MIME (data types 13
   /// and 14 map to JPEG and PNG, like FFmpeg's attached-pic stream).
   mut cover : (Bytes, String)?
+  /// File offset of the artwork bytes (the attached-picture packet's `pos`).
+  mut cover_offset : Int64
   /// `udta/chpl` chapters (Nero style, 1/10,000,000 s units).
   chapters : Array[Mp4Chapter]
   tracks : Array[Mp4Track]
@@ -339,6 +353,7 @@ fn new_track() -> Mp4Track {
   {
     track_id: 0,
     handler: "",
+    handler_name: "",
     media_type: Mp4MediaType::Unknown,
     codec: "",
     codec_id: "",
@@ -357,8 +372,11 @@ fn new_track() -> Mp4Track {
     palette: None,
     frame_length: 0,
     bit_rate: 0,
+    stream_bit_rate: 0,
     encoder: "",
+    vendor: 0U,
     language: "und",
+    language_code: 0U,
     samples_per_frame: 0,
     bytes_per_frame: 0,
     audio_cid: 0,
@@ -432,11 +450,13 @@ fn new_movie() -> Mp4Movie {
     duration: 0,
     isom: false,
     major_brand: "",
+    minor_version: 0U,
     compatible_brands: "",
     sidx_refs: [],
     mfra: [],
     metadata: [],
     cover: None,
+    cover_offset: -1L,
     chapters: [],
     tracks: [],
   }
@@ -740,6 +760,21 @@ fn mov_meta_payload(body : Bytes) -> Bytes {
 }
 
 ///|
+/// How many leading bytes `mov_meta_payload` skips of `body`. */
+fn mov_meta_payload_skip(body : Bytes) -> Int64 {
+  if body.length() >= 8 && mov_meta_fourcc(body, 4) != "hdlr" { 4L } else { 0L }
+}
+
+///|
+/// `avio_tell`: the read position, -1 when unknown.
+fn mov_tell(r : AvioContext) -> Int64 {
+  match r.avio_seek(0L, SEEK_CUR) {
+    Ok(p) => p
+    Err(_) => -1L
+  }
+}
+
+///|
 /// Text payload of a `tx3g` (mov_text) sample: a big-endian 16-bit length
 /// followed by UTF-8 bytes (optional style boxes follow and are ignored).
 pub fn mp4_tx3g_text(sample : Bytes) -> Result[String, String] {
@@ -789,9 +824,15 @@ fn mov_parse_chpl(body : Bytes, movie : Mp4Movie) -> Unit {
 
 ///|
 /// Walk `udta`/`meta`/`ilst` payload bytes and collect the string tags.
+/// `base` is the file offset of the payload, kept for the artwork packet.
 /// `key` is non-empty while inside an iTunes item box, where a `data` child
 /// holds the value (`mov_read_udta_string`'s data-box branch).
-fn mov_walk_metadata(payload : Bytes, movie : Mp4Movie, key : String) -> Unit {
+fn mov_walk_metadata(
+  payload : Bytes,
+  base : Int64,
+  movie : Mp4Movie,
+  key : String,
+) -> Unit {
   let mut pos = 0
   while pos + 8 <= payload.length() {
     let size = mov_meta_u32(payload, pos)
@@ -800,6 +841,7 @@ fn mov_walk_metadata(payload : Bytes, movie : Mp4Movie, key : String) -> Unit {
     }
     let name = mov_meta_fourcc(payload, pos + 4)
     let body = payload[pos + 8:pos + size].to_owned()
+    let body_base = base + pos.to_int64() + 8L
     if name == "chpl" {
       mov_parse_chpl(body, movie)
     } else if name == "data" {
@@ -809,6 +851,7 @@ fn mov_walk_metadata(payload : Bytes, movie : Mp4Movie, key : String) -> Unit {
         if dtype == 13 || dtype == 14 {
           let mime = if dtype == 13 { "image/jpeg" } else { "image/png" }
           movie.cover = Some((body[8:].to_owned(), mime))
+          movie.cover_offset = body_base + 8L
         }
       } else if key != "" && body.length() >= 8 {
         let data_type = mov_meta_u32(body, 0) & 0xFFFFFF
@@ -825,15 +868,43 @@ fn mov_walk_metadata(payload : Bytes, movie : Mp4Movie, key : String) -> Unit {
         }
       }
     } else if name == "udta" || name == "ilst" {
-      mov_walk_metadata(body, movie, "")
+      mov_walk_metadata(body, body_base, movie, "")
     } else if name == "meta" {
-      mov_walk_metadata(mov_meta_payload(body), movie, "")
+      mov_walk_metadata(
+        mov_meta_payload(body),
+        body_base + mov_meta_payload_skip(body),
+        movie,
+        "",
+      )
     } else if key == "" {
       let mapped = mov_metadata_key(name)
       if mapped != "" {
-        mov_walk_metadata(body, movie, mapped)
+        // a QuickTime `udta` string tag is raw text; an iTunes item
+        // holds its value in a `data` box (`mov_read_udta_string_tag`)
+        let boxed = body.length() >= 8 &&
+          mov_meta_u32(body, 0) == body.length()
+        if boxed {
+          mov_walk_metadata(body, body_base, movie, mapped)
+        } else {
+          // `mov_read_udta_string`: a QuickTime tag is a length word, a
+          // language code and the Macintosh string; the whole body when
+          // the length does not fit
+          let size = if body.length() >= 2 {
+            (body[0].to_int() << 8) | body[1].to_int()
+          } else {
+            0
+          }
+          let text = if body.length() > 4 && size <= body.length() - 4 {
+            utf8_to_string(body[4:4 + size].to_array())
+          } else {
+            utf8_to_string(body.to_array())
+          }
+          if text != "" {
+            movie.metadata.push((mapped, text))
+          }
+        }
       } else if name == "covr" {
-        mov_walk_metadata(body, movie, "covr")
+        mov_walk_metadata(body, body_base, movie, "covr")
       }
     }
     pos = pos + size
@@ -896,7 +967,7 @@ fn parse_box(
   } else if kind == "mdhd" {
     parse_mdhd(st, r)
   } else if kind == "hdlr" {
-    parse_hdlr(st, r)
+    parse_hdlr(st, r, size)
   } else if kind == "elst" {
     parse_elst(st, r, size)
   } else if kind == "stsd" {
@@ -951,19 +1022,29 @@ fn parse_box(
   } else if kind == "alac" {
     parse_alac(st, r, size)
   } else if kind == "udta" || kind == "ilst" {
+    let start = mov_tell(r)
     match r.avio_read(size.to_int()) {
-      Ok(body) => mov_walk_metadata(body, st.movie, "")
+      Ok(body) => mov_walk_metadata(body, start, st.movie, "")
       Err(_) => ()
     }
   } else if kind == "meta" {
+    let start = mov_tell(r)
     match r.avio_read(size.to_int()) {
-      Ok(body) => mov_walk_metadata(mov_meta_payload(body), st.movie, "")
+      Ok(body) =>
+        mov_walk_metadata(
+          mov_meta_payload(body),
+          start + mov_meta_payload_skip(body),
+          st.movie,
+          "",
+        )
       Err(_) => ()
     }
   } else if mov_metadata_key(kind) != "" {
     // iTunes item box: its `data` child carries the value.
+    let start = mov_tell(r)
     match r.avio_read(size.to_int()) {
-      Ok(body) => mov_walk_metadata(body, st.movie, mov_metadata_key(kind))
+      Ok(body) =>
+        mov_walk_metadata(body, start, st.movie, mov_metadata_key(kind))
       Err(_) => ()
     }
   } else if kind == "avcC" ||
@@ -1091,7 +1172,7 @@ fn mov_pow2(k : Int32) -> Double {
 /// sample-entry check in `mov_parse_stsd_audio`.
 fn parse_ftyp(st : MovState, r : AvioContext, size : Int64) -> Unit {
   let major = r.avio_rl32_tag()
-  let _ = r.avio_rb32() // minor version
+  st.movie.minor_version = r.avio_rb32()
   st.movie.major_brand = major
   if major != tag('q', 't', ' ', ' ') {
     st.movie.isom = true
@@ -1146,6 +1227,57 @@ fn mov_language_string(v : UInt32) -> String {
 }
 
 ///|
+/// `mov_mdhd_language_map`: the Macintosh language codes.
+let mov_mdhd_language_map : Array[String] = [
+  "eng", "fra", "ger", "ita", "dut", "sve",
+  "spa", "dan", "por", "nor", "heb", "jpn",
+  "ara", "fin", "gre", "ice", "mlt", "tur",
+  "hr ", "chi", "urd", "hin", "tha", "kor",
+  "lit", "pol", "hun", "est", "lav", "smi",
+  "fo ", "per", "rus", "chi", "", "iri",
+  "alb", "ron", "ces", "slk", "slv", "yid",
+  "sr ", "mac", "bul", "ukr", "bel", "uzb",
+  "kaz", "aze", "aze", "arm", "geo", "mol",
+  "kir", "tgk", "tuk", "mon", "", "pus",
+  "kur", "kas", "snd", "tib", "nep", "san",
+  "mar", "ben", "asm", "guj", "pa ", "ori",
+  "mal", "kan", "tam", "tel", "sin", "bur",
+  "khm", "lao", "vie", "ind", "tgl", "may",
+  "may", "amh", "tir", "orm", "som", "swa",
+  "kin", "run", "nya", "mlg", "epo", "",
+  "", "", "", "", "", "",
+  "", "", "", "", "", "",
+  "", "", "", "", "", "",
+  "", "", "", "", "", "",
+  "", "", "", "", "", "",
+  "", "", "wel", "baq", "cat", "lat",
+  "que", "grn", "aym", "tat", "uig", "dzo",
+  "jav",
+]
+
+///|
+/// `ff_mov_lang_to_iso639`: the mangled ISO 639-2/T code (`0x400` and up,
+/// except `0x7fff`), else an entry of the Macintosh language table; ""
+/// when the code names none.
+fn mov_language_iso639(code : UInt32) -> String {
+  if code >= 0x400U && code != 0x7FFFU {
+    let c0 = ((code >> 10) & 0x1FU).reinterpret_as_int()
+    let c1 = ((code >> 5) & 0x1FU).reinterpret_as_int()
+    let c2 = (code & 0x1FU).reinterpret_as_int()
+    let sb = StringBuilder()
+    sb.write_char(Int32::unsafe_to_char(0x60 + c0))
+    sb.write_char(Int32::unsafe_to_char(0x60 + c1))
+    sb.write_char(Int32::unsafe_to_char(0x60 + c2))
+    return sb.to_string()
+  }
+  let index = code.reinterpret_as_int()
+  if index >= mov_mdhd_language_map.length() {
+    return ""
+  }
+  mov_mdhd_language_map[index]
+}
+
+///|
 /// `mov_read_mdhd`. */
 fn parse_mdhd(st : MovState, r : AvioContext) -> Unit raise MovError {
   if !st.in_trak {
@@ -1174,6 +1306,7 @@ fn parse_mdhd(st : MovState, r : AvioContext) -> Unit raise MovError {
   st.cur.duration = if dur == unknown { 0 } else { dur }
   let language = r.avio_rb16()
   st.cur.language = mov_language_string(language)
+  st.cur.language_code = language
   let _ = r.avio_rb16() // quality
 }
 
@@ -1212,7 +1345,7 @@ fn parse_tkhd(st : MovState, r : AvioContext) -> Unit raise MovError {
 
 ///|
 /// `mov_read_hdlr`. */
-fn parse_hdlr(st : MovState, r : AvioContext) -> Unit {
+fn parse_hdlr(st : MovState, r : AvioContext, size : Int64) -> Unit {
   let _ = r.avio_r8() // version
   let _ = r.avio_rb24() // flags
   let _ = r.avio_rl32_tag() // component type ('mhlr'/'dhlr')
@@ -1232,6 +1365,33 @@ fn parse_hdlr(st : MovState, r : AvioContext) -> Unit {
   } else if kind == tag('s', 'u', 'b', 'p') || kind == tag('c', 'l', 'c', 'p') {
     st.cur.handler = kind
     st.cur.media_type = Mp4MediaType::Subtitle
+  }
+  let _ = r.avio_skip(12L) // manufacture, flags, flags mask
+  // The rest of the box is the component name; a non-empty one becomes the
+  // stream's `handler_name` tag (a QuickTime file stores it as a Pascal
+  // string, hence the length byte skipped for non-ISO files).
+  let title_size = size - 24L
+  if title_size > 0L &&
+    st.cur.handler_name == "" {
+    match r.avio_read(title_size.to_int()) {
+      Ok(title) =>
+        if title.length() > 0 && title[0] != b'\x00' {
+          let off = if !st.movie.isom && title[0].to_int() == title_size.to_int() - 1 {
+            1
+          } else {
+            0
+          }
+          let mut end = title.length()
+          for i in off..<title.length() {
+            if title[i] == b'\x00' {
+              end = i
+              break
+            }
+          }
+          st.cur.handler_name = utf8_to_string(title[off:end].to_array())
+        }
+      Err(_) => ()
+    }
   }
 }
 
@@ -1396,7 +1556,7 @@ fn parse_stsd_video(st : MovState, r : AvioContext) -> Unit {
   } else {
     let _ = r.avio_rb16() // version
     let _ = r.avio_rb16() // revision level
-    let _ = r.avio_rl32() // vendor
+    st.cur.vendor = r.avio_rl32() // vendor
     let _ = r.avio_rb32() // temporal quality
     let _ = r.avio_rb32() // spatial quality
   }
@@ -1443,7 +1603,7 @@ fn parse_stsd_audio(st : MovState, r : AvioContext) -> Unit raise MovError {
     let _ = r.avio_skip(6L) // reserved
   } else {
     let _ = r.avio_rb16() // revision level
-    let _ = r.avio_rl32() // vendor
+    st.cur.vendor = r.avio_rl32() // vendor
   }
   st.cur.channels = r.avio_rb16()
   st.cur.bits_per_sample = r.avio_rb16()
@@ -3376,6 +3536,20 @@ fn mov_build_index(st : MovState, track : Mp4Track) -> Unit raise MovError {
         stts_index = stts_index + 1
       }
     }
+  }
+
+  // `mov_build_index`: the stream bit rate is the sample bytes over the
+  // media duration, before any edit list shortens it; the `esds` value
+  // DecoderConfigDescriptor carried wins.
+  if track.duration > 0UL && track.timescale > 0U {
+    let mut stream_size = 0L
+    for sample in track.samples {
+      stream_size = stream_size + sample.size.to_int64()
+    }
+    track.stream_bit_rate = (stream_size *
+      8L *
+      track.timescale.to_int64() /
+      track.duration.reinterpret_as_int64()).to_uint()
   }
 
   // Fix index according to edit lists (advanced path).

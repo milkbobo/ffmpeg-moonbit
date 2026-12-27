@@ -532,19 +532,32 @@ fn mkv_targets_nonzero(targets : Bytes) -> Bool {
 
 ///|
 /// Collect one `Tags` payload's SimpleTags into `out` (container-level `Tag`
-/// elements only, like `matroska_convert_tags`).
-fn mkv_collect_tags(body : Bytes, out : Array[(String, String)]) -> Unit {
+/// elements, like `matroska_convert_tags`); tags whose `Targets` names a
+/// track go to `track_out` as (TrackUID, key, value).
+fn mkv_collect_tags(
+  body : Bytes,
+  out : Array[(String, String)],
+  track_out : Array[(UInt64, String, String)],
+) -> Unit {
   mkv_walk_elements(body, (id, tag) => {
     if id != 0x7373 {
       return
     }
     let targeted : Array[Bool] = [false]
+    let track_uid : Array[UInt64] = [0UL]
     mkv_walk_elements(tag, (cid, child) => {
-      if cid == 0x63C0 && mkv_targets_nonzero(child) {
-        targeted[0] = true
+      if cid == 0x63C0 {
+        mkv_walk_elements(child, (tid, tchild) => {
+          if tid == 0x63C5 {
+            track_uid[0] = mkv_uint_value(tchild).reinterpret_as_uint64()
+          }
+        })
+        if mkv_targets_nonzero(child) {
+          targeted[0] = true
+        }
       }
     })
-    if targeted[0] {
+    if targeted[0] && track_uid[0] == 0UL {
       return
     }
     mkv_walk_elements(tag, (cid, child) => {
@@ -554,14 +567,25 @@ fn mkv_collect_tags(body : Bytes, out : Array[(String, String)]) -> Unit {
       let name : Array[String] = [""]
       let value : Array[String] = [""]
       mkv_walk_elements(child, (sid, simple) => {
+        // a C string ends at its first zero byte
+        let text = simple.to_array()
+        let mut len = 0
+        while len < text.length() && text[len] != b"\x00"[0] {
+          len = len + 1
+        }
         if sid == 0x45A3 {
-          name[0] = utf8_to_string(simple.to_array())
+          name[0] = utf8_to_string(text[:len].to_owned())
         } else if sid == 0x4487 {
-          value[0] = utf8_to_string(simple.to_array())
+          value[0] = utf8_to_string(text[:len].to_owned())
         }
       })
       if name[0] != "" && value[0] != "" {
-        out.push((matroska_metadata_key(name[0]), value[0]))
+        let pair = (matroska_metadata_key(name[0]), value[0])
+        if targeted[0] {
+          track_out.push((track_uid[0], pair.0, pair.1))
+        } else {
+          out.push(pair)
+        }
       }
     })
   })
@@ -630,13 +654,14 @@ pub fn matroska_scan_metadata(file : Bytes, mh : MatroskaHeader) -> Unit {
   }
   let body = file[body_start:body_start + size.to_int()].to_owned()
   let found : Array[(String, String)] = []
+  let found_tracks : Array[(UInt64, String, String)] = []
   let seen : Array[Bool] = [false]
   let chapters : Array[MkvChapter] = []
   let seen_chapters : Array[Bool] = [false]
   mkv_walk_elements(body, (id, el) => {
     if id == 0x1254C367 {
       seen[0] = true
-      mkv_collect_tags(el, found)
+      mkv_collect_tags(el, found, found_tracks)
     } else if id == 0x1043A770 {
       seen_chapters[0] = true
       mkv_collect_chapters(el, chapters)
@@ -646,6 +671,10 @@ pub fn matroska_scan_metadata(file : Bytes, mh : MatroskaHeader) -> Unit {
     mh.metadata.clear()
     for pair in found {
       mh.metadata.push(pair)
+    }
+    mh.track_tags.clear()
+    for tag in found_tracks {
+      mh.track_tags.push(tag)
     }
   }
   if seen_chapters[0] {

@@ -1,5 +1,6 @@
 import {
   "milkbobo/ffmpeg-moonbit/restricted/media",
+  "milkbobo/ffmpeg-moonbit/restricted/ffprobe" @ffprobe,
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "moonbitlang/x/fs",

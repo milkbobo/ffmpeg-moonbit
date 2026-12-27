@@ -2793,18 +2793,37 @@ pub fn MediaFile::next_packet(
   match self.source {
     Concat(demux) => demux.next_packet()
     Mov(movie, data) => {
-      // K-way merge by DTS across the tracks' sample tables - the C's
-      // interleaved `AVPacket` order.
+      // `mov_find_next_sample` for a seekable file: the DTS values are
+      // compared in microseconds, and within a second of each other the
+      // sample earlier in the file comes first; further apart the earlier
+      // DTS wins.
       let mut best_track = -1
-      let mut best_dts : Int64 = 0
+      let mut best_dts = 0L
+      let mut best_pos = 0L
       for t = 0; t < movie.tracks.length(); t = t + 1 {
         let cur = self.cursor[t]
-        let samples = movie.tracks[t].samples
-        if cur < samples.length() {
-          let dts = samples[cur].dts
-          if best_track < 0 || dts < best_dts {
+        let track = movie.tracks[t]
+        if cur < track.samples.length() {
+          let current = track.samples[cur]
+          let dts = @libavutil.av_rescale(
+            current.dts,
+            1000000L,
+            track.timescale.to_int64(),
+          )
+          let first = if best_track < 0 {
+            true
+          } else {
+            let diff = if best_dts > dts { best_dts - dts } else { dts - best_dts }
+            if diff <= 1000000L {
+              current.offset < best_pos
+            } else {
+              dts < best_dts
+            }
+          }
+          if first {
             best_track = t
             best_dts = dts
+            best_pos = current.offset
           }
         }
       }

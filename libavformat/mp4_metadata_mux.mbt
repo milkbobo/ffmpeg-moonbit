@@ -191,7 +191,7 @@ fn mp4_rewrite_udta(
       for i = p + 8; i < p + size; i = i + 1 {
         udta.push(file[i])
       }
-      mov_walk_metadata(Bytes::from_array(udta), existing, "")
+      mov_walk_metadata(Bytes::from_array(udta), (p + 8).to_int64(), existing, "")
     } else {
       for i = p; i < p + size; i = i + 1 {
         body.push(file[i])

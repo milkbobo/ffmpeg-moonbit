@@ -80,6 +80,9 @@ import { loadMediaWasm, decodeMediaBytes } from "./client.mjs";
 const media = await loadMediaWasm("./browser.wasm");
 const input = new Uint8Array(await file.arrayBuffer());
 const { probe } = media.call("probe", input);
+// ffprobe-style report (format + streams) in any ffprobe writer:
+// media.call("ffprobe", input, "-of", "json")
+// media.call("ffprobe", input, "-show_entries", "stream=codec_name,width", "-of", "csv=p=0")
 const { wav } = media.call("decode_audio", input, 0);
 const output = decodeMediaBytes(wav);
 ```

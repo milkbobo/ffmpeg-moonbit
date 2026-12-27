@@ -259,6 +259,11 @@ pub struct Mpeg4Decoder {
   priv mut progressive_sequence : Bool
   priv mut mpeg_quant : Bool
   priv mut quarter_sample : Bool
+  priv mut profile : Int
+  priv mut level : Int
+  priv mut divx_packed : Bool
+  priv mut sar_num : Int
+  priv mut sar_den : Int
   priv mut data_partitioning : Bool
   priv mut new_pred : Bool
   priv mut scalability : Bool
@@ -364,6 +369,11 @@ pub fn Mpeg4Decoder::new() -> Mpeg4Decoder {
     progressive_sequence: true,
     mpeg_quant: false,
     quarter_sample: false,
+    profile: -99,
+    level: -99,
+    divx_packed: false,
+    sar_num: 0,
+    sar_den: 0,
     data_partitioning: false,
     new_pred: false,
     scalability: false,
@@ -610,9 +620,23 @@ fn Mpeg4Decoder::decode_vol_header(self : Mpeg4Decoder) -> Bool {
     vo_ver_id = gb.bits(4)
     ignore(gb.bits(3))
   }
+  // the VOL aspect code, as a sample aspect ratio
   let aspect = gb.bits(4)
   if aspect == 15 {
-    ignore(gb.bits(16))
+    let par_width = gb.bits(8)
+    let par_height = gb.bits(8)
+    if par_width > 0 && par_height > 0 {
+      let g = m4_gcd(par_width, par_height)
+      self.sar_num = par_width / g
+      self.sar_den = par_height / g
+    } else {
+      self.sar_num = 0
+      self.sar_den = 0
+    }
+  } else {
+    let table = m4_aspect_table[aspect]
+    self.sar_num = table.0
+    self.sar_den = table.1
   }
   self.vol_control_parameters = gb.bit() != 0
   if self.vol_control_parameters {
@@ -1073,6 +1097,15 @@ fn Mpeg4Decoder::scan(
           let nxt = self.gb.byte_pos()
           i = if nxt > payload { nxt } else { payload }
         } else {
+          // `mpeg4_decode_profile_level`
+          self.gb = M4Bits::new_at(data, payload)
+          let profile = self.gb.bits(4)
+          let mut level = self.gb.bits(4)
+          if profile == 0 && level == 8 {
+            level = 0
+          }
+          self.profile = profile
+          self.level = level
           i += 4
         }
         continue
@@ -1099,8 +1132,14 @@ fn Mpeg4Decoder::scan(
         self.decode_gop_header(data, payload)
         i += 4
         continue
-      } else if code == 0xB1 || code == 0xB2 ||
-        code == 0xB5 || code == 0xB7 || code == 0xB8 {
+      } else if code == 0xB2 {
+        self.decode_user_data(data, payload)
+        i += 4
+        continue
+      } else if code == 0xB1 ||
+        code == 0xB5 ||
+        code == 0xB7 ||
+        code == 0xB8 {
         i += 4
         continue
       } else {
@@ -1111,6 +1150,113 @@ fn Mpeg4Decoder::scan(
     i += 1
   }
   out
+}
+
+///|
+/// `ff_h263_pixel_aspect`: the sample aspect ratio of each VOL aspect code
+/// (index 0 leaves it unset).
+let m4_aspect_table : Array[(Int, Int)] = [
+  (0, 0),
+  (1, 1),
+  (12, 11),
+  (10, 11),
+  (16, 11),
+  (40, 33),
+  (24, 11),
+  (20, 11),
+  (32, 11),
+  (80, 33),
+  (18, 11),
+  (15, 11),
+  (64, 33),
+  (160, 99),
+  (4, 3),
+]
+
+///|
+/// `decode_user_data`: the DivX build string says whether B-frames are
+/// packed into one chunk ("DivX503b1394p" style).
+fn Mpeg4Decoder::decode_user_data(
+  self : Mpeg4Decoder,
+  data : Bytes,
+  payload : Int,
+) -> Unit {
+  let n = data.length()
+  let mut i = payload
+  let text : Array[Byte] = []
+  while i < n &&
+    i - payload < 255 &&
+    data[i].to_int() != 0 &&
+    !(i + 2 < n &&
+      data[i].to_int() == 0 &&
+      data[i + 1].to_int() == 0) {
+    text.push(data[i])
+    i += 1
+  }
+  self.divx_packed = m4_divx_packed(text)
+}
+
+///|
+fn m4_has_prefix(s : Array[Byte], prefix : Bytes, at : Int) -> Bool {
+  let want = prefix
+  if at + want.length() > s.length() {
+    return false
+  }
+  for k, b in want {
+    if s[at + k] != b {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn m4_digit(b : Byte) -> Bool {
+  b.to_int() >= '0'.to_int() && b.to_int() <= '9'.to_int()
+}
+
+///|
+/// Reads the decimal `sscanf("%d")` takes at `from`; (-1, from) for none.
+fn m4_scan_int(s : Array[Byte], from : Int) -> (Int, Int) {
+  let mut i = from
+  let mut sign = 1
+  if i < s.length() && (s[i] == b"-"[0] || s[i] == b"+"[0]) {
+    if s[i] == b"-"[0] {
+      sign = -1
+    }
+    i += 1
+  }
+  if i >= s.length() || !m4_digit(s[i]) {
+    return (-1, from)
+  }
+  let mut value = 0
+  while i < s.length() && m4_digit(s[i]) {
+    value = value * 10 + (s[i].to_int() - '0'.to_int())
+    i += 1
+  }
+  (sign * value, i)
+}
+
+///|
+/// `sscanf(buf, "DivX%dBuild%d%c", &ver, &build, &last)`, then the
+/// `"DivX%db%d%c"` spelling: packed when the third field is a `p`.
+fn m4_divx_packed(s : Array[Byte]) -> Bool {
+  if !m4_has_prefix(s, b"DivX", 0) {
+    return false
+  }
+  let (_, i) = m4_scan_int(s, 4)
+  if i == 4 {
+    return false
+  }
+  let j = if m4_has_prefix(s, b"Build", i) {
+    i + 5
+  } else if m4_has_prefix(s, b"b", i) {
+    i + 1
+  } else {
+    return false
+  }
+  let (_, k) = m4_scan_int(s, j)
+  k != j && k == s.length() - 1 && s[k] == b"p"[0]
 }
 
 ///|
@@ -1126,6 +1272,8 @@ fn Mpeg4Decoder::probe_studio_vos(
   }
   let profile = self.gb.bits(8)
   let level = self.gb.bits(8)
+  self.profile = profile
+  self.level = level
   if profile == 14 && level > 0 && level < 9 {
     self.studio_profile = true
     m4_next_start_code_studio(self.gb)
@@ -1183,4 +1331,54 @@ pub fn Mpeg4Decoder::read_vop_timing(
     i += 1
   }
   (-1L, 0)
+}
+
+///|
+/// The Visual Object Sequence and Video Object Layer headers of a stream.
+pub(all) struct Mpeg4VolInfo {
+  /// The profile code of the VOS header (-99 when there is none).
+  profile : Int
+  /// The level code of the VOS header (-99 when there is none).
+  level : Int
+  /// The VOL picture size (0 without a VOL header).
+  width : Int
+  height : Int
+  progressive : Bool
+  quarter_sample : Bool
+  divx_packed : Bool
+  /// The VOL aspect ratio (0,0 when the header leaves it unset).
+  sar_num : Int
+  sar_den : Int
+  /// The picture size in macroblocks.
+  mb_width : Int
+  mb_height : Int
+}
+
+///|
+pub fn Mpeg4Decoder::vol_info(self : Mpeg4Decoder) -> Mpeg4VolInfo {
+  {
+    profile: self.profile,
+    level: self.level,
+    width: self.width,
+    height: self.height,
+    progressive: self.progressive_sequence,
+    quarter_sample: self.quarter_sample,
+    divx_packed: self.divx_packed,
+    sar_num: self.sar_num,
+    sar_den: self.sar_den,
+    mb_width: self.mb_width,
+    mb_height: self.mb_height,
+  }
+}
+
+///|
+fn m4_gcd(a : Int, b : Int) -> Int {
+  let mut a = a
+  let mut b = b
+  while b != 0 {
+    let t = a % b
+    a = b
+    b = t
+  }
+  a
 }

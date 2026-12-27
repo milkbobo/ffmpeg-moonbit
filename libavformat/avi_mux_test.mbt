@@ -70,7 +70,7 @@ test "avi mux PCM roundtrip with LIST INFO tags and idx1" {
   assert_eq(avi_mux_test_find_tag(demux.tags, "title"), Some("AVI Mux Stereo"))
   assert_eq(avi_mux_test_find_tag(demux.tags, "artist"), Some("MoonBit"))
   assert_eq(avi_mux_test_find_tag(demux.tags, "comment"), Some("PCM16"))
-  assert_eq(avi_mux_test_find_tag(demux.tags, "encoder"), Some("Lavf63"))
+  assert_eq(avi_mux_test_find_tag(demux.tags, "software"), Some("Lavf63"))
 
   let back = @libavformat.decode_audio_file(avi_bytes)
   assert_eq(back.format_name, "avi")

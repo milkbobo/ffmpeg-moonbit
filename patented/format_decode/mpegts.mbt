@@ -66,6 +66,8 @@ pub(all) struct TsPacket {
   dts : Int64
   is_keyframe : Bool
   payload : Bytes
+  /// The PES header's `stream_id` (the `MPEGTS Stream ID` side data).
+  stream_id : Int32
 }
 
 ///|
@@ -91,6 +93,8 @@ pub(all) struct TsDemux {
   pcrs : Array[TsPcr]
   /// NIT `network_name_descriptor` text; "" when no NIT was seen.
   mut network_name : String
+  /// The PAT's `transport_stream_id` (the `ts_id` demuxer option).
+  mut ts_id : Int32
 }
 
 ///|
@@ -298,6 +302,7 @@ fn ts_parse_pat(section : BytesView, demux : TsDemux) -> Unit {
   if end > section.length() {
     return
   }
+  demux.ts_id = ts_rb16(section, 3)
   let mut p = 8
   while p + 4 <= end {
     let program_number = ts_rb16(section, p)
@@ -676,6 +681,11 @@ fn ts_emit_pes(
     dts: state.dts,
     is_keyframe: false,
     payload,
+    stream_id: if state.buffer.length() > 3 {
+      state.buffer[3].to_int()
+    } else {
+      0
+    },
   })
 }
 
@@ -780,6 +790,7 @@ pub fn av_mpegts_open(data : Bytes) -> Result[TsDemux, String] {
     packets: [],
     pcrs: [],
     network_name: "",
+    ts_id: 0,
   }
   let pes_states : Map[Int32, TsPesState] = Map([])
   let section_buffers : Map[Int32, Array[Byte]] = Map([])

@@ -8,6 +8,7 @@ test "TS LATM access units can cross PES boundaries without losing timestamp anc
     streams: [],
     pcrs: [],
     network_name: "",
+    ts_id: 0,
     packets: [
       {
         stream_index: 0,
@@ -16,6 +17,7 @@ test "TS LATM access units can cross PES boundaries without losing timestamp anc
         pts: 1000L,
         dts: ts_nopts,
         is_keyframe: false,
+        stream_id: 0,
         payload: data[:2].to_owned(),
       },
       {
@@ -25,6 +27,7 @@ test "TS LATM access units can cross PES boundaries without losing timestamp anc
         pts: 5000L,
         dts: ts_nopts,
         is_keyframe: false,
+        stream_id: 0,
         payload: data[2:300].to_owned(),
       },
       {
@@ -34,6 +37,7 @@ test "TS LATM access units can cross PES boundaries without losing timestamp anc
         pts: ts_nopts,
         dts: ts_nopts,
         is_keyframe: false,
+        stream_id: 0,
         payload: data[300:].to_owned(),
       },
     ],

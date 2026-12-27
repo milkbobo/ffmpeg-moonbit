@@ -170,6 +170,16 @@ restricted/encode-packages.txt
 restricted/float_dsp_v128/float_dsp_v128.mbt
 restricted/float_dsp_v128/float_dsp_v128_wbtest.mbt
 restricted/float_dsp_v128/moon.pkg
+restricted/ffprobe/escape.mbt
+restricted/ffprobe/model.mbt
+restricted/ffprobe/moon.pkg
+restricted/ffprobe/options.mbt
+restricted/ffprobe/sections.mbt
+restricted/ffprobe/select.mbt
+restricted/ffprobe/writer.mbt
+restricted/ffprobe/writer_ini_flat_compact.mbt
+restricted/ffprobe/writer_json_default.mbt
+restricted/ffprobe/writer_xml.mbt
 restricted/format_decode/aea.mbt
 restricted/format_decode/aiff.mbt
 restricted/format_decode/apc.mbt

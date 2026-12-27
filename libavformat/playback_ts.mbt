@@ -201,8 +201,14 @@ fn MediaFile::playback_ts_next(
   if self.cursor.length() < 3 {
     self.cursor.push(-1)
   }
+  // cursor[3]: the index in `demux.packets` of the PES last handed out, for
+  // reports that print its file position and stream id
+  if self.cursor.length() < 4 {
+    self.cursor.push(-1)
+  }
   let held = self.cursor[2]
   if self.cursor[0] >= demux.packets.length() && held >= 0 {
+    self.cursor[3] = held
     let out = ts_video_packet(self, demux, held)
     self.cursor[2] = -1
     return out
@@ -217,6 +223,7 @@ fn MediaFile::playback_ts_next(
       if audio_frames.get(current) is Some(pes) && idx < pes.packets.length() {
         self.cursor[0] = current
         self.cursor[1] = idx + 1
+        self.cursor[3] = current
         return Some(pes.packets[idx])
       }
       self.cursor[1] = 0
@@ -228,6 +235,7 @@ fn MediaFile::playback_ts_next(
       let prev = self.cursor[2]
       self.cursor[2] = current
       if prev >= 0 {
+        self.cursor[3] = prev
         return ts_video_packet(self, demux, prev)
       }
       continue
@@ -239,6 +247,7 @@ fn MediaFile::playback_ts_next(
     } else {
       0
     }
+    self.cursor[3] = current
     return Some({
       stream_index: p.stream_index,
       data: p.payload,
@@ -249,6 +258,7 @@ fn MediaFile::playback_ts_next(
   let last = self.cursor[2]
   if last >= 0 {
     self.cursor[2] = -1
+    self.cursor[3] = last
     return ts_video_packet(self, demux, last)
   }
   None

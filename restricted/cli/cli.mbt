@@ -343,6 +343,7 @@ pub fn run() -> Unit raise {
       println("restricted wav-to-w64-dfpwm INPUT.wav OUTPUT.w64")
       println("restricted h263-decode INPUT.h263 INDEX OUTPUT.raw")
       println("restricted h261-decode INPUT.h261 INDEX OUTPUT.raw")
+      println("restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]")
       println("restricted voc-to-wav INPUT.voc OUTPUT.wav")
       println("restricted swf-audio-to-wav INPUT.swf OUTPUT.wav")
       println("restricted siff-audio-to-wav INPUT.siff OUTPUT.wav")
@@ -364,6 +365,7 @@ pub fn run() -> Unit raise {
       println("restricted dsf-to-wav INPUT.dsf OUTPUT.wav")
       println("restricted dff-to-wav INPUT.dff OUTPUT.wav")
     }
+    [_, "ffprobe", ..args] => cli_ffprobe(args.to_owned())
     [_, "probe", input] => {
       let bytes = @fs.read_file_to_bytes(input)
       let info = match @media.probe_media(bytes) {

@@ -288,7 +288,7 @@ fn avi_metadata_key(raw_key : String) -> String {
     "icmt" => "comment"
     "ignr" => "genre"
     "iprd" => "product"
-    "isft" => "software"
+    "isft" | "ISFT" => "software"
     _ => wav_info_key(raw_key)
   }
 }

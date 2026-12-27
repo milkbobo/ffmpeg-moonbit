@@ -38,6 +38,8 @@ pub struct FlvFile {
   audio : FlvAudioDemux?
   /// Remaining entries of the `onMetaData` script tag as text.
   metadata : Array[(String, String)]
+  /// `audiodatarate` from `onMetaData` in bits per second.
+  audio_bit_rate : Int64
   /// Duration in seconds from `onMetaData`; 0 when absent.
   duration : Double
   packets : Array[FlvPacket]
@@ -50,6 +52,7 @@ priv struct FlvMetaState {
   mut height : Int32
   mut frame_rate : @libavutil.AVRational
   mut video_bit_rate : Int64
+  mut audio_bit_rate : Int64
   mut duration : Double
   metadata : Array[(String, String)]
 }
@@ -61,6 +64,7 @@ fn flv_meta_initial() -> FlvMetaState {
     height: 0,
     frame_rate: @libavutil.av_make_q(0, 1),
     video_bit_rate: 0L,
+    audio_bit_rate: 0L,
     duration: 0.0,
     metadata: [],
   }
@@ -297,6 +301,8 @@ fn flv_read_metadata(
       Some(value) if key == "duration" => state.duration = value.max(0.0)
       Some(value) if key == "videodatarate" && value >= 0.0 =>
         state.video_bit_rate = (value * 1024.0).to_int64()
+      Some(value) if key == "audiodatarate" && value >= 0.0 =>
+        state.audio_bit_rate = (value * 1024.0).to_int64()
       Some(value) if key == "framerate" =>
         state.frame_rate = @libavutil.av_d2q(value, 1000)
       Some(value) if key == "width" => state.width = value.to_int()
@@ -483,5 +489,12 @@ pub fn av_flv_open(data : Bytes) -> Result[FlvFile, String] {
     frame_rate_den: meta.frame_rate.den,
     bit_rate: meta.video_bit_rate,
   }
-  Ok({ video: Some(video), audio, metadata: meta.metadata, duration, packets })
+  Ok({
+    video: Some(video),
+    audio,
+    audio_bit_rate: meta.audio_bit_rate,
+    metadata: meta.metadata,
+    duration,
+    packets,
+  })
 }

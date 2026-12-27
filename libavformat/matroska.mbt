@@ -301,6 +301,8 @@ pub struct MatroskaHeader {
   /// Container-level `Tags` (SimpleTag name/value pairs, FFmpeg's
   /// `matroska_convert_tag` with the MKV name conversion applied).
   metadata : Array[(String, String)]
+  /// Tags whose `Targets` names a track: (TrackUID, key, value).
+  track_tags : Array[(UInt64, String, String)]
   /// `Chapters` atoms in edition order (`matroska_parse_chapters`).
   chapters : Array[MkvChapter]
   /// `Attachments` files in order (`matroska_parse_attachments`; FFmpeg
@@ -330,6 +332,7 @@ fn new_matroska_header() -> MatroskaHeader {
     muxingapp: None,
     date_utc: None,
     metadata: [],
+    track_tags: [],
     chapters: [],
     attachments: [],
     seekhead: [],

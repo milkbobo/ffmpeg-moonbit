@@ -137,6 +137,8 @@ pub let matroska_id_videoalphamode : UInt32 = 0x53C0
 
 ///|
 pub let matroska_id_videocolorspace : UInt32 = 0x2EB524
+pub let matroska_id_videocolor : UInt32 = 0x55B0
+pub let matroska_id_videocolorrange : UInt32 = 0x55B9
 
 ///|
 pub let matroska_id_audiosamplingfreq : UInt32 = 0xB5
@@ -214,6 +216,8 @@ pub struct MkvTrackVideo {
   mut display_unit : UInt64
   mut interlaced : UInt64
   mut field_order : UInt64
+  /// `Colour` `Range`: 1 broadcast (limited), 2 full.
+  mut color_range : UInt64
   mut stereo_mode : UInt64
   mut alpha_mode : UInt64
   mut color_space : Bytes?
@@ -346,6 +350,7 @@ fn new_mkv_track() -> MkvTrack {
       display_unit: 0,
       interlaced: 0,
       field_order: 0,
+      color_range: 0,
       stereo_mode: 0,
       alpha_mode: 0,
       color_space: None,
@@ -510,7 +515,33 @@ fn matroska_track_video_table(t : MkvTrack) -> Array[EbmlSyntax] {
       kind: Bin,
       sink: Some(sink_bin(b => t.video.color_space = Some(b))),
     },
+    {
+      id: matroska_id_videocolor,
+      kind: Bin,
+      sink: Some(sink_bin(b => t.video.color_range = matroska_colour_range(b))),
+    },
   ]
+}
+
+///|
+/// The `Range` child (0x55B9, one byte) of a `Colour` element's payload.
+fn matroska_colour_range(body : Bytes) -> UInt64 {
+  let n = body.length()
+  let mut i = 0
+  while i + 2 < n {
+    let id = (body[i].to_int() << 8) | body[i + 1].to_int()
+    // a one-byte length descriptor (the marker bit is masked off)
+    let len = body[i + 2].to_int() & 0x7F
+    let head = 3
+    if id == 0x55B9 {
+      if len == 1 && i + head < n {
+        return body[i + head].to_int64().reinterpret_as_uint64()
+      }
+      return 0UL
+    }
+    i = i + head + len
+  }
+  0UL
 }
 
 ///|
