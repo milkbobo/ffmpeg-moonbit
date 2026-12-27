@@ -4,8 +4,8 @@ restricted/audio_decode/audio_decode.core
 restricted/audio_encode/audio_encode.core
 restricted/cli/cli.core
 restricted/cmd/restricted/restricted.core
-restricted/float_dsp_v128/float_dsp_v128.core
 restricted/ffprobe/ffprobe.core
+restricted/float_dsp_v128/float_dsp_v128.core
 restricted/format_decode/format_decode.core
 restricted/format_encode/format_encode.core
 restricted/format_shared/format_shared.core
