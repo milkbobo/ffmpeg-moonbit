@@ -1,4 +1,5 @@
 // Moved to the restricted image_decode package on 2026-12-08.
+
 ///|
 /// One decoded ADPCM block: interleaved S16 values.
 ///
@@ -90,14 +91,25 @@ pub fn adpcm_decoder_new(
       )
     }
   }
-  Ok({ codec, channels, block_align, bits_per_coded_sample, status, decode_payload: None })
+  Ok({
+    codec,
+    channels,
+    block_align,
+    bits_per_coded_sample,
+    status,
+    decode_payload: None,
+  })
 }
 
 ///|
 /// `adpcm_ima_oki_expand_nibble`: 12-bit predictor, 49-entry step table.
 fn adpcm_oki_expand(cs : @shared.AdpcmChannel, nibble : Int32) -> Int32 {
   let step = @shared.adpcm_oki_step_table[cs.step_index]
-  let step_index = @shared.adpcm_clip(cs.step_index + @shared.adpcm_index_table[nibble], 0, 48)
+  let step_index = @shared.adpcm_clip(
+    cs.step_index + @shared.adpcm_index_table[nibble],
+    0,
+    48,
+  )
   let delta = nibble & 7
   let diff = ((2 * delta + 1) * step) >> 3
   let predictor = if (nibble & 8) != 0 {
@@ -187,7 +199,12 @@ fn AdpcmDecoder::decode_ima_wav(
   let bps = self.bits_per_coded_sample
   let bsize = @shared.adpcm_ima_block_sizes[bps - 2]
   let bsamples = @shared.adpcm_ima_block_samples[bps - 2]
-  let nb_samples = @shared.adpcm_wav_block_samples(self.codec, block.length(), ch, bps)
+  let nb_samples = @shared.adpcm_wav_block_samples(
+    self.codec,
+    block.length(),
+    ch,
+    bps,
+  )
   let planes : Array[Array[Int32]] = []
   for _ in 0..<ch {
     planes.push(Array::make(nb_samples, 0))
@@ -257,7 +274,12 @@ fn AdpcmDecoder::decode_ms(
   if block.length() < 7 * ch {
     return Err("adpcm: truncated MS block header")
   }
-  let nb_samples = @shared.adpcm_wav_block_samples(self.codec, block.length(), ch, 4)
+  let nb_samples = @shared.adpcm_wav_block_samples(
+    self.codec,
+    block.length(),
+    ch,
+    4,
+  )
   if nb_samples < 2 {
     return Err("adpcm: MS block too short")
   }
@@ -426,7 +448,9 @@ pub fn adpcm_decode_hi_nibbles(
     return Err("adpcm: packet too large")
   }
   let ch = states.length()
-  guard ch == 1 || ch == 2 else { return Err("adpcm: only 1-2 channels are supported") }
+  guard ch == 1 || ch == 2 else {
+    return Err("adpcm: only 1-2 channels are supported")
+  }
   let nb_samples = block.length() * 2 / ch
   if nb_samples < 1 {
     return Err("adpcm: \{codec} block too short")
@@ -608,7 +632,7 @@ pub fn adpcm_decoder_with_payload(
 
 ///|
 /// APC stores their initial predictors as signed 32-bit words.
-fn adpcm_predictor_le32(data : Bytes, offset : Int32) -> Int32 {
+pub fn adpcm_predictor_le32(data : Bytes, offset : Int32) -> Int32 {
   data[offset].to_int() |
   (data[offset + 1].to_int() << 8) |
   (data[offset + 2].to_int() << 16) |
@@ -617,6 +641,9 @@ fn adpcm_predictor_le32(data : Bytes, offset : Int32) -> Int32 {
 
 ///|
 /// Construct interleaved decoded PCM for an ADPCM payload adapter.
-pub fn adpcm_audio_from_samples(channels : Int32, samples : Array[Int32]) -> AdpcmAudio {
-  { channels, samples }
+pub fn adpcm_audio_from_samples(
+  channels : Int32,
+  samples : Array[Int32],
+) -> AdpcmAudio {
+  { channels, samples, }
 }

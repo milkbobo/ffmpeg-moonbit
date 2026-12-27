@@ -9,50 +9,44 @@
 /// `zlibprime_curr` and custom palettes are rejected as in FFmpeg.
 
 ///|
-let screen_video_v2_palette : Array[Int] = [
-  0x000000, 0x333333, 0x666666, 0x999999, 0xCCCCCC, 0xFFFFFF,
-  0x330000, 0x660000, 0x990000, 0xCC0000, 0xFF0000, 0x003300,
-  0x006600, 0x009900, 0x00CC00, 0x00FF00, 0x000033, 0x000066,
-  0x000099, 0x0000CC, 0x0000FF, 0x333300, 0x666600, 0x999900,
-  0xCCCC00, 0xFFFF00, 0x003333, 0x006666, 0x009999, 0x00CCCC,
-  0x00FFFF, 0x330033, 0x660066, 0x990099, 0xCC00CC, 0xFF00FF,
-  0xFFFF33, 0xFFFF66, 0xFFFF99, 0xFFFFCC, 0xFF33FF, 0xFF66FF,
-  0xFF99FF, 0xFFCCFF, 0x33FFFF, 0x66FFFF, 0x99FFFF, 0xCCFFFF,
-  0xCCCC33, 0xCCCC66, 0xCCCC99, 0xCCCCFF, 0xCC33CC, 0xCC66CC,
-  0xCC99CC, 0xCCFFCC, 0x33CCCC, 0x66CCCC, 0x99CCCC, 0xFFCCCC,
-  0x999933, 0x999966, 0x9999CC, 0x9999FF, 0x993399, 0x996699,
-  0x99CC99, 0x99FF99, 0x339999, 0x669999, 0xCC9999, 0xFF9999,
-  0x666633, 0x666699, 0x6666CC, 0x6666FF, 0x663366, 0x669966,
-  0x66CC66, 0x66FF66, 0x336666, 0x996666, 0xCC6666, 0xFF6666,
-  0x333366, 0x333399, 0x3333CC, 0x3333FF, 0x336633, 0x339933,
-  0x33CC33, 0x33FF33, 0x663333, 0x993333, 0xCC3333, 0xFF3333,
-  0x003366, 0x336600, 0x660033, 0x006633, 0x330066, 0x663300,
-  0x336699, 0x669933, 0x993366, 0x339966, 0x663399, 0x996633,
-  0x6699CC, 0x99CC66, 0xCC6699, 0x66CC99, 0x9966CC, 0xCC9966,
-  0x99CCFF, 0xCCFF99, 0xFF99CC, 0x99FFCC, 0xCC99FF, 0xFFCC99,
-  0x111111, 0x222222, 0x444444, 0x555555, 0xAAAAAA, 0xBBBBBB,
-  0xDDDDDD, 0xEEEEEE,
+let screen_video_v2_palette : Array[Int32] = [
+  0x000000, 0x333333, 0x666666, 0x999999, 0xCCCCCC, 0xFFFFFF, 0x330000, 0x660000,
+  0x990000, 0xCC0000, 0xFF0000, 0x003300, 0x006600, 0x009900, 0x00CC00, 0x00FF00,
+  0x000033, 0x000066, 0x000099, 0x0000CC, 0x0000FF, 0x333300, 0x666600, 0x999900,
+  0xCCCC00, 0xFFFF00, 0x003333, 0x006666, 0x009999, 0x00CCCC, 0x00FFFF, 0x330033,
+  0x660066, 0x990099, 0xCC00CC, 0xFF00FF, 0xFFFF33, 0xFFFF66, 0xFFFF99, 0xFFFFCC,
+  0xFF33FF, 0xFF66FF, 0xFF99FF, 0xFFCCFF, 0x33FFFF, 0x66FFFF, 0x99FFFF, 0xCCFFFF,
+  0xCCCC33, 0xCCCC66, 0xCCCC99, 0xCCCCFF, 0xCC33CC, 0xCC66CC, 0xCC99CC, 0xCCFFCC,
+  0x33CCCC, 0x66CCCC, 0x99CCCC, 0xFFCCCC, 0x999933, 0x999966, 0x9999CC, 0x9999FF,
+  0x993399, 0x996699, 0x99CC99, 0x99FF99, 0x339999, 0x669999, 0xCC9999, 0xFF9999,
+  0x666633, 0x666699, 0x6666CC, 0x6666FF, 0x663366, 0x669966, 0x66CC66, 0x66FF66,
+  0x336666, 0x996666, 0xCC6666, 0xFF6666, 0x333366, 0x333399, 0x3333CC, 0x3333FF,
+  0x336633, 0x339933, 0x33CC33, 0x33FF33, 0x663333, 0x993333, 0xCC3333, 0xFF3333,
+  0x003366, 0x336600, 0x660033, 0x006633, 0x330066, 0x663300, 0x336699, 0x669933,
+  0x993366, 0x339966, 0x663399, 0x996633, 0x6699CC, 0x99CC66, 0xCC6699, 0x66CC99,
+  0x9966CC, 0xCC9966, 0x99CCFF, 0xCCFF99, 0xFF99CC, 0x99FFCC, 0xCC99FF, 0xFFCC99,
+  0x111111, 0x222222, 0x444444, 0x555555, 0xAAAAAA, 0xBBBBBB, 0xDDDDDD, 0xEEEEEE,
 ]
 
 ///|
 priv struct SvBits {
   data : Bytes
-  mut pos : Int
-  end : Int
+  mut pos : Int32
+  end : Int32
 }
 
 ///|
 fn SvBits::new(data : Bytes) -> SvBits {
-  { data, pos: 0, end: data.length() * 8 }
+  { data, pos: 0, end: data.length() * 8, }
 }
 
 ///|
-fn SvBits::left(self : SvBits) -> Int {
+fn SvBits::left(self : SvBits) -> Int32 {
   self.end - self.pos
 }
 
 ///|
-fn SvBits::get(self : SvBits, n : Int) -> Int {
+fn SvBits::get(self : SvBits, n : Int32) -> Int32 {
   let mut v = 0
   for i in 0..<n {
     let p = self.pos + i
@@ -68,7 +62,7 @@ fn SvBits::get(self : SvBits, n : Int) -> Int {
 }
 
 ///|
-fn SvBits::skip(self : SvBits, n : Int) -> Unit {
+fn SvBits::skip(self : SvBits, n : Int32) -> Unit {
   self.pos += n
 }
 
@@ -77,17 +71,17 @@ fn SvBits::skip(self : SvBits, n : Int) -> Unit {
 /// persists across packets; v2 also keeps the last keyframe packet and
 /// frame for inter-frame diff/priming.
 pub struct ScreenVideoDecoder {
-  priv version : Int
-  priv mut width : Int
-  priv mut height : Int
-  priv mut block_width : Int
-  priv mut block_height : Int
-  priv mut block_size : Int
+  priv version : Int32
+  priv mut width : Int32
+  priv mut height : Int32
+  priv mut block_width : Int32
+  priv mut block_height : Int32
+  priv mut block_size : Int32
   priv mut frame : Array[Byte]
   priv mut keyframe : Array[Byte]?
   priv mut keyframedata : Bytes?
-  priv mut blocks : Array[(Int, Int)]
-  priv mut errors : Int
+  priv mut blocks : Array[(Int32, Int32)]
+  priv mut errors : Int32
 }
 
 ///|
@@ -108,12 +102,14 @@ pub fn ScreenVideoDecoder::new(version : Int32) -> ScreenVideoDecoder {
 }
 
 ///|
-pub fn ScreenVideoDecoder::error_count(self : ScreenVideoDecoder) -> Int {
+pub fn ScreenVideoDecoder::error_count(self : ScreenVideoDecoder) -> Int32 {
   self.errors
 }
 
 ///|
-pub fn ScreenVideoDecoder::flush(self : ScreenVideoDecoder) -> Array[LegacyFrame] {
+pub fn ScreenVideoDecoder::flush(
+  self : ScreenVideoDecoder,
+) -> Array[LegacyFrame] {
   ignore(self)
   []
 }
@@ -139,7 +135,7 @@ pub fn ScreenVideoDecoder::reset(self : ScreenVideoDecoder) -> Unit {
 fn screen_inflate_with_prev(
   prev : Bytes,
   current : Bytes,
-  max_output : Int,
+  max_output : Int32,
 ) -> Result[Bytes, String] {
   let buf : Array[Byte] = [b'\x78', b'\x01']
   let mut pos = 0
@@ -160,8 +156,8 @@ fn screen_inflate_with_prev(
   for b in current {
     buf.push(b)
   }
-  let bits : InflateBits = { data: Bytes::from_array(buf), bitpos: 16 }
-  let all = match inflate_deflate(bits, prev.length() + max_output) {
+  let all = match
+    inflate_deflate_raw(Bytes::from_array(buf), 16, prev.length() + max_output) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
@@ -180,11 +176,11 @@ fn screen_inflate_with_prev(
 /// BGR24, writing rows bottom-up in the block exactly like FFmpeg.
 fn screen_decode_hybrid(
   src : Bytes,
-  dx : Int,
-  dy : Int,
-  h : Int,
-  w : Int,
-  stride : Int,
+  dx : Int32,
+  dy : Int32,
+  h : Int32,
+  w : Int32,
+  stride : Int32,
   dst : Array[Byte],
 ) -> Bool {
   let mut sptr = 0
@@ -244,9 +240,12 @@ fn ScreenVideoDecoder::decode_inner(
   let image_width = bits.get(12)
   let block_height = 16 * (bits.get(4) + 1)
   let image_height = bits.get(12)
-  if image_width <= 0 || image_height <= 0 ||
-    block_width <= 0 || block_height <= 0 ||
-    image_width > 8192 || image_height > 8192 {
+  if image_width <= 0 ||
+    image_height <= 0 ||
+    block_width <= 0 ||
+    block_height <= 0 ||
+    image_width > 8192 ||
+    image_height > 8192 {
     fail("flashsv: invalid dimensions")
   }
   if self.version == 2 {
@@ -300,18 +299,10 @@ fn ScreenVideoDecoder::decode_inner(
   let stride = image_width * 3
   for j in 0..<rows {
     let y_pos_base = j * block_height
-    let cur_blk_height = if j < v_blocks {
-      block_height
-    } else {
-      v_part
-    }
+    let cur_blk_height = if j < v_blocks { block_height } else { v_part }
     for i in 0..<cols {
       let x_pos = i * block_width
-      let cur_blk_width = if i < h_blocks {
-        block_width
-      } else {
-        h_part
-      }
+      let cur_blk_width = if i < h_blocks { block_width } else { h_part }
       let blk_idx = i + j * cols
       let mut size = bits.get(16)
       let mut color_depth = 0
@@ -404,7 +395,8 @@ fn ScreenVideoDecoder::decode_inner(
             Ok(v) => v
             Err(_) => fail("flashsv: priming inflate failed")
           }
-          match screen_inflate_with_prev(prev_data, block_slice, block_size * 3) {
+          match
+            screen_inflate_with_prev(prev_data, block_slice, block_size * 3) {
             Ok(v) => v
             Err(_) => fail("flashsv: primed block inflate failed")
           }
@@ -437,14 +429,14 @@ fn ScreenVideoDecoder::decode_inner(
         } else {
           let dx = image_height - (y_pos + 1 + diff_height)
           if !screen_decode_hybrid(
-            tmp,
-            dx,
-            x_pos,
-            diff_height,
-            cur_blk_width,
-            stride,
-            self.frame,
-          ) {
+              tmp,
+              dx,
+              x_pos,
+              diff_height,
+              cur_blk_width,
+              stride,
+              self.frame,
+            ) {
             fail("flashsv: hybrid decode failed")
           }
         }
@@ -456,6 +448,7 @@ fn ScreenVideoDecoder::decode_inner(
   }
   true
 }
+
 ///|
 pub fn ScreenVideoDecoder::decode(
   self : ScreenVideoDecoder,

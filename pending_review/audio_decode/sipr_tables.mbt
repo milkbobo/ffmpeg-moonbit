@@ -1,4 +1,5 @@
 // Moved to pending_review/audio_decode on 2026-12-08.
+
 ///|
 /// Tables of the RealAudio decoders - SIPR / ACELP.NET (`siprdata.h`,
 /// `sipr16kdata.h`, the shared ACELP tables `sipr.c` and `sipr16k.c` use),
@@ -18,83 +19,14 @@
 /// file order, so `cb[index * stride + k]` is the C `cb[index][k]`.
 
 ///|
-/// Decode one base64'd little-endian f64 blob into doubles.
-fn realaudio_unpack_f64(b64 : Bytes) -> FixedArray[Double] {
-  let raw = match @shared.av_base64_decode(b64, 1 << 22) {
-    Ok(v) => v
-    Err(_) => abort("realaudio f64 table: invalid base64")
-  }
-  let n = raw.length() / 8
-  let out = FixedArray::make(n, 0.0)
-  for i in 0..<n {
-    let mut v : UInt64 = 0
-    for k in 0..<8 {
-      v = v |
-        (raw[i * 8 + k].to_int().reinterpret_as_uint().to_uint64() << (k * 8))
-    }
-    out[i] = v.reinterpret_as_double()
-  }
-  out
-}
-
-///|
-/// Decode one base64'd byte blob into sign-extended int8 values.
-fn realaudio_unpack_i8(b64 : Bytes) -> FixedArray[Int32] {
-  let raw = match @shared.av_base64_decode(b64, 1 << 22) {
-    Ok(v) => v
-    Err(_) => abort("realaudio i8 table: invalid base64")
-  }
-  let out = FixedArray::make(raw.length(), 0)
-  for i in 0..<raw.length() {
-    let v = raw[i].to_int()
-    out[i] = if v >= 128 { v - 256 } else { v }
-  }
-  out
-}
-
-///|
-/// Decode one base64'd byte blob into unsigned 8-bit values.
-fn realaudio_unpack_u8(b64 : Bytes) -> FixedArray[Int32] {
-  let raw = match @shared.av_base64_decode(b64, 1 << 22) {
-    Ok(v) => v
-    Err(_) => abort("realaudio u8 table: invalid base64")
-  }
-  let out = FixedArray::make(raw.length(), 0)
-  for i in 0..<raw.length() {
-    out[i] = raw[i].to_int()
-  }
-  out
-}
-
-///|
-/// Decode one base64'd little-endian int16 blob into sign-extended values.
-fn realaudio_unpack_i16(b64 : Bytes) -> FixedArray[Int32] {
-  let raw = match @shared.av_base64_decode(b64, 1 << 22) {
-    Ok(v) => v
-    Err(_) => abort("realaudio i16 table: invalid base64")
-  }
-  let n = raw.length() / 2
-  let out = FixedArray::make(n, 0)
-  for i in 0..<n {
-    let v = raw[i * 2].to_int() | (raw[i * 2 + 1].to_int() << 8)
-    out[i] = if v >= 32768 { v - 65536 } else { v }
-  }
-  out
-}
-
-///|
-/// Decode one base64'd little-endian uint16 blob.
-fn realaudio_unpack_u16(b64 : Bytes) -> FixedArray[Int32] {
-  let raw = match @shared.av_base64_decode(b64, 1 << 22) {
-    Ok(v) => v
-    Err(_) => abort("realaudio u16 table: invalid base64")
-  }
-  let n = raw.length() / 2
-  let out = FixedArray::make(n, 0)
-  for i in 0..<n {
-    out[i] = raw[i * 2].to_int() | (raw[i * 2 + 1].to_int() << 8)
-  }
-  out
+/// The base64 table unpackers are the same ones the RealAudio tables in
+/// `restricted/audio_decode` use; bound here for bare use below.
+using @restricted_audio_decode {
+  realaudio_unpack_f64,
+  realaudio_unpack_i8,
+  realaudio_unpack_u8,
+  realaudio_unpack_i16,
+  realaudio_unpack_u16,
 }
 
 ///|

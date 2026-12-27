@@ -1,12 +1,6 @@
 ///|
-/// Read a little-endian APM predictor field.
-/// Copyright (c) 2001-2003 The FFmpeg project
-fn adpcm_predictor_le32(data : Bytes, offset : Int32) -> Int32 {
-  data[offset].to_int() |
-  (data[offset + 1].to_int() << 8) |
-  (data[offset + 2].to_int() << 16) |
-  (data[offset + 3].to_int() << 24)
-}
+/// The predictor reader is shared with `restricted/audio_decode/adpcm.mbt`.
+using @restricted_audio_decode {adpcm_predictor_le32}
 
 ///|
 /// APM and MTF store two samples in each byte, then alternate channels.

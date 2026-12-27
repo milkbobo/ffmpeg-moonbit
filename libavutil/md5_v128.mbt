@@ -117,11 +117,11 @@ pub fn av_md5_sum_x4(
     let mut c = sc
     let mut d = sd
     for i = 0; i < 64; i = i + 1 {
-      let t = md5_s[(i >> 4) * 4 + (i & 3)]
-      let x = xw[md5_x_index(i)]
+      let t = @shared.md5_s[(i >> 4) * 4 + (i & 3)]
+      let x = xw[@shared.md5_x_index(i)]
       a = @simd.i32x4_add(
         @simd.i32x4_add(
-          @simd.i32x4_add(a, @simd.i32x4_splat(md5_t[i])),
+          @simd.i32x4_add(a, @simd.i32x4_splat(@shared.md5_t[i])),
           md5v_f(i, b, c, d),
         ),
         x,

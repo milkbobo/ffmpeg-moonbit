@@ -1,4 +1,5 @@
 // Moved to the restricted audio_decode package on 2026-12-08 (RA144/RA288 tables only; SIPR stays outside restricted/).
+
 ///|
 /// Tables of the RealAudio decoders - SIPR / ACELP.NET (`siprdata.h`,
 /// `sipr16kdata.h`, the shared ACELP tables `sipr.c` and `sipr16k.c` use),
@@ -19,7 +20,7 @@
 
 ///|
 /// Decode one base64'd little-endian f64 blob into doubles.
-fn realaudio_unpack_f64(b64 : Bytes) -> FixedArray[Double] {
+pub fn realaudio_unpack_f64(b64 : Bytes) -> FixedArray[Double] {
   let raw = match @shared.av_base64_decode(b64, 1 << 22) {
     Ok(v) => v
     Err(_) => abort("realaudio f64 table: invalid base64")
@@ -39,7 +40,7 @@ fn realaudio_unpack_f64(b64 : Bytes) -> FixedArray[Double] {
 
 ///|
 /// Decode one base64'd byte blob into sign-extended int8 values.
-fn realaudio_unpack_i8(b64 : Bytes) -> FixedArray[Int32] {
+pub fn realaudio_unpack_i8(b64 : Bytes) -> FixedArray[Int32] {
   let raw = match @shared.av_base64_decode(b64, 1 << 22) {
     Ok(v) => v
     Err(_) => abort("realaudio i8 table: invalid base64")
@@ -54,7 +55,7 @@ fn realaudio_unpack_i8(b64 : Bytes) -> FixedArray[Int32] {
 
 ///|
 /// Decode one base64'd byte blob into unsigned 8-bit values.
-fn realaudio_unpack_u8(b64 : Bytes) -> FixedArray[Int32] {
+pub fn realaudio_unpack_u8(b64 : Bytes) -> FixedArray[Int32] {
   let raw = match @shared.av_base64_decode(b64, 1 << 22) {
     Ok(v) => v
     Err(_) => abort("realaudio u8 table: invalid base64")
@@ -68,7 +69,7 @@ fn realaudio_unpack_u8(b64 : Bytes) -> FixedArray[Int32] {
 
 ///|
 /// Decode one base64'd little-endian int16 blob into sign-extended values.
-fn realaudio_unpack_i16(b64 : Bytes) -> FixedArray[Int32] {
+pub fn realaudio_unpack_i16(b64 : Bytes) -> FixedArray[Int32] {
   let raw = match @shared.av_base64_decode(b64, 1 << 22) {
     Ok(v) => v
     Err(_) => abort("realaudio i16 table: invalid base64")
@@ -84,7 +85,7 @@ fn realaudio_unpack_i16(b64 : Bytes) -> FixedArray[Int32] {
 
 ///|
 /// Decode one base64'd little-endian uint16 blob.
-fn realaudio_unpack_u16(b64 : Bytes) -> FixedArray[Int32] {
+pub fn realaudio_unpack_u16(b64 : Bytes) -> FixedArray[Int32] {
   let raw = match @shared.av_base64_decode(b64, 1 << 22) {
     Ok(v) => v
     Err(_) => abort("realaudio u16 table: invalid base64")

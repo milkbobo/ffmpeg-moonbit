@@ -106,7 +106,9 @@ test "lossless_audiodsp v128: max order with realistic coef magnitude" {
 test "lossless_audiodsp v128: ape FixedArray[Int16] madd dot bit-exact" {
   for order in [16, 32, 64, 256] {
     let raw = lr_gen(0x415045U + order.reinterpret_as_uint(), order * 3, 12)
-    let a : FixedArray[Int16] = FixedArray::makei(order * 3, i => Int16::from_int(raw[i]))
+    let a : FixedArray[Int16] = FixedArray::makei(order * 3, i => {
+      Int16::from_int(raw[i])
+    })
     let b : FixedArray[Int16] = FixedArray::makei(order * 3, i => a[i])
     for mul in [-1, 0, 1] {
       let mut want = 0U
@@ -121,5 +123,26 @@ test "lossless_audiodsp v128: ape FixedArray[Int16] madd dot bit-exact" {
       assert_eq(got, want.reinterpret_as_int())
       assert_eq(b, a)
     }
+  }
+}
+
+///|
+test "lossless_audiodsp v128: scalarproduct_int16_fixed bit-exact (ra144 40-tap energy)" {
+  let r : Array[Int32] = []
+  let mut s = 0x1440U
+  for i = 0; i < 48; i = i + 1 {
+    s = s * 1664525U + 1013904223U
+    r.push(s.reinterpret_as_int())
+  }
+  let a : FixedArray[Int32] = FixedArray::makei(48, i => r[i] << 16 >> 16)
+  for length in [0, 1, 7, 8, 16, 40, 41] {
+    let mut want = 0U
+    for i = 0; i < length; i = i + 1 {
+      want = want + (a[i] * a[i]).reinterpret_as_uint()
+    }
+    assert_eq(
+      scalarproduct_int16_fixed_v128(a, a, length),
+      want.reinterpret_as_int(),
+    )
   }
 }

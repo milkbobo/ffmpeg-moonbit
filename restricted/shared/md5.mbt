@@ -1,5 +1,8 @@
 // Moved to the restricted common package on 2026-12-08 (for the FLAC
-// STREAMINFO MD5; the root libavutil keeps its own copy).
+// STREAMINFO MD5). This is the single source: the root `libavutil/md5.mbt`
+// facade re-exports it, and the multi-buffer SIMD kernel there shares the
+// round constants exposed below.
+
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavutil/md5.c` / `md5.h`.
 ///
@@ -14,7 +17,7 @@
 
 ///|
 /// `T[i] = floor(fabs(sin(i + 1)) * 2^32)`, the `T` table in libavutil/md5.c. */
-let md5_t : FixedArray[UInt32] = [
+pub let md5_t : FixedArray[UInt32] = [
   0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
   0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193,
   0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d,
@@ -29,7 +32,7 @@ let md5_t : FixedArray[UInt32] = [
 
 ///|
 /// Per-round rotation amounts, flattened from `S[4][4]` in libavutil/md5.c. */
-let md5_s : FixedArray[Int32] = [
+pub let md5_s : FixedArray[Int32] = [
   7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21,
 ]
 
@@ -53,7 +56,7 @@ fn md5_wl32(dst : FixedArray[Byte], off : Int32, v : UInt32) -> Unit {
 
 ///|
 /// Message word index `X[...]` used by the `CORE` macro at step `i`. */
-fn md5_x_index(i : Int32) -> Int32 {
+pub fn md5_x_index(i : Int32) -> Int32 {
   if i < 16 {
     i & 15
   } else if i < 32 {

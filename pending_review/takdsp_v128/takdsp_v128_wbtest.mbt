@@ -16,21 +16,36 @@ fn tr_sub(a : Int32, b : Int32) -> Int32 {
 }
 
 ///|
-fn tr_ls(p1 : Array[Int32], p2 : Array[Int32], off : Int32, length : Int32) -> Unit {
+fn tr_ls(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+) -> Unit {
   for i in 0..<length {
     p2[off + i] = tr_add(p1[off + i], p2[off + i])
   }
 }
 
 ///|
-fn tr_sr(p1 : Array[Int32], p2 : Array[Int32], off : Int32, length : Int32) -> Unit {
+fn tr_sr(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+) -> Unit {
   for i in 0..<length {
     p1[off + i] = tr_sub(p2[off + i], p1[off + i])
   }
 }
 
 ///|
-fn tr_sm(p1 : Array[Int32], p2 : Array[Int32], off : Int32, length : Int32) -> Unit {
+fn tr_sm(
+  p1 : Array[Int32],
+  p2 : Array[Int32],
+  off : Int32,
+  length : Int32,
+) -> Unit {
   for i in 0..<length {
     let a = tr_sub(p1[off + i], p2[off + i] >> 1)
     p1[off + i] = a
@@ -156,21 +171,5 @@ test "takdsp v128: scalarproduct_int16 bit-exact over lengths and offsets" {
         )
       }
     }
-  }
-}
-
-///|
-test "takdsp v128: scalarproduct_int16_fixed bit-exact (ra144 40-tap energy)" {
-  let r = tr_gen_i32(0x1440U, 48)
-  let a : FixedArray[Int32] = FixedArray::makei(48, i => r[i] << 16 >> 16)
-  for length in [0, 1, 7, 8, 16, 40, 41] {
-    let mut want = 0U
-    for i = 0; i < length; i = i + 1 {
-      want = want + (a[i] * a[i]).reinterpret_as_uint()
-    }
-    assert_eq(
-      scalarproduct_int16_fixed_v128(a, a, length),
-      want.reinterpret_as_int(),
-    )
   }
 }

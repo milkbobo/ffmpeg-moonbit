@@ -1,6 +1,8 @@
 // Moved to the restricted shared package on 2026-12-08 (libavutil copy for
-// the Opus resampler; the root libavutil keeps its own original
-// for libswresample and AAC).
+// the Opus resampler). This is now the single source of the Blair/Edwards
+// tables: the root `libavutil/mathematics.mbt` and the restricted media
+// filter kernels bind it to their glibc-ported `av_exp` through
+// `av_bessel_i0_with_exp` to stay bit-exact.
 
 ///|
 /// `av_bessel_i0` (`libavutil/mathematics.c`): 0th-order modified Bessel
@@ -47,7 +49,7 @@ fn aac_bessel_eval(coeff : Array[Double], x : Double) -> Double {
 }
 
 ///|
-pub fn av_bessel_i0(x : Double) -> Double {
+pub fn av_bessel_i0_with_exp(x : Double, exp_fn : (Double) -> Double) -> Double {
   if x == 0.0 {
     return 1.0
   }
@@ -58,7 +60,15 @@ pub fn av_bessel_i0(x : Double) -> Double {
   } else {
     let y = 1.0 / ax - 1.0 / 15.0
     let r = aac_bessel_eval(bessel_p2, y) / aac_bessel_eval(bessel_q2, y)
-    let factor = @math.exp(ax) / ax.sqrt()
+    let factor = exp_fn(ax) / ax.sqrt()
     factor * r
   }
+}
+
+///|
+/// `av_bessel_i0`: the asymptotic branch uses the platform exponential.
+/// Callers that must match FFmpeg's glibc `exp` bit-for-bit should use
+/// `av_bessel_i0_with_exp` with their ported `av_exp` instead.
+pub fn av_bessel_i0(x : Double) -> Double {
+  av_bessel_i0_with_exp(x, v => @math.exp(v))
 }

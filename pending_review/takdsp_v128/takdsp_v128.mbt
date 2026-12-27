@@ -119,8 +119,7 @@ pub fn tak_decorrelate_sm_v128(
     i = i + 8
   }
   while i < off + length {
-    let a = (p1[i].reinterpret_as_uint() -
-      (p2[i] >> 1).reinterpret_as_uint()).reinterpret_as_int()
+    let a = (p1[i].reinterpret_as_uint() - (p2[i] >> 1).reinterpret_as_uint()).reinterpret_as_int()
     p1[i] = a
     p2[i] = (a.reinterpret_as_uint() + p2[i].reinterpret_as_uint()).reinterpret_as_int()
     i = i + 1
@@ -207,53 +206,8 @@ pub fn tak_scalarproduct_int16_v128(
   }
   while i < length {
     sum = sum +
-      ((residues[residue_off + i] << 16 >> 16) *
-      (filter[filter_off + i] << 16 >> 16))
-    i = i + 1
-  }
-  sum
-}
-
-///|
-/// `scalarproduct_int16` over `FixedArray[Int32]` (`ra144` 40-tap energy sum).
-#cfg(any(target="native", target="wasm"))
-pub fn scalarproduct_int16_fixed_v128(
-  v1 : FixedArray[Int32],
-  v2 : FixedArray[Int32],
-  length : Int32,
-) -> Int32 {
-  let mut acc = @simd.i32x4_splat(0U)
-  let mut i = 0
-  while i + 8 <= length {
-    let a = @simd.i16x8_const(
-      v1[i].reinterpret_as_uint().to_uint16(),
-      v1[i + 1].reinterpret_as_uint().to_uint16(),
-      v1[i + 2].reinterpret_as_uint().to_uint16(),
-      v1[i + 3].reinterpret_as_uint().to_uint16(),
-      v1[i + 4].reinterpret_as_uint().to_uint16(),
-      v1[i + 5].reinterpret_as_uint().to_uint16(),
-      v1[i + 6].reinterpret_as_uint().to_uint16(),
-      v1[i + 7].reinterpret_as_uint().to_uint16(),
-    )
-    let b = @simd.i16x8_const(
-      v2[i].reinterpret_as_uint().to_uint16(),
-      v2[i + 1].reinterpret_as_uint().to_uint16(),
-      v2[i + 2].reinterpret_as_uint().to_uint16(),
-      v2[i + 3].reinterpret_as_uint().to_uint16(),
-      v2[i + 4].reinterpret_as_uint().to_uint16(),
-      v2[i + 5].reinterpret_as_uint().to_uint16(),
-      v2[i + 6].reinterpret_as_uint().to_uint16(),
-      v2[i + 7].reinterpret_as_uint().to_uint16(),
-    )
-    acc = @simd.i32x4_add(acc, @simd.i32x4_dot_i16x8_s(a, b))
-    i = i + 8
-  }
-  let mut sum = 0
-  for k = 0; k < 4; k = k + 1 {
-    sum = sum + @simd.i32x4_extract_lane(acc, k).reinterpret_as_int()
-  }
-  while i < length {
-    sum = sum + ((v1[i] << 16 >> 16) * (v2[i] << 16 >> 16))
+      (residues[residue_off + i] << 16 >> 16) *
+      (filter[filter_off + i] << 16 >> 16)
     i = i + 1
   }
   sum

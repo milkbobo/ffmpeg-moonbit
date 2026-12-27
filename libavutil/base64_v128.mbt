@@ -114,23 +114,23 @@ pub fn av_base64_encode_v128(input : Bytes) -> String {
     let bits = (input[i].to_uint() << 16) |
       (input[i + 1].to_uint() << 8) |
       input[i + 2].to_uint()
-    out[o] = b64_alphabet[((bits >> 18) & 0x3F).reinterpret_as_int()]
-    out[o + 1] = b64_alphabet[((bits >> 12) & 0x3F).reinterpret_as_int()]
-    out[o + 2] = b64_alphabet[((bits >> 6) & 0x3F).reinterpret_as_int()]
-    out[o + 3] = b64_alphabet[(bits & 0x3F).reinterpret_as_int()]
+    out[o] = @shared.b64_alphabet[((bits >> 18) & 0x3F).reinterpret_as_int()]
+    out[o + 1] = @shared.b64_alphabet[((bits >> 12) & 0x3F).reinterpret_as_int()]
+    out[o + 2] = @shared.b64_alphabet[((bits >> 6) & 0x3F).reinterpret_as_int()]
+    out[o + 3] = @shared.b64_alphabet[(bits & 0x3F).reinterpret_as_int()]
     i = i + 3
     o = o + 4
   }
   let rem = n - i
   if rem == 1 {
     let bits = input[i].to_uint() << 16
-    out[o] = b64_alphabet[((bits >> 18) & 0x3F).reinterpret_as_int()]
-    out[o + 1] = b64_alphabet[((bits >> 12) & 0x3F).reinterpret_as_int()]
+    out[o] = @shared.b64_alphabet[((bits >> 18) & 0x3F).reinterpret_as_int()]
+    out[o + 1] = @shared.b64_alphabet[((bits >> 12) & 0x3F).reinterpret_as_int()]
   } else if rem == 2 {
     let bits = (input[i].to_uint() << 16) | (input[i + 1].to_uint() << 8)
-    out[o] = b64_alphabet[((bits >> 18) & 0x3F).reinterpret_as_int()]
-    out[o + 1] = b64_alphabet[((bits >> 12) & 0x3F).reinterpret_as_int()]
-    out[o + 2] = b64_alphabet[((bits >> 6) & 0x3F).reinterpret_as_int()]
+    out[o] = @shared.b64_alphabet[((bits >> 18) & 0x3F).reinterpret_as_int()]
+    out[o + 1] = @shared.b64_alphabet[((bits >> 12) & 0x3F).reinterpret_as_int()]
+    out[o + 2] = @shared.b64_alphabet[((bits >> 6) & 0x3F).reinterpret_as_int()]
   }
   ascii_to_string(out, out.length())
 }

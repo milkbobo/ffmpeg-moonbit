@@ -1,6 +1,7 @@
 // Moved to the restricted shared package on 2026-12-08 (decoder only, for
-// the whitebox tests of the restricted audio decoders; the root libavutil
-// keeps its own copy including the encoder).
+// the whitebox tests of the restricted audio decoders). This is the single
+// decoder source: the root `libavutil/base64.mbt` facade re-exports it and
+// keeps only the encoder, sharing the alphabet table below.
 
 ///|
 /// MoonBit port of FFmpeg 9.0.3 `libavutil/base64.c` / `base64.h` (decode
@@ -9,7 +10,7 @@
 
 ///|
 /// Base64 alphabet, the `b64` table in libavutil/base64.c. */
-let b64_alphabet : Bytes = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+pub let b64_alphabet : Bytes = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 ///|
 /// Decode table equivalent to `map2` in libavutil/base64.c: `0..63` for
