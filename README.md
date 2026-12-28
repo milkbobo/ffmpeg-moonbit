@@ -1,20 +1,91 @@
 # MoonFFmpeg
 
-用 MoonBit 移植 FFmpeg 9.0.3 的常用媒体处理功能，面向 WebAssembly。可以读取媒体信息、解码音视频、转码和封装文件。精简版以预编译 WASM 发布到 npm，完整版只提供源码；两种形态共用这份 README。
+用 MoonBit 从零移植 FFmpeg n9.0.3 的核心媒体处理能力，主要面向 WebAssembly。项目可以探测媒体信息、解码与编码音视频、处理图像、转封装容器，并提供与 ffprobe/ffmpeg 兼容的命令行入口和统一播放门面。精简版以预编译 WASM 发布到 npm，完整版只提供源码；两种形态共用这份 README。
 
-当前上游对标基线为 `D:\project\FFmpeg`（官方 `n9.0.3`）。历史章节中的 `D:\project\FFmpeg-n9.0.2` 路径保留为当时记录，不再作为现行迁移依据。
+## 项目目标
 
-需要 MoonBit 1.0 及以上工具链。SIMD 实现使用 `moonbitlang/core/simd`，各包在 `moon.pkg` 中通过 `"allow-experimental-packages"` 显式声明依赖。
+- 以 MoonBit 为主要实现语言，保持纯 MoonBit 源码、可构建、可测试；
+- 覆盖常用媒体处理路径：探测、解码、编码、滤镜、重封装、HLS/DASH 打包与浏览器播放；
+- 同时提供库 API（`libavcodec` / `libavformat` / `libavutil` / `libavfilter` 等）和可运行 CLI（`cmd/*`）；
+- 完整版仅以源码发布，精简版编译为 WASM 发布到 npm，并遵守 LGPL-2.1-or-later 与上游 FFmpeg 的许可证和署名要求。
+
+当前上游对标基线为 FFmpeg 官方 `n9.0.3`（<https://github.com/FFmpeg/FFmpeg/releases/tag/n9.0.3>）。历史章节中的 `n9.0.2` 记录仅作历史参考，不再作为现行迁移依据。
+
+需要 MoonBit 工具链，`moonc` 版本不低于 `1.0.0-rc3`。SIMD 实现使用 `moonbitlang/core/simd`，各包在 `moon.pkg` 中通过 `"allow-experimental-packages"` 显式声明依赖。
 
 开发与验证所用的版本组合：
 
 | 组件 | 版本 | 记录位置 |
 | --- | --- | --- |
-| `moon` / `moonrun` | `0.1.20261126`（2026-11-26） | `doc/PORTING_HISTORY.md` §577 |
-| `moonc` | `v1.0.0-rc1+3c0520448` | 同上 |
+| `moon` / `moonrun` | `0.1.20261218`（2026-12-18） | 当前验证环境 |
+| `moonc` | `v1.0.0-rc3+59b6157b9`（2026-12-22） | 当前验证环境 |
 | `moonbitlang/x` | `0.5.9` | `moon.mod`（精确版本） |
 
 `moon` 没有依赖锁文件，版本由 `moon.mod` 里的精确版本号固定；工具链本身也没有版本 pin 字段，需要复现构建时请对照上表。
+
+## 安装
+
+### 安装 MoonBit 工具链
+
+按官方文档安装 MoonBit（`moon`、`moonc`、`moonrun`）：
+
+```sh
+curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+# Windows 见 https://www.moonbitlang.com/download/
+moon version --all
+```
+
+确认 `moonc` 不低于 `v1.0.0-rc3`。
+
+### 作为 Mooncakes 依赖使用
+
+模块已发布到 mooncakes.io：<https://mooncakes.io/docs/milkbobo/ffmpeg-moonbit>。
+
+在已有的 MoonBit 模块中执行：
+
+```sh
+moon add milkbobo/ffmpeg-moonbit
+```
+
+然后在目标包的 `moon.pkg` 中按需导入，例如：
+
+```moonbit
+import {
+  "milkbobo/ffmpeg-moonbit/libavformat" @avf,
+  "milkbobo/ffmpeg-moonbit/libavutil" @avutil,
+}
+```
+
+精简版（不含 H.264/HEVC/AV1/VP9/AAC/Opus/AC-3）的 npm 包为 [`@milkbobo/ffmpeg.wasm`](https://www.npmjs.com/package/@milkbobo/ffmpeg.wasm)，浏览器调用说明见 `restricted/browser/README.md`。
+
+### 从源码构建
+
+```sh
+git clone https://github.com/milkbobo/ffmpeg-moonbit.git
+cd ffmpeg-moonbit
+moon update
+moon check --target wasm
+moon build --target wasm --release --target-dir _build/full
+```
+
+完整版只提供源码，构建产物不随仓库发布；精简版构建命令见[本地构建](#本地构建)。
+
+## 最小可运行示例
+
+`examples/minimal` 是一个使用公开 API 的最小可运行示例，读取并探测媒体文件，并可选地重封装：
+
+```sh
+moon run --target wasm examples/minimal -- demo/sample.mp4
+moon run --target wasm examples/minimal -- demo/sample.mp4 --remux matroska /tmp/sample.mkv
+```
+
+第一条命令输出 `demo/sample.mp4` 的 JSON 探测结果（`format` 与 `streams`），第二条命令把它重封装为 Matroska。示例源码见 [`examples/minimal/main.mbt`](examples/minimal/main.mbt)，更多用法见 [`examples/README.md`](examples/README.md)。CI 会在每次提交时运行这个示例。
+
+## 测试与持续集成
+
+- `moon check --target wasm` 检查所有 MoonBit 包；
+- `moon test --target wasm -p <package>` 运行指定包测试；`scripts/_run_pkg_tests.sh` 与 `scripts/_run_libavcodec_tests.sh` 用于分批运行完整测试集；
+- GitHub Actions 工作流 [`.github/workflows/moonbit.yml`](.github/workflows/moonbit.yml) 在 push、pull request 和手动触发时执行检查、构建（含受限版独立快照构建）、测试、浏览器 Demo 测试、`libavcodec` 黑白盒测试，以及最小示例冒烟测试。
 
 ## 两种发布形态
 
@@ -1232,7 +1303,7 @@ npm 包不承诺重建出逐位相同的二进制；时间戳与编译器版本�
 
 **Except for rights expressly granted under the applicable license, this notice grants no additional patent license.** It is a statement of fact, does not amend the license, and is not a condition of use. Whether a patent license is needed, and from whom, depends on how you use the software and where. If you compile and distribute binaries, you evaluate patent licensing yourself. The authors have not obtained a license from any patent pool and cannot pass one to you.
 
-详见 [LICENSE.md](LICENSE.md) 与 [LEGAL.md](LEGAL.md)。
+详见 [LICENSE.md](LICENSE.md) 与 [LEGAL.md](LEGAL.md)。本项目采用 **LGPL-2.1-or-later**（OSI 认可的开源许可证），`moon.mod` 中声明的 `license` 字段一致；上游 FFmpeg 代码的版权、许可与无担保声明保留在各源文件中。
 
 ### ⚠️ 历史版本提示 / Historical version notice
 

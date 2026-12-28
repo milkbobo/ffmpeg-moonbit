@@ -1,3 +1,10 @@
+// Game ADPCM variants (APM, MTF) from FFmpeg n9.0.3 libavcodec/adpcm.c.
+// Copyright (c) 2001-2003 The FFmpeg project
+// Copyright (c) The FFmpeg developers
+// Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
+// Distributed WITHOUT ANY WARRANTY, including the implied warranties of
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE.
+
 ///|
 /// The predictor reader is shared with `restricted/audio_decode/adpcm.mbt`.
 using @restricted_audio_decode {adpcm_predictor_le32}

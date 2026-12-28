@@ -1,8 +1,8 @@
 ///|
 /// Pure MoonBit zlib/DEFLATE decoder (RFC 1950/1951), used by the TSCC/Camtasia
 /// slice. The canonical core lives in `restricted/shared/inflate.mbt` (merged
-/// with the identical image_decode copy); this file binds the entry points the
-/// legacy package calls by bare name.
+/// with the identical `restricted/image_decode/inflate.mbt` copy); this file
+/// binds the entry points the legacy package calls by bare name.
 ///
 /// FFmpeg delegates PNG decompression to zlib (`libavcodec/pngdec.c` via
 /// `z_stream`); this port keeps the algorithm in-tree so the wasm build has no

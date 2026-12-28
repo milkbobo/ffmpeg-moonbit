@@ -1,6 +1,6 @@
 name = "milkbobo/ffmpeg-moonbit"
 
-version = "0.5.0"
+version = "0.6.0"
 
 license = "LGPL-2.1-or-later"
 

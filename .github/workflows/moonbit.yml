@@ -2,6 +2,8 @@ name: MoonBit CI
 
 on:
   push:
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,6 +30,16 @@ jobs:
 
       - name: MoonBit check
         run: moon check --target wasm
+
+      - name: Run minimal example
+        run: |
+          set -euo pipefail
+          moon run --target wasm examples/minimal -- demo/sample.mp4 | tee /tmp/minimal.json
+          grep -q '"format_name"' /tmp/minimal.json
+          grep -q '"codec_name": "h264"' /tmp/minimal.json
+          moon run --target wasm examples/minimal -- demo/sample.mp4 --remux matroska /tmp/minimal.mkv
+          moon run --target wasm examples/minimal -- /tmp/minimal.mkv | tee /tmp/minimal-mkv.json
+          grep -q '"codec_name": "aac"' /tmp/minimal-mkv.json
 
       - name: Build restricted CLI from isolated source snapshot
         run: |
