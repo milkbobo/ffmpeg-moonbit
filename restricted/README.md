@@ -84,6 +84,7 @@ const { probe } = media.call("probe", input);
 // `probe_packets` indexes) in any ffprobe writer:
 // media.call("ffprobe", input, "-of", "json")
 // media.call("ffprobe", input, "-show_packets", "-of", "compact")
+// media.call("ffprobe", input, "-show_chapters", "-of", "json")
 // media.call("ffprobe", input, "-show_entries", "stream=codec_name,width", "-of", "csv=p=0")
 const { wav } = media.call("decode_audio", input, 0);
 const output = decodeMediaBytes(wav);

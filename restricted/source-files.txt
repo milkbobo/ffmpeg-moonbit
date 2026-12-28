@@ -557,6 +557,8 @@ restricted/media/pcm_containers_more.mbt
 restricted/media/pcm_containers_vqa.mbt
 restricted/media/pcm_containers_wbtest.mbt
 restricted/media/probe_media.mbt
+restricted/media/probe_mkv.mbt
+restricted/media/probe_mov.mbt
 restricted/media/probe_packets.mbt
 restricted/media/probe_packets_wbtest.mbt
 restricted/media/realmedia_atrac3.mbt

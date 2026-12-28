@@ -22,6 +22,7 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
   let mut show_streams = false
   let mut show_packets = false
   let mut count_packets = false
+  let mut show_chapters = false
   let entries : Array[String] = []
   let mut i = 0
   while i < opts.length() {
@@ -45,6 +46,8 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       show_packets = true
     } else if a is "-count_packets" {
       count_packets = true
+    } else if a is "-show_chapters" {
+      show_chapters = true
     } else if a is "-show_entries" {
       entries.push(take())
     } else if a is "-v" || a is "-loglevel" {
@@ -75,12 +78,10 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       Err(e) => fail(e)
     }
   }
-  if (prune && selector.check(@ffprobe.Frames)) ||
-    (prune && selector.check(@ffprobe.Chapters)) {
-    fail(
-      "ffprobe: -show_frames and -show_chapters are not supported by this build",
-    )
+  if prune && selector.check(@ffprobe.Frames) {
+    fail("ffprobe: -show_frames is not supported by this build")
   }
+  show_chapters = show_chapters || selector.check(@ffprobe.Chapters)
   show_packets = show_packets || selector.check(@ffprobe.Packets)
   let bytes = @fs.read_file_to_bytes(input)
   let envelope = match @media.probe_media(bytes) {
@@ -127,6 +128,12 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
   // the packets, when asked for: only containers with a packet index
   // (`probe_packets`) can report them
   let found = @media.probe_packets(bytes)
+  if show_chapters &&
+    (found is None || found.unwrap().chapters is None) {
+    fail(
+      "ffprobe: \{input}: -show_chapters is not supported for this input by this build",
+    )
+  }
   if (show_packets || count_packets) && found is None {
     fail(
       "ffprobe: \{input}: -show_packets and -count_packets are not supported for this input by this build",
@@ -142,9 +149,16 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
         bit_rates: [],
         extradata_sizes: [],
         codec_types: [],
+        chapters: None,
       }
   }
-  let show_all = !(show_format || show_streams || show_packets || prune)
+  let show_all = !(
+    show_format ||
+    show_streams ||
+    show_packets ||
+    show_chapters ||
+    prune
+  )
   let sections : Array[@ffprobe.ProbeNode] = []
   if show_packets {
     let list = @ffprobe.ProbeNode::new(@ffprobe.Packets)
@@ -191,6 +205,39 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
     }
     sections.push(section)
   }
+  // the chapters, after the streams as upstream prints them
+  // the default writer prints nothing for a file without chapters; the
+  // others print the empty section
+  if show_chapters &&
+    (index.chapters.unwrap().chapters.length() > 0 ||
+      output_format is "json" ||
+      output_format is "xml" ||
+      output_format is "ini") {
+    let chapters = index.chapters.unwrap()
+    let (num, den) = chapters.time_base
+    let list = @ffprobe.ProbeNode::new(@ffprobe.Chapters)
+    for chapter in chapters.chapters {
+      let c = list.sub(@ffprobe.ProbeNode::new(@ffprobe.Chapter))
+      c.int("id", chapter.id)
+      c.str("time_base", "\{num}/\{den}")
+      c.int("start", chapter.start)
+      c.str(
+        "start_time",
+        @ffprobe.probe_time(chapter.start.to_double() * num.to_double() / den.to_double()),
+      )
+      c.int("end", chapter.end)
+      c.str(
+        "end_time",
+        @ffprobe.probe_time(chapter.end.to_double() * num.to_double() / den.to_double()),
+      )
+      let t = c.sub(@ffprobe.ProbeNode::new(@ffprobe.ChapterTags))
+      for tag in chapter.tags {
+        let (key, value) = tag
+        t.str(key, value)
+      }
+    }
+    sections.push(list)
+  }
   if show_all ||
     show_format ||
     (prune && selector.check(@ffprobe.Format)) {
@@ -199,7 +246,13 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
     )
   }
   match @ffprobe.probe_render(sections, format~, args=format_args, selector~, prune~) {
-    Ok(text) => println(text[:text.length() - 1].to_owned())
+    Ok(text) => {
+      // a report with nothing in it prints nothing at all
+      let out = text[:text.length() - 1].to_owned()
+      if out != "" {
+        println(out)
+      }
+    }
     Err(e) => fail(e)
   }
 }
@@ -470,7 +523,10 @@ fn ffprobe_packet_node(
   } else {
     n.na("pos", "N/A")
   }
-  n.str("flags", "\{if packet.keyframe { 'K' } else { '_' }}__")
+  n.str(
+    "flags",
+    "\{if packet.keyframe { 'K' } else { '_' }}\{if packet.discard { 'D' } else { '_' }}_",
+  )
   if packet.strings_metadata {
     let t = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketTags))
     for tag in tags {
@@ -482,12 +538,12 @@ fn ffprobe_packet_node(
     side.type_name = "Strings Metadata"
     side.str("side_data_type", "Strings Metadata")
   }
-  if packet.discard_padding > 0L {
+  if packet.discard_padding > 0L || packet.skip_samples > 0L {
     let list = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideDataList))
     let side = list.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideData))
     side.type_name = "Skip Samples"
     side.str("side_data_type", "Skip Samples")
-    side.int("skip_samples", 0L)
+    side.int("skip_samples", packet.skip_samples)
     side.int("discard_padding", packet.discard_padding)
     side.int("skip_reason", 0L)
     side.int("discard_reason", 0L)
@@ -504,7 +560,7 @@ fn ffprobe_packet_time(
   time_base : (Int64, Int64),
 ) -> Unit {
   let (num, den) = time_base
-  if stamp >= 0L && den > 0L {
+  if stamp != @media.PROBE_NOPTS && den > 0L {
     n.int(key, stamp)
     n.str(
       "\{key}_time",

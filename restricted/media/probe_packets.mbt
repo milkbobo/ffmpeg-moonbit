@@ -12,6 +12,11 @@
 /// One packet of `ffprobe -show_packets`: its stream, timestamps in that
 /// stream's time base, byte size and file position (-1 when the container
 /// states none).
+///|
+/// The timestamp of a packet the container gives none.
+pub const PROBE_NOPTS : Int64 = -9223372036854775807L - 1L
+
+///|
 pub(all) struct ProbePacket {
   stream_index : Int
   pts : Int64
@@ -23,9 +28,13 @@ pub(all) struct ProbePacket {
   /// Samples to drop at the end of the decoded block (`AV_PKT_DATA_SKIP_SAMPLES`
   /// `discard_padding`), 0 when none.
   discard_padding : Int64
+  /// Samples to drop at the start of the decoded block (`skip_samples`).
+  skip_samples : Int64
   /// The packet carries the stream's metadata as strings side data
   /// (`AV_PKT_DATA_STRINGS_METADATA`).
   strings_metadata : Bool
+  /// The packet lies before the track's presentation start (`AV_PKT_FLAG_DISCARD`).
+  discard : Bool
 }
 
 ///|
@@ -40,6 +49,8 @@ pub(all) struct ProbePackets {
   /// Per stream: "video" or "audio" when the container's stream headers
   /// state it ("" when the index does not look at them).
   codec_types : Array[String]
+  /// The chapters when the container states them.
+  chapters : ProbeChapters?
 }
 
 ///|
@@ -66,6 +77,29 @@ pub fn probe_packets(bytes : Bytes) -> ProbePackets? {
   }
   if at(0, "RIFF") && at(8, "AVI ") {
     return probe_packets_avi(bytes)
+  }
+  // a QuickTime box: `ftyp` (MP4), or `moov`/`mdat`/`wide`/`free`/`skip`
+  // (MOV starts with its first box directly)
+  if bytes.length() >= 8 {
+    let fourcc =
+      (bytes[4].to_int() << 24) |
+      (bytes[5].to_int() << 16) |
+      (bytes[6].to_int() << 8) |
+      bytes[7].to_int()
+    if fourcc == 0x66747970 ||
+      fourcc == 0x6D6F6F76 ||
+      fourcc == 0x6D646174 ||
+      fourcc == 0x77696465 ||
+      fourcc == 0x66726565 ||
+      fourcc == 0x736B6970 {
+      return probe_packets_mov(bytes).map(pair => { ..pair.0, chapters: pair.1 })
+    }
+  }
+  if bytes.length() >= 4 &&
+    bytes[0].to_int() == 0x1A &&
+    bytes[1].to_int() == 0x45 &&
+    bytes[2].to_int() == 0xDF && bytes[3].to_int() == 0xA3 {
+    return probe_packets_mkv(bytes).map(pair => { ..pair.0, chapters: pair.1 })
   }
   if at(0, "OggS") {
     match probe_packets_ogg_flac(bytes) {
@@ -176,7 +210,9 @@ fn probe_packets_avi(bytes : Bytes) -> ProbePackets? {
       pos: pos.to_int64(),
       keyframe: audio || key,
       discard_padding: 0L,
+      skip_samples: 0L,
       strings_metadata: false,
+      discard: false,
     })
     pts[stream] = pts[stream] + duration.to_int64()
   }
@@ -219,6 +255,7 @@ fn probe_packets_avi(bytes : Bytes) -> ProbePackets? {
     bit_rates: [for _ in rates => 0L],
     extradata_sizes: [for _ in rates => 0],
     codec_types: kinds,
+    chapters: None,
   })
 }
 
@@ -231,6 +268,7 @@ fn probe_packets_single(rate : Int32, packets : Array[ProbePacket]) -> ProbePack
     bit_rates: [0L],
     extradata_sizes: [0],
     codec_types: [""],
+    chapters: None,
   }
 }
 
@@ -253,7 +291,9 @@ fn probe_packets_flac(bytes : Bytes) -> ProbePackets? {
       pos: frame.pos,
       keyframe: frame.is_keyframe,
       discard_padding: 0L,
+      skip_samples: 0L,
       strings_metadata: false,
+      discard: false,
     })
   }
   Some(probe_packets_single(track.sample_rate, packets))
@@ -345,7 +385,9 @@ fn probe_packets_wav(bytes : Bytes) -> ProbePackets? {
       pos: (data_at + offset).to_int64(),
       keyframe: true,
       discard_padding: 0L,
+      skip_samples: 0L,
       strings_metadata: false,
+      discard: false,
     })
     offset = offset + size
   }
@@ -376,7 +418,9 @@ fn probe_packets_ogg_flac(bytes : Bytes) -> ProbePackets? {
       pos: frame.pos,
       keyframe: true,
       discard_padding: 0L,
+      skip_samples: 0L,
       strings_metadata: false,
+      discard: false,
     })
   }
   Some(probe_packets_single(track.sample_rate, packets))
@@ -426,9 +470,11 @@ fn probe_packets_ogg_vorbis(bytes : Bytes) -> ProbePackets? {
       pos: packet.pos,
       keyframe: true,
       discard_padding: trim,
+      skip_samples: 0L,
       // the stream's comments reach the demuxer with the header packets,
       // after it has already copied its metadata onto the first packet
       strings_metadata: i == 0 && !track.tags.is_empty(),
+      discard: false,
     })
   }
   let index = probe_packets_single(track.sample_rate, packets)
