@@ -20,7 +20,7 @@ pub fn run() -> Unit raise {
       println("restricted decode-video-frames INPUT.ogv OUTPUT_PREFIX")
       println("restricted h263-decode-frames INPUT.h263 OUTPUT_PREFIX")
       println("restricted h261-decode-frames INPUT.h261 OUTPUT_PREFIX")
-      println("restricted h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE [GOP]]")
+      println("restricted h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE [GOP]] [--motion-search | --motion-range PIXELS] [--loop-filter] [--skip-unchanged] [--bitrate BPS] [--fps NUM[/DEN]]")
       println("restricted wmv-decode-frames INPUT.asf OUTPUT_PREFIX")
       println("restricted mov-decode-frames INPUT.mov OUTPUT_PREFIX")
       println("restricted avi-decode-frames INPUT.avi OUTPUT_PREFIX")
@@ -438,14 +438,74 @@ pub fn run() -> Unit raise {
     [_, "h261-encode", input, width, height, output, ..args] => {
       let w = @string.parse_int(width)
       let h = @string.parse_int(height)
-      let (qscale, gop) = match args[:] {
-        [] => (4, 1)
-        [q] => (@string.parse_int(q), 1)
-        [q, g] => (@string.parse_int(q), @string.parse_int(g))
-        _ => fail("restricted: expected h261-encode INPUT.yuv WIDTH HEIGHT OUTPUT.h261 [QSCALE [GOP]]")
+      let mut qscale = 4
+      let mut gop = 1
+      let mut motion_search = false
+      let mut motion_range = 4
+      let mut filtered = false
+      let mut skip_unchanged = false
+      let mut bitrate = 0
+      let mut fps = 30
+      let mut fps_den = 1
+      let mut positional = 0
+      let mut i = 0
+      let mut motion_seen = false
+      let mut rate_seen = false
+      let mut fps_seen = false
+      while i < args.length() {
+        match args[i] {
+          "--motion-search" => {
+            if motion_seen { fail("restricted: duplicate H.261 motion option") }
+            motion_seen = true
+            motion_search = true
+          }
+          "--motion-range" => {
+            if motion_seen || i + 1 >= args.length() { fail("restricted: invalid H.261 motion range option") }
+            motion_seen = true
+            motion_search = true
+            i += 1
+            motion_range = @string.parse_int(args[i])
+          }
+          "--loop-filter" => {
+            if filtered { fail("restricted: duplicate H.261 loop filter option") }
+            filtered = true
+          }
+          "--skip-unchanged" => {
+            if skip_unchanged { fail("restricted: duplicate H.261 skip option") }
+            skip_unchanged = true
+          }
+          "--bitrate" => {
+            if rate_seen || i + 1 >= args.length() { fail("restricted: invalid H.261 bitrate option") }
+            rate_seen = true
+            i += 1
+            bitrate = @string.parse_int(args[i])
+            if bitrate <= 0 { fail("restricted: H.261 bitrate must be positive") }
+          }
+          "--fps" => {
+            if fps_seen || i + 1 >= args.length() { fail("restricted: invalid H.261 fps option") }
+            fps_seen = true
+            i += 1
+            let parts = args[i].split("/").collect()
+            match parts {
+              [num] => fps = @string.parse_int(num)
+              [num, den] => {
+                fps = @string.parse_int(num)
+                fps_den = @string.parse_int(den)
+              }
+              _ => fail("restricted: H.261 fps must be NUM or NUM/DEN")
+            }
+          }
+          value => {
+            if positional == 0 { qscale = @string.parse_int(value) }
+            else if positional == 1 { gop = @string.parse_int(value) }
+            else { fail("restricted: too many H.261 positional arguments") }
+            positional += 1
+          }
+        }
+        i += 1
       }
       let data = @fs.read_file_to_bytes(input)
-      let (info, packet) = @media.h261_encode_frames(w, h, qscale, data, gop=gop)
+      let (info, packet) = @media.h261_encode_frames(w, h, qscale, data, gop=gop, motion_search=motion_search, motion_range=motion_range, loop_filter=filtered, skip_unchanged=skip_unchanged, bitrate=bitrate, fps=fps, fps_den=fps_den)
       @fs.write_bytes_to_file(output, packet)
       println(info.stringify())
     }

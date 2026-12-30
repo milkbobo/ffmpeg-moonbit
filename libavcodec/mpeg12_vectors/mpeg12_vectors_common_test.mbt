@@ -90,6 +90,9 @@ fn m12v_check(r : M12vRef) -> Unit raise {
   }
   for i in 0..<got.length() {
     let f = got[i]
+    if f.corrupt || f.concealed_macroblocks != 0 {
+      fail("\{label}: valid frame \{i} marked corrupt or concealed \{f.concealed_macroblocks} macroblocks")
+    }
     let hex = m12v_md5(f.data)
     let meta_ok = f.pict_type.to_int() == r.ptype[i] &&
       (if f.interlaced_frame { 1 } else { 0 }) == r.ilace[i] &&

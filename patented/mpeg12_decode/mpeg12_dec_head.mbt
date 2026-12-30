@@ -82,6 +82,13 @@ pub fn M12Ctx::decode_sequence(self : M12Ctx) -> Unit {
   }
   self.width = width
   self.height = height
+  self.video_format = -1
+  self.color_primaries = 2
+  self.color_transfer = 2
+  self.color_matrix = 2
+  self.display_width = 0
+  self.display_height = 0
+  self.display_offsets = []
   // MPEG-1 parameters are set so that MPEG-2 emulates MPEG-1.
   self.progressive_sequence = true
   self.progressive_frame = true
@@ -113,6 +120,66 @@ pub fn M12Ctx::decode_sequence_extension(self : M12Ctx) -> Unit {
   self.frame_rate_ext_num = self.bits(2) + 1
   self.frame_rate_ext_den = self.bits(5) + 1
   self.is_mpeg2 = true
+}
+
+///|
+/// Decode the sequence display extension within its start-code boundaries.
+pub fn M12Ctx::decode_sequence_display_extension(self : M12Ctx) -> Bool {
+  if self.bits_left() < 4 { return false }
+  let video_format = self.bits(3)
+  let has_color = self.bit() == 1
+  let needed = if has_color { 53 } else { 29 }
+  if self.bits_left() < needed { return false }
+  let primaries = if has_color { self.bits(8) } else { 2 }
+  let transfer = if has_color { self.bits(8) } else { 2 }
+  let matrix = if has_color { self.bits(8) } else { 2 }
+  let width = self.bits(14)
+  if self.bit() != 1 { return false }
+  let height = self.bits(14)
+  self.video_format = video_format
+  self.color_primaries = primaries
+  self.color_transfer = transfer
+  self.color_matrix = matrix
+  self.display_width = width
+  self.display_height = height
+  true
+}
+
+///|
+/// Decode picture display offsets in their original sixteenth-pixel units.
+pub fn M12Ctx::decode_picture_display_extension(self : M12Ctx) -> Bool {
+  let count = if self.progressive_sequence {
+    if self.repeat_first_field { if self.top_field_first { 3 } else { 2 } } else { 1 }
+  } else if self.picture_structure == M12_PICT_FRAME {
+    if self.repeat_first_field { 3 } else { 2 }
+  } else { 1 }
+  if self.bits_left() < count * 34 { return false }
+  let offsets : Array[(Int32, Int32)] = []
+  for _ in 0..<count {
+    let x = self.sbits(16)
+    if self.bit() != 1 { return false }
+    let y = self.sbits(16)
+    if self.bit() != 1 { return false }
+    offsets.push((x, y))
+  }
+  if self.picture_structure != M12_PICT_FRAME && self.first_field {
+    let combined = self.display_offsets.copy()
+    for offset in offsets { combined.push(offset) }
+    self.display_offsets = combined
+  } else {
+    self.display_offsets = offsets
+  }
+  true
+}
+
+///|
+fn m12_extension_end(buf : Bytes, start : Int) -> Int {
+  let mut i = start
+  while i + 3 < buf.length() {
+    if buf[i] == b'\x00' && buf[i + 1] == b'\x00' && buf[i + 2] == b'\x01' { return i }
+    i += 1
+  }
+  buf.length()
 }
 
 ///|
@@ -341,6 +408,11 @@ pub fn M12Ctx::picture_repeat(self : M12Ctx) -> Int {
 /// `ff_mpv_frame_start`: take a new current picture and rotate the
 /// references.
 pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
+  self.decoded_mb = Array::make(self.mb_width * self.mb_height, false)
+  self.handled_missing_mb = Array::make(self.mb_width * self.mb_height, false)
+  self.decoded_motion = Array::make(self.mb_width * self.mb_height, None)
+  self.decoded_field_motion = Array::make(self.mb_width * self.mb_height, None)
+  self.picture_had_error = false
   let bw = self.mb_width * 16
   let bh = self.mb_height * 16
   let cxs = self.cxs
@@ -348,6 +420,12 @@ pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
   let cw = bw >> cxs
   let ch = bh >> cys
   let (fr_num, fr_den) = self.frame_rate()
+  let cc = Bytes::from_array(self.pending_cc)
+  self.pending_cc.clear()
+  let afd = self.pending_afd
+  let stereo_3d = self.pending_stereo_3d
+  self.pending_afd = -1
+  self.pending_stereo_3d = ""
   let pic : M12Pic = {
     y: Array::make(bw * bh, 128),
     u: Array::make(cw * ch, 128),
@@ -379,6 +457,18 @@ pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
       level: self.level,
       gop_timecode: self.timecode_frame_start.to_int(),
       aspect_ratio_info: self.aspect_ratio_info,
+      video_format: self.video_format,
+      color_primaries: self.color_primaries,
+      color_transfer: self.color_transfer,
+      color_matrix: self.color_matrix,
+      display_width: self.display_width,
+      display_height: self.display_height,
+      display_offsets: self.display_offsets.copy(),
+      a53_cc: cc,
+      afd,
+      stereo_3d,
+      corrupt: false,
+      concealed_macroblocks: 0,
     },
   }
   self.cur = Some(pic)
@@ -423,6 +513,18 @@ pub fn M12Ctx::dummy_picture(self : M12Ctx, value : Int) -> M12Pic {
       level: self.level,
       gop_timecode: 0,
       aspect_ratio_info: self.aspect_ratio_info,
+      video_format: self.video_format,
+      color_primaries: self.color_primaries,
+      color_transfer: self.color_transfer,
+      color_matrix: self.color_matrix,
+      display_width: self.display_width,
+      display_height: self.display_height,
+      display_offsets: [],
+      a53_cc: b"",
+      afd: -1,
+      stereo_3d: "",
+      corrupt: false,
+      concealed_macroblocks: 0,
     },
   }
 }
@@ -480,9 +582,14 @@ pub fn M12Ctx::slice_end(self : M12Ctx, out : Array[Mpeg12Frame]) -> Bool {
   if !self.inited || self.cur is None {
     return false
   }
-  if self.first_field || self.first_slice {
+  if self.first_slice {
     return false
   }
+  if self.first_field {
+    self.conceal_missing_macroblocks(field_only=self.picture_structure - 1)
+    return false
+  }
+  self.conceal_missing_macroblocks()
   if self.pict_type == 3 || self.low_delay {
     out.push(m12_crop(self.cur.unwrap()))
   } else {
@@ -551,6 +658,10 @@ pub fn M12Ctx::decode_chunks(
           return -1
         }
         if last_code == 0 || last_code == SLICE {
+          if last_code == SLICE && self.first_field && !self.first_slice {
+            self.conceal_missing_macroblocks(field_only=self.picture_structure - 1)
+          }
+          if !self.first_field { self.display_offsets = [] }
           self.postinit()
           self.set_buf(buf)
           self.gpos = pos * 8
@@ -565,17 +676,37 @@ pub fn M12Ctx::decode_chunks(
       // extension_start_code
       self.set_buf(buf)
       self.gpos = pos * 8
+      self.gsize = m12_extension_end(buf, pos) * 8
       match self.bits(4) {
         1 =>
           if last_code == 0 {
             self.decode_sequence_extension()
           }
+        2 =>
+          if last_code == 0 {
+            ignore(self.decode_sequence_display_extension())
+          }
         3 => self.decode_quant_matrix_extension()
+        7 =>
+          if last_code == PICTURE && self.decode_picture_display_extension() {
+            if self.picture_structure != M12_PICT_FRAME && self.first_field {
+              match self.cur {
+                Some(p) => p.meta = { ..p.meta, display_offsets: self.display_offsets.copy() }
+                None => ()
+              }
+            }
+          }
         8 =>
           if last_code == PICTURE {
             ignore(self.decode_picture_coding_extension())
           }
         _ => () // display and other extensions do not affect pixels
+      }
+    } else if sc == 0xB2 {
+      let end = m12_extension_end(buf, pos)
+      self.decode_user_data(buf[pos:end].to_owned())
+      if last_code == SLICE || (last_code == PICTURE && self.first_field) {
+        self.attach_pending_user_data()
       }
     } else if sc == 0xB8 {
       // group_start_code
@@ -652,6 +783,7 @@ pub fn M12Ctx::decode_chunks(
         pos = pos + consumed
       } else {
         self.pending_errors = self.pending_errors + 1
+        self.picture_had_error = true
       }
     }
   }

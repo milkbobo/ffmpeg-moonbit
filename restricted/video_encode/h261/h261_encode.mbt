@@ -9,23 +9,33 @@
 /// Scope: QCIF (176x144) and CIF (352x288), 8-bit yuv420p, I and P pictures.
 /// Each picture has one header and 3 (QCIF) or 12 (CIF) GOBs of 33 macroblocks.
 /// I macroblocks use 8-bit intra DC and run-level AC coefficients. P
-/// macroblocks use zero motion vectors, either inter residual coding (with
-/// CBP) or motion-only macroblocks for a zero residual. There is no motion
-/// estimation, no loop filter, and no B picture or rate control.
+/// macroblocks use optional integer-pixel motion search and inter residual
+/// coding, an optional loop filter, and optional frame-level rate control.
 
 ///|
 /// H.261 encoder session. `encode_frame` emits an I picture at the start of
-/// every GOP (default GOP size 1, so every frame is I) and zero-motion P
-/// pictures in between. It keeps the reconstructed reference picture, matched
+/// every GOP (default GOP size 1, so every frame is I) and P pictures in
+/// between. It keeps the reconstructed reference picture, matched
 /// to the decoder IDCT, for temporal prediction.
 pub struct H261Encoder {
   width : Int
   height : Int
   format : Int // 0 = QCIF, 1 = CIF
   mut quantiser_scale : Int
+  mut rate_target_bits : Int
+  mut rate_bitrate : Int
+  mut rate_qscale : Int
+  mut rate_balance : Int64
   mut temporal_reference : Int
+  mut frame_rate : Int
+  mut frame_rate_den : Int
+  mut temporal_remainder : Int64
   mut gop_size : Int
   mut frames_since_intra : Int
+  mut skip_unchanged : Bool
+  mut motion_search : Bool
+  mut loop_filter : Bool
+  mut motion_range : Int
   ref_y : Array[Int]
   ref_u : Array[Int]
   ref_v : Array[Int]
@@ -47,9 +57,20 @@ pub fn H261Encoder::new(width : Int, height : Int) -> H261Encoder raise {
     height,
     format,
     quantiser_scale: 4,
+    rate_target_bits: 0,
+    rate_bitrate: 0,
+    rate_qscale: 4,
+    rate_balance: 0L,
     temporal_reference: 0,
+    frame_rate: 0,
+    frame_rate_den: 1,
+    temporal_remainder: 0L,
     gop_size: 1,
     frames_since_intra: 0,
+    skip_unchanged: false,
+    motion_search: false,
+    loop_filter: false,
+    motion_range: 4,
     ref_y: Array::make(width * height, 128),
     ref_u: Array::make(cw * ch, 128),
     ref_v: Array::make(cw * ch, 128),
@@ -66,18 +87,154 @@ pub fn H261Encoder::set_quantiser_scale(
     fail("H261Encoder: quantiser_scale must be in 1..=31")
   }
   self.quantiser_scale = qscale
+  self.rate_qscale = qscale
+}
+
+///|
+/// Enable approximate frame-level bitrate control. Frame rate is in whole
+/// frames per second; bitrate is in bits per second. This also sets the input
+/// frame rate used for H.261 temporal references. This does not guarantee
+/// constant bitrate or a maximum packet size.
+pub fn H261Encoder::set_bitrate(self : H261Encoder, bitrate : Int, fps : Int) -> Unit raise {
+  self.set_bitrate_ratio(bitrate, fps, 1)
+}
+
+///|
+/// Enable approximate bitrate control using a rational input frame rate.
+pub fn H261Encoder::set_bitrate_ratio(self : H261Encoder, bitrate : Int, num : Int, den : Int) -> Unit raise {
+  if bitrate < 1 || bitrate > 100_000_000 {
+    fail("H261Encoder: bitrate must be in 1..=100000000")
+  }
+  self.set_frame_rate_ratio(num, den)
+  self.rate_bitrate = bitrate
+  self.rate_target_bits = ((bitrate.to_int64() * den.to_int64() + num.to_int64() / 2L) / num.to_int64()).to_int()
+  if self.rate_target_bits == 0 { self.rate_target_bits = 1 }
+  self.rate_qscale = self.quantiser_scale
+  self.rate_balance = 0L
+}
+
+///|
+/// Set the input frame rate in whole frames per second. Temporal references
+/// use the H.261 30000/1001 Hz clock and wrap after 32 ticks.
+pub fn H261Encoder::set_frame_rate(self : H261Encoder, fps : Int) -> Unit raise {
+  self.set_frame_rate_ratio(fps, 1)
+}
+
+///|
+/// Set an exact rational frame rate between 1 and 30 frames per second.
+/// Numerator and denominator must each be in 1..=1000000.
+pub fn H261Encoder::set_frame_rate_ratio(self : H261Encoder, num : Int, den : Int) -> Unit raise {
+  if num < 1 || num > 1_000_000 || den < 1 || den > 1_000_000 || num < den || num.to_int64() > den.to_int64() * 30L {
+    fail("H261Encoder: frame rate must be between 1 and 30 fps with numerator and denominator in 1..=1000000")
+  }
+  self.frame_rate = num
+  self.frame_rate_den = den
+  self.temporal_remainder = num.to_int64() * 1001L / 2L
+  if self.rate_bitrate > 0 {
+    self.rate_target_bits = ((self.rate_bitrate.to_int64() * den.to_int64() + num.to_int64() / 2L) / num.to_int64()).to_int()
+    if self.rate_target_bits == 0 { self.rate_target_bits = 1 }
+    self.rate_balance = 0L
+  }
+}
+
+///|
+/// Disable bitrate control and return to the configured fixed quantiser.
+pub fn H261Encoder::disable_bitrate_control(self : H261Encoder) -> Unit {
+  self.rate_target_bits = 0
+  self.rate_bitrate = 0
+  self.rate_balance = 0L
 }
 
 ///|
 /// Set the distance between I pictures. Valid values are 1..=1024; the
 /// default 1 emits only I pictures. The next frame after this call is an I
-/// picture, followed by `gop_size - 1` zero-motion P pictures.
+/// picture, followed by `gop_size - 1` P pictures.
 pub fn H261Encoder::set_gop_size(self : H261Encoder, gop_size : Int) -> Unit raise {
   if gop_size < 1 || gop_size > 1024 {
     fail("H261Encoder: gop_size must be in 1..=1024")
   }
   self.gop_size = gop_size
   self.frames_since_intra = 0
+}
+
+///|
+/// Enable skipping P-picture macroblocks whose quantised residual is zero.
+pub fn H261Encoder::set_skip_unchanged(self : H261Encoder, enabled : Bool) -> Unit {
+  self.skip_unchanged = enabled
+}
+
+///|
+/// Enable integer-pixel motion search for P pictures.
+pub fn H261Encoder::set_motion_search(self : H261Encoder, enabled : Bool) -> Unit {
+  self.motion_search = enabled
+}
+
+///|
+/// Enable H.261 loop filtering for predicted macroblocks.
+pub fn H261Encoder::set_loop_filter(self : H261Encoder, enabled : Bool) -> Unit {
+  self.loop_filter = enabled
+}
+
+///|
+/// Set the maximum integer-pixel displacement searched in each direction.
+pub fn H261Encoder::set_motion_range(self : H261Encoder, range : Int) -> Unit raise {
+  if range < 1 || range > 15 {
+    fail("H261Encoder: motion range must be in 1..=15")
+  }
+  self.motion_range = range
+}
+
+///|
+fn h261e_find_motion(
+  current : Bytes, reference : Array[Int], width : Int, height : Int,
+  x0 : Int, y0 : Int, range : Int,
+) -> (Int, Int) {
+  let mut best = 2147483647
+  let mut best_x = 0
+  let mut best_y = 0
+  let offsets = [0]
+  for distance in 1..=range {
+    offsets.push(-distance)
+    offsets.push(distance)
+  }
+  for dy in offsets {
+    for dx in offsets {
+      if x0 + dx >= 0 && y0 + dy >= 0 &&
+        x0 + dx + 16 <= width && y0 + dy + 16 <= height {
+        let mut sad = if dx == 0 && dy == 0 { 0 } else { 64 }
+        for y in 0..<16 {
+          for x in 0..<16 {
+            let delta = current[(y0 + y) * width + x0 + x].to_int() -
+              reference[(y0 + dy + y) * width + x0 + dx + x]
+            sad += if delta < 0 { -delta } else { delta }
+          }
+          if sad >= best {
+            break
+          }
+        }
+        if sad < best {
+          best = sad
+          best_x = dx
+          best_y = dy
+        }
+      }
+    }
+  }
+  (best_x, best_y)
+}
+
+///|
+fn h261e_write_motion(w : H261eWriter, value : Int, previous : Int) -> Unit {
+  let codes = [1, 1, 1, 1, 3, 5, 4, 3, 11, 10, 9, 17, 16, 15, 14, 13, 12]
+  let lengths = [1, 2, 3, 4, 6, 7, 7, 7, 9, 9, 9, 10, 10, 10, 10, 10, 10]
+  let mut diff = value - previous
+  if diff > 15 { diff -= 32 }
+  if diff <= -16 { diff += 32 }
+  let magnitude = if diff < 0 { -diff } else { diff }
+  w.write(codes[magnitude], lengths[magnitude])
+  if magnitude != 0 {
+    w.write(if diff < 0 { 1 } else { 0 }, 1)
+  }
 }
 
 ///|
@@ -446,6 +603,29 @@ fn h261e_write_inter_block(
 }
 
 ///|
+fn h261e_loop_filter(plane : Array[Int], off : Int, stride : Int) -> Unit {
+  let temp : Array[Int] = Array::make(64, 0)
+  for x in 0..<8 {
+    temp[x] = 4 * plane[off + x]
+    temp[x + 56] = 4 * plane[off + 7 * stride + x]
+  }
+  for y in 1..<7 {
+    for x in 0..<8 {
+      let p = off + y * stride + x
+      temp[y * 8 + x] = plane[p - stride] + 2 * plane[p] + plane[p + stride]
+    }
+  }
+  for y in 0..<8 {
+    plane[off + y * stride] = (temp[y * 8] + 2) >> 2
+    plane[off + y * stride + 7] = (temp[y * 8 + 7] + 2) >> 2
+    for x in 1..<7 {
+      let p = y * 8 + x
+      plane[off + y * stride + x] = (temp[p - 1] + 2 * temp[p] + temp[p + 1] + 8) >> 4
+    }
+  }
+}
+
+///|
 fn h261e_inter_mb(
   w : H261eWriter,
   y : Bytes,
@@ -459,19 +639,69 @@ fn h261e_inter_mb(
   ref_y : Array[Int],
   ref_u : Array[Int],
   ref_v : Array[Int],
-) -> Unit {
+  old_y : Array[Int],
+  old_u : Array[Int],
+  old_v : Array[Int],
+  pred_y : Array[Int],
+  pred_u : Array[Int],
+  pred_v : Array[Int],
+  predictor : Array[Int],
+  motion_search : Bool,
+  motion_range : Int,
+  row_start : Bool,
+  skipped : Int,
+  skip_unchanged : Bool,
+  loop_filter : Bool,
+) -> Bool {
   let cw = width / 2
   let lx = mb_x * 16
   let ly = mb_y * 16
   let cx = mb_x * 8
   let cy = mb_y * 8
+  let (dx, dy) = if motion_search {
+    h261e_find_motion(y, old_y, width, height, lx, ly, motion_range)
+  } else {
+    (0, 0)
+  }
+  let moving = dx != 0 || dy != 0
+  if row_start || skipped != 0 {
+    predictor[0] = 0
+    predictor[1] = 0
+  }
+  if moving {
+    let chroma_x = if dx < 0 { -((-dx) / 2) } else { dx / 2 }
+    let chroma_y = if dy < 0 { -((-dy) / 2) } else { dy / 2 }
+    for yy in 0..<16 {
+      for xx in 0..<16 {
+        let pos = (ly + yy) * width + lx + xx
+        pred_y[pos] = old_y[(ly + dy + yy) * width + lx + dx + xx]
+      }
+    }
+    for yy in 0..<8 {
+      for xx in 0..<8 {
+        let pos = (cy + yy) * cw + cx + xx
+        let source = (cy + chroma_y + yy) * cw + cx + chroma_x + xx
+        pred_u[pos] = old_u[source]
+        pred_v[pos] = old_v[source]
+      }
+    }
+  }
+  if loop_filter {
+    let yoff = ly * width + lx
+    h261e_loop_filter(pred_y, yoff, width)
+    h261e_loop_filter(pred_y, yoff + 8, width)
+    h261e_loop_filter(pred_y, yoff + 8 * width, width)
+    h261e_loop_filter(pred_y, yoff + 8 * width + 8, width)
+    h261e_loop_filter(pred_u, cy * cw + cx, cw)
+    h261e_loop_filter(pred_v, cy * cw + cx, cw)
+  }
   let blocks : Array[H261eInterBlock] = [
-    h261e_quantise_inter_block(y, width, lx, ly, ref_y, qscale),
-    h261e_quantise_inter_block(y, width, lx + 8, ly, ref_y, qscale),
-    h261e_quantise_inter_block(y, width, lx, ly + 8, ref_y, qscale),
-    h261e_quantise_inter_block(y, width, lx + 8, ly + 8, ref_y, qscale),
-    h261e_quantise_inter_block(u, cw, cx, cy, ref_u, qscale),
-    h261e_quantise_inter_block(v, cw, cx, cy, ref_v, qscale),
+    h261e_quantise_inter_block(y, width, lx, ly, pred_y, qscale),
+    h261e_quantise_inter_block(y, width, lx + 8, ly, pred_y, qscale),
+    h261e_quantise_inter_block(y, width, lx, ly + 8, pred_y, qscale),
+    h261e_quantise_inter_block(y, width, lx + 8, ly + 8, pred_y, qscale),
+    h261e_quantise_inter_block(u, cw, cx, cy, pred_u, qscale),
+    h261e_quantise_inter_block(v, cw, cx, cy, pred_v, qscale),
   ]
   let mut cbp = 0
   for b in blocks {
@@ -480,19 +710,72 @@ fn h261e_inter_mb(
       cbp = cbp | 1
     }
   }
-  // MBA increment of 1.
-  w.write(1, 1)
+  if cbp == 0 && skip_unchanged && !moving {
+    let mut same = true
+    if loop_filter {
+      for yy in 0..<16 {
+        for xx in 0..<16 {
+          let pos = (ly + yy) * width + lx + xx
+          if pred_y[pos] != old_y[pos] { same = false }
+        }
+      }
+      for yy in 0..<8 {
+        for xx in 0..<8 {
+          let pos = (cy + yy) * cw + cx + xx
+          if pred_u[pos] != old_u[pos] || pred_v[pos] != old_v[pos] { same = false }
+        }
+      }
+    }
+    if same {
+      predictor[0] = 0
+      predictor[1] = 0
+      return false
+    }
+  }
+  let mba_code = [
+    1, 3, 2, 3, 2, 3, 2, 7, 6, 11, 10, 9, 8, 7, 6, 23, 22, 21,
+    20, 19, 18, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24,
+  ]
+  let mba_bits = [
+    1, 3, 3, 4, 4, 5, 5, 7, 7, 8, 8, 8, 8, 8, 8, 10, 10, 10,
+    10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+  ]
+  w.write(mba_code[skipped], mba_bits[skipped])
+  if moving || loop_filter {
+    for yy in 0..<16 {
+      for xx in 0..<16 {
+        let pos = (ly + yy) * width + lx + xx
+        ref_y[pos] = pred_y[pos]
+      }
+    }
+    for yy in 0..<8 {
+      for xx in 0..<8 {
+        let pos = (cy + yy) * cw + cx + xx
+        ref_u[pos] = pred_u[pos]
+        ref_v[pos] = pred_v[pos]
+      }
+    }
+  }
   if cbp == 0 {
-    // MTYPE symbol 4: inter + 16x16 motion vectors, no CBP, no loop filter.
-    // The decoder treats this as a motion-only macroblock; two zero MVDs
-    // (`1` each) copy the reference block unchanged.
-    w.write(1, h261e_mtype_bits[4])
-    w.write(1, 1) // horizontal MVD = 0
-    w.write(1, 1) // vertical MVD = 0
+    // Symbols 4 and 7 carry motion without CBP, with optional filtering.
+    w.write(1, h261e_mtype_bits[if loop_filter { 7 } else { 4 }])
+    h261e_write_motion(w, dx, predictor[0])
+    h261e_write_motion(w, dy, predictor[1])
+    predictor[0] = dx
+    predictor[1] = dy
   } else {
-    // MTYPE symbol 2: inter + CBP present, no motion-vector data (the decoder
-    // zeroes the motion vector when MC is absent).
-    w.write(1, h261e_mtype_bits[2])
+    // Symbols 5 and 8 carry motion and CBP; symbol 2 uses zero motion.
+    if moving || loop_filter {
+      w.write(1, h261e_mtype_bits[if loop_filter { 8 } else { 5 }])
+      h261e_write_motion(w, dx, predictor[0])
+      h261e_write_motion(w, dy, predictor[1])
+      predictor[0] = dx
+      predictor[1] = dy
+    } else {
+      w.write(1, h261e_mtype_bits[2])
+      predictor[0] = 0
+      predictor[1] = 0
+    }
     let idx = (cbp - 1) * 2
     w.write(h261e_cbp_tab[idx], h261e_cbp_tab[idx + 1])
     for b in blocks {
@@ -512,14 +795,14 @@ fn h261e_inter_mb(
       }
     }
   }
-  ignore(height)
+  true
 }
 
 ///|
 /// Encode one 8-bit yuv420p frame as an H.261 picture. `y` has
 /// `width * height` bytes; `u` and `v` each have
 /// `(width / 2) * (height / 2)` bytes. The picture is I when the GOP requires
-/// an intra refresh (or `gop_size == 1`), otherwise a zero-motion P picture
+/// an intra refresh (or `gop_size == 1`), otherwise a P picture
 /// predicted from the reconstructed previous frame. The returned bytes are one
 /// picture and can be concatenated with later `encode_frame` results into a
 /// raw `.h261` elementary stream.
@@ -537,7 +820,14 @@ pub fn H261Encoder::encode_frame(
     fail("H261Encoder: plane size does not match QCIF/CIF 8-bit yuv420p")
   }
   let intra = self.gop_size == 1 || self.frames_since_intra == 0
-  let qscale = self.quantiser_scale
+  let qscale = if self.rate_target_bits > 0 { self.rate_qscale } else { self.quantiser_scale }
+  let search = (self.motion_search || self.loop_filter) && !intra
+  let old_y = if search { self.ref_y.copy() } else { self.ref_y }
+  let old_u = if search { self.ref_u.copy() } else { self.ref_u }
+  let old_v = if search { self.ref_v.copy() } else { self.ref_v }
+  let pred_y = if search { old_y.copy() } else { old_y }
+  let pred_u = if search { old_u.copy() } else { old_u }
+  let pred_v = if search { old_v.copy() } else { old_v }
   let w = H261eWriter::new()
   w.write(0x10, 20) // picture start code
   w.write(self.temporal_reference, 5)
@@ -563,6 +853,8 @@ pub fn H261Encoder::encode_frame(
     w.write(gob_number, 4)
     w.write(qscale, 5)
     w.write(0, 1) // no GEI
+    let mut skipped = 0
+    let predictor = [0, 0]
     for m in 0..<33 {
       let local_row = m / 11
       let local_col = m % 11
@@ -574,10 +866,17 @@ pub fn H261Encoder::encode_frame(
           self.ref_y, self.ref_u, self.ref_v,
         )
       } else {
-        h261e_inter_mb(
+        if h261e_inter_mb(
           w, y, u, v, self.width, self.height, mb_x, mb_y, qscale,
           self.ref_y, self.ref_u, self.ref_v,
-        )
+          old_y, old_u, old_v, pred_y, pred_u, pred_v,
+          predictor, self.motion_search, self.motion_range, local_col == 0,
+          skipped, self.skip_unchanged, self.loop_filter,
+        ) {
+          skipped = 0
+        } else {
+          skipped += 1
+        }
       }
     }
   }
@@ -589,6 +888,29 @@ pub fn H261Encoder::encode_frame(
       self.frames_since_intra = 0
     }
   }
-  self.temporal_reference = (self.temporal_reference + 1) & 0x1F
-  w.finish()
+  if self.frame_rate == 0 {
+    self.temporal_reference = (self.temporal_reference + 1) & 0x1F
+  } else {
+    let denominator = self.frame_rate.to_int64() * 1001L
+    let elapsed = self.temporal_remainder + 30000L * self.frame_rate_den.to_int64()
+    self.temporal_reference = (self.temporal_reference + (elapsed / denominator).to_int()) & 0x1F
+    self.temporal_remainder = elapsed % denominator
+  }
+  let packet = w.finish()
+  if self.rate_target_bits > 0 {
+    let target = self.rate_target_bits.to_int64()
+    let actual = packet.length().to_int64() * 8L
+    let limit = target * 8L
+    let balance = self.rate_balance + actual - target
+    self.rate_balance = if balance > limit { limit } else if balance < -limit { -limit } else { balance }
+    let pressure = actual + self.rate_balance / 4L
+    if pressure > target * 3L / 2L {
+      self.rate_qscale = if qscale + 2 > 31 { 31 } else { qscale + 2 }
+    } else if pressure > target * 11L / 10L {
+      self.rate_qscale = if qscale < 31 { qscale + 1 } else { 31 }
+    } else if pressure < target * 3L / 4L {
+      self.rate_qscale = if qscale > 1 { qscale - 1 } else { 1 }
+    }
+  }
+  packet
 }

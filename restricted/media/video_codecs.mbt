@@ -164,8 +164,12 @@ fn h261_decode_all(data : Bytes) -> Array[@h261.H261Frame] raise {
 ///|
 /// Encode packed 8-bit yuv420p frames as raw H.261 pictures (QCIF 176x144 or
 /// CIF 352x288). `qscale` is the 1..=31 GQUANT value. `gop` (default 1)
-/// selects the I-picture interval; frames between I pictures are zero-motion P
-/// pictures predicted from the reconstructed previous frame. Returns the
+/// selects the I-picture interval. Optional motion search selects integer-pixel
+/// prediction for P pictures; `loop_filter` filters their predictions and
+/// `skip_unchanged` omits macroblocks that reconstruct as their previous reference.
+/// A positive `bitrate` enables approximate frame-level control; `fps` and
+/// `fps_den` specify the input frame rate used for temporal references.
+/// Returns the
 /// summary (`format`, `width`, `height`, `pixel_format`, `picture_type`,
 /// `frame_count`, `qscale`, `gop`) and the concatenated elementary-stream
 /// packets.
@@ -175,10 +179,22 @@ pub fn h261_encode_frames(
   qscale : Int,
   data : Bytes,
   gop~ : Int = 1,
+  motion_search~ : Bool = false,
+  motion_range~ : Int = 4,
+  loop_filter~ : Bool = false,
+  skip_unchanged~ : Bool = false,
+  bitrate~ : Int = 0,
+  fps~ : Int = 30,
+  fps_den~ : Int = 1,
 ) -> (Json, Bytes) raise {
   let enc = @h261enc.H261Encoder::new(width, height)
   enc.set_quantiser_scale(qscale)
   enc.set_gop_size(gop)
+  enc.set_motion_search(motion_search)
+  enc.set_motion_range(motion_range)
+  enc.set_loop_filter(loop_filter)
+  enc.set_skip_unchanged(skip_unchanged)
+  if bitrate != 0 { enc.set_bitrate_ratio(bitrate, fps, fps_den) } else { enc.set_frame_rate_ratio(fps, fps_den) }
   let ysize = width * height
   let csize = (width / 2) * (height / 2)
   let fsize = ysize + csize * 2

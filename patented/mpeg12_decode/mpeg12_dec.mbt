@@ -11,9 +11,9 @@
 /// <michaelni@gmx.at>. This port keeps the same license.
 ///
 /// Scope: 8-bit 4:2:0, 4:2:2 and 4:4:4, frame and field pictures, I/P/B
-/// pictures with frame, field, 16x8 and dual-prime motion. Not ported from
-/// upstream: error concealment (`error_resilience.c`), the A.53 / SCTE-20 /
-/// DVD closed-caption, AFD and stereo-3D side data, slice threading, hardware
+/// pictures with frame, field, 16x8 and dual-prime motion. Basic damaged or
+/// missing macroblock concealment is provided. Not ported from upstream:
+/// full error-resilience heuristics, slice threading, hardware
 /// acceleration, `lowres`, and the `VCR2` / `BW10` / `SLIF` codec tags.
 ///
 /// Implementation notes:
@@ -59,6 +59,27 @@ pub struct Mpeg12Frame {
   gop_timecode : Int32
   /// The 4-bit aspect_ratio_information code of the sequence header.
   aspect_ratio_info : Int32
+  /// Sequence display extension values. A video format of -1 or zero display
+  /// dimensions means the extension was absent. Colour value 2 is unspecified.
+  video_format : Int32
+  color_primaries : Int32
+  color_transfer : Int32
+  color_matrix : Int32
+  display_width : Int32
+  display_height : Int32
+  /// Picture display offsets in signed sixteenth-pixel units, in field order.
+  display_offsets : Array[(Int32, Int32)]
+  /// Raw A/53-compatible caption triplets for this picture.
+  a53_cc : Bytes
+  /// Active-format description, or -1 when absent from this picture.
+  afd : Int32
+  /// Empty when absent; otherwise 2d, side_by_side, top_bottom or
+  /// side_by_side_quincunx.
+  stereo_3d : String
+  /// True when the picture has damaged or missing macroblocks/slices.
+  corrupt : Bool
+  /// Number of missing macroblocks filled by the concealment pass.
+  concealed_macroblocks : Int32
 }
 
 ///|
@@ -71,7 +92,7 @@ pub(all) struct M12Pic {
   cstride : Int32
   /// A stand-in for a missing reference picture.
   dummy : Bool
-  meta : Mpeg12Frame
+  mut meta : Mpeg12Frame
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +247,17 @@ pub struct M12Ctx {
   mut frame_rate_ext_den : Int
   mut profile : Int
   mut level : Int
+  mut video_format : Int
+  mut color_primaries : Int
+  mut color_transfer : Int
+  mut color_matrix : Int
+  mut display_width : Int
+  mut display_height : Int
+  mut display_offsets : Array[(Int32, Int32)]
+  pending_cc : Array[Byte]
+  mut cc_format : Int
+  mut pending_afd : Int
+  mut pending_stereo_3d : String
   // reference pictures
   mut cur : M12Pic?
   mut last : M12Pic?
@@ -257,6 +289,12 @@ pub struct M12Ctx {
   idct_tmp : Array[Int32]
   /// Slices dropped by the packet being decoded.
   mut pending_errors : Int
+  mut decoded_mb : Array[Bool]
+  mut handled_missing_mb : Array[Bool]
+  mut decoded_motion : Array[M12ConcealMotion?]
+  mut decoded_field_motion : Array[M12FieldConcealMotion?]
+  mut picture_had_error : Bool
+  mut conceal_errors : Bool
 }
 
 ///|
@@ -265,10 +303,9 @@ pub struct M12Ctx {
 /// and P pictures come out one picture late unless the sequence sets
 /// low_delay, so call `flush` after the last packet.
 ///
-/// Damaged slices are dropped as upstream does, but upstream then conceals
-/// the damage (`error_resilience.c`), which is not ported: a damaged picture
-/// keeps whatever was decoded before the error. `error_count` tells how many
-/// slices were dropped.
+/// Damaged slices are dropped and missing macroblocks are concealed using
+/// reference pictures or neighboring intra blocks. This is a basic concealment
+/// strategy, not a port of all upstream error-resilience heuristics.
 pub struct Mpeg12Decoder {
   priv c : M12Ctx
   priv mut errors : Int
@@ -284,6 +321,13 @@ pub fn Mpeg12Decoder::new() -> Mpeg12Decoder {
 /// The number of slices dropped so far because their data was invalid.
 pub fn Mpeg12Decoder::error_count(self : Mpeg12Decoder) -> Int {
   self.errors
+}
+
+///|
+/// Enable or disable basic concealment of missing macroblocks (default on).
+/// Corrupt-picture metadata is still reported when concealment is disabled.
+pub fn Mpeg12Decoder::set_error_concealment(self : Mpeg12Decoder, enabled : Bool) -> Unit {
+  self.c.conceal_errors = enabled
 }
 
 ///|
@@ -351,6 +395,16 @@ pub fn Mpeg12Decoder::reset(self : Mpeg12Decoder) -> Unit {
   c.next = None
   c.first_field = false
   c.pict_type = 0
+  c.display_offsets = []
+  c.pending_cc.clear()
+  c.cc_format = 0
+  c.pending_afd = -1
+  c.pending_stereo_3d = ""
+  c.decoded_mb = []
+  c.handled_missing_mb = []
+  c.decoded_motion = []
+  c.decoded_field_motion = []
+  c.picture_had_error = false
 }
 
 ///|
@@ -422,6 +476,17 @@ pub fn m12_ctx_new() -> M12Ctx {
     frame_rate_ext_den: 1,
     profile: 0,
     level: 0,
+    video_format: -1,
+    color_primaries: 2,
+    color_transfer: 2,
+    color_matrix: 2,
+    display_width: 0,
+    display_height: 0,
+    display_offsets: [],
+    pending_cc: [],
+    cc_format: 0,
+    pending_afd: -1,
+    pending_stereo_3d: "",
     cur: None,
     last: None,
     next: None,
@@ -447,6 +512,12 @@ pub fn m12_ctx_new() -> M12Ctx {
     mb_type_buf: [],
     idct_tmp: Array::makei(64, fn(_k : Int) { 0 }),
     pending_errors: 0,
+    decoded_mb: [],
+    handled_missing_mb: [],
+    decoded_motion: [],
+    decoded_field_motion: [],
+    picture_had_error: false,
+    conceal_errors: true,
   }
 }
 

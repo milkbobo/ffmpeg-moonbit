@@ -76,6 +76,19 @@ test "video codecs: batch frame decoders reject empty and malformed streams" {
 }
 
 ///|
+test "video codecs: H.261 skipped filtered macroblocks preserve decoded frames" {
+  let fsize = 176 * 144 * 3 / 2
+  let raw = Bytes::make(fsize * 3, b'\x80')
+  let (_, normal) = h261_encode_frames(176, 144, 4, raw, gop=3, loop_filter=true)
+  let (_, skipped) = h261_encode_frames(176, 144, 4, raw, gop=3, loop_filter=true, skip_unchanged=true)
+  assert_true(skipped.length() < normal.length())
+  let (_, expected) = h261_decode_frames(normal)
+  let (_, actual) = h261_decode_frames(skipped)
+  assert_eq(actual.length(), 3)
+  for i in 0..<3 { assert_eq(actual[i], expected[i]) }
+}
+
+///|
 test "video codecs: H.261 facade encodes and decodes QCIF frames" {
   let ysize = 176 * 144
   let csize = 88 * 72

@@ -314,6 +314,373 @@ test "h261 P frame zero residual uses motion-only macroblocks" {
 }
 
 ///|
+test "h261 skipped macroblocks preserve reconstructed frames" {
+  let ordinary = H261Encoder::new(176, 144)
+  let compact = H261Encoder::new(176, 144)
+  ordinary.set_gop_size(3)
+  compact.set_gop_size(3)
+  compact.set_skip_unchanged(true)
+  let ordinary_decoder = @h261.H261Decoder::new()
+  let compact_decoder = @h261.H261Decoder::new()
+  let (y, u, v) = h261e_test_gen(176, 144, 0)
+  for frame in 0..<3 {
+    let a = ordinary.encode_frame(y, u, v)
+    let b = compact.encode_frame(y, u, v)
+    let da = ordinary_decoder.decode(a)
+    let db = compact_decoder.decode(b)
+    assert_eq(da.length(), 1)
+    assert_eq(db.length(), 1)
+    assert_eq(h261e_test_md5(da[0].data), h261e_test_md5(db[0].data))
+    if frame > 0 {
+      assert_true(b.length() < a.length())
+    }
+  }
+  assert_eq(compact_decoder.error_count(), 0)
+}
+
+///|
+test "h261 motion search finds odd pixel shifts" {
+  let width = 48
+  let height = 48
+  let reference = Array::makei(width * height, i => {
+    let x = i % width
+    let y = i / width
+    (x * 73 + y * 41 + x * y * 11) % 251
+  })
+  for (dx, dy) in [(-3, -1), (-1, 3), (1, -3), (3, 1)] {
+    let current = Array::make(width * height, b'\x00')
+    for y in 0..<16 {
+      for x in 0..<16 {
+        current[(16 + y) * width + 16 + x] =
+          reference[(16 + dy + y) * width + 16 + dx + x].to_byte()
+      }
+    }
+    assert_eq(
+      h261e_find_motion(Bytes::from_array(current), reference, width, height, 16, 16, 4),
+      (dx, dy),
+    )
+  }
+}
+
+///|
+test "h261 motion search finds wide pixel shifts" {
+  let width = 48
+  let reference = Array::makei(width * width, i => {
+    let x = i % width
+    let y = i / width
+    (x * 73 + y * 41 + x * y * 11) % 251
+  })
+  for (dx, dy) in [(-15, -14), (-14, 15), (15, -14), (14, 15)] {
+    let current = Array::make(width * width, b'\x00')
+    for y in 0..<16 {
+      for x in 0..<16 {
+        current[(16 + y) * width + 16 + x] =
+          reference[(16 + dy + y) * width + 16 + dx + x].to_byte()
+      }
+    }
+    assert_eq(
+      h261e_find_motion(Bytes::from_array(current), reference, width, width, 16, 16, 15),
+      (dx, dy),
+    )
+  }
+}
+
+///|
+test "h261 wide motion frames match FFmpeg" {
+  let width = 176
+  let height = 144
+  let encoder = H261Encoder::new(width, height)
+  encoder.set_gop_size(8)
+  encoder.set_motion_search(true)
+  encoder.set_motion_range(15)
+  let decoder = @h261.H261Decoder::new()
+  let (base_y, base_u, base_v) = h261e_test_gen(width, height, 0)
+  // FFmpeg N-92722-gf22fcd4483, decoded as yuv420p.
+  let expected = [
+    "522cda28503b26e2852c6559d78d8ea0",
+    "6a1d329986a1a784a9484940f846dd22",
+    "bd9264c59d7f9bb1c3fc52e457a7d441",
+    "4e784abc8c87e29e852a5dc5b9a44cad",
+  ]
+  for frame in 0..<4 {
+    let planes : Array[Bytes] = []
+    for (source, w, h) in [(base_y, width, height), (base_u, width / 2, height / 2), (base_v, width / 2, height / 2)] {
+      let mb_width = if w == width { 16 } else { 8 }
+      let pixels : Array[Byte] = []
+      for y in 0..<h {
+        for x in 0..<w {
+          let luma_shift = if frame == 0 {
+            0
+          } else if (x / mb_width + frame) % 2 == 0 {
+            14
+          } else {
+            -14
+          }
+          let shift = if w == width { luma_shift } else { luma_shift / 2 }
+          let xx = (x + shift).clamp(min=0, max=w - 1)
+          pixels.push(source[y * w + xx])
+        }
+      }
+      planes.push(Bytes::from_array(pixels))
+    }
+    let packet = encoder.encode_frame(planes[0], planes[1], planes[2])
+    let frames = decoder.decode(packet)
+    assert_eq(frames.length(), 1)
+    assert_eq(h261e_test_md5(frames[0].data), expected[frame])
+  }
+  assert_eq(decoder.error_count(), 0)
+}
+
+///|
+test "h261 odd motion agrees with FFmpeg" {
+  let width = 176
+  let height = 144
+  let encoder = H261Encoder::new(width, height)
+  encoder.set_gop_size(8)
+  encoder.set_motion_search(true)
+  let decoder = @h261.H261Decoder::new()
+  let (base_y, base_u, base_v) = h261e_test_gen(width, height, 0)
+  // FFmpeg N-92722-gf22fcd4483, yuv420p frames.
+  let expected = [
+    "522cda28503b26e2852c6559d78d8ea0",
+    "1e174fd967150eaa4292fe9dffc7cc2d",
+    "0bb634758641d6ec5df69fc9ce859cd2",
+    "a8f2183fc21059be8fe817ce5b0a644e",
+    "55b000424941b8bc73fc8c552a409749",
+  ]
+  for frame, (dx, dy) in [(0, 0), (1, -3), (-3, 1), (3, 3), (-1, -1)] {
+    let planes : Array[Bytes] = []
+    for (source, w, h) in [(base_y, width, height), (base_u, width / 2, height / 2), (base_v, width / 2, height / 2)] {
+      let sx = if w == width { dx } else if dx < 0 { -((-dx) / 2) } else { dx / 2 }
+      let sy = if w == width { dy } else if dy < 0 { -((-dy) / 2) } else { dy / 2 }
+      let pixels : Array[Byte] = []
+      for y in 0..<h {
+        for x in 0..<w {
+          let xx = (x + sx).clamp(min=0, max=w - 1)
+          let yy = (y + sy).clamp(min=0, max=h - 1)
+          pixels.push(source[yy * w + xx])
+        }
+      }
+      planes.push(Bytes::from_array(pixels))
+    }
+    let packet = encoder.encode_frame(planes[0], planes[1], planes[2])
+    let frames = decoder.decode(packet)
+    assert_eq(frames.length(), 1)
+    assert_eq(h261e_test_md5(frames[0].data), expected[frame])
+  }
+  assert_eq(decoder.error_count(), 0)
+}
+
+///|
+test "h261 motion search reconstructs consecutive moving frames" {
+  let width = 176
+  let height = 144
+  let enc = H261Encoder::new(width, height)
+  enc.set_gop_size(8)
+  enc.set_motion_search(true)
+  enc.set_skip_unchanged(true)
+  let baseline = H261Encoder::new(width, height)
+  baseline.set_gop_size(8)
+  baseline.set_skip_unchanged(true)
+  let mut motion_bytes = 0
+  let mut baseline_bytes = 0
+  let decoder = @h261.H261Decoder::new()
+  let (base_y, base_u, base_v) = h261e_test_gen(width, height, 0)
+  // FFmpeg N-92722-gf22fcd4483 decodes the same input with motion search.
+  let expected = [
+    "522cda28503b26e2852c6559d78d8ea0",
+    "fd7975a29105aeb8bc28c2a2dd7d6812",
+    "695619a83e17b691ddc9faa27b6ef4c0",
+    "e354d89db1ee46429749c5ebc1d8170a",
+  ]
+  for frame in 0..<4 {
+    let planes : Array[Bytes] = []
+    for (source, w, h) in [(base_y, width, height), (base_u, width / 2, height / 2), (base_v, width / 2, height / 2)] {
+      let shift = if w == width { frame * 2 } else { frame }
+      let pixels : Array[Byte] = []
+      for row in 0..<h {
+        for col in 0..<w {
+          let x = if col < shift { 0 } else { col - shift }
+          let value = source[row * w + x].to_int()
+          pixels.push(
+            if frame > 1 && (col + row * 3) % 37 == 0 && value < 246 {
+              (value + 9).to_byte()
+            } else {
+              value.to_byte()
+            },
+          )
+        }
+      }
+      planes.push(Bytes::from_array(pixels))
+    }
+    let packet = enc.encode_frame(planes[0], planes[1], planes[2])
+    let baseline_packet = baseline.encode_frame(planes[0], planes[1], planes[2])
+    if frame > 0 {
+      motion_bytes += packet.length()
+      baseline_bytes += baseline_packet.length()
+    }
+    let decoded = decoder.decode(packet)
+    assert_eq(decoded.length(), 1)
+    assert_eq(h261e_test_md5(decoded[0].data), expected[frame])
+    let (y, u, v) = h261e_test_split_planes(decoded[0].data, width, height)
+    for i in 0..<y.length() { assert_eq(y[i].to_int(), enc.ref_y[i]) }
+    for i in 0..<u.length() { assert_eq(u[i].to_int(), enc.ref_u[i]) }
+    for i in 0..<v.length() { assert_eq(v[i].to_int(), enc.ref_v[i]) }
+  }
+  assert_eq(decoder.error_count(), 0)
+  assert_true(motion_bytes < baseline_bytes)
+}
+
+///|
+test "h261 loop filter reconstructs consecutive moving frames" {
+  let width = 176
+  let height = 144
+  let enc = H261Encoder::new(width, height)
+  enc.set_gop_size(8)
+  enc.set_motion_search(true)
+  enc.set_loop_filter(true)
+  enc.set_skip_unchanged(true)
+  let decoder = @h261.H261Decoder::new()
+  let (base_y, base_u, base_v) = h261e_test_gen(width, height, 0)
+  // FFmpeg N-92722-gf22fcd4483 decodes the same input with motion search.
+  let expected = [
+    "522cda28503b26e2852c6559d78d8ea0",
+    "ef4db082a88a34c84a0741902019ed4b",
+    "3e5819bfa424c561ad25571c898d6352",
+    "acfd202d56d52f22de942af44854863f",
+  ]
+  for frame in 0..<4 {
+    let planes : Array[Bytes] = []
+    for (source, w, h) in [(base_y, width, height), (base_u, width / 2, height / 2), (base_v, width / 2, height / 2)] {
+      let shift = if w == width { frame * 2 } else { frame }
+      let pixels : Array[Byte] = []
+      for row in 0..<h {
+        for col in 0..<w {
+          let x = if col < shift { 0 } else { col - shift }
+          let value = source[row * w + x].to_int()
+          pixels.push(
+            if frame > 1 && (col + row * 3) % 37 == 0 && value < 246 {
+              (value + 9).to_byte()
+            } else {
+              value.to_byte()
+            },
+          )
+        }
+      }
+      planes.push(Bytes::from_array(pixels))
+    }
+    let packet = enc.encode_frame(planes[0], planes[1], planes[2])
+    let decoded = decoder.decode(packet)
+    assert_eq(decoded.length(), 1)
+    assert_eq(h261e_test_md5(decoded[0].data), expected[frame])
+    let (y, u, v) = h261e_test_split_planes(decoded[0].data, width, height)
+    for i in 0..<y.length() { assert_eq(y[i].to_int(), enc.ref_y[i]) }
+    for i in 0..<u.length() { assert_eq(u[i].to_int(), enc.ref_u[i]) }
+    for i in 0..<v.length() { assert_eq(v[i].to_int(), enc.ref_v[i]) }
+  }
+  assert_eq(decoder.error_count(), 0)
+}
+
+///|
+test "h261 fractional frame rates drive timestamps and bitrate budget" {
+  for (num, den) in [(30000, 1001), (24000, 1001), (25, 2)] {
+    let enc = H261Encoder::new(176, 144)
+    enc.set_gop_size(64)
+    enc.set_skip_unchanged(true)
+    enc.set_bitrate_ratio(300000, num, den)
+    assert_eq(enc.rate_target_bits, (300000 * den + num / 2) / num)
+    let (y, u, v) = h261e_test_gen(176, 144, 0)
+    for frame in 0..<35 {
+      let packet = enc.encode_frame(y, u, v)
+      let temporal = (packet[2].to_int() & 15) * 2 + (packet[3].to_int() >> 7)
+      let denominator = num.to_int64() * 1001L
+      let expected = ((frame.to_int64() * 30000L * den.to_int64() + denominator / 2L) / denominator).to_int() & 31
+      assert_eq(temporal, expected)
+    }
+    enc.set_frame_rate_ratio(15, 1)
+    assert_eq(enc.rate_target_bits, 20000)
+  }
+  let enc = H261Encoder::new(176, 144)
+  for (num, den) in [(0, 1), (1, 0), (60, 1), (1, 2), (1000001, 1)] {
+    try enc.set_frame_rate_ratio(num, den) catch {
+      _ => ()
+    } noraise {
+      _ => fail("expected invalid fractional frame rate to be rejected")
+    }
+  }
+}
+
+///|
+test "h261 temporal references follow the configured frame rate and wrap" {
+  for fps in [15, 24, 30] {
+    let enc = H261Encoder::new(176, 144)
+    enc.set_frame_rate(fps)
+    enc.set_gop_size(32)
+    enc.set_skip_unchanged(true)
+    let (y, u, v) = h261e_test_gen(176, 144, 0)
+    let denominator = fps * 1001
+    for frame in 0..<20 {
+      let packet = enc.encode_frame(y, u, v)
+      let temporal = (packet[2].to_int() & 15) * 2 + (packet[3].to_int() >> 7)
+      let expected = ((frame * 30000 + denominator / 2) / denominator) & 31
+      assert_eq(temporal, expected)
+    }
+  }
+}
+
+///|
+test "h261 bitrate control adjusts quantisation and keeps references decodable" {
+  let low = H261Encoder::new(176, 144)
+  let high = H261Encoder::new(176, 144)
+  low.set_gop_size(8)
+  high.set_gop_size(8)
+  low.set_loop_filter(true)
+  high.set_loop_filter(true)
+  low.set_bitrate(64000, 30)
+  high.set_bitrate(8000000, 30)
+  let dec = @h261.H261Decoder::new()
+  let mut low_bytes = 0
+  let mut high_bytes = 0
+  for frame in 0..<8 {
+    let (y, u, v) = h261e_test_gen(176, 144, frame)
+    let packet = low.encode_frame(y, u, v)
+    low_bytes += packet.length()
+    high_bytes += high.encode_frame(y, u, v).length()
+    let decoded = dec.decode(packet)
+    assert_eq(decoded.length(), 1)
+    let (dy, du, dv) = h261e_test_split_planes(decoded[0].data, 176, 144)
+    for i in 0..<dy.length() { assert_eq(dy[i].to_int(), low.ref_y[i]) }
+    for i in 0..<du.length() { assert_eq(du[i].to_int(), low.ref_u[i]) }
+    for i in 0..<dv.length() { assert_eq(dv[i].to_int(), low.ref_v[i]) }
+  }
+  assert_true(low.rate_qscale > high.rate_qscale)
+  assert_true(low_bytes < high_bytes)
+  assert_eq(dec.error_count(), 0)
+  low.disable_bitrate_control()
+  assert_eq(low.rate_target_bits, 0)
+}
+
+///|
+test "h261 loop filter preserves the reconstructed stationary reference" {
+  let enc = H261Encoder::new(176, 144)
+  enc.set_gop_size(8)
+  enc.set_loop_filter(true)
+  enc.set_skip_unchanged(true)
+  let dec = @h261.H261Decoder::new()
+  let (y, u, v) = h261e_test_gen(176, 144, 0)
+  for _ in 0..<3 {
+    let frames = dec.decode(enc.encode_frame(y, u, v))
+    assert_eq(frames.length(), 1)
+    let (dy, du, dv) = h261e_test_split_planes(frames[0].data, 176, 144)
+    for i in 0..<dy.length() { assert_eq(dy[i].to_int(), enc.ref_y[i]) }
+    for i in 0..<du.length() { assert_eq(du[i].to_int(), enc.ref_u[i]) }
+    for i in 0..<dv.length() { assert_eq(dv[i].to_int(), enc.ref_v[i]) }
+  }
+  assert_eq(dec.error_count(), 0)
+}
+
+
+///|
 test "h261 QCIF noise P frame golden matches FFmpeg 9.0.2" {
   let enc = H261Encoder::new(176, 144)
   enc.set_gop_size(2)

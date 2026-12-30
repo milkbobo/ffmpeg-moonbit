@@ -728,7 +728,27 @@ pub fn M12Ctx::decode_slice(
     if !self.decode_mb() {
       return -1
     }
+    if self.bits_left() < 0 { return -1 }
     self.reconstruct()
+    let index = self.mb_y * self.mb_width + self.mb_x
+    if index >= 0 && index < self.decoded_mb.length() {
+      self.decoded_mb[index] = true
+      if self.picture_structure == M12_PICT_FRAME && !self.mb_intra && self.mv_type == M12_MV_16X16 {
+        self.decoded_motion[index] = Some({
+          direction: self.mv_dir,
+          forward_x: self.mv[0][0][0], forward_y: self.mv[0][0][1],
+          backward_x: self.mv[1][0][0], backward_y: self.mv[1][0][1],
+        })
+      }
+      if !self.mb_intra && (self.mv_type == M12_MV_FIELD || self.mv_type == M12_MV_16X8 || self.mv_type == M12_MV_DMV) {
+        self.decoded_field_motion[index] = Some({
+          direction: self.mv_dir,
+          kind: self.mv_type,
+          vectors: m12_clone_motion_vectors(self.mv),
+          fields: m12_clone_field_select(self.field_select),
+        })
+      }
+    }
     self.mb_x = self.mb_x + 1
     if self.mb_x >= self.mb_width {
       self.mb_x = 0
