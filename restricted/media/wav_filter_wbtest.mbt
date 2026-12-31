@@ -1838,3 +1838,66 @@ test "filter_wav arnndn reads a model sidechain and resamples to 48 kHz" {
   }
   assert_true(rejected)
 }
+
+///|
+test "apulsator filter chain honors timing selection and range checks" {
+  let stereo_raw = Array::makei(128, i => (i * 137 % 2000) - 1000)
+  let stereo = encode_wav(2, 48000, 16, awf_test_s16(stereo_raw)) catch {
+    error => fail(error.to_string())
+  }
+  let render = fn(spec : String) -> Array[Int] raise {
+    let (_, out) = filter_wav(stereo, spec)
+    awf_test_samples(out)
+  }
+  let hz3 = render("apulsator=timing=hz:hz=3")
+  let bpm180 = render("apulsator=timing=bpm:bpm=180:hz=10")
+  let bpm180_reordered = render("apulsator=hz=10:timing=bpm:bpm=180")
+  let ms333 = render("apulsator=timing=ms:ms=333")
+  let ms_override = render(
+    "apulsator=timing=ms:ms=100:bpm=300:hz=50",
+  )
+  let hz10 = render("apulsator=timing=hz:hz=10")
+  ignore(hz3)
+  assert_eq(bpm180, bpm180_reordered)
+  assert_eq(ms_override, hz10)
+  assert_true(ms333.length() == 128)
+  let ms_round = fn(spec_a : String, spec_b : String) -> Bool raise {
+    render(spec_a) == render(spec_b)
+  }
+  assert_true(ms_round("apulsator=timing=ms:ms=500", "apulsator=timing=ms:ms=500.5"))
+  assert_true(ms_round("apulsator=timing=ms:ms=501", "apulsator=timing=ms:ms=500.9"))
+  assert_true(ms_round("apulsator=timing=ms:ms=10", "apulsator=timing=ms:ms=10.5"))
+  assert_true(ms_round(
+    "apulsator=mode=2:timing=1:ms=500",
+    "apulsator=mode=square:timing=ms:ms=500",
+  ))
+  assert_true(ms_round(
+    "apulsator=mode=4:offset_l=0.25:offset_r=0.75:amount=0.5",
+    "apulsator=mode=sawdown:offset_l=0.25:offset_r=0.75:amount=0.5",
+  ))
+  let rejects = [
+    "apulsator=level_in=0.01",
+    "apulsator=level_out=65",
+    "apulsator=amount=1.1",
+    "apulsator=offset_l=-0.1",
+    "apulsator=offset_r=1.1",
+    "apulsator=width=2.1",
+    "apulsator=timing=bpm:bpm=29",
+    "apulsator=timing=bpm:bpm=301",
+    "apulsator=timing=ms:ms=9",
+    "apulsator=timing=ms:ms=2001",
+    "apulsator=timing=ms:ms=9.5",
+    "apulsator=timing=hz:hz=0.009",
+    "apulsator=timing=hz:hz=100.1",
+    "apulsator=timing=x",
+    "apulsator=mode=5",
+    "apulsator=timing=3",
+  ]
+  for spec in rejects {
+    let mut rejected = false
+    ignore(filter_wav(stereo, spec)) catch {
+      _ => rejected = true
+    }
+    assert_true(rejected, msg=spec)
+  }
+}

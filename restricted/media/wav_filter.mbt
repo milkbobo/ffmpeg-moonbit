@@ -2062,7 +2062,9 @@ fn awf_parse_apulsator(options : String) -> AwfOp raise {
   let mut offset_r = 0.5
   let mut width = 1.0
   let mut timing : AudioPulsatorTiming = Hz
-  let mut freq = 2.0
+  let mut bpm = 120.0
+  let mut ms = 500
+  let mut hz = 2.0
   let keys = [
     "level_in", "level_out", "mode", "amount", "offset_l", "offset_r", "width",
     "timing", "bpm", "ms", "hz",
@@ -2076,11 +2078,11 @@ fn awf_parse_apulsator(options : String) -> AwfOp raise {
         level_out = awf_number(filter, key, value, 0.015625, 64.0)
       "mode" =>
         mode = match value {
-          "sine" => Sine
-          "triangle" => Triangle
-          "square" => Square
-          "sawup" => SawUp
-          "sawdown" => SawDown
+          "sine" | "0" => Sine
+          "triangle" | "1" => Triangle
+          "square" | "2" => Square
+          "sawup" | "3" => SawUp
+          "sawdown" | "4" => SawDown
           _ => fail("restricted: unsupported apulsator mode \{value}")
         }
       "amount" => amount = awf_number(filter, key, value, 0.0, 1.0)
@@ -2089,19 +2091,35 @@ fn awf_parse_apulsator(options : String) -> AwfOp raise {
       "width" => width = awf_number(filter, key, value, 0.0, 2.0)
       "timing" =>
         timing = match value {
-          "bpm" => Bpm
-          "ms" => Ms
-          "hz" => Hz
+          "bpm" | "0" => Bpm
+          "ms" | "1" => Ms
+          "hz" | "2" => Hz
           _ => fail("restricted: unsupported apulsator timing \{value}")
         }
-      "bpm" => freq = awf_number(filter, key, value, 30.0, 300.0) / 60.0
-      "ms" => freq = 1000.0 / awf_number(filter, key, value, 10.0, 2000.0)
-      "hz" => freq = awf_number(filter, key, value, 0.01, 100.0)
+      "bpm" => bpm = awf_number(filter, key, value, 30.0, 300.0)
+      "ms" => {
+        let parsed = awf_number(filter, key, value, 10.0, 2000.0)
+        // FFmpeg's AVOption parser range-checks the double and then stores
+        // the integer with lrint (round half to even).
+        let rounded = parsed.round()
+        let nearest = rounded.to_int()
+        ms = if nearest % 2 != 0 && parsed == rounded - 0.5 {
+          nearest - 1
+        } else {
+          nearest
+        }
+      }
+      "hz" => hz = awf_number(filter, key, value, 0.01, 100.0)
       _ => fail("restricted: unsupported \{filter} option \{key}")
     }
   }
+  let freq = match timing {
+    Bpm => bpm / 60.0
+    Ms => 1000.0 / ms.to_double()
+    Hz => hz
+  }
   AwfAPulsator(
-    level_in, level_out, mode, amount, offset_l, offset_r, width, timing, freq,
+    level_in, level_out, mode, amount, offset_l, offset_r, width, Hz, freq,
   )
 }
 
