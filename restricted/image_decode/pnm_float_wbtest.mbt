@@ -44,7 +44,8 @@ fn pnm_f32_plane(values : Array[Float]) -> Bytes {
 test "pfm rgb little-endian maps bottom-up rows into gbrpf32le planes" {
   let data : Array[Byte] = []
   data.append(b"PF\n2 2\n-1.0\n".to_array()[:])
-  for v in ([`n    // file row 0 (bottom): pixel (0,1) then pixel (1,1)
+  for v in ([
+    // file row 0 (bottom): pixel (0,1) then pixel (1,1)
     0.0, 1.0, 2.0, 3.0, 4.0, 5.0,
     // file row 1 (top): pixel (0,0) then pixel (1,0)
     6.0, 7.0, 8.0, 9.0, 10.0, 11.0,
