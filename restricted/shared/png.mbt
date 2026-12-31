@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pngdec.c and libavcodec/pngenc.c:
+// Copyright (c) 2003 Fabrice Bellard
 ///|
 /// Common PNG chunk operations from the MoonBit PNG/APNG port.
 /// FFmpeg n9.0.3 libavcodec/pngdec.c copyright (c) 2003 Fabrice Bellard.

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/tta.c:
+// Copyright (c) 2006 Alex Beregszaszi
 // tta_demux demuxer, moved from libavformat on 2026-12-09. The export entry
 // (DecodedAudio facade API) stays in the facade.
 //

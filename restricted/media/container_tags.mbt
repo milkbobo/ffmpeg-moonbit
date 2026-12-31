@@ -1,3 +1,6 @@
+// Copyright (c) 2026 the ffmpeg/moonbit contributors
+// RIFF tag helpers follow FFmpeg libavformat/riffdec.c and libavformat/riffenc.c.
+// Copyright (c) 2000 Fabrice Bellard
 ///|
 /// Container metadata tag writers/readers exposed by the JavaScript API and
 /// CLI. WAV `LIST`/`INFO` writing uses the shared RIFF tag implementation in

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/matroskaenc.c:
+// Copyright (c) 2007 David Conrad
 // Generic Matroska audio serialization, moved from libavformat on 2026-12-09.
 // Based on FFmpeg n9.0.3 libavformat/matroskaenc.c, copyright (c) 2007 David Conrad.
 // LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.

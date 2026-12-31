@@ -337,3 +337,106 @@ test "wav muxer: only layouts other than mono and stereo go extensible" {
     }
   }
 }
+
+
+///|
+test "wav muxer: 64-bit float keeps all bits through write_double_samples" {
+  let mux = wav_muxer_new(48000, 1, 64, float=true).unwrap()
+  let bits : Array[UInt64] = [
+    0x3FF0000000000000UL,
+    0xBFF0000000000000UL,
+    0x7FF8000000001234UL,
+    0x8000000000000000UL,
+  ]
+  let values : Array[Double] = bits.map(v => v.reinterpret_as_double())
+  mux.write_double_samples(values[:])
+  let bytes = mux.finish()
+  let demux = av_wav_open(bytes).unwrap()
+  assert_eq(demux.format.codec, "pcm_f64le")
+  assert_eq(demux.format.bits_per_sample, 64)
+  assert_eq(demux.data_size, 32L)
+  assert_eq(bytes[8:12], b"WAVE"[:])
+  let payload = bytes[demux.data_offset.to_int():].to_owned()
+  let expect : Array[Byte] = []
+  for v in bits {
+    for i in 0..<8 {
+      expect.push(((v >> (8 * i)) & 0xFFUL).to_int().to_byte())
+    }
+  }
+  assert_eq(payload, Bytes::from_array(expect))
+}
+
+///|
+test "wav muxer: 64-bit float widens Float input to eight bytes per sample" {
+  let mux = wav_muxer_new(22050, 2, 64, float=true).unwrap()
+  let values : Array[Float] = [
+    Float::reinterpret_from_uint(0x3F800000U),
+    Float::reinterpret_from_uint(0xC0000000U),
+  ]
+  mux.write_float_samples(values[:])
+  let bytes = mux.finish()
+  let demux = av_wav_open(bytes).unwrap()
+  assert_eq(demux.format.codec, "pcm_f64le")
+  assert_eq(demux.format.channels, 2)
+  assert_eq(demux.data_size, 16L)
+  let payload = bytes[demux.data_offset.to_int():].to_owned()
+  let expect : Array[Byte] = [
+    0, 0, 0, 0, 0, 0, 240, 63,
+    0, 0, 0, 0, 0, 0, 0, 192,
+  ]
+  assert_eq(payload, Bytes::from_array(expect))
+}
+
+///|
+test "wav muxer: write_double_samples narrows for 32-bit float files" {
+  let mux = wav_muxer_new(48000, 1, 32, float=true).unwrap()
+  mux.write_double_samples([1.0][:])
+  let bytes = mux.finish()
+  let demux = av_wav_open(bytes).unwrap()
+  assert_eq(demux.format.codec, "pcm_f32le")
+  assert_eq(demux.data_size, 4L)
+  let payload = bytes[demux.data_offset.to_int():demux.data_offset.to_int() + 4].to_owned()
+  assert_eq(payload, b"\x00\x00\x80\x3F")
+}
+
+
+///|
+test "wav muxer: 64-bit integer PCM round-trips and preserves sign" {
+  let mux = wav_muxer_new(48000, 1, 64).unwrap()
+  let values : Array[Int64] = [
+    0L,
+    1L,
+    -1L,
+    0x123456789ABCDEF0L,
+    -0x123456789ABCDEF0L,
+  ]
+  mux.write_samples64(values[:])
+  let bytes = mux.finish()
+  let demux = av_wav_open(bytes).unwrap()
+  assert_eq(demux.format.codec, "pcm_s64le")
+  assert_eq(demux.format.bits_per_sample, 64)
+  assert_eq(demux.data_size, 40L)
+  let payload = bytes[demux.data_offset.to_int():].to_owned()
+  let expect : Array[Byte] = []
+  for v in values {
+    for i in 0..<8 {
+      expect.push(((v >> (8 * i)) & 0xFFL).to_int().to_byte())
+    }
+  }
+  assert_eq(payload, Bytes::from_array(expect))
+}
+
+///|
+test "wav muxer: write_samples sign-extends Int32 values for 64-bit PCM" {
+  let mux = wav_muxer_new(8000, 1, 64).unwrap()
+  mux.write_samples([-2, 32767][:])
+  let bytes = mux.finish()
+  let demux = av_wav_open(bytes).unwrap()
+  assert_eq(demux.format.codec, "pcm_s64le")
+  let payload = bytes[demux.data_offset.to_int():].to_owned()
+  let expect : Array[Byte] = [
+    254, 255, 255, 255, 255, 255, 255, 255,
+    255, 127, 0, 0, 0, 0, 0, 0,
+  ]
+  assert_eq(payload, Bytes::from_array(expect))
+}

@@ -1,5 +1,8 @@
+// Ported from FFmpeg libavcodec/pnm.c, libavcodec/pnmdec.c and libavcodec/pnmenc.c:
+// Copyright (c) 2002, 2003 Fabrice Bellard
 ///|
-/// PNM image decoder for P1 to P7 (PBM, PGM, PPM, PAM), binary and ASCII.
+/// PNM image decoder for P1 to P7 (PBM, PGM, PPM, PAM), binary and ASCII,
+/// plus PFM/PHM (PF, Pf, PH, Ph) float and half-float images.
 /// FFmpeg n9.0.3 libavcodec/pnm.c and pnmdec.c, copyright (c) 2002, 2003
 /// Fabrice Bellard.
 ///
@@ -136,6 +139,117 @@ fn pnm_file_sample(
 }
 
 ///|
+///|
+/// Parse a decimal floating-point token (`%f` subset used by PFM/PHM scale
+/// headers). Returns NaN when the token is not a finite number.
+fn pnm_parse_float(token : Array[Byte]) -> Double {
+  let mut i = 0
+  let n = token.length()
+  let mut negative = false
+  if i < n && (token[i] == b'-' || token[i] == b'+') {
+    negative = token[i] == b'-'
+    i = i + 1
+  }
+  let mut value = 0.0
+  let mut digits = 0
+  while i < n && token[i] >= b'0' && token[i] <= b'9' {
+    value = value * 10.0 + (token[i].to_int() - 0x30).to_double()
+    digits = digits + 1
+    i = i + 1
+  }
+  if i < n && token[i] == b'.' {
+    i = i + 1
+    let mut scale = 0.1
+    while i < n && token[i] >= b'0' && token[i] <= b'9' {
+      value = value + (token[i].to_int() - 0x30).to_double() * scale
+      scale = scale * 0.1
+      digits = digits + 1
+      i = i + 1
+    }
+  }
+  if digits == 0 {
+    return 0.0 / 0.0
+  }
+  if i < n && (token[i] == b'e' || token[i] == b'E') {
+    i = i + 1
+    let mut exp_negative = false
+    if i < n && (token[i] == b'-' || token[i] == b'+') {
+      exp_negative = token[i] == b'-'
+      i = i + 1
+    }
+    let mut exponent = 0
+    let mut exp_digits = 0
+    while i < n && token[i] >= b'0' && token[i] <= b'9' {
+      if exponent < 10000 {
+        exponent = exponent * 10 + (token[i].to_int() - 0x30)
+      }
+      exp_digits = exp_digits + 1
+      i = i + 1
+    }
+    if exp_digits == 0 {
+      return 0.0 / 0.0
+    }
+    let factor = if exp_negative { 1.0 / 10.0 } else { 10.0 }
+    for _ in 0..<exponent {
+      value = value * factor
+    }
+  }
+  if i != n {
+    return 0.0 / 0.0
+  }
+  if negative {
+    -value
+  } else {
+    value
+  }
+}
+
+///|
+/// Convert an IEEE 754 binary16 bit pattern to the binary32 bit pattern,
+/// matching FFmpeg's `half2float`.
+fn pnm_half_to_float_bits(h : Int) -> UInt {
+  let sign = ((h & 0x8000).to_uint()) << 16
+  let exp = (h >> 10) & 0x1F
+  let mant = h & 0x3FF
+  if exp == 0 {
+    if mant == 0 {
+      return sign
+    }
+    // Subnormal halves are exact in binary32; scale by 2^-24.
+    let value = Float::from_double(mant.to_double() * (1.0 / 16777216.0))
+    return value.reinterpret_as_uint() | sign
+  }
+  if exp == 0x1F {
+    return sign | 0x7F800000U | (mant.to_uint() << 13)
+  }
+  sign | (((exp + 112).to_uint()) << 23) | (mant.to_uint() << 13)
+}
+
+///|
+fn pnm_u16(d : Bytes, at : Int, little : Bool) -> Int {
+  if little {
+    d[at].to_int() | (d[at + 1].to_int() << 8)
+  } else {
+    (d[at].to_int() << 8) | d[at + 1].to_int()
+  }
+}
+
+///|
+fn pnm_u32(d : Bytes, at : Int, little : Bool) -> UInt {
+  if little {
+    d[at].to_uint() |
+    (d[at + 1].to_uint() << 8) |
+    (d[at + 2].to_uint() << 16) |
+    (d[at + 3].to_uint() << 24)
+  } else {
+    (d[at].to_uint() << 24) |
+    (d[at + 1].to_uint() << 16) |
+    (d[at + 2].to_uint() << 8) |
+    d[at + 3].to_uint()
+  }
+}
+
+///|
 /// `pnm_decode_frame`. With `yuv` set the picture is a `pgmyuv` one: a P5
 /// file of planar YUV.
 pub fn av_pnm_decode(
@@ -147,12 +261,105 @@ pub fn av_pnm_decode(
   if data.length() < 3 || data[0] != b'P' {
     return Err(invalid)
   }
-  if data[1] < b'1' || data[1] > b'7' {
-    // the float formats (PFM, PHM) are not ported
-    if data[1] == b'f' || data[1] == b'F' || data[1] == b'h' || data[1] == b'H' {
-      return Err("not implemented")
-    }
+  let float_magic = data[1] == b'f' ||
+    data[1] == b'F' ||
+    data[1] == b'h' ||
+    data[1] == b'H'
+  if data[1] < b'1' || data[1] > b'7' && !float_magic {
     return Err(invalid)
+  }
+  if float_magic {
+    // PFM (PF/Pf) and PHM (PH/Ph): width, height, signed scale (negative
+    // scale means little-endian samples), bottom-up rows, planar GBR or gray.
+    let _ = cur.get()
+    let width = pnm_atoi(cur.get())
+    let height = pnm_atoi(cur.get())
+    if width <= 0 || height <= 0 ||
+      width.to_int64() * height.to_int64() > 0x7fffffffL ||
+      cur.pos >= data.length() {
+      return Err(invalid)
+    }
+    let scale_token = cur.get()
+    if !pnm_token_ended_with_space(data, cur.pos) {
+      return Err(invalid)
+    }
+    let scale_double = pnm_parse_float(scale_token)
+    let scale_float = Float::from_double(scale_double)
+    if !scale_double.is_finite() ||
+      !scale_float.is_finite() ||
+      scale_float == 0.0 {
+      return Err(invalid)
+    }
+    let little = scale_float < 0.0
+    let abs_scale = if little {
+      -scale_float
+    } else {
+      scale_float
+    }
+    let factor : Float = 1.0 / abs_scale
+    let gray = data[1] == b'f' || data[1] == b'h'
+    let half = data[1] == b'h' || data[1] == b'H'
+    let channels = if gray {
+      1
+    } else {
+      3
+    }
+    let sample_bytes = if half {
+      2
+    } else {
+      4
+    }
+    let row_bytes = width * channels * sample_bytes
+    let total = row_bytes.to_int64() * height.to_int64()
+    if total > (data.length() - cur.pos).to_int64() {
+      return Err(invalid)
+    }
+    let pixels = width * height
+    let out : Array[Byte] = Array::make(pixels * channels * 4, 0)
+    let mut pos = cur.pos
+    for file_row in 0..<height {
+      let out_row = height - 1 - file_row
+      for x in 0..<width {
+        let components : Array[UInt] = []
+        for _c in 0..<channels {
+          let bits = if half {
+            let h = pnm_u16(data, pos, little)
+            pos = pos + 2
+            pnm_half_to_float_bits(h)
+          } else {
+            let bits = pnm_u32(data, pos, little)
+            pos = pos + 4
+            bits
+          }
+          let value = Float::reinterpret_from_uint(bits) * factor
+          components.push(value.reinterpret_as_uint())
+        }
+        if gray {
+          let at = (out_row * width + x) * 4
+          let bits = components[0]
+          for b in 0..<4 {
+            out[at + b] = ((bits >> (8 * b)) & 0xFFU).to_byte()
+          }
+        } else {
+          // Frame layout is gbrpf32le: plane 0 G, plane 1 B, plane 2 R.
+          let order : Array[Int] = [1, 2, 0]
+          for plane in 0..<3 {
+            let bits = components[order[plane]]
+            let at = (plane * pixels + out_row * width + x) * 4
+            for b in 0..<4 {
+              out[at + b] = ((bits >> (8 * b)) & 0xFFU).to_byte()
+            }
+          }
+        }
+      }
+    }
+    return Ok({
+      width,
+      height,
+      pix_fmt: if gray { "grayf32le" } else { "gbrpf32le" },
+      bit_depth: 32,
+      data: Bytes::from_array(out),
+    })
   }
   let kind = data[1].to_int() - 0x30
   // the magic is the first token

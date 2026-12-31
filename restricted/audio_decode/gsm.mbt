@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/gsmdec_template.c and libavcodec/msgsmdec.c:
+// Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 /// GSM 06.10 synthesis, ported from FFmpeg's gsmdec_template.c and

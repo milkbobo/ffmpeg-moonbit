@@ -1,3 +1,6 @@
+// Ported from FFmpeg libavcodec/dpx.c and libavcodec/dpxenc.c:
+// Copyright (c) 2009 Jimmy Christensen
+// Copyright (c) 2011 Peter Ross <pross@xvid.org>
 ///|
 /// Common Digital Picture Exchange pieces of the MoonBit port.
 /// FFmpeg libavcodec `dpx.c` copyright (c) 2009 Jimmy Christensen and

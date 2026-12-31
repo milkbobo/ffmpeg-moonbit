@@ -1,3 +1,6 @@
+// Ported from FFmpeg libavcodec/8svx.c:
+// Copyright (C) 2008 Jaikrishnan Menon
+// Copyright (C) 2011 Stefano Sabatini
 // Moved to the restricted image_decode package on 2026-12-08.
 ///|
 // 8SVX delta tables from FFmpeg 8svx.c, copyright Jaikrishnan Menon and

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/spdifdec.c:
+// Copyright (c) 2010 Anssi Hannula
 // IEC 61937 MPEG-audio burst check, moved from libavformat on 2026-12-09.
 // Based on FFmpeg libavformat/spdifdec.c, copyright (c) 2010 Anssi Hannula.
 //

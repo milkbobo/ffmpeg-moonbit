@@ -1,3 +1,6 @@
+// Ported from FFmpeg libavcodec/pngdec.c and libavcodec/apng.h:
+// Copyright (c) 2003 Fabrice Bellard
+// Copyright (c) 2014 Benoit Fouet
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 APNG decoder path in
 /// `libavcodec/pngdec.c` (`decode_fctl_chunk`, `handle_p_frame_apng`,

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pnmenc.c:
+// Copyright (c) 2002, 2003 Fabrice Bellard
 ///|
 /// PNM image encoder. FFmpeg n9.0.3 libavcodec/pnmenc.c,
 /// copyright (c) 2002, 2003 Fabrice Bellard.

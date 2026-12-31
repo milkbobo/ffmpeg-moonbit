@@ -1,3 +1,6 @@
+// Ported from FFmpeg libavcodec/dsd.c and libavcodec/dsddec.c:
+// Copyright (c) 2009, 2011 Sebastian Gesemann. All rights reserved.
+// Copyright (c) 2014 Peter Ross
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// DSD to PCM, from FFmpeg dsd.c and dsddec.c (LGPL-2.1-or-later).

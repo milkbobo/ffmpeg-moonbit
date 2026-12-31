@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/aptxenc.c:
+// Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>
 // Moved to the restricted audio_encode package on 2026-12-08.
 ///|
 /// Classic aptX encoder (4-byte blocks: 2 channels × 16-bit codewords),

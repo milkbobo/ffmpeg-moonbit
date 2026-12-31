@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/gsmdec.c:
+// Copyright (c) 2011 Justin Ruggles
 // GSM raw framing demuxer, moved from libavformat on 2026-12-09 (FFmpeg
 // LGPL-2.1-or-later; this port keeps the same license).
 

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/rmenc.c:
+// Copyright (c) 2000, 2001 Fabrice Bellard
 // RealMedia (`.rm`) audio container writing, moved from libavformat
 // (rm_mux.mbt) on 2026-12-09. The container writer is generic over the
 // codec tag; codec-specific remux entry points stay out of this package.

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pngenc.c:
+// Copyright (c) 2003 Fabrice Bellard
 ///|
 /// PNG/APNG encoder layout and filters follow FFmpeg n9.0.3
 /// libavcodec/pngenc.c, copyright (c) 2003 Fabrice Bellard.

@@ -4,8 +4,8 @@
 /// Distributed without warranty, including implied merchantability or fitness
 /// for a particular purpose. See LICENSE.md.
 ///
-/// Supported output subset: FFV1 versions 1, 3 (default), and 4, golomb/rice
-/// (default) or default-table range coding, YUV (colorspace 0, 8..16-bit,
+/// Supported output subset: FFV1 versions 0, 1, 2, 3 (default), and 4,
+/// golomb/rice (default) or range coding (default or custom state table), YUV (colorspace 0, 8..16-bit,
 /// with or without alpha) and RGB (colorspace 1, 8..16-bit), built-in quant
 /// table sets chosen by sample bit depth, 1..1024 slices via explicit
 /// horizontal/vertical slice counts, per-slice CRC, two-pass range coding,
@@ -229,11 +229,14 @@ fn setup_pix_fmt(fmt : String) -> (Int, Int, Bool, Int, Int, Bool, Bool, Bool) r
 ///|
 /// Create an FFV1 encoder.
 ///
-/// `version` is 3 (default, global header + slice CRCs), 4, or 1 (inline
-/// headers). `ac` selects golomb/rice coding (0, default) or default-table
-/// range coding (1). `gop_size` 1 forces all-intra; `ec` is the slice error
-/// protection (0/1; version 3 defaults to 1). `num_h_slices`/`num_v_slices`
-/// must be 1 unless version 3.
+/// `version` is 3 (default, global header + slice CRCs), 4 (experimental
+/// remap/float/Bayer), 2 (global header + multi-slice without CRC), 1 (inline
+/// header), or 0 (inline header without a bit-depth field). `ac` selects
+/// golomb/rice coding (0, default), default-table range coding (1), or
+/// custom-table range coding (2). `gop_size` 1 forces all-intra; `ec` is the
+/// slice error protection (0/1/2; version 4 defaults to 2, version 3 to 1,
+/// older versions to 0). `num_h_slices`/`num_v_slices` must be 1 for versions
+/// 0/1; versions 2/3/4 support multiple slices.
 pub fn Ffv1Encoder::new(
   pix_fmt : String,
   width : Int,
@@ -255,7 +258,7 @@ pub fn Ffv1Encoder::new(
   if width <= 0 || height <= 0 {
     raise Ffv1EncInvalid("ffv1: invalid dimensions")
   }
-  if version != 1 && version != 3 && version != 4 {
+  if version < 0 || version > 4 {
     raise Ffv1EncInvalid("ffv1: unsupported version \{version}")
   }
   if ac < 0 || ac > 2 {
@@ -291,7 +294,13 @@ pub fn Ffv1Encoder::new(
   }
   let mut ec = ec
   if ec < 0 {
-    ec = if version >= 3 { 1 } else { 0 }
+    ec = if version >= 4 {
+      2
+    } else if version >= 3 {
+      1
+    } else {
+      0
+    }
   }
   if ec == 1 && version < 3 {
     version = 3
@@ -303,7 +312,7 @@ pub fn Ffv1Encoder::new(
   // unless both explicit counts are given. Version 1 keeps 1x1.
   let mut eff_h = num_h_slices
   let mut eff_v = num_v_slices
-  if version == 1 {
+  if version <= 1 {
     eff_h = 1
     eff_v = 1
   } else if eff_h == -1 && eff_v == -1 {
@@ -524,7 +533,7 @@ fn Ffv1Encoder::clear_slice_state(self : Ffv1Encoder, sc : EncSlice) -> Unit {
 /// table sets and the trailing IEEE CRC32.
 pub fn Ffv1Encoder::extradata(self : Ffv1Encoder) -> Bytes raise {
   if self.version < 2 {
-    raise Ffv1EncInvalid("ffv1: version 1 has no global header")
+    raise Ffv1EncInvalid("ffv1: versions 0 and 1 have no global header")
   }
   let size = 10000 + 4 + (11 * 11 * 5 * 5 * 5 + 11 * 11 * 11) * 32
   let buf : Array[Byte] = Array::make(size, b'\x00')
@@ -558,10 +567,12 @@ pub fn Ffv1Encoder::extradata(self : Ffv1Encoder) -> Bytes raise {
     @dec.write_quant_tables(c, self.quant_tables[i])
   }
   self.write_initial_states(c, state)
-  @dec.put_symbol(c, state, 0, self.ec, false)
-  @dec.put_symbol(c, state, 0, if self.gop_size < 2 { 1 } else { 0 }, false)
-  if self.version == 4 {
-    @dec.put_symbol(c, state, 0, if self.float_samples { 1 } else { 0 }, false)
+  if self.version > 2 {
+    @dec.put_symbol(c, state, 0, self.ec, false)
+    @dec.put_symbol(c, state, 0, if self.gop_size < 2 { 1 } else { 0 }, false)
+    if self.combined_version >= 0x40004 {
+      @dec.put_symbol(c, state, 0, if self.float_samples { 1 } else { 0 }, false)
+    }
   }
   let bytes = c.rac_terminate(0)
   let crc = @dec.crc32_range(self.crc_table, buf, 0, bytes, self.crcref)

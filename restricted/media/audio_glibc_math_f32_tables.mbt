@@ -1,3 +1,7 @@
+// Adapted from GNU C Library 2.43 and CORE-MATH:
+// Copyright (C) Free Software Foundation, Inc.
+// Copyright (c) 2022-2023 Alexei Sibidanov
+// Copyright (c) 2022-2024 Alexei Sibidanov
 // Derived from GNU C Library 2.43 and CORE-MATH tables and constants.
 // See LICENSE.md for upstream copyrights, attribution and license terms.
 ///|

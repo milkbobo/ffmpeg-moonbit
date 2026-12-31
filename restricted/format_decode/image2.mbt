@@ -441,6 +441,48 @@ pub fn av_pnm_probe(data : Bytes) -> Int32 {
 }
 
 ///|
+
+///|
+/// `pfm_probe` of the PFM pipe demuxer (`PF`/`Pf`, matching `img2dec.c`).
+pub fn av_pfm_probe(data : Bytes) -> Int32 {
+  if data.length() >= 4 &&
+    data[0] == b'P' &&
+    (data[1] == b'F' || data[1] == b'f') {
+    let mut at = 2
+    while at < data.length() && data[at] == b'\r' {
+      at = at + 1
+    }
+    if at + 1 < data.length() &&
+      data[at] == b'\n' &&
+      (data[at + 1] == b'#' ||
+      (data[at + 1] >= b'0' && data[at + 1] <= b'9')) {
+      return probe_score_extension + 2
+    }
+  }
+  0
+}
+
+///|
+/// `phm_probe` of the PHM pipe demuxer (`PH`/`Ph`, matching `img2dec.c`).
+pub fn av_phm_probe(data : Bytes) -> Int32 {
+  if data.length() >= 4 &&
+    data[0] == b'P' &&
+    (data[1] == b'H' || data[1] == b'h') {
+    let mut at = 2
+    while at < data.length() && data[at] == b'\r' {
+      at = at + 1
+    }
+    if at + 1 < data.length() &&
+      data[at] == b'\n' &&
+      (data[at + 1] == b'#' ||
+      (data[at + 1] >= b'0' && data[at + 1] <= b'9')) {
+      return probe_score_extension + 2
+    }
+  }
+  0
+}
+
+///|
 /// `tiff_probe` of the TIFF pipe demuxer: the `II`/`MM` magic with the
 /// version 42 next to it.
 pub fn av_tiff_probe(data : Bytes) -> Int32 {

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/wavenc.c:
+// Copyright (c) 2001, 2002 Fabrice Bellard
 // DFPWM WaveFormat and RIFF writing split on 2026-12-09.
 // Based on FFmpeg n9.0.3 libavformat/wavenc.c, copyright (c) 2001, 2002 Fabrice Bellard.
 // LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.

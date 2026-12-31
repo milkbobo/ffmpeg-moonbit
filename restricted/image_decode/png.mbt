@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pngdec.c:
+// Copyright (c) 2003 Fabrice Bellard
 ///|
 /// MoonBit port of the FFmpeg 9.0.3 PNG decoder slice:
 /// `libavcodec/pngdec.c` (signature/IHDR/PLTE/tRNS/IDAT handling, row

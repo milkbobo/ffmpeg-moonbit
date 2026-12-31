@@ -29,7 +29,7 @@ pub(all) struct WavMuxer {
 
 ///|
 /// Create a PCM WAV writer. 8-bit samples are unsigned (WAV convention);
-/// 16/24/32-bit samples are signed. More than two channels, a channel mask
+/// 16/24/32/64-bit samples are signed. More than two channels, a channel mask
 /// other than mono and stereo, a rate above 48000 or integer samples wider
 /// than 16 bits selects WAVE_FORMAT_EXTENSIBLE. `rf64=true` switches the container
 /// header to RF64 (the payload layout is unchanged); `big_endian=true` writes
@@ -57,8 +57,8 @@ pub fn wav_muxer_new(
   if float && bits != 32 && bits != 64 {
     return Err("EINVAL: IEEE float WAV requires 32- or 64-bit samples")
   }
-  if !float && bits != 8 && bits != 16 && bits != 24 && bits != 32 {
-    return Err("EINVAL: WAV muxer supports 8/16/24/32-bit PCM")
+  if !float && bits != 8 && bits != 16 && bits != 24 && bits != 32 && bits != 64 {
+    return Err("EINVAL: WAV muxer supports 8/16/24/32/64-bit PCM")
   }
   if big_endian && (rf64 || channels > 2 || channel_mask != 0U) {
     return Err("EINVAL: RIFX supports only plain WAVEFORMAT without RF64")
@@ -158,6 +158,13 @@ pub fn WavMuxer::write_samples(
     return
   }
   let bytes = self.bits / 8
+  if self.bits == 64 {
+    // Int32 inputs are widened with their sign preserved for 64-bit PCM.
+    for sample in samples {
+      self.push_int64_bits(sample.to_int64())
+    }
+    return
+  }
   for sample in samples {
     let v = if self.bits == 8 {
       (sample + 128).reinterpret_as_uint()
@@ -172,17 +179,78 @@ pub fn WavMuxer::write_samples(
 }
 
 ///|
-/// Append interleaved IEEE-float samples (32-bit). The muxer must have been
-/// created with `float=true`.
+/// Write one signed 64-bit PCM sample in the container byte order.
+fn WavMuxer::push_int64_bits(self : WavMuxer, v : Int64) -> Unit {
+  for i in 0..<8 {
+    let shift = if self.big_endian { 8 * (7 - i) } else { 8 * i }
+    self.data.push(((v >> shift) & 0xFFL).to_int().to_byte())
+  }
+}
+
+///|
+/// Append interleaved signed 64-bit integer PCM samples. The muxer must have
+/// been created with `bits=64` and `float=false`.
+pub fn WavMuxer::write_samples64(
+  self : WavMuxer,
+  samples : ArrayView[Int64],
+) -> Unit {
+  for sample in samples {
+    self.push_int64_bits(sample)
+  }
+}
+
+///|
+/// Write one 64-bit IEEE-float bit pattern in the container byte order.
+fn WavMuxer::push_float64_bits(self : WavMuxer, v : UInt64) -> Unit {
+  for i in 0..<8 {
+    let shift = if self.big_endian { 8 * (7 - i) } else { 8 * i }
+    self.data.push(((v >> shift) & 0xFFUL).to_int().to_byte())
+  }
+}
+
+///|
+/// Append interleaved IEEE-float samples. The muxer must have been created
+/// with `float=true`; 32-bit files write the Float bits directly and 64-bit
+/// files widen each Float to a Double (an exact conversion that preserves
+/// every f32 bit pattern, including infinities and NaNs) before writing eight
+/// bytes per sample.
 pub fn WavMuxer::write_float_samples(
   self : WavMuxer,
   samples : ArrayView[Float],
 ) -> Unit {
+  if self.bits == 64 {
+    for sample in samples {
+      self.push_float64_bits(sample.to_double().reinterpret_as_uint64())
+    }
+  } else {
+    for sample in samples {
+      let v = sample.reinterpret_as_uint()
+      for i in 0..<4 {
+        let shift = if self.big_endian { 8 * (3 - i) } else { 8 * i }
+        self.data.push(((v >> shift) & 0xFFU).to_byte())
+      }
+    }
+  }
+}
+
+///|
+/// Append interleaved IEEE-float samples from Double values. A 32-bit float
+/// muxer narrows each value to Float; a 64-bit float muxer preserves all 64
+/// bits (including NaN payloads). The muxer must have been created with
+/// `float=true`.
+pub fn WavMuxer::write_double_samples(
+  self : WavMuxer,
+  samples : ArrayView[Double],
+) -> Unit {
   for sample in samples {
-    let v = sample.reinterpret_as_uint()
-    for i in 0..<4 {
-      let shift = if self.big_endian { 8 * (3 - i) } else { 8 * i }
-      self.data.push(((v >> shift) & 0xFFU).to_byte())
+    if self.bits == 64 {
+      self.push_float64_bits(sample.reinterpret_as_uint64())
+    } else {
+      let v = Float::from_double(sample).reinterpret_as_uint()
+      for i in 0..<4 {
+        let shift = if self.big_endian { 8 * (3 - i) } else { 8 * i }
+        self.data.push(((v >> shift) & 0xFFU).to_byte())
+      }
     }
   }
 }

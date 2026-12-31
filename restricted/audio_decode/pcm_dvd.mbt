@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pcm-dvd.c:
+// Copyright (c) 2013 Christian Schmidt
 ///|
 /// DVD LPCM decoder ported from FFmpeg 9.0.3 `libavcodec/pcm-dvd.c`,
 /// copyright Christian Schmidt (2013). LGPL

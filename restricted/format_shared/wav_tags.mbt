@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/riffdec.c and libavformat/riffenc.c:
+// Copyright (c) 2000 Fabrice Bellard
 // Moved to the restricted format_shared package on 2026-12-08.
 ///|
 /// RIFF `LIST`/`INFO` metadata for WAV files: reader and a post-processing

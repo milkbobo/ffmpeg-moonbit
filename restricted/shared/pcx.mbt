@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pcx.c:
+// Copyright (c) 2007, 2008 Ivo van Poorten
 ///|
 /// Common PC Paintbrush pieces of the MoonBit port.
 /// FFmpeg libavcodec `pcx.c` copyright (c) 2007, 2008 Ivo van Poorten,

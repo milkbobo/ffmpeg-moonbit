@@ -737,6 +737,9 @@
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
  ],
+ "libavformat/vivo_demux.mbt": [
+  "Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>"
+ ],
  "libavformat/w64.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
@@ -1891,6 +1894,14 @@
   "Copyright (c) 2000, 2001 Fabrice Bellard",
   "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>"
  ],
+ "patented/mpeg12_decode/mpeg12_conceal.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>"
+ ],
+ "patented/mpeg12_decode/mpeg12_conceal_field.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>"
+ ],
  "patented/mpeg12_decode/mpeg12_dec_head.mbt": [
   "Copyright (c) 2000, 2001 Fabrice Bellard",
   "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>",
@@ -1907,9 +1918,17 @@
   "Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>",
   "Copyright (c) 2000,2001 Fabrice Bellard"
  ],
+ "patented/mpeg12_decode/mpeg12_lowres.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>"
+ ],
  "patented/mpeg12_decode/mpeg12_stream.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
+ ],
+ "patented/mpeg12_decode/mpeg12_user_data.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard",
+  "Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>"
  ],
  "patented/ps_dsp_v128/ps_dsp_v128.mbt": [
   "Copyright (c) 2010 Alex Converse <alex.converse@gmail.com>",
@@ -2562,8 +2581,18 @@
  "restricted/audio_decode/aptx_classic.mbt": [
   "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>"
  ],
+ "restricted/audio_decode/bluray_lpcm.mbt": [
+  "Copyright (c) 2009, 2013 Christian Schmidt"
+ ],
  "restricted/audio_decode/derf_wady_dpcm.mbt": [
   "Copyright (c) 2003 The FFmpeg project"
+ ],
+ "restricted/audio_decode/dsd.mbt": [
+  "Copyright (c) 2009, 2011 Sebastian Gesemann. All rights reserved.",
+  "Copyright (c) 2014 Peter Ross"
+ ],
+ "restricted/audio_decode/dst.mbt": [
+  "Copyright (c) 2014 Peter Ross <pross@xvid.org>"
  ],
  "restricted/audio_decode/flac_decode.mbt": [
   "Copyright (c) 2012 Mans Rullgard <mans@mansr.com>",
@@ -2599,6 +2628,9 @@
  "restricted/audio_decode/g726.mbt": [
   "Copyright (c) 2004 Roman Shaposhnik"
  ],
+ "restricted/audio_decode/gsm.mbt": [
+  "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>"
+ ],
  "restricted/audio_decode/imports.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
@@ -2620,6 +2652,9 @@
  "restricted/audio_decode/pcm_daud.mbt": [
   "Copyright (c) 2001 Fabrice Bellard"
  ],
+ "restricted/audio_decode/pcm_dvd.mbt": [
+  "Copyright (c) 2013 Christian Schmidt"
+ ],
  "restricted/audio_decode/qoa.mbt": [
   "Upstream libavcodec/qoadec.c carries no copyright line (LGPL-2.1-or-later only).",
   "LGPL-2.1-or-later"
@@ -2636,6 +2671,10 @@
   "Copyright (c) 2003 The FFmpeg project",
   "Copyright (c) 2008 Vladimir Voroshilov",
   "Copyright (c) 2009 Vitor Sessak"
+ ],
+ "restricted/audio_decode/retro_audio.mbt": [
+  "Copyright (C) 2008 Jaikrishnan Menon",
+  "Copyright (C) 2011 Stefano Sabatini"
  ],
  "restricted/audio_decode/sbc_tables.mbt": [
   "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>",
@@ -2756,7 +2795,7 @@
   "Copyright (c) 2006 Alex Beregszaszi"
  ],
  "restricted/audio_decode/vorbis.mbt": [
-  "copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )"
+  "Copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )"
  ],
  "restricted/audio_decode/wavpack.mbt": [
   "Copyright (c) 2006,2011 Konstantin Shishkov",
@@ -2871,6 +2910,9 @@
  "restricted/audio_encode/alac_encode.mbt": [
   "Copyright (c) 2008 Jaikrishnan Menon <realityman@gmx.net>"
  ],
+ "restricted/audio_encode/aptx_classic_encode.mbt": [
+  "Copyright (C) 2017 Aurelien Jacobs <aurel@gnuage.org>"
+ ],
  "restricted/audio_encode/flac_encode.mbt": [
   "Copyright (c) 2006 Justin Ruggles <justin.ruggles@gmail.com>"
  ],
@@ -2888,6 +2930,9 @@
  "restricted/audio_encode/g726_encode.mbt": [
   "Copyright (c) 2004 Roman Shaposhnik",
   "LGPL-2.1-or-later"
+ ],
+ "restricted/audio_encode/gsm_encode.mbt": [
+  "Copyright 1992, 1993, 1994 by Jutta Degener and Carsten Bormann, Technische Universitaet Berlin"
  ],
  "restricted/audio_encode/imports.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
@@ -2916,6 +2961,10 @@
  ],
  "restricted/audio_encode/pcm_daud.mbt": [
   "Copyright (c) 2001 Fabrice Bellard"
+ ],
+ "restricted/audio_encode/ra144_encode.mbt": [
+  "Copyright (c) 2010 Francesco Lavra <francescolavra@interfree.it>",
+  "Copyright (c) 2003 The FFmpeg project"
  ],
  "restricted/audio_encode/roq_dpcm_encode.mbt": [
   "Copyright (c) 2005 Eric Lasota",
@@ -3089,17 +3138,17 @@
   "LGPL-2.1-or-later"
  ],
  "restricted/audio_encode/vorbis_enc_tables.mbt": [
-  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
+  "Copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
  ],
  "restricted/audio_encode/vorbis_encode.mbt": [
-  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
+  "Copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>"
  ],
  "restricted/audio_encode/vorbis_encode2.mbt": [
-  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>",
+  "Copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>",
   "LGPL-2.1-or-later"
  ],
  "restricted/audio_encode/vorbis_encode3.mbt": [
-  "copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>",
+  "Copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>",
   "LGPL-2.1-or-later"
  ],
  "restricted/audio_encode/wavpack_encode.mbt": [
@@ -3137,12 +3186,21 @@
  "restricted/format_decode/avr_audio.mbt": [
   "Copyright (c) 2012 Paul B Mahol"
  ],
+ "restricted/format_decode/dsd_demux.mbt": [
+  "Copyright (c) 2014 Peter Ross",
+  "Copyright (c) 2008 Jaikrishnan Menon",
+  "Copyright (c) 2010 Peter Ross",
+  "Copyright (c) 2010 Sebastian Vater"
+ ],
  "restricted/format_decode/flac.mbt": [
   "Copyright (c) 2010 Michael Chinen",
   "Copyright (c) 2001 Fabrice Bellard"
  ],
  "restricted/format_decode/g7231_demux.mbt": [
   "Copyright (c) 2010 Mohamed Naufal Basheer"
+ ],
+ "restricted/format_decode/gsm_demux.mbt": [
+  "Copyright (c) 2011 Justin Ruggles"
  ],
  "restricted/format_decode/image2.mbt": [
   "Copyright (c) 2000, 2001, 2002 Fabrice Bellard",
@@ -3218,6 +3276,9 @@
   "Copyright (c) 2010 Anssi Hannula <anssi.hannula at iki.fi>",
   "LGPL-2.1-or-later"
  ],
+ "restricted/format_decode/spdif_mpeg.mbt": [
+  "Copyright (c) 2010 Anssi Hannula"
+ ],
  "restricted/format_decode/subtitle_decode.mbt": [
   "Copyright (c) 2010 Aurelien Jacobs <aurel@gnuage.org>",
   "Copyright (c) 2015 Clément Bœsch <u pkh me>",
@@ -3232,6 +3293,12 @@
  "restricted/format_decode/swf_demux.mbt": [
   "Copyright (c) 2000 Fabrice Bellard",
   "Copyright (c) 2003 Tinic Uro"
+ ],
+ "restricted/format_decode/tta_demux.mbt": [
+  "Copyright (c) 2006 Alex Beregszaszi"
+ ],
+ "restricted/format_decode/voc_demux.mbt": [
+  "Copyright (c) 2006 Aurelien Jacobs <aurel@gnuage.org>"
  ],
  "restricted/format_decode/wsvqa_siff_demux.mbt": [
   "Copyright (c) 2007 Konstantin Shishkov",
@@ -3255,6 +3322,9 @@
  "restricted/format_encode/avi_mux.mbt": [
   "Copyright (c) 2000 Fabrice Bellard"
  ],
+ "restricted/format_encode/dfpwm_wave.mbt": [
+  "Copyright (c) 2001, 2002 Fabrice Bellard"
+ ],
  "restricted/format_encode/imports.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
@@ -3269,6 +3339,9 @@
  "restricted/format_encode/matroska_index_mux.mbt": [
   "Copyright (c) 2007 David Conrad",
   "LGPL-2.1-or-later"
+ ],
+ "restricted/format_encode/mkv_audio_write.mbt": [
+  "Copyright (c) 2007 David Conrad"
  ],
  "restricted/format_encode/mkv_still_mux.mbt": [
   "Copyright (c) 2007 David Conrad"
@@ -3327,6 +3400,9 @@
   "Copyright (c) 2012 Paul B Mahol",
   "Copyright (c) 2009 Daniel Verkamp <daniel@drv.nu>",
   "Copyright (c) 2008 robs@users.sourceforge.net"
+ ],
+ "restricted/format_encode/rm_write.mbt": [
+  "Copyright (c) 2000, 2001 Fabrice Bellard"
  ],
  "restricted/format_encode/subtitle_encode.mbt": [
   "Copyright (c) 2013 Matthew Heaney",
@@ -3422,12 +3498,18 @@
   "Copyright (c) 2006-2009 Justin Ruggles",
   "Copyright (c) 2009 James Darnley"
  ],
+ "restricted/format_shared/w64_layout.mbt": [
+  "Copyright (c) 2009 Daniel Verkamp"
+ ],
  "restricted/format_shared/wav_bext.mbt": [
   "Copyright (c) 2001, 2002 Fabrice Bellard",
   "Copyright (c) 2009 Daniel Verkamp",
   "Copyright (c) 2012 Paul B Mahol",
   "Copyright (c) 2013 Daniel Verkamp <daniel@drv.nu>",
   "Copyright (c) 2014 Georg Lippitsch <georg.lippitsch@gmx.at>"
+ ],
+ "restricted/format_shared/wav_tags.mbt": [
+  "Copyright (c) 2000 Fabrice Bellard"
  ],
  "restricted/format_shared/wv_header.mbt": [
   "Upstream libavformat/wv.c, libavformat/wv.h carry no copyright line (LGPL-2.1-or-later only).",
@@ -3478,6 +3560,20 @@
   "Copyright (c) 2000, 2001 Fabrice Bellard",
   "Copyright (c) 2003 Alex Beregszaszi",
   "Copyright (c) 2003-2004 Michael Niedermayer"
+ ],
+ "restricted/image_decode/png.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "restricted/image_decode/png_apng.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard",
+  "Copyright (c) 2014 Benoit Fouet"
+ ],
+ "restricted/image_decode/pngdsp_v128.mbt": [
+  "Copyright (c) 2008 Loren Merritt <lorenm@u.washington.edu>",
+  "Copyright (c) 2012 Ronald S. Bultje <rsbultje@gmail.com>"
+ ],
+ "restricted/image_decode/pnm.mbt": [
+  "Copyright (c) 2002, 2003 Fabrice Bellard"
  ],
  "restricted/image_decode/qoi.mbt": [
   "Upstream libavcodec/qoidec.c carries no copyright line (LGPL-2.1-or-later only).",
@@ -3532,6 +3628,12 @@
   "Copyright (c) 2003 Alex Beregszaszi",
   "Copyright (c) 2003-2004 Michael Niedermayer",
   "LGPL-2.1-or-later"
+ ],
+ "restricted/image_encode/png_encode.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
+ "restricted/image_encode/pnm.mbt": [
+  "Copyright (c) 2002, 2003 Fabrice Bellard"
  ],
  "restricted/image_encode/qoi.mbt": [
   "Upstream libavcodec/qoienc.c carries no copyright line (LGPL-2.1-or-later only).",
@@ -3761,6 +3863,10 @@
  "restricted/media/checksums.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
+ ],
+ "restricted/media/container_tags.mbt": [
+  "Copyright (c) 2026 the ffmpeg/moonbit contributors",
+  "Copyright (c) 2000 Fabrice Bellard"
  ],
  "restricted/media/cover.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
@@ -3993,6 +4099,10 @@
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
  ],
+ "restricted/shared/dpx.mbt": [
+  "Copyright (c) 2009 Jimmy Christensen",
+  "Copyright (c) 2011 Peter Ross <pross@xvid.org>"
+ ],
  "restricted/shared/g711_core.mbt": [
   "Copyright (c) 2010 Reimar Döffinger <Reimar.Doeffinger@gmx.de>"
  ],
@@ -4053,22 +4163,31 @@
   "Copyright (c) 2011 Mans Rullgard"
  ],
  "restricted/shared/mp3_tables.mbt": [
-  "copyright (c) 2002 Fabrice Bellard"
+  "Copyright (c) 2002 Fabrice Bellard"
  ],
  "restricted/shared/mpa_headers.mbt": [
   "Copyright (c) 2001, 2002 Fabrice Bellard",
   "copyright (c) 2002 Fabrice Bellard"
  ],
  "restricted/shared/mpa_layer12_tables.mbt": [
-  "copyright (c) 2002 Fabrice Bellard"
+  "Copyright (c) 2002 Fabrice Bellard"
  ],
  "restricted/shared/pcm.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
  ],
+ "restricted/shared/pcx.mbt": [
+  "Copyright (c) 2007, 2008 Ivo van Poorten"
+ ],
+ "restricted/shared/png.mbt": [
+  "Copyright (c) 2003 Fabrice Bellard"
+ ],
  "restricted/shared/pngdsp_v128.mbt": [
   "Copyright (c) 2026 the ffmpeg/moonbit contributors",
   "LGPL-2.1-or-later"
+ ],
+ "restricted/shared/pnm.mbt": [
+  "Copyright (c) 2002, 2003 Fabrice Bellard"
  ],
  "restricted/shared/qoa_core.mbt": [
   "Upstream libavcodec/qoadec.c carries no copyright line (LGPL-2.1-or-later only).",
@@ -4116,7 +4235,7 @@
   "LGPL-2.1-or-later"
  ],
  "restricted/shared/vorbis_tables.mbt": [
-  "copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )"
+  "Copyright (c) 2005 Denes Balatoni ( dbalatoni programozo hu )"
  ],
  "restricted/shared/wavpack_core.mbt": [
   "Copyright (c) 2006,2011 Konstantin Shishkov",
@@ -4127,7 +4246,7 @@
   "Copyright (c) 2002 The FFmpeg Project"
  ],
  "restricted/shared/wma_tables.mbt": [
-  "copyright (c) 2002 The FFmpeg Project"
+  "Copyright (c) 2002 The FFmpeg Project"
  ],
  "restricted/ttadsp_v128/ttadsp_v128.mbt": [
   "Copyright (C) 2014 James Almer",

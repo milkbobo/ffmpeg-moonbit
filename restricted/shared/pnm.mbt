@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pnm.c, libavcodec/pnmdec.c and libavcodec/pnmenc.c:
+// Copyright (c) 2002, 2003 Fabrice Bellard
 ///|
 /// PNM pixel layout shared by the encoder and decoder.
 /// FFmpeg n9.0.3 libavcodec/pnm.c, pnmdec.c and pnmenc.c,
@@ -33,11 +35,13 @@ pub fn pnm_row_bytes(pix_fmt : String, width : Int32) -> Int32 {
     (match pix_fmt {
       "gray8" => 1
       "gray8a" => 2
+      "grayf32le" => 4
       "gray16" => 2
       "ya16" => 4
       "rgb24" => 3
       "rgb48" => 6
       "rgba" => 4
+      "gbrpf32le" => 12
       _ => 8
     })
   }

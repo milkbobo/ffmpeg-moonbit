@@ -1,3 +1,6 @@
+// Adapted from GNU C Library 2.43:
+// Copyright (C) Free Software Foundation, Inc.
+// Copyright (c) 1993 by Sun Microsystems, Inc. All rights reserved.
 // Derived from GNU C Library 2.43 tables and constants.
 // See LICENSE.md for upstream copyrights, attribution and license terms.
 ///|

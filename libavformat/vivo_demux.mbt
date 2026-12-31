@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/vivo.c:
+// Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>
 ///|
 /// Vivo (`.viv`) container demuxer, ported from FFmpeg 9.0.3
 /// `libavformat/vivo.c` (LGPL-2.1-or-later, (c) 2009 Daniel Verkamp).

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/pcm-bluray.c:
+// Copyright (c) 2009, 2013 Christian Schmidt
 ///|
 // Moved to the restricted decoder package on 2026-12-08.
 /// Blu-ray LPCM parameters from FFmpeg pcm-bluray.c, copyright Christian

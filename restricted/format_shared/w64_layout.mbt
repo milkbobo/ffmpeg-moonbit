@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/w64.c:
+// Copyright (c) 2009 Daniel Verkamp
 // Wave64 GUID and alignment helpers split on 2026-12-09.
 // Based on FFmpeg n9.0.3 libavformat/w64.c, copyright (c) 2009 Daniel Verkamp.
 // LGPL-2.1-or-later. Distributed WITHOUT ANY WARRANTY.

@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavcodec/dstdec.c:
+// Copyright (c) 2014 Peter Ross <pross@xvid.org>
 // Moved to the restricted audio_decode package on 2026-12-08.
 ///|
 /// Direct Stream Transfer decoder from FFmpeg dstdec.c, copyright 2014

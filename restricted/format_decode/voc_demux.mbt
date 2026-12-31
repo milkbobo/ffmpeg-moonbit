@@ -1,3 +1,5 @@
+// Ported from FFmpeg libavformat/vocdec.c and libavformat/voc_packet.c:
+// Copyright (c) 2006 Aurelien Jacobs <aurel@gnuage.org>
 // voc_demux demuxer, moved from libavformat on 2026-12-09 (FFmpeg LGPL-2.1-or-later;
 // this port keeps the same license).
 

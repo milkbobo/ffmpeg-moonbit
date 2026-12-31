@@ -1,3 +1,6 @@
+// Ported from FFmpeg libavcodec/pngdsp.c and libavcodec/x86/pngdsp.asm:
+// Copyright (c) 2008 Loren Merritt <lorenm@u.washington.edu>
+// Copyright (c) 2012 Ronald S. Bultje <rsbultje@gmail.com>
 ///|
 /// SIMD (`@v128`) versions of the PNG row unfilter kernels
 /// (`libavcodec/pngdsp.c`: `add_bytes_l2`, `add_paeth_prediction`),

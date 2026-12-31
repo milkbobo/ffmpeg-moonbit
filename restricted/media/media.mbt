@@ -112,8 +112,11 @@ pub fn decode(data : Bytes) -> (Json, BytesView) raise {
     )
   } else if data.length() >= 2 &&
     data[0] == b'P' &&
-    b'1' <= data[1] &&
-    data[1] <= b'7' {
+    ((b'1' <= data[1] && data[1] <= b'7') ||
+    data[1] == b'f' ||
+    data[1] == b'F' ||
+    data[1] == b'h' ||
+    data[1] == b'H') {
     let image = require(@image.av_pnm_decode(data))
     let pixels = image.data()
     (

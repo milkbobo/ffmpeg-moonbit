@@ -318,6 +318,7 @@ restricted/image_decode/png.mbt
 restricted/image_decode/png_apng.mbt
 restricted/image_decode/pngdsp_v128.mbt
 restricted/image_decode/pnm.mbt
+restricted/image_decode/pnm_float_wbtest.mbt
 restricted/image_decode/qoi.mbt
 restricted/image_decode/sgi.mbt
 restricted/image_decode/sunrast.mbt

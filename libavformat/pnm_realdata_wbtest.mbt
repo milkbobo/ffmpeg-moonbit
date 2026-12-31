@@ -230,8 +230,11 @@ test "pnm: headers and what is refused" {
   assert_true(
     @libavcodec.av_pnm_decode(b"P5\n3 6\n255\n" + Bytes::make(40, 0), yuv=true) is Err(_),
   )
-  // the float formats are not ported
-  assert_true(@libavcodec.av_pnm_decode(b"Pf\n4 2\n-1.0\n" + Bytes::make(32, 0)) is Err(_))
+  // float PNM formats (PFM) are supported
+  let pfm = @libavcodec.av_pnm_decode(b"Pf\n4 2\n-1.0\n" + Bytes::make(32, 0)).unwrap()
+  assert_eq(pfm.pix_fmt, "grayf32le")
+  assert_eq(pfm.bit_depth, 32)
+  assert_eq(pfm.data.length(), 32)
   assert_true(@libavcodec.av_pnm_decode(b"P9\n4 2\n255\n") is Err(_))
   // the encoder takes the 8 and 16 bit gray, RGB and YUV formats only
   let odd : @libavcodec.PnmImage = {

@@ -1,3 +1,6 @@
+// Part of the FFmpeg MPEG-1/2 decoder port (libavcodec/mpeg12dec.c):
+// Copyright (c) 2000, 2001 Fabrice Bellard
+// Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>
 ///|
 /// Reduced-resolution decode path for `Mpeg12Decoder::set_lowres`.
 ///

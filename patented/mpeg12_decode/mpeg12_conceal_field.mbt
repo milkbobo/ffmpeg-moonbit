@@ -1,3 +1,6 @@
+// Part of the FFmpeg MPEG-1/2 decoder port (libavcodec/mpeg12dec.c):
+// Copyright (c) 2000, 2001 Fabrice Bellard
+// Copyright (c) 2002-2013 Michael Niedermayer <michaelni@gmx.at>
 ///|
 /// Motion state of an already decoded inter macroblock, retained for repair.
 pub struct M12FieldConcealMotion {

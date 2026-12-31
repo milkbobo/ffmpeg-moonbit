@@ -840,7 +840,7 @@ fn Ffv1Decoder::read_header(self : Ffv1Decoder, c : RangeCoder) -> Bool {
       sc.slice_width = (sx + sw) * self.width / self.num_h_slices - sc.slice_x
       sc.slice_height = (sy + sh) * self.height / self.num_v_slices - sc.slice_y
     }
-    for i = 0; i < MAX_PLANES; i = i + 1 {
+    for i = 0; i < self.plane_count && i < MAX_PLANES; i = i + 1 {
       let p = sc.plane[i]
       if self.version == 2 {
         let idx = get_symbol(c, state, 0, false)

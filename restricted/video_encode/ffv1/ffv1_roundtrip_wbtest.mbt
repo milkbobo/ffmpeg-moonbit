@@ -443,3 +443,39 @@ test "ffv1 gbrp16le roundtrip" {
   assert_eq(frames[0].pix_fmt, "gbrp16le")
   assert_eq(frames[0].data, pict_to_bytes(pict))
 }
+
+///|
+test "ffv1 v0 inline 8-bit headers roundtrip with rice and range coders" {
+  for ac in [0, 1, 2] {
+    let enc = Ffv1Encoder::new("yuv420p", 64, 48, version=0, ac~, gop_size=12)
+    // Version 0 has no global header; both key and inter frames are inline.
+    let dec = @dec.Ffv1Decoder::new(64, 48)
+    for phase in [0, 7, 19] {
+      let picture = mk_yuv420_picture(64, 48, phase)
+      let frames = dec.decode(enc.encode_frame(picture))
+      assert_eq(dec.error_count(), 0)
+      assert_eq(frames.length(), 1)
+      assert_eq(frames[0].data, pack_yuv420(picture))
+    }
+  }
+}
+
+///|
+test "ffv1 v2 single and multi-slice roundtrip with rice and range coders" {
+  for ac in [0, 1, 2] {
+    for (nh, nv) in [(1, 1), (2, 2), (3, 2)] {
+      let enc = Ffv1Encoder::new(
+        "yuv420p", 64, 48, version=2, ac~, gop_size=12,
+        num_h_slices=nh, num_v_slices=nv,
+      )
+      let dec = @dec.Ffv1Decoder::new(64, 48, extradata=enc.extradata())
+      for (phase, force_key) in [(0, true), (5, false), (13, true), (21, false)] {
+        let picture = mk_yuv420_picture(64, 48, phase)
+        let frames = dec.decode(enc.encode_frame(picture, force_key~))
+        assert_eq(dec.error_count(), 0)
+        assert_eq(frames.length(), 1)
+        assert_eq(frames[0].data, pack_yuv420(picture))
+      }
+    }
+  }
+}

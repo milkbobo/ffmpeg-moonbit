@@ -1,3 +1,6 @@
+// Ported from FFmpeg libavcodec/ra144enc.c and libavcodec/ra144.c:
+// Copyright (c) 2010 Francesco Lavra <francescolavra@interfree.it>
+// Copyright (c) 2003 The FFmpeg project
 // RealAudio 1.0 (14.4 kb/s) encoder, ported from FFmpeg 9.0.3 ra144enc.c
 // and the shared ra144.c helpers (copyright 2010 Francesco Lavra).
 // LGPL-2.1-or-later.

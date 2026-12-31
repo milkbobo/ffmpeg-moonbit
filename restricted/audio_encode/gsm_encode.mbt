@@ -1,3 +1,5 @@
+// Follows libgsm 1.0.22; see shared/gsm.COPYRIGHT.
+// Copyright 1992, 1993, 1994 by Jutta Degener and Carsten Bormann, Technische Universitaet Berlin
 // Moved to the restricted image_encode package on 2026-12-08.
 ///|
 /// Stateful GSM 06.10 full-rate RPE-LTP encoder. The fixed-point analysis

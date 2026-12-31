@@ -243,7 +243,13 @@ fn Ffv1Encoder::encode_slice(
   }
   let ac = self.ac
   if ac == @dec.AC_GOLOMB_RICE {
-    sc.ac_byte_count = sc.rac.rac_terminate(if self.version > 2 { 1 } else { 0 })
+    // Version 2 multi-slice streams terminate only the first slice's range
+    // coder (the frame header); other slices carry golomb data directly.
+    sc.ac_byte_count = if self.version > 2 || (x == 0 && y == 0) {
+      sc.rac.rac_terminate(if self.version > 2 { 1 } else { 0 })
+    } else {
+      0
+    }
     sc.golomb = @shared.BitWriter::new()
   }
   let sample = FixedArray::make((width + 6) * 12 + 64, 0)

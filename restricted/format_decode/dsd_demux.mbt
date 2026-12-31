@@ -1,3 +1,8 @@
+// Ported from FFmpeg libavformat/dsfdec.c and libavformat/iff.c:
+// Copyright (c) 2014 Peter Ross
+// Copyright (c) 2008 Jaikrishnan Menon
+// Copyright (c) 2010 Peter Ross
+// Copyright (c) 2010 Sebastian Vater
 // DSD (DSF / DFF) demuxer, moved from libavformat on 2026-12-09. DST frame
 // timing comes from the DSD/DST decoder core in restricted/audio_decode.
 //
