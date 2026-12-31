@@ -62,8 +62,8 @@ pub fn mp4_av_muxer_new(
   /// Audio codec: "aac", "mp3", "opus", "ac3" or "eac3". AC-3/E-AC-3
   /// require an explicit `audio_entry` built from the first coded frame.
   audio_codec~ : String = "aac",
-  /// Video sample entry: "h264", "hevc", "av1", "vp9" or "mjpeg" (`avcc`
-  /// is unused).
+  /// Video sample entry: "h264", "hevc", "av1", "vp9", "mpeg2video",
+  /// "mpeg1video" or "mjpeg" (`avcc` is unused).
   video_codec~ : String = "h264",
   /// ISO 639-2/T language codes for the `mdhd` boxes (unknown → "und").
   video_language~ : String = "und",
@@ -73,7 +73,9 @@ pub fn mp4_av_muxer_new(
     video_codec == "hevc" ||
     video_codec == "av1" ||
     video_codec == "vp9" ||
-    video_codec == "mjpeg"
+    video_codec == "mjpeg" ||
+    video_codec == "mpeg2video" ||
+    video_codec == "mpeg1video"
   let known_audio = audio_codec == "aac" ||
     audio_codec == "opus" ||
     audio_codec == "mp3" ||
@@ -91,10 +93,14 @@ pub fn mp4_av_muxer_new(
     ) {
     return Err("EINVAL: invalid AAC AudioSpecificConfig")
   }
-  // avcC needs at least 7 bytes; hvcC/av1C/vpcC can be shorter; MJPEG has none.
+  // avcC needs at least 7 bytes; hvcC/av1C/vpcC can be shorter; MJPEG and
+  // MPEG-1/2 Video have none (the sequence header is in-band, as FFmpeg's
+  // mov muxer writes it).
   let min_config = if video_codec == "h264" {
     7
-  } else if video_codec == "mjpeg" {
+  } else if video_codec == "mjpeg" ||
+    video_codec == "mpeg2video" ||
+    video_codec == "mpeg1video" {
     0
   } else {
     4
@@ -260,6 +266,19 @@ fn mp4_av_mjpeg_entry(
   height : Int32,
   avg_bit_rate : Int64,
 ) -> Array[Byte] {
+  mp4_av_mp4v_entry(width, height, avg_bit_rate, 0x6C)
+}
+
+///|
+/// `mp4v` sample entry with an `esds` whose objectTypeIndication is
+/// `object_type` (0x61 MPEG-2 Main Profile, 0x6A MPEG-1 Video, 0x6C MJPEG).
+/// The samples carry the coded pictures directly.
+fn mp4_av_mp4v_entry(
+  width : Int32,
+  height : Int32,
+  avg_bit_rate : Int64,
+  object_type : Int32,
+) -> Array[Byte] {
   let body : Array[Byte] = []
   for _ in 0..<6 {
     body.push(b'\x00')
@@ -279,7 +298,7 @@ fn mp4_av_mjpeg_entry(
   }
   mp4_u16(body, 0x0018) // depth
   mp4_u16(body, 0xFFFF) // pre_defined = -1
-  body.append(mp4_av_esds(1, 0x6C, 0x11, avg_bit_rate))
+  body.append(mp4_av_esds(1, object_type, 0x11, avg_bit_rate))
   mp4_box("mp4v", body)
 }
 
@@ -651,6 +670,13 @@ pub fn Mp4AvMuxer::finish(self : Mp4AvMuxer) -> Bytes {
         self.height,
         mp4_av_avg_bit_rate(self.video_packets, 90000, vdur),
       )
+    "mpeg2video" | "mpeg1video" =>
+      mp4_av_mp4v_entry(
+        self.width,
+        self.height,
+        mp4_av_avg_bit_rate(self.video_packets, 90000, vdur),
+        if self.video_codec == "mpeg1video" { 0x6A } else { 0x61 },
+      )
     _ => {
       let h264 = mp4_h264_muxer_new(
         self.width,
@@ -819,5 +845,45 @@ pub fn mp4_av_eac3_muxer_new(
     hdr.sample_rate,
     hdr.channels,
     audio_entry=Some(mp4_eac3_entry(hdr)),
+  )
+}
+
+///|
+/// Video-only MP4 carrying one MPEG-2 (`video_codec` "mpeg2video", esds
+/// objectTypeIndication 0x61) or MPEG-1 ("mpeg1video", 0x6A) track. Samples
+/// are complete coded pictures in decode order; the first sample starts with
+/// the sequence header, as FFmpeg's mov muxer writes it.
+pub fn mp4_mpeg_video_document(
+  video_codec : String,
+  width : Int32,
+  height : Int32,
+  packets : Array[Bytes],
+  durations : Array[Int32],
+  keyframes : Array[Bool],
+  cts : Array[Int32],
+  language : Int32,
+) -> Bytes {
+  let mut vdur = 0
+  for d in durations {
+    vdur = vdur + d
+  }
+  let object_type = if video_codec == "mpeg1video" { 0x6A } else { 0x61 }
+  let entry = mp4_av_mp4v_entry(
+    width,
+    height,
+    mp4_av_avg_bit_rate(packets, 90000, vdur),
+    object_type,
+  )
+  mp4_video_document(
+    width,
+    height,
+    90000,
+    entry,
+    packets,
+    durations,
+    keyframes,
+    cts,
+    language,
+    brands=["isom", "iso2", "mp4v", "mp41"],
   )
 }

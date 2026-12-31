@@ -35,6 +35,7 @@ fn avi_frame_md5(frame : VideoFrame) -> String {
   // MJPEG decodes to planar Y, Cb and Cr already in the yuv420p layout.
   let yuv = match frame.data {
     H264(f) => f.yuvp()
+    Raw(f) => f.data
     Mjpeg(f) => Bytes::from_array(
       Array::makei(
         f.planes[0].length() +

@@ -69,3 +69,57 @@ let mpeg2e_cos : Array[Double] = [
   0.38268343236508984, -0.9238795325112868, 0.9238795325112865, -0.3826834323650899, -0.38268343236509056, 0.9238795325112867, -0.9238795325112864, 0.38268343236508956,
   0.19509032201612833, -0.5555702330196022, 0.8314696123025456, -0.9807852804032307, 0.9807852804032305, -0.831469612302545, 0.5555702330196015, -0.19509032201612858,
 ]
+
+// The tables below are the MPEG-2 syntax tables of libavcodec/mpeg12data.c
+// (ff_alternate_vertical_scan, ff_mpeg12_non_linear_qscale, ff_mpeg2_vlc_table)
+// used by the alternate scan, non-linear quantiser and alternate intra VLC
+// options.
+// Copyright (c) 2000,2001 Fabrice Bellard
+// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+// LGPL-2.1-or-later.
+
+///|
+/// `ff_alternate_vertical_scan`: the MPEG-2 alternate scan, indexed by the
+/// coded coefficient position.
+let mpeg2e_alternate_scan : Array[Int] = [
+  0, 8, 16, 24, 1, 9, 2, 10,
+  17, 25, 32, 40, 48, 56, 57, 49,
+  41, 33, 26, 18, 3, 11, 4, 12,
+  19, 27, 34, 42, 50, 58, 35, 43,
+  51, 59, 20, 28, 5, 13, 6, 14,
+  21, 29, 36, 44, 52, 60, 37, 45,
+  53, 61, 22, 30, 7, 15, 23, 31,
+  38, 46, 54, 62, 39, 47, 55, 63,
+]
+
+///|
+/// `ff_mpeg12_non_linear_qscale`, indexed by the 5-bit quantiser_scale_code.
+let mpeg2e_non_linear_qscale : Array[Int] = [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40,
+  44, 48, 52, 56, 64, 72, 80, 88, 96, 104, 112,
+]
+
+///|
+/// `ff_mpeg2_vlc_table` (table B.15, `intra_vlc_format = 1`): 111 run/level
+/// symbols, the escape (symbol 111) and the end-of-block code (symbol 112).
+let mpeg2e_mpeg2_rl_code : Array[Int] = [
+  0x2, 0x6, 0x7, 0x1c, 0x1d, 0x5, 0x4, 0x7b, 0x7c, 0x23, 0x22, 0xfa, 0xfb,
+  0xfe, 0xff, 0x1f, 0x1e, 0x1d, 0x1c, 0x1b, 0x1a, 0x19, 0x18, 0x17, 0x16, 0x15,
+  0x14, 0x13, 0x12, 0x11, 0x10, 0x18, 0x17, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11,
+  0x10, 0x2, 0x6, 0x79, 0x27, 0x20, 0x16, 0x15, 0x1f, 0x1e, 0x1d, 0x1c, 0x1b,
+  0x1a, 0x19, 0x13, 0x12, 0x11, 0x10, 0x5, 0x7, 0xfc, 0xc, 0x14, 0x7, 0x26,
+  0x1c, 0x13, 0x6, 0xfd, 0x12, 0x7, 0x4, 0x12, 0x6, 0x1e, 0x14, 0x4, 0x15, 0x5,
+  0x11, 0x78, 0x11, 0x7a, 0x10, 0x21, 0x1a, 0x25, 0x19, 0x24, 0x18, 0x5, 0x17,
+  0x7, 0x16, 0xd, 0x15, 0x1f, 0x1a, 0x19, 0x17, 0x16, 0x1f, 0x1e, 0x1d, 0x1c,
+  0x1b, 0x1f, 0x1e, 0x1d, 0x1c, 0x1b, 0x1, 0x6,
+]
+
+///|
+let mpeg2e_mpeg2_rl_bits : Array[Int] = [
+  2, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 8, 8, 14, 14, 14, 14, 14, 14, 14, 14,
+  14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15, 3, 5, 7,
+  8, 8, 13, 13, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16, 16, 5, 7, 8, 10, 13, 5,
+  8, 12, 13, 6, 8, 12, 6, 9, 13, 7, 12, 16, 7, 12, 7, 12, 7, 13, 7, 13, 8, 16,
+  8, 16, 8, 16, 9, 16, 9, 16, 10, 16, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13,
+  16, 16, 16, 16, 16, 6, 4,
+]

@@ -87,6 +87,45 @@ fn transcode_au_info(au : Bytes) -> (Bool, Bytes?, Bytes?) {
 }
 
 ///|
+/// The MPEG-1/2 Video encoder of the generic command: the MPEG-2 or MPEG-1
+/// encoder selected by `-c:v mpeg2video` / `-c:v mpeg1video`.
+priv enum TranscodeMpeg {
+  Mpeg2(@mpeg12_encode.Mpeg2Encoder)
+  Mpeg1(@mpeg12_encode.Mpeg1Encoder)
+}
+
+///|
+fn TranscodeMpeg::header(self : TranscodeMpeg) -> Bytes {
+  match self {
+    Mpeg2(enc) => enc.sequence_header()
+    Mpeg1(enc) => enc.sequence_header()
+  }
+}
+
+///|
+fn TranscodeMpeg::open(
+  video_codec : String,
+  width : Int32,
+  height : Int32,
+) -> Result[TranscodeMpeg, String] {
+  if video_codec == "mpeg1video" {
+    let enc = try
+      @mpeg12_encode.Mpeg1Encoder::new(width.to_int(), height.to_int())
+    catch {
+      e => return Err(e.to_string())
+    }
+    Ok(Mpeg1(enc))
+  } else {
+    let enc = try
+      @mpeg12_encode.Mpeg2Encoder::new(width.to_int(), height.to_int())
+    catch {
+      e => return Err(e.to_string())
+    }
+    Ok(Mpeg2(enc))
+  }
+}
+
+///|
 /// The encoder and what the loops learned about the stream.
 priv struct TranscodeState {
   mut encoder : @codec.VideoEncoder?
@@ -97,19 +136,92 @@ priv struct TranscodeState {
   /// source's ticks (-1 when unknown).
   stamps : Array[Int64]
   mut pending_pts : Int64
+  /// The MPEG-1/2 encoder (`-c:v mpeg2video` / `-c:v mpeg1video`), the
+  /// sequence header to put in front of the first picture and the number of
+  /// pictures written so far.
+  mut mpeg_enc : TranscodeMpeg?
+  mut mpeg_header : Bytes
+  mut mpeg_count : Int
 }
 
 ///|
-/// Re-encode the video stream (`video_codec` "h264" or "mjpeg") and copy
-/// the audio stream (H.264 only: an MJPEG output is video-only). Only 8-bit
-/// planar YUV 4:2:0 sources can be fed to the encoders; the audio stream must
-/// be AAC (an ADTS header is stripped) or absent.
+/// Encode one decoded picture as MPEG-1/2 Video: an I picture for the first
+/// picture and every 12th one, P pictures in between (no B pictures, so decode
+/// order and display order agree). The sequence/GOP header starts the first
+/// picture's sample.
+fn transcode_mpeg_picture(
+  video_codec : String,
+  picture : @avf.VideoFrame,
+  st : TranscodeState,
+  videos : Array[Bytes],
+  keys : Array[Bool],
+) -> Result[Unit, String] {
+  let enc = match st.mpeg_enc {
+    Some(e) => e
+    None => {
+      let width = picture.width()
+      let height = picture.height()
+      if width <= 0 || height <= 0 || width % 2 != 0 || height % 2 != 0 {
+        return Err(
+          "cannot encode a \{width}x\{height} picture: even dimensions required",
+        )
+      }
+      let e = match TranscodeMpeg::open(video_codec, width, height) {
+        Ok(e) => e
+        Err(msg) => return Err(msg)
+      }
+      st.width = width
+      st.height = height
+      st.mpeg_header = e.header()
+      st.mpeg_count = 0
+      st.mpeg_enc = Some(e)
+      e
+    }
+  }
+  let (y, u, v) = match transcode_frame(picture, st.width * st.height * 3 / 2) {
+    Ok(planes) => planes
+    Err(msg) => return Err(msg)
+  }
+  let index = st.mpeg_count
+  let key = index % 12 == 0
+  let coded = match (enc, key) {
+    (Mpeg2(e), true) =>
+      try e.encode_frame(y, u, v) catch {
+        err => return Err(err.to_string())
+      }
+    (Mpeg2(e), false) =>
+      try e.encode_p_frame(y, u, v) catch {
+        err => return Err(err.to_string())
+      }
+    (Mpeg1(e), true) =>
+      try e.encode_frame(y, u, v) catch {
+        err => return Err(err.to_string())
+      }
+    (Mpeg1(e), false) =>
+      try e.encode_p_frame(y, u, v) catch {
+        err => return Err(err.to_string())
+      }
+  }
+  videos.push(if index == 0 { st.mpeg_header + coded } else { coded })
+  keys.push(key)
+  st.stamps.push(st.pending_pts)
+  st.mpeg_count = index + 1
+  Ok(())
+}
+
+///|
+/// Re-encode the video stream (`video_codec` "h264", "mjpeg", "mpeg2video" or
+/// "mpeg1video") and copy the audio stream (H.264, MPEG-2 and MPEG-1 only: an
+/// MJPEG output is video-only). Only 8-bit planar YUV 4:2:0 sources can be fed
+/// to the encoders; the audio stream must be AAC (an ADTS header is stripped)
+/// or absent.
 fn transcode_to_mp4(
   data : Bytes,
   drop_audio~ : Bool = false,
   video_codec~ : String = "h264",
 ) -> Result[Bytes, String] {
   let mjpeg = video_codec is "mjpeg"
+  let mpeg_video = video_codec == "mpeg2video" || video_codec == "mpeg1video"
   let source = try @avf.MediaFile::open(data) catch {
     e => return Err(e.message())
   }
@@ -152,6 +264,9 @@ fn transcode_to_mp4(
     avcc: None,
     stamps: [],
     pending_pts: -1L,
+    mpeg_enc: None,
+    mpeg_header: b"",
+    mpeg_count: 0,
   }
   let videos : Array[Bytes] = []
   let keys : Array[Bool] = []
@@ -174,6 +289,9 @@ fn transcode_to_mp4(
   let encode = fn(picture : @avf.VideoFrame) -> Result[Unit, String] {
     if mjpeg {
       return transcode_mjpeg(picture, videos, keys, st.stamps, st.pending_pts)
+    }
+    if mpeg_video {
+      return transcode_mpeg_picture(video_codec, picture, st, videos, keys)
     }
     if st.encoder is None {
       st.width = picture.width()
@@ -246,6 +364,64 @@ fn transcode_to_mp4(
     match encode(picture) {
       Ok(_) => ()
       Err(e) => return Err(e)
+    }
+  }
+  if mpeg_video {
+    if st.mpeg_enc is None {
+      return Err("no frames to encode")
+    }
+    let width = st.width
+    let height = st.height
+    let durations = transcode_durations(
+      st.stamps,
+      source.stream_tick_rate(vi).unwrap_or(0.0),
+    )
+    transcode_mpeg_apply_rate(st, videos, durations[0])
+    if astream is None {
+      let cts : Array[Int32] = []
+      for _ in videos {
+        cts.push(0)
+      }
+      return Ok(
+        @avf.mp4_mpeg_video_document(
+          video_codec,
+          width,
+          height,
+          videos,
+          durations,
+          keys,
+          cts,
+          @avf.mp4_language_code("und"),
+        ),
+      )
+    } else {
+      let stream = astream.unwrap()
+      let mux = match
+        @avf.mp4_av_muxer_new(
+          width,
+          height,
+          b"",
+          stream.sample_rate,
+          stream.channels,
+          video_codec=video_codec,
+        ) {
+        Ok(m) => m
+        Err(e) => return Err(e)
+      }
+      for i, sample in videos {
+        match
+          mux.write_video(sample, duration=durations[i], keyframe=keys[i]) {
+          Ok(_) => ()
+          Err(e) => return Err(e)
+        }
+      }
+      for frame in audios {
+        match mux.write_audio(frame) {
+          Ok(_) => ()
+          Err(e) => return Err(e)
+        }
+      }
+      return Ok(mux.finish())
     }
   }
   let encoder = match st.encoder {
@@ -328,6 +504,180 @@ fn transcode_to_mp4(
     }
     Ok(mux.finish())
   }
+}
+
+///|
+/// The MPEG-1/2 sequence header `frame_rate_code` nearest to a picture
+/// duration of `duration` 90 kHz units (0 = no standard rate).
+fn transcode_mpeg_rate_code(duration : Int32) -> Int {
+  if duration <= 0 {
+    return 0
+  }
+  let fps = 90000.0 / duration.to_double()
+  let table : Array[(Int, Double)] = [
+    (1, 23.976), (2, 24.0), (3, 25.0), (4, 29.97), (5, 30.0), (6, 50.0),
+    (7, 59.94), (8, 60.0),
+  ]
+  let mut best = 0
+  let mut best_diff = 1.0e9
+  for code_fps in table {
+    let (code, rate) = code_fps
+    let diff = (fps - rate).abs()
+    if diff < best_diff {
+      best_diff = diff
+      best = code
+    }
+  }
+  // within about 0.25 % of a standard rate
+  if best_diff > fps * 0.0025 {
+    0
+  } else {
+    best
+  }
+}
+
+///|
+/// Set the encoder's sequence header frame rate to the rate of `duration` (the
+/// first picture's duration in 90 kHz units) and rewrite the header in front
+/// of the first sample, so the coded sequence agrees with the output
+/// timestamps.
+fn transcode_mpeg_apply_rate(
+  st : TranscodeState,
+  videos : Array[Bytes],
+  duration : Int32,
+) -> Unit {
+  let code = transcode_mpeg_rate_code(duration)
+  if code == 0 {
+    return
+  }
+  let header = match st.mpeg_enc {
+    Some(Mpeg2(e)) => {
+      try e.set_frame_rate_code(code) catch { _ => return }
+      e.sequence_header()
+    }
+    Some(Mpeg1(e)) => {
+      try e.set_frame_rate_code(code) catch { _ => return }
+      e.sequence_header()
+    }
+    None => return
+  }
+  let old = st.mpeg_header.length()
+  if header.length() != old || videos.length() == 0 {
+    return
+  }
+  let first = videos[0]
+  let rebuilt : Array[Byte] = []
+  for b in header {
+    rebuilt.push(b)
+  }
+  for i in old..<first.length() {
+    rebuilt.push(first[i])
+  }
+  videos[0] = Bytes::from_array(rebuilt)
+  st.mpeg_header = header
+}
+
+///|
+/// Re-encode the video stream as an MPEG-2 (`video_codec` "mpeg2video") or
+/// MPEG-1 ("mpeg1video") Video elementary stream, `-f mpegvideo`: the
+/// sequence and GOP header, then one I picture per 12 frames with P pictures
+/// in between, then the end-of-sequence code. The output carries no audio;
+/// a source with an audio stream needs `-an`.
+fn transcode_to_mpegvideo(
+  data : Bytes,
+  drop_audio~ : Bool = false,
+  video_codec~ : String = "mpeg2video",
+) -> Result[Bytes, String] {
+  let source = try @avf.MediaFile::open(data) catch {
+    e => return Err(e.message())
+  }
+  let streams = source.streams()
+  let mut vi = -1
+  let mut has_audio = false
+  for i, stream in streams {
+    if stream.media_type is @avf.MediaType::Video {
+      if vi < 0 {
+        vi = i
+      }
+    } else if stream.media_type is @avf.MediaType::Audio {
+      has_audio = true
+    }
+  }
+  if vi < 0 {
+    return Err("no video stream to encode")
+  }
+  let name = if video_codec == "mpeg1video" { "MPEG-1" } else { "MPEG-2" }
+  if has_audio && !drop_audio {
+    return Err("\{name} elementary output is video-only; add -an to drop the audio")
+  }
+  let vstream = streams[vi]
+  let decoder = try @avf.VideoDecoder::open(vstream) catch {
+    e => return Err("\{vstream.codec_id}: \{e.message()}")
+  }
+  let st : TranscodeState = {
+    encoder: None,
+    width: 0,
+    height: 0,
+    avcc: None,
+    stamps: [],
+    pending_pts: -1L,
+    mpeg_enc: None,
+    mpeg_header: b"",
+    mpeg_count: 0,
+  }
+  let videos : Array[Bytes] = []
+  let keys : Array[Bool] = []
+  let mut running = true
+  while running {
+    match (try source.next_packet() catch {
+      e => return Err("\{vstream.codec_id}: \{e.message()}")
+    }) {
+      None => running = false
+      Some(p) =>
+        if p.stream_index.to_int() == vi {
+          st.pending_pts = p.pts
+          for picture in try decoder.decode(p) catch {
+            e => return Err("\{vstream.codec_id}: \{e.message()}")
+          } {
+            match transcode_mpeg_picture(video_codec, picture, st, videos, keys) {
+              Ok(_) => ()
+              Err(e) => return Err(e)
+            }
+          }
+        }
+    }
+  }
+  for picture in try decoder.finish_video() catch {
+    e => return Err("\{vstream.codec_id}: \{e.message()}")
+  } {
+    match transcode_mpeg_picture(video_codec, picture, st, videos, keys) {
+      Ok(_) => ()
+      Err(e) => return Err(e)
+    }
+  }
+  if videos.length() == 0 {
+    return Err("no frames to encode")
+  }
+  let durations = transcode_durations(
+    st.stamps,
+    source.stream_tick_rate(vi).unwrap_or(0.0),
+  )
+  transcode_mpeg_apply_rate(st, videos, durations[0])
+  let out : Array[Byte] = []
+  for video in videos {
+    for b in video {
+      out.push(b)
+    }
+  }
+  let end_code = if video_codec == "mpeg1video" {
+    @mpeg12_encode.mpeg1_sequence_end()
+  } else {
+    @mpeg12_encode.mpeg2_sequence_end()
+  }
+  for b in end_code {
+    out.push(b)
+  }
+  Ok(Bytes::from_array(out))
 }
 
 ///|

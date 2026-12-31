@@ -41,6 +41,11 @@ fn main raise {
     println("  [--field-dual-prime] enable dual-prime prediction for P field pictures")
     println("  [--frame-dual-prime] enable dual-prime prediction for interlaced P frame pictures")
     println("  [--q 1..=31]         quantiser_scale_code (default 4)")
+    println("  [--non-linear-quant] use the MPEG-2 non-linear quantiser scale (q_scale_type = 1)")
+    println("  [--intra-vlc]        use the alternate intra VLC table (intra_vlc_format = 1)")
+    println("  [--alternate-scan]   use the MPEG-2 alternate scan (alternate_scan = 1)")
+    println("  [--bit-rate N]       target bit rate in bits/s for closed-loop rate control")
+    println("  [--vbv-buffer-size N] VBV buffer size in bits for rate control")
     println("  [--intra-matrix VALUES]  64 row-major comma-separated quantizer values")
     println("  [--inter-matrix VALUES]  64 row-major comma-separated quantizer values")
     println("  [--fps-code 1..=8]   MPEG frame_rate_code (default 3 = 25 fps)")
@@ -72,6 +77,13 @@ fn main raise {
   let mut motion_range = 6
   let mut half_pel = false
   let mut bframes = 0
+  let mut non_linear_quant = false
+  let mut intra_vlc = false
+  let mut alternate_scan = false
+  let mut bit_rate = 0
+  let mut vbv_buffer_size = 0
+  let mut profile = ""
+  let mut level = -1
   let mut intra_matrix : Array[Int]? = None
   let mut inter_matrix : Array[Int]? = None
   let mut i = 1
@@ -89,7 +101,11 @@ fn main raise {
         a == "--aspect" ||
         a == "--gop" ||
         a == "--bframes" ||
-        a == "--motion-range") &&
+        a == "--bit-rate" ||
+        a == "--vbv-buffer-size" ||
+        a == "--motion-range" ||
+        a == "--profile" ||
+        a == "--level") &&
       i + 1 >= args.length() {
       fail("encode-mpeg2: \{a} requires a value")
     }
@@ -110,6 +126,27 @@ fn main raise {
     } else if a == "--field-motion" {
       field_motion = true
       motion_search = true
+    } else if a == "--non-linear-quant" {
+      non_linear_quant = true
+    } else if a == "--intra-vlc" {
+      intra_vlc = true
+    } else if a == "--alternate-scan" {
+      alternate_scan = true
+    } else if a == "--bit-rate" {
+      i += 1
+      bit_rate = parse_int(args[i], "--bit-rate")
+    } else if a == "--profile" {
+      i += 1
+      profile = args[i]
+      if profile != "simple" && profile != "main" && profile != "422" && profile != "high" {
+        fail("encode-mpeg2: --profile must be simple, main, 422, or high")
+      }
+    } else if a == "--level" {
+      i += 1
+      level = parse_int(args[i], "--level")
+    } else if a == "--vbv-buffer-size" {
+      i += 1
+      vbv_buffer_size = parse_int(args[i], "--vbv-buffer-size")
     } else if a == "--half-pel" {
       half_pel = true
       motion_search = true
@@ -211,6 +248,23 @@ fn main raise {
     enc.set_inter_matrix(matrix)
   }
   enc.set_quantiser_scale_code(q)
+  if profile == "simple" {
+    enc.set_profile(5)
+  } else if profile == "main" {
+    enc.set_profile(4)
+  } else if profile == "422" {
+    enc.set_profile(0)
+  } else if profile == "high" {
+    enc.set_profile(1)
+  }
+  if level >= 0 {
+    enc.set_level(level)
+  }
+  enc.set_non_linear_quant(non_linear_quant)
+  enc.set_intra_vlc_format(intra_vlc)
+  enc.set_alternate_scan(alternate_scan)
+  if bit_rate > 0 { enc.set_bit_rate(bit_rate) }
+  if vbv_buffer_size > 0 { enc.set_vbv_buffer_size(vbv_buffer_size) }
   enc.set_frame_rate_code(fps_code)
   enc.set_aspect_ratio(aspect)
   let raw = @fs.read_file_to_bytes(input)

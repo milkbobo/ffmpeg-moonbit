@@ -692,19 +692,23 @@ pub fn M12Ctx::decode_slice(
     self.skip(8)
   }
   let mut mb_x = 0
-  while self.bits_left() > 0 {
-    let code = self.vlc(self.v_mbincr)
-    if code < 0 {
-      return -1
-    }
-    if code >= 33 {
-      if code == 33 {
-        mb_x += 33
+  if mb_y_in == 0 && self.codec_tag == "SLIF" {
+    self.skip(1)
+  } else {
+    while self.bits_left() > 0 {
+      let code = self.vlc(self.v_mbincr)
+      if code < 0 {
+        return -1
       }
-      // otherwise stuffing, nothing to do
-    } else {
-      mb_x += code
-      break
+      if code >= 33 {
+        if code == 33 {
+          mb_x += 33
+        }
+        // otherwise stuffing, nothing to do
+      } else {
+        mb_x += code
+        break
+      }
     }
   }
   if mb_x >= self.mb_width {
@@ -729,7 +733,11 @@ pub fn M12Ctx::decode_slice(
       return -1
     }
     if self.bits_left() < 0 { return -1 }
-    self.reconstruct()
+    if self.lowres > 0 {
+      self.reconstruct_lowres()
+    } else {
+      self.reconstruct()
+    }
     let index = self.mb_y * self.mb_width + self.mb_x
     if index >= 0 && index < self.decoded_mb.length() {
       self.decoded_mb[index] = true

@@ -39,21 +39,42 @@ fn ffmpeg_audio_encoder(codec : String) -> Bool {
 
 ///|
 /// Decode the input's audio and write it with `codec`.
-fn ffmpeg_audio_transcode(data : Bytes, codec : String) -> Result[Bytes, String] {
-  let audio = try @avf.decode_audio_file(data) catch {
-    e => return Err(e.message())
-  }
-  let out = try
-    (match codec {
-      "flac" => audio.to_flac()
-      "vorbis" => audio.to_ogg_vorbis()
-      "mp3" => audio.to_mp3()
-      "mp2" => audio.to_mp2()
-      "alac" => audio.to_mkv_alac()
-      _ => audio.to_wav_s16()
-    })
-  catch {
-    e => return Err(e.message())
+fn ffmpeg_audio_transcode(
+  data : Bytes,
+  codec : String,
+  format : String,
+  filters : String?,
+) -> Result[Bytes, String] {
+  let out = try ffmpeg_encode_audio(data, codec, format, filters) catch {
+    e => return Err(e.to_string())
   }
   Ok(out)
+}
+
+///|
+fn ffmpeg_encode_audio(
+  data : Bytes,
+  codec : String,
+  format : String,
+  filters : String?,
+) -> Bytes raise {
+  let decoded = @avf.decode_audio_file(data)
+  let audio = if filters is Some(chain) {
+    let (_, filtered) = @media.filter_wav(decoded.to_wav_s16(), chain)
+    if codec == "pcm_s16le" {
+      return filtered
+    }
+    @avf.decode_audio_file(filtered)
+  } else {
+    decoded
+  }
+  match codec {
+    "flac" =>
+      if format == "caf" { audio.to_caf_flac(bits=16) } else { audio.to_flac() }
+    "vorbis" => audio.to_ogg_vorbis()
+    "mp3" => audio.to_mp3()
+    "mp2" => audio.to_mp2()
+    "alac" => audio.to_mkv_alac()
+    _ => audio.to_wav_s16()
+  }
 }

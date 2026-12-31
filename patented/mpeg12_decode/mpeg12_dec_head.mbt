@@ -45,6 +45,23 @@ pub fn M12Ctx::load_matrix(
 }
 
 ///|
+/// Check the fixed sequence header and both optional matrices before parsing.
+fn m12_sequence_header_complete(self : M12Ctx) -> Bool {
+  if self.bits_left() < 64 { return false }
+  let start = self.gpos
+  self.skip(62)
+  if self.bit() == 1 { self.skip(512) }
+  if self.bits_left() < 1 {
+    self.gpos = start
+    return false
+  }
+  if self.bit() == 1 { self.skip(512) }
+  let complete = self.bits_left() >= 0
+  self.gpos = start
+  complete
+}
+
+///|
 /// `mpeg1_decode_sequence`. A damaged header leaves the matrices it loaded,
 /// as upstream does, and is otherwise ignored.
 pub fn M12Ctx::decode_sequence(self : M12Ctx) -> Unit {
@@ -237,7 +254,23 @@ pub fn M12Ctx::decode_picture_coding_extension(self : M12Ctx) -> Bool {
   self.repeat_first_field = self.bit() == 1
   ignore(self.bit()) // chroma_420_type
   self.progressive_frame = self.bit() == 1
-  // composite_display_flag and its payload are not parsed.
+  // composite_display_flag (MPEG-2 picture coding extension): when set, five
+  // further fields follow: v_axis (1), field_sequence (3), sub_carrier (1),
+  // burst_amplitude (5), sub_carrier_phase (8).
+  self.composite_display_flag = self.bit() == 1
+  if self.composite_display_flag {
+    self.v_axis = self.bit() == 1
+    self.field_sequence = self.bits(3)
+    self.sub_carrier = self.bit() == 1
+    self.burst_amplitude = self.bits(5)
+    self.sub_carrier_phase = self.bits(8)
+  } else {
+    self.v_axis = false
+    self.field_sequence = 0
+    self.sub_carrier = false
+    self.burst_amplitude = 0
+    self.sub_carrier_phase = 0
+  }
   self.scan = if self.alternate_scan { m12_alternate_scan } else { m12_zigzag_scan }
   true
 }
@@ -356,12 +389,99 @@ pub fn m12_pix_fmt_name(chroma_format : Int) -> String {
 }
 
 ///|
-/// Crop the visible area and pack the planes.
-pub fn m12_crop(p : M12Pic) -> Mpeg12Frame {
+/// Box-filter one plane down by `1 << shift` in each direction and append
+/// the samples to `out` (rows of `ceil(w / 2^shift)` samples). Used by the
+/// reduced-resolution output path; a partial edge cell averages only the
+/// samples that exist.
+fn m12_downsample_plane(
+  src : Array[Int32],
+  stride : Int,
+  w : Int,
+  h : Int,
+  shift : Int,
+  out : Array[Byte],
+) -> Unit {
+  let n = 1 << shift
+  let ow = (w + n - 1) >> shift
+  let oh = (h + n - 1) >> shift
+  for r in 0..<oh {
+    let y0 = r << shift
+    let y1 = if y0 + n < h { y0 + n } else { h }
+    for c in 0..<ow {
+      let x0 = c << shift
+      let x1 = if x0 + n < w { x0 + n } else { w }
+      let mut sum = 0
+      for y in y0..<y1 {
+        let base = y * stride
+        for x in x0..<x1 {
+          sum += src[base + x].to_int()
+        }
+      }
+      let count = (y1 - y0) * (x1 - x0)
+      out.push(((sum + count / 2) / count).to_byte())
+    }
+  }
+}
+
+///|
+/// Crop the visible area and pack the planes. With `lowres` above zero the
+/// packed output is box-filtered to `ceil(size / 2^lowres)` per dimension.
+pub fn m12_crop(p : M12Pic, lowres~ : Int = 0) -> Mpeg12Frame {
   let w = p.meta.width.to_int()
   let h = p.meta.height.to_int()
-  let cw = (w + (1 << p.meta.log2_chroma_w.to_int()) - 1) >>
-    p.meta.log2_chroma_w.to_int()
+  let lw = p.meta.log2_chroma_w.to_int()
+  let lh = p.meta.log2_chroma_h.to_int()
+  if lowres > 0 {
+    let n = 1 << lowres
+    let ow = (w + n - 1) >> lowres
+    let oh = (h + n - 1) >> lowres
+    let output_u = if p.meta.codec_tag == "VCR2" { p.v } else { p.u }
+    let output_v = if p.meta.codec_tag == "VCR2" { p.u } else { p.v }
+    let exp_stride = ((((w + 15) >> 4) << 4) >> lowres)
+    if exp_stride > 0 && p.stride.to_int() == exp_stride {
+      // Reference pictures were decoded at reduced resolution: crop only.
+      let out : Array[Byte] = []
+      let st = p.stride.to_int()
+      for r in 0..<oh {
+        for i in 0..<ow {
+          out.push(p.y[r * st + i].to_byte())
+        }
+      }
+      let cw = (ow + (1 << lw) - 1) >> lw
+      let ch = (oh + (1 << lh) - 1) >> lh
+      let cst = p.cstride.to_int()
+      for r in 0..<ch {
+        for i in 0..<cw {
+          out.push(output_u[r * cst + i].to_byte())
+        }
+      }
+      for r in 0..<ch {
+        for i in 0..<cw {
+          out.push(output_v[r * cst + i].to_byte())
+        }
+      }
+      return {
+        ..p.meta,
+        width: ow,
+        height: oh,
+        data: Bytes::from_array(out),
+      }
+    }
+    // Fallback for a picture allocated before lowres was enabled.
+    let out : Array[Byte] = []
+    let cw0 = (w + (1 << lw) - 1) >> lw
+    let ch0 = (h + (1 << lh) - 1) >> lh
+    m12_downsample_plane(p.y, p.stride.to_int(), w, h, lowres, out)
+    m12_downsample_plane(output_u, p.cstride.to_int(), cw0, ch0, lowres, out)
+    m12_downsample_plane(output_v, p.cstride.to_int(), cw0, ch0, lowres, out)
+    return {
+      ..p.meta,
+      width: ow,
+      height: oh,
+      data: Bytes::from_array(out),
+    }
+  }
+  let cw = (w + (1 << lw) - 1) >> lw
   let ch = (h + (1 << p.meta.log2_chroma_h.to_int()) - 1) >>
     p.meta.log2_chroma_h.to_int()
   let out : Array[Byte] = []
@@ -373,16 +493,19 @@ pub fn m12_crop(p : M12Pic) -> Mpeg12Frame {
     }
   }
   let cstride = p.cstride.to_int()
+  // FFmpeg's VCR2 path exposes the coded chroma planes in the opposite order.
+  let output_u = if p.meta.codec_tag == "VCR2" { p.v } else { p.u }
+  let output_v = if p.meta.codec_tag == "VCR2" { p.u } else { p.v }
   for r = 0; r < ch; r = r + 1 {
     let base = r * cstride
     for i = 0; i < cw; i = i + 1 {
-      out.push(p.u[base + i].to_byte())
+      out.push(output_u[base + i].to_byte())
     }
   }
   for r = 0; r < ch; r = r + 1 {
     let base = r * cstride
     for i = 0; i < cw; i = i + 1 {
-      out.push(p.v[base + i].to_byte())
+      out.push(output_v[base + i].to_byte())
     }
   }
   { ..p.meta, data: Bytes::from_array(out) }
@@ -413,8 +536,9 @@ pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
   self.decoded_motion = Array::make(self.mb_width * self.mb_height, None)
   self.decoded_field_motion = Array::make(self.mb_width * self.mb_height, None)
   self.picture_had_error = false
-  let bw = self.mb_width * 16
-  let bh = self.mb_height * 16
+  let mb_size = 16 >> self.lowres
+  let bw = self.mb_width * mb_size
+  let bh = self.mb_height * mb_size
   let cxs = self.cxs
   let cys = self.cys
   let cw = bw >> cxs
@@ -437,6 +561,7 @@ pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
       width: self.width,
       height: self.height,
       pix_fmt: m12_pix_fmt_name(self.chroma_format),
+      codec_tag: self.codec_tag,
       log2_chroma_w: cxs,
       log2_chroma_h: cys,
       data: b"",
@@ -469,6 +594,12 @@ pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
       stereo_3d,
       corrupt: false,
       concealed_macroblocks: 0,
+      composite_display_flag: self.composite_display_flag,
+      v_axis: self.v_axis,
+      field_sequence: self.field_sequence,
+      sub_carrier: self.sub_carrier,
+      burst_amplitude: self.burst_amplitude,
+      sub_carrier_phase: self.sub_carrier_phase,
     },
   }
   self.cur = Some(pic)
@@ -482,8 +613,9 @@ pub fn M12Ctx::frame_start(self : M12Ctx) -> Unit {
 /// A stand-in for a missing reference picture with every sample set to
 /// `value`.
 pub fn M12Ctx::dummy_picture(self : M12Ctx, value : Int) -> M12Pic {
-  let bw = self.mb_width * 16
-  let bh = self.mb_height * 16
+  let mb_size = 16 >> self.lowres
+  let bw = self.mb_width * mb_size
+  let bh = self.mb_height * mb_size
   let cw = bw >> self.cxs
   let ch = bh >> self.cys
   {
@@ -497,6 +629,7 @@ pub fn M12Ctx::dummy_picture(self : M12Ctx, value : Int) -> M12Pic {
       width: self.width,
       height: self.height,
       pix_fmt: m12_pix_fmt_name(self.chroma_format),
+      codec_tag: self.codec_tag,
       log2_chroma_w: self.cxs,
       log2_chroma_h: self.cys,
       data: b"",
@@ -525,6 +658,12 @@ pub fn M12Ctx::dummy_picture(self : M12Ctx, value : Int) -> M12Pic {
       stereo_3d: "",
       corrupt: false,
       concealed_macroblocks: 0,
+      composite_display_flag: false,
+      v_axis: false,
+      field_sequence: 0,
+      sub_carrier: false,
+      burst_amplitude: 0,
+      sub_carrier_phase: 0,
     },
   }
 }
@@ -586,15 +725,23 @@ pub fn M12Ctx::slice_end(self : M12Ctx, out : Array[Mpeg12Frame]) -> Bool {
     return false
   }
   if self.first_field {
-    self.conceal_missing_macroblocks(field_only=self.picture_structure - 1)
+    if self.lowres > 0 {
+      self.conceal_missing_lowres(field_only=self.picture_structure - 1)
+    } else {
+      self.conceal_missing_macroblocks(field_only=self.picture_structure - 1)
+    }
     return false
   }
-  self.conceal_missing_macroblocks()
+  if self.lowres > 0 {
+    self.conceal_missing_lowres()
+  } else {
+    self.conceal_missing_macroblocks()
+  }
   if self.pict_type == 3 || self.low_delay {
-    out.push(m12_crop(self.cur.unwrap()))
+    out.push(m12_crop(self.cur.unwrap(), lowres=self.lowres))
   } else {
     match self.last {
-      Some(l) => if !l.dummy { out.push(m12_crop(l)) }
+      Some(l) => if !l.dummy { out.push(m12_crop(l, lowres=self.lowres)) }
       None => ()
     }
   }
@@ -623,6 +770,7 @@ pub fn M12Ctx::decode_chunks(
   let mut last_code = 0
   let mut skip_frame = false
   let mut picture_seen = false
+  let mut picture_header_error = false
   while true {
     // avpriv_find_start_code
     let mut sc = -1
@@ -645,8 +793,13 @@ pub fn M12Ctx::decode_chunks(
       if last_code == 0 {
         self.set_buf(buf)
         self.gpos = pos * 8
-        self.decode_sequence()
-        self.sync = true
+        self.gsize = m12_extension_end(buf, pos) * 8
+        if m12_sequence_header_complete(self) {
+          self.decode_sequence()
+          self.sync = true
+        } else {
+          self.pending_errors += 1
+        }
       }
     } else if sc == 0x00 {
       // picture_start_code
@@ -659,7 +812,11 @@ pub fn M12Ctx::decode_chunks(
         }
         if last_code == 0 || last_code == SLICE {
           if last_code == SLICE && self.first_field && !self.first_slice {
-            self.conceal_missing_macroblocks(field_only=self.picture_structure - 1)
+            if self.lowres > 0 {
+              self.conceal_missing_lowres(field_only=self.picture_structure - 1)
+            } else {
+              self.conceal_missing_macroblocks(field_only=self.picture_structure - 1)
+            }
           }
           if !self.first_field { self.display_offsets = [] }
           self.postinit()
@@ -680,7 +837,11 @@ pub fn M12Ctx::decode_chunks(
       match self.bits(4) {
         1 =>
           if last_code == 0 {
-            self.decode_sequence_extension()
+            if self.bits_left() >= 44 {
+              self.decode_sequence_extension()
+            } else {
+              self.pending_errors += 1
+            }
           }
         2 =>
           if last_code == 0 {
@@ -698,7 +859,13 @@ pub fn M12Ctx::decode_chunks(
           }
         8 =>
           if last_code == PICTURE {
-            ignore(self.decode_picture_coding_extension())
+            if self.bits_left() >= 29 {
+              ignore(self.decode_picture_coding_extension())
+            } else {
+              self.pending_errors += 1
+              self.picture_had_error = true
+              picture_header_error = true
+            }
           }
         _ => () // display and other extensions do not affect pixels
       }
@@ -740,15 +907,16 @@ pub fn M12Ctx::decode_chunks(
       let field_pic = if self.picture_structure == M12_PICT_FRAME { 0 } else { 1 }
       let mut mb_y = sc - 0x01
       last_code = SLICE
+      // Do not count the next start code as part of a truncated slice header.
+      if m12_extension_end(buf, pos) - pos < 2 {
+        return -1
+      }
       if self.is_mpeg2 && self.mb_height > 2800 / 16 {
         mb_y += (buf[pos].to_int() & 0xE0) << 2
       }
       mb_y = mb_y << field_pic
       if self.picture_structure == 2 {
         mb_y += 1
-      }
-      if n - pos < 2 {
-        return -1
       }
       if mb_y >= self.mb_height {
         return -1
@@ -774,6 +942,7 @@ pub fn M12Ctx::decode_chunks(
         if !self.field_start(n) {
           return -1
         }
+        self.picture_had_error = self.picture_had_error || picture_header_error
       }
       if self.cur is None {
         return -1

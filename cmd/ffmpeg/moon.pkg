@@ -1,8 +1,14 @@
 import {
   "milkbobo/ffmpeg-moonbit/libavformat" @avf,
   "milkbobo/ffmpeg-moonbit/libavcodec" @codec,
+  "milkbobo/ffmpeg-moonbit/patented/mpeg12_encode" @mpeg12_encode,
+  "milkbobo/ffmpeg-moonbit/restricted/media" @media,
   "moonbitlang/x/fs",
   "moonbitlang/core/env",
 }
 
 pkgtype(kind: "executable")
+
+import {
+  "milkbobo/ffmpeg-moonbit/libavutil" @libavutil,
+} for "wbtest"

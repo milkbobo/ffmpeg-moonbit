@@ -21,9 +21,9 @@
 /// MPEG-2 video encoder with I, P and B pictures.
 ///
 /// Scope: 8-bit 4:2:0, 4:2:2 and 4:4:4 frame pictures, progressive or
-/// interlaced, using MPEG-2 Main, 4:2:2 or High Profile
-/// sequence/picture extensions, configurable quantiser matrices and linear
-/// quantiser scale. I pictures are intra-coded; P pictures use the previous
+/// interlaced, using MPEG-2 Simple, Main, 4:2:2 or High Profile
+/// sequence/picture extensions (profile and level selectable), configurable
+/// quantiser matrices and linear quantiser scale. I pictures are intra-coded; P pictures use the previous
 /// reconstructed picture with skipped macroblocks and intra macroblock refresh.
 /// Optional motion search supports integer and half-pixel prediction.
 /// It writes a valid MPEG-2 elementary stream that
@@ -58,6 +58,29 @@ pub struct Mpeg2Encoder {
   mut field_16x8 : Bool
   mut field_dual_prime : Bool
   mut frame_dual_prime : Bool
+  /// Write ISO/IEC 11172-2 (MPEG-1 Video) syntax instead of MPEG-2: no
+  /// sequence or picture coding extension, f_code in the picture header and
+  /// MPEG-1 block escapes. Selected by `Mpeg1Encoder`.
+  mut mpeg1 : Bool
+  /// MPEG-2 profile (`profile_and_level_indication`): -1 = automatic from
+  /// the chroma format, 0 = 4:2:2, 1 = High, 4 = Main, 5 = Simple.
+  mut profile : Int
+  /// MPEG-2 level: -1 = automatic from size/profile, otherwise 1..=15.
+  mut level : Int
+  /// MPEG-2 picture coding extension options: non-linear quantiser scale
+  /// (`q_scale_type`), the alternate intra VLC table B.15 and the alternate
+  /// scan.
+  mut q_scale_type : Bool
+  mut intra_vlc_format : Bool
+  mut alternate_scan : Bool
+  /// Closed-loop rate control: target bit rate in bits/s (0 = constant
+  /// quantiser `quantiser_scale_code`), VBV buffer size in units of 16 kbit
+  /// (0 = one second of target bits) and controller state.
+  mut bit_rate : Int
+  mut vbv_buffer_size : Int
+  mut vbv_explicit : Bool
+  mut rc_q : Int
+  mut rc_fullness : Int
   mut custom_intra_matrix : Array[Int]?
   mut custom_inter_matrix : Array[Int]?
   mut ref_y : Array[Int]
@@ -70,16 +93,17 @@ pub struct Mpeg2Encoder {
 
 ///|
 pub fn Mpeg2Encoder::new(width : Int, height : Int) -> Mpeg2Encoder raise {
-  if width <= 0 || height <= 0 || width > 4095 || height > 4095 {
-    fail("Mpeg2Encoder: width and height must be in 1..=4095")
+  if width <= 0 || height <= 0 || width > 4095 || height > 2800 {
+    fail("Mpeg2Encoder: width must be in 1..=4095 and height in 1..=2800")
   }
   let mb_width = (width + 15) / 16
   let mb_height = (height + 15) / 16
-  // Main Profile @ Main Level covers up to 720x576 (1620 macroblocks per
-  // frame, 4:2:0). Larger pictures are signalled as Main Profile @ High
-  // Level (level_id 4) so the sequence header stays honest; the practical
-  // ceiling here is 8192 macroblocks per picture (about 1920x1088).
-  if mb_width * mb_height > 8192 {
+  // Slice start codes 0x01..=0xAF allow at most 175 slices (2800 lines).
+  // The macroblock budget is the High Level ceiling of 1920x1152 (8640
+  // macroblocks); Main Profile @ Main Level is 720x576 (1620), High 1440 is
+  // 1440x1152 and High Level covers the rest of the 4:2:0, 4:2:2 and 4:4:4
+  // paths.
+  if mb_width * mb_height > 8640 {
     fail("Mpeg2Encoder: picture has too many macroblocks")
   }
   {
@@ -105,6 +129,17 @@ pub fn Mpeg2Encoder::new(width : Int, height : Int) -> Mpeg2Encoder raise {
     field_16x8: false,
     field_dual_prime: false,
     frame_dual_prime: false,
+    mpeg1: false,
+    profile: -1,
+    level: -1,
+    q_scale_type: false,
+    intra_vlc_format: false,
+    alternate_scan: false,
+    bit_rate: 0,
+    vbv_buffer_size: 1023,
+    vbv_explicit: false,
+    rc_q: 0,
+    rc_fullness: 0,
     custom_intra_matrix: None,
     custom_inter_matrix: None,
     ref_y: [],
@@ -134,6 +169,70 @@ pub fn Mpeg2Encoder::set_chroma_444(self : Mpeg2Encoder, enabled : Bool) -> Unit
   }
   self.chroma_444 = enabled
   if enabled { self.chroma_422 = false }
+}
+
+///|
+/// Select the MPEG-2 profile written to the sequence extension:
+/// 0 = 4:2:2 Profile, 1 = High Profile, 4 = Main Profile, 5 = Simple Profile;
+/// -1 restores automatic selection (4:2:2 input -> 4:2:2, 4:4:4 -> High,
+/// otherwise Main). Simple Profile requires 4:2:0 progressive input and
+/// forbids B pictures; Main Profile requires 4:2:0 and 4:2:2 Profile forbids
+/// 4:4:4. Those constraints are checked when a picture is encoded.
+pub fn Mpeg2Encoder::set_profile(self : Mpeg2Encoder, profile : Int) -> Unit raise {
+  if profile != -1 &&
+    profile != 0 &&
+    profile != 1 &&
+    profile != 4 &&
+    profile != 5 {
+    fail("Mpeg2Encoder::set_profile: profile must be -1, 0 (4:2:2), 1 (High), 4 (Main) or 5 (Simple)")
+  }
+  self.profile = profile
+}
+
+///|
+/// Select the MPEG-2 level written to the sequence extension (1..=15), or
+/// -1 to derive it from the picture size and profile.
+pub fn Mpeg2Encoder::set_level(self : Mpeg2Encoder, level : Int) -> Unit raise {
+  if level != -1 && (level < 1 || level > 15) {
+    fail("Mpeg2Encoder::set_level: level must be -1 or 1..=15")
+  }
+  self.level = level
+}
+
+///|
+/// MPEG-2 profile id actually written: explicit value or automatic.
+fn Mpeg2Encoder::effective_profile(self : Mpeg2Encoder) -> Int {
+  if self.profile >= 0 {
+    self.profile
+  } else if self.chroma_422 {
+    0
+  } else if self.chroma_444 {
+    1
+  } else {
+    4
+  }
+}
+
+///|
+/// Check profile constraints that depend on the chroma format / coding mode.
+fn Mpeg2Encoder::check_profile(self : Mpeg2Encoder) -> Unit raise {
+  if self.mpeg1 {
+    return
+  }
+  match self.effective_profile() {
+    5 => if self.chroma_422 || self.chroma_444 {
+      fail("Mpeg2Encoder: Simple Profile only supports 4:2:0")
+    } else if self.interlaced {
+      fail("Mpeg2Encoder: Simple Profile only supports progressive pictures")
+    }
+    4 => if self.chroma_422 || self.chroma_444 {
+      fail("Mpeg2Encoder: Main Profile only supports 4:2:0 (use 4:2:2 or High)")
+    }
+    0 => if self.chroma_444 {
+      fail("Mpeg2Encoder: 4:2:2 Profile does not support 4:4:4")
+    }
+    _ => ()
+  }
 }
 
 ///|
@@ -259,15 +358,190 @@ pub fn Mpeg2Encoder::set_quantiser_scale_code(
 }
 
 ///|
+/// Enable MPEG-2 non-linear quantiser scale (`q_scale_type = 1`). The 5-bit
+/// `quantiser_scale_code` then maps through `ff_mpeg12_non_linear_qscale`
+/// instead of `2 * code`. MPEG-1 has no such switch.
+pub fn Mpeg2Encoder::set_non_linear_quant(self : Mpeg2Encoder, enabled : Bool) -> Unit raise {
+  if enabled && self.mpeg1 {
+    fail("Mpeg2Encoder: non-linear quantisation is MPEG-2 only")
+  }
+  self.q_scale_type = enabled
+}
+
+///|
+/// Select the alternate intra VLC table (MPEG-2 table B.15，
+/// `intra_vlc_format = 1`) for intra blocks. Non-intra blocks keep table B.14.
+pub fn Mpeg2Encoder::set_intra_vlc_format(self : Mpeg2Encoder, enabled : Bool) -> Unit raise {
+  if enabled && self.mpeg1 {
+    fail("Mpeg2Encoder: alternate intra VLC is MPEG-2 only")
+  }
+  self.intra_vlc_format = enabled
+}
+
+///|
+/// Select the MPEG-2 alternate scan (`alternate_scan = 1`).
+pub fn Mpeg2Encoder::set_alternate_scan(self : Mpeg2Encoder, enabled : Bool) -> Unit raise {
+  if enabled && self.mpeg1 {
+    fail("Mpeg2Encoder: alternate scan is MPEG-2 only")
+  }
+  self.alternate_scan = enabled
+}
+
+///|
+/// Set the target bit rate in bits/s for closed-loop rate control; 0 restores
+/// the constant `quantiser_scale_code` mode. With a target rate the encoder
+/// adjusts its quantiser after every picture to keep a virtual VBV buffer
+/// near its midpoint; the sequence header then carries the real bit rate
+/// instead of the VBR all-ones value.
+pub fn Mpeg2Encoder::set_bit_rate(self : Mpeg2Encoder, bits_per_second : Int) -> Unit raise {
+  if bits_per_second != 0 && (bits_per_second < 400 || bits_per_second > 0x3FFFE * 400) {
+    fail("Mpeg2Encoder: bit rate must be 0 or in 400..=429493452800 bits/s")
+  }
+  self.bit_rate = bits_per_second
+  self.rc_q = 0
+  self.rc_fullness = 0
+}
+
+///|
+/// Set the VBV buffer size in bits; 0 uses one second of the target bit rate.
+/// The value is stored in `vbv_buffer_size_value` units of 16 kbit (max 1023
+/// units, about 2 MB).
+pub fn Mpeg2Encoder::set_vbv_buffer_size(self : Mpeg2Encoder, bits : Int) -> Unit raise {
+  if bits < 0 || bits > 1023 * 16384 {
+    fail("Mpeg2Encoder: VBV buffer size must be 0..=16760832 bits")
+  }
+  if bits > 0 && bits < 16384 {
+    fail("Mpeg2Encoder: VBV buffer size must be at least 16384 bits")
+  }
+  self.vbv_buffer_size = if bits == 0 { 1023 } else { (bits + 16383) / 16384 }
+  self.vbv_explicit = bits > 0
+  self.rc_q = 0
+  self.rc_fullness = 0
+}
+
+///|
+/// Current virtual VBV buffer fullness in bits (0 before the first picture
+/// under rate control).
+pub fn Mpeg2Encoder::virtual_buffer_fullness(self : Mpeg2Encoder) -> Int {
+  self.rc_fullness
+}
+
+///|
+/// The 5-bit quantiser_scale_code of the next picture.
+fn Mpeg2Encoder::m2e_picture_qcode(self : Mpeg2Encoder) -> Int {
+  if self.bit_rate > 0 && self.rc_q != 0 {
+    self.rc_q
+  } else {
+    self.quantiser_scale_code
+  }
+}
+
+///|
+fn m2e_qscale(mpeg1 : Bool, q_scale_type : Bool, qcode : Int) -> Int {
+  if !mpeg1 && q_scale_type {
+    mpeg2e_non_linear_qscale[qcode]
+  } else {
+    qcode * 2
+  }
+}
+
+///|
+fn m2e_frame_rate(code : Int) -> Double {
+  match code {
+    1 => 24000.0 / 1001.0
+    2 => 24.0
+    3 => 25.0
+    4 => 30000.0 / 1001.0
+    5 => 30.0
+    6 => 50.0
+    7 => 60000.0 / 1001.0
+    8 => 60.0
+    _ => 25.0
+  }
+}
+
+///|
+/// Picture coding extension options for this encoder (all zero for MPEG-1,
+/// which has no extension).
+fn Mpeg2Encoder::m2e_scan(self : Mpeg2Encoder) -> Array[Int] {
+  if !self.mpeg1 && self.alternate_scan {
+    mpeg2e_alternate_scan
+  } else {
+    mpeg2e_zigzag
+  }
+}
+
+///|
+/// Update the rate controller after a coded picture/field of `bits` bits.
+/// The virtual buffer starts at `vbv_buffer_size` (or one second of target
+/// bits), drains by the per-picture target and fills by the coded size; the
+/// next quantiser moves up when it is fuller than 60% and down below 40%.
+fn Mpeg2Encoder::m2e_rc_picture_done(self : Mpeg2Encoder, bits : Int) -> Unit {
+  if self.bit_rate <= 0 {
+    return
+  }
+  let fps = m2e_frame_rate(self.frame_rate_code)
+  let target = (self.bit_rate.to_double() / fps).to_int()
+  let target = if target < 1 { 1 } else { target }
+  let cap = if self.vbv_explicit {
+    self.vbv_buffer_size * 16384
+  } else if target * 8 > 16384 {
+    target * 8
+  } else {
+    16384
+  }
+  if self.rc_q == 0 {
+    self.rc_q = self.quantiser_scale_code
+    self.rc_fullness = cap
+  }
+  let mut full = self.rc_fullness - target + bits
+  if full < 0 {
+    full = 0
+  }
+  if full > cap {
+    full = cap
+  }
+  self.rc_fullness = full
+  let mut q = self.rc_q
+  if full * 10 > cap * 6 {
+    q = q + q / 4 + 1
+  } else if full * 10 < cap * 4 {
+    q = q - q / 4 - 1
+  }
+  if q < 1 {
+    q = 1
+  }
+  if q > 31 {
+    q = 31
+  }
+  self.rc_q = q
+}
+
+///|
 priv struct M2eWriter {
   out : Array[Byte]
   mut acc : UInt
   mut nbits : Int
+  /// MPEG-1 block syntax (8/16-bit escapes) and reconstruction rules.
+  mpeg1 : Bool
+  /// Effective quantiser scale (`2 * qcode` linear, `non_linear[qcode]`
+  /// when `q_scale_type == 1`).
+  qscale : Int
+  /// Zig-zag scan used for this picture (normal or alternate).
+  scan : Array[Int]
+  /// MPEG-2 alternate intra VLC table (table B.15) selected by
+  /// `intra_vlc_format`.
+  intra_vlc : Bool
 }
 
 ///|
-fn M2eWriter::new() -> M2eWriter {
-  { out: [], acc: 0U, nbits: 0 }
+fn M2eWriter::new(
+  mpeg1~ : Bool = false,
+  qscale~ : Int = 8,
+  scan~ : Array[Int] = mpeg2e_zigzag,
+  intra_vlc~ : Bool = false,
+) -> M2eWriter {
+  { out: [], acc: 0U, nbits: 0, mpeg1, qscale, scan, intra_vlc }
 }
 
 ///|
@@ -325,10 +599,16 @@ pub fn Mpeg2Encoder::sequence_header(self : Mpeg2Encoder) -> Bytes {
   w.write(self.height, 12)
   w.write(self.aspect_ratio, 4)
   w.write(self.frame_rate_code, 4)
-  // VBR bit_rate_value (18 bits all ones), marker bit, vbv_buffer_size_value.
-  w.write(0x3FFFF, 18)
+  // VBR bit_rate_value (18 bits all ones) when no target rate is set,
+  // otherwise bit_rate in units of 400 bits/s; marker bit; VBV size in
+  // units of 16 kbit.
+  if self.bit_rate > 0 {
+    w.write((self.bit_rate + 200) / 400, 18)
+  } else {
+    w.write(0x3FFFF, 18)
+  }
   w.write(1, 1)
-  w.write(1023, 10)
+  w.write(self.vbv_buffer_size, 10)
   w.write(0, 1) // constrained_parameters_flag
   match self.custom_intra_matrix {
     Some(matrix) => {
@@ -344,29 +624,39 @@ pub fn Mpeg2Encoder::sequence_header(self : Mpeg2Encoder) -> Bytes {
     }
     None => w.write(0, 1)
   }
-  // sequence_extension
-  w.start_code(0xB5)
-  w.write(1, 4)
-  w.write(if self.chroma_422 { 1 } else { 0 }, 1)
-  w.write(if self.chroma_422 { 0 } else if self.chroma_444 { 1 } else { 4 }, 3)
-  let level = if self.chroma_422 {
-    if self.width <= 720 && self.height <= 608 { 5 } else { 2 }
-  } else if self.chroma_444 || self.mb_width * self.mb_height > 1620 {
-    4
-  } else {
-    8
+  // sequence_extension (MPEG-2 only; MPEG-1 ends the sequence header here)
+  if !self.mpeg1 {
+    w.start_code(0xB5)
+    w.write(1, 4)
+    let profile = self.effective_profile()
+    // escx is 1 for the escaped 4:2:2 profile id (same as FFmpeg).
+    w.write(if profile == 0 { 1 } else { 0 }, 1)
+    w.write(profile, 3)
+    let level = if self.level >= 0 {
+      self.level
+    } else if profile == 0 {
+      if self.width <= 720 && self.height <= 608 { 5 } else { 2 }
+    } else if self.chroma_444 {
+      4
+    } else if self.width <= 720 && self.height <= 576 {
+      8
+    } else if self.width <= 1440 && self.height <= 1152 {
+      6
+    } else {
+      4
+    }
+    w.write(level, 4)
+    w.write(if self.interlaced { 0 } else { 1 }, 1) // progressive_sequence
+    w.write(if self.chroma_444 { 3 } else if self.chroma_422 { 2 } else { 1 }, 2)
+    w.write(self.width >> 12, 2)
+    w.write(self.height >> 12, 2)
+    w.write(0, 12) // bit_rate_extension
+    w.write(1, 1) // marker
+    w.write(0, 8) // vbv_buffer_size_extension
+    w.write(0, 1) // low_delay
+    w.write(0, 2) // frame_rate_extension_n = 0 -> 1
+    w.write(0, 5) // frame_rate_extension_d = 0 -> 1
   }
-  w.write(level, 4)
-  w.write(if self.interlaced { 0 } else { 1 }, 1) // progressive_sequence
-  w.write(if self.chroma_444 { 3 } else if self.chroma_422 { 2 } else { 1 }, 2)
-  w.write(self.width >> 12, 2)
-  w.write(self.height >> 12, 2)
-  w.write(0, 12) // bit_rate_extension
-  w.write(1, 1) // marker
-  w.write(0, 8) // vbv_buffer_size_extension
-  w.write(0, 1) // low_delay
-  w.write(0, 2) // frame_rate_extension_n = 0 -> 1
-  w.write(0, 5) // frame_rate_extension_d = 0 -> 1
   // GOP header: time_code 00:00:00:00, closed_gop = 1.
   w.start_code(0xB8)
   w.write(0, 1) // drop_frame_flag
@@ -463,6 +753,24 @@ fn m2e_write_dc(
 }
 
 ///|
+/// The MPEG-1 escape level after the 6-bit run (`mpeg12dec.c` /
+/// `mpeg12enc.c`): an 8-bit two's complement value for -127..127; levels
+/// outside that range use the 16-bit form (first byte 0x00 for positive
+/// levels 128..255, first byte 0x80 followed by a second byte for negative
+/// levels -255..-128).
+fn m2e_write_escape_level(w : M2eWriter, level : Int) -> Unit {
+  let alevel = if level < 0 { -level } else { level }
+  if alevel < 128 {
+    w.write(level & 0xFF, 8)
+  } else if level < 0 {
+    // -256..-128: 0x8000 + (level + 256)
+    w.write(0x8000 + level + 256, 16)
+  } else {
+    w.write(level & 0xFFFF, 16)
+  }
+}
+
+///|
 fn m2e_write_block(
   w : M2eWriter,
   coeffs : Array[Int],
@@ -472,6 +780,9 @@ fn m2e_write_block(
   let dc = coeffs[0]
   m2e_write_dc(w, dc - last_dc[component], component)
   last_dc[component] = dc
+  let ac_codes = if w.intra_vlc { mpeg2e_mpeg2_rl_code } else { mpeg2e_ac_code }
+  let ac_bits = if w.intra_vlc { mpeg2e_mpeg2_rl_bits } else { mpeg2e_ac_bits }
+  let ac_len = if w.intra_vlc { 111 } else { 111 }
   let mut last_nonzero = 0
   for i in 1..<64 {
     let level = coeffs[i]
@@ -481,16 +792,22 @@ fn m2e_write_block(
       let mut found = false
       let mut code = 0
       let mut bits = 0
-      for k in 0..<111 {
+      for k in 0..<ac_len {
         if !found && mpeg2e_ac_run[k] == run && mpeg2e_ac_level[k] == alevel {
-          code = mpeg2e_ac_code[k]
-          bits = mpeg2e_ac_bits[k]
+          code = ac_codes[k]
+          bits = ac_bits[k]
           found = true
         }
       }
       if found {
         let sign = if level < 0 { 1 } else { 0 }
         w.write((code << 1) | sign, bits + 1)
+      } else if w.mpeg1 {
+        // MPEG-1 escape: 000001 + 6-bit run + 8-bit signed level, extended
+        // to 16 bits for levels outside -127..127.
+        w.write(1, 6)
+        w.write(run, 6)
+        m2e_write_escape_level(w, level)
       } else {
         // Escape: 000001 + 6-bit run + 12-bit signed level.
         w.write(1, 6)
@@ -500,7 +817,9 @@ fn m2e_write_block(
       last_nonzero = i
     }
   }
-  w.write(mpeg2e_eob_code, mpeg2e_eob_bits)
+  let eob_code = if w.intra_vlc { mpeg2e_mpeg2_rl_code[112] } else { mpeg2e_eob_code }
+  let eob_bits = if w.intra_vlc { mpeg2e_mpeg2_rl_bits[112] } else { mpeg2e_eob_bits }
+  w.write(eob_code, eob_bits)
 }
 
 ///|
@@ -509,15 +828,19 @@ fn m2e_quantize_block(
   q : Int,
   coeffs : Array[Int],
   matrix : Array[Int],
+  mpeg1 : Bool,
+  scan : Array[Int],
 ) -> Unit {
   let f = m2e_dct(block)
   coeffs[0] = m2e_clamp(m2e_round(f[0] / 8.0), 0, 255)
   let qd = q.to_double()
+  // MPEG-1 escapes carry at most 8 magnitude bits.
+  let max_level = if mpeg1 { 255 } else { 2047 }
   for i in 1..<64 {
-    let j = mpeg2e_zigzag[i]
+    let j = scan[i]
     let m = matrix[j].to_double()
     let level = m2e_round(f[j] * 16.0 / (qd * m))
-    coeffs[i] = m2e_clamp(level, -2047, 2047)
+    coeffs[i] = m2e_clamp(level, -max_level, max_level)
   }
 }
 
@@ -641,54 +964,69 @@ fn m2e_idct_add(
 ///|
 /// Rebuild the decoder's intra block coefficients (dequantisation, mismatch
 /// control and int16 wrap) so the encoder reference matches the decoder.
+/// MPEG-1 has no mismatch control and oddifies the reconstructed AC levels.
 fn m2e_intra_recon_block(
   coeffs : Array[Int],
-  qcode : Int,
+  q : Int,
   blk : Array[Int32],
   matrix : Array[Int],
+  mpeg1 : Bool,
+  scan : Array[Int],
 ) -> Unit {
   for i in 0..<64 {
     blk[i] = m2e_i16(0)
   }
-  let q = qcode * 2
   let dc = coeffs[0] << 3
   blk[0] = m2e_i16(dc)
   let mut mismatch = dc ^ 1
   for i in 1..<64 {
     let level = coeffs[i]
     if level != 0 {
-      let j = mpeg2e_zigzag[i]
+      let j = scan[i]
       let m = matrix[j]
-      let d = if level < 0 {
-        -(((-level) * q * m) >> 4)
+      let magnitude = if level < 0 { -level } else { level }
+      let v = (magnitude * q * m) >> 4
+      let d = if mpeg1 {
+        let odd = (v - 1) | 1
+        if level < 0 { -odd } else { odd }
+      } else if level < 0 {
+        -v
       } else {
-        (level * q * m) >> 4
+        v
       }
       mismatch = mismatch ^ d
       blk[j] = m2e_i16(d)
     }
   }
-  blk[63] = m2e_i16(blk[63].to_int() ^ (mismatch & 1))
+  if !mpeg1 {
+    blk[63] = m2e_i16(blk[63].to_int() ^ (mismatch & 1))
+  }
 }
 
 ///|
 fn m2e_quantize_block_inter(
   block : Array[Int],
-  qcode : Int,
+  qscale : Int,
   coeffs : Array[Int],
   matrix : Array[Int],
+  mpeg1 : Bool,
+  scan : Array[Int],
 ) -> Bool {
   let f = m2e_dct(block)
-  let qd = qcode.to_double()
+  // `qscale` is the effective scale (2*qcode linear, non-linear table
+  // otherwise); the dead-zone quantiser is 16/(qcode*matrix).
+  let qd = qscale.to_double() * 0.5
+  let max_level = if mpeg1 { 255 } else { 2047 }
   let mut nonzero = false
   for i in 0..<64 {
-    let j = mpeg2e_zigzag[i]
+    let j = scan[i]
     let v = f[j]
     let av = if v < 0.0 {
       -v
     } else {
       v
     }
+    // The decoder reconstructs (2*|level|+1)*qscale*matrix >> 5.
     let t = av * 16.0 / (qd * matrix[j].to_double())
     let mut level = 0
     if t > 1.5 {
@@ -697,8 +1035,8 @@ fn m2e_quantize_block_inter(
         level = 1
       }
     }
-    if level > 2047 {
-      level = 2047
+    if level > max_level {
+      level = max_level
     }
     let signed = if v < 0.0 {
       -level
@@ -720,14 +1058,14 @@ fn m2e_quantize_block_inter(
 fn m2e_write_inter_block(
   w : M2eWriter,
   coeffs : Array[Int],
-  qcode : Int,
   blk : Array[Int32],
   matrix : Array[Int],
 ) -> Unit {
   for i in 0..<64 {
     blk[i] = m2e_i16(0)
   }
-  let q2 = qcode * 2
+  let q2 = w.qscale
+  let scan = w.scan
   let mut mismatch = 1
   let mut last_nonzero = -1
   let mut i = 0
@@ -767,6 +1105,11 @@ fn m2e_write_inter_block(
           0
         }
         w.write((code << 1) | sign, bits + 1)
+      } else if w.mpeg1 {
+        // MPEG-1 escape (see `m2e_write_escape_level`).
+        w.write(1, 6)
+        w.write(run, 6)
+        m2e_write_escape_level(w, level)
       } else {
         w.write(1, 6)
         w.write(run, 6)
@@ -780,13 +1123,17 @@ fn m2e_write_inter_block(
   for idx in 0..<64 {
     let level = coeffs[idx]
     if level != 0 {
-      let j = mpeg2e_zigzag[idx]
+      let j = scan[idx]
       let alevel = if level < 0 {
         -level
       } else {
         level
       }
       let mut d = ((alevel * 2 + 1) * q2 * matrix[j]) >> 5
+      if w.mpeg1 {
+        // MPEG-1 non-intra dequantisation oddifies the level; the sign follows.
+        d = (d - 1) | 1
+      }
       if level < 0 {
         d = -d
       }
@@ -794,7 +1141,9 @@ fn m2e_write_inter_block(
       blk[j] = m2e_i16(d)
     }
   }
-  blk[63] = m2e_i16(blk[63].to_int() ^ (mismatch & 1))
+  if !w.mpeg1 {
+    blk[63] = m2e_i16(blk[63].to_int() ^ (mismatch & 1))
+  }
 }
 
 ///|
@@ -1523,7 +1872,6 @@ fn m2e_encode_intra_mb(
   chroma_422 : Bool,
   chroma_444 : Bool,
   field_dct : Bool,
-  qcode : Int,
   last_dc : Array[Int],
   block : Array[Int],
   coeffs : Array[Int],
@@ -1536,44 +1884,44 @@ fn m2e_encode_intra_mb(
   for (bx, by) in [(0, 0), (8, 0), (0, 8), (8, 8)] {
     let block_y = ly + (if field_dct { by / 8 } else { by })
     m2e_read_block(py, pw, lx + bx, block_y, block, row_step=luma_step)
-    m2e_quantize_block(block, q, coeffs, matrix)
+    m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
     m2e_write_block(w, coeffs, 0, last_dc)
-    m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+    m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
     m2e_idct_put(cur_y, pw, lx + bx, block_y, deq, row_step=luma_step)
   }
   m2e_read_block(pu, pcw, cx, cy, block, row_step=chroma_step)
-  m2e_quantize_block(block, q, coeffs, matrix)
+  m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
   m2e_write_block(w, coeffs, 1, last_dc)
-  m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+  m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
   m2e_idct_put(cur_u, pcw, cx, cy, deq, row_step=chroma_step)
   m2e_read_block(pv, pcw, cx, cy, block, row_step=chroma_step)
-  m2e_quantize_block(block, q, coeffs, matrix)
+  m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
   m2e_write_block(w, coeffs, 2, last_dc)
-  m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+  m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
   m2e_idct_put(cur_v, pcw, cx, cy, deq, row_step=chroma_step)
   if chroma_422 || chroma_444 {
     m2e_read_block(pu, pcw, cx, cy + chroma_lower, block, row_step=chroma_step)
-    m2e_quantize_block(block, q, coeffs, matrix)
+    m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
     m2e_write_block(w, coeffs, 1, last_dc)
-    m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+    m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
     m2e_idct_put(cur_u, pcw, cx, cy + chroma_lower, deq, row_step=chroma_step)
     m2e_read_block(pv, pcw, cx, cy + chroma_lower, block, row_step=chroma_step)
-    m2e_quantize_block(block, q, coeffs, matrix)
+    m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
     m2e_write_block(w, coeffs, 2, last_dc)
-    m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+    m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
     m2e_idct_put(cur_v, pcw, cx, cy + chroma_lower, deq, row_step=chroma_step)
   }
   if chroma_444 {
     for (offset_x, offset_y) in [(8, 0), (8, chroma_lower)] {
       m2e_read_block(pu, pcw, cx + offset_x, cy + offset_y, block, row_step=chroma_step)
-      m2e_quantize_block(block, q, coeffs, matrix)
+      m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
       m2e_write_block(w, coeffs, 1, last_dc)
-      m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+      m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
       m2e_idct_put(cur_u, pcw, cx + offset_x, cy + offset_y, deq, row_step=chroma_step)
       m2e_read_block(pv, pcw, cx + offset_x, cy + offset_y, block, row_step=chroma_step)
-      m2e_quantize_block(block, q, coeffs, matrix)
+      m2e_quantize_block(block, q, coeffs, matrix, w.mpeg1, w.scan)
       m2e_write_block(w, coeffs, 2, last_dc)
-      m2e_intra_recon_block(coeffs, qcode, deq, matrix)
+      m2e_intra_recon_block(coeffs, q, deq, matrix, w.mpeg1, w.scan)
       m2e_idct_put(cur_v, pcw, cx + offset_x, cy + offset_y, deq, row_step=chroma_step)
     }
   }
@@ -1583,7 +1931,6 @@ fn m2e_encode_intra_mb(
 fn m2e_encode_inter_block(
   w : M2eWriter,
   coeffs : Array[Int],
-  qcode : Int,
   cur_plane : Array[Int],
   ref_plane : Array[Int],
   stride : Int,
@@ -1594,7 +1941,7 @@ fn m2e_encode_inter_block(
   row_step~ : Int = 1,
 ) -> Unit {
   if m2e_has_nonzero(coeffs) {
-    m2e_write_inter_block(w, coeffs, qcode, deq, matrix)
+    m2e_write_inter_block(w, coeffs, deq, matrix)
     m2e_idct_add(cur_plane, stride, x0, y0, ref_plane, stride, deq, row_step~)
   } else {
     // Forced CBP block with an immediate EOB: the decoder leaves the
@@ -1616,6 +1963,7 @@ pub fn Mpeg2Encoder::encode_frame(
   u : Bytes,
   v : Bytes,
 ) -> Bytes raise {
+  self.check_profile()
   self.encode_intra_picture(y, u, v)
 }
 
@@ -1665,10 +2013,11 @@ fn Mpeg2Encoder::encode_field_pair(self : Mpeg2Encoder, y : Bytes, u : Bytes, v 
   let full_y : Array[Int] = Array::make(pw * field_height * 2, 0)
   let full_u : Array[Int] = Array::make(pcw * field_chroma_height * 2, 0)
   let full_v : Array[Int] = Array::make(pcw * field_chroma_height * 2, 0)
-  let qcode = self.quantiser_scale_code
+  let qcode = self.m2e_picture_qcode()
+  let q = m2e_qscale(self.mpeg1, self.q_scale_type, qcode)
   let matrix = match self.custom_intra_matrix { Some(m) => m; None => mpeg2e_intra_matrix }
   let inter_matrix = match self.custom_inter_matrix { Some(m) => m; None => Array::make(64, 16) }
-  let w = M2eWriter::new()
+  let w = M2eWriter::new(mpeg1=self.mpeg1, qscale=q, scan=self.m2e_scan(), intra_vlc=!self.mpeg1 && self.intra_vlc_format)
   let mut first_y : Array[Int] = []
   let mut first_u : Array[Int] = []
   let mut first_v : Array[Int] = []
@@ -1726,9 +2075,9 @@ fn Mpeg2Encoder::encode_field_pair(self : Mpeg2Encoder, y : Bytes, u : Bytes, v 
     w.write(0, 1) // top_field_first
     w.write(0, 1) // frame_pred_frame_dct
     w.write(0, 1) // concealment_motion_vectors
-    w.write(0, 1) // q_scale_type
-    w.write(0, 1) // intra_vlc_format
-    w.write(0, 1) // alternate_scan
+    w.write(if self.q_scale_type && !self.mpeg1 { 1 } else { 0 }, 1) // q_scale_type
+    w.write(if self.intra_vlc_format && !self.mpeg1 { 1 } else { 0 }, 1) // intra_vlc_format
+    w.write(if self.alternate_scan && !self.mpeg1 { 1 } else { 0 }, 1) // alternate_scan
     w.write(0, 1) // repeat_first_field
     w.write(0, 1) // chroma_420_type
     w.write(0, 1) // progressive_frame
@@ -1906,7 +2255,7 @@ fn Mpeg2Encoder::encode_field_pair(self : Mpeg2Encoder, y : Bytes, u : Bytes, v 
           let mut cbp = 0
           for bi in 0..<block_count {
             m2e_read_residual(sources[bi], predictions[bi], strides[bi], xs[bi], ys[bi], block)
-            if m2e_quantize_block_inter(block, qcode, inter_coeffs[bi], inter_matrix) {
+            if m2e_quantize_block_inter(block, q, inter_coeffs[bi], inter_matrix, w.mpeg1, w.scan) {
               cbp = cbp | (1 << (block_count - 1 - bi))
             }
           }
@@ -1977,7 +2326,7 @@ fn Mpeg2Encoder::encode_field_pair(self : Mpeg2Encoder, y : Bytes, u : Bytes, v 
             if extra != 0 { w.write(cbp & ((1 << extra) - 1), extra) }
             for bi in 0..<block_count {
               if (cbp & (1 << (block_count - 1 - bi))) != 0 {
-                m2e_encode_inter_block(w, inter_coeffs[bi], qcode, outputs[bi], predictions[bi], strides[bi], xs[bi], ys[bi], deq, inter_matrix)
+                m2e_encode_inter_block(w, inter_coeffs[bi], outputs[bi], predictions[bi], strides[bi], xs[bi], ys[bi], deq, inter_matrix)
               }
             }
           }
@@ -1997,8 +2346,8 @@ fn Mpeg2Encoder::encode_field_pair(self : Mpeg2Encoder, y : Bytes, u : Bytes, v 
         if picture_type != 1 { w.write(3, 5) } else { w.write(1, 1) }
         m2e_encode_intra_mb(
           w, py, pu, pv, cy, cu, cv, pw, pcw, lx, ly,
-          cx, chroma_y, qcode * 2,
-          self.chroma_422, self.chroma_444, false, qcode, last_dc, block, coeffs, deq, matrix,
+          cx, chroma_y, q,
+          self.chroma_422, self.chroma_444, false, last_dc, block, coeffs, deq, matrix,
         )
       }
     }
@@ -2034,7 +2383,9 @@ fn Mpeg2Encoder::encode_field_pair(self : Mpeg2Encoder, y : Bytes, u : Bytes, v 
     self.has_ref = true
     self.temporal_reference = (self.temporal_reference + 1) & 0x3FF
   }
-  w.finish()
+  let out = w.finish()
+  self.m2e_rc_picture_done(out.length() * 8)
+  out
 }
 
 ///|
@@ -2046,6 +2397,10 @@ pub fn Mpeg2Encoder::encode_b_frame(
   v : Bytes,
   temporal_reference~ : Int,
 ) -> Bytes raise {
+  if !self.mpeg1 && self.effective_profile() == 5 {
+    fail("Mpeg2Encoder: Simple Profile does not allow B pictures")
+  }
+  self.check_profile()
   if !self.has_previous_ref {
     fail("Mpeg2Encoder: B frame requires two reference pictures")
   }
@@ -2093,29 +2448,33 @@ fn Mpeg2Encoder::encode_intra_picture(
   let cur_y : Array[Int] = Array::make(pw * ph, 0)
   let cur_u : Array[Int] = Array::make(pcw * pch, 0)
   let cur_v : Array[Int] = Array::make(pcw * pch, 0)
-  let w = M2eWriter::new()
+  let qcode = self.m2e_picture_qcode()
+  let q = m2e_qscale(self.mpeg1, self.q_scale_type, qcode)
+  let w = M2eWriter::new(mpeg1=self.mpeg1, qscale=q, scan=self.m2e_scan(), intra_vlc=!self.mpeg1 && self.intra_vlc_format)
   w.start_code(0x00)
   w.write(self.temporal_reference, 10)
   w.write(1, 3) // pict_type = I
   w.write(0xFFFF, 16) // vbv_delay
-  // picture_coding_extension
-  w.start_code(0xB5)
-  w.write(8, 4) // extension id
-  w.write(0xFFFF, 16) // f_code
-  w.write(0, 2) // intra_dc_precision = 0
-  w.write(3, 2) // picture_structure = frame
-  w.write(if self.interlaced && self.top_field_first { 1 } else { 0 }, 1)
-  w.write(if self.field_dct || self.field_motion { 0 } else { 1 }, 1) // frame_pred_frame_dct
-  w.write(0, 1) // concealment_motion_vectors
-  w.write(0, 1) // q_scale_type = linear
-  w.write(0, 1) // intra_vlc_format = MPEG-1 table
-  w.write(0, 1) // alternate_scan
-  w.write(0, 1) // repeat_first_field
-  w.write(if self.chroma_422 || self.chroma_444 || self.interlaced { 0 } else { 1 }, 1) // chroma_420_type
-  w.write(if self.interlaced { 0 } else { 1 }, 1) // progressive_frame
-  w.write(0, 1) // composite_display_flag
-  let qcode = self.quantiser_scale_code
-  let q = qcode * 2
+  if self.mpeg1 {
+    w.write(0, 1) // extra_bit_picture (MPEG-1 has no picture coding extension)
+  } else {
+    // picture_coding_extension
+    w.start_code(0xB5)
+    w.write(8, 4) // extension id
+    w.write(0xFFFF, 16) // f_code
+    w.write(0, 2) // intra_dc_precision = 0
+    w.write(3, 2) // picture_structure = frame
+    w.write(if self.interlaced && self.top_field_first { 1 } else { 0 }, 1)
+    w.write(if self.field_dct || self.field_motion { 0 } else { 1 }, 1) // frame_pred_frame_dct
+    w.write(0, 1) // concealment_motion_vectors
+    w.write(if self.q_scale_type { 1 } else { 0 }, 1) // q_scale_type
+    w.write(if self.intra_vlc_format { 1 } else { 0 }, 1) // intra_vlc_format
+    w.write(if self.alternate_scan { 1 } else { 0 }, 1) // alternate_scan
+    w.write(0, 1) // repeat_first_field
+    w.write(if self.chroma_422 || self.chroma_444 || self.interlaced { 0 } else { 1 }, 1) // chroma_420_type
+    w.write(if self.interlaced { 0 } else { 1 }, 1) // progressive_frame
+    w.write(0, 1) // composite_display_flag
+  }
   let intra_matrix = match self.custom_intra_matrix {
     Some(matrix) => matrix
     None => mpeg2e_intra_matrix
@@ -2138,7 +2497,7 @@ fn Mpeg2Encoder::encode_intra_picture(
       let cy = mb_y * chroma_height
       m2e_encode_intra_mb(
         w, py, pu, pv, cur_y, cur_u, cur_v, pw, pcw, lx, ly, cx, cy, q,
-        self.chroma_422, self.chroma_444, self.field_dct, qcode, last_dc, block, coeffs, deq, intra_matrix,
+        self.chroma_422, self.chroma_444, self.field_dct, last_dc, block, coeffs, deq, intra_matrix,
       )
     }
   }
@@ -2151,7 +2510,9 @@ fn Mpeg2Encoder::encode_intra_picture(
   self.ref_v = cur_v
   self.has_ref = true
   self.temporal_reference = (self.temporal_reference + 1) & 0x3FF
-  w.finish()
+  let out = w.finish()
+  self.m2e_rc_picture_done(out.length() * 8)
+  out
 }
 
 ///|
@@ -2165,6 +2526,7 @@ pub fn Mpeg2Encoder::encode_p_frame(
   u : Bytes,
   v : Bytes,
 ) -> Bytes raise {
+  self.check_profile()
   if !self.has_ref {
     fail("Mpeg2Encoder: P frame requires a previous I or P frame")
   }
@@ -2211,39 +2573,42 @@ fn Mpeg2Encoder::encode_inter_picture(
   let dual_y = if self.frame_dual_prime && !b_picture { m2e_copy_plane(old_y) } else { [] }
   let dual_u = if self.frame_dual_prime && !b_picture { m2e_copy_plane(old_u) } else { [] }
   let dual_v = if self.frame_dual_prime && !b_picture { m2e_copy_plane(old_v) } else { [] }
-  let w = M2eWriter::new()
+  let fcode = if self.motion_search && self.motion_range >= 8 { 2 } else { 1 }
+  let qcode = self.m2e_picture_qcode()
+  let q = m2e_qscale(self.mpeg1, self.q_scale_type, qcode)
+  let w = M2eWriter::new(mpeg1=self.mpeg1, qscale=q, scan=self.m2e_scan(), intra_vlc=!self.mpeg1 && self.intra_vlc_format)
   w.start_code(0x00)
   w.write(temporal_reference, 10)
   w.write(if b_picture { 3 } else { 2 }, 3)
   w.write(0xFFFF, 16) // vbv_delay
   w.write(0, 1) // full_pel_forward_vector
-  w.write(7, 3) // forward_f_code placeholder (MPEG-2 uses the extension)
+  // MPEG-1 carries the real f_code in the picture header; MPEG-2 uses the extension.
+  w.write(if self.mpeg1 { fcode } else { 7 }, 3) // forward_f_code
   if b_picture {
     w.write(0, 1) // full_pel_backward_vector
-    w.write(1, 3) // backward_f_code
+    w.write(if self.mpeg1 { fcode } else { 1 }, 3) // backward_f_code
   }
   w.write(0, 1) // extra_bit_picture
-  // picture_coding_extension
-  w.start_code(0xB5)
-  w.write(8, 4) // extension id
-  let fcode = if self.motion_search && self.motion_range >= 8 { 2 } else { 1 }
-  w.write(fcode, 4) // f_code[0][0] (forward horizontal)
-  w.write(fcode, 4) // f_code[0][1] (forward vertical)
-  w.write(if b_picture { (fcode << 4) | fcode } else { 0xFF }, 8)
-  w.write(0, 2) // intra_dc_precision = 0
-  w.write(3, 2) // picture_structure = frame
-  w.write(if self.interlaced && self.top_field_first { 1 } else { 0 }, 1)
-  w.write(if self.field_dct || self.field_motion { 0 } else { 1 }, 1) // frame_pred_frame_dct
-  w.write(0, 1) // concealment_motion_vectors
-  w.write(0, 1) // q_scale_type = linear
-  w.write(0, 1) // intra_vlc_format = MPEG-1 table
-  w.write(0, 1) // alternate_scan
-  w.write(0, 1) // repeat_first_field
-  w.write(if self.chroma_422 || self.chroma_444 || self.interlaced { 0 } else { 1 }, 1) // chroma_420_type
-  w.write(if self.interlaced { 0 } else { 1 }, 1) // progressive_frame
-  w.write(0, 1) // composite_display_flag
-  let qcode = self.quantiser_scale_code
-  let q = qcode * 2
+  if !self.mpeg1 {
+    // picture_coding_extension
+    w.start_code(0xB5)
+    w.write(8, 4) // extension id
+    w.write(fcode, 4) // f_code[0][0] (forward horizontal)
+    w.write(fcode, 4) // f_code[0][1] (forward vertical)
+    w.write(if b_picture { (fcode << 4) | fcode } else { 0xFF }, 8)
+    w.write(0, 2) // intra_dc_precision = 0
+    w.write(3, 2) // picture_structure = frame
+    w.write(if self.interlaced && self.top_field_first { 1 } else { 0 }, 1)
+    w.write(if self.field_dct || self.field_motion { 0 } else { 1 }, 1) // frame_pred_frame_dct
+    w.write(0, 1) // concealment_motion_vectors
+    w.write(if self.q_scale_type { 1 } else { 0 }, 1) // q_scale_type
+    w.write(if self.intra_vlc_format { 1 } else { 0 }, 1) // intra_vlc_format
+    w.write(if self.alternate_scan { 1 } else { 0 }, 1) // alternate_scan
+    w.write(0, 1) // repeat_first_field
+    w.write(if self.chroma_422 || self.chroma_444 || self.interlaced { 0 } else { 1 }, 1) // chroma_420_type
+    w.write(if self.interlaced { 0 } else { 1 }, 1) // progressive_frame
+    w.write(0, 1) // composite_display_flag
+  }
   let intra_matrix = match self.custom_intra_matrix {
     Some(matrix) => matrix
     None => mpeg2e_intra_matrix
@@ -2449,7 +2814,7 @@ fn Mpeg2Encoder::encode_inter_picture(
         if self.field_dct || self.field_motion { w.write(if self.field_dct { 1 } else { 0 }, 1) }
         m2e_encode_intra_mb(
           w, py, pu, pv, cur_y, cur_u, cur_v, pw, pcw, lx, ly, cx, cy, q,
-          self.chroma_422, self.chroma_444, self.field_dct, qcode, last_dc, block, mb_coeffs[0], deq, intra_matrix,
+          self.chroma_422, self.chroma_444, self.field_dct, last_dc, block, mb_coeffs[0], deq, intra_matrix,
         )
         for field in 0..<2 {
           mv_x[field] = 0
@@ -2465,36 +2830,36 @@ fn Mpeg2Encoder::encode_inter_picture(
         for (bi, bx, by) in [(0, 0, 0), (1, 8, 0), (2, 0, 8), (3, 8, 8)] {
           let block_y = ly + (if self.field_dct { by / 8 } else { by })
           m2e_read_residual(py, pred_y, pw, lx + bx, block_y, block, row_step=luma_step)
-          if m2e_quantize_block_inter(block, qcode, mb_coeffs[bi], inter_matrix) {
+          if m2e_quantize_block_inter(block, q, mb_coeffs[bi], inter_matrix, w.mpeg1, w.scan) {
             cbp = cbp | (1 << (block_count - 1 - bi))
           }
         }
         m2e_read_residual(pu, pred_u, pcw, cx, cy, block, row_step=chroma_step)
-        if m2e_quantize_block_inter(block, qcode, mb_coeffs[4], inter_matrix) {
+        if m2e_quantize_block_inter(block, q, mb_coeffs[4], inter_matrix, w.mpeg1, w.scan) {
           cbp = cbp | (1 << (block_count - 5))
         }
         m2e_read_residual(pv, pred_v, pcw, cx, cy, block, row_step=chroma_step)
-        if m2e_quantize_block_inter(block, qcode, mb_coeffs[5], inter_matrix) {
+        if m2e_quantize_block_inter(block, q, mb_coeffs[5], inter_matrix, w.mpeg1, w.scan) {
           cbp = cbp | (1 << (block_count - 6))
         }
         if self.chroma_422 || self.chroma_444 {
           m2e_read_residual(pu, pred_u, pcw, cx, cy + chroma_lower, block, row_step=chroma_step)
-          if m2e_quantize_block_inter(block, qcode, mb_coeffs[6], inter_matrix) {
+          if m2e_quantize_block_inter(block, q, mb_coeffs[6], inter_matrix, w.mpeg1, w.scan) {
             cbp = cbp | (1 << (block_count - 7))
           }
           m2e_read_residual(pv, pred_v, pcw, cx, cy + chroma_lower, block, row_step=chroma_step)
-          if m2e_quantize_block_inter(block, qcode, mb_coeffs[7], inter_matrix) {
+          if m2e_quantize_block_inter(block, q, mb_coeffs[7], inter_matrix, w.mpeg1, w.scan) {
             cbp = cbp | (1 << (block_count - 8))
           }
         }
         if self.chroma_444 {
           for (base, by) in [(8, 0), (10, chroma_lower)] {
             m2e_read_residual(pu, pred_u, pcw, cx + 8, cy + by, block, row_step=chroma_step)
-            if m2e_quantize_block_inter(block, qcode, mb_coeffs[base], inter_matrix) {
+            if m2e_quantize_block_inter(block, q, mb_coeffs[base], inter_matrix, w.mpeg1, w.scan) {
               cbp = cbp | (1 << (block_count - 1 - base))
             }
             m2e_read_residual(pv, pred_v, pcw, cx + 8, cy + by, block, row_step=chroma_step)
-            if m2e_quantize_block_inter(block, qcode, mb_coeffs[base + 1], inter_matrix) {
+            if m2e_quantize_block_inter(block, q, mb_coeffs[base + 1], inter_matrix, w.mpeg1, w.scan) {
               cbp = cbp | (1 << (block_count - 2 - base))
             }
           }
@@ -2599,30 +2964,30 @@ fn Mpeg2Encoder::encode_inter_picture(
             if (cbp & (1 << (block_count - 1 - bi))) != 0 {
               let block_y = ly + (if self.field_dct { by / 8 } else { by })
               m2e_encode_inter_block(
-                w, mb_coeffs[bi], qcode, cur_y, pred_y, pw, lx + bx, block_y,
+                w, mb_coeffs[bi], cur_y, pred_y, pw, lx + bx, block_y,
                 deq, inter_matrix, row_step=luma_step,
               )
             }
           }
           if (cbp & (1 << (block_count - 5))) != 0 {
             m2e_encode_inter_block(
-              w, mb_coeffs[4], qcode, cur_u, pred_u, pcw, cx, cy, deq, inter_matrix, row_step=chroma_step,
+              w, mb_coeffs[4], cur_u, pred_u, pcw, cx, cy, deq, inter_matrix, row_step=chroma_step,
             )
           }
           if (cbp & (1 << (block_count - 6))) != 0 {
             m2e_encode_inter_block(
-              w, mb_coeffs[5], qcode, cur_v, pred_v, pcw, cx, cy, deq, inter_matrix, row_step=chroma_step,
+              w, mb_coeffs[5], cur_v, pred_v, pcw, cx, cy, deq, inter_matrix, row_step=chroma_step,
             )
           }
           if self.chroma_422 || self.chroma_444 {
             if (cbp & (1 << (block_count - 7))) != 0 {
               m2e_encode_inter_block(
-                w, mb_coeffs[6], qcode, cur_u, pred_u, pcw, cx, cy + chroma_lower, deq, inter_matrix, row_step=chroma_step,
+                w, mb_coeffs[6], cur_u, pred_u, pcw, cx, cy + chroma_lower, deq, inter_matrix, row_step=chroma_step,
               )
             }
             if (cbp & (1 << (block_count - 8))) != 0 {
               m2e_encode_inter_block(
-                w, mb_coeffs[7], qcode, cur_v, pred_v, pcw, cx, cy + chroma_lower, deq, inter_matrix, row_step=chroma_step,
+                w, mb_coeffs[7], cur_v, pred_v, pcw, cx, cy + chroma_lower, deq, inter_matrix, row_step=chroma_step,
               )
             }
           }
@@ -2630,12 +2995,12 @@ fn Mpeg2Encoder::encode_inter_picture(
             for (base, by) in [(8, 0), (10, chroma_lower)] {
               if (cbp & (1 << (block_count - 1 - base))) != 0 {
                 m2e_encode_inter_block(
-                  w, mb_coeffs[base], qcode, cur_u, pred_u, pcw, cx + 8, cy + by, deq, inter_matrix, row_step=chroma_step,
+                  w, mb_coeffs[base], cur_u, pred_u, pcw, cx + 8, cy + by, deq, inter_matrix, row_step=chroma_step,
                 )
               }
               if (cbp & (1 << (block_count - 2 - base))) != 0 {
                 m2e_encode_inter_block(
-                  w, mb_coeffs[base + 1], qcode, cur_v, pred_v, pcw, cx + 8, cy + by, deq, inter_matrix, row_step=chroma_step,
+                  w, mb_coeffs[base + 1], cur_v, pred_v, pcw, cx + 8, cy + by, deq, inter_matrix, row_step=chroma_step,
                 )
               }
             }
@@ -2657,7 +3022,9 @@ fn Mpeg2Encoder::encode_inter_picture(
     self.ref_v = cur_v
     self.temporal_reference = (self.temporal_reference + 1) & 0x3FF
   }
-  w.finish()
+  let out = w.finish()
+  self.m2e_rc_picture_done(out.length() * 8)
+  out
 }
 
 ///|

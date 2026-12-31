@@ -165,6 +165,127 @@ test "mpeg2 frame dual-prime combines field DCT and half-pixel motion" {
 }
 
 ///|
+test "mpeg2 VCR2 and BW10 decode headerless container packets" {
+  // FFmpeg N-92722-gf22fcd4483 AVI decode with the respective fourcc and
+  // sequence header removed; the container supplies 16x16 coded dimensions.
+  let cases : Array[(String, Bytes, Bytes, String)] = [
+    ("VCR2", b"\x00\x00\x01\x00\x00\x0f\xff\xf8\x00\x00\x01\xb5\x8f\xff\xf3\x41\x80\x00\x00\x01\x01\x23\xf9\x45\x29\x4b\xf7\x0b\xcd\x80", b"\x00\x00\x01\x00\x00\x57\xff\xfb\x80\x00\x00\x01\xb5\x81\x1f\xf3\x41\x80\x00\x00\x01\x01\x22\x70", "3862f8a9c82fde4baabf596983e375bd"),
+    ("BW10", b"\x00\x00\x01\x00\x00\x0f\xff\xf8\x00\x00\x01\x01\x23\xf9\x45\x29\x4b\xf7\x0b\xcd\x80", b"\x00\x00\x01\x00\x00\x57\xff\xf8\x80\x00\x00\x01\x01\x22\x70", "449f1aa73405fb30c333533ce279a095"),
+  ]
+  for (tag, first, second, expected) in cases {
+    let dec = @mpeg12.Mpeg12Decoder::new_tagged(tag, 16, 16)
+    let f0 = dec.decode(first)
+    let f1 = dec.decode(second)
+    assert_eq(f0.length(), 1)
+    assert_eq(f1.length(), 1)
+    assert_eq((f0[0].width, f0[0].height, f0[0].pix_fmt), (16, 16, "yuv420p"))
+    assert_eq((f0[0].pict_type, f1[0].pict_type), (1, 2))
+    assert_eq(m2e_md5(f0[0].data), expected)
+    assert_eq(m2e_md5(f1[0].data), expected)
+    assert_true(!f0[0].corrupt && !f1[0].corrupt)
+    assert_eq(dec.error_count(), 0)
+    assert_eq(dec.flush().length(), 0)
+    assert_eq(f0[0].codec_tag, tag)
+    dec.reset()
+    let after_reset = dec.decode(first)
+    assert_eq(after_reset.length(), 1)
+    assert_eq(m2e_md5(after_reset[0].data), expected)
+  }
+}
+
+///|
+test "mpeg2 SLIF accepts its special first slice bit" {
+  let enc = Mpeg2Encoder::new(48, 32)
+  let (y, u, v) = m2e_gen_planes(48, 32, 0)
+  let picture = enc.encode_frame(y, u, v)
+  let mut start = -1
+  for i in 0..<(picture.length() - 4) {
+    if picture[i] == b'\x00' && picture[i + 1] == b'\x00' && picture[i + 2] == b'\x01' && picture[i + 3] == b'\x01' { start = i; break }
+  }
+  assert_true(start >= 0)
+  assert_true((picture[start + 4].to_int() & 2) != 0)
+  let slif = Bytes::makei(picture.length(), i => if i == start + 4 { (picture[i].to_int() & 0xFD).to_byte() } else { picture[i] })
+  let header = enc.sequence_header()
+  let stream : Array[Byte] = []
+  for part in [header, picture, mpeg2_sequence_end()] { for byte in part { stream.push(byte) } }
+  let (expected, errors) = m2e_decode_all(Bytes::from_array(stream))
+  assert_eq(errors, 0)
+  let packet : Array[Byte] = []
+  for part in [header, slif] { for byte in part { packet.push(byte) } }
+  let dec = @mpeg12.Mpeg12Decoder::new_tagged("SLIF", 0, 0)
+  let frames : Array[@mpeg12.Mpeg12Frame] = []
+  for frame in dec.decode(Bytes::from_array(packet)) { frames.push(frame) }
+  for frame in dec.flush() { frames.push(frame) }
+  assert_eq(dec.error_count(), 0)
+  assert_eq(frames.length(), 1)
+  assert_true(!frames[0].corrupt)
+  assert_eq(frames[0].data, expected[0].data)
+}
+
+///|
+test "mpeg2 tagged decoder validates container dimensions" {
+  for (tag, width, height) in [
+    ("VCR2", 0, 16), ("BW10", 16, -1), ("VCR2", 8193, 16),
+    ("BW10", 8192, 8192), ("other", 16, 16),
+  ] {
+    let rejected = try {
+      ignore(@mpeg12.Mpeg12Decoder::new_tagged(tag, width, height))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
+  }
+  // SLIF obtains its dimensions from the sequence header, not the container.
+  ignore(@mpeg12.Mpeg12Decoder::new_tagged("SLIF", 0, 0))
+}
+
+///|
+test "mpeg2 tall picture rejects truncated extended slice header" {
+  // The extra slice vertical-position bits are present above 2800 lines.
+  let prefix = b"\x00\x00\x01\x00\x00\x0f\xff\xf8\x00\x00\x01\xb5\x8f\xff\xf3\x41\x80\x00\x00\x01\x01"
+  for packet in [
+    prefix, prefix + b"\x00", prefix + b"\x00\x00\x01\xb7",
+    prefix + b"\x80\x00\x00\x01\xb7",
+  ] {
+    let dec = @mpeg12.Mpeg12Decoder::new_tagged("VCR2", 16, 2816)
+    assert_eq(dec.decode(packet).length(), 0)
+    assert_true(dec.error_count() > 0)
+  }
+}
+
+///|
+test "mpeg2 truncated picture extension marks its output corrupt" {
+  let enc = Mpeg2Encoder::new(16, 16)
+  let (y, u, v) = m2e_gen_planes(16, 16, 0)
+  let picture = enc.encode_frame(y, u, v)
+  let mut ext = -1
+  let mut slice = -1
+  for i in 0..<(picture.length() - 4) {
+    if picture[i] == b'\x00' && picture[i + 1] == b'\x00' && picture[i + 2] == b'\x01' {
+      if picture[i + 3] == b'\xb5' && picture[i + 4].to_int() >> 4 == 8 { ext = i }
+      if picture[i + 3] == b'\x01' { slice = i; break }
+    }
+  }
+  assert_true(ext >= 0 && slice > ext + 5)
+  let packet : Array[Byte] = []
+  for part in [enc.sequence_header(), picture[:ext + 5].to_owned(), picture[slice:].to_owned()] {
+    for byte in part { packet.push(byte) }
+  }
+  let dec = @mpeg12.Mpeg12Decoder::new()
+  let frames = dec.decode(Bytes::from_array(packet))
+  for frame in dec.flush() { frames.push(frame) }
+  assert_eq(frames.length(), 1)
+  assert_true(frames[0].corrupt)
+  assert_true(dec.error_count() > 0)
+  dec.reset()
+  let clean = dec.decode(enc.sequence_header() + picture)
+  for frame in dec.flush() { clean.push(frame) }
+  assert_eq(clean.length(), 1)
+  assert_true(!clean[0].corrupt)
+}
+
+///|
 fn m2e_test_sequence_display() -> Bytes {
   let w = M2eWriter::new()
   w.start_code(0xB5)

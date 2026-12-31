@@ -11,10 +11,17 @@
 /// <michaelni@gmx.at>. This port keeps the same license.
 ///
 /// Scope: 8-bit 4:2:0, 4:2:2 and 4:4:4, frame and field pictures, I/P/B
-/// pictures with frame, field, 16x8 and dual-prime motion. Basic damaged or
-/// missing macroblock concealment is provided. Not ported from upstream:
-/// full error-resilience heuristics, slice threading, hardware
-/// acceleration, `lowres`, and the `VCR2` / `BW10` / `SLIF` codec tags.
+/// pictures with frame, field, 16x8 and dual-prime motion. Damaged or
+/// missing macroblocks are concealed from decoded boundaries: 8-neighbour
+/// and median motion-vector candidates, field-motion reuse, neighbour or
+/// reference-picture copying and DC 128 fill; the complete FFmpeg
+/// `error_resilience` heuristics (multi-pass MV refinement, DC gradient
+/// interpolation) are not ported. `set_lowres` allocates reference pictures
+/// at 1/2, 1/4 or 1/8 resolution and reconstructs them with a 4/2/1-point
+/// low-frequency IDCT and scaled motion compensation (motion vectors rounded
+/// to reduced integer samples; 16x8/field vectors use one vector per block).
+/// Slice threading and hardware acceleration are not ported. VCR2, BW10 and SLIF
+/// codec tags can be supplied explicitly.
 ///
 /// Implementation notes:
 ///   * Upstream reads coefficients through an IDCT permutation table and
@@ -34,6 +41,8 @@ pub struct Mpeg12Frame {
   height : Int32
   /// `yuv420p`, `yuv422p` or `yuv444p`.
   pix_fmt : String
+  /// Container codec tag, or an empty string for ordinary MPEG video.
+  codec_tag : String
   log2_chroma_w : Int32
   log2_chroma_h : Int32
   data : Bytes
@@ -80,6 +89,15 @@ pub struct Mpeg12Frame {
   corrupt : Bool
   /// Number of missing macroblocks filled by the concealment pass.
   concealed_macroblocks : Int32
+  /// Picture coding extension `composite_display_flag` and, when set, its
+  /// composite display data: `v_axis`, 3-bit `field_sequence`, `sub_carrier`,
+  /// 5-bit `burst_amplitude` and 8-bit `sub_carrier_phase`.
+  composite_display_flag : Bool
+  v_axis : Bool
+  field_sequence : Int32
+  sub_carrier : Bool
+  burst_amplitude : Int32
+  sub_carrier_phase : Int32
 }
 
 ///|
@@ -208,6 +226,7 @@ pub struct M12Ctx {
   mut cxs : Int
   mut cys : Int
   mut is_mpeg2 : Bool
+  codec_tag : String
   mut inited : Bool
   mut save_progressive_seq : Int
   mut save_chroma_format : Int
@@ -223,11 +242,20 @@ pub struct M12Ctx {
   mut intra_vlc_format : Bool
   mut alternate_scan : Bool
   mut repeat_first_field : Bool
+  mut composite_display_flag : Bool
+  mut v_axis : Bool
+  mut field_sequence : Int
+  mut sub_carrier : Bool
+  mut burst_amplitude : Int
+  mut sub_carrier_phase : Int
   mut intra_dc_precision : Int
   mut pict_type : Int
   mpeg_f_code : Array[Int]
   full_pel : Array[Int]
   mut low_delay : Bool
+  /// Output downscale factor: 0 = full, 1 = half, 2 = quarter, 3 = eighth.
+  /// Set with `Mpeg12Decoder::set_lowres`.
+  mut lowres : Int
   mut first_field : Bool
   mut first_slice : Bool
   mut v_edge_pos : Int
@@ -318,6 +346,38 @@ pub fn Mpeg12Decoder::new() -> Mpeg12Decoder {
 }
 
 ///|
+/// Create a decoder for an MPEG video stream with a special container codec
+/// tag. VCR2 and BW10 may omit sequence headers, so their coded dimensions
+/// must be supplied by the container. SLIF reads dimensions from its headers.
+pub fn Mpeg12Decoder::new_tagged(tag : String, width : Int, height : Int) -> Mpeg12Decoder raise {
+  if tag != "VCR2" && tag != "BW10" && tag != "SLIF" {
+    fail("Mpeg12Decoder: unsupported codec tag")
+  }
+  if tag != "SLIF" && (width <= 0 || height <= 0 || width > 8192 || height > 8192 || ((width + 15) / 16) * ((height + 15) / 16) > 32768) {
+    fail("Mpeg12Decoder: VCR2/BW10 require valid coded dimensions")
+  }
+  let c = m12_ctx_new(tag~)
+  if tag != "SLIF" {
+    c.width = width
+    c.height = height
+    c.low_delay = true
+    c.is_mpeg2 = tag == "VCR2"
+    c.progressive_sequence = true
+    c.progressive_frame = true
+    c.picture_structure = M12_PICT_FRAME
+    c.frame_pred_frame_dct = true
+    c.chroma_format = 1
+    for i in 0..<64 {
+      c.intra_matrix[i] = m12_default_intra_matrix[i]
+      c.chroma_intra_matrix[i] = m12_default_intra_matrix[i]
+      c.inter_matrix[i] = m12_default_non_intra_matrix[i]
+      c.chroma_inter_matrix[i] = m12_default_non_intra_matrix[i]
+    }
+  }
+  { c, errors: 0 }
+}
+
+///|
 /// The number of slices dropped so far because their data was invalid.
 pub fn Mpeg12Decoder::error_count(self : Mpeg12Decoder) -> Int {
   self.errors
@@ -328,6 +388,28 @@ pub fn Mpeg12Decoder::error_count(self : Mpeg12Decoder) -> Int {
 /// Corrupt-picture metadata is still reported when concealment is disabled.
 pub fn Mpeg12Decoder::set_error_concealment(self : Mpeg12Decoder, enabled : Bool) -> Unit {
   self.c.conceal_errors = enabled
+}
+
+///|
+/// Decode at a reduced output resolution: `level` 0 is full size, 1 half,
+/// 2 quarter and 3 one eighth in both dimensions. The factor must be set
+/// before the first `decode` call; it applies to every frame handed out
+/// afterwards. With `level > 0` reference pictures are allocated at reduced
+/// resolution, macroblocks are reconstructed with a 4/2/1-point low-frequency
+/// IDCT and motion compensation reads the reduced reference planes with
+/// scaled motion vectors (a reduced fast path; it approximates, not matches
+/// bit-exactly, FFmpeg's lowres IDCT/MC).
+pub fn Mpeg12Decoder::set_lowres(self : Mpeg12Decoder, level : Int) -> Unit raise {
+  if level < 0 || level > 3 {
+    fail("Mpeg12Decoder::set_lowres: level must be 0..=3")
+  }
+  self.c.lowres = level
+}
+
+///|
+/// The output resolution factor chosen with `set_lowres` (0 by default).
+pub fn Mpeg12Decoder::lowres(self : Mpeg12Decoder) -> Int {
+  self.c.lowres
 }
 
 ///|
@@ -375,7 +457,7 @@ pub fn Mpeg12Decoder::flush_into(self : Mpeg12Decoder, out : Array[Mpeg12Frame])
   if !c.low_delay {
     match c.next {
       Some(p) => {
-        out.push(m12_crop(p))
+        out.push(m12_crop(p, lowres=c.lowres))
         c.next = None
       }
       None => ()
@@ -416,7 +498,7 @@ pub fn m12_mv_table(vectors : Int) -> Array[Array[Array[Int]]] {
 }
 
 ///|
-pub fn m12_ctx_new() -> M12Ctx {
+pub fn m12_ctx_new(tag~ : String = "") -> M12Ctx {
   {
     v_dc_lum: m12_vlc_build(m12_dc_lum_code, m12_dc_lum_bits),
     v_dc_chroma: m12_vlc_build(m12_dc_chroma_code, m12_dc_chroma_bits),
@@ -438,6 +520,7 @@ pub fn m12_ctx_new() -> M12Ctx {
     cxs: 1,
     cys: 1,
     is_mpeg2: false,
+    codec_tag: tag,
     inited: false,
     save_progressive_seq: -1,
     save_chroma_format: -1,
@@ -453,11 +536,18 @@ pub fn m12_ctx_new() -> M12Ctx {
     intra_vlc_format: false,
     alternate_scan: false,
     repeat_first_field: false,
+    composite_display_flag: false,
+    v_axis: false,
+    field_sequence: 0,
+    sub_carrier: false,
+    burst_amplitude: 0,
+    sub_carrier_phase: 0,
     intra_dc_precision: 0,
     pict_type: 0,
     mpeg_f_code: [1, 1, 1, 1],
     full_pel: [0, 0],
     low_delay: false,
+    lowres: 0,
     first_field: false,
     first_slice: false,
     v_edge_pos: 0,
@@ -536,7 +626,7 @@ pub fn M12Ctx::peek(self : M12Ctx, n : Int) -> Int {
   let sh = self.gpos & 7
   let mut v : UInt64 = 0
   for i in 0..<8 {
-    let b = if p + i < self.gbuf.length() {
+    let b = if p + i < self.gbuf.length() && (p + i) * 8 < self.gsize {
       self.gbuf[p + i].to_int()
     } else {
       0

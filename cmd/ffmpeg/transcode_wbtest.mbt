@@ -110,6 +110,27 @@ test "the audio output formats pick their encoders" {
 }
 
 ///|
+test "explicit audio copy overrides an earlier audio encoder" {
+  let opts = ffmpeg_parse([
+    "ffmpeg", "-i", "a.mp4", "-c:v", "h264", "-c:a", "flac",
+    "-c:a", "copy", "b.mp4",
+  ]).unwrap()
+  inspect(opts.copy_audio, content="true")
+  inspect(opts.audio_codec, content="")
+  inspect(opts.video_codec, content="h264")
+}
+
+///|
+test "ffmpeg accepts -af and its audio filter alias" {
+  for flag in ["-af", "-filter:a"] {
+    let opts = ffmpeg_parse([
+      "ffmpeg", "-i", "a.wav", flag, "volume=0", "b.wav",
+    ]).unwrap()
+    assert_eq(opts.audio_filter, Some("volume=0"))
+  }
+}
+
+///|
 test "transcode_durations follows the source timestamps" {
   // 24 pictures per second counted in a 1/12288 tick, one picture without a
   // timestamp, then the last one
@@ -118,4 +139,150 @@ test "transcode_durations follows the source timestamps" {
   // no usable timestamps: 30 pictures per second
   inspect(transcode_durations([-1L, -1L], 0.0), content="[3000, 3000]")
   inspect(transcode_durations([0L, 900L], 90000.0), content="[900, 900]")
+}
+
+///|
+fn ffmpeg_test_md5(data : Bytes) -> String {
+  let digest = FixedArray::make(16, b'\x00')
+  @libavutil.av_md5_sum(digest, data, data.length())
+  let hex = "0123456789abcdef"
+  let text = StringBuilder()
+  for byte in digest {
+    text.write_char(hex.get_char((byte.to_int() >> 4) & 15).unwrap())
+    text.write_char(hex.get_char(byte.to_int() & 15).unwrap())
+  }
+  text.to_string()
+}
+
+///|
+/// Decode every picture of a video-only file: the stream's codec id, the
+/// picture size of the first frame and each frame's MD5.
+fn ffmpeg_test_decode(
+  data : Bytes,
+) -> (String, Int32, Int32, Array[String]) raise {
+  let mf = @avf.MediaFile::open(data)
+  let streams = mf.streams()
+  let video = streams.filter(s => s.media_type == @avf.MediaType::Video)
+  assert_eq(video.length(), 1)
+  let dec = @avf.VideoDecoder::open(video[0])
+  let md5 : Array[String] = []
+  let mut width = 0
+  let mut height = 0
+  let show = fn(frames : Array[@avf.VideoFrame]) -> Unit {
+    for frame in frames {
+      if width == 0 {
+        width = frame.width()
+        height = frame.height()
+      }
+      md5.push(ffmpeg_test_md5(frame.yuv_bytes()))
+    }
+  }
+  while mf.next_packet() is Some(packet) {
+    if packet.stream_index == video[0].index {
+      show(dec.decode(packet))
+    }
+  }
+  show(dec.finish_video())
+  (video[0].codec_id, width, height, md5)
+}
+
+///|
+/// A planar 8-bit 4:2:0 picture with a smooth position- and frame-dependent
+/// pattern (the same generator as the MPEG-2 encoder tests).
+fn ffmpeg_test_planes(w : Int, h : Int, f : Int) -> (Bytes, Bytes, Bytes) {
+  let cw = (w + 1) / 2
+  let ch = (h + 1) / 2
+  let y : Array[Byte] = []
+  for yy in 0..<h {
+    for xx in 0..<w {
+      let v = (16 + (xx * 7 + yy * 5 + f * 29 + ((xx * yy) >> 3)) % 220) & 0xFF
+      y.push(v.to_byte())
+    }
+  }
+  let u : Array[Byte] = []
+  for yy in 0..<ch {
+    for xx in 0..<cw {
+      let v = (64 + (xx * 9 + yy * 3 + f * 11) % 120) & 0xFF
+      u.push(v.to_byte())
+    }
+  }
+  let vplane : Array[Byte] = []
+  for yy in 0..<ch {
+    for xx in 0..<cw {
+      let v = (96 + (xx * 5 + yy * 7 + f * 13) % 120) & 0xFF
+      vplane.push(v.to_byte())
+    }
+  }
+  (Bytes::from_array(y), Bytes::from_array(u), Bytes::from_array(vplane))
+}
+
+///|
+/// An MPEG-1 Video elementary stream of `frames` I pictures (all-intra GOP).
+fn ffmpeg_test_mpeg1_es(w : Int, h : Int, frames : Int) -> Bytes raise {
+  let enc = @mpeg12_encode.Mpeg1Encoder::new(w, h)
+  enc.set_quantiser_scale_code(4)
+  let out : Array[Byte] = []
+  for b in enc.sequence_header() {
+    out.push(b)
+  }
+  for f in 0..<frames {
+    enc.set_temporal_reference(f)
+    let (y, u, v) = ffmpeg_test_planes(w, h, f)
+    for b in enc.encode_frame(y, u, v) {
+      out.push(b)
+    }
+  }
+  for b in @mpeg12_encode.mpeg1_sequence_end() {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "ffmpeg_parse routes -c:v mpeg2video and -c:v mpeg1video" {
+  for codec in ["mpeg2video", "mpeg1video"] {
+    let opts = ffmpeg_parse(["ffmpeg", "-c:v", codec, "-i", "a.m1v", "b.mp4"]).unwrap()
+    inspect(opts.video_codec, content=codec)
+  }
+  // `-c copy` after an encoder selects the stream copy again
+  let opts = ffmpeg_parse([
+    "ffmpeg", "-c:v", "mpeg2video", "-c", "copy", "-i", "a.mp4", "b.mp4",
+  ]).unwrap()
+  inspect(opts.video_codec, content="")
+  inspect(ffmpeg_output_format("x.m2v"), content="mpegvideo")
+  inspect(ffmpeg_output_format("x.M1V"), content="mpegvideo")
+  inspect(ffmpeg_output_format("x.mpv"), content="mpegvideo")
+}
+
+///|
+test "transcode_mpeg_rate_code maps timings to sequence frame rates" {
+  inspect(transcode_mpeg_rate_code(3600), content="3") // 25 fps
+  inspect(transcode_mpeg_rate_code(3000), content="5") // 30 fps
+  inspect(transcode_mpeg_rate_code(3754), content="1") // 23.976 fps
+  inspect(transcode_mpeg_rate_code(1800), content="6") // 50 fps
+  inspect(transcode_mpeg_rate_code(1500), content="8") // 60 fps
+  inspect(transcode_mpeg_rate_code(0), content="0")
+  inspect(transcode_mpeg_rate_code(4321), content="0")
+}
+
+///|
+test "transcode_to_mpegvideo writes decodable MPEG-2 and MPEG-1 streams" {
+  let es = ffmpeg_test_mpeg1_es(48, 32, 4)
+  let m2 = transcode_to_mpegvideo(es, drop_audio=true, video_codec="mpeg2video").unwrap()
+  let (codec2, w2, h2, frames2) = ffmpeg_test_decode(m2)
+  inspect((codec2, w2, h2, frames2.length()), content="(mpeg2video, 48, 32, 4)")
+  let m1 = transcode_to_mpegvideo(es, drop_audio=true, video_codec="mpeg1video").unwrap()
+  let (codec1, w1, h1, frames1) = ffmpeg_test_decode(m1)
+  inspect((codec1, w1, h1, frames1.length()), content="(mpeg1video, 48, 32, 4)")
+}
+
+///|
+test "transcode_to_mp4 writes MPEG-2 and MPEG-1 tracks in mp4v/esds" {
+  let es = ffmpeg_test_mpeg1_es(48, 32, 4)
+  let mp4 = transcode_to_mp4(es, drop_audio=true, video_codec="mpeg2video").unwrap()
+  let (codec, w, h, frames) = ffmpeg_test_decode(mp4)
+  inspect((codec, w, h, frames.length()), content="(mpeg2video, 48, 32, 4)")
+  let mp1 = transcode_to_mp4(es, drop_audio=true, video_codec="mpeg1video").unwrap()
+  let (codec1, w1, h1, frames1) = ffmpeg_test_decode(mp1)
+  inspect((codec1, w1, h1, frames1.length()), content="(mpeg1video, 48, 32, 4)")
 }

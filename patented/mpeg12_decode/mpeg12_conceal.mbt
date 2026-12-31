@@ -11,7 +11,7 @@ pub struct M12ConcealMotion {
   forward_y : Int
   backward_x : Int
   backward_y : Int
-}
+} derive(Eq)
 
 ///|
 fn m12_conceal_mv_in_bounds(x : Int, y : Int, width : Int, height : Int, vx : Int, vy : Int) -> Bool {
@@ -76,8 +76,16 @@ fn M12Ctx::conceal_motion_cost(self : M12Ctx, pic : M12Pic, past : M12Pic?, futu
 }
 
 ///|
-fn M12Ctx::conceal_choose_motion(self : M12Ctx, pic : M12Pic, past : M12Pic?, future : M12Pic?, available : Array[Bool], mb_x : Int, mb_y : Int) -> M12ConcealMotion? {
-  let neighbors = [(mb_x - 1, mb_y), (mb_x + 1, mb_y), (mb_x, mb_y - 1), (mb_x, mb_y + 1)]
+fn M12Ctx::conceal_choose_motion(self : M12Ctx, pic : M12Pic, past : M12Pic?, future : M12Pic?, available : Array[Bool], mb_x : Int, mb_y : Int, refine~ : Bool = false) -> M12ConcealMotion? {
+  // FFmpeg's error_resilience `guess_mv` seeds candidate vectors from the
+  // decoded neighbourhood and its median; the eight surrounding macroblocks
+  // plus the component-wise median of the left, top and right vectors cover
+  // the same candidate space for a concealed macroblock.
+  let neighbors = [
+    (mb_x - 1, mb_y), (mb_x + 1, mb_y), (mb_x, mb_y - 1), (mb_x, mb_y + 1),
+    (mb_x - 1, mb_y - 1), (mb_x + 1, mb_y - 1), (mb_x - 1, mb_y + 1),
+    (mb_x + 1, mb_y + 1),
+  ]
   let mut has_decoded_neighbor = false
   for (nx, ny) in neighbors {
     if nx >= 0 && nx < self.mb_width && ny >= 0 && ny < self.mb_height && self.decoded_mb[ny * self.mb_width + nx] {
@@ -86,7 +94,15 @@ fn M12Ctx::conceal_choose_motion(self : M12Ctx, pic : M12Pic, past : M12Pic?, fu
   }
   // Reconstructed neighbors extend the search into a larger gap, but never
   // outweigh a boundary that came directly from the bitstream.
-  let boundaries = if has_decoded_neighbor { self.decoded_mb } else { available }
+  // Refinement passes (like FFmpeg's multi-pass `guess_mv`) may also use
+  // motion vectors guessed for earlier concealed neighbours.
+  let boundaries = if refine {
+    available
+  } else if has_decoded_neighbor {
+    self.decoded_mb
+  } else {
+    available
+  }
   let zero : M12ConcealMotion = { direction: if self.pict_type == 3 && future is Some(_) && past is Some(_) { 3 } else if past is Some(_) { 1 } else { 2 }, forward_x: 0, forward_y: 0, backward_x: 0, backward_y: 0 }
   let mut best = zero
   let mut best_cost = self.conceal_motion_cost(pic, past, future, boundaries, mb_x, mb_y, zero)
@@ -101,7 +117,45 @@ fn M12Ctx::conceal_choose_motion(self : M12Ctx, pic : M12Pic, past : M12Pic?, fu
       None => ()
     }
   }
+  // Component-wise median of left, top and right motion vectors when all
+  // three boundaries were decoded (upstream `guess_mv` uses the same median
+  // predictor as a candidate).
+  let side_ok = fn(nx : Int, ny : Int) -> Bool {
+    nx >= 0 && nx < self.mb_width && ny >= 0 && ny < self.mb_height && boundaries[ny * self.mb_width + nx]
+  }
+  if side_ok(mb_x - 1, mb_y) && side_ok(mb_x, mb_y - 1) && side_ok(mb_x + 1, mb_y) {
+    match
+      (
+        self.decoded_motion[mb_y * self.mb_width + mb_x - 1],
+        self.decoded_motion[(mb_y - 1) * self.mb_width + mb_x],
+        self.decoded_motion[mb_y * self.mb_width + mb_x + 1],
+      ) {
+      (Some(l), Some(t), Some(r)) =>
+        if l.direction == t.direction && t.direction == r.direction {
+          let median : M12ConcealMotion = {
+            direction: l.direction,
+            forward_x: m12_median3(l.forward_x, t.forward_x, r.forward_x),
+            forward_y: m12_median3(l.forward_y, t.forward_y, r.forward_y),
+            backward_x: m12_median3(l.backward_x, t.backward_x, r.backward_x),
+            backward_y: m12_median3(l.backward_y, t.backward_y, r.backward_y),
+          }
+          let cost = self.conceal_motion_cost(pic, past, future, boundaries, mb_x, mb_y, median)
+          if cost < best_cost {
+            best = median
+            best_cost = cost
+          }
+        }
+      _ => ()
+    }
+  }
   if best_cost == 2147483647 { None } else { Some(best) }
+}
+
+///|
+fn m12_median3(a : Int, b : Int, c : Int) -> Int {
+  if a > b {
+    if b > c { b } else if a > c { c } else { a }
+  } else if a > c { a } else if b > c { c } else { b }
 }
 
 ///|
@@ -161,6 +215,198 @@ fn M12Ctx::conceal_neighbor(self : M12Ctx, x : Int, y : Int, row_step : Int) -> 
     }
   }
   None
+}
+
+///|
+/// Re-estimate the motion vector of an already concealed frame-picture
+/// macroblock using the decoded neighbours plus vectors guessed by earlier
+/// passes (two relaxation sweeps, like FFmpeg `guess_mv`'s repeated passes).
+/// A new candidate replaces the previous vector only when its boundary
+/// absolute-difference cost is lower; the predicted pixels are then redrawn.
+fn M12Ctx::conceal_refine_motion(
+  self : M12Ctx,
+  pic : M12Pic,
+  available : Array[Bool],
+) -> Unit {
+  if self.pict_type == 1 || self.conceal_errors == false {
+    return
+  }
+  let past = match self.last { Some(p) => if p.dummy { None } else { Some(p) }; None => None }
+  let future = if self.pict_type == 3 { match self.next { Some(p) => if p.dummy { None } else { Some(p) }; None => None } } else { None }
+  let a = match past { Some(p) => p.y; None => [] }
+  let b = match future { Some(p) => p.y; None => [] }
+  let cw = 16 >> self.cxs
+  let ch = 16 >> self.cys
+  // Up to four relaxation sweeps (alternating reverse / forward scan),
+  // stopping early once a full sweep improves no macroblock. This mirrors
+  // FFmpeg guess_mv's repeated passes while keeping the boundary cost test.
+  for pass in 0..<4 {
+    let reverse = pass % 2 == 0
+    let mut changed = false
+    for oy in 0..<self.mb_height {
+      let mb_y = if reverse { self.mb_height - 1 - oy } else { oy }
+      for ox in 0..<self.mb_width {
+        let mb_x = if reverse { self.mb_width - 1 - ox } else { ox }
+        let index = mb_y * self.mb_width + mb_x
+        if self.decoded_mb[index] || !self.handled_missing_mb[index] {
+          continue
+        }
+        // Field-motion concealment keeps its own state; skip those blocks.
+        match self.decoded_field_motion[index] {
+          Some(_) => continue
+          None => ()
+        }
+        match self.decoded_motion[index] {
+          Some(cur) => {
+            match
+              self.conceal_choose_motion(
+                pic, past, future, available, mb_x, mb_y, refine=true,
+              ) {
+              Some(candidate) =>
+                if candidate != cur {
+                  let old_cost = self.conceal_motion_cost(
+                    pic, past, future, available, mb_x, mb_y, cur,
+                  )
+                  let new_cost = self.conceal_motion_cost(
+                    pic, past, future, available, mb_x, mb_y, candidate,
+                  )
+                  if new_cost < old_cost {
+                    changed = true
+                    self.decoded_motion[index] = Some(candidate)
+                    available[index] = true
+                    let a_u = match past { Some(p) => p.u; None => [] }
+                    let a_v = match past { Some(p) => p.v; None => [] }
+                    let b_u = match future { Some(p) => p.u; None => [] }
+                    let b_v = match future { Some(p) => p.v; None => [] }
+                    m12_apply_conceal_motion(
+                      pic.y, a, b, pic.stride.to_int(), mb_x * 16, mb_y * 16,
+                      16, 16, candidate, 0, 0,
+                    )
+                    m12_apply_conceal_motion(
+                      pic.u, a_u, b_u, pic.cstride.to_int(), mb_x * cw,
+                      mb_y * ch, cw, ch, candidate, self.cxs, self.cys,
+                    )
+                    m12_apply_conceal_motion(
+                      pic.v, a_v, b_v, pic.cstride.to_int(), mb_x * cw,
+                      mb_y * ch, cw, ch, candidate, self.cxs, self.cys,
+                    )
+                  }
+                }
+              None => ()
+            }
+          }
+          None => ()
+        }
+      }
+    }
+    if !changed {
+      break
+    }
+  }
+}
+
+///|
+/// DC-gradient interpolation for a concealed macroblock with no usable
+/// reference or neighbour copy (FFmpeg `guess_dc` style): every row is
+/// interpolated between available left/right boundary rows and every column
+/// between available top/bottom boundary columns, then the two directional
+/// estimates are averaged. Missing sides fall back to the remaining side, or
+/// to 128 when no boundary at all is available.
+fn m12_conceal_gradient_plane(
+  plane : Array[Int32],
+  stride : Int,
+  pix_x : Int,
+  pix_y : Int,
+  w : Int,
+  h : Int,
+  available : Array[Bool],
+  mb_x : Int,
+  mb_y : Int,
+  mb_width : Int,
+  mb_height : Int,
+  row_step : Int,
+) -> Unit {
+  let has_left = mb_x > 0 && available[mb_y * mb_width + mb_x - 1]
+  let has_right = mb_x + 1 < mb_width && available[mb_y * mb_width + mb_x + 1]
+  let has_top = mb_y - row_step >= 0 &&
+    available[(mb_y - row_step) * mb_width + mb_x]
+  let has_bottom = mb_y + row_step < mb_height &&
+    available[(mb_y + row_step) * mb_width + mb_x]
+  if !has_left && !has_right && !has_top && !has_bottom {
+    for y in 0..<h {
+      for x in 0..<w {
+        plane[(pix_y + y) * stride + pix_x + x] = 128
+      }
+    }
+    return
+  }
+  for y in 0..<h {
+    for x in 0..<w {
+      let mut has_h = true
+      let mut hv = 0
+      if has_left && has_right {
+        let l = plane[(pix_y + y) * stride + pix_x - 1].to_int()
+        let r = plane[(pix_y + y) * stride + pix_x + w].to_int()
+        hv = (l * (w - x) + r * (x + 1)) / (w + 1)
+      } else if has_left {
+        hv = plane[(pix_y + y) * stride + pix_x - 1].to_int()
+      } else if has_right {
+        hv = plane[(pix_y + y) * stride + pix_x + w].to_int()
+      } else {
+        has_h = false
+      }
+      let mut has_v = true
+      let mut vv = 0
+      if has_top && has_bottom {
+        let t = plane[(pix_y - 1) * stride + pix_x + x].to_int()
+        let b = plane[(pix_y + h) * stride + pix_x + x].to_int()
+        vv = (t * (h - y) + b * (y + 1)) / (h + 1)
+      } else if has_top {
+        vv = plane[(pix_y - 1) * stride + pix_x + x].to_int()
+      } else if has_bottom {
+        vv = plane[(pix_y + h) * stride + pix_x + x].to_int()
+      } else {
+        has_v = false
+      }
+      let value = if has_h && has_v {
+        (hv + vv + 1) >> 1
+      } else if has_h {
+        hv
+      } else if has_v {
+        vv
+      } else {
+        128
+      }
+      let clipped = if value < 0 { 0 } else if value > 255 { 255 } else { value }
+      plane[(pix_y + y) * stride + pix_x + x] = clipped
+    }
+  }
+}
+
+///|
+fn M12Ctx::conceal_dc_gradient(
+  self : M12Ctx,
+  pic : M12Pic,
+  available : Array[Bool],
+  mb_x : Int,
+  mb_y : Int,
+) -> Unit {
+  let stride = pic.stride.to_int()
+  m12_conceal_gradient_plane(
+    pic.y, stride, mb_x * 16, mb_y * 16, 16, 16, available, mb_x, mb_y,
+    self.mb_width, self.mb_height, 1,
+  )
+  let cw = 16 >> self.cxs
+  let ch = 16 >> self.cys
+  let cstride = pic.cstride.to_int()
+  m12_conceal_gradient_plane(
+    pic.u, cstride, mb_x * cw, mb_y * ch, cw, ch, available, mb_x, mb_y,
+    self.mb_width, self.mb_height, 1,
+  )
+  m12_conceal_gradient_plane(
+    pic.v, cstride, mb_x * cw, mb_y * ch, cw, ch, available, mb_x, mb_y,
+    self.mb_width, self.mb_height, 1,
+  )
 }
 
 ///|
@@ -266,9 +512,15 @@ fn M12Ctx::conceal_missing_macroblocks(self : M12Ctx, field_only~ : Int = -1) ->
       m12_conceal_plane(pic.y, pic.stride.to_int(), mb_x * 16, y0, 16, 16, row_step, source_x * 16, sy, a_y, b_y, mode)
       m12_conceal_plane(pic.u, pic.cstride.to_int(), mb_x * chroma_width, cy, chroma_width, chroma_height, row_step, source_x * chroma_width, scy, a_u, b_u, mode)
       m12_conceal_plane(pic.v, pic.cstride.to_int(), mb_x * chroma_width, cy, chroma_width, chroma_height, row_step, source_x * chroma_width, scy, a_v, b_v, mode)
+      if mode == 0 && !field_picture {
+        self.conceal_dc_gradient(pic, available, mb_x, mb_y)
+      }
       available[mb_y * self.mb_width + mb_x] = true
       match scratch { Some(tmp) => self.copy_conceal_block(tmp, pic, mb_x, mb_y, field_picture); None => () }
     }
+  }
+  if !field_picture && self.conceal_errors {
+    self.conceal_refine_motion(pic, available)
   }
   if missing > 0 || self.picture_had_error {
     pic.meta = { ..pic.meta, corrupt: true, concealed_macroblocks: pic.meta.concealed_macroblocks + (if self.conceal_errors { missing } else { 0 }) }

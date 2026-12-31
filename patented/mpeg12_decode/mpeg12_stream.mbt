@@ -86,8 +86,10 @@ pub fn sequence_dimensions(data : Bytes) -> (Int32, Int32, Bool)? {
   for pos = 0; m12_next_start_code(data, pos) is Some(i); pos = i + 4 {
     let code = data[i + 3]
     if ctx.width > 0 && ctx.height > 0 {
-      if code == 0xB5 && i + 10 <= data.length() && data[i + 4] >> 4 == 1 {
+      if code == 0xB5 && i + 10 <= data.length() &&
+        m12_extension_end(data, i + 4) >= i + 10 && data[i + 4] >> 4 == 1 {
         ctx.gpos = (i + 4) * 8 + 4
+        ctx.gsize = m12_extension_end(data, i + 4) * 8
         ctx.decode_sequence_extension()
         break
       }
@@ -96,7 +98,10 @@ pub fn sequence_dimensions(data : Bytes) -> (Int32, Int32, Bool)? {
       }
     } else if code == 0xB3 && i + 12 <= data.length() {
       ctx.gpos = (i + 4) * 8
-      ctx.decode_sequence()
+      ctx.gsize = m12_extension_end(data, i + 4) * 8
+      if m12_sequence_header_complete(ctx) {
+        ctx.decode_sequence()
+      }
     }
   }
   if ctx.width > 0 && ctx.height > 0 {
