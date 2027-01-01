@@ -55,7 +55,8 @@ pub(all) struct ProbePackets {
 
 ///|
 /// The packets of a native FLAC, RIFF WAVE (PCM), Ogg FLAC or Ogg Vorbis
-/// file; `None` for any other input. The stream order is the envelope's (`probe_media`).
+/// file, or of the containers with their own index (AVI, QuickTime, FLV, ASF);
+/// `None` for any other input. The stream order is the envelope's (`probe_media`).
 pub fn probe_packets(bytes : Bytes) -> ProbePackets? {
   let n = bytes.length()
   let at = fn(offset : Int, text : String) -> Bool {
@@ -100,6 +101,13 @@ pub fn probe_packets(bytes : Bytes) -> ProbePackets? {
     bytes[1].to_int() == 0x45 &&
     bytes[2].to_int() == 0xDF && bytes[3].to_int() == 0xA3 {
     return probe_packets_mkv(bytes).map(pair => { ..pair.0, chapters: pair.1 })
+  }
+  if at(0, "FLV") {
+    return probe_packets_flv(bytes)
+  }
+  // an ASF Header Object
+  if bytes.length() >= 30 && asf_guid_is(bytes, 0, asf_guid_header) {
+    return probe_packets_asf(bytes)
   }
   if at(0, "OggS") {
     match probe_packets_ogg_flac(bytes) {
@@ -438,8 +446,8 @@ fn probe_packets_ogg_vorbis(bytes : Bytes) -> ProbePackets? {
   for i, packet in track.packets {
     // the block the packet codes and its end trimming: the samples the
     // page granule cuts off the last packet of an EOS page, which may be
-    // more than the block holds (upstream then reports the negative
-    // remainder as an unsigned 32-bit duration)
+    // more than the block holds; the duration is then not positive, and
+    // ffprobe reports a non-positive one as N/A
     let mut duration = packet.duration.to_int64()
     let mut trim = packet.end_trim.to_int64()
     let last = i == track.packets.length() - 1
@@ -455,7 +463,7 @@ fn probe_packets_ogg_vorbis(bytes : Bytes) -> ProbePackets? {
           let cut = packet.pts + block - packet.granule
           if cut > 0L {
             trim = cut
-            duration = (block - cut) & 0xFFFFFFFFL
+            duration = if block - cut > 0L { block - cut } else { PROBE_NOPTS }
           }
         }
         Err(_) => ()
@@ -473,7 +481,10 @@ fn probe_packets_ogg_vorbis(bytes : Bytes) -> ProbePackets? {
       skip_samples: 0L,
       // the stream's comments reach the demuxer with the header packets,
       // after it has already copied its metadata onto the first packet
-      strings_metadata: i == 0 && !track.tags.is_empty(),
+      // the comment header's dictionary reaches the demuxer with the
+      // header packets, after it has already copied its metadata onto the
+      // first packet (an empty dictionary too, `ff_vorbis_update_metadata`)
+      strings_metadata: i == 0,
       discard: false,
     })
   }

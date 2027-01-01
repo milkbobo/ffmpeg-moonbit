@@ -48,6 +48,83 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
 
+## 追加十九：精简版 `-show_frames` 加 WMA v1/v2（2027-01-01）
+
+- **规则（instrument `wmadec.c` 的 `wma_decode_superframe`，两个样本逐数一致）**：WMA 解码器带 `AV_CODEC_CAP_DELAY`，**延迟 2 个包**——第 k 帧取第 k+2 包的 pts/pos/size，flush（`buf_size==0`）时再出 1 帧，**pts=N/A**、`pkt_pos`/`pkt_size` 取最后一包的；`nb_samples = frame_len = 1 << wma_get_frame_len_bits(rate, version)`；`sample_fmt=fltp`。帧 `duration` = 包的 duration，所以包索引的 WMA 音频流现在给 `duration = frame_len·1000/sample_rate`（`ProbeAsfStream` 加 `sample_rate`/`frame_len`，音频流的 `codec_tag` 改为 WAVE tag）。
+- **流号对齐**：信封把 WMV 只报成音频流（流 0），包索引里视频在前（WMA 是流 1）——CLI 按 `codec_name` 找 WMA 流，帧节点取 `[streams[wma_codec]]`。`probe_asf_wma_stream` 最初数 `asf_parse_file` 的 `tracks`，但它只保留认得的流，流号会和包索引错位（样本只是碰巧对上）；修法是把头对象遍历抽成 `probe_asf_header`，包索引和 WMA 流查找共用同一份流列表。
+- **哨兵值撞车**：`ffprobe_frame_node` 的 `pts~`/`duration~` 默认值 `PROBE_UNSET` 原来等于 `PROBE_NOPTS`（都是 INT64_MIN），末帧的 N/A 被当成「没给」而落到包的 pts（928）。`PROBE_UNSET` 改为 `-9223372036854775806L`。
+- **WMV（含视频流）的 `-show_frames` 报不支持**：本片只做纯 WMA；带视频的 WMV 参考要出视频帧，本构建明确报错而不是给半份结果。
+- **顺手修**：单独 `-count_packets`/`-count_frames` 时参考什么都不打印，本端口以前打印全部节（两个开关没进 `show_all` 的排除表）。
+- **没做**：WMV 视频包的 `duration`（参考 40，本端口 N/A）。
+- **验证**：`wma_only.wma`、`wmav1.wma` 的 `-show_frames`、`-show_frames -show_packets`、`-count_frames`、`-show_packets` 七种 writer 逐行一致；ASF 单测 12/12，全量 812/812；`check_port_notices` 通过；隔离 release 构建通过。
+- **本轮事故与恢复（务必读）**：收尾时为了撤回 `moon fmt` 对整个包的重排，用 `git diff --name-only` 生成撤回清单再 `git restore`——**intent-to-add 的新文件也在这个清单里**，于是 6 个新文件被清成 0 字节（git 里没有它们的 blob，`git stash` 也因这些文件失败而没留下 WIP）。恢复靠**重放**：ZCode 把每次工具调用的原文存在 `~/.zcode/cli/db/db.sqlite` 的 `part` 表（`data` JSON 的 `state.input`，另带当时的 `state.output`），按 `time_created` 取出本会话全部 Write/Edit/Bash，在仓库外的临时镜像里原样执行所有写文件的片段（补丁脚本、heredoc、`python -c`、`sed -i`、`cat >>`、`moon fmt`；`&&` 链遵守「前一步失败则后面不跑」；`zcode-trash -r` 用镜像内假回收站代替），逐步对照当时的真实输出。结果 `probe_asf.mbt` 21622 字节，与清空前磁盘大小一字不差。
+- **教训**：`git diff --name-only`/`git status` 都会列出 intent-to-add 文件，批量 `git restore` 前必须排除它们；`moon fmt <单个文件>` 实际格式化**整个包**（路径选的是所在包），不要在仓库里随手跑；重放用的 `bash` 必须写绝对路径（按名字启动会先命中系统目录里的 WSL bash）。
+
+## 追加十八：ADPCM WAV 帧——规则已全部核实，未实现（2027-01-01）
+
+这一片**没有写代码**：帧规则用 instrument 拿真值全部核实了，但打通它需要先让 `probe_media` 信封认 ADPCM WAV（见末尾），那是独立的决定。
+
+- **规则（源码 + docker 内 instrument 解码器，五种样本逐数一致）**：
+  - 包大小（`ff_pcm_default_packet_size`）：`av_get_bits_per_sample(ADPCM) = 0`，所以码率取 WAV 头里的（ms 44.1k 单声道 `22179`）→ `22179/8/10/1024 = 2` → `1<<log2(2) = 2` 块 → **2048 字节/包**；立体声 `4096`。**本端口包索引用 `bits(4)·rate·ch` 算成 16 块 = 16384，是错的**，ADPCM 要改用头里的码率。
+  - `adpcm_decode_frame` 对 ms/ima_wav 每次 `buf_size = min(包剩余, block_align)`，解码层对剩余字节再调 → **一包出 `包/block_align` 帧**（单声道 ms/ima 2 帧，立体声 ms 4 帧）；yamaha 不截块，一包 1 帧。
+  - `nb_samples`（`get_nb_samples`）：ms `(buf − 6·ch)·2/ch`（1024,1→2036；1024,2→1012）；ima_wav `(buf − 7·ch)·2/ch`（→2041）；yamaha `buf·2/ch`（→4096）；swf 4096。
+  - 帧 `duration` = **包的** duration（4072，`ff_decode_frame_props`），`pkt_pos`/`pkt_size` = 包的；**第 1 帧 pts = 包 pts，其余帧 pts=N/A**（参考 csv：`0, N/A, 4072, N/A, …`）。`sample_fmt=s16`，布局 `unknown`。
+  - `adpcm_swf` 所有帧 pts=N/A（未深究）。
+- **拦路虎**：信封 `probe_media` 的 WAV 分支只认整数 PCM（`pcm_wav_read` 失败即整体 `Invalid data`），ADPCM WAV 连 `-show_packets` 都出不来。要打通需：(1) 信封 WAV 分支识别 ADPCM tag（ms=2、ima_wav=17、yamaha=32…）并给 `codec_name`——**这是公共入口的行为改动**（之前所有 ADPCM WAV 都报错，改后返回信封），影响 `restricted probe` 与所有依赖方；(2) `ffprobe_audio_codec` 表只列了 `adpcm_ms`；(3) 包索引的 ADPCM 包大小改用头码率；(4) 帧层一包多帧（`ffprobe_frame_node` 加 `pts~` 覆盖）。
+- **两个读数错误（已纠正，记下以免重犯）**：csv 的 `duration` 列被当成 `nb_samples`（差一倍绕了很久）——按字段名 `grep nb_samples` 取值；`head -3` 把立体声「4 帧」读成「3 帧」。
+- **instrument 方法**（可复用）：把 `/opt/src/libavcodec/adpcm.c` 复制出来，在 `get_nb_samples` 调用后加一行 `av_log(..., AV_LOG_ERROR, "ZZADPCM id=%d buf_size=%d block_align=%d ch=%d nb=%d ...")`，**同一容器调用内** `cp` 进 `/opt/src` 并 `make -j4 ffprobe`，跑 `/opt/src/ffprobe`。坑：`--rm` 容器每次都是干净树，补丁+编译+运行必须在一条 `docker run` 里；C 字符串里的 `
+` 用 `chr(92)+'n'` 拼，否则 Python 把它变成真换行导致 `missing terminating "`。补丁文件在 `scratch/adpcm_ins/adpcm.c`。
+- **样本**：`scratch/adpcm_ref/{adpcm_ms,adpcm_ima_wav,adpcm_yamaha,adpcm_swf,adpcm_ms_st,ms_b256,ms_b512,ms_b1024,ms_b2048}.wav`。
+
+## 追加十七：精简版 `-show_frames` 加 Vorbis（2027-01-01）
+
+- **规则**（从参考 16 个样本归纳并逐帧验证）：Vorbis **第 0 包**（三合一的头包）不出帧；其余**一包一帧**，`nb_samples = 包的 duration`（包索引已算好，含 EOS 页粒位置的末包裁剪）；`duration ≤ 0` 的末包（裁剪超过块长）不出帧。`sample_fmt=fltp` 固定，布局按声道数默认（`probe_vorbis_format` 取 `OggVorbisDemux.channels`）。
+- **CLI**：分派加 `vorbis` 分支；帧数组改为 `(节点, 来源包序号)` 的元组，合并节 `packets_and_frames` 按来源包序号配对（之前按索引 `frames[i]` 对齐，Vorbis 跳首包后越界 panic）。
+- **顺手修掉的两处包索引既有偏差**（`restricted/media/probe_packets.mbt` 的 Ogg Vorbis，之前「七种 writer 一致」是在 `.scratch/vorbis/*.ogg` 上验的，对其他样本不成立）：(1) 首包的 `Strings Metadata` side data **无条件**挂（上游 `ff_vorbis_update_metadata` 对空字典也挂），CLI 对空字典不输出空 `<tags>` 节；(2) 末包裁剪超过块长时 `duration` 报 `N/A`（`PROBE_NOPTS`），不再按无符号 32 位输出（上游 `pduration` 可为 0/负，ffprobe 报 N/A）。
+- **验证**：`.scratch/local-scratch/agent-ogg/samples/*.ogg`（15 个）+ `.scratch/ima-game/ogg-vorbis-export.ogg` 的 `-show_frames`：**15/16 七种 writer 逐帧一致**；`-show_frames -show_packets` 合并节全字段 default 逐行一致；PCM WAV / FLAC / Ogg FLAC 回归一致。`cli_wav_to_ogg_vorbis.ogg`、`diag_leftonly440.ogg` 的 `-show_packets` 修正后七种 writer 一致。
+- **已知差异（未修，在 demuxer 层）**：`out_v22050_real.ogg` 末包 pts 本端口 21026、参考 21504（`-show_packets` 同样差，是 `restricted/format_decode/ogg_vorbis.mbt` 的既有问题，影响该样本最后一帧）；`ogg-vorbis-export.ogg` 首包 pts 本端口 −1、参考 −1024（帧跳过首包，不受影响）。`-show_entries packet=pts` 子选择时参考仍输出 side data、本端口不输出，与既有的 `-show_entries` 空节差异同类，未动。
+- **测试**：`restricted/media` 806/806，`restricted/ffprobe` 5/5；`check_port_notices.py` 通过；无新文件。未提交。
+
+## 追加十六：精简版 `-show_frames` 加 FLAC / Ogg FLAC（2027-01-01）
+
+- **FLAC 一包一帧，样本数包索引早就读好了**：`probe_packets_flac`/`probe_packets_ogg_flac` 已把帧头块大小记在 `ProbePacket.duration`，帧节直接用它；`sample_fmt` 由 STREAMINFO 位宽决定（`probe_flac_sample_fmt`：≤16 → `s16`，更宽 → `s32`），位宽取 demuxer 已解析的 `FlacDemux.bits` / `OggFlacDemux.bits`（`probe_flac_format`，按 `fLaC`/`OggS` 头分派），**不做位运算**；布局走声道数默认（`ffprobe_channel_layout(-1, "", channels)`），与流节一致。
+- **CLI**：帧分派改为按 `codec_name`（`flac`）与 `format_name`（`wav`）；`ffprobe_frame_node` 的样本数改由调用方传（PCM 仍是 `size/align`）。不支持的输入报错文案不变。
+- **验证**（`scratch/lists/rcmp.py`，七种 writer）：`flac.flac`、`ogg_flac.ogg`（既有样本，16 位单声道）、参考生成的 `scratch/flac_ref/{flac24,flac_st,flac_st.ogg}`（24 位、立体声原生、立体声 Ogg）的 `-show_frames` 全部逐行一致；`-show_frames -show_packets -count_*` 合并节在 default/compact/csv/flat 一致（ini/json/xml 差异仍是既有的 `-show_entries` 空节行为）；PCM WAV 回归一致。5 个样本、每样本一帧一行不差。
+- **坑**：Ogg 的 `packet.pos` 是**页**起点（两包同为 160），不能用它切包字节——好在块大小已在 `duration` 里，不需要切；原生 FLAC 的 `RawAudioFrame` 没有 `data` 字段。手算 STREAMINFO 位偏移连错两次（1760/1/1），教训同前：**能用 demuxer 已解析的字段就不要自己解位**。合成最小合法 FLAC 过不了 `av_flac_open` 的校验（要求 `max_blocksize >= 16` 且有帧），单测只测纯函数部分（位宽映射、非 FLAC 输入），真实路径靠参考样本验证。
+- **测试**：`probe_frames_wbtest.mbt` 加 1 个用例；`restricted/media` 806/806，`restricted/ffprobe` 5/5；`check_port_notices.py` 通过；无新文件，`source-files.txt` 不变。未提交。
+
+## 追加十五：精简版 `ffprobe` 的 `-show_frames`（PCM WAV，2027-01-01）
+
+- **范围（有意收窄）**：只做 **PCM in RIFF WAVE**，因为它的解码器「一包一帧、样本数 = 包字节 / 块对齐」是容器和解码器都确定的事实。其余音频 codec 的帧边界各不相同，必须逐解码器移植，不能从包索引推：
+  - ADPCM WAV：22 包 → 44 帧，一包两帧，第二帧 `pts=N/A`；
+  - WMA v1/v2：22 包 → 21 帧（解码器延迟），首帧 pts 从 preroll 后起，`duration` 按 2048 样本块而非包长；
+  - FLAC/Ogg FLAC：一包一帧，`nb_samples` 来自帧头（`@audio_decode.flac_frame_samples` 已有），是下一片最容易加的；
+  - Vorbis：一包一帧，但块长取决于包所选模式，要查 setup header；
+  - 所有视频：需要解码或逐帧头解析 `width/height/pix_fmt/pict_type/crop_*`。
+- **实现**：`restricted/media/probe_frames.mbt` 的 `probe_pcm_format(bytes) -> (block align, sample fmt)`（`fmt ` 块的 tag 1/3，WAVE_FORMAT_EXTENSIBLE 0xFFFE 看子格式 GUID 前 4 字节；格式名 `u8/s16/s32/f32/f64`）。CLI `restricted/cli/ffprobe.mbt`：`-show_frames`、`-count_frames`（`-show_entries frame=...` 同触发）；帧节点 `ffprobe_frame_node` 按参考字段顺序（`media_type, stream_index, key_frame=1, pts, pkt_dts, best_effort_timestamp, duration=nb_samples, pkt_pos, pkt_size, sample_fmt, nb_samples, channels, channel_layout`），三组时间戳都取包的 pts/dts（`compute_pkt_fields`：无解析器的解码器按解码时间呈现）；`-count_frames` 不带 `-show_frames` 时只填流节 `nb_read_frames`（新 `ffprobe_read_frames`），不输出帧节（同参考）。`-show_frames` 与 `-show_packets` **同给**时用一个 `packets_and_frames` 节，每包后紧跟它的帧（上游 `SECTION_ID_PACKETS_AND_FRAMES`，七种 writer 都支持混合数组）。布局推导抽成 `ffprobe_channel_layout`（流节与帧节共用；非 extensible 的 WAV 报 `unknown`，extensible 掩码 `0x1`+6 声道报 `5.1`，与流节一致）。其他输入报 `-show_frames and -count_frames are not supported for this input by this build`。
+- **验证**：`wav_pcm.wav`（单声道）、`wav_pcm_stereo.wav`、`wav_pcm_6.wav`（extensible 5.1）：`-show_frames` 七种 writer 逐行一致（default 418 行）；`-show_packets -count_packets` 回归一致；`-show_frames -show_packets -count_packets -count_frames -show_entries stream=nb_read_frames,nb_read_packets:frame=pts:packet=pts` 的合并节在 default/compact/csv/flat 一致，ini/json/xml 的差异是**既有**的 `-show_entries` 子选择行为（参考多输出空的 `programs`/`stream_groups` 节，`-show_packets` 单独给时同样如此，本片未动）。`flac.flac` 与 FlashSV FLV 正确报不支持。
+- **坑**：`show_all` 判定要把 `show_frames` 算进去，否则只给 `-show_frames` 时会多输出流/格式节；MoonBit 里 `&&` 后不能直接跟 `match` 表达式，`Json` 不能用 `Some(String("x"))` 构造比较（只读类型），要 `match` 后得 `Bool`；`for a, b in x : y` 不是合法语法，按索引取；`Bytes` 不可变，测试里改字节要改 `Array[Byte]` 副本再 `Bytes::from_array`；WAV 包索引的 `codec_types` 是 `[""]`（单流信封不标类型），判断「是音频流」要看信封的 `codec_type`。
+- **测试**：`restricted/media/probe_frames_wbtest.mbt` 3 个用例（PCM 各位宽/float/不认识的 tag、extensible 子格式、非 WAV 输入）；`restricted/media` 805/805，`restricted/ffprobe` 5/5；`check_port_notices.py` 通过；`source-files.txt` 已加两个新文件，`compiled-packages.txt` 不变。未提交。
+
+## 追加十四：精简版 `ffprobe` 的 ASF 包（2027-01-01）
+
+- **ASF**（`restricted/media/probe_asf.mbt`，`probe_packets` 对 ASF Header Object GUID 分派）：按 `asfdec_f.c` 三层走——`asf_get_packet`（固定大小的 ASF 数据包：可选 ECC 字段 `0x82 00 00`、flags/property、`DO_2BITS` 选长的 packet length / sequence / padding、时间戳、段数与段长类型）、`asf_read_frame_header`（流号+关键帧位、sequence/frag_offset/replic_size、复制度数据 ≥8 时的对象大小+时间戳+负载扩展、=1 时的多负载起始时间与 delta）、`asf_parse_packet`（分片重组媒体对象，对象在**最后一帧到达时**输出）。流来自 Stream Properties（音频/视频/JFIF/命令/嵌入流 GUID；未知类型不成流），Extended Stream Properties 给每流的负载扩展表。时间基 1/1000，`dts = frag_timestamp − preroll`；负载扩展 `0x2A` 给出 PTS（100 ns → ms）后 `ts_is_pts=1`。包时长 N/A。
+- **两处参考行为要照做**：(1) `pos` 是**对象起始所在**的 ASF 包起点（`asf_st->packet_pos`），不是完成时的包；初值是首个数据包位置（不是 0）。(2) H.264 流（BMP tag `H264`/`avc1`/`AVC1`）走 `AVSTREAM_PARSE_FULL_ONCE`：解析器在**下一帧到达时**才吐上一帧，所以参考输出里该流的包比解复用顺序晚一拍；本端口把这类流的包压到同流下一包到达时再放出（`held`），`pts` 保持 N/A（解析器不填），`dts` 照常。非 parser 流 `pts = dts`（`compute_pkt_fields`）。
+- **验证**（白盒导出 `probe_packets`，与 `ffprobe -show_packets -of csv=p=0` 逐包比流号/pts/dts/size/pos/flags，忽略时长列）：`.scratch/local-scratch/asf_ref/{h264_wma,h264b_wma,wmv2_wma,mjpg_wma,h264_solo}.wmv` 与参考生成的 `scratch/asf_ref/{wma_only,wmav1,pcm}.wma`、`{small(-packet_size 1200),m4v}.wmv` 共 10/10 一致。精简版 CLI 的包节与之逐行一致（差异仅 `duration` 行，参考由解析器/帧大小算出，本端口 N/A）。
+- **有意不做**：参考的 WMA/PCM/WMV 包 `duration`（解析器给）；scrambling（`ds_span > 1`）、DVR-MS、ASF 加密；`h264_solo.wmv` 这类纯视频 WMA 文件精简版 CLI 信封打不开（`probe_media` 的 ASF 分支只认 WMA 音频流），包索引本身能读。
+- **坑**：测试辅助函数写合成 ASF 时，每个负载的数据必须紧跟**自己的**帧头（不是所有帧头后接所有数据），Stream Properties 的流号后有 4 字节保留（`avio_rl32`）才到 WAVE/BMP 头；ASF 包 ECC 长度 nibble（`c & 0xF`）要整个推进（含读后回退的 2 字节）。`moon test -f` 用 `*名字*` 通配更稳。本地 `_build/restricted` 会混入其他构建的 `.core`，比对 `compiled-packages.txt` 只看 `restricted/*` 集合。
+- **测试**：`restricted/media/probe_asf_wbtest.mbt` 3 个用例（合成 ASF：多负载包+H.264 延迟输出、跨包分片、非 ASF 头）；`restricted/media` 802/802，`restricted/ffprobe` 5/5；`check_port_notices.py` 通过；`source-files.txt` 已加两个新文件，`compiled-packages.txt` 不变。未提交。
+
+## 追加十三：精简版 `ffprobe` 的 FLV 包（2027-01-01）
+
+- **FLV**（`restricted/media/probe_flv.mbt`，`probe_packets` 对 `FLV` 头分派）：按 `flv_read_packet` 走每个 tag。音频/视频 tag 各去掉 1 字节 flags；AAC 再去 1 字节包类型；H.264/MPEG-4 再去包类型与 24 位有符号合成时间偏移（`pts = dts + cts`）；VP6/VP6A 多读 1 字节偏移。跳过：AAC/AVC 序列头（包类型 0，即 extradata）、视频 info/command 帧（帧类型 5，不建流）、`onMetaData`、size 0 与其他类型 tag。时间基 1/1000，扩展时间戳按无符号 32 位；包时长不设（N/A，与解复用器一致）。`pos` 是 tag 头的位置。
+- **流的创建与匹配**（照 `create_stream`/`flv_same_*_codec`）：流在「该 kind+codec 的第一个 tag」出现时创建，序列头也算，所以 `h264.flv` 是视频 0、音频 1；音频 Nellymoser 三种码率（4/5/6）共用一条流；视频 "real" H.263（8）与 MPEG-4（9）设 codec_id 不设 tag，后续 tag 永远匹配不上，于是每个 tag 新建一条流（参考对 MPEG-4 in FLV 确实如此，stream 0..N）。info 帧不建流。
+- **不支持即返回 `None`**：增强 RTMP（音频 flags 高 4 位 = 9、视频 flags 最高位 = 1，ExHeader/四字符 codec id/多轨）、非开头 `onMetaData` 的脚本 tag（会成为 data/subtitle 包）、残缺的末尾 tag（上游会发出截短的包，本端口整文件不索引）。
+- **验证**：参考生成 `scratch/flv_ref/{aac_only,alaw,h264,m4_bf,m4a_aac2}.flv`，用临时白盒导出 `probe_packets` 的包列表，与 `ffprobe -show_packets -of csv=p=0` 逐包比对流号/pts/dts/size/pos/flags（忽略时长列）：5/5 一致（脚本 `scratch/lists/flvcmp.py`，白盒导出文件已删，需重建）；`.scratch/local-scratch/flashsv_cmp/{multi_flashsv,multi_flashsv2,big_flashsv2}.flv` 走精简版 CLI `-show_packets -count_packets`，default/compact/csv/flat/ini/json/xml 七种 writer 逐行一致（脚本 `scratch/lists/rcmp.py`，旧脚本在 `.scratch/local-scratch/lists/` 下仍可用但只比一种 writer）。`flac.flv`（增强 FLV）本端口返回 `None`，参考能读 13 包。
+- **已知差异（有意）**：参考的 AAC/MP3/PCM/G.711/H.264 包带有解析器算出的 `duration`（如 AAC 1024 样本→23 ms、PCM 1024 字节→128 ms），FLV 解复用器本身不给；本端口报 N/A。精简版 CLI 的流/格式节对 FLV 仍只有信封字段，且信封只认 FLV1/FlashSV，H.264/AAC 的 FLV 在 CLI 层会被拒（`Invalid data`），包索引本身已能读。MPEG-4 in FLV 参考会报 `header damaged` 并逐包建流，属参考自身行为。
+- **坑**：旧 `scratch/` 已被挪到 `.scratch/local-scratch/`（`scratch/` 现为空、git 忽略），`rcmp.py` 按相对路径算仓库根，在新位置直接可用；Python 子进程在 Windows 上用父进程的 PATH 找 `moon`，跑对比脚本前要 `export PATH="$HOME/.moon/bin:$PATH"`；`core` 没有 `fs`，读文件用 `moonbitlang/x/fs`（`@fs.read_file_to_bytes`/`write_string_to_file`）；`moon test <pkg> -f "名字"` 匹配测试名；FLV 的 DataOffset 是大端 4 字节 00 00 00 09，PreviousTagSize 是 4 字节；`Bytes::from_array` 的字面量元素是 `Int`。
+- **测试**：`restricted/media/probe_flv_wbtest.mbt` 3 个用例（合成 FLV：tag 顺序/流号/cts/跳过、流匹配规则、不支持的输入）；`restricted/media` 799/799，`restricted/ffprobe` 5/5；`check_port_notices.py` 通过（1162 文件）；`source-files.txt` 已加入两个新文件，`compiled-packages.txt` 不变。未提交。
+
 ## 追加十二：精简版 `ffprobe` 的 Matroska 与 MP4/MOV 包和章节（2026-12-28）
 
 - **Matroska**（`restricted/media/probe_mkv.mbt`）：EBML 解析（vint 的标记位长度、全 1 值 = 未声明长度，段就是这种）、Tracks（TrackNumber/Type/DefaultDuration/CodecDelay/采样率/CodecPrivate 大小）、Cluster（SimpleBlock 与 BlockGroup：轨道号 vint、16 位有符号块时间、标志、EBML/Xiph/固定三种 lacing、`BlockDuration`（轨内刻度）、`DiscardPadding`（纳秒→样本））。每轨时间基 = `scale` 纳秒的约分；CodecDelay 挪动该轨时间戳并在首包记 `skip_samples`（首包才有，`mov_get_skip_samples` 的 Matroska 对应物）；`DiscardPadding>0` 记末包 `discard_padding`。章节：ChapterAtom 平铺（嵌套 atom 一并读，EditionEntry 只是壳），只报 start 递增的，标题走 UTF-8。

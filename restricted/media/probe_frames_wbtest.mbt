@@ -1,0 +1,104 @@
+///|
+test "frames: PCM format of the fmt chunk" {
+  // WAVE_FORMAT_PCM, 16 bits, block align 4: stereo
+  let wav : Array[Byte] = []
+  for c in "RIFF" {
+    wav.push(c.to_int().to_byte())
+  }
+  for _ in 0..<4 {
+    wav.push(0)
+  }
+  for c in "WAVEfmt " {
+    wav.push(c.to_int().to_byte())
+  }
+  let u32 = fn(value : Int32) -> Array[Byte] {
+    [
+      (value & 0xFF).to_byte(),
+      ((value >> 8) & 0xFF).to_byte(),
+      ((value >> 16) & 0xFF).to_byte(),
+      ((value >> 24) & 0xFF).to_byte(),
+    ]
+  }
+  wav.append(u32(16))
+  wav.append([1, 0, 2, 0])
+  wav.append(u32(44100))
+  wav.append(u32(176400))
+  wav.append([4, 0, 16, 0])
+  // the format tag sits at byte 20, the bits per sample at byte 34
+  let with_tag = fn(tag : Int32, bits : Int32) -> Bytes {
+    let copy = wav.copy()
+    copy[20] = (tag & 0xFF).to_byte()
+    copy[21] = ((tag >> 8) & 0xFF).to_byte()
+    copy[34] = bits.to_byte()
+    Bytes::from_array(copy)
+  }
+  assert_eq(probe_pcm_format(with_tag(1, 16)), (4, "s16"))
+  // 8-bit PCM is unsigned; 24 and 32 bits decode to s32
+  assert_eq(probe_pcm_format(with_tag(1, 8)), (4, "u8"))
+  assert_eq(probe_pcm_format(with_tag(1, 24)), (4, "s32"))
+  // WAVE_FORMAT_IEEE_FLOAT (3)
+  assert_eq(probe_pcm_format(with_tag(3, 32)), (4, "f32"))
+  // a format tag this index does not read (ADPCM)
+  assert_eq(probe_pcm_format(with_tag(2, 4)), (4, ""))
+}
+
+///|
+test "frames: WAVE extensible states its format in the sub-format GUID" {
+  // WAVE_FORMAT_EXTENSIBLE (0xFFFE), a 40-byte fmt chunk whose sub-format
+  // GUID starts with the PCM tag
+  let wav : Array[Byte] = []
+  for c in "RIFF" {
+    wav.push(c.to_int().to_byte())
+  }
+  for _ in 0..<4 {
+    wav.push(0)
+  }
+  for c in "WAVEfmt " {
+    wav.push(c.to_int().to_byte())
+  }
+  let u16 = fn(value : Int32) -> Array[Byte] {
+    [(value & 0xFF).to_byte(), ((value >> 8) & 0xFF).to_byte()]
+  }
+  let u32 = fn(value : Int32) -> Array[Byte] {
+    [
+      (value & 0xFF).to_byte(),
+      ((value >> 8) & 0xFF).to_byte(),
+      ((value >> 16) & 0xFF).to_byte(),
+      ((value >> 24) & 0xFF).to_byte(),
+    ]
+  }
+  wav.append(u32(40))
+  wav.append(u16(0xFFFE))
+  wav.append(u16(6))
+  wav.append(u32(44100))
+  wav.append(u32(529200))
+  wav.append(u16(12))
+  wav.append(u16(16))
+  wav.append(u16(22))
+  wav.append(u16(16))
+  wav.append(u32(0x3F))
+  wav.append([1, 0, 0, 0])
+  wav.append([0, 0, 16, 0])
+  wav.append([0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71])
+  let bytes = Bytes::from_array(wav)
+  assert_eq(probe_pcm_format(bytes), (12, "s16"))
+}
+
+///|
+test "frames: an input that is not PCM WAVE" {
+  assert_eq(probe_pcm_format(b""), (0, ""))
+  assert_eq(probe_pcm_format(b"RIFFxxxxWAVEjunk"), (0, ""))
+  assert_eq(probe_pcm_format(b"fLaC"), (0, ""))
+}
+
+///|
+test "frames: FLAC sample formats and inputs that are not FLAC" {
+  assert_eq(probe_flac_sample_fmt(8), "s16")
+  assert_eq(probe_flac_sample_fmt(16), "s16")
+  assert_eq(probe_flac_sample_fmt(24), "s32")
+  assert_eq(probe_flac_sample_fmt(32), "s32")
+  // a truncated marker opens no stream
+  assert_eq(probe_flac_format(b"fLaC"), (0, ""))
+  assert_eq(probe_flac_format(b"OggS"), (0, ""))
+  assert_eq(probe_flac_format(b"RIFFxxxxWAVE"), (0, ""))
+}

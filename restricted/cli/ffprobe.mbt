@@ -23,6 +23,8 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
   let mut show_packets = false
   let mut count_packets = false
   let mut show_chapters = false
+  let mut show_frames = false
+  let mut count_frames = false
   let entries : Array[String] = []
   let mut i = 0
   while i < opts.length() {
@@ -46,6 +48,10 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       show_packets = true
     } else if a is "-count_packets" {
       count_packets = true
+    } else if a is "-show_frames" {
+      show_frames = true
+    } else if a is "-count_frames" {
+      count_frames = true
     } else if a is "-show_chapters" {
       show_chapters = true
     } else if a is "-show_entries" {
@@ -78,9 +84,7 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       Err(e) => fail(e)
     }
   }
-  if prune && selector.check(@ffprobe.Frames) {
-    fail("ffprobe: -show_frames is not supported by this build")
-  }
+  show_frames = show_frames || selector.check(@ffprobe.Frames)
   show_chapters = show_chapters || selector.check(@ffprobe.Chapters)
   show_packets = show_packets || selector.check(@ffprobe.Packets)
   let bytes = @fs.read_file_to_bytes(input)
@@ -157,12 +161,180 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
     show_streams ||
     show_packets ||
     show_chapters ||
+    show_frames ||
+    count_packets ||
+    count_frames ||
     prune
   )
   let sections : Array[@ffprobe.ProbeNode] = []
-  if show_packets {
-    let list = @ffprobe.ProbeNode::new(@ffprobe.Packets)
-    for packet in index.packets {
+  // The frames: only PCM in RIFF WAVE, whose decoder releases one frame per
+  // packet. The decoders of the other codecs release frames on boundaries of
+  // their own (ADPCM: two per packet, WMA: delayed), which this build does
+  // not reproduce, so it reports the frames unsupported for them.
+  let frames : Array[(@ffprobe.ProbeNode, Int)] = []
+  if show_frames || count_frames {
+    // the one stream is the envelope's audio stream
+    let audio = match streams {
+      [Object(object), ..] =>
+        match object.get("codec_type") {
+          Some(String("audio")) => true
+          _ => false
+        }
+      _ => false
+    }
+    let codec_of = fn(i : Int) -> String {
+      match streams[i] {
+        Object(object) =>
+          match object.get("codec_name") {
+            Some(String(name)) => name
+            _ => ""
+          }
+        _ => ""
+      }
+    }
+    // the envelope's stream whose frames this build reports (the WMA one)
+    // when it is not the first: the envelope shows a WMV as its audio alone
+    // while the packet index keeps the video too, so the two number the
+    // streams differently
+    let mut wma_codec = -1
+    for i, _ in streams {
+      let name = codec_of(i)
+      if wma_codec < 0 && (name is "wmav1" || name is "wmav2") {
+        wma_codec = i
+      }
+    }
+    let codec = if wma_codec >= 0 { codec_of(wma_codec) } else { codec_of(0) }
+    // (sample format, layout; the sample count comes per packet below)
+    let (fmt, layout) = if format_name is "wav" {
+      let (_, wav_fmt) = @media.probe_pcm_format(bytes)
+      (
+        wav_fmt,
+        ffprobe_channel_layout(ffprobe_wave_mask(bytes), "wav", 0),
+      )
+    } else if codec is "flac" {
+      let (_, flac_fmt) = @media.probe_flac_format(bytes)
+      // the default layout of the channel count
+      let channels = match streams {
+        [Object(object), ..] =>
+          match object.get("channels") {
+            Some(Number(value, ..)) => value.to_int()
+            _ => 0
+          }
+        _ => 0
+      }
+      (flac_fmt, ffprobe_channel_layout(-1, "", channels))
+    } else if codec is "vorbis" {
+      let (channels, vorbis_fmt) = @media.probe_vorbis_format(bytes)
+      (vorbis_fmt, ffprobe_channel_layout(-1, "", channels))
+    } else if codec is "wmav1" || codec is "wmav2" {
+      // the layout of the channel count, as the stream section prints it
+      let channels = match streams[wma_codec] {
+        Object(object) =>
+          match object.get("channels") {
+            Some(Number(value, ..)) => value.to_int()
+            _ => 0
+          }
+        _ => 0
+      }
+      // the stream section prints no layout for an ASF stream
+      ("fltp", ffprobe_channel_layout(-1, "asf", channels))
+    } else {
+      ("", "")
+    }
+    let (wma_frame_len, wma_stream) = if codec is "wmav1" || codec is "wmav2" {
+      @media.probe_wma_format(bytes)
+    } else {
+      (0, -1)
+    }
+    if fmt == "" || (!audio && wma_codec < 0) {
+      fail(
+        "ffprobe: \{input}: -show_frames and -count_frames are not supported for this input by this build",
+      )
+    }
+    let (align, _) = @media.probe_pcm_format(bytes)
+    if codec is "wmav1" || codec is "wmav2" {
+      // The decoder holds two packets before its first frame and gives one
+      // back at the flush: packet i's frame comes out at packet i+2 with
+      // packet i+2's facts, and the flush adds one frame without a pts
+      // carrying the last packet's facts. So a stream of n packets has n-1
+      // frames, the last of them the flush's.
+      let wma_packets = [for p in index.packets if p.stream_index == wma_stream => p]
+      let wma_count = wma_packets.length()
+      // the frames of the file are the WMA ones only when the file has no
+      // other stream: a WMV's video frames this build cannot report, and
+      // leaving them out silently would misreport the file
+      let has_video = index.codec_types.exists(kind => kind == "video")
+      if wma_count == 0 || has_video {
+        fail(
+          "ffprobe: \{input}: -show_frames and -count_frames are not supported for this input by this build",
+        )
+      }
+      let last = wma_packets[wma_count - 1]
+      for k in 0..<(wma_count - 1) {
+        let (frame_pts, frame_pos, frame_size, frame_duration) = if
+          k + 2 < wma_count {
+          let p = wma_packets[k + 2]
+          (p.pts, p.pos, p.size, p.duration)
+        } else {
+          (@media.PROBE_NOPTS, last.pos, last.size, last.duration)
+        }
+        frames.push(
+          (
+            ffprobe_frame_node(
+              { ..wma_packets[k], pos: frame_pos, size: frame_size, dts: frame_pts },
+              [streams[wma_codec]],
+              index.time_bases[wma_stream],
+              samples=wma_frame_len,
+              fmt~,
+              layout~,
+              json=output_format is "json",
+              xml=output_format is "xml",
+              pts=frame_pts,
+              duration=frame_duration,
+            ),
+            // the frame comes out when packet k+2 arrives; the flush's
+            // frame after the last packet
+            if k + 2 < wma_count { k + 2 } else { wma_count - 1 },
+          ),
+        )
+      }
+    } else {
+      for i, packet in index.packets {
+      // PCM: the samples its bytes hold; FLAC and Vorbis: the block the
+      // packet codes, which the packet index already read (`duration`).
+      // Vorbis's first packet carries the headers and decodes to no frame;
+      // a block the page granule trims away entirely makes no frame either
+      if codec is "vorbis" && (i == 0 || packet.duration <= 0L) {
+        continue
+      }
+      let samples = if codec is "flac" || codec is "vorbis" {
+        packet.duration.to_int()
+      } else {
+        packet.size / align
+      }
+      frames.push(
+        (
+          ffprobe_frame_node(
+            packet,
+            [streams[packet.stream_index]],
+            index.time_bases[packet.stream_index],
+            samples~,
+            fmt~,
+            layout~,
+            json=output_format is "json",
+            xml=output_format is "xml",
+          ),
+          i,
+        ),
+      )
+      }
+    }
+  }
+  // Shown together, packets and frames go into one `packets_and_frames`
+  // array, each packet followed by the frames decoded from it (one here)
+  if show_packets && show_frames {
+    let list = @ffprobe.ProbeNode::new(@ffprobe.PacketsAndFrames)
+    for i, packet in index.packets {
       ignore(
         list.sub(
           ffprobe_packet_node(
@@ -174,8 +346,41 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
           ),
         ),
       )
+      // the frames this packet decodes to (one at most here)
+      for frame in frames {
+        let (node, from) = frame
+        if from == i {
+          ignore(list.sub(node))
+        }
+      }
     }
     sections.push(list)
+  } else {
+    if show_packets {
+      let list = @ffprobe.ProbeNode::new(@ffprobe.Packets)
+      for packet in index.packets {
+        ignore(
+          list.sub(
+            ffprobe_packet_node(
+              packet,
+              streams,
+              index.time_bases[packet.stream_index],
+              index~,
+              tags=ffprobe_tag_pairs(fmt),
+            ),
+          ),
+        )
+      }
+      sections.push(list)
+    }
+    if show_frames {
+      let list = @ffprobe.ProbeNode::new(@ffprobe.Frames)
+      for frame in frames {
+        let (node, _) = frame
+        ignore(list.sub(node))
+      }
+      sections.push(list)
+    }
   }
   if show_all ||
     show_streams ||
@@ -191,6 +396,11 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
             duration,
             read_packets=if count_packets {
               ffprobe_stream_packet_count(index.packets, i)
+            } else {
+              0L
+            },
+            read_frames=if count_frames {
+              frames.length().to_int64()
             } else {
               0L
             },
@@ -268,6 +478,7 @@ fn ffprobe_stream_node(
   format_name : String,
   duration : Double,
   read_packets~ : Int64 = 0L,
+  read_frames~ : Int64 = 0L,
   fmt~ : Json,
   index~ : @media.ProbePackets,
   position~ : Int,
@@ -366,6 +577,7 @@ fn ffprobe_stream_node(
       channels,
       extensible,
       counted~,
+      read_frames~,
       index_bit_rate=ffprobe_index_value(index, position, bit_rate=true),
       index_extradata=ffprobe_index_value(index, position, bit_rate=false).to_int(),
       json~,
@@ -469,6 +681,16 @@ fn ffprobe_stream_packet_count(
 }
 
 ///|
+/// `nb_read_frames`: the count, or N/A when none was read (`-count_frames`).
+fn ffprobe_read_frames(n : @ffprobe.ProbeNode, counted : Int64) -> Unit {
+  if counted > 0L {
+    n.str("nb_read_frames", counted.to_string())
+  } else {
+    n.na("nb_read_frames", "N/A")
+  }
+}
+
+///|
 /// `nb_read_packets`: the count, or N/A when none was read (`-count_packets`).
 fn ffprobe_read_packets(n : @ffprobe.ProbeNode, counted : Int64) -> Unit {
   if counted > 0L {
@@ -476,6 +698,97 @@ fn ffprobe_read_packets(n : @ffprobe.ProbeNode, counted : Int64) -> Unit {
   } else {
     n.na("nb_read_packets", "N/A")
   }
+}
+
+///|
+/// A labelled argument left at its default (not the no-timestamp value).
+const PROBE_UNSET : Int64 = -9223372036854775806L
+
+///|
+/// One audio frame of the frames section (`show_frame`), in ffprobe's field
+/// order. A decoder that releases one frame per packet keeps the packet's
+/// timestamps (`compute_pkt_fields`); the frame duration is its sample count.
+fn ffprobe_frame_node(
+  packet : @media.ProbePacket,
+  streams : Array[Json],
+  time_base : (Int64, Int64),
+  samples~ : Int,
+  fmt~ : String,
+  layout~ : String,
+  json~ : Bool,
+  xml~ : Bool,
+  pts~ : Int64 = PROBE_UNSET,
+  duration~ : Int64 = PROBE_UNSET,
+) -> @ffprobe.ProbeNode {
+  let n = @ffprobe.ProbeNode::new(@ffprobe.Frame)
+  n.str("media_type", "audio")
+  n.int("stream_index", packet.stream_index.to_int64())
+  // every PCM frame is a key frame
+  n.int("key_frame", 1L)
+  let (num, den) = time_base
+  let stamp = fn(key : String, v : Int64) -> Unit {
+    if v != @media.PROBE_NOPTS && den > 0L {
+      n.int(key, v)
+      n.str(
+        "\{key}_time",
+        @ffprobe.probe_time(v.to_double() * num.to_double() / den.to_double()),
+      )
+    } else {
+      n.na(key, "N/A")
+      n.na("\{key}_time", "N/A")
+    }
+  }
+  // ffprobe names the three timestamps pts, pkt_dts and
+  // best_effort_timestamp
+  // a decoder that delays its frames states the frame's own pts; else the
+  // frame keeps its packet's
+  let samples = samples.to_int64()
+  let frame_pts = if pts == PROBE_UNSET { packet.pts } else { pts }
+  stamp("pts", frame_pts)
+  stamp("pkt_dts", packet.dts)
+  stamp("best_effort_timestamp", frame_pts)
+  // a delayed frame keeps its packet's duration in the packet's time base;
+  // the others state their sample count
+  let frame_duration = if duration != PROBE_UNSET {
+    duration
+  } else {
+    samples
+  }
+  if frame_duration >= 0L {
+    n.int("duration", frame_duration)
+    n.str(
+      "duration_time",
+      @ffprobe.probe_time(
+        frame_duration.to_double() * num.to_double() / den.to_double(),
+      ),
+    )
+  } else {
+    n.na("duration", "N/A")
+    n.na("duration_time", "N/A")
+  }
+  if packet.pos >= 0L {
+    n.str("pkt_pos", packet.pos.to_string())
+  } else {
+    n.na("pkt_pos", "N/A")
+  }
+  n.str("pkt_size", packet.size.to_string())
+  n.str("sample_fmt", fmt)
+  n.int("nb_samples", samples)
+  let channels = match streams[0] {
+    Object(object) =>
+      match object.get("channels") {
+        Some(Number(value, ..)) => value.to_int()
+        Some(String(value)) => @string.parse_int(value) catch { _ => 0 }
+        _ => 0
+      }
+    _ => 0
+  }
+  n.int("channels", channels.to_int64())
+  // the JSON and XML writers leave an unknown layout out
+  if !((json || xml) && layout is "unknown") {
+    n.str("channel_layout", layout)
+  }
+  n
 }
 
 ///|
@@ -528,10 +841,14 @@ fn ffprobe_packet_node(
     "\{if packet.keyframe { 'K' } else { '_' }}\{if packet.discard { 'D' } else { '_' }}_",
   )
   if packet.strings_metadata {
-    let t = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketTags))
-    for tag in tags {
-      let (key, value) = tag
-      t.str(key, value)
+    // an empty dictionary reaches the demuxer too: it is side data, but
+    // prints no tags section
+    if !tags.is_empty() {
+      let t = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketTags))
+      for tag in tags {
+        let (key, value) = tag
+        t.str(key, value)
+      }
     }
     let list = n.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideDataList))
     let side = list.sub(@ffprobe.ProbeNode::new(@ffprobe.PacketSideData))
@@ -601,24 +918,15 @@ fn ffprobe_video_fields(n : @ffprobe.ProbeNode) -> Unit {
 }
 
 ///|
-/// The audio stream fields after the channel count.
-fn ffprobe_audio_fields(
-  n : @ffprobe.ProbeNode,
-  codec : String,
-  bits : Int,
-  format_name : String,
-  duration : Double,
-  rate : Int,
-  channels : Int,
+/// The channel layout ffprobe prints for an audio stream: the one of a WAVE
+/// extensible mask, else the default of the channel count (RIFF WAVE without
+/// a mask states none).
+fn ffprobe_channel_layout(
   extensible : Int,
-  counted~ : Int64,
-  index_bit_rate~ : Int64 = 0L,
-  index_extradata~ : Int = 0,
-  json~ : Bool,
-  xml~ : Bool,
-) -> Unit {
-  // the layout of the extensible mask, else the default
-  let layout = if extensible >= 0 {
+  format_name : String,
+  channels : Int,
+) -> String {
+  if extensible >= 0 {
     match extensible {
       0x4 => "mono"
       0x3 => "stereo"
@@ -629,7 +937,8 @@ fn ffprobe_audio_fields(
       0x63F => "7.1"
       _ => "unknown"
     }
-  } else if format_name is "wav" {
+  } else if format_name is "wav" || format_name is "asf" {
+    // RIFF WAVE without a mask and ASF state no layout
     "unknown"
   } else {
     match channels {
@@ -644,6 +953,29 @@ fn ffprobe_audio_fields(
       _ => "unknown"
     }
   }
+}
+
+///|
+/// The audio stream fields after the channel count.
+fn ffprobe_audio_fields(
+  n : @ffprobe.ProbeNode,
+  codec : String,
+  bits : Int,
+  format_name : String,
+  duration : Double,
+  rate : Int,
+  channels : Int,
+  extensible : Int,
+  counted~ : Int64,
+  read_frames~ : Int64 = 0L,
+  index_bit_rate~ : Int64 = 0L,
+  index_extradata~ : Int = 0,
+  json~ : Bool,
+  xml~ : Bool,
+) -> Unit {
+  let layout = ffprobe_channel_layout(
+    extensible, format_name, channels,
+  )
   // the JSON and XML writers leave an unknown layout out
   if !((json || xml) && layout is "unknown") {
     n.str("channel_layout", layout)
@@ -687,7 +1019,7 @@ fn ffprobe_audio_fields(
     n.na("bits_per_raw_sample", "N/A")
   }
   n.na("nb_frames", "N/A")
-  n.na("nb_read_frames", "N/A")
+  ffprobe_read_frames(n, read_frames)
   ffprobe_read_packets(n, counted)
   if codec is "flac" {
     // the STREAMINFO block
