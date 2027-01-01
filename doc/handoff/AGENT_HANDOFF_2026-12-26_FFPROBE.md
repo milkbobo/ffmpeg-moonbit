@@ -48,6 +48,14 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
 
+## 追加二十一：精简版 `ffprobe` 容器内 FLAC（Matroska / MP4 / MOV）的帧与包时长（2027-01-01）
+
+- **Matroska**（`restricted/media/probe_mkv.mbt`）：`ProbeMkvTrack` 增加 `codec_id`（读 TrackEntry 0x86，`probe_mkv_text` 改用 `mkv_utf8_to_string_bytes` 解码）；`probe_mkv_laces` 同时返回首载荷偏移（`(sizes, data_start)`）；`probe_mkv_block` 对 `A_FLAC` 逐帧用 `@audio_decode.flac_frame_samples` 取 FLAC 帧头块大小，按 `samples * tb_den / (sample_rate * tb_num)` 向下取整写包 duration（对齐 `libavformat/demux.c` 的解析器 rescale，Matroska 1/1000 时基下 8000Hz/4096 样本=512），laced 包按累计偏移算 pts。
+- **帧格式与样本数**（`restricted/media/probe_frames.mbt`）：`probe_flac_streaminfo_bits` 从 34 字节 STREAMINFO 取位宽；`probe_flac_format` 除原生/Ogg 外新增 Matroska（`A_FLAC`，STREAMINFO 来自 CodecPrivate）与 MP4/MOV（`fLaC` 或 fallback `flac`，cookie 取 STREAMINFO，失败回退 `track.bits`）；新增 `pub fn probe_flac_frame_samples(bytes)` 返回各包 `nb_samples` 数组——原生取 `av_flac_open` frames、Ogg 逐帧头、Matroska 用 `mkv_audio_track_and_frames` 逐帧头、MP4/MOV 用 `mov_audio_track_accept` 的 `samples` 切片逐帧头（失败返回 `None`）。
+- **CLI**（`restricted/cli/ffprobe.mbt`）：`-show_frames` 为 `codec == "flac"` 单开分支，`nb_samples` 取帧头块大小、`duration` 取包 duration（Matroska 毫秒刻度、MP4 stts 刻度）；通用分支只留 Vorbis/PCM。帧布局仍沿用既有 `ffprobe_channel_layout` 的声道数映射（>2 声道未做 FLAC 默认布局/`WAVEFORMATEXTENSIBLE_CHANNEL_MASK`）。
+- **测试**：`restricted/media/probe_frames_wbtest.mbt` 新增容器 FLAC 单测（8000Hz 16-bit 单声道 4096 样本：原生/MKV/MP4 格式与 `nb_samples`，MKV 包 duration 512、MP4 4096；44100Hz 24-bit 1800 样本：`s32` 与 1800；非法输入返回 `None`/`(0,"")`）。全量 `restricted/media`+`restricted/cli` **812/812**，`moon check` 0 errors，`check_port_notices.py` 1162 文件通过。
+- **参考对照**：`mkv-flac-16.mka`、`mkv-flac-32.mka`、`flac_only.mka`（1/1000 时基 44100/24bit）的 `-show_packets -show_frames -count_packets -count_frames` 在 default/compact/csv/flat/ini/json/xml **七种 writer 下逐行一致**；`mp4-flac-16.mp4`、`mp4-flac-32.mp4`、`flac_audio.mp4` 的 `-show_frames -count_frames` 七种 writer 逐行一致（`flac_audio.mp4` 末帧 628 样本取自 MP4 样点 FLAC 帧头，不再回退成 1024）。既有差异未动：MP4 末包多出 `skip_samples` side data、`mkv-flac-24`/`mp4-flac-24`/`ogg-flac-24` 的 6 声道布局为 `5.1` vs 参考 `5.1(side)`、`ogg-flac-8ch` 首包 `pos` 既有偏差。
+
 ## 追加二十：精简版 `-show_frames` 加 4-bit WAV ADPCM（2027-01-01）
 
 - **信封放行**：`restricted/media/probe_media.mbt` 的 WAV 分支在 `pcm_wav_read` 失败后再试 `probe_adpcm_wav_info`（ms=0x0002、ima_wav=0x0011、yamaha=0x0020、swf=0x5346），以 fact 块（经 `wavdec.c` 的 stereo 校正与 exact-bits 重算：四个里只有 yamaha 是 exact=4，所以无视 fact 按 `data_size*8/(ch*4)` 重算）给的 `sample_count` 出信封。`probe_adpcm_wav_info` 同时照 `riffdec.c ff_get_wav_header`/`compute_bitrate` 解析 fmt（extradata_size = min(size-18, cbSize)；ms/ima_wav 的 expected 码率与头部不等才覆盖，9 个样本均保留 `byte_rate*8`）。

@@ -57,25 +57,149 @@ pub fn probe_pcm_format(bytes : Bytes) -> (Int32, String) {
 }
 
 ///|
-/// FLAC, native or in Ogg: (bits per sample, the sample format ffprobe
-/// names) from STREAMINFO; `(0, "")` for any other input. The frames are
-/// one per packet, of the block size the frame header states
+/// Bits per sample from a 34-byte FLAC STREAMINFO payload.
+fn probe_flac_streaminfo_bits(info : Bytes) -> Int {
+  if info.length() < 14 {
+    return 0
+  }
+  (((info[12].to_int() & 1) << 4) | (info[13].to_int() >> 4)) + 1
+}
+
+///|
+/// FLAC, native, in Ogg, Matroska or MP4/MOV: (bits per sample, the sample
+/// format ffprobe names) from STREAMINFO; `(0, "")` for any other input.
+/// The frames are one per packet, of the block size the frame header states
 /// (`@audio_decode.flac_frame_samples`).
 pub fn probe_flac_format(bytes : Bytes) -> (Int32, String) {
-  let bits = if bytes.length() >= 4 && probe_at(bytes, 0, "fLaC") {
+  let n = bytes.length()
+  let bits = if n >= 4 && probe_at(bytes, 0, "fLaC") {
     match @format_decode.av_flac_open(bytes) {
       Ok(track) => track.bits.to_int()
       Err(_) => return (0, "")
     }
-  } else if bytes.length() >= 4 && probe_at(bytes, 0, "OggS") {
+  } else if n >= 4 && probe_at(bytes, 0, "OggS") {
     match @format_decode.av_ogg_flac_open(bytes) {
       Ok(track) => track.bits.to_int()
       Err(_) => return (0, "")
     }
+  } else if n >= 4 &&
+    bytes[0] == b'\x1a' &&
+    bytes[1] == b'\x45' &&
+    bytes[2] == b'\xdf' &&
+    bytes[3] == b'\xa3' {
+    // Matroska: the FLAC track's CodecPrivate holds STREAMINFO
+    let (track, _) = mkv_audio_track_and_frames(bytes) catch {
+      _ => return (0, "")
+    }
+    if track.codec_id != "A_FLAC" {
+      return (0, "")
+    }
+    match @format_decode.flac_streaminfo_payload(track.codec_private) {
+      Some(info) => probe_flac_streaminfo_bits(info)
+      None => return (0, "")
+    }
   } else {
+    // MP4/MOV: the FLAC sample entry's `dfLa`/`glbl` box holds STREAMINFO
+    let track = mov_probe_audio_track(
+      bytes,
+      format => format == "fLaC" ||
+        @format_shared.mov_wav_fallback_codec(format) == "flac",
+    ) catch {
+      _ => return (0, "")
+    }
+    match track {
+      Some(track) =>
+        match track.cookie {
+          Some(cookie) =>
+            match @format_decode.flac_streaminfo_payload(cookie) {
+              Some(info) => {
+                let bits = probe_flac_streaminfo_bits(info)
+                if bits > 0 {
+                  bits
+                } else {
+                  track.bits.to_int()
+                }
+              }
+              None => track.bits.to_int()
+            }
+          None => track.bits.to_int()
+        }
+      None => return (0, "")
+    }
+  }
+  if bits <= 0 {
     return (0, "")
   }
   (bits, probe_flac_sample_fmt(bits))
+}
+
+///|
+/// The FLAC frames of a file in packet order, in samples: the block size of
+/// each frame header. Native FLAC, Ogg FLAC, FLAC in Matroska and FLAC in
+/// MP4/MOV are read from the same demuxers as the packet index; `None` when
+/// the input is not one of them or a frame header cannot be read.
+pub fn probe_flac_frame_samples(bytes : Bytes) -> Array[Int]? {
+  let n = bytes.length()
+  if n >= 4 && probe_at(bytes, 0, "fLaC") {
+    match @format_decode.av_flac_open(bytes) {
+      Ok(track) => Some([for frame in track.frames => frame.duration.to_int()])
+      Err(_) => None
+    }
+  } else if n >= 4 && probe_at(bytes, 0, "OggS") {
+    match @format_decode.av_ogg_flac_open(bytes) {
+      Ok(track) => {
+        let out : Array[Int] = []
+        for frame in track.frames {
+          match @audio_decode.flac_frame_samples(frame.data) {
+            Ok(samples) => out.push(samples.to_int())
+            Err(_) => return None
+          }
+        }
+        Some(out)
+      }
+      Err(_) => None
+    }
+  } else if n >= 4 &&
+    bytes[0] == b'\x1a' &&
+    bytes[1] == b'\x45' &&
+    bytes[2] == b'\xdf' &&
+    bytes[3] == b'\xa3' {
+    let (track, frames) = mkv_audio_track_and_frames(bytes) catch {
+      _ => return None
+    }
+    if track.codec_id != "A_FLAC" {
+      return None
+    }
+    let out : Array[Int] = []
+    for frame in frames {
+      match @audio_decode.flac_frame_samples(frame) {
+        Ok(samples) => out.push(samples.to_int())
+        Err(_) => return None
+      }
+    }
+    Some(out)
+  } else {
+    let track = mov_audio_track_accept(
+      bytes,
+      format => format == "fLaC" ||
+        @format_shared.mov_wav_fallback_codec(format) == "flac",
+      "FLAC",
+    ) catch {
+      _ => return None
+    }
+    let out : Array[Int] = []
+    for (off, size) in track.samples {
+      if off < 0 || size <= 0 || off + size > n {
+        return None
+      }
+      match
+        @audio_decode.flac_frame_samples(bytes[off:off + size].to_owned()) {
+        Ok(samples) => out.push(samples.to_int())
+        Err(_) => return None
+      }
+    }
+    Some(out)
+  }
 }
 
 ///|

@@ -102,3 +102,46 @@ test "frames: FLAC sample formats and inputs that are not FLAC" {
   assert_eq(probe_flac_format(b"OggS"), (0, ""))
   assert_eq(probe_flac_format(b"RIFFxxxxWAVE"), (0, ""))
 }
+
+///|
+test "frames: FLAC blocksize and format inside Matroska, MP4 and MOV" {
+  let pcm : Array[Int32] = Array::makei(
+    4096,
+    i => ((i * 97) % 12000) - 6000,
+  )
+  let wav = acw_wav_from_samples(pcm, 16, 8000, 1)
+  let flac = wav_to_flac(wav)
+  assert_eq(probe_flac_format(flac), (16, "s16"))
+  assert_eq(probe_flac_frame_samples(flac), Some([4096]))
+  let mkv = wav_to_mkv_flac(wav)
+  assert_eq(probe_flac_format(mkv), (16, "s16"))
+  assert_eq(probe_flac_frame_samples(mkv), Some([4096]))
+  guard probe_packets(mkv) is Some(mkv_index) else {
+    fail("no Matroska FLAC packet index")
+  }
+  assert_eq(mkv_index.packets[0].duration, 512)
+  let mov = flac_to_mov(flac)
+  assert_eq(probe_flac_format(mov), (16, "s16"))
+  assert_eq(probe_flac_frame_samples(mov), Some([4096]))
+  guard probe_packets(mov) is Some(mov_index) else {
+    fail("no MP4 FLAC packet index")
+  }
+  assert_eq(mov_index.packets[0].duration, 4096)
+  // 24-bit FLAC frames report s32 and keep their uncommon block size
+  let pcm24 : Array[Int32] = Array::makei(
+    1800,
+    i => ((i * 53) % 100000) - 50000,
+  )
+  let wav24 = acw_wav_from_samples(pcm24, 24, 44100, 1)
+  let flac24 = wav_to_flac(wav24)
+  assert_eq(probe_flac_format(flac24), (24, "s32"))
+  let mkv24 = flac_to_mkv(flac24)
+  assert_eq(probe_flac_format(mkv24), (24, "s32"))
+  assert_eq(probe_flac_frame_samples(mkv24), Some([1800]))
+  let mov24 = flac_to_mov(flac24)
+  assert_eq(probe_flac_format(mov24), (24, "s32"))
+  assert_eq(probe_flac_frame_samples(mov24), Some([1800]))
+  // a non-FLAC or truncated input has no FLAC frame sample counts
+  assert_eq(probe_flac_frame_samples(b"junk"), None)
+  assert_eq(probe_flac_format(b"junk"), (0, ""))
+}

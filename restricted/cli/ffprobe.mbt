@@ -168,9 +168,9 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
   )
   let sections : Array[@ffprobe.ProbeNode] = []
   // The frames: PCM and the four 4-bit ADPCM codecs in RIFF WAVE, FLAC
-  // (native and in Ogg), Vorbis and WMA. The decoders of the other codecs
-  // release frames on boundaries this build does not reproduce, so it
-  // reports the frames unsupported for them.
+  // (native, Ogg, Matroska and MP4/MOV), Vorbis and WMA. The decoders of the
+  // other codecs release frames on boundaries this build does not reproduce,
+  // so it reports the frames unsupported for them.
   let frames : Array[(@ffprobe.ProbeNode, Int)] = []
   if show_frames || count_frames {
     // the one stream is the envelope's audio stream
@@ -391,16 +391,48 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
           )
         }
       }
+    } else if codec is "flac" {
+      // FLAC: the decoder releases one frame per packet, of the block size
+      // the frame header states; its duration is the packet's (in the
+      // stream's time base, which Matroska FLAC counts in milliseconds)
+      let counts = @media.probe_flac_frame_samples(bytes)
+      for i, packet in index.packets {
+        let samples = match counts {
+          Some(list) =>
+            if i < list.length() {
+              list[i]
+            } else {
+              packet.duration.to_int()
+            }
+          None => packet.duration.to_int()
+        }
+        frames.push(
+          (
+            ffprobe_frame_node(
+              packet,
+              [streams[packet.stream_index]],
+              index.time_bases[packet.stream_index],
+              samples~,
+              fmt~,
+              layout~,
+              json=output_format is "json",
+              xml=output_format is "xml",
+              duration=packet.duration,
+            ),
+            i,
+          ),
+        )
+      }
     } else {
       for i, packet in index.packets {
-      // PCM: the samples its bytes hold; FLAC and Vorbis: the block the
-      // packet codes, which the packet index already read (`duration`).
-      // Vorbis's first packet carries the headers and decodes to no frame;
-      // a block the page granule trims away entirely makes no frame either
+      // PCM: the samples its bytes hold; Vorbis: the block the packet codes,
+      // which the packet index already read (`duration`). Vorbis's first
+      // packet carries the headers and decodes to no frame; a block the page
+      // granule trims away entirely makes no frame either
       if codec is "vorbis" && (i == 0 || packet.duration <= 0L) {
         continue
       }
-      let samples = if codec is "flac" || codec is "vorbis" {
+      let samples = if codec is "vorbis" {
         packet.duration.to_int()
       } else {
         packet.size / align

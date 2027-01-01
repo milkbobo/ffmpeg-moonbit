@@ -36,6 +36,8 @@ struct ProbeMkvTrack {
   /// The audio sampling frequency in Hz (0 for other tracks).
   mut sample_rate : Int64
   mut private_size : Int
+  /// The track's `CodecID` (e.g. `A_FLAC` for FLAC).
+  mut codec_id : String
 }
 
 ///|
@@ -129,7 +131,9 @@ fn probe_mkv_text(bytes : Bytes, elem : ProbeMkvElem) -> String {
   if elem.size < 0 {
     return ""
   }
-  bytes[elem.data:elem.data + elem.size].to_string()
+  @format_shared.mkv_utf8_to_string_bytes(
+    bytes[elem.data:elem.data + elem.size].to_owned(),
+  )
 }
 
 ///|
@@ -168,6 +172,7 @@ fn probe_mkv_tracks(bytes : Bytes, tracks : ProbeMkvElem) -> Array[ProbeMkvTrack
       delay: 0L,
       sample_rate: 0L,
       private_size: 0,
+      codec_id: "",
     }
     for field in probe_mkv_children(bytes, entry, 0) {
       match field.id {
@@ -182,6 +187,7 @@ fn probe_mkv_tracks(bytes : Bytes, tracks : ProbeMkvElem) -> Array[ProbeMkvTrack
         0x23E383 => track.default_duration = probe_mkv_uint(bytes, field)
         0x56AA => track.delay = probe_mkv_uint(bytes, field)
         0x63A2 => track.private_size = field.size
+        0x86 => track.codec_id = probe_mkv_text(bytes, field)
         0xE1 =>
           for audio in probe_mkv_children(bytes, field, 0) {
             if audio.id == 0xB5 {
@@ -197,17 +203,18 @@ fn probe_mkv_tracks(bytes : Bytes, tracks : ProbeMkvElem) -> Array[ProbeMkvTrack
 }
 
 ///|
-/// The frame sizes of a block's lacing (`matroska_parse_laces`), or `None`
-/// when malformed. `at` is the lacing byte after the flags; `size` the bytes
-/// from there to the end of the block.
+/// The frame sizes of a block's lacing (`matroska_parse_laces`) and the
+/// offset of the first payload byte, or `None` when malformed. `at` is the
+/// lacing byte after the flags; `size` the bytes from there to the end of
+/// the block.
 fn probe_mkv_laces(
   bytes : Bytes,
   at : Int,
   size : Int,
   lace : Int,
-) -> Array[Int]? {
+) -> (Array[Int], Int)? {
   if lace == 0 {
-    return Some([size])
+    return Some(([size], at))
   }
   let n = bytes.length()
   if size < 1 || at >= n {
@@ -298,7 +305,7 @@ fn probe_mkv_laces(
     return None
   }
   sizes.push(left - used)
-  Some(sizes)
+  Some((sizes, p))
 }
 
 ///|
@@ -348,9 +355,9 @@ fn probe_mkv_block(
     cluster_time + block_time.to_int64() -
     probe_mkv_round(track.delay, scale)
   }
-  let sizes = match
+  let (sizes, data_start) = match
     probe_mkv_laces(bytes, after + 3, block.size - v - 4, (flags >> 1) & 3) {
-    Some(sizes) => sizes
+    Some(value) => value
     None => return
   }
   // a block's `BlockDuration` is in the track's ticks; a block without
@@ -360,6 +367,13 @@ fn probe_mkv_block(
   if duration == 0L && track.default_duration > 0L {
     duration = track.default_duration * laces / scale
   }
+  // FLAC in Matroska goes through the FLAC parser (`AVSTREAM_PARSE_HEADERS`):
+  // every packet's duration is the block size of its frame header, rescaled
+  // to the track's time base and rounded down (`av_rescale_q_rnd` with
+  // AV_ROUND_DOWN), replacing any duration the block stated.
+  let (tb_num, tb_den) = probe_mkv_time_base(scale)
+  let flac_track = track.codec_id == "A_FLAC" && track.sample_rate > 0L &&
+    tb_num > 0L
   // the discard padding is in nanoseconds too; the side data counts samples
   let padding = probe_mkv_round(discard * track.sample_rate, 1000000000L)
   // the codec delay is the number of samples the decoder skips in the
@@ -370,14 +384,34 @@ fn probe_mkv_block(
     0L
   }
   seen[stream] = true
+  let mut data_off = data_start
+  let mut flac_offset = 0L
   for i, size in sizes {
-    let offset = duration * i.to_int64() / laces
+    let offset = if flac_track {
+      flac_offset
+    } else {
+      duration * i.to_int64() / laces
+    }
+    let mut pkt_duration = duration * (i + 1).to_int64() / laces -
+      duration * i.to_int64() / laces
+    if flac_track {
+      if size > 0 && data_off >= 0 && data_off + size <= bytes.length() {
+        let frame = bytes[data_off:data_off + size].to_owned()
+        match @audio_decode.flac_frame_samples(frame) {
+          Ok(samples) =>
+            pkt_duration = samples.to_int64() * tb_den /
+              (track.sample_rate * tb_num)
+          Err(_) => ()
+        }
+      }
+      flac_offset = flac_offset + pkt_duration
+    }
     let last = i == sizes.length() - 1
     packets.push({
       stream_index: stream,
       pts: timecode + offset,
       dts: timecode + offset,
-      duration: duration * (i + 1).to_int64() / laces - offset,
+      duration: pkt_duration,
       size,
       pos: block.data.to_int64(),
       keyframe,
@@ -392,6 +426,7 @@ fn probe_mkv_block(
       strings_metadata: false,
       discard: false,
     })
+    data_off = data_off + size
   }
 }
 
