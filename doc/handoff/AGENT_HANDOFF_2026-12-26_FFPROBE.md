@@ -48,6 +48,13 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
 
+## 追加二十二：精简版 `ffprobe` 的 ALAC 帧（Matroska / MP4 / MOV）与零时长输出 N/A（2027-01-01）
+
+- **格式与帧样本数**（`restricted/media/probe_frames.mbt`）：新增 `probe_alac_sample_fmt`（≤16 bit → `s16p`，>16 bit → `s32p`，同 `alac.c` 左对齐 32 位解码）、`probe_is_mkv`、`pub fn probe_alac_format`（Matroska 取 `mkv_alac_parts` + `mkv_alac_cookie`，MP4/MOV 取 `mov_probe_audio_track` 的 cookie，读 cookie[17] 位宽）与 `pub fn probe_alac_frame_samples`（Matroska `mkv_alac_parts` frames、MP4/MOV `mov_audio_track_accept` 的 `samples` 切片，逐包用 `mkv_alac_packet_samples(frame, frame_size)` 取帧元素样本数，无大小位时按 cookie 的 frameLength 回退；失败/越界返回 `None`）。
+- **CLI**（`restricted/cli/ffprobe.mbt`）：`-show_frames` 新增 `codec == "alac"` 分支：每包一帧，`nb_samples` 取 `probe_alac_frame_samples`，`duration` 取包 `packet.duration`（MP4/MOV 为 stts 刻度，Matroska 无时长时为 0）；新增 `ffprobe_alac_channel_layout`（1..8 声道映射 mono/stereo/3.0/4.0/5.0/5.1/6.1(back)/7.1(wide)，对应 `ff_alac_ch_layouts`）。同时修正 `ffprobe_packet_node`/`ffprobe_frame_node` 的 duration 输出条件 `>= 0` → `> 0`：与 ffprobe `avtext_print_ts(..., is_duration=1)` 对 0 输出 N/A 一致，Matroska ALAC 包/帧 duration 由 `0` 变为 `N/A`。
+- **测试**（`restricted/media/probe_frames_wbtest.mbt`）：新增 ALAC 容器单测（8000Hz 16-bit 单声道 4096 样本：M4A/MOV/MKV 的 `(16,"s16p")` 与 `[4096]`，M4A 首包 duration 4096；44100Hz 24-bit 双声道 3600 交错样本=1800 帧：`(24,"s32p")` 与 `[1800]`；非法输入返回 `(0,"")`/`None`）。`moon test restricted/media restricted/cli` **813/813**，`moon check` 0 errors，`check_port_notices.py` 1162 文件通过。
+- **参考对照**：`mp4-alac-16/24/32.m4a` 的 `-show_frames -count_frames` 与 `mkv_alac-16/24/32.mka` 的 `-show_packets -show_frames -count_packets -count_frames` 在 default/compact/csv/flat/ini/json/xml **七种 writer 下逐行一致**（MKV ALAC 的包时长 0 经 N/A 修正后匹配参考）。既有未动：MP4 ALAC 末包 `skip_samples` side data 多出（与 MP4 FLAC 同类既有差异）。
+
 ## 追加二十一：精简版 `ffprobe` 容器内 FLAC（Matroska / MP4 / MOV）的帧与包时长（2027-01-01）
 
 - **Matroska**（`restricted/media/probe_mkv.mbt`）：`ProbeMkvTrack` 增加 `codec_id`（读 TrackEntry 0x86，`probe_mkv_text` 改用 `mkv_utf8_to_string_bytes` 解码）；`probe_mkv_laces` 同时返回首载荷偏移（`(sizes, data_start)`）；`probe_mkv_block` 对 `A_FLAC` 逐帧用 `@audio_decode.flac_frame_samples` 取 FLAC 帧头块大小，按 `samples * tb_den / (sample_rate * tb_num)` 向下取整写包 duration（对齐 `libavformat/demux.c` 的解析器 rescale，Matroska 1/1000 时基下 8000Hz/4096 样本=512），laced 包按累计偏移算 pts。

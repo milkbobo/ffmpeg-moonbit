@@ -168,7 +168,8 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
   )
   let sections : Array[@ffprobe.ProbeNode] = []
   // The frames: PCM and the four 4-bit ADPCM codecs in RIFF WAVE, FLAC
-  // (native, Ogg, Matroska and MP4/MOV), Vorbis and WMA. The decoders of the
+  // (native, Ogg, Matroska and MP4/MOV), ALAC (Matroska, MP4 and MOV),
+  // Vorbis and WMA. The decoders of the
   // other codecs release frames on boundaries this build does not reproduce,
   // so it reports the frames unsupported for them.
   let frames : Array[(@ffprobe.ProbeNode, Int)] = []
@@ -238,6 +239,17 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
         _ => 0
       }
       (flac_fmt, ffprobe_channel_layout(-1, "", channels))
+    } else if codec is "alac" {
+      let (_, alac_fmt) = @media.probe_alac_format(bytes)
+      let channels = match streams {
+        [Object(object), ..] =>
+          match object.get("channels") {
+            Some(Number(value, ..)) => value.to_int()
+            _ => 0
+          }
+        _ => 0
+      }
+      (alac_fmt, ffprobe_alac_channel_layout(channels))
     } else if codec is "vorbis" {
       let (channels, vorbis_fmt) = @media.probe_vorbis_format(bytes)
       (vorbis_fmt, ffprobe_channel_layout(-1, "", channels))
@@ -396,6 +408,38 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       // the frame header states; its duration is the packet's (in the
       // stream's time base, which Matroska FLAC counts in milliseconds)
       let counts = @media.probe_flac_frame_samples(bytes)
+      for i, packet in index.packets {
+        let samples = match counts {
+          Some(list) =>
+            if i < list.length() {
+              list[i]
+            } else {
+              packet.duration.to_int()
+            }
+          None => packet.duration.to_int()
+        }
+        frames.push(
+          (
+            ffprobe_frame_node(
+              packet,
+              [streams[packet.stream_index]],
+              index.time_bases[packet.stream_index],
+              samples~,
+              fmt~,
+              layout~,
+              json=output_format is "json",
+              xml=output_format is "xml",
+              duration=packet.duration,
+            ),
+            i,
+          ),
+        )
+      }
+    } else if codec is "alac" {
+      // ALAC: one frame per packet; the frame element header states its
+      // sample count, and its duration is the packet's (Matroska leaves it
+      // unstated, which the writers print as N/A)
+      let counts = @media.probe_alac_frame_samples(bytes)
       for i, packet in index.packets {
         let samples = match counts {
           Some(list) =>
@@ -882,7 +926,7 @@ fn ffprobe_frame_node(
   } else {
     samples
   }
-  if frame_duration >= 0L {
+  if frame_duration > 0L {
     n.int("duration", frame_duration)
     n.str(
       "duration_time",
@@ -946,7 +990,7 @@ fn ffprobe_packet_node(
   ffprobe_packet_time(n, "pts", packet.pts, time_base)
   ffprobe_packet_time(n, "dts", packet.dts, time_base)
   let (num, den) = time_base
-  if packet.duration >= 0L && den > 0L {
+  if packet.duration > 0L && den > 0L {
     n.int("duration", packet.duration)
     n.str(
       "duration_time",
@@ -1080,6 +1124,23 @@ fn ffprobe_channel_layout(
       8 => "7.1"
       _ => "unknown"
     }
+  }
+}
+
+///|
+/// The layout the ALAC decoder assigns to its channel count
+/// (`ff_alac_ch_layouts`).
+fn ffprobe_alac_channel_layout(channels : Int) -> String {
+  match channels {
+    1 => "mono"
+    2 => "stereo"
+    3 => "3.0"
+    4 => "4.0"
+    5 => "5.0"
+    6 => "5.1"
+    7 => "6.1(back)"
+    8 => "7.1(wide)"
+    _ => "unknown"
   }
 }
 

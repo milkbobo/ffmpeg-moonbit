@@ -2,8 +2,10 @@
 // -show_frames` reports for the codecs whose decoder releases one frame per
 // packet: PCM in RIFF WAVE (`ff_pcm_read_packet`, `pcm_decode_frame`: a
 // packet of `packet size / block align` samples in the `fmt ` chunk's
-// format) and FLAC (`ff_flac_decode_frame`: the block size of the frame
-// header, the sample format of STREAMINFO's bits per sample).
+// format), FLAC (`ff_flac_decode_frame`: the block size of the frame
+// header, the sample format of STREAMINFO's bits per sample) and ALAC
+// (Matroska/MP4/MOV: the sample count of the packet's frame element, the
+// planar sample format of the magic cookie).
 // Copyright (c) The FFmpeg developers
 // MoonBit port by the project contributors, 2027-01-01.
 // Licensed under LGPL-2.1-or-later. See COPYING.LGPLv2.1.
@@ -196,6 +198,125 @@ pub fn probe_flac_frame_samples(bytes : Bytes) -> Array[Int]? {
         @audio_decode.flac_frame_samples(bytes[off:off + size].to_owned()) {
         Ok(samples) => out.push(samples.to_int())
         Err(_) => return None
+      }
+    }
+    Some(out)
+  }
+}
+
+///|
+/// The sample format the ALAC decoder reports: 16-bit and narrower streams
+/// decode to `s16p`, wider ones to `s32p` (left-justified 32-bit samples).
+fn probe_alac_sample_fmt(bits : Int) -> String {
+  if bits <= 16 {
+    "s16p"
+  } else {
+    "s32p"
+  }
+}
+
+///|
+/// Whether an input starts with the Matroska/WebM EBML header.
+fn probe_is_mkv(bytes : Bytes) -> Bool {
+  bytes.length() >= 4 &&
+  bytes[0] == b'\x1a' &&
+  bytes[1] == b'\x45' &&
+  bytes[2] == b'\xdf' &&
+  bytes[3] == b'\xa3'
+}
+
+///|
+/// ALAC in Matroska or MP4/MOV: (bits per sample, the sample format ffprobe
+/// names) from the ALAC magic cookie; `(0, "")` for any other input.
+pub fn probe_alac_format(bytes : Bytes) -> (Int32, String) {
+  let bits = if probe_is_mkv(bytes) {
+    let (track, _) = mkv_alac_parts(bytes) catch {
+      _ => return (0, "")
+    }
+    let cookie = mkv_alac_cookie(track.codec_private) catch {
+      _ => return (0, "")
+    }
+    if cookie.length() < 36 {
+      return (0, "")
+    }
+    cookie[17].to_int()
+  } else {
+    let track = mov_probe_audio_track(bytes, format => format == "alac") catch {
+      _ => return (0, "")
+    }
+    match track {
+      Some(track) =>
+        match track.cookie {
+          Some(cookie) =>
+            if cookie.length() >= 36 {
+              cookie[17].to_int()
+            } else {
+              return (0, "")
+            }
+          None => return (0, "")
+        }
+      None => return (0, "")
+    }
+  }
+  if bits <= 0 {
+    return (0, "")
+  }
+  (bits, probe_alac_sample_fmt(bits))
+}
+
+///|
+/// The ALAC frames of a file in packet order, in samples: the frame element's
+/// sample count (or the cookie's frame length when the element has no size).
+/// ALAC in Matroska and MP4/MOV are read from the same demuxers as the packet
+/// index; `None` for any other input or an unreadable packet.
+pub fn probe_alac_frame_samples(bytes : Bytes) -> Array[Int]? {
+  let n = bytes.length()
+  if probe_is_mkv(bytes) {
+    let (track, frames) = mkv_alac_parts(bytes) catch {
+      _ => return None
+    }
+    let cookie = mkv_alac_cookie(track.codec_private) catch {
+      _ => return None
+    }
+    if cookie.length() < 36 {
+      return None
+    }
+    let frame_size = mov_be32(cookie, 12)
+    if frame_size <= 0 {
+      return None
+    }
+    let out : Array[Int] = []
+    for frame in frames {
+      match mkv_alac_packet_samples(frame, frame_size) {
+        Some(samples) => out.push(samples)
+        None => return None
+      }
+    }
+    Some(out)
+  } else {
+    let track = mov_audio_track_accept(bytes, format => format == "alac", "ALAC") catch {
+      _ => return None
+    }
+    let cookie = match track.cookie {
+      Some(cookie) => cookie
+      None => return None
+    }
+    if cookie.length() < 36 {
+      return None
+    }
+    let frame_size = mov_be32(cookie, 12)
+    if frame_size <= 0 {
+      return None
+    }
+    let out : Array[Int] = []
+    for (off, size) in track.samples {
+      if off < 0 || size <= 0 || off + size > n {
+        return None
+      }
+      let frame = bytes[off:off + size].to_owned()
+      match mkv_alac_packet_samples(frame, frame_size) {
+        Some(samples) => out.push(samples)
+        None => return None
       }
     }
     Some(out)

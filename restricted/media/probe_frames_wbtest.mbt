@@ -145,3 +145,42 @@ test "frames: FLAC blocksize and format inside Matroska, MP4 and MOV" {
   assert_eq(probe_flac_frame_samples(b"junk"), None)
   assert_eq(probe_flac_format(b"junk"), (0, ""))
 }
+
+///|
+test "frames: ALAC sample counts and formats in MKV, MP4 and MOV" {
+  let pcm : Array[Int32] = Array::makei(
+    4096,
+    i => ((i * 97) % 12000) - 6000,
+  )
+  let wav = acw_wav_from_samples(pcm, 16, 8000, 1)
+  let m4a = wav_to_m4a_alac(wav)
+  assert_eq(probe_alac_format(m4a), (16, "s16p"))
+  assert_eq(probe_alac_frame_samples(m4a), Some([4096]))
+  guard probe_packets(m4a) is Some(m4a_index) else {
+    fail("no M4A ALAC packet index")
+  }
+  assert_eq(m4a_index.packets[0].duration, 4096)
+  let mov = wav_to_mov_alac(wav)
+  assert_eq(probe_alac_format(mov), (16, "s16p"))
+  assert_eq(probe_alac_frame_samples(mov), Some([4096]))
+  let mkv = wav_to_mkv_alac(wav)
+  assert_eq(probe_alac_format(mkv), (16, "s16p"))
+  assert_eq(probe_alac_frame_samples(mkv), Some([4096]))
+  // 24-bit ALAC decodes to s32p and keeps the packet's exact sample count
+  let pcm24 : Array[Int32] = Array::makei(
+    3600,
+    i => ((i * 53) % 100000) - 50000,
+  )
+  let wav24 = acw_wav_from_samples(pcm24, 24, 44100, 2)
+  let m4a24 = wav_to_m4a_alac(wav24)
+  assert_eq(probe_alac_format(m4a24), (24, "s32p"))
+  assert_eq(probe_alac_frame_samples(m4a24), Some([1800]))
+  let mov24 = wav_to_mov_alac(wav24)
+  assert_eq(probe_alac_format(mov24), (24, "s32p"))
+  assert_eq(probe_alac_frame_samples(mov24), Some([1800]))
+  let mkv24 = wav_to_mkv_alac(wav24)
+  assert_eq(probe_alac_format(mkv24), (24, "s32p"))
+  assert_eq(probe_alac_frame_samples(mkv24), Some([1800]))
+  assert_eq(probe_alac_format(b"junk"), (0, ""))
+  assert_eq(probe_alac_frame_samples(b"junk"), None)
+}
