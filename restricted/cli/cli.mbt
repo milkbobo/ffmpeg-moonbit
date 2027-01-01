@@ -31,11 +31,41 @@ fn cli_ffmpeg_path_format(path : String) -> String {
     "mov"
   } else if lower.has_suffix(".mp4") {
     "mp4"
+  } else if lower.has_suffix(".m4v") {
+    "m4v"
+  } else if lower.has_suffix(".avi") {
+    "avi"
+  } else if lower.has_suffix(".webm") {
+    "webm"
+  } else if lower.has_suffix(".ivf") {
+    "ivf"
+  } else if lower.has_suffix(".mjpeg") || lower.has_suffix(".mjpg") {
+    "mjpeg"
+  } else if lower.has_suffix(".lxf") {
+    "lxf"
+  } else if lower.has_suffix(".png") {
+    "png"
   } else if lower.has_suffix(".caf") {
     "caf"
   } else {
     ""
   }
+}
+
+///|
+/// Whether an output format is a video container the restricted `ffmpeg`
+/// can copy video elementary streams into.
+fn cli_ffmpeg_video_format(format : String) -> Bool {
+  format is "matroska" ||
+  format is "mkv" ||
+  format is "m4v" ||
+  format is "mp4" ||
+  format is "avi" ||
+  format is "mjpeg" ||
+  format is "lxf" ||
+  format is "webm" ||
+  format is "ivf" ||
+  format is "png"
 }
 
 ///|
@@ -46,6 +76,7 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
   let mut output = ""
   let mut format = ""
   let mut codec = ""
+  let mut video_codec = ""
   let mut overwrite = false
   let mut i = 0
   while i < args.length() {
@@ -58,6 +89,12 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
       i += 1
       guard i < args.length() else { fail("ffmpeg: -f needs an output format") }
       format = args[i]
+    } else if arg == "-c:v" ||
+      arg == "-codec:v" ||
+      arg == "-vcodec" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a codec") }
+      video_codec = args[i]
     } else if arg == "-c:a" ||
       arg == "-c" ||
       arg == "-codec:a" ||
@@ -95,7 +132,106 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
     )
   }
   let data = @fs.read_file_to_bytes(input)
-  @fs.write_bytes_to_file(output, @media.audio_convert(data, fmt, codec))
+  let use_video = video_codec != "" ||
+    (codec == "copy" && cli_ffmpeg_video_format(fmt))
+  let out = if use_video {
+    let vcodec = if video_codec != "" { video_codec } else { codec }
+    @media.video_convert(data, fmt, vcodec)
+  } else {
+    @media.audio_convert(data, fmt, codec)
+  }
+  @fs.write_bytes_to_file(output, out)
+}
+
+///|
+/// Whether a probe envelope has a video stream.
+fn cli_ffplay_has_video(envelope : Json) -> Bool {
+  match envelope {
+    Object(report) =>
+      match report.get("probe") {
+        Some(Object(probe)) =>
+          match probe.get("streams") {
+            Some(Array(streams)) => {
+              let mut found = false
+              for stream in streams {
+                match stream {
+                  Object(object) =>
+                    match object.get("codec_type") {
+                      Some(String(kind)) =>
+                        if kind == "video" {
+                          found = true
+                        }
+                      _ => ()
+                    }
+                  _ => ()
+                }
+              }
+              found
+            }
+            _ => false
+          }
+        _ => false
+      }
+    _ => false
+  }
+}
+
+///|
+/// `restricted ffplay INPUT [OUTPUT_PREFIX]`: headless ffplay stand-in. Prints
+/// the probe envelope; with OUTPUT_PREFIX exports decoded video frames as
+/// `PREFIX.N.raw` or, for audio-only input, decodes to `PREFIX.wav`.
+fn cli_ffplay(args : Array[String]) -> Unit raise {
+  let mut input = ""
+  let mut prefix = ""
+  let mut i = 0
+  while i < args.length() {
+    let arg = args[i]
+    if arg == "-autoexit" || arg == "-nodisp" || arg == "-an" ||
+      arg == "-sn" || arg == "-hide_banner" {
+      ()
+    } else if arg == "-v" || arg == "-loglevel" {
+      i += 1
+    } else if arg.length() > 1 && arg[0] == '-' {
+      fail("ffplay: unsupported option \{arg}")
+    } else if input == "" {
+      input = arg
+    } else if prefix == "" {
+      prefix = arg
+    } else {
+      fail("ffplay: too many arguments")
+    }
+    i += 1
+  }
+  guard input != "" else {
+    fail("ffplay: An input file must be specified")
+  }
+  let bytes = @fs.read_file_to_bytes(input)
+  let envelope = @media.probe_media(bytes)
+  match envelope {
+    Some(info) => println(info.stringify())
+    None => ()
+  }
+  guard prefix != "" else {
+    println(
+      "ffplay: headless build (no display); pass OUTPUT_PREFIX to export decoded frames or audio",
+    )
+    return
+  }
+  let has_video = match envelope {
+    Some(info) => cli_ffplay_has_video(info)
+    None => true
+  }
+  if has_video {
+    let (info, frames) = @media.video_decode_frames(bytes) catch {
+      _ => fail("ffplay: no supported video decoder for input")
+    }
+    write_frames(prefix, frames, ".raw")
+    println(info.stringify())
+  } else {
+    let wav = @media.audio_decode_to_wav(bytes)
+    @fs.write_bytes_to_file(prefix + ".wav", wav)
+    println("ffplay: wrote audio WAV " + prefix + ".wav")
+  }
 }
 
 ///|
@@ -434,7 +570,8 @@ pub fn run() -> Unit raise {
       println("restricted h263-decode INPUT.h263 INDEX OUTPUT.raw")
       println("restricted h261-decode INPUT.h261 INDEX OUTPUT.raw")
       println("restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]")
-      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-f FORMAT] [-y] OUTPUT")
+      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-c:v copy] [-f FORMAT] [-y] OUTPUT")
+      println("restricted ffplay INPUT [OUTPUT_PREFIX]")
       println("restricted voc-to-wav INPUT.voc OUTPUT.wav")
       println("restricted swf-audio-to-wav INPUT.swf OUTPUT.wav")
       println("restricted siff-audio-to-wav INPUT.siff OUTPUT.wav")
@@ -458,6 +595,7 @@ pub fn run() -> Unit raise {
     }
     [_, "ffprobe", ..args] => cli_ffprobe(args.to_owned())
     [_, "ffmpeg", ..args] => cli_ffmpeg(args.to_owned())
+    [_, "ffplay", ..args] => cli_ffplay(args.to_owned())
     [_, "probe", input] => {
       let bytes = @fs.read_file_to_bytes(input)
       let info = match @media.probe_media(bytes) {

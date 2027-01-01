@@ -246,3 +246,29 @@ test "restricted ffmpeg audio conversion roundtrips common formats" {
   assert_eq(audio_default_codec("flac"), "flac")
   assert_eq(audio_default_codec("unknown"), "")
 }
+
+///|
+test "restricted ffplay video container dispatch and copy errors" {
+  assert_eq(video_container_kind(b"junk"), "")
+  assert_eq(
+    video_container_kind(b"\x00\x00\x01\xb3\x14\x00\x00\x00\x00\x00\x01"),
+    "mpeg",
+  )
+  assert_eq(
+    video_container_kind(b"\x00\x00\x01\xb6\x14\x00\x00\x00\x00\x00\x01"),
+    "mpeg4",
+  )
+  assert_eq(video_container_kind(b"\xff\xd8\xff\xe0"), "mjpeg")
+  let unsupported = (
+    video_convert(b"junk", "matroska", "copy") catch {
+      _ => b"failed"
+    }
+  )
+  assert_eq(unsupported, b"failed")
+  let reencode = (
+    video_convert(b"junk", "matroska", "mpeg4") catch {
+      _ => b"rejected"
+    }
+  )
+  assert_eq(reencode, b"rejected")
+}

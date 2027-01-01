@@ -46,7 +46,13 @@
 4. **`mime_codec_string`**：VP9（`vp09.…`）、AV1（`av01.…`）、HEVC（`hvc1.…`）需要配置记录解析器，本端口不输出这三者。
 5. **精简版 `ffprobe`**：只输出精简版 `probe_media` 信封里已有的 format/streams 字段；无 `-show_*` 时两节都输出（与上游「不输出」不同，为的是精简版 CLI 好用）；不支持 packets/chapters。
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
-7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
+7. **工具进度**：完整版 `cmd/ffmpeg`、精简版 `restricted ffmpeg`（音频转换 + `-c:v copy` 视频封装路径）与 `restricted ffplay`（无显示模式：打印探测信封并按前缀导出视频帧或音频 WAV）均已落地；后续继续补齐更多视频重编码与滤镜参数。
+
+## 追加二十五：`restricted ffplay` 逐帧/音频导出与 `restricted ffmpeg` 的 `-c:v copy` 视频路径（2027-01-01）
+
+- **视频分发**（`restricted/media/video_containers.mbt`）：新增 `video_container_kind` 按魔数识别 MKV/AVI/Ogg/FLV/IVF/MP4-MOV/ASF/RealMedia/MJPEG/DV/MPEG/MPEG-4；`video_decode_frames` 分发到现有各容器/编码器帧解码器；`video_convert(data, format, codec)` 提供 `-c:v copy` 的常用视频封装路径（MPEG/MPEG-4/MJPEG/DV→Matroska/AVI/LXF、MKV→MJPEG/M4V/PNG/IVF/WebM、IVF↔WebM），非 copy 编码明确拒绝。
+- **CLI**（`restricted/cli/cli.mbt`）：`ffmpeg` 新增 `-c:v`/`-codec:v`/`-vcodec copy` 并走视频封装路径（`-c copy` 对视频格式同样生效）；新增 `restricted ffplay INPUT [OUTPUT_PREFIX]`：打印探测信封，提供前缀时自动识别视频/音频并按 `PREFIX.N.raw` 导出解码帧或写出 `PREFIX.wav`，支持 `-autoexit/-nodisp/-an/-sn/-hide_banner/-v` 等无显示参数。
+- **验证**：`moon check restricted/media restricted/cli` 0 errors，`moon test restricted/media restricted/cli` **816/816**；手工验证 MPEG-1 `.m1v` 与 MPEG-4 `.m4v` 经 `restricted ffmpeg -vcodec copy` 生成 MKV（参考 ffprobe 报 mpeg4 视频流），`restricted ffplay` 对 FLAC 写出 WAV、对 MPEG-4 导出 2 帧 raw。
 
 ## 追加二十四：精简版 `restricted ffmpeg` 音频转换 CLI 与通用音频解码/编码分发（2027-01-01）
 

@@ -1410,3 +1410,121 @@ pub fn webm_to_ivf(data : Bytes) -> Bytes raise {
     tb_den.to_int(),
   )
 }
+
+///|
+/// The video container kind of a file from its leading bytes.
+fn video_container_kind(data : Bytes) -> String {
+  let n = data.length()
+  if probe_is_mkv(data) {
+    return "mkv"
+  }
+  if n >= 12 && data[0:4] == b"RIFF"[:] && data[8:12] == b"AVI "[:] {
+    return "avi"
+  }
+  if n >= 4 && data[0:4] == b"OggS"[:] {
+    return "ogv"
+  }
+  if n >= 4 && data[0:4] == b"FLV\x01"[:] {
+    return "flv"
+  }
+  if n >= 4 && data[0:4] == b"DKIF"[:] {
+    return "ivf"
+  }
+  if n >= 8 && restricted_audio_is_mp4_mov(data) {
+    return "mov"
+  }
+  if n >= 16 &&
+    data[0] == b'\x30' &&
+    data[1] == b'\x26' &&
+    data[2] == b'\xb2' &&
+    data[3] == b'\x75' {
+    return "asf"
+  }
+  if n >= 4 && data[0] == b'.' && data[1] == b'R' && data[2] == b'M' &&
+    data[3] == b'F' {
+    return "rm"
+  }
+  if n >= 2 && data[0] == b'\xff' && data[1] == b'\xd8' {
+    return "mjpeg"
+  }
+  if n >= 4 && data[0] == b'\x1f' && data[1] == b'\x07' {
+    return "dv"
+  }
+  if n >= 4 && data[0] == b'\x00' && data[1] == b'\x00' &&
+    data[2] == b'\x01' {
+    let code = data[3].to_int()
+    if code == 0xB3 || code == 0xBA {
+      return "mpeg"
+    }
+    return "mpeg4"
+  }
+  ""
+}
+
+///|
+/// Decode the first supported video stream of `data` into raw frames, trying
+/// the container's decoder types (Matroska tries H.264/MPEG-4/MJPEG first,
+/// then FFV1). A helper for the restricted `ffplay` frame export.
+pub fn video_decode_frames(
+  data : Bytes,
+) -> (Json, Array[Bytes]) raise {
+  match video_container_kind(data) {
+    "mkv" =>
+      mkv_decode_frames(data) catch {
+        _ => ffv1_mkv_decode_frames(data)
+      }
+    "mov" => mov_decode_frames(data)
+    "avi" => avi_decode_frames(data)
+    "ogv" => decode_ogg_theora_frames(data)
+    "flv" => flv_decode_frames(data)
+    "dv" => dv_decode_frames(data)
+    "mjpeg" => mjpeg_decode_frames(data)
+    "mpeg4" => mpeg4_decode_frames(data)
+    "rm" => realmedia_video_decode_frames(data)
+    "asf" => wmv_decode_frames(data)
+    _ => fail("restricted: no supported video decoder for input")
+  }
+}
+
+///|
+/// Copy/repack a video elementary stream or container into another video
+/// container with the restricted tree's muxers. This is the video side of
+/// the restricted `ffmpeg` command (`-c:v copy`).
+pub fn video_convert(
+  data : Bytes,
+  format : String,
+  codec : String,
+) -> Bytes raise {
+  if codec != "" && codec != "copy" {
+    fail(
+      "restricted: video re-encoding is not supported (use -c:v copy)",
+    )
+  }
+  let target = match format {
+    "mkv" | "matroska" => "matroska"
+    "m4v" | "mp4" => "m4v"
+    other => other
+  }
+  let source = video_container_kind(data)
+  match (source, target) {
+    ("mkv", "mjpeg") => mkv_to_mjpeg(data)
+    ("mkv", "m4v") => mkv_to_m4v(data)
+    ("mkv", "png") => mkv_to_png(data)
+    ("mkv", "ivf") | ("mkv", "webm") => webm_to_ivf(data)
+    ("ivf", "webm") => ivf_to_webm(data)
+    ("mpeg", "matroska") => mpeg_to_mkv(data)
+    ("mpeg", "avi") => mpeg_to_avi(data)
+    ("mpeg", "lxf") => mpeg_to_lxf(data)
+    ("mpeg4", "matroska") => mpeg4_to_mkv(data)
+    ("mpeg4", "avi") => mpeg4_to_avi(data)
+    ("mjpeg", "matroska") => mjpeg_to_mkv(data, 40)
+    ("mjpeg", "avi") => mjpeg_to_avi(data, 40)
+    ("mjpeg", "lxf") => mjpeg_to_lxf(data)
+    ("dv", "avi") => dv_to_avi(data)
+    ("dv", "lxf") => dv_to_lxf(data)
+    _ =>
+      fail(
+        "restricted: video conversion from \{source} to \{target} is not supported",
+      )
+  }
+}
