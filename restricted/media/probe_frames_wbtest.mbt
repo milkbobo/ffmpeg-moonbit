@@ -184,3 +184,37 @@ test "frames: ALAC sample counts and formats in MKV, MP4 and MOV" {
   assert_eq(probe_alac_format(b"junk"), (0, ""))
   assert_eq(probe_alac_frame_samples(b"junk"), None)
 }
+
+///|
+test "frames: PCM formats and packet durations in MKV and MOV" {
+  let pcm : Array[Int32] = Array::makei(
+    2048,
+    i => ((i * 97) % 12000) - 6000,
+  )
+  let wav = acw_wav_from_samples(pcm, 16, 8000, 1)
+  let mkv = wav_to_mkv_pcm(wav)
+  assert_eq(probe_pcm_container_format(mkv), (2, "s16", true))
+  guard probe_packets(mkv) is Some(mkv_index) else {
+    fail("no Matroska PCM packet index")
+  }
+  assert_eq(mkv_index.packets.length(), 2)
+  assert_eq(mkv_index.packets[0].duration, 128)
+  assert_eq(mkv_index.packets[1].duration, 128)
+  let mov = wav_to_mov_pcm(wav)
+  assert_eq(probe_pcm_container_format(mov), (2, "s16", false))
+  // 24-bit integer PCM reports s32 with a 3-byte sample width
+  let wav24 = acw_wav_from_samples(pcm, 24, 8000, 1)
+  let mkv24 = wav_to_mkv_pcm(wav24)
+  assert_eq(probe_pcm_container_format(mkv24), (3, "s32", true))
+  let mov24 = wav_to_mov_pcm(wav24)
+  assert_eq(probe_pcm_container_format(mov24), (3, "s32", false))
+  // 32-bit float mono reports flt with 4 bytes per frame
+  let f32bytes = Bytes::from_array(Array::makei(2048 * 4, _ => b'\x00'))
+  let wavf = acw_float_wav_from_bits(f32bytes, false, 8000, 1)
+  let mkvf = wav_to_mkv_pcm(wavf)
+  assert_eq(probe_pcm_container_format(mkvf), (4, "flt", true))
+  let movf = wav_to_mov_pcm(wavf)
+  assert_eq(probe_pcm_container_format(movf), (4, "flt", false))
+  // a non-PCM input states no container PCM format
+  assert_eq(probe_pcm_container_format(b"junk"), (0, "", false))
+}

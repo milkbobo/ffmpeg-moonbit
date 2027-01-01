@@ -48,6 +48,13 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
 
+## 追加二十三：精简版 `ffprobe` 的 PCM 帧（Matroska / MP4 / MOV）与 Matroska PCM 包时长（2027-01-01）
+
+- **Matroska 包时长**（`restricted/media/probe_mkv.mbt`）：`ProbeMkvTrack` 增加 `channels`/`bits`，解析 Audio 元素 `0x9F`（Channels）与 `0x6264`（BitDepth）；新增 `probe_mkv_pcm_block_align` 识别 `A_PCM/INT/LIT`/`A_PCM/INT/BIG`/`A_PCM/FLOAT/IEEE` 的位宽与声道（缺省位宽 16/32、缺省声道 1）；`probe_mkv_block` 对 PCM 按每个 lace 的样本数 `size / align` 与 timebase 重算包 `duration`（`samples * tb_den / (sample_rate * tb_num)` 向下取整，laced 包按累计时长推进 pts），修复外部 Matroska PCM 包时长原为 N/A 的差异。
+- **容器格式探测**（`restricted/media/probe_frames.mbt`）：新增 `probe_pcm_codec_format`、`probe_mov_is_pcm_format`、`probe_mov_pcm_format` 与 `pub fn probe_pcm_container_format(bytes) -> (align, sample_fmt, layout_unknown)`；Matroska 按 `A_PCM` codec id + BitDepth 映射 `u8/s16/s32/flt/dbl` 且声道布局报 unknown，MP4/MOV 按 sample entry（`sowt/twos/raw /in24/in32/fl32/fl64/alaw/ulaw` 与 WAV-tag fallback）给出块对齐与解码器 sample_fmt 名（32 位浮点为 `flt`，64 位为 `dbl`）。
+- **CLI**（`restricted/cli/ffprobe.mbt`）：`-show_frames`/`-count_frames` 对 `pcm_*` codec 新增容器 PCM 分支：每包一帧，`nb_samples = packet.size / align`，`duration` 取包时长，MKV 帧 `channel_layout=unknown`、MOV 帧按声道数给出布局；仅当 envelope codec 为 `pcm_*` 时探测容器格式，避免非 PCM 输入多解析。
+- **测试与验证**（`restricted/media/probe_frames_wbtest.mbt`）：新增 PCM 容器单测（Matroska/MOV 16-bit `(2,"s16")`、24-bit `(3,"s32")`、32-bit float `(4,"flt")` 与 Matroska 包时长 128；非 PCM 输入 `(0,"",false)`）。`mkv_pcm_s16le/s24le/f32le.mka` 与 `mov_pcm_s16le/s24le/f32le.mov` 六个样本的 `-show_packets -show_frames -count_frames` 在 default/compact/csv/flat/ini/json/xml 七种 writer 下全部逐行一致；`moon test restricted/media restricted/cli` **814/814**，`moon check` 0 errors，`check_port_notices.py` 通过。
+
 ## 追加二十二：精简版 `ffprobe` 的 ALAC 帧（Matroska / MP4 / MOV）与零时长输出 N/A（2027-01-01）
 
 - **格式与帧样本数**（`restricted/media/probe_frames.mbt`）：新增 `probe_alac_sample_fmt`（≤16 bit → `s16p`，>16 bit → `s32p`，同 `alac.c` 左对齐 32 位解码）、`probe_is_mkv`、`pub fn probe_alac_format`（Matroska 取 `mkv_alac_parts` + `mkv_alac_cookie`，MP4/MOV 取 `mov_probe_audio_track` 的 cookie，读 cookie[17] 位宽）与 `pub fn probe_alac_frame_samples`（Matroska `mkv_alac_parts` frames、MP4/MOV `mov_audio_track_accept` 的 `samples` 切片，逐包用 `mkv_alac_packet_samples(frame, frame_size)` 取帧元素样本数，无大小位时按 cookie 的 frameLength 回退；失败/越界返回 `None`）。

@@ -59,6 +59,134 @@ pub fn probe_pcm_format(bytes : Bytes) -> (Int32, String) {
 }
 
 ///|
+/// A PCM codec's (sample format ffprobe names, bytes per sample).
+fn probe_pcm_codec_format(codec : String) -> (String, Int) {
+  match codec {
+    "pcm_u8" | "pcm_s8" => ("u8", 1)
+    "pcm_s16le" | "pcm_s16be" => ("s16", 2)
+    "pcm_s24le" | "pcm_s24be" => ("s32", 3)
+    "pcm_s32le" | "pcm_s32be" => ("s32", 4)
+    "pcm_f32le" | "pcm_f32be" => ("flt", 4)
+    "pcm_f64le" | "pcm_f64be" => ("dbl", 8)
+    "pcm_alaw" | "pcm_mulaw" => ("s16", 1)
+    _ => ("", 0)
+  }
+}
+
+///|
+/// A PCM sample entry in MP4/MOV: whether its codec is PCM.
+fn probe_mov_is_pcm_format(format : String) -> Bool {
+  match format {
+    "sowt" | "twos" | "raw " | "in24" | "in32" | "fl32" | "fl64" |
+    "alaw" | "ulaw" => true
+    _ => @format_shared.mov_wav_fallback_codec(format).has_prefix("pcm_")
+  }
+}
+
+///|
+/// PCM in MP4/MOV: (block align, sample format) from the sample entry.
+fn probe_mov_pcm_format(track : MovAudioTrack) -> (Int32, String) {
+  let (fmt, width) = match track.format {
+    "sowt" | "twos" =>
+      if track.bits > 0 && track.bits <= 8 {
+        ("u8", 1)
+      } else {
+        ("s16", 2)
+      }
+    "raw " => ("u8", 1)
+    "in24" => ("s32", 3)
+    "in32" => ("s32", 4)
+    "fl32" => ("flt", 4)
+    "fl64" => ("dbl", 8)
+    "alaw" | "ulaw" => ("s16", 1)
+    _ => {
+      let codec = match mov_probe_audio_codec(
+        track.format,
+        track.bits,
+        track.codec_id,
+      ) {
+        Some(codec) => codec
+        None => ""
+      }
+      probe_pcm_codec_format(codec)
+    }
+  }
+  if fmt == "" || width <= 0 || track.channels <= 0 {
+    (0, "")
+  } else {
+    (track.channels * width, fmt)
+  }
+}
+
+///|
+/// PCM in Matroska or MP4/MOV: (block align, sample format, whether the
+/// frames' channel layout is unknown). Matroska PCM leaves the channel
+/// layout unstated; MP4/MOV names it from the channel count.
+pub fn probe_pcm_container_format(
+  bytes : Bytes,
+) -> (Int32, String, Bool) {
+  if probe_is_mkv(bytes) {
+    let (track, _) = mkv_audio_track_and_frames(bytes) catch {
+      _ => return (0, "", false)
+    }
+    let is_float = track.codec_id == "A_PCM/FLOAT/IEEE"
+    if !is_float &&
+      track.codec_id != "A_PCM/INT/LIT" &&
+      track.codec_id != "A_PCM/INT/BIG" {
+      return (0, "", false)
+    }
+    let bits = if track.bits > 0 {
+      track.bits
+    } else if is_float {
+      32
+    } else {
+      16
+    }
+    let fmt = if is_float {
+      match bits {
+        32 => "flt"
+        64 => "dbl"
+        _ => ""
+      }
+    } else {
+      match bits {
+        8 => "u8"
+        16 => "s16"
+        24 | 32 => "s32"
+        _ => ""
+      }
+    }
+    if fmt == "" {
+      return (0, "", false)
+    }
+    let channels = if track.channels > 0 { track.channels } else { 1 }
+    let width = if fmt == "u8" {
+      1
+    } else if fmt == "s16" {
+      2
+    } else if fmt == "s32" {
+      bits / 8
+    } else if fmt == "flt" {
+      4
+    } else {
+      8
+    }
+    (channels * width, fmt, true)
+  } else {
+    let track = mov_probe_audio_track(bytes, probe_mov_is_pcm_format) catch {
+      _ => return (0, "", false)
+    }
+    match track {
+      Some(track) => {
+        let (align, fmt) = probe_mov_pcm_format(track)
+        (align, fmt, false)
+      }
+      None => (0, "", false)
+    }
+  }
+}
+
+///|
 /// Bits per sample from a 34-byte FLAC STREAMINFO payload.
 fn probe_flac_streaminfo_bits(info : Bytes) -> Int {
   if info.length() < 14 {

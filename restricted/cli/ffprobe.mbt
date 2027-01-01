@@ -215,6 +215,13 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
     } else {
       None
     }
+    // PCM in Matroska or MP4/MOV (block align, sample format, unknown layout)
+    let (container_pcm_align, container_pcm_fmt, container_pcm_unknown) =
+      if format_name is "wav" || !codec.has_prefix("pcm_") {
+        (0, "", false)
+      } else {
+        @media.probe_pcm_container_format(bytes)
+      }
     // (sample format, layout; the sample count comes per packet below)
     let (fmt, layout) = if adpcm_wav is Some(info) {
       (
@@ -226,6 +233,23 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       (
         wav_fmt,
         ffprobe_channel_layout(ffprobe_wave_mask(bytes), "wav", 0),
+      )
+    } else if container_pcm_align > 0 {
+      let channels = match streams {
+        [Object(object), ..] =>
+          match object.get("channels") {
+            Some(Number(value, ..)) => value.to_int()
+            _ => 0
+          }
+        _ => 0
+      }
+      (
+        container_pcm_fmt,
+        if container_pcm_unknown {
+          "unknown"
+        } else {
+          ffprobe_channel_layout(-1, "", channels)
+        },
       )
     } else if codec is "flac" {
       let (_, flac_fmt) = @media.probe_flac_format(bytes)
@@ -278,7 +302,12 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
         "ffprobe: \{input}: -show_frames and -count_frames are not supported for this input by this build",
       )
     }
-    let (align, _) = @media.probe_pcm_format(bytes)
+    let (wav_align, _) = @media.probe_pcm_format(bytes)
+    let align = if container_pcm_align > 0 {
+      container_pcm_align
+    } else {
+      wav_align
+    }
     if codec is "wmav1" || codec is "wmav2" {
       // The decoder holds two packets before its first frame and gives one
       // back at the flush: packet i's frame comes out at packet i+2 with
@@ -450,6 +479,28 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
             }
           None => packet.duration.to_int()
         }
+        frames.push(
+          (
+            ffprobe_frame_node(
+              packet,
+              [streams[packet.stream_index]],
+              index.time_bases[packet.stream_index],
+              samples~,
+              fmt~,
+              layout~,
+              json=output_format is "json",
+              xml=output_format is "xml",
+              duration=packet.duration,
+            ),
+            i,
+          ),
+        )
+      }
+    } else if container_pcm_align > 0 {
+      // PCM in Matroska or MP4/MOV: one frame per packet, whose size holds
+      // the samples and whose duration the container's time base states
+      for i, packet in index.packets {
+        let samples = packet.size / align
         frames.push(
           (
             ffprobe_frame_node(

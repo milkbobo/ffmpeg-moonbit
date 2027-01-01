@@ -35,6 +35,10 @@ struct ProbeMkvTrack {
   mut delay : Int64
   /// The audio sampling frequency in Hz (0 for other tracks).
   mut sample_rate : Int64
+  /// The audio track's `Channels` (0 when unstated).
+  mut channels : Int
+  /// The audio track's `BitDepth` (0 when unstated).
+  mut bits : Int
   mut private_size : Int
   /// The track's `CodecID` (e.g. `A_FLAC` for FLAC).
   mut codec_id : String
@@ -171,6 +175,8 @@ fn probe_mkv_tracks(bytes : Bytes, tracks : ProbeMkvElem) -> Array[ProbeMkvTrack
       default_duration: 0L,
       delay: 0L,
       sample_rate: 0L,
+      channels: 0,
+      bits: 0,
       private_size: 0,
       codec_id: "",
     }
@@ -192,6 +198,10 @@ fn probe_mkv_tracks(bytes : Bytes, tracks : ProbeMkvElem) -> Array[ProbeMkvTrack
           for audio in probe_mkv_children(bytes, field, 0) {
             if audio.id == 0xB5 {
               track.sample_rate = probe_mkv_float(bytes, audio).to_int64()
+            } else if audio.id == 0x9F {
+              track.channels = probe_mkv_uint(bytes, audio).to_int()
+            } else if audio.id == 0x6264 {
+              track.bits = probe_mkv_uint(bytes, audio).to_int()
             }
           }
         _ => ()
@@ -309,6 +319,35 @@ fn probe_mkv_laces(
 }
 
 ///|
+/// A Matroska PCM track's bytes per sample frame (all channels), or 0 for
+/// a non-PCM track or an unsupported bit depth.
+fn probe_mkv_pcm_block_align(track : ProbeMkvTrack) -> Int {
+  let is_float = track.codec_id == "A_PCM/FLOAT/IEEE"
+  if !is_float &&
+    track.codec_id != "A_PCM/INT/LIT" &&
+    track.codec_id != "A_PCM/INT/BIG" {
+    return 0
+  }
+  let bits = if track.bits > 0 {
+    track.bits
+  } else if is_float {
+    32
+  } else {
+    16
+  }
+  let valid = if is_float {
+    bits == 32 || bits == 64
+  } else {
+    bits == 8 || bits == 16 || bits == 24 || bits == 32
+  }
+  if !valid {
+    return 0
+  }
+  let channels = if track.channels > 0 { track.channels } else { 1 }
+  channels * (bits / 8)
+}
+
+///|
 /// Add the packets of one block (`matroska_parse_block`): every lace of
 /// it is one packet, timed from the cluster's timecode. `key` is -1 for a
 /// SimpleBlock (the block's flags decide), else the keyframe flag.
@@ -374,6 +413,15 @@ fn probe_mkv_block(
   let (tb_num, tb_den) = probe_mkv_time_base(scale)
   let flac_track = track.codec_id == "A_FLAC" && track.sample_rate > 0L &&
     tb_num > 0L
+  // PCM in Matroska goes through the parser too: every packet's duration
+  // is the sample count its bytes hold, rescaled to the track's time base
+  // and rounded down (`av_rescale_q_rnd` with AV_ROUND_DOWN).
+  let pcm_align = if track.sample_rate > 0L && tb_num > 0L {
+    probe_mkv_pcm_block_align(track)
+  } else {
+    0
+  }
+  let pcm_track = pcm_align > 0
   // the discard padding is in nanoseconds too; the side data counts samples
   let padding = probe_mkv_round(discard * track.sample_rate, 1000000000L)
   // the codec delay is the number of samples the decoder skips in the
@@ -386,15 +434,26 @@ fn probe_mkv_block(
   seen[stream] = true
   let mut data_off = data_start
   let mut flac_offset = 0L
+  let mut pcm_offset = 0L
   for i, size in sizes {
     let offset = if flac_track {
       flac_offset
+    } else if pcm_track {
+      pcm_offset
     } else {
       duration * i.to_int64() / laces
     }
     let mut pkt_duration = duration * (i + 1).to_int64() / laces -
       duration * i.to_int64() / laces
-    if flac_track {
+    if pcm_track {
+      if size > 0 {
+        pkt_duration = (size / pcm_align).to_int64() * tb_den /
+          (track.sample_rate * tb_num)
+      } else {
+        pkt_duration = 0L
+      }
+      pcm_offset = pcm_offset + pkt_duration
+    } else if flac_track {
       if size > 0 && data_off >= 0 && data_off + size <= bytes.length() {
         let frame = bytes[data_off:data_off + size].to_owned()
         match @audio_decode.flac_frame_samples(frame) {
