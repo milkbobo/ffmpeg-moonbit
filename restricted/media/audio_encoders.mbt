@@ -923,3 +923,143 @@ pub fn wav_to_rm(data : Bytes) -> Bytes raise {
   }
   muxer.finish()
 }
+
+///|
+/// Whether an input starts with an MP4/MOV top-level box.
+fn restricted_audio_is_mp4_mov(data : Bytes) -> Bool {
+  if data.length() < 8 {
+    return false
+  }
+  let tag = data[4:8]
+  tag == b"ftyp"[:] ||
+  tag == b"moov"[:] ||
+  tag == b"mdat"[:] ||
+  tag == b"wide"[:] ||
+  tag == b"free"[:] ||
+  tag == b"skip"[:]
+}
+
+///|
+/// Decode an audio file of one of the common supported containers/codecs into
+/// a 16-bit PCM WAV, dispatching by its magic bytes. This is the input side
+/// of the restricted `ffmpeg` command.
+pub fn audio_decode_to_wav(data : Bytes) -> Bytes raise {
+  let n = data.length()
+  if n >= 12 && data[0:4] == b"RIFF"[:] && data[8:12] == b"WAVE"[:] {
+    return data
+  }
+  if n >= 4 && data[0:4] == b"fLaC"[:] {
+    return flac_to_wav(data)
+  }
+  if n >= 4 && data[0:4] == b"OggS"[:] {
+    return ogg_vorbis_to_wav(data) catch {
+      _ => ogg_flac_to_wav(data)
+    }
+  }
+  if probe_is_mkv(data) {
+    return mkv_pcm_to_wav(data) catch {
+      _ =>
+        mkv_flac_to_wav(data) catch {
+          _ =>
+            mkv_vorbis_to_wav(data) catch {
+              _ =>
+                mkv_alac_to_wav(data) catch {
+                  _ =>
+                    mkv_mp3_to_wav(data) catch {
+                      _ => mkv_wavpack_to_wav(data)
+                    }
+                }
+            }
+        }
+    }
+  }
+  if restricted_audio_is_mp4_mov(data) {
+    return mov_pcm_to_wav(data) catch {
+      _ =>
+        mp4_alac_to_wav(data) catch {
+          _ =>
+            mov_flac_to_wav(data) catch {
+              _ =>
+                mov_mp3_to_wav(data) catch {
+                  _ => mov_ima4_to_wav(data)
+                }
+            }
+        }
+    }
+  }
+  if (n >= 3 && data[0:3] == b"ID3"[:]) ||
+    (n >= 2 && data[0].to_int() == 0xFF && (data[1].to_int() & 0xE0) == 0xE0) {
+    return mpeg_audio_to_wav(data)
+  }
+  fail("restricted: unsupported audio input")
+}
+
+///|
+/// The default audio encoder for an output format of the restricted `ffmpeg`
+/// command (`""` when the format is not an audio container it writes).
+pub fn audio_default_codec(format : String) -> String {
+  match format {
+    "flac" => "flac"
+    "mp3" => "mp3"
+    "mp2" => "mp2"
+    "ogg" | "oga" => "vorbis"
+    "wav" => "pcm_s16le"
+    "matroska" | "mkv" | "mka" => "flac"
+    "m4a" => "alac"
+    "mov" | "mp4" => "alac"
+    "caf" => "alac"
+    _ => ""
+  }
+}
+
+///|
+/// Convert an audio file to `format` with `codec` (`""` uses the format's
+/// default encoder). Decodes the input to PCM WAV and writes the output
+/// container; the restricted `ffmpeg` command's conversion core.
+pub fn audio_convert(
+  data : Bytes,
+  format : String,
+  codec : String,
+) -> Bytes raise {
+  let wav = audio_decode_to_wav(data)
+  let encoder = if codec == "" {
+    audio_default_codec(format)
+  } else {
+    codec
+  }
+  if encoder == "" {
+    fail("restricted: unsupported audio output format \{format}")
+  }
+  match (format, encoder) {
+    ("flac", "flac") => wav_to_flac(wav)
+    ("mp3", "mp3") => wav_to_mp3(wav, 192000)
+    ("mp2", "mp2") => wav_to_mp2(wav, 192000)
+    ("ogg", "vorbis") | ("oga", "vorbis") => wav_to_ogg_vorbis(wav)
+    ("ogg", "flac") | ("oga", "flac") => wav_to_ogg_flac(wav)
+    ("ogg", "speex") | ("oga", "speex") => wav_to_ogg_speex(wav)
+    ("wav", "pcm_s16le") => wav_to_wav16(wav)
+    ("matroska", "flac") | ("mkv", "flac") | ("mka", "flac") =>
+      wav_to_mkv_flac(wav)
+    ("matroska", "alac") | ("mkv", "alac") | ("mka", "alac") =>
+      wav_to_mkv_alac(wav)
+    ("matroska", "vorbis") | ("mkv", "vorbis") | ("mka", "vorbis") =>
+      wav_to_mkv_vorbis(wav)
+    ("matroska", "pcm_s16le") | ("mkv", "pcm_s16le") | ("mka", "pcm_s16le") =>
+      wav_to_mkv_pcm(wav)
+    ("matroska", "mp3") | ("mkv", "mp3") | ("mka", "mp3") =>
+      wav_to_mkv_mp3(wav, 192000)
+    ("matroska", "mp2") | ("mkv", "mp2") | ("mka", "mp2") =>
+      wav_to_mkv_mp2(wav, 192000)
+    ("m4a", "alac") => wav_to_m4a_alac(wav)
+    ("mov", "alac") | ("mp4", "alac") => wav_to_mov_alac(wav)
+    ("mov", "flac") | ("mp4", "flac") => wav_to_mov_flac(wav)
+    ("mov", "pcm_s16le") | ("mp4", "pcm_s16le") => wav_to_mov_pcm(wav)
+    ("caf", "alac") => wav_to_caf_alac(wav)
+    ("caf", "flac") => wav_to_caf_flac(wav, 16)
+    ("caf", "pcm_s16le") => wav_to_caf_pcm(wav)
+    _ =>
+      fail(
+        "restricted: unsupported audio conversion to \{format} with codec \{encoder}",
+      )
+  }
+}

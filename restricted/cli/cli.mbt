@@ -9,6 +9,96 @@ fn write_frames(prefix : String, frames : Array[Bytes], suffix : String) -> Unit
 }
 
 ///|
+/// The output format for a path's extension of the restricted `ffmpeg`
+/// command, matching the container names `audio_convert` takes.
+fn cli_ffmpeg_path_format(path : String) -> String {
+  let lower = path.to_lower()
+  if lower.has_suffix(".flac") {
+    "flac"
+  } else if lower.has_suffix(".mp3") {
+    "mp3"
+  } else if lower.has_suffix(".mp2") {
+    "mp2"
+  } else if lower.has_suffix(".ogg") || lower.has_suffix(".oga") {
+    "ogg"
+  } else if lower.has_suffix(".wav") {
+    "wav"
+  } else if lower.has_suffix(".mkv") || lower.has_suffix(".mka") {
+    "matroska"
+  } else if lower.has_suffix(".m4a") {
+    "m4a"
+  } else if lower.has_suffix(".mov") {
+    "mov"
+  } else if lower.has_suffix(".mp4") {
+    "mp4"
+  } else if lower.has_suffix(".caf") {
+    "caf"
+  } else {
+    ""
+  }
+}
+
+///|
+/// `restricted ffmpeg -i INPUT [-c:a CODEC] [-f FORMAT] [-y] OUTPUT`: decode
+/// a common audio input to PCM and write it in an audio output format.
+fn cli_ffmpeg(args : Array[String]) -> Unit raise {
+  let mut input = ""
+  let mut output = ""
+  let mut format = ""
+  let mut codec = ""
+  let mut overwrite = false
+  let mut i = 0
+  while i < args.length() {
+    let arg = args[i]
+    if arg == "-i" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: -i needs an input file") }
+      input = args[i]
+    } else if arg == "-f" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: -f needs an output format") }
+      format = args[i]
+    } else if arg == "-c:a" ||
+      arg == "-c" ||
+      arg == "-codec:a" ||
+      arg == "-acodec" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a codec") }
+      codec = args[i]
+    } else if arg == "-y" {
+      overwrite = true
+    } else if arg == "-vn" || arg == "-hide_banner" {
+      ()
+    } else if arg.has_prefix("-") {
+      fail("ffmpeg: unsupported option \{arg}")
+    } else {
+      guard output == "" else {
+        fail("ffmpeg: more than one output file is not supported")
+      }
+      output = arg
+    }
+    i += 1
+  }
+  guard input != "" else { fail("ffmpeg: no input file; use -i INPUT") }
+  guard output != "" else { fail("ffmpeg: no output file") }
+  let fmt = if format != "" {
+    format
+  } else {
+    cli_ffmpeg_path_format(output)
+  }
+  guard fmt != "" else {
+    fail("ffmpeg: Unable to find a suitable output format for '\{output}'")
+  }
+  if @fs.path_exists(output) && !overwrite {
+    fail(
+      "\{output} already exists. Overwrite? [y/N] Not overwriting - exiting",
+    )
+  }
+  let data = @fs.read_file_to_bytes(input)
+  @fs.write_bytes_to_file(output, @media.audio_convert(data, fmt, codec))
+}
+
+///|
 pub fn run() -> Unit raise {
   match @env.args()[:] {
     [_] | [_, "--help"] => {
@@ -344,6 +434,7 @@ pub fn run() -> Unit raise {
       println("restricted h263-decode INPUT.h263 INDEX OUTPUT.raw")
       println("restricted h261-decode INPUT.h261 INDEX OUTPUT.raw")
       println("restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]")
+      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-f FORMAT] [-y] OUTPUT")
       println("restricted voc-to-wav INPUT.voc OUTPUT.wav")
       println("restricted swf-audio-to-wav INPUT.swf OUTPUT.wav")
       println("restricted siff-audio-to-wav INPUT.siff OUTPUT.wav")
@@ -366,6 +457,7 @@ pub fn run() -> Unit raise {
       println("restricted dff-to-wav INPUT.dff OUTPUT.wav")
     }
     [_, "ffprobe", ..args] => cli_ffprobe(args.to_owned())
+    [_, "ffmpeg", ..args] => cli_ffmpeg(args.to_owned())
     [_, "probe", input] => {
       let bytes = @fs.read_file_to_bytes(input)
       let info = match @media.probe_media(bytes) {

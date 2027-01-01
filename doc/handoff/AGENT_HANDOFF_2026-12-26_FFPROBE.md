@@ -48,6 +48,12 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
 
+## 追加二十四：精简版 `restricted ffmpeg` 音频转换 CLI 与通用音频解码/编码分发（2027-01-01）
+
+- **转换内核**（`restricted/media/audio_encoders.mbt`）：新增 `audio_decode_to_wav(bytes)` 按魔数分发常见音频输入（WAV/FLAC/Ogg Vorbis/Ogg FLAC/Matroska 内 PCM、FLAC、Vorbis、ALAC、MP3、WavPack/MP4/MOV 内 PCM、ALAC、FLAC、MP3、IMA4/裸 MP3、MP2）；新增 `audio_default_codec(format)` 与 `audio_convert(bytes, format, codec)`，将输入解码为 PCM WAV 后按目标格式与编码器写出 FLAC/MP3/MP2/Ogg Vorbis/Ogg FLAC/Ogg Speex/WAV S16/MKV(FLAC/ALAC/Vorbis/PCM/MP3/MP2)/M4A ALAC/MOV/MP4(ALAC/FLAC/PCM)/CAF(ALAC/FLAC/PCM)。
+- **CLI**（`restricted/cli/cli.mbt`）：新增 `restricted ffmpeg -i INPUT [-c:a CODEC] [-f FORMAT] [-y] OUTPUT`，支持按输出扩展名或 `-f` 识别格式、`-c:a`/`-c`/`-codec:a` 指定编码器、`-y` 覆盖确认、`-vn`/`-hide_banner` 接受并忽略；帮助信息加入该命令。已知边界：Vorbis/Speex 编码器仍只接受立体声（单声道输入会报明确错误，不做静默上混）。
+- **测试与验证**（`restricted/media/probe_frames_wbtest.mbt`）：新增 `restricted ffmpeg audio conversion roundtrips common formats`，覆盖 WAV→FLAC→WAV、WAV→MP3→WAV、WAV→Ogg Vorbis→WAV、WAV→M4A ALAC→WAV、WAV→Matroska FLAC→WAV 与默认编码器查询；`moon check restricted/media restricted/cli` 0 errors，`moon test restricted/media restricted/cli` **815/815**。CLI 手工验证：WAV→FLAC/MP3/M4A/MKA/WAV 输出经参考 ffprobe 确认为对应 codec，FLAC/MP3/Ogg/M4A/MKA→WAV 均可往返解码（单声道 Ogg Vorbis 按已知限制报错）。
+
 ## 追加二十三：精简版 `ffprobe` 的 PCM 帧（Matroska / MP4 / MOV）与 Matroska PCM 包时长（2027-01-01）
 
 - **Matroska 包时长**（`restricted/media/probe_mkv.mbt`）：`ProbeMkvTrack` 增加 `channels`/`bits`，解析 Audio 元素 `0x9F`（Channels）与 `0x6264`（BitDepth）；新增 `probe_mkv_pcm_block_align` 识别 `A_PCM/INT/LIT`/`A_PCM/INT/BIG`/`A_PCM/FLOAT/IEEE` 的位宽与声道（缺省位宽 16/32、缺省声道 1）；`probe_mkv_block` 对 PCM 按每个 lace 的样本数 `size / align` 与 timebase 重算包 `duration`（`samples * tb_den / (sample_rate * tb_num)` 向下取整，laced 包按累计时长推进 pts），修复外部 Matroska PCM 包时长原为 N/A 的差异。

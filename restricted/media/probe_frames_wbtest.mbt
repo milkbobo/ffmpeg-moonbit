@@ -218,3 +218,31 @@ test "frames: PCM formats and packet durations in MKV and MOV" {
   // a non-PCM input states no container PCM format
   assert_eq(probe_pcm_container_format(b"junk"), (0, "", false))
 }
+
+///|
+test "restricted ffmpeg audio conversion roundtrips common formats" {
+  let pcm : Array[Int32] = Array::makei(
+    4096,
+    i => ((i * 97) % 12000) - 6000,
+  )
+  let wav = acw_wav_from_samples(pcm, 16, 44100, 2)
+  let flac = audio_convert(wav, "flac", "")
+  assert_eq(flac[0:4], b"fLaC"[:])
+  let flac_wav = audio_convert(flac, "wav", "pcm_s16le")
+  assert_eq(flac_wav[0:4], b"RIFF"[:])
+  assert_eq(flac_wav[8:12], b"WAVE"[:])
+  let mp3 = audio_convert(wav, "mp3", "")
+  let mp3_wav = audio_decode_to_wav(mp3)
+  assert_eq(mp3_wav[0:4], b"RIFF"[:])
+  let ogg = audio_convert(wav, "ogg", "vorbis")
+  let ogg_wav = audio_decode_to_wav(ogg)
+  assert_eq(ogg_wav[0:4], b"RIFF"[:])
+  let m4a = audio_convert(wav, "m4a", "alac")
+  let m4a_wav = audio_decode_to_wav(m4a)
+  assert_eq(m4a_wav[0:4], b"RIFF"[:])
+  let mka = audio_convert(wav, "matroska", "flac")
+  let mka_wav = audio_decode_to_wav(mka)
+  assert_eq(mka_wav[0:4], b"RIFF"[:])
+  assert_eq(audio_default_codec("flac"), "flac")
+  assert_eq(audio_default_codec("unknown"), "")
+}
