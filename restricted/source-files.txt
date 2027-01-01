@@ -568,6 +568,8 @@ restricted/media/probe_mkv.mbt
 restricted/media/probe_mov.mbt
 restricted/media/probe_packets.mbt
 restricted/media/probe_packets_wbtest.mbt
+restricted/media/probe_wav_adpcm.mbt
+restricted/media/probe_wav_adpcm_wbtest.mbt
 restricted/media/realmedia_atrac3.mbt
 restricted/media/realmedia_video.mbt
 restricted/media/realmedia_video_wbtest.mbt

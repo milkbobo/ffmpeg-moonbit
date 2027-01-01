@@ -167,10 +167,10 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
     prune
   )
   let sections : Array[@ffprobe.ProbeNode] = []
-  // The frames: only PCM in RIFF WAVE, whose decoder releases one frame per
-  // packet. The decoders of the other codecs release frames on boundaries of
-  // their own (ADPCM: two per packet, WMA: delayed), which this build does
-  // not reproduce, so it reports the frames unsupported for them.
+  // The frames: PCM and the four 4-bit ADPCM codecs in RIFF WAVE, FLAC
+  // (native and in Ogg), Vorbis and WMA. The decoders of the other codecs
+  // release frames on boundaries this build does not reproduce, so it
+  // reports the frames unsupported for them.
   let frames : Array[(@ffprobe.ProbeNode, Int)] = []
   if show_frames || count_frames {
     // the one stream is the envelope's audio stream
@@ -204,8 +204,23 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
       }
     }
     let codec = if wma_codec >= 0 { codec_of(wma_codec) } else { codec_of(0) }
+    // 4-bit WAVE ADPCM: the header facts and the decoder's frame layout
+    let adpcm_wav = if format_name is "wav" &&
+      (codec is "adpcm_ms" ||
+      codec is "adpcm_ima_wav" ||
+      codec is "adpcm_swf" ||
+      codec is "adpcm_yamaha") {
+      @media.probe_adpcm_wav_info(bytes)
+    } else {
+      None
+    }
     // (sample format, layout; the sample count comes per packet below)
-    let (fmt, layout) = if format_name is "wav" {
+    let (fmt, layout) = if adpcm_wav is Some(info) {
+      (
+        @media.probe_adpcm_wav_sample_fmt(info.codec),
+        ffprobe_channel_layout(ffprobe_wave_mask(bytes), "wav", 0),
+      )
+    } else if format_name is "wav" {
       let (_, wav_fmt) = @media.probe_pcm_format(bytes)
       (
         wav_fmt,
@@ -297,6 +312,84 @@ fn cli_ffprobe(args : Array[String]) -> Unit raise {
             if k + 2 < wma_count { k + 2 } else { wma_count - 1 },
           ),
         )
+      }
+    } else if adpcm_wav is Some(info) {
+      // The ADPCM decoders: MS and IMA WAV consume one `block_align` block
+      // per call (a packet can hold several, each a frame of its own; only
+      // the first frame of a packet keeps its timestamps), Yamaha and SWF
+      // consume the whole packet in one call.
+      for i, packet in index.packets {
+        let base = packet.pos.to_int()
+        if info.codec is "adpcm_ms" || info.codec is "adpcm_ima_wav" {
+          let mut remaining = packet.size
+          let mut offset = 0
+          let mut first = true
+          while remaining > 0 {
+            let (consumed, samples) = @media.probe_adpcm_wav_frame(
+              info.codec,
+              bytes,
+              base + offset,
+              remaining,
+              info.block_align,
+              info.channels,
+              info.bits,
+            )
+            if consumed <= 0 || samples <= 0 {
+              break
+            }
+            let frame_packet = if first {
+              packet
+            } else {
+              { ..packet, dts: @media.PROBE_NOPTS }
+            }
+            frames.push(
+              (
+                ffprobe_frame_node(
+                  frame_packet,
+                  [streams[packet.stream_index]],
+                  index.time_bases[packet.stream_index],
+                  samples~,
+                  fmt~,
+                  layout~,
+                  json=output_format is "json",
+                  xml=output_format is "xml",
+                  pts=if first { packet.pts } else { @media.PROBE_NOPTS },
+                  duration=packet.duration,
+                ),
+                i,
+              ),
+            )
+            offset = offset + consumed
+            remaining = remaining - consumed
+            first = false
+          }
+        } else {
+          let (_, samples) = @media.probe_adpcm_wav_frame(
+            info.codec,
+            bytes,
+            base,
+            packet.size,
+            info.block_align,
+            info.channels,
+            info.bits,
+          )
+          frames.push(
+            (
+              ffprobe_frame_node(
+                packet,
+                [streams[packet.stream_index]],
+                index.time_bases[packet.stream_index],
+                samples~,
+                fmt~,
+                layout~,
+                json=output_format is "json",
+                xml=output_format is "xml",
+                duration=packet.duration,
+              ),
+              i,
+            ),
+          )
+        }
       }
     } else {
       for i, packet in index.packets {
@@ -531,7 +624,7 @@ fn ffprobe_stream_node(
   }
   n.str(
     "codec_tag_string",
-    "[\{tag & 0xFF}][\{(tag >> 8) & 0xFF}][0][0]",
+    ffprobe_fourcc_string(tag),
   )
   n.str(
     "codec_tag",
@@ -620,6 +713,9 @@ fn ffprobe_audio_codec(codec : String) -> (String, String, String, Int) {
     "mp1" => ("MP1 (MPEG audio layer 1)", "", "fltp", 0)
     "alac" => ("ALAC (Apple Lossless Audio Codec)", "", "", 0)
     "adpcm_ms" => ("ADPCM Microsoft", "", "s16", 4)
+    "adpcm_ima_wav" => ("ADPCM IMA WAV", "", "s16p", 4)
+    "adpcm_swf" => ("ADPCM Shockwave Flash", "", "s16", 4)
+    "adpcm_yamaha" => ("ADPCM Yamaha", "", "s16", 4)
     "wavpack" => ("WavPack", "", "", 0)
     "tta" => ("TTA (True Audio)", "", "", 0)
     "pcm_s16le" => ("PCM signed 16-bit little-endian", "", "s16", 16)
@@ -1027,6 +1123,33 @@ fn ffprobe_audio_fields(
   } else if index_extradata > 0 {
     n.int("extradata_size", index_extradata.to_int64())
   }
+}
+
+///|
+/// `av_fourcc_make_string`: a fourcc's bytes, the printable ones (digits,
+/// letters and the punctuation `. -_` including space) as characters and the
+/// others as `[decimal]`.
+fn ffprobe_fourcc_string(code : Int) -> String {
+  let sb = StringBuilder()
+  let mut fourcc = code
+  for _ in 0..<4 {
+    let c = fourcc & 0xFF
+    let printable = (c >= '0'.to_int() && c <= '9'.to_int()) ||
+      (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
+      (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
+      (c != 0 &&
+      (c == '.'.to_int() ||
+      c == ' '.to_int() ||
+      c == '-'.to_int() ||
+      c == '_'.to_int()))
+    if printable {
+      sb.write_char(Char::from_int(c))
+    } else {
+      sb <+ "[\{c}]"
+    }
+    fourcc = fourcc >> 8
+  }
+  sb.to_string()
 }
 
 ///|

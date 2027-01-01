@@ -757,6 +757,24 @@ pub fn probe_media(bytes : Bytes) -> Json? {
       }
       Err(_) => ()
     }
+    // 4-bit WAVE ADPCM: the same envelope, timed by the fact chunk (or the
+    // payload when the codec restates the count, `wav_read_header`)
+    match probe_adpcm_wav_info(bytes) {
+      Some(info) => {
+        let tags = wav_probe_tags(bytes) catch { _ => [] }
+        return Some(
+          probe_audio_envelope_with_tags(
+            "wav",
+            info.codec,
+            info.sample_rate,
+            info.channels,
+            info.sample_count,
+            tags,
+          ),
+        )
+      }
+      None => ()
+    }
   }
   if bytes.has_prefix(@format_shared.w64_guid_riff) {
     match @format_decode.w64_pcm_open(bytes) {

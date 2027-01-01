@@ -48,6 +48,15 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **下一片**：`ffmpeg` 转码核心 + CLI（`-i`、`-c:v/-c:a/copy`、`-vf`、`-af`、`-ss/-t`、`-map`、`-y`、码率控制、按扩展名选 muxer），完整版放 `cmd/ffmpeg`、精简版加 `restricted ffmpeg` 子命令；最后是 ffplay 的逐帧导出。
 
+## 追加二十：精简版 `-show_frames` 加 4-bit WAV ADPCM（2027-01-01）
+
+- **信封放行**：`restricted/media/probe_media.mbt` 的 WAV 分支在 `pcm_wav_read` 失败后再试 `probe_adpcm_wav_info`（ms=0x0002、ima_wav=0x0011、yamaha=0x0020、swf=0x5346），以 fact 块（经 `wavdec.c` 的 stereo 校正与 exact-bits 重算：四个里只有 yamaha 是 exact=4，所以无视 fact 按 `data_size*8/(ch*4)` 重算）给的 `sample_count` 出信封。`probe_adpcm_wav_info` 同时照 `riffdec.c ff_get_wav_header`/`compute_bitrate` 解析 fmt（extradata_size = min(size-18, cbSize)；ms/ima_wav 的 expected 码率与头部不等才覆盖，9 个样本均保留 `byte_rate*8`）。
+- **包（`restricted/media/probe_packets.mbt probe_packets_wav_adpcm`）**：包大小走 `@format_shared.wav_pcm_default_packet_size`（ms/ima_wav/yamaha 按 4·rate·ch，swf 传 4·rate·ch 兜底）；包时长按 `libavcodec get_audio_frame_duration`（ms 立体声/单声道、ima_wav 按块公式，yamaha `bytes*8/(4*ch)`，swf 返回 0 → pts/dts/duration 全 `PROBE_NOPTS`）；流 `bit_rate = byte_rate*8`、`extradata_size`、时间基 1/rate。
+- **帧（`restricted/media/probe_wav_adpcm.mbt probe_adpcm_wav_frame` + `restricted/cli/ffprobe.mbt`）**：ms/ima_wav 每包按 `block_align` 逐块一帧（`get_nb_samples` 公式；包内首帧带包 pts/dts，后续帧 pts/dts=N/A，duration 同为包 duration，pkt_pos/pkt_size 同包）；yamaha/swf 整包一帧（swf pts/duration 全 N/A）。流 `sample_fmt`：ima_wav=`s16p`，其余 `s16`；`bits_per_sample=4`，布局 unknown。
+- **codec_tag_string**：改走 `av_fourcc_make_string` 语义（`ffprobe_fourcc_string`：数字/字母与 `. -_`（含空格）打成字符，其余 `[十进制]`；原来的 `[b0][b1][0][0]` 改为逐字节小端）。
+- **验证**：`scratch/adpcm_ref` 9 个样本（ms 单/立体声、ima_wav、yamaha、swf、ms 块大小 256/512/1024/2048）`-show_format -show_streams -show_packets -show_frames -count_packets -count_frames` 在 default/compact/csv/flat/ini/json/xml 七种 writer 下全部逐行一致；`restricted/media`+`restricted/cli` 811/811（新增 4 个 ADPCM 单测）；`moon check` 全库通过；`check_port_notices.py` 通过（1162 文件）。
+- **教训**：这一版 `moon fmt <多个文件>` 会忽略文件参数直接格式化整个仓库（273 文件重排），且会重排已有文件；只能 `git restore --staged .` + `git checkout -- restricted` 回滚后重做编辑（新文件先拷到 `$env:TEMP` 保住）。以后不要在本仓库对改动跑 `moon fmt`。另：追加十八里“yamaha exact=0、swf 4096”的推断有误，以 `av_get_exact_bits_per_sample(ADPCM_YAMAHA)=4` 和上面的公式为准。
+
 ## 追加十九：精简版 `-show_frames` 加 WMA v1/v2（2027-01-01）
 
 - **规则（instrument `wmadec.c` 的 `wma_decode_superframe`，两个样本逐数一致）**：WMA 解码器带 `AV_CODEC_CAP_DELAY`，**延迟 2 个包**——第 k 帧取第 k+2 包的 pts/pos/size，flush（`buf_size==0`）时再出 1 帧，**pts=N/A**、`pkt_pos`/`pkt_size` 取最后一包的；`nb_samples = frame_len = 1 << wma_get_frame_len_bits(rate, version)`；`sample_fmt=fltp`。帧 `duration` = 包的 duration，所以包索引的 WMA 音频流现在给 `duration = frame_len·1000/sample_rate`（`ProbeAsfStream` 加 `sample_rate`/`frame_len`，音频流的 `codec_tag` 改为 WAVE tag）。

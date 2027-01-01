@@ -311,6 +311,10 @@ fn probe_packets_flac(bytes : Bytes) -> ProbePackets? {
 /// RIFF WAVE with PCM: packets of `ff_pcm_default_packet_size` bytes, 10
 /// per second rounded down to a power of two blocks (`pcm.c`).
 fn probe_packets_wav(bytes : Bytes) -> ProbePackets? {
+  match probe_adpcm_wav_info(bytes) {
+    Some(info) => return probe_packets_wav_adpcm(info)
+    None => ()
+  }
   let n = bytes.length()
   let le16 = fn(at : Int) -> Int {
     bytes[at].to_int() | (bytes[at + 1].to_int() << 8)
@@ -400,6 +404,66 @@ fn probe_packets_wav(bytes : Bytes) -> ProbePackets? {
     offset = offset + size
   }
   Some(probe_packets_single(rate, packets))
+}
+
+///|
+/// The packets of a 4-bit ADPCM RIFF WAVE file: `wav_read_packet` cuts the
+/// payload by `ff_pcm_default_packet_size` (the codec's bits per sample,
+/// except ADPCM SWF whose bit rate is the header's average); each packet's
+/// duration is `get_audio_frame_duration` and packets without one keep no
+/// timestamp (ADPCM SWF).
+fn probe_packets_wav_adpcm(info : AdpcmWavInfo) -> ProbePackets? {
+  let bit_rate_arg = if info.codec is "adpcm_swf" {
+    4 * info.sample_rate * info.channels
+  } else {
+    info.byte_rate * 8
+  }
+  let packet_size = @format_shared.wav_pcm_default_packet_size(
+    info.block_align,
+    info.codec,
+    info.sample_rate,
+    info.channels,
+    bit_rate_arg,
+  )
+  if packet_size <= 0 {
+    return None
+  }
+  let packets : Array[ProbePacket] = []
+  let mut offset = 0
+  let mut pts = 0L
+  while offset < info.data_size {
+    let left = info.data_size - offset
+    let size = if packet_size < left { packet_size } else { left }
+    let duration = probe_adpcm_wav_packet_duration(
+      info.codec, size, info.block_align, info.channels, info.bits,
+    )
+    let has_time = duration > 0L
+    packets.push({
+      stream_index: 0,
+      pts: if has_time { pts } else { PROBE_NOPTS },
+      dts: if has_time { pts } else { PROBE_NOPTS },
+      duration: if has_time { duration } else { PROBE_NOPTS },
+      size,
+      pos: (info.data_at + offset).to_int64(),
+      keyframe: true,
+      discard_padding: 0L,
+      skip_samples: 0L,
+      strings_metadata: false,
+      discard: false,
+    })
+    if has_time {
+      pts = pts + duration
+    }
+    offset = offset + size
+  }
+  Some({
+    time_bases: [(1L, info.sample_rate.to_int64())],
+    packets,
+    bit_rates: [info.bit_rate],
+    extradata_sizes: [info.extradata_size],
+    codec_types: [""],
+    chapters: None,
+  })
 }
 
 ///|
