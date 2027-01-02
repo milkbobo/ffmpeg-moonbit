@@ -655,6 +655,30 @@ pub fn mkv_alac_to_m4a(data : Bytes) -> Bytes raise {
 
 ///|
 /// Minimal Matroska video track metadata (first MPEG-4 Part 2 track).
+pub struct ProbeMkvVideoInfo {
+  codec_id : String
+  width : Int
+  height : Int
+  private_size : Int
+  language : String
+}
+
+///|
+pub fn probe_mkv_video_info(bytes : Bytes) -> ProbeMkvVideoInfo? {
+  let info = mkv_video_track_info(bytes) catch { _ => return None }
+  if info.track_number <= 0 {
+    return None
+  }
+  Some({
+    codec_id: info.codec_id,
+    width: info.width,
+    height: info.height,
+    private_size: info.codec_private.length(),
+    language: info.language,
+  })
+}
+
+///|
 priv struct MkvVideoTrackInfo {
   mut track_number : Int
   mut codec_id : String
@@ -662,6 +686,7 @@ priv struct MkvVideoTrackInfo {
   mut width : Int
   mut height : Int
   mut default_duration_ns : Int64
+  mut language : String
 }
 
 ///|
@@ -710,6 +735,7 @@ fn mkv_parse_video_tracks(
         width: 0,
         height: 0,
         default_duration_ns: 0L,
+        language: "",
       }
       let mut track_type = 0
       let mut q = ds
@@ -729,6 +755,8 @@ fn mkv_parse_video_tracks(
           cand.codec_private = data[fds:fe].to_owned()
         } else if fid == 0x23E383U {
           cand.default_duration_ns = mkv_read_u64(data, fds, fe)
+        } else if fid == 0x22B59CU {
+          cand.language = mkv_read_string(data, fds, fe)
         } else if fid == 0xE0U {
           mkv_parse_video_element(data, fds, fe, cand)
         }
@@ -754,6 +782,7 @@ fn mkv_parse_video_tracks(
         out.width = cand.width
         out.height = cand.height
         out.default_duration_ns = cand.default_duration_ns
+        out.language = if cand.language == "" { "eng" } else { cand.language }
       }
     }
     p = e
@@ -788,6 +817,7 @@ fn mkv_video_track_info(data : Bytes, codec_id? : String) -> MkvVideoTrackInfo r
     width: 0,
     height: 0,
     default_duration_ns: 0L,
+    language: "",
   }
   let mut p = seg_start
   while p < seg_end {

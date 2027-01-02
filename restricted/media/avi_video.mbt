@@ -24,6 +24,11 @@ priv struct AviStreamInfo {
   scale : Int
   rate : Int
   length : Int
+  channels : Int
+  sample_rate : Int
+  bits : Int
+  format_tag : Int
+  block_align : Int
 }
 
 ///|
@@ -225,6 +230,11 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
   let mut scale = 0
   let mut rate = 0
   let mut length = 0
+  let mut channels = 0
+  let mut sample_rate = 0
+  let mut bits = 0
+  let mut format_tag = 0
+  let mut block_align = 0
   let mut pos = start
   while pos + 8 <= end {
     guard avi_has(data, pos, 8) else {
@@ -249,7 +259,14 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
     }
     pos = body + size + (size & 1)
   }
-  if !is_video || strf_body < 0 {
+  if !is_video {
+    if strf_body >= 0 && strf_size >= 16 {
+      format_tag = avi_u16(data, strf_body)
+      channels = avi_u16(data, strf_body + 2)
+      sample_rate = avi_u32(data, strf_body + 4)
+      block_align = avi_u16(data, strf_body + 12)
+      bits = avi_u16(data, strf_body + 14)
+    }
     return {
       is_video,
       codec: "",
@@ -259,9 +276,14 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
       height: 0,
       bpp: 0,
       palette: None,
-      scale: 0,
-      rate: 0,
-      length: 0,
+      scale,
+      rate,
+      length,
+      channels,
+      sample_rate,
+      bits,
+      format_tag,
+      block_align,
     }
   }
   guard strf_size >= 40 else {
@@ -292,7 +314,61 @@ fn avi_parse_strl(data : Bytes, start : Int, end : Int) -> AviStreamInfo raise {
     scale,
     rate,
     length,
+    channels: 0,
+    sample_rate: 0,
+    bits: 0,
+    format_tag: 0,
+    block_align: 0,
   }
+}
+
+///|
+/// Find the first audio stream in an AVI file.
+fn avi_find_audio_track(data : Bytes) -> (Int, AviStreamInfo)? raise {
+  guard data.length() >= 12 &&
+    avi_tag_is(data, 0, "RIFF") &&
+    avi_tag_is(data, 8, "AVI ") else {
+    return None
+  }
+  let streams : Array[AviStreamInfo] = []
+  let movi_spans : Array[(Int, Int)] = []
+  let mut pos = 0
+  let mut top_index = 0
+  while pos + 12 <= data.length() && avi_tag_is(data, pos, "RIFF") {
+    let riff_size = avi_u32(data, pos + 4)
+    guard riff_size >= 4 else { fail("restricted: truncated AVI RIFF header") }
+    let body = pos + 8
+    guard body + riff_size <= data.length() else {
+      fail("restricted: truncated AVI RIFF chunk")
+    }
+    if top_index == 0 {
+      guard avi_tag_is(data, body, "AVI ") else { return None }
+    } else {
+      guard avi_tag_is(data, body, "AVIX") || avi_tag_is(data, body, "AVI ") else {
+        break
+      }
+    }
+    avi_walk_chunks(
+      data,
+      body + 4,
+      body + riff_size,
+      streams,
+      movi_spans,
+    )
+    let next = body + riff_size + (riff_size & 1)
+    if next <= pos {
+      break
+    }
+    pos = next
+    top_index += 1
+  }
+  for i in 0..<streams.length() {
+    if !streams[i].is_video && streams[i].channels > 0 &&
+      streams[i].sample_rate > 0 {
+      return Some((i, streams[i]))
+    }
+  }
+  None
 }
 
 ///|
@@ -506,6 +582,34 @@ fn avi_find_video_track(data : Bytes) -> AviVideoTrack raise {
     rate: stream.rate,
     length: stream.length,
   }
+}
+
+///|
+/// Public video stream metadata for `ffprobe`.
+pub struct ProbeAviVideoInfo {
+  codec_tag : String
+  width : Int
+  height : Int
+  rate : Int
+  scale : Int
+  length : Int
+  frame_count : Int
+  extradata_size : Int
+}
+
+///|
+pub fn probe_avi_video_info(bytes : Bytes) -> ProbeAviVideoInfo? {
+  let track = avi_find_video_track(bytes) catch { _ => return None }
+  Some({
+    codec_tag: track.codec_tag,
+    width: track.width,
+    height: track.height,
+    rate: track.rate,
+    scale: track.scale,
+    length: track.length,
+    frame_count: track.frames.length(),
+    extradata_size: track.extradata.length(),
+  })
 }
 
 ///|

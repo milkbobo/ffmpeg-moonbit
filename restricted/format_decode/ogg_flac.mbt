@@ -72,6 +72,7 @@ pub fn av_ogg_flac_open(data : Bytes) -> Result[OggFlacDemux, String] {
   let mut pts = 0L
   let mut first_stream : Bytes = b""
   let mut pending : Array[Byte] = []
+  let mut pending_pos = 0L
   let headers : Array[Bytes] = []
   let frames : Array[OggFlacFrame] = []
   while pos + 27 <= data.length() {
@@ -114,6 +115,9 @@ pub fn av_ogg_flac_open(data : Bytes) -> Result[OggFlacDemux, String] {
     let mut p = pos + 27 + nseg
     for i in 0..<nseg {
       let lace = data[pos + 27 + i].to_int()
+      if pending.is_empty() && lace > 0 {
+        pending_pos = page_pos
+      }
       for j in 0..<lace {
         pending.push(data[p + j])
       }
@@ -154,7 +158,7 @@ pub fn av_ogg_flac_open(data : Bytes) -> Result[OggFlacDemux, String] {
             Ok(value) => value
             Err(error) => return Err(error)
           }
-          frames.push({ data: packet, granule, pts, pos: page_pos, })
+          frames.push({ data: packet, granule, pts, pos: pending_pos, })
           pts += duration.to_int64()
         }
       }

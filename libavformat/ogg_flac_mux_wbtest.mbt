@@ -28,6 +28,12 @@ test "Ogg FLAC round-trips full-depth surround frames across continuation pages"
   let decoded = decode_audio_file(file)
   assert_eq(decoded.channel_mask, 0x63fU)
   assert_eq(decoded.samples(), audio.samples())
-  let truncated = file[:demux.frames[0].pos.to_int()].to_owned()
+  let p0 = demux.frames[0].pos.to_int()
+  let nseg = file[p0 + 26].to_int()
+  let mut first_page_len = 27 + nseg
+  for i in 0..<nseg {
+    first_page_len += file[p0 + 27 + i].to_int()
+  }
+  let truncated = file[:p0 + first_page_len].to_owned()
   assert_true(av_ogg_flac_open(truncated) is Err("ogg: incomplete FLAC packet"))
 }

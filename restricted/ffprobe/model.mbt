@@ -115,8 +115,31 @@ pub fn probe_time(seconds : Double) -> String {
       (mant * 15625L) << (6 - s)
     } else {
       let t = s - 6
-      if t >= 62 {
+      if t >= 68 {
         0L
+      } else if t >= 62 {
+        // p = mant * 15625 as a 96-bit-ish pair (p_hi * 2^32 + p_lo)
+        let p_lo = (mant & 0xFFFFFFFFL) * 15625L
+        let p_hi = (mant >> 32) * 15625L + (p_lo >> 32)
+        let p_low = p_lo & 0xFFFFFFFFL
+        if t <= 63 {
+          let shift = t - 32
+          let q = p_hi >> shift
+          let rem = ((p_hi & ((1L << shift) - 1L)) << 32) | p_low
+          let half = 1L << (t - 1)
+          if rem > half || (rem == half && (q & 1L) == 1L) {
+            q + 1L
+          } else {
+            q
+          }
+        } else {
+          let half_hi = 1L << (t - 33)
+          if p_hi > half_hi || (p_hi == half_hi && p_low != 0L) {
+            1L
+          } else {
+            0L
+          }
+        }
       } else {
         let (q, rem) = times_15625_shifted(mant, t)
         let half = if t == 0 { -1L } else { 1L << (t - 1) }

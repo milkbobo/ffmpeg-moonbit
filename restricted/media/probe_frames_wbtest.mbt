@@ -37,7 +37,7 @@ test "frames: PCM format of the fmt chunk" {
   assert_eq(probe_pcm_format(with_tag(1, 8)), (4, "u8"))
   assert_eq(probe_pcm_format(with_tag(1, 24)), (4, "s32"))
   // WAVE_FORMAT_IEEE_FLOAT (3)
-  assert_eq(probe_pcm_format(with_tag(3, 32)), (4, "f32"))
+  assert_eq(probe_pcm_format(with_tag(3, 32)), (4, "flt"))
   // a format tag this index does not read (ADPCM)
   assert_eq(probe_pcm_format(with_tag(2, 4)), (4, ""))
 }

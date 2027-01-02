@@ -14,7 +14,7 @@
 
 ///|
 /// PCM in RIFF WAVE: the `fmt ` chunk's (block align, sample format), the
-/// format as ffprobe names it (`u8`, `s16`, `s32`, `f32`, `f64`); `(0, "")`
+/// format as ffprobe names it (`u8`, `s16`, `s32`, `flt`, `dbl`); `(0, "")`
 /// for any other input or a format tag this index does not read.
 pub fn probe_pcm_format(bytes : Bytes) -> (Int32, String) {
   let n = bytes.length()
@@ -45,8 +45,8 @@ pub fn probe_pcm_format(bytes : Bytes) -> (Int32, String) {
           }
         3 =>
           match bits {
-            32 => "f32"
-            64 => "f64"
+            32 => "flt"
+            64 => "dbl"
             _ => ""
           }
         _ => ""
@@ -125,7 +125,26 @@ fn probe_mov_pcm_format(track : MovAudioTrack) -> (Int32, String) {
 pub fn probe_pcm_container_format(
   bytes : Bytes,
 ) -> (Int32, String, Bool) {
-  if probe_is_mkv(bytes) {
+  if bytes.length() >= 12 && bytes.has_prefix(b"RIFF") &&
+    probe_at(bytes, 8, "AVI ") {
+    match probe_avi_audio_params(bytes) {
+      Some(info) => {
+        let (codec, _, channels, bits, align, _) = info
+        let fmt = match codec {          "pcm_u8" => "u8"
+          "pcm_s16le" => "s16"
+          "pcm_s24le" | "pcm_s32le" => "s32"
+          "pcm_f32le" => "flt"
+          "pcm_f64le" => "dbl"
+          _ => ""
+        }
+        if fmt == "" || align <= 0 {
+          return (0, "", false)
+        }
+        (align, fmt, false)
+      }
+      None => (0, "", false)
+    }
+  } else if probe_is_mkv(bytes) {
     let (track, _) = mkv_audio_track_and_frames(bytes) catch {
       _ => return (0, "", false)
     }

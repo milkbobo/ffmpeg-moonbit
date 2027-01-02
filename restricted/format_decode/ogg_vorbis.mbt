@@ -399,7 +399,7 @@ fn ogg_vorbis_append_page(
     }
     for i in 0..<count {
       let pts = if granule == 0L && suffix[i] > 0L {
-        -1L
+        -durations[i].to_int64()
       } else {
         granule - suffix[i]
       }

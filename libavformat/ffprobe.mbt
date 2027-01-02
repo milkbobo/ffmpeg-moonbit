@@ -32,6 +32,7 @@ pub(all) struct FfprobeRequest {
   mut show_packets : Bool
   mut count_packets : Bool
   mut show_programs : Bool
+  mut show_stream_groups : Bool
   mut show_frames : Bool
   mut count_frames : Bool
   /// `-select_streams`: "" for every stream, else a stream specifier
@@ -84,6 +85,7 @@ pub fn FfprobeRequest::new(
     show_packets: false,
     count_packets: false,
     show_programs: false,
+    show_stream_groups: false,
     show_frames: false,
     count_frames: false,
     select_streams: "",
@@ -161,6 +163,10 @@ pub fn MediaFile::ffprobe(
     )
     // a file without programs shows the empty section
     out.push(section)
+  }
+  if request.show_stream_groups {
+    // this port reports no stream groups; the section is still present
+    out.push(@ffprobe.ProbeNode::new(@ffprobe.StreamGroups))
   }
   if request.show_streams {
     let section = @ffprobe.ProbeNode::new(@ffprobe.Streams)

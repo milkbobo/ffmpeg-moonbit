@@ -17,6 +17,7 @@ priv struct ProbeOptions {
   mut show_chapters : Bool
   mut show_packets : Bool
   mut show_programs : Bool
+  mut show_stream_groups : Bool
   mut count_packets : Bool
   mut show_frames : Bool
   mut count_frames : Bool
@@ -49,6 +50,7 @@ fn probe_new_options() -> ProbeOptions {
     show_chapters: false,
     show_packets: false,
     show_programs: false,
+    show_stream_groups: false,
     count_packets: false,
     show_frames: false,
     count_frames: false,
@@ -80,6 +82,7 @@ fn probe_usage() -> Unit {
   println("  -show_format      show format/container info")
   println("  -show_streams     show streams info")
   println("  -show_programs    show programs info")
+  println("  -show_stream_groups  show stream groups info")
   println("  -show_chapters    show chapters info")
   println("  -show_packets     show packets info")
   println("  -count_packets    count the number of packets per stream")
@@ -439,6 +442,8 @@ fn probe_parse(args : Array[String]) -> Result[ProbeOptions, String] {
       opts.show_packets = true
     } else if a is "-show_programs" {
       opts.show_programs = true
+    } else if a is "-show_stream_groups" {
+      opts.show_stream_groups = true
     } else if a is "-count_packets" {
       opts.count_packets = true
     } else if a is "-count_frames" {
@@ -608,6 +613,8 @@ fn probe_one(
   request.show_format = opts.show_format || selector.check(@ffprobe.Format)
   request.show_streams = opts.show_streams || selector.check(@ffprobe.Streams)
   request.show_programs = opts.show_programs || selector.check(@ffprobe.Programs)
+  request.show_stream_groups = opts.show_stream_groups ||
+    selector.check(@ffprobe.StreamGroups)
   request.show_chapters = opts.show_chapters || selector.check(@ffprobe.Chapters)
   request.show_packets = opts.show_packets || selector.check(@ffprobe.Packets)
   request.show_frames = opts.show_frames || selector.check(@ffprobe.Frames)
@@ -620,12 +627,7 @@ fn probe_one(
   request.data_hash = opts.data_hash
   request.read_intervals = intervals
   let items = mf.ffprobe(request~) catch { e => return Err(e.message()) }
-  // the report has no stream groups; `-show_entries` can still select
-  // that section, which then prints as the empty array it is
   let sections : Array[@ffprobe.ProbeNode] = []
-  if prune && selector.check(@ffprobe.StreamGroups) {
-    sections.push(@ffprobe.ProbeNode::new(@ffprobe.StreamGroups))
-  }
   for item in items {
     sections.push(item)
   }

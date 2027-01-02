@@ -572,7 +572,6 @@ fn probe_packets_mov(bytes : Bytes) -> (ProbePackets, ProbeChapters?)? {
         (if last { track.end_pad } else { 0L })
       // a compressed stream's final frame is shorter than the decoder's
       // block: the surplus is reported as discard padding
-      let padding = if last { track.end_trim } else { 0L }
       packets.push({
         stream_index: i,
         pts,
@@ -581,7 +580,7 @@ fn probe_packets_mov(bytes : Bytes) -> (ProbePackets, ProbeChapters?)? {
         size,
         pos: offset.to_int64(),
         keyframe: track.keyframes[j],
-        discard_padding: if padding > 0L { padding } else { trim },
+        discard_padding: trim,
         skip_samples: skip,
         strings_metadata: false,
         discard: pts < 0L && pts != PROBE_NOPTS,

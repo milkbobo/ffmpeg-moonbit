@@ -201,9 +201,40 @@ fn probe_packets_avi(bytes : Bytes) -> ProbePackets? {
   // one entry: the stream number, whether it is audio, the keyframe flag,
   // the chunk data position and its size
   let push = fn(stream : Int, audio : Bool, key : Bool, pos : Int, size : Int) -> Unit {
-    // PCM reports the samples of the chunk; a picture is one tick
-    let duration = if audio && aligns[stream] > 0 {
-      size / aligns[stream]
+    // PCM reports the samples of the chunk; a picture is one tick. The AVI
+    // demuxer splits long PCM chunks into packets of at most 1024 samples.
+    let align = if stream < aligns.length() { aligns[stream] } else { 0 }
+    if audio && align > 0 && size > align * 1024 {
+      let mut offset = 0
+      let mut remaining = size
+      while remaining > 0 {
+        let block = if remaining > align * 1024 {
+          align * 1024
+        } else {
+          remaining
+        }
+        let samples = block / align
+        packets.push({
+          stream_index: stream,
+          pts: pts[stream],
+          dts: pts[stream],
+          duration: samples.to_int64(),
+          size: block,
+          pos: (pos + offset).to_int64(),
+          keyframe: true,
+          discard_padding: 0L,
+          skip_samples: 0L,
+          strings_metadata: false,
+          discard: false,
+        })
+        pts[stream] = pts[stream] + samples.to_int64()
+        offset += block
+        remaining -= block
+      }
+      return
+    }
+    let duration = if audio && align > 0 {
+      size / align
     } else if audio {
       0
     } else {
@@ -281,6 +312,38 @@ fn probe_packets_single(rate : Int32, packets : Array[ProbePacket]) -> ProbePack
 }
 
 ///|
+/// Whether a native FLAC stream header resolves the sample rate in the raw
+/// demuxer/parser pair. When the first frame's sample-rate nibble is zero
+/// (`get from STREAMINFO`), FFmpeg's parser leaves the stream codecpar rate
+/// unset while packets are being read.
+pub fn probe_native_flac_rate_resolved(bytes : Bytes) -> Bool {
+  match @format_decode.av_flac_open(bytes) {
+    Ok(track) => {
+      if track.frames.is_empty() {
+        return true
+      }
+      let at = track.frames[0].pos.to_int()
+      if at < 0 || at + 3 > bytes.length() {
+        return true
+      }
+      bytes[at].to_int() == 0xFF &&
+      (bytes[at + 1].to_int() & 0xFE) == 0xF8 &&
+      (bytes[at + 2].to_int() & 0x0F) != 0
+    }
+    Err(_) => true
+  }
+}
+
+///|
+/// Whether a native FLAC stream carries exactly one frame.
+pub fn probe_native_flac_single_frame(bytes : Bytes) -> Bool {
+  match @format_decode.av_flac_open(bytes) {
+    Ok(track) => track.frames.length() == 1
+    Err(_) => false
+  }
+}
+
+///|
 /// Native FLAC: one CRC-checked frame per packet, indexed from the sample
 /// number of the first frame (`AV_CODEC_ID_FLAC` in the raw video demuxer).
 fn probe_packets_flac(bytes : Bytes) -> ProbePackets? {
@@ -288,13 +351,18 @@ fn probe_packets_flac(bytes : Bytes) -> ProbePackets? {
     Ok(track) => track
     Err(_) => return None
   }
+  let rate_resolved = probe_native_flac_rate_resolved(bytes)
   let packets : Array[ProbePacket] = []
-  for frame in track.frames {
+  let last_index = track.frames.length() - 1
+  for i, frame in track.frames {
+    let last_without_child = track.frames.length() > 1 && i == last_index
+    let pts = if last_without_child { PROBE_NOPTS } else { frame.pts }
     packets.push({
       stream_index: 0,
-      pts: frame.pts,
-      dts: frame.pts,
-      duration: frame.duration.to_int64(),
+      pts,
+      dts: pts,
+      // the parser's duration is only rescaled once a frame rate is resolved
+      duration: if rate_resolved { frame.duration.to_int64() } else { 0L },
       size: frame.size.to_int(),
       pos: frame.pos,
       keyframe: frame.is_keyframe,

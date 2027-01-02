@@ -111,6 +111,12 @@ priv struct MovAudioTrack {
   timescale : Int
   duration : Int64
   sample_delta : Int
+  little_endian : Bool
+  language : String
+  handler_name : String
+  vendor_id : String
+  total_bytes : Int64
+  track_id : Int
 }
 
 ///|
@@ -198,15 +204,155 @@ fn mov_esds_object_type(
 }
 
 ///|
+fn mov_is_isom(data : Bytes) -> Bool {
+  guard data.length() >= 12 && mov_tag(data, 4) == "ftyp" else {
+    return false
+  }
+  mov_tag(data, 8) != "qt  "
+}
+
+///|
+fn mov_vendor_id_string(data : Bytes, at : Int) -> String {
+  guard at >= 0 && at + 4 <= data.length() else { return "" }
+  let sb = StringBuilder()
+  for i in 0..<4 {
+    let c = data[at + i].to_int()
+    let printable = (c >= '0'.to_int() && c <= '9'.to_int()) ||
+      (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
+      (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
+      (c != 0 &&
+      (c == '.'.to_int() ||
+      c == ' '.to_int() ||
+      c == '-'.to_int() ||
+      c == '_'.to_int()))
+    if printable {
+      sb.write_char(Char::from_int(c))
+    } else {
+      sb <+ "[\{c}]"
+    }
+  }
+  sb.to_string()
+}
+
+///|
+fn mov_parse_mdhd_language(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> String {
+  guard start >= 0 && start + 22 <= end else { return "" }
+  let version = data[start].to_int()
+  let at = if version == 0 {
+    start + 20
+  } else if version == 1 {
+    start + 32
+  } else {
+    return ""
+  }
+  guard at + 2 <= end else { return "" }
+  let code = mov_be16(data, at)
+  if code == 0 || code == 0x7FFF {
+    return ""
+  }
+  let c1 = ((code >> 10) & 0x1F) + 0x60
+  let c2 = ((code >> 5) & 0x1F) + 0x60
+  let c3 = (code & 0x1F) + 0x60
+  let sb = StringBuilder()
+  sb.write_char(Char::from_int(c1))
+  sb.write_char(Char::from_int(c2))
+  sb.write_char(Char::from_int(c3))
+  sb.to_string()
+}
+
+///|
+fn mov_parse_hdlr_name(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> String {
+  guard start + 25 <= end else { return "" }
+  let at = start + 24
+  let first = data[at].to_int()
+  if first > 0 && first <= 31 && at + 1 + first <= end {
+    let sb = StringBuilder()
+    for i in 0..<first {
+      sb.write_char(Char::from_int(data[at + 1 + i].to_int()))
+    }
+    return sb.to_string()
+  }
+  let sb = StringBuilder()
+  let mut p = at
+  while p < end && data[p].to_int() != 0 {
+    sb.write_char(Char::from_int(data[p].to_int()))
+    p += 1
+  }
+  sb.to_string()
+}
+
+///|
+fn mov_parse_tkhd_id(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Int {
+  guard start + 24 <= end else { return 0 }
+  let version = data[start].to_int()
+  if version == 0 {
+    if start + 16 <= end {
+      mov_be32(data, start + 12)
+    } else {
+      0
+    }
+  } else if version == 1 {
+    if start + 24 <= end {
+      mov_be32(data, start + 20)
+    } else {
+      0
+    }
+  } else {
+    0
+  }
+}
+
+///|
+fn mov_sample_entry_little_endian(
+  data : Bytes,
+  start : Int,
+  end : Int,
+) -> Bool raise {
+  let has_enda = fn(s : Int, e : Int) -> Bool {
+    let boxes : Array[(String, Int, Int)] = mov_boxes(data, s, e) catch { _ => [] }
+    for (tag, cs, ce) in boxes {
+      if tag == "enda" && cs + 2 <= ce {
+        if (mov_be16(data, cs) & 0xFF) == 1 {
+          return true
+        }
+      }
+    }
+    false
+  }
+  if has_enda(start, end) {
+    return true
+  }
+  for (tag, s, e) in mov_boxes(data, start, end) {
+    if tag == "wave" && has_enda(s, e) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 /// Parse the first sample entry of an audio `stsd` box. Returns
-/// `(format, channels, sample_rate, bits, codec_id, alac_cookie)`. For
-/// `mp4a`, `esds` supplies the object type codec name and, for AAC, the
-/// AudioSpecificConfig channel count when it differs from the sample entry.
+/// `(format, channels, sample_rate, bits, codec_id, alac_cookie,
+/// little_endian, vendor_id)`. For `mp4a`, `esds` supplies the object type
+/// codec name and, for AAC, the AudioSpecificConfig channel count when it
+/// differs from the sample entry.
 fn mov_audio_sample_entry(
   data : Bytes,
   stsd_start : Int,
   stsd_end : Int,
-) -> (String, Int, Int, Int, String, Bytes?) raise {
+) -> (String, Int, Int, Int, String, Bytes?, Bool, String) raise {
   guard stsd_start + 8 <= stsd_end else {
     fail("restricted: truncated MP4 stsd box")
   }
@@ -321,7 +467,17 @@ fn mov_audio_sample_entry(
       }
     }
   }
-  (format, channels, sample_rate, bits, codec_id, cookie)
+  let little_endian = mov_sample_entry_little_endian(
+    data, child_start, entry + entry_size,
+  ) catch {
+    _ => false
+  }
+  let vendor_id = if mov_is_isom(data) {
+    ""
+  } else {
+    mov_vendor_id_string(data, entry + 20)
+  }
+  (format, channels, sample_rate, bits, codec_id, cookie, little_endian, vendor_id)
 }
 
 ///|
@@ -433,7 +589,7 @@ fn mov_parse_track_matching(
     Some(v) => v
     None => return None
   }
-  let (format, channels, sample_rate, bits, codec_id, cookie) = mov_audio_sample_entry(
+  let (format, channels, sample_rate, bits, codec_id, cookie, little_endian, vendor_id) = mov_audio_sample_entry(
     data, stsd.0, stsd.1,
   )
   if !accept(format) {
@@ -509,6 +665,26 @@ fn mov_parse_track_matching(
     Some(v) => mov_parse_stts_delta(data, v.0, v.1)
     None => 0
   }
+  let mut total_bytes = 0L
+  if fixed_size > 0 {
+    total_bytes = (fixed_size * sample_count).to_int64()
+  } else {
+    for size in sizes {
+      total_bytes += size.to_int64()
+    }
+  }
+  let language = match mov_child(data, mdia.0, mdia.1, "mdhd") {
+    Some(v) => mov_parse_mdhd_language(data, v.0, v.1)
+    None => ""
+  }
+  let handler_name = match mov_child(data, mdia.0, mdia.1, "hdlr") {
+    Some(v) => mov_parse_hdlr_name(data, v.0, v.1)
+    None => ""
+  }
+  let track_id = match mov_child(data, trak_start, trak_end, "tkhd") {
+    Some(v) => mov_parse_tkhd_id(data, v.0, v.1)
+    None => 0
+  }
   Some({
     format,
     channels,
@@ -521,6 +697,12 @@ fn mov_parse_track_matching(
     timescale,
     duration,
     sample_delta,
+    little_endian,
+    language,
+    handler_name,
+    vendor_id,
+    total_bytes,
+    track_id,
   })
 }
 
@@ -563,7 +745,7 @@ fn mov_probe_track(
     Some(v) => v
     None => return None
   }
-  let (format, channels, sample_rate, bits, codec_id, cookie) = mov_audio_sample_entry(
+  let (format, channels, sample_rate, bits, codec_id, cookie, little_endian, vendor_id) = mov_audio_sample_entry(
     data, stsd.0, stsd.1,
   )
   if !accept(format) {
@@ -580,17 +762,42 @@ fn mov_probe_track(
     Some(v) => mov_parse_stts_delta(data, v.0, v.1) catch { _ => 0 }
     None => 0
   }
-  let sample_count = match mov_child(data, stbl.0, stbl.1, "stsz") {
+  let (sample_count, total_bytes) = match mov_child(data, stbl.0, stbl.1, "stsz") {
     Some(v) => {
       guard v.1 - v.0 >= 12 else {
         fail("restricted: truncated MP4 stsz box")
       }
+      let fixed = mov_be32(data, v.0 + 4)
       let count = mov_be32(data, v.0 + 8)
       guard count >= 0 && count <= 16 * 1024 * 1024 else {
         fail("restricted: invalid MP4 stsz sample count")
       }
-      count
+      let total = if fixed > 0 {
+        (fixed * count).to_int64()
+      } else {
+        guard count <= (v.1 - v.0 - 12) / 4 else {
+          fail("restricted: truncated MP4 stsz table")
+        }
+        let mut sum = 0L
+        for i in 0..<count {
+          sum += mov_be32(data, v.0 + 12 + i * 4).to_int64()
+        }
+        sum
+      }
+      (count, total)
     }
+    None => (0, 0L)
+  }
+  let language = match mov_child(data, mdia.0, mdia.1, "mdhd") {
+    Some(v) => mov_parse_mdhd_language(data, v.0, v.1)
+    None => ""
+  }
+  let handler_name = match mov_child(data, mdia.0, mdia.1, "hdlr") {
+    Some(v) => mov_parse_hdlr_name(data, v.0, v.1)
+    None => ""
+  }
+  let track_id = match mov_child(data, trak_start, trak_end, "tkhd") {
+    Some(v) => mov_parse_tkhd_id(data, v.0, v.1)
     None => 0
   }
   let samples : Array[(Int, Int)] = []
@@ -606,6 +813,12 @@ fn mov_probe_track(
     timescale,
     duration,
     sample_delta,
+    little_endian,
+    language,
+    handler_name,
+    vendor_id,
+    total_bytes,
+    track_id,
   })
 }
 

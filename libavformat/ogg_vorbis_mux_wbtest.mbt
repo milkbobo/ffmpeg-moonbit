@@ -29,7 +29,7 @@ test "Ogg Vorbis packet timestamps follow mode block sizes and page granules" {
   // sample closing granule.
   assert_eq(track.packets.length(), 9)
   assert_eq(track.packets[0].granule, 0L)
-  assert_eq(track.packets[0].pts, -1L)
+  assert_eq(track.packets[0].pts, -1024L)
   assert_eq(track.packets[0].duration, 1024)
   assert_eq(track.packets[1].granule, 1024L)
   assert_eq(track.packets[1].pts, 0L)
@@ -98,7 +98,7 @@ test "Ogg Vorbis multi-packet page walks timestamps back from the granule" {
   assert_eq(track.packets.length(), 4)
   assert_eq(track.total_samples, 2560L)
   // The zero-granule priming page cannot anchor its packet.
-  assert_eq(track.packets[0].pts, -1L)
+  assert_eq(track.packets[0].pts, -1024L)
   assert_eq(track.packets[0].duration, 1024)
   // Two 1024-sample packets end at granule 2048, so their starts walk back.
   assert_eq(track.packets[1].granule, 2048L)

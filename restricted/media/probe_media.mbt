@@ -527,6 +527,76 @@ fn mov_probe_audio_codec(
 }
 
 ///|
+fn mov_audio_codec_little_endian(codec : String) -> String {
+  match codec {
+    "pcm_s16be" => "pcm_s16le"
+    "pcm_s24be" => "pcm_s24le"
+    "pcm_s32be" => "pcm_s32le"
+    "pcm_f32be" => "pcm_f32le"
+    "pcm_f64be" => "pcm_f64le"
+    _ => codec
+  }
+}
+
+///|
+/// Extra stream metadata of the first MP4/MOV audio track for `ffprobe`:
+/// sample-entry fourcc, sample count, average bit rate and the tags derived
+/// from `mdhd`/`hdlr`/the sample entry.
+pub struct MovAudioProbeInfo {
+  codec_tag : String
+  sample_count : Int64
+  bit_rate : Int64
+  language : String
+  handler_name : String
+  vendor_id : String
+  track_id : Int
+}
+
+///|
+pub fn probe_mov_audio_info(bytes : Bytes) -> MovAudioProbeInfo? {
+  let track = mov_probe_audio_track(
+    bytes, format => mov_probe_audio_codec(format, 16, "") is Some(_),
+  ) catch {
+    _ => return None
+  }
+  match track {
+    Some(track) => {
+      let codec = match mov_probe_audio_codec(track.format, track.bits, track.codec_id) {
+        Some(codec) => if track.little_endian {
+          mov_audio_codec_little_endian(codec)
+        } else {
+          codec
+        }
+        None => return None
+      }
+      let duration_ts = if track.duration > 0L {
+        track.duration
+      } else if track.sample_delta > 0 && track.sample_count > 0 {
+        track.sample_count.to_int64() * track.sample_delta.to_int64()
+      } else {
+        0L
+      }
+      let bit_rate = if duration_ts > 0L && track.total_bytes > 0L &&
+        track.timescale > 0 && !codec.has_prefix("pcm_") {
+        track.total_bytes * 8L * track.timescale.to_int64() / duration_ts
+      } else {
+        0L
+      }
+      Some({
+        codec_tag: track.format,
+        sample_count: track.sample_count.to_int64(),
+        bit_rate,
+        language: track.language,
+        handler_name: track.handler_name,
+        vendor_id: track.vendor_id,
+        track_id: track.track_id,
+      })
+    }
+    None => None
+  }
+}
+
+///|
 fn probe_mkv_metadata_key(name : String) -> String {
   if name == "LEAD_PERFORMER" {
     "performer"
@@ -676,6 +746,132 @@ fn mkv_read_probe_tags(data : Bytes) -> Array[(String, String)] raise {
     }
   }
   out
+}
+
+///|
+/// The codec name of an AVI audio stream's `WAVEFORMATEX` tag.
+fn avi_audio_codec_name(tag : Int, bits : Int) -> String {
+  match tag {
+    1 =>
+      match bits {
+        8 => "pcm_u8"
+        16 => "pcm_s16le"
+        24 => "pcm_s24le"
+        32 => "pcm_s32le"
+        _ => ""
+      }
+    3 =>
+      match bits {
+        32 => "pcm_f32le"
+        64 => "pcm_f64le"
+        _ => ""
+      }
+    2 => "adpcm_ms"
+    0x11 => "adpcm_ima_wav"
+    6 => "pcm_alaw"
+    7 => "pcm_mulaw"
+    0x50 => "mp2"
+    0x55 => "mp3"
+    0x2000 => "ac3"
+    _ => ""
+  }
+}
+
+///|
+/// The `WAVEFORMATEX` format tag of an AVI audio stream, or 0.
+pub fn probe_avi_audio_tag(bytes : Bytes) -> Int {
+  let found = avi_find_audio_track(bytes) catch { _ => None }
+  match found {
+    Some(pair) => pair.1.format_tag
+    None => 0
+  }
+}
+
+///|
+/// Offset of the first `movi` payload in an AVI file, or -1.
+fn avi_movi_data_offset(bytes : Bytes) -> Int {
+  let n = bytes.length()
+  let mut at = 12
+  while at + 12 <= n {
+    let size = bytes[at + 4].to_int() |
+      (bytes[at + 5].to_int() << 8) |
+      (bytes[at + 6].to_int() << 16) |
+      (bytes[at + 7].to_int() << 24)
+    if bytes[at:at + 4].to_owned() == b"LIST" &&
+      bytes[at + 8:at + 12].to_owned() == b"movi" {
+      return at + 12
+    }
+    at = at + 8 + size + (size & 1)
+  }
+  -1
+}
+
+///|
+/// The `dwLength` field of an AVI audio stream header, or 0.
+pub fn probe_avi_audio_frames(bytes : Bytes) -> Int64 {
+  let found = avi_find_audio_track(bytes) catch { _ => None }
+  match found {
+    Some(pair) => pair.1.length.to_int64()
+    None => 0L
+  }
+}
+
+///|
+/// First audio stream of an AVI: (codec, sample_rate, channels, bits,
+/// block_align, duration_seconds), or None.
+pub fn probe_avi_audio_params(
+  bytes : Bytes,
+) -> (String, Int, Int, Int, Int, Double)? {
+  let found = avi_find_audio_track(bytes) catch { _ => return None }
+  match found {
+    Some(pair) => {
+      let (_, track) = pair
+      let codec = avi_audio_codec_name(track.format_tag, track.bits)
+      if codec == "" || track.sample_rate <= 0 || track.channels <= 0 {
+        return None
+      }
+      let mut duration = 0.0
+      // FFmpeg's AVI demuxer leaves PCM stream duration unset and the
+      // generic estimator derives it from the file bytes after data_offset.
+      let data_offset = avi_movi_data_offset(bytes)
+      let unit_bits = track.channels * track.bits
+      if codec.has_prefix("pcm_") && unit_bits > 0 && data_offset > 0 &&
+        bytes.length() > data_offset {
+        let data = (bytes.length() - data_offset).to_int64()
+        let ticks = data * 8L / unit_bits.to_int64()
+        duration = ticks.to_double() / track.sample_rate.to_double()
+      }
+      if duration <= 0.0 {
+        let index = probe_packets_avi(bytes) catch { _ => None }
+        match index {
+          Some(index) => {
+            let mut samples = 0L
+            for packet in index.packets {
+              if packet.stream_index == pair.0 {
+                samples = samples + packet.duration
+              }
+            }
+            if samples > 0L {
+              duration = samples.to_double() / track.sample_rate.to_double()
+            }
+          }
+          None => ()
+        }
+      }
+      if duration <= 0.0 && track.scale > 0 && track.rate > 0 &&
+        track.length > 0 {
+        duration = track.length.to_double() * track.scale.to_double() /
+          track.rate.to_double()
+      }
+      let align = if track.block_align > 0 {
+        track.block_align
+      } else {
+        track.channels * (track.bits / 8)
+      }
+      Some((codec, track.sample_rate, track.channels, track.bits, align, duration))
+    }
+    None => None
+  }
 }
 
 ///|
@@ -1001,7 +1197,20 @@ pub fn probe_media(bytes : Bytes) -> Json? {
   if bytes.length() >= 12 &&
     bytes.has_prefix(b"RIFF") &&
     avi_tag_is(bytes, 8, "AVI ") {
-    let track = avi_find_video_track(bytes) catch { _ => return None }
+    let track = avi_find_video_track(bytes) catch {
+      _ =>
+        return match probe_avi_audio_params(bytes) {
+          Some(info) => {
+            let (codec, rate, channels, _, _, duration) = info
+            Some(
+              probe_audio_envelope_seconds(
+                "avi", codec, rate, channels, duration,
+              ),
+            )
+          }
+          None => None
+        }
+    }
     let scale = track.scale
     let rate = track.rate
     if scale <= 0 || rate <= 0 {
@@ -1074,6 +1283,11 @@ pub fn probe_media(bytes : Bytes) -> Json? {
         Some(track) =>
           match mov_probe_audio_codec(track.format, track.bits, track.codec_id) {
             Some(codec) => {
+              let codec = if track.little_endian {
+                mov_audio_codec_little_endian(codec)
+              } else {
+                codec
+              }
               let mut rate = track.sample_rate
               let mut channels = track.channels
               if track.format == "alac" {
