@@ -1030,14 +1030,32 @@ fn audio_encode_wav(
   wav : Bytes,
   format : String,
   encoder : String,
+  bit_rate~ : Int32 = 0,
+  quality~ : Int32 = -1,
 ) -> Bytes raise {
+  let target_bit_rate = if bit_rate > 0 { bit_rate } else { 192000 }
   match (format, encoder) {
     ("flac", "flac") => wav_to_flac(wav)
-    ("mp3", "mp3") => wav_to_mp3(wav, 192000)
-    ("mp2", "mp2") => wav_to_mp2(wav, 192000)
-    ("ogg", "vorbis") | ("oga", "vorbis") => wav_to_ogg_vorbis(wav)
+    ("mp3", "mp3") =>
+      if quality >= 0 {
+        wav_to_mp3_vbr(wav, quality)
+      } else {
+        wav_to_mp3(wav, target_bit_rate)
+      }
+    ("mp2", "mp2") => wav_to_mp2(wav, target_bit_rate)
+    ("ogg", "vorbis") | ("oga", "vorbis") =>
+      if quality >= 0 {
+        wav_to_ogg_vorbis(wav, quality=quality)
+      } else {
+        wav_to_ogg_vorbis(wav)
+      }
     ("ogg", "flac") | ("oga", "flac") => wav_to_ogg_flac(wav)
-    ("ogg", "speex") | ("oga", "speex") => wav_to_ogg_speex(wav)
+    ("ogg", "speex") | ("oga", "speex") =>
+      if quality >= 0 {
+        wav_to_ogg_speex(wav, quality=quality)
+      } else {
+        wav_to_ogg_speex(wav)
+      }
     ("wav", "pcm_s16le") => wav_to_wav16(wav)
     ("matroska", "flac") | ("mkv", "flac") | ("mka", "flac") =>
       wav_to_mkv_flac(wav)
@@ -1048,9 +1066,9 @@ fn audio_encode_wav(
     ("matroska", "pcm_s16le") | ("mkv", "pcm_s16le") | ("mka", "pcm_s16le") =>
       wav_to_mkv_pcm(wav)
     ("matroska", "mp3") | ("mkv", "mp3") | ("mka", "mp3") =>
-      wav_to_mkv_mp3(wav, 192000)
+      wav_to_mkv_mp3(wav, target_bit_rate)
     ("matroska", "mp2") | ("mkv", "mp2") | ("mka", "mp2") =>
-      wav_to_mkv_mp2(wav, 192000)
+      wav_to_mkv_mp2(wav, target_bit_rate)
     ("m4a", "alac") => wav_to_m4a_alac(wav)
     ("mov", "alac") | ("mp4", "alac") => wav_to_mov_alac(wav)
     ("mov", "flac") | ("mp4", "flac") => wav_to_mov_flac(wav)
@@ -1066,19 +1084,39 @@ fn audio_encode_wav(
 }
 
 ///|
-/// Decode an audio input to PCM WAV, optionally apply a WAV audio filter
-/// chain (`-af`), and encode it in the requested output container.
+/// Decode an audio input to PCM WAV, optionally apply `-ss`/`-t` trimming and
+/// an audio filter chain (`-af`/`-ar`), and encode it in the requested output
+/// container. `bit_rate` and `quality` map to `-b:a` and `-q:a` where the
+/// selected encoder supports them.
 pub fn audio_convert_filtered(
   data : Bytes,
   format : String,
   codec : String,
   filter : String,
+  bit_rate~ : Int32 = 0,
+  quality~ : Int32 = -1,
+  start~ : Double = -1.0,
+  duration~ : Double = -1.0,
+  sample_rate~ : Int32 = 0,
 ) -> Bytes raise {
   let wav = audio_decode_to_wav(data)
-  let filtered = if filter == "" {
+  let mut chain = filter
+  if start >= 0.0 || duration > 0.0 {
+    let trim_start = if start >= 0.0 { start } else { 0.0 }
+    let mut trim = "atrim=start=" + trim_start.to_string()
+    if duration > 0.0 {
+      trim += ":duration=" + duration.to_string()
+    }
+    chain = if chain == "" { trim } else { chain + "," + trim }
+  }
+  if sample_rate > 0 {
+    let rate_filter = "aformat=sample_rates=" + sample_rate.to_string()
+    chain = if chain == "" { rate_filter } else { chain + "," + rate_filter }
+  }
+  let filtered = if chain == "" {
     wav
   } else {
-    let (_, out) = filter_wav(wav, filter)
+    let (_, out) = filter_wav(wav, chain)
     out
   }
   let encoder = if codec == "" {
@@ -1089,5 +1127,7 @@ pub fn audio_convert_filtered(
   if encoder == "" {
     fail("restricted: unsupported audio output format \{format}")
   }
-  audio_encode_wav(filtered, format, encoder)
+  audio_encode_wav(
+    filtered, format, encoder, bit_rate=bit_rate, quality=quality,
+  )
 }

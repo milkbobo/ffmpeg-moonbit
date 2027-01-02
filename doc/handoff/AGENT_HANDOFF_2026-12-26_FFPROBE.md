@@ -48,6 +48,12 @@
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
 7. **工具进度**：完整版 `cmd/ffmpeg`、精简版 `restricted ffmpeg`（音频转换与 `-af`、视频 `-c:v copy` 封装与 `-c:v mjpeg` 重编码/`-vf`）与 `restricted ffplay`（无显示模式：打印探测信封并按前缀导出视频帧或音频 WAV）均已落地；后续继续补齐更多视频编解码器与滤镜参数。
 
+## 追加二十七：`restricted ffmpeg` 的时间裁剪、采样率、码率/质量与帧率/帧数选项（2027-01-02）
+
+- **音频选项**（`restricted/media/audio_encoders.mbt`、`restricted/cli/cli.mbt`）：`audio_convert_filtered` 增加 `start`/`duration`/`sample_rate`/`bit_rate`/`quality`，分别映射到 `atrim=start=...:duration=...`、`aformat=sample_rates=...`、MP3/MP2 码率与 MP3 VBR/Vorbis/Speex 质量；CLI 新增 `-ss`、`-t`、`-ar`、`-b:a`/`-b`（支持 k/M 后缀）、`-q:a`/`-q`。
+- **视频选项**（`restricted/media/video_containers.mbt`、`restricted/cli/cli.mbt`）：`video_to_mjpeg_stream` 增加 `max_frames`，`video_convert_filtered` 增加 `frame_ms`/`max_frames` 并传给 AVI/MKV/MP4 MJPEG 封装；CLI 新增 `-r FPS`、`-frames:v`/`-vframes`，copy 路径给出明确拒绝提示。
+- **验证**：`moon check restricted/media restricted/cli` 0 errors；`moon test restricted/media restricted/cli` **817/817**；手工验证 WAV `-ss 0.5 -t 0.25 -ar 22050 -af volume=0.5` 输出 22050 Hz/0.25 秒；MPEG-4→MJPEG AVI 带 `-vframes 1 -r 10` 经参考 ffprobe 报 `r_frame_rate=10/1`、`nb_frames=1`。
+
 ## 追加二十六：`restricted ffmpeg` 的 `-af`/`-vf` 滤镜与 `-c:v mjpeg` 视频重编码（2027-01-02）
 
 - **音频滤镜**（`restricted/media/audio_encoders.mbt`）：拆出 `audio_encode_wav`，新增 `audio_convert_filtered(data, format, codec, filter)`——解码为 PCM WAV 后先经 `filter_wav` 应用 `-af` 滤镜链再编码，`audio_convert` 改为空滤镜包装。

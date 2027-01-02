@@ -1575,6 +1575,7 @@ fn mjpeg_encoder_input(
 pub fn video_to_mjpeg_stream(
   data : Bytes,
   filter : String,
+  max_frames~ : Int32 = 0,
 ) -> (Bytes, Int32, Int32) raise {
   let (info, frames) = video_decode_frames(data)
   guard !frames.is_empty() else {
@@ -1587,7 +1588,13 @@ pub fn video_to_mjpeg_stream(
   let mut out_height = 0
   let mut out_pix_fmt = ""
   let out : Array[Byte] = []
-  for frame in frames {
+  let frame_count = if max_frames > 0 && max_frames < frames.length() {
+    max_frames
+  } else {
+    frames.length()
+  }
+  for idx in 0..<frame_count {
+    let frame = frames[idx]
     let (frame_width, frame_height, frame_pix_fmt, frame_bytes) = if filter == "" {
       (src_width, src_height, src_pix_fmt, frame)
     } else {
@@ -1630,14 +1637,21 @@ pub fn video_convert_filtered(
   format : String,
   codec : String,
   filter : String,
+  frame_ms~ : Int32 = 40,
+  max_frames~ : Int32 = 0,
 ) -> Bytes raise {
+  if frame_ms <= 0 {
+    fail("restricted: frame rate must be positive")
+  }
   if codec == "mjpeg" || codec == "jpeg" {
-    let (raw, width, height) = video_to_mjpeg_stream(data, filter)
+    let (raw, width, height) = video_to_mjpeg_stream(
+      data, filter, max_frames=max_frames,
+    )
     return match format {
       "mjpeg" | "mjpg" => raw
-      "avi" => mjpeg_to_avi(raw, 40)
-      "matroska" | "mkv" => mjpeg_to_mkv(raw, 40)
-      "mp4" => images_to_mp4("mjpeg", width, height, raw, 40)
+      "avi" => mjpeg_to_avi(raw, frame_ms)
+      "matroska" | "mkv" => mjpeg_to_mkv(raw, frame_ms)
+      "mp4" => images_to_mp4("mjpeg", width, height, raw, frame_ms)
       _ =>
         fail(
           "restricted: MJPEG re-encoding does not support output format \{format}",
@@ -1651,6 +1665,9 @@ pub fn video_convert_filtered(
   }
   if filter != "" {
     fail("restricted: video filter requires -c:v mjpeg")
+  }
+  if max_frames > 0 || frame_ms != 40 {
+    fail("restricted: -frames:v and -r require -c:v mjpeg")
   }
   let target = match format {
     "mkv" | "matroska" => "matroska"

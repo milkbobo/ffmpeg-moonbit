@@ -302,4 +302,24 @@ test "restricted ffmpeg audio filter and MJPEG re-encode paths" {
   assert_true(transposed.0.length() > 0)
   assert_eq(transposed.1, 4)
   assert_eq(transposed.2, 8)
+  let trimmed = audio_convert_filtered(
+    wav,
+    "wav",
+    "pcm_s16le",
+    "",
+    start=0.0,
+    duration=0.01,
+    sample_rate=22050,
+  )
+  assert_eq(trimmed[0:4], b"RIFF"[:])
+  let mp3_cbr = audio_convert_filtered(wav, "mp3", "", "", bit_rate=128000)
+  assert_true(mp3_cbr.length() > 0)
+  let mp3_vbr = audio_convert_filtered(wav, "mp3", "", "", quality=5)
+  assert_true(mp3_vbr.length() > 0)
+  let one_frame = video_convert_filtered(
+    avi, "avi", "mjpeg", "", frame_ms=100, max_frames=1,
+  ) catch {
+    _ => b""
+  }
+  assert_true(one_frame.length() > 0)
 }

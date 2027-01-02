@@ -69,8 +69,22 @@ fn cli_ffmpeg_video_format(format : String) -> Bool {
 }
 
 ///|
-/// `restricted ffmpeg -i INPUT [-c:a CODEC] [-f FORMAT] [-y] OUTPUT`: decode
-/// a common audio input to PCM and write it in an audio output format.
+fn cli_parse_bitrate(text : String) -> Int32 raise {
+  let lower = text.to_lower()
+  if lower.has_suffix("k") && lower.length() > 1 {
+    @string.parse_int(lower[:lower.length() - 1]) * 1000
+  } else if lower.has_suffix("m") && lower.length() > 1 {
+    @string.parse_int(lower[:lower.length() - 1]) * 1000000
+  } else {
+    @string.parse_int(lower)
+  }
+}
+
+///|
+/// `restricted ffmpeg -i INPUT [-c:a CODEC] [-c:v copy|mjpeg] [-af FILTER]
+/// [-vf FILTER] [-ss SEC] [-t SEC] [-ar RATE] [-b:a BITRATE] [-q:a QUALITY]
+/// [-r FPS] [-frames:v N] [-f FORMAT] [-y] OUTPUT`: decode a common audio or
+/// video input and write it in an audio/video output format.
 fn cli_ffmpeg(args : Array[String]) -> Unit raise {
   let mut input = ""
   let mut output = ""
@@ -79,6 +93,13 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
   let mut video_codec = ""
   let mut audio_filter = ""
   let mut video_filter = ""
+  let mut audio_bit_rate = 0
+  let mut audio_quality = -1
+  let mut start_seconds = -1.0
+  let mut duration_seconds = -1.0
+  let mut sample_rate = 0
+  let mut frame_ms = 40
+  let mut max_frames = 0
   let mut overwrite = false
   let mut i = 0
   while i < args.length() {
@@ -112,6 +133,37 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
       i += 1
       guard i < args.length() else { fail("ffmpeg: \{arg} needs a filter graph") }
       video_filter = args[i]
+    } else if arg == "-ss" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: -ss needs a time") }
+      start_seconds = @string.parse_double(args[i])
+    } else if arg == "-t" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: -t needs a duration") }
+      duration_seconds = @string.parse_double(args[i])
+    } else if arg == "-ar" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: -ar needs a sample rate") }
+      sample_rate = @string.parse_int(args[i])
+    } else if arg == "-b:a" || arg == "-b" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a bitrate") }
+      audio_bit_rate = cli_parse_bitrate(args[i])
+    } else if arg == "-q:a" || arg == "-q" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a quality") }
+      audio_quality = @string.parse_int(args[i])
+    } else if arg == "-r" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: -r needs a frame rate") }
+      let fps = @string.parse_double(args[i])
+      guard fps > 0.0 else { fail("ffmpeg: -r must be positive") }
+      frame_ms = (1000.0 / fps + 0.5).to_int()
+      guard frame_ms > 0 else { fail("ffmpeg: -r is too high") }
+    } else if arg == "-frames:v" || arg == "-vframes" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a frame count") }
+      max_frames = @string.parse_int(args[i])
     } else if arg == "-y" {
       overwrite = true
     } else if arg == "-vn" || arg == "-hide_banner" {
@@ -146,9 +198,26 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
     (codec == "copy" && cli_ffmpeg_video_format(fmt))
   let out = if use_video {
     let vcodec = if video_codec != "" { video_codec } else { codec }
-    @media.video_convert_filtered(data, fmt, vcodec, video_filter)
+    @media.video_convert_filtered(
+      data,
+      fmt,
+      vcodec,
+      video_filter,
+      frame_ms=frame_ms,
+      max_frames=max_frames,
+    )
   } else {
-    @media.audio_convert_filtered(data, fmt, codec, audio_filter)
+    @media.audio_convert_filtered(
+      data,
+      fmt,
+      codec,
+      audio_filter,
+      bit_rate=audio_bit_rate,
+      quality=audio_quality,
+      start=start_seconds,
+      duration=duration_seconds,
+      sample_rate=sample_rate,
+    )
   }
   @fs.write_bytes_to_file(output, out)
 }
@@ -580,7 +649,7 @@ pub fn run() -> Unit raise {
       println("restricted h263-decode INPUT.h263 INDEX OUTPUT.raw")
       println("restricted h261-decode INPUT.h261 INDEX OUTPUT.raw")
       println("restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]")
-      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-c:v copy|mjpeg] [-af FILTER] [-vf FILTER] [-f FORMAT] [-y] OUTPUT")
+      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-c:v copy|mjpeg] [-af FILTER] [-vf FILTER] [-ss SEC] [-t SEC] [-ar RATE] [-b:a BITRATE] [-q:a QUALITY] [-r FPS] [-frames:v N] [-f FORMAT] [-y] OUTPUT")
       println("restricted ffplay INPUT [OUTPUT_PREFIX]")
       println("restricted voc-to-wav INPUT.voc OUTPUT.wav")
       println("restricted swf-audio-to-wav INPUT.swf OUTPUT.wav")
