@@ -46,7 +46,14 @@
 4. **`mime_codec_string`**：VP9（`vp09.…`）、AV1（`av01.…`）、HEVC（`hvc1.…`）需要配置记录解析器，本端口不输出这三者。
 5. **精简版 `ffprobe`**：只输出精简版 `probe_media` 信封里已有的 format/streams 字段；无 `-show_*` 时两节都输出（与上游「不输出」不同，为的是精简版 CLI 好用）；不支持 packets/chapters。
 6. **未提交**：本轮改动保留在工作树（`git status` 可见 `cmd/probe`、`libavformat/ffprobe*`、`libavformat/mov.mbt`、`libavformat/playback.mbt`、`restricted/ffprobe/`、`restricted/cli/`、白名单与文档），未 commit、未 tag、未发布 npm。
-7. **工具进度**：完整版 `cmd/ffmpeg`、精简版 `restricted ffmpeg`（音频转换 + `-c:v copy` 视频封装路径）与 `restricted ffplay`（无显示模式：打印探测信封并按前缀导出视频帧或音频 WAV）均已落地；后续继续补齐更多视频重编码与滤镜参数。
+7. **工具进度**：完整版 `cmd/ffmpeg`、精简版 `restricted ffmpeg`（音频转换与 `-af`、视频 `-c:v copy` 封装与 `-c:v mjpeg` 重编码/`-vf`）与 `restricted ffplay`（无显示模式：打印探测信封并按前缀导出视频帧或音频 WAV）均已落地；后续继续补齐更多视频编解码器与滤镜参数。
+
+## 追加二十六：`restricted ffmpeg` 的 `-af`/`-vf` 滤镜与 `-c:v mjpeg` 视频重编码（2027-01-02）
+
+- **音频滤镜**（`restricted/media/audio_encoders.mbt`）：拆出 `audio_encode_wav`，新增 `audio_convert_filtered(data, format, codec, filter)`——解码为 PCM WAV 后先经 `filter_wav` 应用 `-af` 滤镜链再编码，`audio_convert` 改为空滤镜包装。
+- **视频重编码**（`restricted/media/video_containers.mbt`）：新增 `video_to_mjpeg_stream(data, filter)`，用 `video_decode_frames` 解出帧后按 `filter_video_frame` 应用 `-vf`，把 `yuv420p/yuv422p/yuv444p` 有限范围转全范围 `yuvj*` 后由 `encode_image("jpeg")` 逐帧编码并拼接 MJPEG；新增 `video_convert_filtered(data, format, codec, filter)`，`-c:v mjpeg|jpeg` 支持输出 MJPEG 裸流/AVI/Matroska/MP4，`-c:v copy` 行为保持不变。
+- **CLI**（`restricted/cli/cli.mbt`）：`restricted ffmpeg` 新增 `-af`/`-filter:a` 与 `-vf`/`-filter:v`，音频与视频分别走过滤后转换；帮助信息同步。
+- **验证**：`moon check restricted/media restricted/cli` 0 errors；`moon test restricted/media restricted/cli` **817/817**（新增音频滤镜与 MJPEG 重编码/转置测试）；手工验证 MPEG-4 `.m4v` 经 `-vcodec mjpeg` 生成 AVI、`-vf "transpose=1"` 生成 AVI（参考 ffprobe 报 `codec_name=mjpeg` 64x64），WAV 经 `-af "volume=0.5"` 输出 RMS 由约 8485 降至 4242。
 
 ## 追加二十五：`restricted ffplay` 逐帧/音频导出与 `restricted ffmpeg` 的 `-c:v copy` 视频路径（2027-01-01）
 

@@ -1021,15 +1021,16 @@ pub fn audio_convert(
   format : String,
   codec : String,
 ) -> Bytes raise {
-  let wav = audio_decode_to_wav(data)
-  let encoder = if codec == "" {
-    audio_default_codec(format)
-  } else {
-    codec
-  }
-  if encoder == "" {
-    fail("restricted: unsupported audio output format \{format}")
-  }
+  audio_convert_filtered(data, format, codec, "")
+}
+
+///|
+/// Encode a PCM WAV with the requested output container and encoder.
+fn audio_encode_wav(
+  wav : Bytes,
+  format : String,
+  encoder : String,
+) -> Bytes raise {
   match (format, encoder) {
     ("flac", "flac") => wav_to_flac(wav)
     ("mp3", "mp3") => wav_to_mp3(wav, 192000)
@@ -1062,4 +1063,31 @@ pub fn audio_convert(
         "restricted: unsupported audio conversion to \{format} with codec \{encoder}",
       )
   }
+}
+
+///|
+/// Decode an audio input to PCM WAV, optionally apply a WAV audio filter
+/// chain (`-af`), and encode it in the requested output container.
+pub fn audio_convert_filtered(
+  data : Bytes,
+  format : String,
+  codec : String,
+  filter : String,
+) -> Bytes raise {
+  let wav = audio_decode_to_wav(data)
+  let filtered = if filter == "" {
+    wav
+  } else {
+    let (_, out) = filter_wav(wav, filter)
+    out
+  }
+  let encoder = if codec == "" {
+    audio_default_codec(format)
+  } else {
+    codec
+  }
+  if encoder == "" {
+    fail("restricted: unsupported audio output format \{format}")
+  }
+  audio_encode_wav(filtered, format, encoder)
 }

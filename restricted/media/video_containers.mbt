@@ -1495,10 +1495,162 @@ pub fn video_convert(
   format : String,
   codec : String,
 ) -> Bytes raise {
+  video_convert_filtered(data, format, codec, "")
+}
+
+///|
+fn video_info_int(info : Json, key : String) -> Int32 raise {
+  match info {
+    Object(fields) =>
+      match fields.get(key) {
+        Some(Number(value, ..)) => value.to_int()
+        _ => fail("restricted: video info is missing \{key}")
+      }
+    _ => fail("restricted: video info is not an object")
+  }
+}
+
+///|
+fn video_info_string(info : Json, key : String) -> String raise {
+  match info {
+    Object(fields) =>
+      match fields.get(key) {
+        Some(String(value)) => value
+        _ => fail("restricted: video info is missing \{key}")
+      }
+    _ => fail("restricted: video info is not an object")
+  }
+}
+
+///|
+/// Convert a decoded picture to a pixel format accepted by the JPEG encoder:
+/// full-range planar YUV (`yuvj*`) or `rgb24`/`gray` pass through, while
+/// limited-range planar YUV (`yuv420p`, `yuv422p`, `yuv444p`) is remapped to
+/// full range.
+fn mjpeg_encoder_input(
+  pixel_format : String,
+  width : Int32,
+  height : Int32,
+  data : Bytes,
+) -> (String, Bytes) raise {
+  match pixel_format {
+    "gray" | "rgb24" | "yuvj420p" | "yuvj422p" | "yuvj444p" =>
+      (pixel_format, data)
+    "yuv420p" | "yuv422p" | "yuv444p" => {
+      let out_fmt = if pixel_format == "yuv420p" {
+        "yuvj420p"
+      } else if pixel_format == "yuv422p" {
+        "yuvj422p"
+      } else {
+        "yuvj444p"
+      }
+      let luma = width * height
+      let out = Bytes::makei(data.length(), i => {
+        let value = data[i].to_int()
+        let scaled = if i < luma {
+          ((value - 16) * 255 + 109) / 219
+        } else {
+          ((value - 128) * 255 + 112) / 224 + 128
+        }
+        let clamped = if scaled < 0 {
+          0
+        } else if scaled > 255 {
+          255
+        } else {
+          scaled
+        }
+        clamped.to_byte()
+      })
+      (out_fmt, out)
+    }
+    _ =>
+      fail("restricted: MJPEG encoder does not support pixel format \{pixel_format}")
+  }
+}
+
+///|
+/// Decode every video frame, apply an optional `-vf` filter chain, and encode
+/// the pictures as a concatenated MJPEG stream. Returns the stream plus the
+/// encoded picture dimensions.
+pub fn video_to_mjpeg_stream(
+  data : Bytes,
+  filter : String,
+) -> (Bytes, Int32, Int32) raise {
+  let (info, frames) = video_decode_frames(data)
+  guard !frames.is_empty() else {
+    fail("restricted: video contains no frames")
+  }
+  let src_width = video_info_int(info, "width")
+  let src_height = video_info_int(info, "height")
+  let src_pix_fmt = video_info_string(info, "pixel_format")
+  let mut out_width = 0
+  let mut out_height = 0
+  let mut out_pix_fmt = ""
+  let out : Array[Byte] = []
+  for frame in frames {
+    let (frame_width, frame_height, frame_pix_fmt, frame_bytes) = if filter == "" {
+      (src_width, src_height, src_pix_fmt, frame)
+    } else {
+      let (filtered_info, filtered_bytes) = filter_video_frame(
+        frame, src_width, src_height, src_pix_fmt, filter,
+      )
+      (
+        video_info_int(filtered_info, "width"),
+        video_info_int(filtered_info, "height"),
+        video_info_string(filtered_info, "pixel_format"),
+        filtered_bytes,
+      )
+    }
+    if out_width == 0 {
+      out_width = frame_width
+      out_height = frame_height
+      out_pix_fmt = frame_pix_fmt
+    } else if frame_width != out_width ||
+      frame_height != out_height ||
+      frame_pix_fmt != out_pix_fmt {
+      fail("restricted: video filter produced inconsistent frame format")
+    }
+    let (encode_fmt, encode_bytes) = mjpeg_encoder_input(
+      frame_pix_fmt, frame_width, frame_height, frame_bytes,
+    )
+    let jpeg = encode_image(
+      "jpeg", encode_fmt, frame_width, frame_height, encode_bytes, quality=80,
+    )
+    out.append(jpeg.to_array())
+  }
+  (Bytes::from_array(out), out_width, out_height)
+}
+
+///|
+/// Convert a video input to another container/codec. `-c:v copy` keeps the
+/// source bitstream; `-c:v mjpeg` decodes frames, optionally applies `-vf`,
+/// and re-encodes them as JPEG pictures.
+pub fn video_convert_filtered(
+  data : Bytes,
+  format : String,
+  codec : String,
+  filter : String,
+) -> Bytes raise {
+  if codec == "mjpeg" || codec == "jpeg" {
+    let (raw, width, height) = video_to_mjpeg_stream(data, filter)
+    return match format {
+      "mjpeg" | "mjpg" => raw
+      "avi" => mjpeg_to_avi(raw, 40)
+      "matroska" | "mkv" => mjpeg_to_mkv(raw, 40)
+      "mp4" => images_to_mp4("mjpeg", width, height, raw, 40)
+      _ =>
+        fail(
+          "restricted: MJPEG re-encoding does not support output format \{format}",
+        )
+    }
+  }
   if codec != "" && codec != "copy" {
     fail(
-      "restricted: video re-encoding is not supported (use -c:v copy)",
+      "restricted: video codec \{codec} is not supported (use -c:v copy or -c:v mjpeg)",
     )
+  }
+  if filter != "" {
+    fail("restricted: video filter requires -c:v mjpeg")
   }
   let target = match format {
     "mkv" | "matroska" => "matroska"

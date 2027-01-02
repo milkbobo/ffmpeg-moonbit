@@ -272,3 +272,34 @@ test "restricted ffplay video container dispatch and copy errors" {
   )
   assert_eq(reencode, b"rejected")
 }
+
+///|
+test "restricted ffmpeg audio filter and MJPEG re-encode paths" {
+  let pcm : Array[Int32] = Array::makei(
+    2048,
+    i => ((i * 97) % 12000) - 6000,
+  )
+  let wav = acw_wav_from_samples(pcm, 16, 44100, 2)
+  let filtered = audio_convert_filtered(wav, "wav", "pcm_s16le", "volume=0.5")
+  assert_eq(filtered[0:4], b"RIFF"[:])
+  assert_eq(filtered[8:12], b"WAVE"[:])
+  let flac = audio_convert_filtered(wav, "flac", "", "volume=0.5")
+  assert_eq(flac[0:4], b"fLaC"[:])
+  let rgb = Bytes::make(8 * 4 * 3, b'\x80')
+  let jpeg = encode_image("jpeg", "rgb24", 8, 4, rgb) catch {
+    _ => b""
+  }
+  assert_true(jpeg.length() > 0)
+  let avi = mjpeg_to_avi(jpeg, 40)
+  let mkv = video_convert_filtered(avi, "matroska", "mjpeg", "") catch {
+    _ => b""
+  }
+  assert_true(mkv.length() > 4)
+  assert_eq(mkv[0:4], b"\x1a\x45\xdf\xa3"[:])
+  let transposed = video_to_mjpeg_stream(avi, "transpose=1") catch {
+    _ => (b"", 0, 0)
+  }
+  assert_true(transposed.0.length() > 0)
+  assert_eq(transposed.1, 4)
+  assert_eq(transposed.2, 8)
+}

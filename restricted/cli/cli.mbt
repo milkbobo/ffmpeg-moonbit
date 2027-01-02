@@ -77,6 +77,8 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
   let mut format = ""
   let mut codec = ""
   let mut video_codec = ""
+  let mut audio_filter = ""
+  let mut video_filter = ""
   let mut overwrite = false
   let mut i = 0
   while i < args.length() {
@@ -102,6 +104,14 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
       i += 1
       guard i < args.length() else { fail("ffmpeg: \{arg} needs a codec") }
       codec = args[i]
+    } else if arg == "-af" || arg == "-filter:a" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a filter graph") }
+      audio_filter = args[i]
+    } else if arg == "-vf" || arg == "-filter:v" {
+      i += 1
+      guard i < args.length() else { fail("ffmpeg: \{arg} needs a filter graph") }
+      video_filter = args[i]
     } else if arg == "-y" {
       overwrite = true
     } else if arg == "-vn" || arg == "-hide_banner" {
@@ -136,9 +146,9 @@ fn cli_ffmpeg(args : Array[String]) -> Unit raise {
     (codec == "copy" && cli_ffmpeg_video_format(fmt))
   let out = if use_video {
     let vcodec = if video_codec != "" { video_codec } else { codec }
-    @media.video_convert(data, fmt, vcodec)
+    @media.video_convert_filtered(data, fmt, vcodec, video_filter)
   } else {
-    @media.audio_convert(data, fmt, codec)
+    @media.audio_convert_filtered(data, fmt, codec, audio_filter)
   }
   @fs.write_bytes_to_file(output, out)
 }
@@ -570,7 +580,7 @@ pub fn run() -> Unit raise {
       println("restricted h263-decode INPUT.h263 INDEX OUTPUT.raw")
       println("restricted h261-decode INPUT.h261 INDEX OUTPUT.raw")
       println("restricted ffprobe INPUT [-of FORMAT] [-show_entries SPEC] [-show_format] [-show_streams]")
-      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-c:v copy] [-f FORMAT] [-y] OUTPUT")
+      println("restricted ffmpeg -i INPUT [-c:a CODEC] [-c:v copy|mjpeg] [-af FILTER] [-vf FILTER] [-f FORMAT] [-y] OUTPUT")
       println("restricted ffplay INPUT [OUTPUT_PREFIX]")
       println("restricted voc-to-wav INPUT.voc OUTPUT.wav")
       println("restricted swf-audio-to-wav INPUT.swf OUTPUT.wav")
